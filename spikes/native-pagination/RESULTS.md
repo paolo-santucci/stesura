@@ -81,3 +81,9 @@ None produced the required single gap. GtkTextView paragraph padding tags are re
 Line-level Rust/Pango probe: 3,808 UTF-8 bytes, 63 shaped lines, 11 pages; edited 3,822 bytes, 63 lines, 11 pages. Both had exact source coverage and a break inside the long paragraph; facing-page coordinate tests passed. This validates layout placement, not editing or bidi caret movement.
 
 A separate real-keyboard X11 E2E script has been added for the facing-page candidate; its results are pending.
+
+## CI evidence — editable facing surface, commit f9b63a5
+
+[GitHub Actions run 47906915324](https://github.com/paolo-santucci/stesura/actions/runs/47906915324), job 146933759837, succeeded. The realized facing surface smoke passed: cross-page Pango hit/selection, shared native buffer, IM commit signal, Undo/Redo, exact source coverage. The publication PDF checks now verify 432 x 648 pt geometry and font embedding via pdffonts. Clippy had style warnings; these are not test failures. Full IME preedit, AT-SPI/Orca and real keyboard E2E are distinct checks; only the synthetic commit signal was exercised in this run.
+
+Added the line-level incremental reference benchmark; results pending. This is not yet wired into the visible facing-page surface.

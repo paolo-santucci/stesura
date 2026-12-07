@@ -279,8 +279,8 @@ impl Surface {
                 if start < end {
                     color(&self.area, cr, "accent_bg_color", (0.25, 0.50, 0.85));
                     let ranges = line.x_ranges(start as i32, end as i32);
-                    for pair in ranges.chunks_exact(2) {
-                        cr.rectangle(x + units(pair[0]), y, units(pair[1] - pair[0]), f64::from(p.height));
+                    for &[start, end] in ranges.as_chunks::<2>().0 {
+                        cr.rectangle(x + units(start), y, units(end - start), f64::from(p.height));
                     }
                     let _ = cr.fill();
                 }

@@ -68,3 +68,9 @@ Known limits: complete document reshaped after every mutation, small fixture onl
     xvfb-run -a dbus-run-session -- python3 tools/keyboard_smoke.py
 
 Requires xdotool; test-only --surface-e2e mode writes length-prefixed captures to a new temporary file and exposes capture/quit accelerators. It never writes a manuscript. The script sends actual X11 key events, tests full cross-page selection, clipboard cut/paste, switch of editing surface with active selection, typing and native Undo/Redo. It is not a Wayland, IME preedit or accessibility test.
+
+## Line-level incremental benchmark
+
+    cargo run --release -- --line-benchmark
+
+Pango shapes logical LF-separated paragraphs into visual lines, caches line metadata by paragraph text, and Rust reuses the unchanged prefix and stable suffix of the page plan. It compares all line placements and reconstructed UTF-8 bytes with a fresh full layout for edits at the start, middle and end of a synthetic 150k-word manuscript. Cache invalidation for font/width in the interactive widget is not implemented here. This reference algorithm scans metadata and clones placements; it excludes glyph rendering, viewport virtualization, memory and end-to-end frame latency. The editable surface has not yet been connected to this cache.

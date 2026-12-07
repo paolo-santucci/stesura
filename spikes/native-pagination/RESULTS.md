@@ -2,7 +2,7 @@
 
 ## Status
 
-Partial experimental evidence only; SP-01 and SP-05 remain open.
+Partial experimental evidence only; SP-01 and SP-05 remain open. The table immediately below records the current confirmed status, superseding historical entries.
 
 | Check | Result |
 | --- | --- |
@@ -10,8 +10,11 @@ Partial experimental evidence only; SP-01 and SP-05 remain open.
 | Cold/warm measurement equivalence | PASS |
 | Unicode insertion, one new measurement | PASS |
 | Cached edited measurements vs full recomputation | PASS |
-| Rust compilation, unit tests, GTK smoke and Rust benchmark | Not run |
-| Typst export | Not run |
+| Rust compilation, 15 unit tests, GTK smoke and Rust benchmarks | PASS in CI |
+| True visual-line gaps with GtkTextTag padding | Unsupported by tested GTK4 geometry |
+| Editable facing pages, shared buffer, X11 keyboard/clipboard E2E | PASS in CI (limited scope) |
+| Typst export, 6 × 9 in, embedded font, extracted text | PASS in CI (one page) |
+| Integrated long editable viewport | CI in progress at f2537141 |
 | GNOME Wayland, Orca, IME, Flatpak | Not run |
 
 The execution container is Debian 13, x86_64, AMD EPYC 9V74, five visible CPUs, Pango 1.56.3, Noto Serif. It has no rustc, cargo, GTK 4/libadwaita development libraries or Typst; external network DNS failed. GitHub Actions reported zero runs for both push and pull_request for the initial prototype commit fedb69fb06f70b27316df47122af08819a37d5ae. No claim is made that CI succeeded.
@@ -87,3 +90,16 @@ A separate real-keyboard X11 E2E script has been added for the facing-page candi
 [GitHub Actions run 47906915324](https://github.com/paolo-santucci/stesura/actions/runs/47906915324), job 146933759837, succeeded. The realized facing surface smoke passed: cross-page Pango hit/selection, shared native buffer, IM commit signal, Undo/Redo, exact source coverage. The publication PDF checks now verify 432 x 648 pt geometry and font embedding via pdffonts. Clippy had style warnings; these are not test failures. Full IME preedit, AT-SPI/Orca and real keyboard E2E are distinct checks; only the synthetic commit signal was exercised in this run.
 
 Added the line-level incremental reference benchmark; results pending. This is not yet wired into the visible facing-page surface.
+
+## CI evidence — keyboard and line-level incremental layout
+
+- [Geometry and line layout](https://github.com/paolo-santucci/stesura/actions/runs/47906240786): GTK4 visual-line gap diagnostic is negative; exact source coverage and facing page geometry pass.
+- [Editable facing-page surface](https://github.com/paolo-santucci/stesura/actions/runs/47906915324): realized Pango drawing, hit testing, shared buffer/selection and undo/redo pass; IM commit signal only.
+- [Real X11 keyboard/clipboard E2E](https://github.com/paolo-santucci/stesura/actions/runs/47907391261): keyboard selection, clipboard, view switch, typing, Undo/Redo pass. Typst one-page 6 × 9 in PDF, embedded font, literal text and refusal to overwrite pass.
+- [Line-level reflow](https://github.com/paolo-santucci/stesura/actions/runs/47908032367): 15 unit tests pass; 150,043-word synthetic corpus (19,818 lines, 708 pages), 268.59 ms cold, 3.11 ms warm, 5.79/3.35/2.92 ms start/middle/end edit. Exact full-plan equivalence and one cache miss for each edit. No stable suffix for these particular mutations; stable suffix reuse is covered by targeted unit tests. Timings exclude GTK rendering.
+
+The local standalone test's page count and time cannot be directly compared with CI due to different fonts, environments and layout stages. The line-level benchmark's timings are not a responsiveness guarantee.
+
+## Integrated candidate
+
+The integrated viewport smoke and latest CI are pending at f2537141. See [run 47909052258](https://github.com/paolo-santucci/stesura/actions/runs/47909052258). The viewport uses GtkDrawingArea, GTK adjustments/scrollbars and PangoCairo, not a fully compliant custom GTK text widget. It retains all shaped paragraph layouts and scans metadata on edit; no complete IME or AT-SPI support. See DEVELOPMENT.md for the recommendation and gates.

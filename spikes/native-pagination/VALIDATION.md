@@ -13,7 +13,7 @@ Only use the synthetic fixture. No manuscript file is modified. Commands are run
 
 CI can run these without a real GNOME session; only run locally if CI is unavailable or to compare platform geometry. `--geometry` reports whether a single physical gap is possible with the tested tags. A false result is informative. `--line-probe` is layout-only. Record exact versions and terminal output.
 
-## Manual GNOME checks
+## Historical paragraph-tag GNOME checks (not the preferred candidate)
 
 Run `cargo run --release` in a GNOME Wayland session. This is the original paragraph-tag editor; no expectation that a long paragraph splits or that facing pages exist.
 
@@ -41,6 +41,18 @@ Run in GNOME Wayland, with synthetic content only. Page one is right-hand; page 
 
 The automated X11 keyboard smoke (tools/keyboard_smoke.py) supersedes manual testing of the same basic key sequence when green. Local tests should target real Wayland rendering, native selection/scroll behavior, IME and accessibility rather than duplicating CI. The custom candidate deliberately lacks full preedit/Orca support; those are engineering blockers, not tests to burden the user with yet.
 
-Performance diagnostic: run cargo run --release -- --line-benchmark to compare line-level cached and full plans. The visible prototype still reshapes the small fixture synchronously. Do not feed real long manuscripts into it until viewport virtualization and incremental layout integration are implemented.
+Performance diagnostic: run cargo run --release -- --line-benchmark to compare cached and full plans. The integrated candidate retains shaped paragraphs and uses a bounded drawing viewport. Use synthetic fixtures only; no real manuscript files.
 
 Integrated candidate: `cargo run --release -- --surface-large` opens a synthetic 150k-word manuscript. Try a short insertion at Ctrl+Home, after scrolling to the middle, and Ctrl+End. Check the visible page and scroll position, not a millisecond threshold. The automated large smoke checks bounded drawing and source coverage separately.
+
+## Requested local evidence (minimal)
+
+Only after integrated CI passes, in a real GNOME Wayland session:
+
+    cargo run --release -- --surface
+
+- Scroll to a facing spread; click the last line of one page and first line of the next. Check caret placement and absence of clipped/overlapping lines.
+- From the end of one page select into the next with Shift+Down, type a short word, undo, redo. Toggle Ctrl+Shift+P twice with a selection and check that it and the caret are retained.
+- Resize the window and test the scrollbars/wheel. Check light/dark theme if easily available.
+
+Optionally repeat a short insertion at the start, middle and end of `cargo run --release -- --surface-large`. Report visible jumps, stalls, clipped text and any terminal error; do not time the tests by hand. Record GNOME version and `echo "$XDG_SESSION_TYPE"`. No need to install or test Orca or advanced IME yet: the corresponding custom-widget implementation is absent, so those gates cannot pass.

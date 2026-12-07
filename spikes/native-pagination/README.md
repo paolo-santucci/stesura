@@ -2,7 +2,14 @@
 
 Isolated feasibility experiment, not the application bootstrap. No WebView. One native GtkTextBuffer, Pango measurement, a pure Rust paragraph paginator and a Typst CLI export. The editor uses default Adwaita styles and an ordinary native header bar.
 
-## Run
+## Run the recommended experiment
+
+    cargo run --release -- --surface
+    cargo run --release -- --surface-large
+
+The first command opens the small editable facing-page fixture; the second opens the synthetic 150k-word corpus in the integrated bounded viewport. The latter is experimental and depends on the latest CI result. See [RESULTS.md](RESULTS.md) and [VALIDATION.md](VALIDATION.md). Both discard changes on exit.
+
+## Run the original paragraph-tag experiment (historical)
 
 Rust stable, GTK >= 4.8, libadwaita (1.5 recommended), pkg-config. Ubuntu 24.04: libgtk-4-dev libadwaita-1-dev pkg-config; Fedora: gtk4-devel libadwaita-devel pkgconf-pkg-config. Install Typst separately for PDF export.
 
@@ -26,7 +33,7 @@ The GTK smoke verifies content, selection, cursor, paragraph cache and text undo
 
 Requires Typst CLI; the existing destination will never be overwritten. Template uses the manuscript as data, not executable Typst. Input is plain prose, not a CommonMark parser.
 
-## Validation scope
+## Original paragraph-tag experiment: validation scope
 
 - Page breaks use paragraph padding tags; never insert text.
 - A noninteractive drawing overlay marks the approximate page gutters.
@@ -36,7 +43,7 @@ Requires Typst CLI; the existing destination will never be overwritten. Template
 
 Known limits: oversized paragraphs are reported, not split; page geometry is approximate because Pango measurements may differ from GtkTextView's internal layout. The trailing empty paragraph cannot receive a tag. Tags may be stale during debounce. No editable facing pages, chapter-file model, Markdown formatting, drop caps, footnotes, page headers, screenplay, preview or Flatpak. Font changes other than width are not handled by cache invalidation.
 
-## Remaining experiments
+## Historical remaining experiments
 
 Test physical page geometry and keyboard selection on a realized widget, long paragraphs, typing latency and reflow at the start/middle/end of a realistic long manuscript; evaluate line-level pagination and stable suffix reflow. Verify IME, Orca and keyboard focus on GNOME Wayland, facing pages, and Typst preview/export consistency. Record hardware and results before closing SP-01/SP-05. No automatic release or production merge.
 
@@ -73,7 +80,7 @@ Requires xdotool; test-only --surface-e2e mode writes length-prefixed captures t
 
     cargo run --release -- --line-benchmark
 
-Pango shapes logical LF-separated paragraphs into visual lines, caches line metadata by paragraph text, and Rust reuses the unchanged prefix and stable suffix of the page plan. It compares all line placements and reconstructed UTF-8 bytes with a fresh full layout for edits at the start, middle and end of a synthetic 150k-word manuscript. Cache invalidation for font/width in the interactive widget is not implemented here. This reference algorithm scans metadata and clones placements; it excludes glyph rendering, viewport virtualization, memory and end-to-end frame latency. The editable surface has not yet been connected to this cache.
+Pango shapes logical LF-separated paragraphs into visual lines, caches line metadata by paragraph text, and Rust reuses the unchanged prefix and stable suffix of the page plan. It compares all line placements and reconstructed UTF-8 bytes with a fresh full layout for edits at the start, middle and end of a synthetic 150k-word manuscript. Cache invalidation for font/width in the interactive widget is not implemented here. This reference algorithm scans metadata and clones placements; it excludes glyph rendering, viewport virtualization, memory and end-to-end frame latency. The subsequent integrated candidate connects an equivalent shaped-paragraph cache and this plan to the visible surface; see the next section.
 
 ## Integrated long-document surface
 

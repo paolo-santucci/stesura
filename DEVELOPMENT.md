@@ -45,3 +45,17 @@ Initial CI run [47904540195](https://github.com/paolo-santucci/stesura/actions/r
 ### Editable facing-page candidate
 
 Third experiment uses a GtkTextBuffer shared with native continuous GtkTextView and a separate native PangoCairo drawing surface for editable facing pages. This tests the alternative to paragraph tags without committing to a production widget. See the spike README/VALIDATION and CI. Incomplete IME/Orca, input behavior and incremental layout remain blockers to production selection.
+
+## Experimental recommendation — 2026-12-07
+
+**Retain ADR-03/05.** For the editing surface, pursue a dedicated native GTK/Pango paginated widget sharing a single GtkTextBuffer with the standard continuous GtkTextView. Reject paragraph-padding GtkTextTag pagination as a production strategy: it cannot insert a physical gutter at an arbitrary visual line inside a paragraph. This is a recommended candidate, not an approved replacement ADR or a production-ready widget.
+
+Confirmed CI evidence:
+- [Geometry and line layout](https://github.com/paolo-santucci/stesura/actions/runs/47906240786): GTK4 visual-line gap diagnostic is negative; exact source coverage and facing page geometry pass.
+- [Editable facing-page surface](https://github.com/paolo-santucci/stesura/actions/runs/47906915324): realized Pango drawing, hit testing, shared buffer/selection and undo/redo pass; IM commit signal only.
+- [Real X11 keyboard/clipboard E2E](https://github.com/paolo-santucci/stesura/actions/runs/47907391261): keyboard selection, clipboard, view switch, typing, Undo/Redo pass. Typst one-page 6 × 9 in PDF, embedded font, literal text and refusal to overwrite pass.
+- [Line-level reflow](https://github.com/paolo-santucci/stesura/actions/runs/47908032367): 15 unit tests pass; 150,043-word synthetic corpus (19,818 lines, 708 pages), 268.59 ms cold, 3.11 ms warm, 5.79/3.35/2.92 ms start/middle/end edit. Exact full-plan equivalence and one cache miss for each edit. No stable suffix for these particular mutations; stable suffix reuse is covered by targeted unit tests. Timings exclude GTK rendering.
+
+The integrated bounded-viewport candidate at f2537141 retains shaped paragraphs, applies incremental line placement and paints visible page ranges. [Integrated CI](https://github.com/paolo-santucci/stesura/actions/runs/47909052258) was still running when this entry was drafted. Check its actual results before scoring it.
+
+Production gates remain: real GNOME Wayland interaction; complete IME preedit/surrounding text and accessible text implementation tested with Orca; keyboard-complete navigation and selection including bidi/grapheme/word/drag behavior; rich semantic model and chapter boundaries, single-page mode, typographic features and style/context invalidation; realistic performance, memory and end-to-end frame timings; Typst multipage, preview/export identity, manuscript/screenplay/KDP and offline Flatpak. Do not equate basic native editing with accessibility parity. Do not mark SP-01/SP-05 or PAG-01–PAG-05 complete. No production code, runtime floor, library/CLI packaging decision or change to main has been approved by this experiment.

@@ -46,6 +46,8 @@ jobs:
         run: xvfb-run -a dbus-run-session -- python3 tools/keyboard_smoke.py
       - name: Long manuscript line-level incremental benchmark
         run: xvfb-run -a dbus-run-session -- cargo +stable run --release -- --line-benchmark
+      - name: Long editable viewport smoke
+        run: xvfb-run -a dbus-run-session -- cargo +stable run --release -- --surface-large-smoke
       - name: Static analysis
         run: cargo +stable clippy --all-targets
       - name: Install pinned Typst

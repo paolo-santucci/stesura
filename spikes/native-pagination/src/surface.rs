@@ -4,8 +4,8 @@
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib, pango};
-use std::{cell::RefCell, fs::File, io::Write, path::Path, rc::Rc};
-use stesura_pagination_spike::line_pages::{facing_position, pack, Placement};
+use std::{cell::{Cell, RefCell}, collections::HashMap, fs::File, io::Write, path::Path, rc::Rc, time::Instant};
+use stesura_pagination_spike::incremental::Plan, line_pages::{facing_position, Line};
 
 const PAGE_W: i32 = 400;
 const PAGE_H: i32 = 520;
@@ -14,80 +14,153 @@ const GAP: i32 = 16;
 const BODY: i32 = PAGE_H - 2 * MARGIN;
 const SPREAD_W: i32 = 2 * PAGE_W + 3 * GAP;
 
-struct Snapshot {
-    text: String,
-    placements: Vec<Placement>,
+struct ShapedParagraph {
+    measured: Vec<Line>,
     lines: Vec<pango::LayoutLine>,
-    line_x: Vec<f64>,
+    x: Vec<f64>,
     // LayoutLine depends on the originating layout; never mutate it.
     _layout: pango::Layout,
 }
 
-impl Snapshot {
-    fn new(area: &gtk::DrawingArea, text: String) -> Self {
+impl ShapedParagraph {
+    fn new(area: &gtk::DrawingArea, part: &str) -> Self {
         let layout = area.create_pango_layout(None);
         let mut font = pango::FontDescription::from_string("Serif");
         font.set_absolute_size(18.0 * f64::from(pango::SCALE));
         layout.set_font_description(Some(&font));
         layout.set_width((PAGE_W - 2 * MARGIN) * pango::SCALE);
         layout.set_wrap(pango::WrapMode::WordChar);
-        let measured = crate::line_probe::shape(&layout, &text);
-        let placements = pack(&measured, text.len(), BODY).expect("fixture lines fit page body");
+        let mut measured = crate::line_probe::shape(&layout, part.strip_suffix('\n').unwrap_or(part));
+        measured.last_mut().expect("empty paragraph has a line").source.end = part.len();
         let lines = layout.lines_readonly();
         let mut iter = layout.iter();
-        let mut line_x = Vec::with_capacity(lines.len());
+        let mut x = Vec::with_capacity(lines.len());
         loop {
             let (_, logical) = iter.line_extents();
-            line_x.push(units(logical.x()));
-            if !iter.next_line() {
-                break;
-            }
+            x.push(units(logical.x()));
+            if !iter.next_line() { break; }
         }
-        assert_eq!(lines.len(), line_x.len());
-        Self { text, placements, lines, line_x, _layout: layout }
+        assert_eq!(lines.len(), x.len());
+        Self { measured, lines, x, _layout: layout }
+    }
+}
+
+struct VisualLine {
+    paragraph: Rc<ShapedParagraph>,
+    index: usize,
+    base: usize,
+}
+
+impl VisualLine {
+    fn line(&self) -> &pango::LayoutLine {
+        &self.paragraph.lines[self.index]
+    }
+    fn x(&self) -> f64 {
+        self.paragraph.x[self.index]
+    }
+}
+
+struct Snapshot {
+    text: String,
+    plan: Plan,
+    lines: Vec<VisualLine>,
+    char_offsets: Vec<usize>,
+    cache: HashMap<String, Rc<ShapedParagraph>>,
+    context_serial: u32,
+    misses: usize,
+}
+
+impl Snapshot {
+    fn new(area: &gtk::DrawingArea, text: String, previous: Option<&Self>) -> Self {
+        let context_serial = area.pango_context().serial();
+        let previous = previous.filter(|p| p.context_serial == context_serial);
+        let mut cache = HashMap::new();
+        let mut measured = Vec::new();
+        let mut lines = Vec::new();
+        let mut base = 0;
+        let mut misses = 0;
+        for part in text.split_inclusive('\n').chain((text.is_empty() || text.ends_with('\n')).then_some("")) {
+            let shaped = cache.entry(part.to_owned()).or_insert_with(|| {
+                if let Some(old) = previous.and_then(|p| p.cache.get(part)) {
+                    old.clone()
+                } else {
+                    misses += 1;
+                    Rc::new(ShapedParagraph::new(area, part))
+                }
+            });
+            for (index, line) in shaped.measured.iter().enumerate() {
+                measured.push(Line {
+                    source: (base + line.source.start)..(base + line.source.end),
+                    height: line.height,
+                });
+                lines.push(VisualLine { paragraph: shaped.clone(), index, base });
+            }
+            base += part.len();
+        }
+        let plan = match previous {
+            Some(old) => old.plan.reflow(&measured, text.len(), BODY),
+            None => Plan::full(&measured, text.len(), BODY),
+        }.expect("fixture lines fit page body");
+        let char_offsets = text.char_indices().map(|(i, _)| i).chain(std::iter::once(text.len())).collect();
+        Self { text, plan, lines, char_offsets, cache, context_serial, misses }
     }
 
     fn pages(&self) -> usize {
-        self.placements.last().map_or(1, |p| p.page + 1)
+        self.plan.placements.last().map_or(1, |p| p.page + 1)
     }
 
     fn byte_at_char(&self, offset: i32) -> usize {
-        self.text.char_indices().nth(offset.max(0) as usize)
-            .map_or(self.text.len(), |(byte, _)| byte)
+        self.char_offsets.get(offset.max(0) as usize).copied().unwrap_or(self.text.len())
     }
 
     fn char_at_byte(&self, byte: usize) -> i32 {
-        self.text[..byte].chars().count() as i32
+        self.char_offsets.binary_search(&byte).expect("Pango offset at UTF-8 character boundary") as i32
     }
 
     fn line_at_byte(&self, byte: usize) -> usize {
-        self.placements.partition_point(|p| p.source.start <= byte)
+        self.plan.placements.partition_point(|p| p.source.start <= byte)
             .saturating_sub(1)
     }
 
     fn line_end(&self, i: usize) -> usize {
-        (self.lines[i].start_index() + self.lines[i].length()) as usize
+        let visual = &self.lines[i];
+        let line = visual.line();
+        visual.base + (line.start_index() + line.length()) as usize
     }
 
     fn caret_x(&self, i: usize, byte: usize) -> f64 {
-        let index = byte.clamp(self.placements[i].source.start, self.line_end(i));
-        self.line_x[i] + units(self.lines[i].index_to_x(index as i32, false))
+        let visual = &self.lines[i];
+        let index = byte.clamp(self.plan.placements[i].source.start, self.line_end(i)) - visual.base;
+        visual.x() + units(visual.line().index_to_x(index as i32, false))
     }
 
     fn hit_line(&self, i: usize, x: f64) -> i32 {
-        let relative = ((x - self.line_x[i]) * f64::from(pango::SCALE)).round() as i32;
-        let hit = self.lines[i].x_to_index(relative);
-        let byte = (hit.index().max(0) as usize).min(self.line_end(i));
+        let visual = &self.lines[i];
+        let relative = ((x - visual.x()) * f64::from(pango::SCALE)).round() as i32;
+        let hit = visual.line().x_to_index(relative);
+        let byte = (visual.base + hit.index().max(0) as usize).min(self.line_end(i));
         let offset = self.char_at_byte(byte) + hit.trailing();
         offset.min(self.char_at_byte(self.line_end(i)))
     }
 
+    fn line_range(&self, first: usize, end: usize) -> std::ops::Range<usize> {
+        self.plan.placements.partition_point(|p| p.page < first)..
+            self.plan.placements.partition_point(|p| p.page < end)
+    }
+
     fn hit(&self, x: f64, y: f64) -> Option<i32> {
-        self.placements.iter().enumerate().find_map(|(i, p)| {
-            let (px, py) = origin(p.page);
+        if x < f64::from(GAP) || y < f64::from(GAP) { return None; }
+        let row = ((y - f64::from(GAP)) / f64::from(PAGE_H + GAP)).floor() as usize;
+        let col = ((x - f64::from(GAP)) / f64::from(PAGE_W + GAP)).floor() as usize;
+        if col > 1 || (row == 0 && col == 0) { return None; }
+        let page = if row == 0 { 0 } else { row * 2 - 1 + col };
+        if page >= self.pages() { return None; }
+        let (px, py) = origin(page);
+        if x >= px + f64::from(PAGE_W) { return None; }
+        self.line_range(page, page + 1).find_map(|i| {
+            let p = &self.plan.placements[i];
             let line_y = py + f64::from(MARGIN + p.y);
-            (x >= px && x < px + f64::from(PAGE_W)
-                && y >= line_y && y < line_y + f64::from(p.height))
+            (y >= line_y && y < line_y + f64::from(p.height))
                 .then(|| self.hit_line(i, x - px - f64::from(MARGIN)))
         })
     }
@@ -95,7 +168,7 @@ impl Snapshot {
     fn caret_rect(&self, offset: i32) -> gdk::Rectangle {
         let byte = self.byte_at_char(offset);
         let i = self.line_at_byte(byte);
-        let p = &self.placements[i];
+        let p = &self.plan.placements[i];
         let (px, py) = origin(p.page);
         gdk::Rectangle::new(
             (px + f64::from(MARGIN) + self.caret_x(i, byte)).round() as i32,
@@ -133,7 +206,11 @@ fn color(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, name: &str, fallback
 struct Surface {
     buffer: gtk::TextBuffer,
     area: gtk::DrawingArea,
-    scroll: gtk::ScrolledWindow,
+    viewport: gtk::Grid,
+    vadj: gtk::Adjustment,
+    hadj: gtk::Adjustment,
+    drawn_lines: Cell<usize>,
+    draw_count: Cell<usize>,
     im: gtk::IMMulticontext,
     snapshot: RefCell<Snapshot>,
 }
@@ -142,17 +219,22 @@ impl Surface {
     fn new(buffer: gtk::TextBuffer) -> Rc<Self> {
         let area = gtk::DrawingArea::builder()
             .focusable(true)
-            .content_width(SPREAD_W)
+            .hexpand(true).vexpand(true)
             .build();
-        let scroll = gtk::ScrolledWindow::builder().child(&area).build();
+        let vadj = gtk::Adjustment::new(0.0, 0.0, 0.0, 40.0, 400.0, 0.0);
+        let hadj = gtk::Adjustment::new(0.0, 0.0, 0.0, 40.0, 400.0, 0.0);
+        let viewport = gtk::Grid::new();
+        viewport.attach(&area, 0, 0, 1, 1);
+        viewport.attach(&gtk::Scrollbar::new(gtk::Orientation::Vertical, Some(&vadj)), 1, 0, 1, 1);
+        viewport.attach(&gtk::Scrollbar::new(gtk::Orientation::Horizontal, Some(&hadj)), 0, 1, 1, 1);
         let im = gtk::IMMulticontext::new();
         im.set_client_widget(Some(&area));
         // Commit-only spike: full preedit/surrounding text remains a gate.
         im.set_use_preedit(false);
-        let snapshot = Snapshot::new(&area, content(&buffer));
-        let state = Rc::new(Self { buffer, area, scroll, im, snapshot: RefCell::new(snapshot) });
+        let snapshot = Snapshot::new(&area, content(&buffer), None);
+        let state = Rc::new(Self { buffer, area, viewport, vadj, hadj, im, snapshot: RefCell::new(snapshot), drawn_lines: Cell::new(0), draw_count: Cell::new(0) });
         state.bind();
-        state.refresh();
+        state.configure_viewport();
         state
     }
 
@@ -163,6 +245,33 @@ impl Surface {
                 state.draw(cr);
             }
         });
+        let weak = Rc::downgrade(self);
+        self.area.connect_resize(move |_, _, _| {
+            if let Some(state) = weak.upgrade() {
+                state.configure_viewport();
+                state.reveal_caret();
+            }
+        });
+        for adjustment in [&self.vadj, &self.hadj] {
+            let weak = Rc::downgrade(self);
+            adjustment.connect_value_changed(move |_| {
+                if let Some(state) = weak.upgrade() {
+                    state.update_im_location();
+                    state.area.queue_draw();
+                }
+            });
+        }
+        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+        let weak = Rc::downgrade(self);
+        scroll.connect_scroll(move |_, dx, dy| {
+            if let Some(state) = weak.upgrade() {
+                state.hadj.set_value(state.hadj.value() + dx * 40.0);
+                state.vadj.set_value(state.vadj.value() + dy * 40.0);
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        self.area.add_controller(scroll);
         let weak = Rc::downgrade(self);
         self.buffer.connect_changed(move |_| {
             if let Some(state) = weak.upgrade() {
@@ -204,7 +313,7 @@ impl Surface {
         let weak = Rc::downgrade(self);
         click.connect_pressed(move |_, _, x, y| {
             if let Some(state) = weak.upgrade() {
-                let offset = state.snapshot.borrow().hit(x, y);
+                let offset = state.snapshot.borrow().hit(x + state.hadj.value(), y + state.vadj.value());
                 if let Some(offset) = offset {
                     state.area.grab_focus();
                     state.buffer.place_cursor(&state.buffer.iter_at_offset(offset));
@@ -229,19 +338,34 @@ impl Surface {
     }
 
     fn refresh(&self) {
-        let snapshot = Snapshot::new(&self.area, content(&self.buffer));
-        let (row, _) = facing_position(snapshot.pages() - 1);
-        self.area.set_content_height(GAP + (row as i32 + 1) * (PAGE_H + GAP));
-        *self.snapshot.borrow_mut() = snapshot;
-        self.area.queue_draw();
+        let next = Snapshot::new(&self.area, content(&self.buffer), Some(&self.snapshot.borrow()));
+        *self.snapshot.borrow_mut() = next;
+        self.configure_viewport();
         self.reveal_caret();
+    }
+
+    fn configure_viewport(&self) {
+        let (row, _) = facing_position(self.snapshot.borrow().pages() - 1);
+        let total_height = GAP + (row as i32 + 1) * (PAGE_H + GAP);
+        for (adj, size, total) in [(&self.hadj, self.area.width(), SPREAD_W), (&self.vadj, self.area.height(), total_height)] {
+            let page = f64::from(size.max(1));
+            adj.configure(adj.value(), 0.0, f64::from(total).max(page), 40.0, page * 0.9, page);
+        }
+        self.area.queue_draw();
+    }
+
+    fn update_im_location(&self) {
+        let r = self.snapshot.borrow().caret_rect(self.buffer.cursor_position());
+        let local = gdk::Rectangle::new(r.x() - self.hadj.value() as i32,
+            r.y() - self.vadj.value() as i32, r.width(), r.height());
+        self.im.set_cursor_location(&local);
     }
 
     fn reveal_caret(&self) {
         let rect = self.snapshot.borrow().caret_rect(self.buffer.cursor_position());
-        self.im.set_cursor_location(&rect);
-        self.scroll.vadjustment().clamp_page(f64::from(rect.y()), f64::from(rect.y() + rect.height()));
-        self.scroll.hadjustment().clamp_page(f64::from(rect.x()), f64::from(rect.x() + rect.width()));
+        self.vadj.clamp_page(f64::from(rect.y()), f64::from(rect.y() + rect.height()));
+        self.hadj.clamp_page(f64::from(rect.x()), f64::from(rect.x() + rect.width()));
+        self.update_im_location();
         self.area.queue_draw();
     }
 
@@ -249,8 +373,14 @@ impl Surface {
         let s = self.snapshot.borrow();
         color(&self.area, cr, "window_bg_color", (0.16, 0.16, 0.16));
         let _ = cr.paint();
-        let clip = cr.clip_extents().unwrap_or((0.0, 0.0, f64::from(SPREAD_W), f64::MAX));
-        for page in 0..s.pages() {
+        let _ = cr.save();
+        cr.translate(-self.hadj.value(), -self.vadj.value());
+        let clip = cr.clip_extents().unwrap_or((0.0, 0.0, f64::from(SPREAD_W), f64::from(PAGE_H)));
+        let row_at = |y: f64| ((y - f64::from(GAP)).max(0.0) / f64::from(PAGE_H + GAP)).floor() as usize;
+        let first = row_at(clip.1).saturating_mul(2).saturating_sub(1);
+        let end = (row_at(clip.3).saturating_mul(2) + 1).min(s.pages());
+        let mut drawn = 0;
+        for page in first..end {
             let (x, y) = origin(page);
             if y + f64::from(PAGE_H) < clip.1 || y > clip.3 {
                 continue;
@@ -265,20 +395,23 @@ impl Surface {
         let selection = self.buffer.selection_bounds().map(|(a, b)| {
             (s.byte_at_char(a.offset()), s.byte_at_char(b.offset()))
         });
-        for (i, p) in s.placements.iter().enumerate() {
+        for i in s.line_range(first, end) {
+            let p = &s.plan.placements[i];
             let (px, py) = origin(p.page);
             let y = py + f64::from(MARGIN + p.y);
             if y + f64::from(p.height) < clip.1 || y > clip.3 {
                 continue;
             }
             let x = px + f64::from(MARGIN);
-            let line = &s.lines[i];
+            drawn += 1;
+            let visual = &s.lines[i];
+            let line = visual.line();
             if let Some((a, b)) = selection {
                 let start = a.max(p.source.start);
                 let end = b.min(s.line_end(i));
                 if start < end {
                     color(&self.area, cr, "accent_bg_color", (0.25, 0.50, 0.85));
-                    let ranges = line.x_ranges(start as i32, end as i32);
+                    let ranges = line.x_ranges((start - visual.base) as i32, (end - visual.base) as i32);
                     for &[start, end] in ranges.as_chunks::<2>().0 {
                         cr.rectangle(x + units(start), y, units(end - start), f64::from(p.height));
                     }
@@ -287,7 +420,7 @@ impl Surface {
             }
             color(&self.area, cr, "view_fg_color", (0.12, 0.12, 0.12));
             let (_, logical) = line.pixel_extents();
-            cr.move_to(x + s.line_x[i], y - f64::from(logical.y()));
+            cr.move_to(x + visual.x(), y - f64::from(logical.y()));
             pangocairo::functions::show_layout_line(cr, line);
         }
         if self.area.has_focus() {
@@ -296,6 +429,9 @@ impl Surface {
             cr.rectangle(f64::from(r.x()), f64::from(r.y()), 1.5, f64::from(r.height()));
             let _ = cr.fill();
         }
+        let _ = cr.restore();
+        self.drawn_lines.set(drawn);
+        self.draw_count.set(self.draw_count.get() + 1);
     }
 
     fn replace_selection(&self, text: &str) {
@@ -358,7 +494,7 @@ impl Surface {
                     let byte = s.byte_at_char(cursor.offset());
                     let i = s.line_at_byte(byte);
                     match key {
-                        Key::Home => s.char_at_byte(s.placements[i].source.start),
+                        Key::Home => s.char_at_byte(s.plan.placements[i].source.start),
                         Key::End => s.char_at_byte(s.line_end(i)),
                         Key::Up => s.hit_line(i.saturating_sub(1), s.caret_x(i, byte)),
                         _ => s.hit_line((i + 1).min(s.lines.len() - 1), s.caret_x(i, byte)),
@@ -396,17 +532,17 @@ fn fixture() -> String {
         + "\n\nUna seconda scena. È e\u{301} 🌱.\n"
 }
 
-fn make_buffer() -> gtk::TextBuffer {
+fn make_buffer(large: bool) -> gtk::TextBuffer {
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_enable_undo(false);
-    buffer.set_text(&fixture());
+    buffer.set_text(&if large { stesura_pagination_spike::sample::manuscript(true) } else { fixture() });
     buffer.set_enable_undo(true);
     buffer.place_cursor(&buffer.start_iter());
     buffer
 }
 
-fn build(app: &adw::Application, report: Option<Rc<RefCell<File>>>) {
-    let buffer = make_buffer();
+fn build(app: &adw::Application, report: Option<Rc<RefCell<File>>>, large: bool) {
+    let buffer = make_buffer(large);
     let state = Surface::new(buffer.clone());
     let continuous = gtk::TextView::builder()
         .buffer(&buffer)
@@ -418,7 +554,7 @@ fn build(app: &adw::Application, report: Option<Rc<RefCell<File>>>) {
         .build();
     let continuous_scroll = gtk::ScrolledWindow::builder().child(&continuous).build();
     let stack = gtk::Stack::new();
-    stack.add_named(&state.scroll, Some("pages"));
+    stack.add_named(&state.viewport, Some("pages"));
     stack.add_named(&continuous_scroll, Some("continuous"));
     stack.set_visible_child_name("pages");
     stack.set_vexpand(true);
@@ -485,43 +621,43 @@ fn build(app: &adw::Application, report: Option<Rc<RefCell<File>>>) {
     state.reveal_caret();
 }
 
-pub fn run() {
-    run_app(None);
+pub fn run(large: bool) {
+    run_app(None, large);
 }
 
 pub fn run_e2e(path: &Path) -> std::io::Result<()> {
     let report = std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;
-    run_app(Some(Rc::new(RefCell::new(report))));
+    run_app(Some(Rc::new(RefCell::new(report))), false);
     Ok(())
 }
 
-fn run_app(report: Option<Rc<RefCell<File>>>) {
+fn run_app(report: Option<Rc<RefCell<File>>>, large: bool) {
     let app = adw::Application::builder()
         .application_id("io.github.paolo_santucci.Stesura.FacingPagesSpike")
         .flags(gio::ApplicationFlags::NON_UNIQUE).build();
-    app.connect_activate(move |app| build(app, report.clone()));
+    app.connect_activate(move |app| build(app, report.clone(), large));
     app.run_with_args(&["stesura-facing-pages-spike"]);
 }
 
 pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     gtk::init()?;
     adw::init()?;
-    let buffer = make_buffer();
+    let buffer = make_buffer(false);
     let state = Surface::new(buffer.clone());
     let original = content(&buffer);
     let (a, b, point, hit_expected) = {
         let s = state.snapshot.borrow();
-        let i = s.placements.windows(2).position(|w| w[0].page != w[1].page).unwrap() + 1;
-        let cut = s.placements[i].source.start;
+        let i = s.plan.placements.windows(2).position(|w| w[0].page != w[1].page).unwrap() + 1;
+        let cut = s.plan.placements[i].source.start;
         assert!(cut < original.find('\n').unwrap());
         let offset = s.char_at_byte(cut);
-        let p = &s.placements[i];
+        let p = &s.plan.placements[i];
         let (px, py) = origin(p.page);
         (offset - 3, offset + 3,
          (px + f64::from(MARGIN) + s.caret_x(i, cut), py + f64::from(MARGIN + p.y) + 2.0),
          offset)
     };
-    let window = gtk::Window::builder().default_width(960).default_height(740).child(&state.scroll).build();
+    let window = gtk::Window::builder().default_width(960).default_height(740).child(&state.viewport).build();
     window.present();
     crate::geometry::settle();
     assert!(state.area.is_mapped());
@@ -542,12 +678,66 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     buffer.redo();
     assert_eq!(content(&buffer), expected);
     let s = state.snapshot.borrow();
-    let reconstructed: String = s.placements.iter().map(|p| &s.text[p.source.clone()]).collect();
+    let reconstructed: String = s.plan.placements.iter().map(|p| &s.text[p.source.clone()]).collect();
     assert_eq!(reconstructed, expected);
     assert!(s.pages() > 2);
     drop(s);
     window.close();
     crate::geometry::settle();
     println!("Facing surface smoke: realized draw, cross-page hit/selection, shared native buffer, IM commit signal, undo/redo and exact source coverage.");
+    Ok(())
+}
+
+pub fn large_smoke() -> Result<(), Box<dyn std::error::Error>> {
+    gtk::init()?;
+    adw::init()?;
+    let buffer = make_buffer(true);
+    let initial = Instant::now();
+    let state = Surface::new(buffer.clone());
+    let cold_ms = initial.elapsed().as_secs_f64() * 1000.0;
+    let window = gtk::Window::builder().default_width(960).default_height(740).child(&state.viewport).build();
+    window.present();
+    state.area.grab_focus();
+    crate::geometry::settle();
+    assert!(state.area.is_mapped());
+    assert!(state.snapshot.borrow().pages() > 500);
+    assert!(state.draw_count.get() > 0);
+    assert!(state.drawn_lines.get() > 0 && state.drawn_lines.get() < 150);
+    assert!(state.area.height() < 1000);
+    println!("large editable viewport: {} words; {} pages; {:.2} ms cold; {} painted lines of {}",
+        content(&buffer).split_whitespace().count(), state.snapshot.borrow().pages(), cold_ms,
+        state.drawn_lines.get(), state.snapshot.borrow().lines.len());
+    for name in ["start", "middle", "end"] {
+        let mut iter = match name {
+            "start" => buffer.start_iter(),
+            "middle" => buffer.iter_at_offset(buffer.char_count() / 2),
+            _ => {
+                let mut end = buffer.end_iter();
+                end.backward_chars(3);
+                end
+            }
+        };
+        // Choose a point within a nonempty logical paragraph.
+        if iter.ends_line() { iter.backward_char(); }
+        buffer.place_cursor(&iter);
+        state.reveal_caret();
+        crate::geometry::settle();
+        let prior_draws = state.draw_count.get();
+        let now = Instant::now();
+        buffer.insert_at_cursor("È 🌱 ");
+        let sync_ms = now.elapsed().as_secs_f64() * 1000.0;
+        crate::geometry::settle();
+        let snap = state.snapshot.borrow();
+        assert_eq!(snap.text, content(&buffer));
+        let rebuilt: String = snap.plan.placements.iter().map(|p| &snap.text[p.source.clone()]).collect();
+        assert_eq!(rebuilt, snap.text);
+        assert!(snap.misses <= 1, "one changed paragraph");
+        assert!(state.draw_count.get() > prior_draws);
+        assert!(state.drawn_lines.get() > 0 && state.drawn_lines.get() < 150);
+        println!("large viewport {name}: {sync_ms:.2} ms synchronous buffer mutation/reflow; misses={}; prefix={}; recomputed={}; suffix={}; {} painted lines",
+            snap.misses, snap.plan.stats.prefix, snap.plan.stats.recomputed, snap.plan.stats.suffix, state.drawn_lines.get());
+    }
+    window.close();
+    crate::geometry::settle();
     Ok(())
 }

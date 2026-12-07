@@ -74,3 +74,10 @@ Requires xdotool; test-only --surface-e2e mode writes length-prefixed captures t
     cargo run --release -- --line-benchmark
 
 Pango shapes logical LF-separated paragraphs into visual lines, caches line metadata by paragraph text, and Rust reuses the unchanged prefix and stable suffix of the page plan. It compares all line placements and reconstructed UTF-8 bytes with a fresh full layout for edits at the start, middle and end of a synthetic 150k-word manuscript. Cache invalidation for font/width in the interactive widget is not implemented here. This reference algorithm scans metadata and clones placements; it excludes glyph rendering, viewport virtualization, memory and end-to-end frame latency. The editable surface has not yet been connected to this cache.
+
+## Integrated long-document surface
+
+    cargo run --release -- --surface-large
+    cargo run --release -- --surface-large-smoke
+
+The editable candidate now retains immutable shaped paragraphs, reuses line placements with the stable-suffix reference algorithm, and draws only the viewport-sized native GTK surface using adjustments and GTK scrollbars. It builds a UTF-8 character index and locates visible page ranges with binary searches. The smoke uses the same visible surface and actual GtkTextBuffer edits at beginning, middle and end of the synthetic 150k-word corpus; asserts exact source coverage and bounded painted lines. Reported mutation time is synchronous buffer/reflow time, not key-to-photon latency. Cache keys are paragraph text and current Pango context serial for this fixed geometry. This is still a full metadata scan and retained paragraph layouts; memory, real fonts/styles/geometry invalidation and Wayland interaction must be measured, and IME preedit/Orca remain unimplemented.

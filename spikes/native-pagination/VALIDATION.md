@@ -42,3 +42,5 @@ Run in GNOME Wayland, with synthetic content only. Page one is right-hand; page 
 The automated X11 keyboard smoke (tools/keyboard_smoke.py) supersedes manual testing of the same basic key sequence when green. Local tests should target real Wayland rendering, native selection/scroll behavior, IME and accessibility rather than duplicating CI. The custom candidate deliberately lacks full preedit/Orca support; those are engineering blockers, not tests to burden the user with yet.
 
 Performance diagnostic: run cargo run --release -- --line-benchmark to compare line-level cached and full plans. The visible prototype still reshapes the small fixture synchronously. Do not feed real long manuscripts into it until viewport virtualization and incremental layout integration are implemented.
+
+Integrated candidate: `cargo run --release -- --surface-large` opens a synthetic 150k-word manuscript. Try a short insertion at Ctrl+Home, after scrolling to the middle, and Ctrl+End. Check the visible page and scroll position, not a millisecond threshold. The automated large smoke checks bounded drawing and source coverage separately.

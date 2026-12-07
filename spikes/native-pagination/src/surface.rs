@@ -5,7 +5,7 @@
 use adw::prelude::*;
 use gtk::{gdk, gio, glib, pango};
 use std::{cell::{Cell, RefCell}, collections::HashMap, fs::File, io::Write, path::Path, rc::Rc, time::Instant};
-use stesura_pagination_spike::incremental::Plan, line_pages::{facing_position, Line};
+use stesura_pagination_spike::{incremental::Plan, line_pages::{facing_position, Line}};
 
 const PAGE_W: i32 = 400;
 const PAGE_H: i32 = 520;
@@ -698,6 +698,9 @@ pub fn large_smoke() -> Result<(), Box<dyn std::error::Error>> {
     let window = gtk::Window::builder().default_width(960).default_height(740).child(&state.viewport).build();
     window.present();
     state.area.grab_focus();
+    crate::geometry::settle();
+    // GTK realization may change the Pango context. Warm the realized context before measuring edits.
+    state.refresh();
     crate::geometry::settle();
     assert!(state.area.is_mapped());
     assert!(state.snapshot.borrow().pages() > 500);

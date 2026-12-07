@@ -1,0 +1,17 @@
+[package]
+name = "stesura-pagination-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+[features]
+default = ["gui"]
+gui = ["dep:gtk", "dep:adw", "dep:pango", "dep:pangocairo"]
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_8"], optional = true }
+adw = { package = "libadwaita", version = "0.7", optional = true }
+pango = { version = "0.20", features = ["v1_50"], optional = true }
+pangocairo = { version = "0.20", optional = true }
+tempfile = "3"

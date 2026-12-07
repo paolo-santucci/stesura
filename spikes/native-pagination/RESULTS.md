@@ -62,3 +62,22 @@ GTK/Pango and Typst remain the approved architecture. Paragraph-tag pagination i
 ## Third experiment
 
 Native GTK drawing surface shares a GtkTextBuffer with a standard GtkTextView; Pango visual lines are drawn on facing pages and the smoke exercises cross-page hit/selection, IM commit signal and undo. CI results must be checked before scoring this experiment. No full IME, accessibility, incremental reshaping or full keyboard behavior is claimed.
+
+## CI evidence — geometry and line placement, commit 336424c
+
+[GitHub Actions run 47906240786](https://github.com/paolo-santucci/stesura/actions/runs/47906240786), job 146931417954, completed successfully. 11 unit tests passed (both feature sets), GTK buffer smoke and Pango/Rust line-level probe passed. Clippy succeeded with a style warning (subsequently addressed).
+
+Realized GTK 4 geometry: first six visual-line y positions 0,17,34,51,68,85 px. Desired gap after the second row: 0,17,124,141,158,175. Results:
+
+| Tag application | Observed y positions |
+| --- | --- |
+| pixels-above-lines on third row | 0,17,34,51,68,85 |
+| pixels-above-lines on paragraph start | 90,107,124,141,158,175 |
+| pixels-inside-wrap on third row | 0,17,34,51,68,85 |
+| pixels-inside-wrap on paragraph start | 0,107,214,321,428,535 |
+
+None produced the required single gap. GtkTextView paragraph padding tags are rejected as the final implementation of within-paragraph pagination. This is not a rejection of GtkTextView for the continuous view or GtkTextBuffer for shared editing state.
+
+Line-level Rust/Pango probe: 3,808 UTF-8 bytes, 63 shaped lines, 11 pages; edited 3,822 bytes, 63 lines, 11 pages. Both had exact source coverage and a break inside the long paragraph; facing-page coordinate tests passed. This validates layout placement, not editing or bidi caret movement.
+
+A separate real-keyboard X11 E2E script has been added for the facing-page candidate; its results are pending.

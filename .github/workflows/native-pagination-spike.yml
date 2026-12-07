@@ -25,7 +25,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 poppler-utils
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 poppler-utils xdotool
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - name: Domain tests
@@ -42,6 +42,8 @@ jobs:
         run: xvfb-run -a dbus-run-session -- cargo +stable run -- --line-probe
       - name: Editable facing-page surface smoke
         run: xvfb-run -a dbus-run-session -- cargo +stable run -- --surface-smoke
+      - name: Actual keyboard and clipboard E2E under Xvfb
+        run: xvfb-run -a dbus-run-session -- python3 tools/keyboard_smoke.py
       - name: Static analysis
         run: cargo +stable clippy --all-targets
       - name: Install pinned Typst

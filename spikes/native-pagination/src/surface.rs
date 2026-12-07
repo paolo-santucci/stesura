@@ -4,7 +4,7 @@
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib, pango};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, fs::File, io::Write, path::Path, rc::Rc};
 use stesura_pagination_spike::line_pages::{facing_position, pack, Placement};
 
 const PAGE_W: i32 = 400;
@@ -372,7 +372,7 @@ impl Surface {
                     if key == Key::BackSpace {
                         self.buffer.backspace(&mut cursor, true, true);
                     } else {
-                        let mut end = cursor;
+                        let mut end = self.buffer.iter_at_offset(cursor.offset());
                         end.forward_cursor_position();
                         self.buffer.delete(&mut cursor, &mut end);
                     }
@@ -405,7 +405,7 @@ fn make_buffer() -> gtk::TextBuffer {
     buffer
 }
 
-fn build(app: &adw::Application) {
+fn build(app: &adw::Application, report: Option<Rc<RefCell<File>>>) {
     let buffer = make_buffer();
     let state = Surface::new(buffer.clone());
     let continuous = gtk::TextView::builder()
@@ -431,7 +431,7 @@ fn build(app: &adw::Application) {
     layout.append(&header);
     layout.append(&stack);
     let window = adw::ApplicationWindow::builder()
-        .application(app).default_width(960).default_height(740).build();
+        .application(app).title("Stesura facing pages spike").default_width(960).default_height(740).build();
     window.set_content(Some(&layout));
     let weak = Rc::downgrade(&state);
     toggle.connect_toggled(move |button| {
@@ -451,6 +451,31 @@ fn build(app: &adw::Application) {
     action.connect_activate(move |_, _| toggle.set_active(!toggle.is_active()));
     window.add_action(&action);
     app.set_accels_for_action("win.toggle-pages", &["<Ctrl><Shift>p"]);
+    if let Some(report) = report {
+        let capture = gio::SimpleAction::new("capture-test-state", None);
+        let b = state.buffer.clone();
+        capture.connect_activate(move |_, _| {
+            let text = content(&b);
+            let cursor = b.cursor_position();
+            let anchor = b.iter_at_mark(&b.selection_bound()).offset();
+            // The test report is length-prefixed UTF-8 so it preserves every byte.
+            let mut file = report.borrow_mut();
+            let result = writeln!(file, "{} {} {}", text.len(), cursor, anchor)
+                .and_then(|_| file.write_all(text.as_bytes()))
+                .and_then(|_| file.write_all(b"\n"))
+                .and_then(|_| file.flush());
+            if let Err(error) = result { eprintln!("capture failed: {error}"); }
+        });
+        window.add_action(&capture);
+        app.set_accels_for_action("win.capture-test-state", &["<Ctrl><Alt>s"]);
+        let finish = gio::SimpleAction::new("finish-test", None);
+        let weak = window.downgrade();
+        finish.connect_activate(move |_, _| {
+            if let Some(window) = weak.upgrade() { window.close(); }
+        });
+        window.add_action(&finish);
+        app.set_accels_for_action("win.finish-test", &["<Ctrl><Alt>q"]);
+    }
     let owner = state.clone();
     window.connect_destroy(move |_| {
         owner.im.focus_out();
@@ -461,10 +486,20 @@ fn build(app: &adw::Application) {
 }
 
 pub fn run() {
+    run_app(None);
+}
+
+pub fn run_e2e(path: &Path) -> std::io::Result<()> {
+    let report = std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;
+    run_app(Some(Rc::new(RefCell::new(report))));
+    Ok(())
+}
+
+fn run_app(report: Option<Rc<RefCell<File>>>) {
     let app = adw::Application::builder()
         .application_id("io.github.paolo_santucci.Stesura.FacingPagesSpike")
         .flags(gio::ApplicationFlags::NON_UNIQUE).build();
-    app.connect_activate(build);
+    app.connect_activate(move |app| build(app, report.clone()));
     app.run_with_args(&["stesura-facing-pages-spike"]);
 }
 

@@ -42,6 +42,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "gui")]
         [flag] if flag == "--line-probe" => line_probe::probe()?,
         #[cfg(feature = "gui")]
+        [flag, report] if flag == "--surface-e2e" => surface::run_e2e(Path::new(report))?,
+        #[cfg(feature = "gui")]
         [flag] if flag == "--surface" => surface::run(),
         #[cfg(feature = "gui")]
         [flag] if flag == "--surface-smoke" => surface::smoke()?,
@@ -55,7 +57,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         [] => ui::run(sample::manuscript(false)),
         _ => {
             return Err(
-                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --geometry | --line-probe | --surface | --surface-smoke | --benchmark | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
+                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --geometry | --line-probe | --surface | --surface-smoke | --surface-e2e REPORT | --benchmark | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
             );
         }
     }

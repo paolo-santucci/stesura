@@ -61,3 +61,10 @@ For local GNOME tests, use [VALIDATION.md](VALIDATION.md). The first editor rema
 A small synthetic fixture in a single native GtkTextBuffer. Pango shapes visual lines, Rust assigns them to pages, and a GTK DrawingArea draws both facing pages using PangoCairo. Switch to a native continuous GtkTextView with Ctrl+Shift+P; both share the same selection, caret and undo history. Click a line, type, select with Shift+arrows, Ctrl+A/C/X/V, Ctrl+Z/Shift+Z. The smoke exercises a realized surface, Pango hit-test, cross-page buffer selection, IM commit signal and native undo/redo. It is not a full keyboard, IME or screen-reader E2E test.
 
 Known limits: complete document reshaped after every mutation, small fixture only; no preedit, surrounding-text exchange, Orca accessible text interface, full bidirectional visual cursor affinity, drag selection, preferred x across repeated vertical moves, rich text or single-page custom mode. No claim of production suitability. The preview and publication engine remain Typst, not this surface.
+
+### Actual keyboard E2E (X11 only)
+
+    cargo build
+    xvfb-run -a dbus-run-session -- python3 tools/keyboard_smoke.py
+
+Requires xdotool; test-only --surface-e2e mode writes length-prefixed captures to a new temporary file and exposes capture/quit accelerators. It never writes a manuscript. The script sends actual X11 key events, tests full cross-page selection, clipboard cut/paste, switch of editing surface with active selection, typing and native Undo/Redo. It is not a Wayland, IME preedit or accessibility test.

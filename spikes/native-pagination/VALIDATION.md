@@ -38,3 +38,5 @@ The line placement experiment proves only text coverage, line breaks and facing-
     cargo run --release -- --surface
 
 Run in GNOME Wayland, with synthetic content only. Page one is right-hand; page two and three form a spread. Test typing at a within-paragraph page break, Backspace/Delete, Shift+arrows across pages, Ctrl+C/X/V, Ctrl+Z/Shift+Z, Ctrl+Shift+P to continuous and back. Confirm no loss of text or selection and caret visibility. Test composing accented letters. Full IME preedit and Orca are intentionally missing; do not score them PASS just because simple commits work. Record exact failed actions or a short screen recording. This is not a candidate for use on an actual book.
+
+The automated X11 keyboard smoke (tools/keyboard_smoke.py) supersedes manual testing of the same basic key sequence when green. Local tests should target real Wayland rendering, native selection/scroll behavior, IME and accessibility rather than duplicating CI. The custom candidate deliberately lacks full preedit/Orca support; those are engineering blockers, not tests to burden the user with yet.

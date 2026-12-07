@@ -53,7 +53,7 @@ pub fn pack(lines: &[Line], text_len: usize, body: i32) -> Result<Vec<Placement>
 /// A zero-based page index, with page zero shown alone on the right.
 /// The coordinates are a projection, never part of the manuscript.
 pub fn facing_position(page: usize) -> (usize, usize) {
-    (page.div_ceil(2), usize::from(page % 2 == 0))
+    (page.div_ceil(2), usize::from(page.is_multiple_of(2)))
 }
 
 #[cfg(test)]

@@ -17,8 +17,8 @@ pub fn encode(text: &str) -> io::Result<String> {
                 '\r' | '\0' => return Err(invalid()),
                 ' ' if byte < first || byte >= end => result.push_str("&#32;"),
                 '\t' => result.push_str("&#9;"),
-                '\\' | '*' | '_' | '#' | '[' | ']' | '<' | '>' | '&' | '~' | '|' | '-' | '+' | '='
-                | '.' | ')' | '!' | '\u{60}' => {
+                '\\' | '*' | '_' | '#' | '[' | ']' | '<' | '>' | '&' | '~' | '|' | '-' | '+'
+                | '=' | '.' | ')' | '!' | '\u{60}' => {
                     result.push('\\');
                     result.push(ch);
                 }

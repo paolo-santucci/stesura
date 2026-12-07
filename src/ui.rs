@@ -152,10 +152,8 @@ impl Workspace {
                 true
             }
             Err(error) => {
-                self.editor_status.set_text(&format!(
-                    "{}: {error}",
-                    tr("Not saved", "Non salvato")
-                ));
+                self.editor_status
+                    .set_text(&format!("{}: {error}", tr("Not saved", "Non salvato")));
                 self.retry.set_visible(true);
                 false
             }
@@ -363,7 +361,9 @@ fn build_window(
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Separate development data from any future stable application data.
-    let root = glib::user_data_dir().join("stesura-development").join("library");
+    let root = glib::user_data_dir()
+        .join("stesura-development")
+        .join("library");
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
@@ -407,7 +407,10 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     let (window, state) = build_window(&app, Library::open(root.path())?);
     state.entry.set_text("Il ponte");
     state.create_book();
-    assert_eq!(state.stack.visible_child_name().as_deref(), Some("manuscript"));
+    assert_eq!(
+        state.stack.visible_child_name().as_deref(),
+        Some("manuscript")
+    );
     let id = state.current.borrow().as_ref().unwrap().manifest.book.id;
     let buffer = state.editor.buffer();
     let prose = "Elisa arrivò.\n«Sono qui». 🌱";
@@ -418,7 +421,10 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     state.shelf();
     assert_eq!(state.stack.visible_child_name().as_deref(), Some("library"));
     state.open_book(id);
-    assert_eq!(buffer.text(&buffer.start_iter(), &buffer.end_iter(), true), prose);
+    assert_eq!(
+        buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
+        prose
+    );
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");

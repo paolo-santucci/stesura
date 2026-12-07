@@ -66,7 +66,11 @@ impl Library {
         let mut books = Vec::new();
         for entry in fs::read_dir(&self.books)? {
             let entry = entry?;
-            if let Some(id) = entry.file_name().to_str().and_then(|s| Uuid::parse_str(s).ok()) {
+            if let Some(id) = entry
+                .file_name()
+                .to_str()
+                .and_then(|s| Uuid::parse_str(s).ok())
+            {
                 books.push(self.manifest(id)?);
             }
         }
@@ -140,7 +144,9 @@ impl Library {
         if regular_text(&path)? != opened.markdown {
             return Err(conflict());
         }
-        let parent = path.parent().ok_or_else(|| invalid("Missing chapter directory"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| invalid("Missing chapter directory"))?;
         if next == opened.markdown {
             return sync_directory(parent);
         }
@@ -169,7 +175,9 @@ impl Library {
             || manifest.book.format != "novel"
             || manifest.chapters.len() != 1
         {
-            return Err(invalid("Unsupported book schema or structure; original files untouched"));
+            return Err(invalid(
+                "Unsupported book schema or structure; original files untouched",
+            ));
         }
         let chapter = &manifest.chapters[0];
         if chapter.kind != "chapter" || chapter.file != chapter_file(chapter.id) {
@@ -217,7 +225,10 @@ fn regular_text(path: &Path) -> io::Result<String> {
 }
 
 fn durable_create(path: &Path, data: &[u8]) -> io::Result<()> {
-    let mut file = fs::OpenOptions::new().create_new(true).write(true).open(path)?;
+    let mut file = fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(path)?;
     file.write_all(data)?;
     file.sync_all()
 }

@@ -6,6 +6,7 @@ on:
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'src/**'
       - 'tests/**'
       - 'data/**'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'src/**'
       - 'tests/**'
       - 'data/**'
@@ -39,16 +41,10 @@ jobs:
           pkg-config --modversion gtk4 libadwaita-1
       - name: Rust toolchain
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup show
           rustc --version
-      - name: Dependency lock (bootstrap only)
-        run: |
-          if [ ! -f Cargo.lock ]; then
-            cargo generate-lockfile
-            echo STESURA_LOCK_BEGIN
-            cat Cargo.lock
-            echo STESURA_LOCK_END
-          fi
+      - name: Committed lockfile gate
+        run: git ls-files --error-unmatch Cargo.lock
       - name: Domain tests
         run: cargo test --locked --no-default-features
       - name: Native build and tests
@@ -59,5 +55,3 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Formatting
         run: cargo fmt --all -- --check
-      - name: Committed lockfile gate
-        run: git ls-files --error-unmatch Cargo.lock

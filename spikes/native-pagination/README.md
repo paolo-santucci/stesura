@@ -43,3 +43,12 @@ Test physical page geometry and keyboard selection on a realized widget, long pa
 ## Experimental results
 
 See [RESULTS.md](RESULTS.md). Run the optional native measurement benchmark with `cargo run --release -- --benchmark`. The standalone Pango probe is a diagnostic only, not a production dependency or a substitute for Rust/GTK tests.
+
+## Second experiment: actual geometry and line-level layout
+
+    cargo run -- --geometry
+    cargo run -- --line-probe
+
+The first command realizes a GtkTextView and tests whether paragraph padding tags can create exactly one gap at an arbitrary wrapped line without changing the manuscript. A reported false is a negative feasibility result, not a failed diagnostic. The second shapes text with Pango, packs visual lines into page bodies, preserves exact UTF-8 source coverage and calculates facing-page positions. It is layout-only: no new editable surface, cursor hit-test or accessibility implementation yet. Pango >= 1.50 is required for line indices. Both run in CI under Xvfb.
+
+For local GNOME tests, use [VALIDATION.md](VALIDATION.md). The first editor remains a paragraph-tag experiment, not the intended production surface.

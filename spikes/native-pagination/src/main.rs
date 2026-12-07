@@ -4,6 +4,10 @@ use stesura_pagination_spike::{publication, sample};
 
 #[cfg(feature = "gui")]
 mod ui;
+#[cfg(feature = "gui")]
+mod geometry;
+#[cfg(feature = "gui")]
+mod line_probe;
 
 fn main() -> ExitCode {
     match run() {
@@ -32,6 +36,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "gui")]
         [flag] if flag == "--smoke" => ui::smoke()?,
         #[cfg(feature = "gui")]
+        [flag] if flag == "--geometry" => geometry::probe()?,
+        #[cfg(feature = "gui")]
+        [flag] if flag == "--line-probe" => line_probe::probe()?,
+        #[cfg(feature = "gui")]
         [flag] if flag == "--benchmark" => ui::benchmark()?,
         #[cfg(feature = "gui")]
         [flag] if flag == "--large" => ui::run(sample::manuscript(true)),
@@ -41,7 +49,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         [] => ui::run(sample::manuscript(false)),
         _ => {
             return Err(
-                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --benchmark | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
+                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --geometry | --line-probe | --benchmark | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
             );
         }
     }

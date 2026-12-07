@@ -37,3 +37,7 @@ No spike, benchmark or implementation is claimed complete. If feasibility tests 
 - Branch: `spike/native-pagination`; draft PR #2, stacked on architecture PR #1.
 - Prototype under `spikes/native-pagination/`: one GtkTextBuffer, Pango paragraph measurement cache, pure Rust paragraph packing, derived layout tags, local Typst CLI export. Deliberately approximate and disposable.
 - See [validation log](spikes/native-pagination/RESULTS.md) for measured Pango-only results and blockers. The standalone runtime test passed; Rust/GTK/Typst compilation and UI validation remain pending. Do not mark the ADR validated or either spike complete.
+
+### CI and next experiment
+
+Initial CI run [47904540195](https://github.com/paolo-santucci/stesura/actions/runs/47904540195) passed Rust build/tests, GTK buffer smoke, measurement benchmark and Typst PDF smoke. Local GTK 3 geometry diagnostic confirmed paragraph-scoped padding, not arbitrary line gaps. Added a GTK 4 realized geometry diagnostic and a Pango/Rust line-level page-placement experiment; see RESULTS.md and VALIDATION.md in the spike. Neither is equivalent to an editable facing-page surface. Preserve the approved ADR, reject premature claims of full validation and keep SP-01/SP-05 open.

@@ -41,3 +41,20 @@ Reproduce on Linux with Python 3 and the Pango/PangoCairo runtime libraries:
     python3 tools/pango_probe.py
 
 The Rust benchmark in the workflow checks the prototype's own measurement path separately. Neither the Rust benchmark nor the GTK smoke test was executed locally.
+
+## CI evidence — prototype commit b100361
+
+[GitHub Actions run 47904540195](https://github.com/paolo-santucci/stesura/actions/runs/47904540195), job 146925652520, completed successfully. This supersedes the earlier missing-CI status, not the local environment limitations.
+
+- Seven Rust unit tests passed with and without GUI; native GTK buffer smoke passed; Clippy step succeeded.
+- Rust/Pango release benchmark: 150,043 words; 2,832 initial measurements; 208.76 ms cold, 2.43 ms warm, 4.05 ms edited; one newly measured paragraph; 708 -> 709 estimated pages. Different fonts/environment explain why estimated counts need not match the earlier Python probe. These are not end-to-end UI timings.
+- Typst 0.13.1 generated a one-page 432 x 648 pt PDF. Extracted text contains the expected Italian prose and literal Typst-like input. Existing-output refusal check passed. No claim about KDP certification, all fonts or preview consistency.
+- Xvfb job logged missing accessibility bus and software rendering warnings. Orca, IME and real GNOME session remain unverified.
+
+## Local GTK 3 diagnostic (not a GTK 4 result)
+
+Realized GtkTextView with seven wrapped rows in one paragraph plus a second paragraph; y positions initially 0, 19, 38, 57, 76, 95, 114, 133 px. Applying 90 px pixels-above-lines to the third wrapped row left every position unchanged. Applying it at the paragraph start moved every row by 90 px. pixels-inside-wrap at the third wrapped row did nothing; at the paragraph start it increased every wrapped-line gap by 90 px. None produced the required single gap after the second row. Tag removal restored geometry. GTK 3 is only corroboration; the GTK 4 realized diagnostic is the decisive version-specific experiment.
+
+## Decision boundary
+
+GTK/Pango and Typst remain the approved architecture. Paragraph-tag pagination is not a production candidate for true within-paragraph page breaks or facing pages. Do not select a custom editing widget solely from a layout-only test: native editing, IME, accessibility, clipboard, selection, undo, keyboard navigation and a performance comparison must be demonstrated first. See VALIDATION.md. SP-01 and SP-05 remain open.

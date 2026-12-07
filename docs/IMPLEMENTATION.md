@@ -1,0 +1,30 @@
+# Implementation and UAT gates
+
+Status: implementation in progress. This is a working roadmap, not a reduction of the specification. The full baseline is docs/SPECIFICATION.md (v0.4), including all stable requirement IDs. NEO reference is paolo-santucci/neo at f559fd1f0cb9189ce62126b96967d0f5be3307dd. Native visual design follows the official GNOME HIG. The two preserved icon candidates under design/icons are not a final selection. GPL-3.0-only follows the repository license; provisional application ID is io.github.paolo_santucci.Stesura.
+
+## Delivery policy
+
+Work on feature/application, stacked on the validated spike; no merge to main, release publication or changes to NEO without explicit approval. Use synthetic data, small reviewable commits and tests first. Never drop a parity requirement or silently change an approved architectural decision. Record actual CI results (commit and run links), blockers and assumptions in DEVELOPMENT.md. Avoid creating a parallel canonical format. Never declare a test passed before evidence exists.
+
+## Increments
+
+1. Bootstrap: native application, domain tests, GitHub Actions, pinned lockfile/toolchain, desktop/AppStream metadata, Flatpak manifest/build/smoke, Italian/English localization. Initial library/edit/save/reopen vertical slice.
+2. SP-01/02/03: typed semantic Markdown model, lossless round-trip, continuous multi-file book, stable chapter IDs/titles, scene/chapter creation through Enter gestures, native undo and recovery, file conflict/backup/snapshot safety and portal integration.
+3. Editor and layout: integrate the experimentally validated GtkTextBuffer/Pango/Rust paginated engine without promoting the spike's incomplete input layer unchanged. Continuous, single and facing pages, native accessible text/Orca, complete IME preedit/surrounding text, keyboard navigation, selection, clipboard, styling, incremental reflow and realistic benchmarks.
+4. Contextual panels and bottom navigation: Manuscript, Notes, Outline, Darlings, return to library. Native minimal header bar and standard theme, no duplicate top navigation. List/Cards chapter groups start on their own row; loose cards, notes, footnotes, placeholders, undo and keyboard alternatives for every drag/drop.
+5. Remaining narrative features, preferences, Italian spelling and all baseline languages, goals, focus, Vim, LitRPG, screenplay, TTS, library/pen names, covers, anthologies, front/back matter and optional services.
+6. Import/export and publication: Typst preview/PDF parity, KDP, screenplay, EPUB/DOCX/HTML/TXT/MD/FDX/Fountain, NEO parity audit, Flatpak offline and license/security checks.
+7. User-test readiness and final stable release gate. UAT is separate from stable publication. Full mandatory scope remains binding.
+
+## First user-test candidate: mandatory before notification
+
+- User-facing build is installable as Flatpak with a documented safe isolated test library; native GNOME theme and essential UI.
+- Library, new/open book, continuous multi-chapter writing, chapter titles and scene breaks, save/reopen, stable IDs, recovery and no known data-loss bug. No fake controls or unsupported operations enabled without disclosure.
+- Single/facing editable pagination, text and selection continuity, tested Unicode, Undo/Redo, real input and keyboard-first core flows. Native IME and accessible text implementation present with automated interface checks, and explicit local UAT checks for real GNOME/Orca/Wayland.
+- Outline Cards chapter-row invariant, List and chapter navigation, core notes and Darlings, core formatting and Italian spellcheck; print/PDF preview and export basic narrative fixture.
+- All applicable CI checks on the exact candidate commit pass: format, strict Clippy, locked builds, Rust unit/integration tests, real GTK keyboard smoke, Markdown and data-safety regressions, Flatpak build/smoke, audit. Coverage and remaining gaps recorded. No known critical defect.
+- Document install steps and specific manual acceptance checklist; record implemented/unimplemented requirements and known limitations. Do not announce a stable or full-parity release merely because an alpha is ready for UAT. Subsequent mandatory functionality remains tracked.
+
+## Current milestone
+
+First vertical slice deliberately supports only one chapter and a strict reversible prose subset. Manifest rejects unknown fields and paths; storage detects observed external changes and refuses overwrites, but cannot yet eliminate an external writer's check/rename race. Synchronous save and no journal/recovery are engineering limitations. No general Markdown parser, rich text, structural undo, paginated production surface or Flatpak yet. CI bootstraps the lockfile but requires the committed lock for a green gate. Use CI logs to capture the generated lockfile; then enforce pinned toolchain and lock, formatting and no warning policy. Do not ask the owner to test this checkpoint.

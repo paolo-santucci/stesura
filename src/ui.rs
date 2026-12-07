@@ -1,0 +1,426 @@
+//! First application vertical slice: library, continuous editor and durable save.
+//! The specialized paginated widget remains a separately tested spike.
+
+use adw::prelude::*;
+use gtk::{gdk, gio, glib};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+use stesura::storage::{Library, OpenedBook};
+use uuid::Uuid;
+
+const APP_ID: &str = "io.github.paolo_santucci.Stesura";
+
+fn italian() -> bool {
+    glib::language_names()
+        .first()
+        .is_some_and(|language| language.starts_with("it"))
+}
+
+fn tr(english: &'static str, italian_text: &'static str) -> &'static str {
+    if italian() {
+        italian_text
+    } else {
+        english
+    }
+}
+
+struct Workspace {
+    library: Library,
+    current: RefCell<Option<OpenedBook>>,
+    pending: RefCell<Option<glib::SourceId>>,
+    stack: gtk::Stack,
+    title: adw::WindowTitle,
+    list: gtk::Box,
+    entry: gtk::Entry,
+    library_status: gtk::Label,
+    editor_status: gtk::Label,
+    retry: gtk::Button,
+    editor: gtk::TextView,
+}
+
+impl Workspace {
+    fn refresh_library(self: &Rc<Self>) {
+        while let Some(child) = self.list.first_child() {
+            self.list.remove(&child);
+        }
+        match self.library.list() {
+            Ok(books) => {
+                self.library_status.set_text(if books.is_empty() {
+                    tr("Create your first book.", "Crea il tuo primo libro.")
+                } else {
+                    ""
+                });
+                for book in books {
+                    let button = gtk::Button::with_label(&book.book.title);
+                    button.set_halign(gtk::Align::Fill);
+                    let id = book.book.id;
+                    let weak = Rc::downgrade(self);
+                    button.connect_clicked(move |_| {
+                        if let Some(state) = weak.upgrade() {
+                            state.open_book(id);
+                        }
+                    });
+                    self.list.append(&button);
+                }
+            }
+            Err(error) => self.library_status.set_text(&error.to_string()),
+        }
+    }
+
+    fn create_book(&self) {
+        let language = if italian() { "it-IT" } else { "en" };
+        match self.library.create(&self.entry.text(), language) {
+            Ok(book) => {
+                self.entry.set_text("");
+                if let Err(error) = self.enter_book(book) {
+                    self.library_status.set_text(&error.to_string());
+                }
+            }
+            Err(error) => self.library_status.set_text(&error.to_string()),
+        }
+    }
+
+    fn open_book(&self, id: Uuid) {
+        match self.library.load(id).and_then(|book| self.enter_book(book)) {
+            Ok(()) => {}
+            Err(error) => self.library_status.set_text(&error.to_string()),
+        }
+    }
+
+    fn enter_book(&self, book: OpenedBook) -> std::io::Result<()> {
+        let prose = book.prose()?;
+        let title = book.manifest.book.title.clone();
+        let buffer = self.editor.buffer();
+        buffer.set_enable_undo(false);
+        buffer.set_text(&prose);
+        buffer.set_enable_undo(true);
+        buffer.place_cursor(&buffer.start_iter());
+        buffer.set_modified(false);
+        self.title.set_title(&title);
+        self.title.set_subtitle("");
+        *self.current.borrow_mut() = Some(book);
+        self.stack.set_visible_child_name("manuscript");
+        self.update_status(&prose);
+        self.editor.grab_focus();
+        Ok(())
+    }
+
+    fn update_status(&self, prose: &str) {
+        self.editor_status.set_text(&format!(
+            "{} {} · {}",
+            prose.split_whitespace().count(),
+            tr("words", "parole"),
+            tr("Saved", "Salvato"),
+        ));
+        self.retry.set_visible(false);
+    }
+
+    fn schedule(self: &Rc<Self>) {
+        if self.current.borrow().is_none() {
+            return;
+        }
+        if let Some(id) = self.pending.borrow_mut().take() {
+            id.remove();
+        }
+        self.editor_status
+            .set_text(tr("Unsaved changes", "Modifiche da salvare"));
+        let weak = Rc::downgrade(self);
+        let id = glib::timeout_add_local_once(Duration::from_millis(800), move || {
+            if let Some(state) = weak.upgrade() {
+                state.pending.borrow_mut().take();
+                state.flush();
+            }
+        });
+        *self.pending.borrow_mut() = Some(id);
+    }
+
+    fn flush(&self) -> bool {
+        if let Some(id) = self.pending.borrow_mut().take() {
+            id.remove();
+        }
+        let buffer = self.editor.buffer();
+        let mut current = self.current.borrow_mut();
+        let Some(book) = current.as_mut() else {
+            return true;
+        };
+        let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
+        match self.library.save(book, &text) {
+            Ok(()) => {
+                buffer.set_modified(false);
+                self.update_status(&text);
+                true
+            }
+            Err(error) => {
+                self.editor_status.set_text(&format!(
+                    "{}: {error}",
+                    tr("Not saved", "Non salvato")
+                ));
+                self.retry.set_visible(true);
+                false
+            }
+        }
+    }
+
+    fn shelf(self: &Rc<Self>) {
+        if !self.flush() {
+            return;
+        }
+        self.current.borrow_mut().take();
+        self.editor.buffer().set_text("");
+        self.title.set_title("Stesura");
+        self.title.set_subtitle(tr("Library", "Libreria"));
+        self.refresh_library();
+        self.stack.set_visible_child_name("library");
+        self.entry.grab_focus();
+    }
+}
+
+fn install_style() {
+    let css = gtk::CssProvider::new();
+    css.load_from_data("textview.manuscript { font-family: serif; font-size: 18px; }");
+    if let Some(display) = gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &css,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
+fn margin(widget: &impl IsA<gtk::Widget>, value: i32) {
+    widget.set_margin_start(value);
+    widget.set_margin_end(value);
+    widget.set_margin_top(value);
+    widget.set_margin_bottom(value);
+}
+
+fn build_window(
+    app: &adw::Application,
+    library: Library,
+) -> (adw::ApplicationWindow, Rc<Workspace>) {
+    install_style();
+    let title = adw::WindowTitle::new("Stesura", tr("Library", "Libreria"));
+    let header = adw::HeaderBar::new();
+    header.set_title_widget(Some(&title));
+
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let entry = gtk::Entry::new();
+    entry.set_placeholder_text(Some(tr("Book title", "Titolo del libro")));
+    entry.update_property(&[gtk::accessible::Property::Label(tr(
+        "Book title",
+        "Titolo del libro",
+    ))]);
+    let create = gtk::Button::with_mnemonic(tr("_New book", "_Nuovo libro"));
+    create.add_css_class("suggested-action");
+    let library_status = gtk::Label::new(None);
+    library_status.set_wrap(true);
+    let shelf = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    margin(&shelf, 24);
+    let shelf_heading = gtk::Label::new(Some(tr("Your books", "I tuoi libri")));
+    shelf_heading.add_css_class("title-1");
+    shelf.append(&shelf_heading);
+    shelf.append(&entry);
+    shelf.append(&create);
+    shelf.append(&library_status);
+    shelf.append(&list);
+    let library_scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .child(&shelf)
+        .build();
+    let library_page = adw::Clamp::builder()
+        .maximum_size(560)
+        .child(&library_scroll)
+        .build();
+
+    let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
+    buffer.set_enable_undo(true);
+    let editor = gtk::TextView::builder()
+        .buffer(&buffer)
+        .wrap_mode(gtk::WrapMode::WordChar)
+        .left_margin(44)
+        .right_margin(44)
+        .top_margin(36)
+        .bottom_margin(36)
+        .pixels_below_lines(10)
+        .accepts_tab(false)
+        .vexpand(true)
+        .build();
+    editor.add_css_class("manuscript");
+    editor.update_property(&[gtk::accessible::Property::Label(tr(
+        "Manuscript",
+        "Manoscritto",
+    ))]);
+    let editor_scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&editor)
+        .build();
+    let clamp = adw::Clamp::builder()
+        .maximum_size(720)
+        .child(&editor_scroll)
+        .vexpand(true)
+        .build();
+    let editor_status = gtk::Label::new(None);
+    editor_status.set_wrap(true);
+    editor_status.set_hexpand(true);
+    editor_status.set_xalign(1.0);
+    let retry = gtk::Button::with_label(tr("Retry save", "Riprova salvataggio"));
+    retry.set_visible(false);
+    let back = gtk::Button::with_mnemonic(tr("_Library", "_Libreria"));
+    let footer = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    margin(&footer, 6);
+    footer.append(&back);
+    footer.append(&retry);
+    footer.append(&editor_status);
+    let manuscript = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    manuscript.append(&clamp);
+    manuscript.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    manuscript.append(&footer);
+    let stack = gtk::Stack::new();
+    stack.add_named(&library_page, Some("library"));
+    stack.add_named(&manuscript, Some("manuscript"));
+    stack.set_visible_child_name("library");
+    stack.set_vexpand(true);
+    let layout = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    layout.append(&header);
+    layout.append(&stack);
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Stesura")
+        .default_width(1000)
+        .default_height(760)
+        .build();
+    window.set_content(Some(&layout));
+
+    let state = Rc::new(Workspace {
+        library,
+        current: RefCell::new(None),
+        pending: RefCell::new(None),
+        stack,
+        title,
+        list,
+        entry,
+        library_status,
+        editor_status,
+        retry,
+        editor,
+    });
+    let weak = Rc::downgrade(&state);
+    create.connect_clicked(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.create_book();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    state.entry.connect_activate(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.create_book();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    back.connect_clicked(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.shelf();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    state.retry.connect_clicked(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.flush();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    buffer.connect_changed(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.schedule();
+        }
+    });
+
+    let action = gio::SimpleAction::new("library", None);
+    let weak = Rc::downgrade(&state);
+    action.connect_activate(move |_, _| {
+        if let Some(state) = weak.upgrade() {
+            state.shelf();
+        }
+    });
+    window.add_action(&action);
+    app.set_accels_for_action("win.library", &["<Alt>Left"]);
+    let owner = state.clone();
+    window.connect_close_request(move |_| {
+        if owner.flush() {
+            glib::Propagation::Proceed
+        } else {
+            owner.retry.grab_focus();
+            glib::Propagation::Stop
+        }
+    });
+    state.refresh_library();
+    window.present();
+    state.entry.grab_focus();
+    (window, state)
+}
+
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Separate development data from any future stable application data.
+    let root = glib::user_data_dir().join("stesura-development").join("library");
+    let app = adw::Application::builder().application_id(APP_ID).build();
+    app.connect_activate(move |app| {
+        if let Some(window) = app.active_window() {
+            window.present();
+            return;
+        }
+        match Library::open(&root) {
+            Ok(library) => {
+                build_window(app, library);
+            }
+            Err(error) => {
+                let label = gtk::Label::new(Some(&format!(
+                    "{}: {error}",
+                    tr("Cannot open library", "Impossibile aprire la libreria")
+                )));
+                label.set_wrap(true);
+                margin(&label, 24);
+                let window = adw::ApplicationWindow::builder()
+                    .application(app)
+                    .title("Stesura")
+                    .default_width(480)
+                    .default_height(200)
+                    .build();
+                window.set_content(Some(&label));
+                window.present();
+            }
+        }
+    });
+    app.run_with_args(&["stesura"]);
+    Ok(())
+}
+
+pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
+    adw::init()?;
+    let root = tempfile::tempdir()?;
+    let app = adw::Application::builder()
+        .application_id("io.github.paolo_santucci.Stesura.Smoke")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(None::<&gio::Cancellable>)?;
+    let (window, state) = build_window(&app, Library::open(root.path())?);
+    state.entry.set_text("Il ponte");
+    state.create_book();
+    assert_eq!(state.stack.visible_child_name().as_deref(), Some("manuscript"));
+    let id = state.current.borrow().as_ref().unwrap().manifest.book.id;
+    let buffer = state.editor.buffer();
+    let prose = "Elisa arrivò.\n«Sono qui». 🌱";
+    buffer.begin_user_action();
+    buffer.insert_at_cursor(prose);
+    buffer.end_user_action();
+    assert!(state.flush());
+    state.shelf();
+    assert_eq!(state.stack.visible_child_name().as_deref(), Some("library"));
+    state.open_book(id);
+    assert_eq!(buffer.text(&buffer.start_iter(), &buffer.end_iter(), true), prose);
+    assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
+    window.close();
+    println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
+    Ok(())
+}

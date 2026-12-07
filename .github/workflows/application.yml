@@ -1,0 +1,63 @@
+name: Stesura application
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/application]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'tests/**'
+      - 'data/**'
+      - '.github/workflows/application.yml'
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'tests/**'
+      - 'data/**'
+      - '.github/workflows/application.yml'
+permissions:
+  contents: read
+concurrency:
+  group: application-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11
+          pkg-config --modversion gtk4 libadwaita-1
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustc --version
+      - name: Dependency lock (bootstrap only)
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+            echo STESURA_LOCK_BEGIN
+            cat Cargo.lock
+            echo STESURA_LOCK_END
+          fi
+      - name: Domain tests
+        run: cargo test --locked --no-default-features
+      - name: Native build and tests
+        run: cargo test --locked
+      - name: Application smoke
+        run: xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+      - name: Strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Committed lockfile gate
+        run: git ls-files --error-unmatch Cargo.lock

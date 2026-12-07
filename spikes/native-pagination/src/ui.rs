@@ -366,3 +366,61 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     println!("GTK buffer smoke: selection, content, reflow cache, undo/redo");
     Ok(())
 }
+
+/// Exercise the actual Rust/Pango measurement path with a long manuscript.
+/// These measurements exclude GTK tag application, widget reflow and frame latency.
+pub fn benchmark() -> Result<(), Box<dyn std::error::Error>> {
+    gtk::init()?;
+    adw::init()?;
+    let original = stesura_pagination_spike::sample::manuscript(true);
+    let view = manuscript_view("");
+    let mut cache = HashMap::new();
+    let width = 592;
+
+    let start = Instant::now();
+    let (cold, cold_misses) = measure(&view, &original, width, &mut cache);
+    let cold_plan = paginate(&cold, PAGE_BODY, 2 * V_MARGIN + GUTTER);
+    let cold_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+    let start = Instant::now();
+    let (warm, warm_misses) = measure(&view, &original, width, &mut cache);
+    let warm_plan = paginate(&warm, PAGE_BODY, 2 * V_MARGIN + GUTTER);
+    let warm_ms = start.elapsed().as_secs_f64() * 1000.0;
+    assert_eq!(cold, warm);
+    assert_eq!(cold_plan, warm_plan);
+    assert_eq!(warm_misses, 0);
+
+    let mut edited = original.clone();
+    let mut middle = edited.len() / 2;
+    while !edited.is_char_boundary(middle) {
+        middle += 1;
+    }
+    let offset = middle + edited[middle..]
+        .find('\n')
+        .unwrap_or(edited.len() - middle);
+    edited.insert_str(offset, &" È una prova. 🌱".repeat(40));
+
+    let start = Instant::now();
+    let (changed, edit_misses) = measure(&view, &edited, width, &mut cache);
+    let changed_plan = paginate(&changed, PAGE_BODY, 2 * V_MARGIN + GUTTER);
+    let edit_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let (full, _) = measure(&view, &edited, width, &mut HashMap::new());
+    assert_eq!(changed, full);
+    assert_eq!(
+        changed_plan,
+        paginate(&full, PAGE_BODY, 2 * V_MARGIN + GUTTER)
+    );
+    assert_eq!(edit_misses, 1);
+    println!(
+        "{} words; {} initial measurements, {:.2} ms cold, {:.2} ms warm, {:.2} ms edited; {} edited measurement; {} -> {} estimated pages",
+        original.split_whitespace().count(),
+        cold_misses,
+        cold_ms,
+        warm_ms,
+        edit_ms,
+        edit_misses,
+        cold_plan.pages,
+        changed_plan.pages
+    );
+    Ok(())
+}

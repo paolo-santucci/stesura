@@ -39,3 +39,7 @@ Known limits: oversized paragraphs are reported, not split; page geometry is app
 ## Remaining experiments
 
 Test physical page geometry and keyboard selection on a realized widget, long paragraphs, typing latency and reflow at the start/middle/end of a realistic long manuscript; evaluate line-level pagination and stable suffix reflow. Verify IME, Orca and keyboard focus on GNOME Wayland, facing pages, and Typst preview/export consistency. Record hardware and results before closing SP-01/SP-05. No automatic release or production merge.
+
+## Experimental results
+
+See [RESULTS.md](RESULTS.md). Run the optional native measurement benchmark with `cargo run --release -- --benchmark`. The standalone Pango probe is a diagnostic only, not a production dependency or a substitute for Rust/GTK tests.

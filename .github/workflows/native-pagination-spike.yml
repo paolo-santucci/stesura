@@ -1,5 +1,6 @@
 name: Native pagination spike
 on:
+  workflow_dispatch:
   push:
     branches:
       - spike/native-pagination
@@ -33,6 +34,8 @@ jobs:
         run: cargo +stable test
       - name: Native GTK smoke under Xvfb
         run: xvfb-run -a dbus-run-session -- cargo +stable run -- --smoke
+      - name: Long manuscript measurement benchmark
+        run: xvfb-run -a dbus-run-session -- cargo +stable run --release -- --benchmark
       - name: Static analysis
         run: cargo +stable clippy --all-targets
       - name: Install pinned Typst

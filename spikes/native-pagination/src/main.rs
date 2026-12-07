@@ -32,6 +32,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "gui")]
         [flag] if flag == "--smoke" => ui::smoke()?,
         #[cfg(feature = "gui")]
+        [flag] if flag == "--benchmark" => ui::benchmark()?,
+        #[cfg(feature = "gui")]
         [flag] if flag == "--large" => ui::run(sample::manuscript(true)),
         #[cfg(feature = "gui")]
         [flag, input] if flag == "--file" => ui::run(fs::read_to_string(input)?),
@@ -39,7 +41,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         [] => ui::run(sample::manuscript(false)),
         _ => {
             return Err(
-                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
+                "Usage: stesura-pagination-spike [--large | --file INPUT | --smoke | --benchmark | --export INPUT OUTPUT | --generate-large OUTPUT]".into()
             );
         }
     }

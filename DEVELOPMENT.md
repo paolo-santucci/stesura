@@ -31,3 +31,9 @@ GTK/Pango is aligned with the native GNOME editing experience; Typst avoids impl
 - Incorporate automated regression tests and manual GNOME accessibility checks into the CI/CD release gates.
 
 No spike, benchmark or implementation is claimed complete. If feasibility tests fail, document the results and obtain approval for any architectural change before replacing this decision.
+
+## SP-01 / SP-05 — first prototype
+
+- Branch: `spike/native-pagination`; draft PR #2, stacked on architecture PR #1.
+- Prototype under `spikes/native-pagination/`: one GtkTextBuffer, Pango paragraph measurement cache, pure Rust paragraph packing, derived layout tags, local Typst CLI export. Deliberately approximate and disposable.
+- See [validation log](spikes/native-pagination/RESULTS.md) for measured Pango-only results and blockers. The standalone runtime test passed; Rust/GTK/Typst compilation and UI validation remain pending. Do not mark the ADR validated or either spike complete.

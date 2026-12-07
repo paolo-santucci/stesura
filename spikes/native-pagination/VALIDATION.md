@@ -56,3 +56,11 @@ Only after integrated CI passes, in a real GNOME Wayland session:
 - Resize the window and test the scrollbars/wheel. Check light/dark theme if easily available.
 
 Optionally repeat a short insertion at the start, middle and end of `cargo run --release -- --surface-large`. Report visible jumps, stalls, clipped text and any terminal error; do not time the tests by hand. Record GNOME version and `echo "$XDG_SESSION_TYPE"`. No need to install or test Orca or advanced IME yet: the corresponding custom-widget implementation is absent, so those gates cannot pass.
+
+## Local checkpoint result (2026-12-07)
+
+Owner reported PASS for all six requested manual checks, following the instructions for revision 22e57a6. No need to repeat them on that revision. See RESULTS.md for the exact results and limits. For future functional checks, a lower-memory build can be started with:
+
+    CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1 -- --surface
+
+Latest integrated candidate passed CI; the local backend and runtime versions are unrecorded, and the integrated candidate itself still needs manual backend-specific verification. Do not require testing missing IME/Orca features before implementation.

@@ -5,7 +5,7 @@ Technical memory of the project. Record approved architecture decisions, their v
 ## ADR-03 / ADR-05 — Native editing and typesetting architecture
 
 - **Date:** 2026-12-07
-- **Status:** Architecture approved by the project owner. Implementation and feasibility validation pending.
+- **Status:** Architecture approved by the project owner. Core feasibility experimentally demonstrated; full editor acceptance and production implementation pending.
 - **Specification:** v0.4, section 16.2 (PAG-01–PAG-05), SP-01, SP-05.
 
 ### Decision
@@ -36,7 +36,7 @@ No spike, benchmark or implementation is claimed complete. If feasibility tests 
 
 - Branch: `spike/native-pagination`; draft PR #2, stacked on architecture PR #1.
 - Prototype under `spikes/native-pagination/`: one GtkTextBuffer, Pango paragraph measurement cache, pure Rust paragraph packing, derived layout tags, local Typst CLI export. Deliberately approximate and disposable.
-- See [validation log](spikes/native-pagination/RESULTS.md) for measured Pango-only results and blockers. The standalone runtime test passed; Rust/GTK/Typst compilation and UI validation remain pending. Do not mark the ADR validated or either spike complete.
+- See [validation log](spikes/native-pagination/RESULTS.md) for measured Pango-only results and blockers. The standalone runtime test passed; subsequent CI and owner-reported local evidence are recorded below. Do not mark the ADR validated or either spike complete.
 
 ### CI and next experiment
 
@@ -56,6 +56,12 @@ Confirmed CI evidence:
 - [Real X11 keyboard/clipboard E2E](https://github.com/paolo-santucci/stesura/actions/runs/47907391261): keyboard selection, clipboard, view switch, typing, Undo/Redo pass. Typst one-page 6 × 9 in PDF, embedded font, literal text and refusal to overwrite pass.
 - [Line-level reflow](https://github.com/paolo-santucci/stesura/actions/runs/47908032367): 15 unit tests pass; 150,043-word synthetic corpus (19,818 lines, 708 pages), 268.59 ms cold, 3.11 ms warm, 5.79/3.35/2.92 ms start/middle/end edit. Exact full-plan equivalence and one cache miss for each edit. No stable suffix for these particular mutations; stable suffix reuse is covered by targeted unit tests. Timings exclude GTK rendering.
 
-The integrated bounded-viewport candidate at f2537141 retains shaped paragraphs, applies incremental line placement and paints visible page ranges. [Integrated CI](https://github.com/paolo-santucci/stesura/actions/runs/47909052258) was still running when this entry was drafted. Check its actual results before scoring it.
+The integrated bounded-viewport candidate at f2537141 retains shaped paragraphs, applies incremental line placement and paints visible page ranges. [Integrated CI](https://github.com/paolo-santucci/stesura/actions/runs/47909052258) subsequently passed, as did [run 47909356654](https://github.com/paolo-santucci/stesura/actions/runs/47909356654).
 
 Production gates remain: real GNOME Wayland interaction; complete IME preedit/surrounding text and accessible text implementation tested with Orca; keyboard-complete navigation and selection including bidi/grapheme/word/drag behavior; rich semantic model and chapter boundaries, single-page mode, typographic features and style/context invalidation; realistic performance, memory and end-to-end frame timings; Typst multipage, preview/export identity, manuscript/screenplay/KDP and offline Flatpak. Do not equate basic native editing with accessibility parity. Do not mark SP-01/SP-05 or PAG-01–PAG-05 complete. No production code, runtime floor, library/CLI packaging decision or change to main has been approved by this experiment.
+
+### Core feasibility checkpoint — 2026-12-07
+
+The integrated viewport smoke passed: 150,043 words, 33,973 lines, 1,699 experimental pages, 516.78 ms initial construction/layout, 13.28/10.07/10.02 ms synchronous buffer mutation/reflow at start/middle/end, one paragraph cache miss per edit, 38–60 painted lines. The project owner also reported 6/6 manual checks PASS for the earlier facing-page candidate, including cross-page editing/selection, hit testing, view switching, Undo/Redo, scrolling and resizing. Backend and runtime versions were not confirmed. See [RESULTS.md](spikes/native-pagination/RESULTS.md) for precise scope and CI links.
+
+Core feasibility is demonstrated; recommend proceeding with the dedicated paginated GTK widget and shared native buffer within the already approved hybrid ADR. This is not a full acceptance of SP-01/SP-05. Remaining engineering gates listed above are binding, especially native IME preedit/surrounding text and accessible text tested with Orca. No further manual verification of missing features is requested until their implementation exists. The latest integrated viewport has not been manually tested on the owner's workstation. No merge to main.

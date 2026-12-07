@@ -14,10 +14,11 @@ Partial experimental evidence only; SP-01 and SP-05 remain open. The table immed
 | True visual-line gaps with GtkTextTag padding | Unsupported by tested GTK4 geometry |
 | Editable facing pages, shared buffer, X11 keyboard/clipboard E2E | PASS in CI (limited scope) |
 | Typst export, 6 × 9 in, embedded font, extracted text | PASS in CI (one page) |
-| Integrated long editable viewport | CI in progress at f2537141 |
-| GNOME Wayland, Orca, IME, Flatpak | Not run |
+| Integrated long editable viewport | PASS in CI (synthetic corpus) |
+| Local facing-page manual checks (earlier candidate) | 6/6 PASS, owner-reported |
+| Confirmed Wayland backend, complete Orca/IME, Flatpak | Not verified |
 
-The execution container is Debian 13, x86_64, AMD EPYC 9V74, five visible CPUs, Pango 1.56.3, Noto Serif. It has no rustc, cargo, GTK 4/libadwaita development libraries or Typst; external network DNS failed. GitHub Actions reported zero runs for both push and pull_request for the initial prototype commit fedb69fb06f70b27316df47122af08819a37d5ae. No claim is made that CI succeeded.
+The execution container is Debian 13, x86_64, AMD EPYC 9V74, five visible CPUs, Pango 1.56.3, Noto Serif. It has no rustc, cargo, GTK 4/libadwaita development libraries or Typst; external network DNS failed. GitHub Actions reported zero runs for both push and pull_request for the initial prototype commit fedb69fb06f70b27316df47122af08819a37d5ae. That was the initial local-only state; later successful CI runs supersede it.
 
 ## Actual Pango-only probe
 
@@ -102,4 +103,41 @@ The local standalone test's page count and time cannot be directly compared with
 
 ## Integrated candidate
 
-The integrated viewport smoke and latest CI are pending at f2537141. See [run 47909052258](https://github.com/paolo-santucci/stesura/actions/runs/47909052258). The viewport uses GtkDrawingArea, GTK adjustments/scrollbars and PangoCairo, not a fully compliant custom GTK text widget. It retains all shaped paragraph layouts and scans metadata on edit; no complete IME or AT-SPI support. See DEVELOPMENT.md for the recommendation and gates.
+The integrated viewport smoke and CI subsequently passed at f2537141 and 200ffd03. See the latest evidence below. See [run 47909052258](https://github.com/paolo-santucci/stesura/actions/runs/47909052258). The viewport uses GtkDrawingArea, GTK adjustments/scrollbars and PangoCairo, not a fully compliant custom GTK text widget. It retains all shaped paragraph layouts and scans metadata on edit; no complete IME or AT-SPI support. See DEVELOPMENT.md for the recommendation and gates.
+
+## Integrated viewport and local validation — 2026-12-07
+
+**Feasibility outcome: positive for the tested core; not a production acceptance result.**
+
+[CI run 47909356654](https://github.com/paolo-santucci/stesura/actions/runs/47909356654), commit 200ffd033d7fdbe63b0fb28b435d38396259002b, job 146942297594, succeeded. The integrated long editable viewport smoke passed, together with all 15 unit tests, realized GTK geometry, facing-page smoke, X11 keyboard/clipboard E2E, line-level benchmark, Clippy and Typst export.
+
+| Integrated surface measurement | Observed |
+| --- | ---: |
+| Synthetic manuscript words | 150,043 |
+| Pages (experimental 400 x 520 px page geometry) | 1,699 |
+| Visual lines | 33,973 |
+| Initial surface construction and layout | 516.78 ms |
+| Synchronous insertion/reflow at start | 13.28 ms |
+| Synchronous insertion/reflow at middle | 10.07 ms |
+| Synchronous insertion/reflow at end | 10.02 ms |
+
+Each insertion caused one paragraph cache miss. The start/middle/end reflow recomputed 1/2/1 line placements and reused stable suffixes of 33,972/16,966/2 lines respectively. The middle and end also reused 17,005 and 33,970 prefix placements. Draw calls painted 38–60 visible lines, not the whole manuscript. Exact UTF-8 source coverage and bounded viewport assertions passed. Measurements exclude end-to-end frame latency; the corpus is synthetic, fixed-width and plain text. This does not imply a particular memory bound, production page count or responsiveness guarantee.
+
+### Project owner's local manual result
+
+The owner reported all six requested checks PASS after being instructed to check out 22e57a6 and to run the small surface with `CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1 -- --surface` following a release compilation terminated by SIGKILL. The reported tests refer to the earlier nonvirtualized facing-page surface, not the latest integrated candidate. The exact runtime revision, GNOME/GTK versions and Wayland versus X11 backend were not independently recorded. OOM was suspected but not verified.
+
+| Check | Owner-reported result |
+| --- | --- |
+| Facing pages correctly displayed; no clipped text | PASS |
+| Click positions the caret correctly | PASS |
+| Shift+Down selects across the page boundary | PASS |
+| Typing, deletion and Undo/Redo across pages | PASS |
+| Ctrl+Shift+P preserves caret and selection across views | PASS |
+| Scrolling and window resize show no anomaly | PASS |
+
+This complements automated CI; it does not demonstrate a complete IME, accessibility, all keyboard behaviors or the latest viewport on the owner's machine.
+
+### Decision recommendation
+
+Retain the approved hybrid architecture. The core native interactive page-layout approach is experimentally feasible: a single GtkTextBuffer, continuous GtkTextView, dedicated paginated GTK surface, Pango and Rust incremental line layout, separate Typst publication engine. The paragraph-tag candidate is rejected for true within-paragraph page breaks. The dedicated widget is recommended for the next implementation phase, pending owner acceptance of this refinement; do not make a new approved ADR claim. Keep SP-01/SP-05 and PAG acceptance gates open for complete IME, accessible text/Orca, full keyboard navigation, rich text and chapter model, single-page mode, real GNOME backend validation of the latest candidate, performance/memory on diverse text and fonts, and Typst preview/export and Flatpak integration. No merge to main or production-readiness claim.

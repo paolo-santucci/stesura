@@ -7,7 +7,9 @@ Isolated feasibility experiment, not the application bootstrap. No WebView. One 
     cargo run --release -- --surface
     cargo run --release -- --surface-large
 
-The first command opens the small editable facing-page fixture; the second opens the synthetic 150k-word corpus in the integrated bounded viewport. The latter is experimental and depends on the latest CI result. See [RESULTS.md](RESULTS.md) and [VALIDATION.md](VALIDATION.md). Both discard changes on exit.
+The first command opens the small editable facing-page fixture; the second opens the synthetic 150k-word corpus in the integrated bounded viewport. The latter passed the integrated CI viewport smoke but remains experimental. See [RESULTS.md](RESULTS.md) and [VALIDATION.md](VALIDATION.md). Both discard changes on exit.
+
+For functional testing on a memory-constrained machine, use `CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1 -- --surface` instead of a release build. Do not compare debug timings against the CI release benchmark. The owner's six local checks passed with the earlier candidate; see RESULTS.md.
 
 ## Run the original paragraph-tag experiment (historical)
 

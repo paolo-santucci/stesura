@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="72 56 480 480">
+  <title>Stesura — original manuscript and wave concept</title>
+  <desc>Editable vector reconstruction of the original plum and ivory Stesura app icon. No embedded bitmap.</desc>
+  <defs>
+    <linearGradient id="plum" x1="145" y1="85" x2="390" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#875675"/><stop offset=".15" stop-color="#7a4b6b"/>
+      <stop offset=".48" stop-color="#653d5c"/><stop offset=".76" stop-color="#542e4d"/><stop offset="1" stop-color="#492641"/>
+    </linearGradient>
+    <radialGradient id="tile-light" cx="185" cy="101" r="410" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a57799" stop-opacity=".2"/><stop offset=".6" stop-color="#80556f" stop-opacity="0"/><stop offset="1" stop-color="#251125" stop-opacity=".12"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="79" x2="0" y2="514" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a2789e"/><stop offset=".055" stop-color="#895773" stop-opacity=".2"/><stop offset=".65" stop-color="#502a4d" stop-opacity="0"/><stop offset="1" stop-color="#321b32" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="206" y1="157" x2="318" y2="435" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff5ed"/><stop offset=".45" stop-color="#f9eee4"/><stop offset=".75" stop-color="#f0e2d7"/><stop offset="1" stop-color="#d8c6c1"/>
+    </linearGradient>
+    <linearGradient id="page-bottom-shade" x1="0" y1="348" x2="0" y2="438" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b8a0a9" stop-opacity="0"/><stop offset="1" stop-color="#b6a0a6" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="367" y1="195" x2="425" y2="158" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff3e7"/><stop offset=".52" stop-color="#f8eadd"/><stop offset="1" stop-color="#e8d1c5"/>
+    </linearGradient>
+    <linearGradient id="fold-shadow" x1="0" y1="211" x2="0" y2="258" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a38072" stop-opacity=".54"/><stop offset="1" stop-color="#a38072" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="222" y1="205" x2="409" y2="363" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c6b8b2"/><stop offset="1" stop-color="#b9aaa7"/>
+    </linearGradient>
+    <linearGradient id="wave-back" x1="280" y1="448" x2="445" y2="389" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5e3959"/><stop offset=".47" stop-color="#956f88"/><stop offset=".76" stop-color="#805673"/><stop offset="1" stop-color="#67415f" stop-opacity=".32"/>
+    </linearGradient>
+    <linearGradient id="wave-front" x1="200" y1="451" x2="428" y2="363" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#dfceca"/><stop offset=".38" stop-color="#f0e3db"/><stop offset=".8" stop-color="#f9eee3"/><stop offset="1" stop-color="#eee0d5"/>
+    </linearGradient>
+    <filter id="paper-shadow" x="-20%" y="-15%" width="150%" height="145%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="fold-blur" x="-50%" y="-40%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="wave-shadow" x="-15%" y="-60%" width="130%" height="240%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="tile-clip"><rect x="100" y="79" width="423.5" height="435" rx="105"/></clipPath>
+    <clipPath id="page-clip"><path d="M184 184 C184 162 198 146 221 146 H353 C365 146 372 151 382 162 L428 209 C438 219 442 226 442 239 V365 C416 358 391 360 365 370 C333 382 303 401 257 422 C229 435 206 440 184 434 Z"/></clipPath>
+  </defs>
+  <g id="background">
+    <rect x="100" y="79" width="423.5" height="435" rx="105" fill="url(#plum)"/>
+    <rect x="100" y="79" width="423.5" height="435" rx="105" fill="url(#tile-light)"/>
+    <rect x="101.5" y="80.5" width="420.5" height="432" rx="103.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  </g>
+  <g clip-path="url(#tile-clip)">
+    <g id="manuscript">
+      <path d="M184 184 C184 162 198 146 221 146 H353 C365 146 372 151 382 162 L428 209 C438 219 442 226 442 239 V365 C416 358 391 360 365 370 C333 382 303 401 257 422 C229 435 206 440 184 434 Z" transform="translate(-5 8)" fill="#291428" opacity=".37" filter="url(#paper-shadow)"/>
+      <path d="M184 184 C184 162 198 146 221 146 H353 C365 146 372 151 382 162 L428 209 C438 219 442 226 442 239 V365 C416 358 391 360 365 370 C333 382 303 401 257 422 C229 435 206 440 184 434 Z" fill="url(#paper)"/>
+      <path d="M184 184 C184 162 198 146 221 146 H353 C365 146 372 151 382 162 L428 209 C438 219 442 226 442 239 V365 C416 358 391 360 365 370 C333 382 303 401 257 422 C229 435 206 440 184 434 Z" fill="url(#page-bottom-shade)"/>
+      <g clip-path="url(#page-clip)">
+        <path d="M360 145 C371 150 371 159 371 177 V202 C371 220 380 230 395 231 H428 C436 231 441 236 444 243 V260 H363 Z" fill="url(#fold-shadow)" filter="url(#fold-blur)"/>
+        <path d="M353 146 C364 146 372 151 382 162 L428 209 C436 217 440 224 442 239 C438 227 433 222 423 222 H388 C374 222 367 213 367 201 V163 C367 153 362 148 353 146 Z" fill="url(#fold)"/>
+        <path d="M353 146 C363 147 366 152 366 164 V200 C366 214 374 222 388 222 H423 C434 222 439 229 442 239" fill="none" stroke="#fff8ef" stroke-opacity=".35" stroke-width="1"/>
+        <path d="M184.7 184 C184.7 163 199 146.8 221 146.8 H353" fill="none" stroke="#fff9f3" stroke-width="1.25" stroke-opacity=".8"/>
+      </g>
+      <g id="text-lines" fill="url(#ink)">
+        <rect x="222" y="207" width="96" height="16" rx="8"/>
+        <rect x="222" y="250.5" width="182" height="14.5" rx="7.25"/>
+        <rect x="222" y="283" width="182" height="14.5" rx="7.25"/>
+        <rect x="222" y="315.5" width="182" height="14.5" rx="7.25"/>
+        <rect x="222" y="348" width="125" height="14.5" rx="7.25"/>
+      </g>
+    </g>
+    <g id="flowing-ribbon">
+      <path d="M222 450 C287 449 326 427 378 398 C424 372 460 371 494 395 C474 399 459 403 443 409 C392 430 363 454 308 461 C274 465 244 460 222 450Z" fill="#2e172f" opacity=".18" filter="url(#wave-shadow)"/>
+      <path d="M229 452 C285 450 330 412 380 388 C423 367 465 367 494 395 C500 400 501 408 498 415 C471 399 443 401 407 418 C362 439 336 459 280 458 C260 458 245 457 229 452 Z" fill="url(#wave-back)"/>
+      <path d="M150 421 C181 442 219 440 257 422 C303 401 333 382 365 370 C413 352 460 363 494 395 C466 375 438 371 407 382 C368 395 332 426 291 444 C244 465 187 459 150 421 Z" fill="url(#wave-front)"/>
+      <path d="M150 421 C181 442 219 440 257 422 C303 401 333 382 365 370 C413 352 460 363 494 395" fill="none" stroke="#fff5ea" stroke-opacity=".65" stroke-width=".6"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,19 @@
+[package]
+name = "stesura"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Native GNOME writing application"
+
+[features]
+default = ["gui"]
+gui = ["dep:gtk", "dep:adw"]
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_8"], optional = true }
+adw = { package = "libadwaita", version = "0.7", optional = true }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+uuid = { version = "1", features = ["v4", "serde"] }
+tempfile = "3"

@@ -1,0 +1,58 @@
+name: Native pagination spike
+on:
+  push:
+    branches:
+      - spike/native-pagination
+    paths:
+      - 'spikes/native-pagination/**'
+      - '.github/workflows/native-pagination-spike.yml'
+  pull_request:
+    paths:
+      - 'spikes/native-pagination/**'
+      - '.github/workflows/native-pagination-spike.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: spikes/native-pagination
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 poppler-utils
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - name: Domain tests
+        run: cargo +stable test --no-default-features
+      - name: GTK build and tests
+        run: cargo +stable test
+      - name: Native GTK smoke under Xvfb
+        run: xvfb-run -a dbus-run-session -- cargo +stable run -- --smoke
+      - name: Static analysis
+        run: cargo +stable clippy --all-targets
+      - name: Install pinned Typst
+        run: |
+          curl -fsSL --retry 3 https://github.com/typst/typst/releases/download/v0.13.1/typst-x86_64-unknown-linux-musl.tar.xz -o /tmp/typst.tar.xz
+          tar -xJf /tmp/typst.tar.xz -C /tmp
+          sudo install /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
+          typst --version
+      - name: PDF export smoke
+        run: |
+          cargo +stable run --no-default-features -- --export fixtures/manuscript.md manuscript.pdf
+          pdfinfo manuscript.pdf
+          pdftotext manuscript.pdf manuscript.txt
+          grep -F 'Elisa arrivò al ponte' manuscript.txt
+          grep -F '#eval(' manuscript.txt
+          if cargo +stable run --no-default-features -- --export fixtures/manuscript.md manuscript.pdf; then
+            echo 'Existing output was unexpectedly overwritten'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: typst-publication-smoke
+          path: spikes/native-pagination/manuscript.pdf

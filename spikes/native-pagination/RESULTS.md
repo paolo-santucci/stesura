@@ -58,3 +58,7 @@ Realized GtkTextView with seven wrapped rows in one paragraph plus a second para
 ## Decision boundary
 
 GTK/Pango and Typst remain the approved architecture. Paragraph-tag pagination is not a production candidate for true within-paragraph page breaks or facing pages. Do not select a custom editing widget solely from a layout-only test: native editing, IME, accessibility, clipboard, selection, undo, keyboard navigation and a performance comparison must be demonstrated first. See VALIDATION.md. SP-01 and SP-05 remain open.
+
+## Third experiment
+
+Native GTK drawing surface shares a GtkTextBuffer with a standard GtkTextView; Pango visual lines are drawn on facing pages and the smoke exercises cross-page hit/selection, IM commit signal and undo. CI results must be checked before scoring this experiment. No full IME, accessibility, incremental reshaping or full keyboard behavior is claimed.

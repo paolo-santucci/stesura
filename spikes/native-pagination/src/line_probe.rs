@@ -2,7 +2,7 @@
 use gtk::{pango, prelude::*};
 use stesura_pagination_spike::line_pages::{facing_position, pack, Line};
 
-fn shape(layout: &pango::Layout, text: &str) -> Vec<Line> {
+pub(crate) fn shape(layout: &pango::Layout, text: &str) -> Vec<Line> {
     layout.set_text(text);
     let shaped = layout.lines_readonly();
     let mut lines = Vec::with_capacity(shaped.len());

@@ -52,3 +52,12 @@ See [RESULTS.md](RESULTS.md). Run the optional native measurement benchmark with
 The first command realizes a GtkTextView and tests whether paragraph padding tags can create exactly one gap at an arbitrary wrapped line without changing the manuscript. A reported false is a negative feasibility result, not a failed diagnostic. The second shapes text with Pango, packs visual lines into page bodies, preserves exact UTF-8 source coverage and calculates facing-page positions. It is layout-only: no new editable surface, cursor hit-test or accessibility implementation yet. Pango >= 1.50 is required for line indices. Both run in CI under Xvfb.
 
 For local GNOME tests, use [VALIDATION.md](VALIDATION.md). The first editor remains a paragraph-tag experiment, not the intended production surface.
+
+## Third experiment: editable facing-page drawing surface
+
+    cargo run --release -- --surface
+    cargo run -- --surface-smoke
+
+A small synthetic fixture in a single native GtkTextBuffer. Pango shapes visual lines, Rust assigns them to pages, and a GTK DrawingArea draws both facing pages using PangoCairo. Switch to a native continuous GtkTextView with Ctrl+Shift+P; both share the same selection, caret and undo history. Click a line, type, select with Shift+arrows, Ctrl+A/C/X/V, Ctrl+Z/Shift+Z. The smoke exercises a realized surface, Pango hit-test, cross-page buffer selection, IM commit signal and native undo/redo. It is not a full keyboard, IME or screen-reader E2E test.
+
+Known limits: complete document reshaped after every mutation, small fixture only; no preedit, surrounding-text exchange, Orca accessible text interface, full bidirectional visual cursor affinity, drag selection, preferred x across repeated vertical moves, rich text or single-page custom mode. No claim of production suitability. The preview and publication engine remain Typst, not this surface.

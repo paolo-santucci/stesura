@@ -79,7 +79,7 @@ fn coordinates(view: &gtk::TextView) -> Vec<(i32, i32, i32)> {
     result
 }
 
-fn settle() {
+pub(crate) fn settle() {
     // Diagnostic only. Pump bounded main-context iterations; not production reflow.
     let context = glib::MainContext::default();
     let until = Instant::now() + Duration::from_millis(250);

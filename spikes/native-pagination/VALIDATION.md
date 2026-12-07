@@ -32,3 +32,9 @@ Return PASS/FAIL/NOT RUN for M1-M7 and notes, especially if selection, focus or 
 ## Required next candidate before architecture closure
 
 The line placement experiment proves only text coverage, line breaks and facing-page coordinates. A native paginated surface must be compared with the paragraph-tag candidate. It needs one logical selection/caret, line-level layout including hit testing, native IME and clipboard, keyboard navigation, Undo/Redo, accessible text, and incremental reflow. Prototype and test those independently before choosing the production editing surface. Typst needs multipage, font embedding, exact preview/PDF consistency, screenplay and Flatpak offline tests.
+
+## Editable facing-page experiment (preferred local manual target after green CI)
+
+    cargo run --release -- --surface
+
+Run in GNOME Wayland, with synthetic content only. Page one is right-hand; page two and three form a spread. Test typing at a within-paragraph page break, Backspace/Delete, Shift+arrows across pages, Ctrl+C/X/V, Ctrl+Z/Shift+Z, Ctrl+Shift+P to continuous and back. Confirm no loss of text or selection and caret visibility. Test composing accented letters. Full IME preedit and Orca are intentionally missing; do not score them PASS just because simple commits work. Record exact failed actions or a short screen recording. This is not a candidate for use on an actual book.

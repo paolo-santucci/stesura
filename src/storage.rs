@@ -162,12 +162,7 @@ impl Library {
     }
 
     /// Persist only the changed chapter, preserving the other files' mtimes.
-    pub fn save_chapter(
-        &self,
-        opened: &mut OpenedBook,
-        id: Uuid,
-        prose: &str,
-    ) -> io::Result<()> {
+    pub fn save_chapter(&self, opened: &mut OpenedBook, id: Uuid, prose: &str) -> io::Result<()> {
         let next = crate::markdown::encode(prose)?;
         let index = opened.chapter_index(id)?;
         self.verify(opened)?;
@@ -329,9 +324,7 @@ impl Library {
 
 fn chapter_title(title: Option<&str>) -> io::Result<Option<String>> {
     match title.map(str::trim).filter(|title| !title.is_empty()) {
-        Some(title) if title.chars().any(char::is_control) => {
-            Err(invalid("Invalid chapter title"))
-        }
+        Some(title) if title.chars().any(char::is_control) => Err(invalid("Invalid chapter title")),
         Some(title) => Ok(Some(title.to_owned())),
         None => Ok(None),
     }
@@ -471,7 +464,9 @@ mod tests {
         let mut book = library.create("Il ponte", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        library.save_chapter(&mut book, first, "Prima scena.").unwrap();
+        library
+            .save_chapter(&mut book, first, "Prima scena.")
+            .unwrap();
         let second = library
             .append_chapter(&mut book, Some("Il ritorno"), "È l’alba. 🌱\n")
             .unwrap();
@@ -479,14 +474,25 @@ mod tests {
         let second_path = library.chapter_path(id, second).unwrap();
         let first_time = fs::metadata(&first_path).unwrap().modified().unwrap();
         let second_time = fs::metadata(&second_path).unwrap().modified().unwrap();
-        library.set_chapter_title(&mut book, first, Some("Il ponte")).unwrap();
+        library
+            .set_chapter_title(&mut book, first, Some("Il ponte"))
+            .unwrap();
         library.move_chapter(&mut book, second, 0).unwrap();
-        assert_eq!(fs::metadata(&first_path).unwrap().modified().unwrap(), first_time);
-        assert_eq!(fs::metadata(&second_path).unwrap().modified().unwrap(), second_time);
+        assert_eq!(
+            fs::metadata(&first_path).unwrap().modified().unwrap(),
+            first_time
+        );
+        assert_eq!(
+            fs::metadata(&second_path).unwrap().modified().unwrap(),
+            second_time
+        );
         let reopened = Library::open(root.path()).unwrap().load(id).unwrap();
         assert_eq!(reopened.manifest.chapters[0].id, second);
         assert_eq!(reopened.manifest.chapters[1].id, first);
-        assert_eq!(reopened.manifest.chapters[1].title.as_deref(), Some("Il ponte"));
+        assert_eq!(
+            reopened.manifest.chapters[1].title.as_deref(),
+            Some("Il ponte")
+        );
         assert_eq!(reopened.chapter_prose(first).unwrap(), "Prima scena.");
         assert_eq!(reopened.chapter_prose(second).unwrap(), "È l’alba. 🌱\n");
         assert!(reopened.prose().is_err());
@@ -499,14 +505,32 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         let second = library.append_chapter(&mut book, None, "Two").unwrap();
         let first_path = library.chapter_path(book.manifest.book.id, first).unwrap();
-        let manifest_path = library.books.join(book.manifest.book.id.to_string()).join("book.toml");
+        let manifest_path = library
+            .books
+            .join(book.manifest.book.id.to_string())
+            .join("book.toml");
         let first_time = fs::metadata(&first_path).unwrap().modified().unwrap();
         let manifest_time = fs::metadata(&manifest_path).unwrap().modified().unwrap();
-        assert!(library.save(&mut book, "unsafe single-chapter save").is_err());
+        assert!(library
+            .save(&mut book, "unsafe single-chapter save")
+            .is_err());
         library.save_chapter(&mut book, second, "Updated").unwrap();
-        assert_eq!(fs::metadata(&first_path).unwrap().modified().unwrap(), first_time);
-        assert_eq!(fs::metadata(&manifest_path).unwrap().modified().unwrap(), manifest_time);
-        assert_eq!(library.load(book.manifest.book.id).unwrap().chapter_prose(second).unwrap(), "Updated");
+        assert_eq!(
+            fs::metadata(&first_path).unwrap().modified().unwrap(),
+            first_time
+        );
+        assert_eq!(
+            fs::metadata(&manifest_path).unwrap().modified().unwrap(),
+            manifest_time
+        );
+        assert_eq!(
+            library
+                .load(book.manifest.book.id)
+                .unwrap()
+                .chapter_prose(second)
+                .unwrap(),
+            "Updated"
+        );
     }
 
     #[test]
@@ -532,13 +556,16 @@ mod tests {
         let second = library.append_chapter(&mut book, None, "Two").unwrap();
         fs::remove_file(library.chapter_path(id, second).unwrap()).unwrap();
         assert!(library.load(id).is_err());
-        assert!(library.set_chapter_title(&mut book, second, Some("new")).is_err());
+        assert!(library
+            .set_chapter_title(&mut book, second, Some("new"))
+            .is_err());
         let mut duplicate = book.manifest.clone();
         duplicate.chapters.push(duplicate.chapters[0].clone());
         fs::write(
             library.books.join(id.to_string()).join("book.toml"),
             toml::to_string_pretty(&duplicate).unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
         assert!(library.manifest(id).is_err());
     }
 }

@@ -189,6 +189,64 @@ impl Manuscript {
     }
 }
 
+/// A bounded text-edit history. Checkpoints retain all chapter identities and
+/// prose, allowing cross-chapter Undo/Redo without flattening virtual separators.
+/// Structural edits deliberately remain outside this history.
+#[derive(Clone, Debug)]
+pub struct TextHistory {
+    current: Manuscript,
+    undo: Vec<Manuscript>,
+    redo: Vec<Manuscript>,
+}
+
+impl TextHistory {
+    pub fn new(manuscript: Manuscript) -> Self {
+        Self {
+            current: manuscript,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        }
+    }
+
+    pub fn manuscript(&self) -> &Manuscript {
+        &self.current
+    }
+
+    /// Failed edits and edits producing no change never enter the history.
+    pub fn replace(
+        &mut self,
+        start: Position,
+        end: Position,
+        replacement: &str,
+    ) -> io::Result<Position> {
+        let mut candidate = self.current.clone();
+        let caret = candidate.replace(start, end, replacement)?;
+        if candidate != self.current {
+            self.undo.push(std::mem::replace(&mut self.current, candidate));
+            self.redo.clear();
+        }
+        Ok(caret)
+    }
+
+    pub fn undo(&mut self) -> bool {
+        if let Some(previous) = self.undo.pop() {
+            self.redo.push(std::mem::replace(&mut self.current, previous));
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn redo(&mut self) -> bool {
+        if let Some(next) = self.redo.pop() {
+            self.undo.push(std::mem::replace(&mut self.current, next));
+            true
+        } else {
+            false
+        }
+    }
+}
+
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
@@ -296,6 +354,56 @@ mod tests {
         manuscript.replace(point, point, "È").unwrap();
         assert_eq!(manuscript.project().text, "🌱È\nsecond");
         assert_eq!(manuscript.chapters()[1].prose, "second");
+    }
+
+    #[test]
+    fn text_history_undo_redo_cross_chapter_preserves_ids_and_unicode() {
+        let initial = fixture(&["È 🌱", "secondo", "terzo"]);
+        let first = initial.chapters()[0].id;
+        let second = initial.chapters()[1].id;
+        let mut history = TextHistory::new(initial.clone());
+        history
+            .replace(
+                Position {
+                    chapter: first,
+                    offset: 2,
+                },
+                Position {
+                    chapter: second,
+                    offset: 3,
+                },
+                "nuovo",
+            )
+            .unwrap();
+        let edited = history.manuscript().clone();
+        assert_ne!(edited, initial);
+        assert!(history.undo());
+        assert_eq!(history.manuscript(), &initial);
+        assert!(history.redo());
+        assert_eq!(history.manuscript(), &edited);
+        assert_eq!(history.manuscript().chapters()[1].id, second);
+    }
+
+    #[test]
+    fn text_history_invalid_noop_and_new_edit_after_undo() {
+        let initial = fixture(&["uno", "due"]);
+        let id = initial.chapters()[0].id;
+        let at = Position {
+            chapter: id,
+            offset: 1,
+        };
+        let mut history = TextHistory::new(initial.clone());
+        assert!(history.replace(at, at, "\\0").is_err());
+        assert!(!history.undo());
+        history.replace(at, at, "").unwrap();
+        assert!(!history.undo());
+        history.replace(at, at, "A").unwrap();
+        assert!(history.undo());
+        assert_eq!(history.manuscript(), &initial);
+        history.replace(at, at, "B").unwrap();
+        assert!(!history.redo());
+        assert!(history.undo());
+        assert!(!history.undo());
     }
 
     #[test]

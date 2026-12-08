@@ -28,3 +28,7 @@ Work on feature/application, stacked on the validated spike; no merge to main, r
 ## Current milestone
 
 First vertical slice deliberately supports only one chapter and a strict reversible prose subset. Manifest rejects unknown fields and paths; storage detects observed external changes and refuses overwrites, but cannot yet eliminate an external writer's check/rename race. Synchronous save and no journal/recovery are engineering limitations. No general Markdown parser, rich text, structural undo, paginated production surface or Flatpak yet. Cargo.lock recovered from two matching CI logs and toolchain pinned to the observed 1.100.1; CI formatting diffs applied. Locked CI at b4ea63e passed both runs. Desktop metadata, staged installer and packaging tests are now authored; CI passed at 5ec51c2. Concept B is a temporary development icon only. Development Flatpak manifest, offline source preparation and sandbox smoke workflow authored; validation and SDK pinning pending. Earlier CI passed seven domain tests, native build/tests, application smoke and Clippy but failed formatting. Accessibility bus unavailable in that smoke. Do not ask the owner to test this checkpoint.
+
+### Current checkpoint (2026-12-08)
+
+Flatpak CI passed at 393a236. Multi-chapter persistence APIs and regression tests authored, awaiting CI; old UI deliberately refuses multi-chapter editing. Next: continuous manuscript projection, journal/recovery and structural undo. UAT remains blocked.

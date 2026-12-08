@@ -222,7 +222,8 @@ impl TextHistory {
         let mut candidate = self.current.clone();
         let caret = candidate.replace(start, end, replacement)?;
         if candidate != self.current {
-            self.undo.push(std::mem::replace(&mut self.current, candidate));
+            self.undo
+                .push(std::mem::replace(&mut self.current, candidate));
             self.redo.clear();
         }
         Ok(caret)
@@ -230,7 +231,8 @@ impl TextHistory {
 
     pub fn undo(&mut self) -> bool {
         if let Some(previous) = self.undo.pop() {
-            self.redo.push(std::mem::replace(&mut self.current, previous));
+            self.redo
+                .push(std::mem::replace(&mut self.current, previous));
             true
         } else {
             false

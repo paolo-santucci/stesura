@@ -37,8 +37,13 @@ jobs:
       - name: Native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 desktop-file-utils appstream
           pkg-config --modversion gtk4 libadwaita-1
+      - name: Desktop integration tests
+        run: |
+          python3 tests/test_packaging.py
+          desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
+          appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
       - name: Rust toolchain
         run: |
           rustup show

@@ -77,3 +77,9 @@ Autonomous scheduled development has been requested; each iteration should consu
 ### Locked build checkpoint — 2026-12-07
 
 [CI run 47916860904](https://github.com/paolo-santucci/stesura/actions/runs/47916860904), HEAD 40b3630f: domain tests 7/7, native tests 7/7, application smoke and strict Clippy passed; rustfmt failed and the committed-lock gate was skipped. Earlier run 47916622411 had the same outcome. Recovered identical Cargo.lock contents from both logs (exact output delimiters, timestamps/ANSI removed, package headers and registry checksums structurally checked); pinned the observed rustc 1.100.1 and applied the exact CI rustfmt hunks. Removed lock generation fallback; locked CI must validate this commit. GTK smoke warned about missing accessibility bus, so no accessibility acceptance claim. No UAT gate closed. Next: verify CI, then packaging and recovery/multi-chapter milestones.
+
+### Desktop integration checkpoint — 2026-12-08
+
+Both locked application runs [47928500454](https://github.com/paolo-santucci/stesura/actions/runs/47928500454) and [47928487003](https://github.com/paolo-santucci/stesura/actions/runs/47928487003) succeeded at b4ea63e. Job logs confirm rustc 1.100.1, 7/7 domain and 7/7 native tests, GTK smoke; Clippy and fmt gates succeeded. Accessibility bus unavailable, no accessibility acceptance.
+
+PKG-02/07 and CI-05 partial increment: desktop entry, AppStream metadata, explicit staging installer and two packaging regression tests, CI desktop-file/AppStream validation. Reuse concept B provisionally for development packaging only; no final icon selection. No host install, network permission or publication. New tests and validators await CI. Next: resolve any validation errors, select compatible GNOME/Rust SDK and generate checksum-pinned vendored Cargo sources, offline Flatpak build/install/smoke. No UAT gate closed.

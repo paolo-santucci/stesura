@@ -32,3 +32,7 @@ First vertical slice deliberately supports only one chapter and a strict reversi
 ### Current checkpoint (2026-12-08)
 
 Flatpak CI passed at 393a236. Multi-chapter persistence APIs and regression tests authored, awaiting CI; old UI deliberately refuses multi-chapter editing. Next: continuous manuscript projection, journal/recovery and structural undo. UAT remains blocked.
+
+### Continuous projection checkpoint
+
+Multi-chapter storage CI green at ec12d4c. Domain-level Unicode projection and text edits authored; virtual chapter separators are not persisted. Multi-file saves still need a recoverable journal; no UI exposure before that gate. Full structural merge/split, Undo/Redo, scene and rich-text semantics remain binding. New CI pending.

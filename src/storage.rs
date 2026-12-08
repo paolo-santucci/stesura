@@ -186,9 +186,7 @@ impl Library {
         sync_directory(parent)
     }
 
-    /// Append without moving or overwriting any existing chapter. The new
-    /// content is durable before the manifest references it. A failure before
-    /// manifest commit can leave an orphan file; never delete it automatically.
+    /// Append through a recoverable journal without rewriting existing chapters.
     pub fn append_chapter(
         &self,
         opened: &mut OpenedBook,
@@ -198,25 +196,7 @@ impl Library {
         let _lock = self.lock_book(opened.manifest.book.id)?;
         let title = chapter_title(title)?;
         let source = crate::markdown::encode(prose)?;
-        self.verify(opened)?;
-        let id = Uuid::new_v4();
-        let path = self.chapter_path(opened.manifest.book.id, id)?;
-        let parent = path
-            .parent()
-            .ok_or_else(|| invalid("Missing chapter directory"))?;
-        durable_create(&path, source.as_bytes())?;
-        sync_directory(parent)?;
-        let mut next = opened.manifest.clone();
-        next.chapters.push(Chapter {
-            id,
-            kind: "chapter".into(),
-            title,
-            file: chapter_file(id),
-        });
-        let mut markdown = opened.markdown.clone();
-        markdown.push(source);
-        self.commit_manifest(opened, next, markdown)?;
-        Ok(id)
+        self.append_with_journal(opened, title, source)
     }
 
     pub fn set_chapter_title(

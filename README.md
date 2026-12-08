@@ -22,3 +22,7 @@ Development data: XDG data directory / stesura-development / library. Do not ope
     xvfb-run -a dbus-run-session -- cargo run -- --smoke
 
 The smoke uses temporary synthetic data, not the development library. The GUI is not a full WYSIWYG editor yet. Its reversible plain-prose subset rejects unsupported Markdown rather than silently discarding it. The data format is not frozen. Full keyboard access, accessibility parity, user testing and Flatpak distribution are still gates.
+
+## Experimental Flatpak build
+
+The development manifest targets GNOME 50 and its Rust SDK extension provisionally. CI fetches locked Cargo sources with `sh flatpak/prepare.sh`, resolves SDK dependencies, builds with `flatpak-builder --disable-download` and runs the synthetic smoke in an isolated runner installation. The build itself uses Cargo frozen/offline mode. A successful CI run uploads a development bundle and SHA-256 checksum, not a release. Do not install for real manuscript work. SDK compatibility, portal integration and user acceptance remain unverified.

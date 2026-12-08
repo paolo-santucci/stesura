@@ -1,0 +1,5 @@
+/vendor/
+/cargo-config.toml
+/build/
+/repo/
+/.flatpak-builder/

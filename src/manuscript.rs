@@ -393,7 +393,7 @@ mod tests {
             offset: 1,
         };
         let mut history = TextHistory::new(initial.clone());
-        assert!(history.replace(at, at, "\\0").is_err());
+        assert!(history.replace(at, at, "\0").is_err());
         assert!(!history.undo());
         history.replace(at, at, "").unwrap();
         assert!(!history.undo());

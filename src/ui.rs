@@ -3,7 +3,7 @@
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 use stesura::storage::{Library, OpenedBook};
@@ -34,6 +34,10 @@ struct Workspace {
     list: gtk::Box,
     entry: gtk::Entry,
     library_status: gtk::Label,
+    recovery_id: Cell<Option<Uuid>>,
+    recovery: gtk::Box,
+    confirm_recovery: gtk::Button,
+    cancel_recovery: gtk::Button,
     editor_status: gtk::Label,
     retry: gtk::Button,
     editor: gtk::TextView,
@@ -52,7 +56,15 @@ impl Workspace {
                     ""
                 });
                 for book in books {
-                    let button = gtk::Button::with_label(&book.book.title);
+                    let label = match self.library.has_pending_save(book.book.id) {
+                        Ok(true) => format!(
+                            "{} · {}",
+                            book.book.title,
+                            tr("Recovery required", "Recupero necessario")
+                        ),
+                        _ => book.book.title.clone(),
+                    };
+                    let button = gtk::Button::with_label(&label);
                     button.set_halign(gtk::Align::Fill);
                     let id = book.book.id;
                     let weak = Rc::downgrade(self);
@@ -69,6 +81,7 @@ impl Workspace {
     }
 
     fn create_book(&self) {
+        self.clear_recovery();
         let language = if italian() { "it-IT" } else { "en" };
         match self.library.create(&self.entry.text(), language) {
             Ok(book) => {
@@ -82,9 +95,77 @@ impl Workspace {
     }
 
     fn open_book(&self, id: Uuid) {
+        self.clear_recovery();
+        match self.library.has_pending_save(id) {
+            Ok(true) => {
+                self.recovery_id.set(Some(id));
+                self.library_status.set_text(tr(
+                    "This book has an interrupted save. Review the recovery action below.",
+                    "Questo libro ha un salvataggio interrotto. Verifica l'azione di recupero qui sotto.",
+                ));
+                self.recovery.set_visible(true);
+                self.cancel_recovery.grab_focus();
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => {
+                self.library_status.set_text(&error.to_string());
+                return;
+            }
+        }
         match self.library.load(id).and_then(|book| self.enter_book(book)) {
             Ok(()) => {}
             Err(error) => self.library_status.set_text(&error.to_string()),
+        }
+    }
+
+    fn clear_recovery(&self) {
+        self.recovery_id.set(None);
+        self.recovery.set_visible(false);
+    }
+
+    fn cancel_pending_recovery(&self) {
+        self.clear_recovery();
+        self.library_status.set_text(tr(
+            "Recovery postponed. The book and recovery record have not been changed.",
+            "Recupero rinviato. Il libro e il registro di recupero non sono stati modificati.",
+        ));
+        self.entry.grab_focus();
+    }
+
+    fn recover_selected(self: &Rc<Self>) {
+        if self.current.borrow().is_some() {
+            return;
+        }
+        let Some(id) = self.recovery_id.get() else {
+            return;
+        };
+        match self.library.recover_pending(id) {
+            Ok(recovered) => {
+                self.clear_recovery();
+                self.refresh_library();
+                self.library_status.set_text(if recovered {
+                    tr(
+                        "Interrupted save recovered. You can now open the book.",
+                        "Salvataggio interrotto recuperato. Ora puoi aprire il libro.",
+                    )
+                } else {
+                    tr(
+                        "No interrupted save remains. Reopen the book.",
+                        "Non ci sono salvataggi interrotti. Riapri il libro.",
+                    )
+                });
+                self.entry.grab_focus();
+            }
+            Err(error) => {
+                self.library_status.set_text(&format!(
+                    "{}: {error}",
+                    tr(
+                        "Recovery stopped. The recovery record is retained",
+                        "Recupero interrotto. Il registro di recupero è conservato"
+                    ),
+                ));
+            }
         }
     }
 
@@ -213,6 +294,22 @@ fn build_window(
     create.add_css_class("suggested-action");
     let library_status = gtk::Label::new(None);
     library_status.set_wrap(true);
+    let recovery = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let explanation = gtk::Label::new(Some(tr(
+        "Finish the recorded save? Recovery stops if conflicting changes are detected. You can cancel without changing the book.",
+        "Completare il salvataggio registrato? Il recupero si interrompe se rileva modifiche in conflitto. Puoi annullare senza modificare il libro.",
+    )));
+    explanation.set_wrap(true);
+    explanation.set_xalign(0.0);
+    recovery.append(&explanation);
+    let recovery_actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    recovery_actions.set_halign(gtk::Align::End);
+    let cancel_recovery = gtk::Button::with_mnemonic(tr("_Cancel", "_Annulla"));
+    let confirm_recovery = gtk::Button::with_mnemonic(tr("_Recover save", "_Recupera salvataggio"));
+    recovery_actions.append(&cancel_recovery);
+    recovery_actions.append(&confirm_recovery);
+    recovery.append(&recovery_actions);
+    recovery.set_visible(false);
     let shelf = gtk::Box::new(gtk::Orientation::Vertical, 12);
     margin(&shelf, 24);
     let shelf_heading = gtk::Label::new(Some(tr("Your books", "I tuoi libri")));
@@ -221,6 +318,7 @@ fn build_window(
     shelf.append(&entry);
     shelf.append(&create);
     shelf.append(&library_status);
+    shelf.append(&recovery);
     shelf.append(&list);
     let library_scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
@@ -300,6 +398,10 @@ fn build_window(
         list,
         entry,
         library_status,
+        recovery_id: Cell::new(None),
+        recovery,
+        confirm_recovery,
+        cancel_recovery,
         editor_status,
         retry,
         editor,
@@ -308,6 +410,18 @@ fn build_window(
     create.connect_clicked(move |_| {
         if let Some(state) = weak.upgrade() {
             state.create_book();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    state.confirm_recovery.connect_clicked(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.recover_selected();
+        }
+    });
+    let weak = Rc::downgrade(&state);
+    state.cancel_recovery.connect_clicked(move |_| {
+        if let Some(state) = weak.upgrade() {
+            state.cancel_pending_recovery();
         }
     });
     let weak = Rc::downgrade(&state);
@@ -426,7 +540,88 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
         prose
     );
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
+    state.shelf();
+    recovery_smoke(&state, root.path(), id)?;
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
+    Ok(())
+}
+
+/// Synthetic on-disk fixture uses the actual versioned journal wire format.
+/// No test-only recovery bypass is exposed by the storage API.
+fn recovery_smoke(
+    state: &Rc<Workspace>,
+    root: &std::path::Path,
+    id: Uuid,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use serde::Serialize;
+    use std::fs;
+    use stesura::storage::Manifest;
+
+    #[derive(Serialize)]
+    struct Intent<'a> {
+        version: u32,
+        manifest: &'a Manifest,
+        chapters: Vec<Write>,
+    }
+
+    #[derive(Serialize)]
+    struct Write {
+        id: Uuid,
+        before: String,
+        after: String,
+    }
+
+    let book = state.library.load(id)?;
+    let chapter = book.manifest.chapters[0].id;
+    let directory = root.join("books").join(id.to_string());
+    let chapter_path = directory.join(&book.manifest.chapters[0].file);
+    let before = fs::read_to_string(&chapter_path)?;
+    let after = stesura::markdown::encode("Recuperato. 🌱")?;
+    let journal = directory.join(".pending-save.toml");
+    let source = toml::to_string(&Intent {
+        version: 1,
+        manifest: &book.manifest,
+        chapters: vec![Write {
+            id: chapter,
+            before: before.clone(),
+            after: after.clone(),
+        }],
+    })?;
+    fs::write(&journal, &source)?;
+
+    state.open_book(id);
+    assert!(state.recovery.is_visible());
+    assert_eq!(state.recovery_id.get(), Some(id));
+    assert!(state.current.borrow().is_none());
+    state.cancel_recovery.emit_clicked();
+    assert!(!state.recovery.is_visible());
+    assert_eq!(fs::read_to_string(&journal)?, source);
+    assert_eq!(fs::read_to_string(&chapter_path)?, before);
+
+    state.open_book(id);
+    fs::write(&chapter_path, "external")?;
+    state.confirm_recovery.emit_clicked();
+    assert!(state.recovery.is_visible());
+    assert_eq!(fs::read_to_string(&chapter_path)?, "external");
+    assert_eq!(fs::read_to_string(&journal)?, source);
+    assert!(state.current.borrow().is_none());
+
+    // Restore only the synthetic fixture to exercise a recoverable intent.
+    fs::write(&chapter_path, &before)?;
+    state.confirm_recovery.emit_clicked();
+    assert!(!state.recovery.is_visible());
+    assert!(!state.library.has_pending_save(id)?);
+    assert_eq!(fs::read_to_string(&chapter_path)?, after);
+    state.open_book(id);
+    assert_eq!(
+        state.editor.buffer().text(
+            &state.editor.buffer().start_iter(),
+            &state.editor.buffer().end_iter(),
+            true
+        ),
+        "Recuperato. 🌱"
+    );
+    println!("Recovery UI smoke: explicit confirmation, cancel, conflict retention, successful replay and reopen");
     Ok(())
 }

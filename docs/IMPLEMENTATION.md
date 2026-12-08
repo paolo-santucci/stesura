@@ -40,3 +40,7 @@ Multi-chapter storage CI green at ec12d4c. Domain-level Unicode projection and t
 ### Recoverable batch save checkpoint
 
 Text-only batch journal and explicit roll-forward recovery authored, awaiting CI. Pending intent blocks ordinary loads and writes; no recovery UI yet. Structural transaction and Undo, external conflict preservation UX, actual power-loss/portal validation and multi-chapter GTK integration are still required.
+
+### Explicit recovery UI checkpoint
+
+21 unit tests, native smoke, Clippy, rustfmt and Flatpak green at 722849f. Contextual library recovery prompt and GTK regression smoke authored; new CI pending. Structural transaction and Undo, continuous GTK projection and full conflict UX remain next. UAT still blocked.

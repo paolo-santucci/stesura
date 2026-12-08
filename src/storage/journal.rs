@@ -136,7 +136,9 @@ impl Library {
     fn stage_intent(&self, id: Uuid, intent: &Intent) -> io::Result<()> {
         self.preflight(id, intent)?;
         let path = self.intent_path(id)?;
-        let parent = path.parent().ok_or_else(|| invalid("Missing book directory"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| invalid("Missing book directory"))?;
         let source = toml::to_string(intent).map_err(invalid)?;
         let file = prepared_file(parent, source.as_bytes())?;
         // Never replace a pre-existing recovery record.
@@ -154,7 +156,11 @@ impl Library {
         let mut ids = HashSet::new();
         for write in &intent.chapters {
             if !ids.insert(write.id)
-                || !intent.manifest.chapters.iter().any(|chapter| chapter.id == write.id)
+                || !intent
+                    .manifest
+                    .chapters
+                    .iter()
+                    .any(|chapter| chapter.id == write.id)
                 || write.before == write.after
             {
                 return Err(invalid("Invalid journal chapter"));
@@ -185,7 +191,9 @@ impl Library {
         self.preflight(id, intent)?;
         for (index, write) in intent.chapters.iter().enumerate() {
             let path = self.chapter_path(id, write.id)?;
-            let parent = path.parent().ok_or_else(|| invalid("Missing chapter directory"))?;
+            let parent = path
+                .parent()
+                .ok_or_else(|| invalid("Missing chapter directory"))?;
             if self.check_destination(id, write)? != write.after {
                 let staged = prepared_file(parent, write.after.as_bytes())?;
                 if self.check_destination(id, write)? != write.after {
@@ -206,7 +214,9 @@ impl Library {
             }
         }
         let path = self.intent_path(id)?;
-        let parent = path.parent().ok_or_else(|| invalid("Missing book directory"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| invalid("Missing book directory"))?;
         fs::remove_file(&path)?;
         sync_directory(parent)
     }
@@ -222,7 +232,9 @@ mod tests {
         let library = Library::open(root.path()).unwrap();
         let mut book = library.create("Journal", "it-IT").unwrap();
         library.save(&mut book, "one").unwrap();
-        library.append_chapter(&mut book, Some("Two"), "two").unwrap();
+        library
+            .append_chapter(&mut book, Some("Two"), "two")
+            .unwrap();
         library.append_chapter(&mut book, None, "three").unwrap();
         (root, library, book)
     }
@@ -272,7 +284,10 @@ mod tests {
             let saved = reopened.load(id).unwrap();
             assert_eq!(saved.chapter_prose(intent.chapters[0].id).unwrap(), "È");
             assert_eq!(saved.chapter_prose(intent.chapters[1].id).unwrap(), "🌱");
-            assert_eq!(saved.chapter_prose(book.manifest.chapters[2].id).unwrap(), "three");
+            assert_eq!(
+                saved.chapter_prose(book.manifest.chapters[2].id).unwrap(),
+                "three"
+            );
             assert_eq!(saved.manifest, book.manifest);
         }
     }
@@ -299,7 +314,9 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.stage_intent(id, &intent(&book)).unwrap();
         assert!(library.save_chapter(&mut book, first, "local").is_err());
-        assert!(library.set_chapter_title(&mut book, first, Some("New")).is_err());
+        assert!(library
+            .set_chapter_title(&mut book, first, Some("New"))
+            .is_err());
         assert!(library.move_chapter(&mut book, first, 1).is_err());
         assert!(library.append_chapter(&mut book, None, "new").is_err());
         assert!(library.has_pending_save(id).unwrap());
@@ -315,13 +332,24 @@ mod tests {
         let unchanged = library.chapter_path(id, third).unwrap();
         let before = fs::metadata(&unchanged).unwrap().modified().unwrap();
         let mut manuscript = Manuscript::from_book(&book).unwrap();
-        manuscript.replace(
-            Position { chapter: first, offset: 1 },
-            Position { chapter: second, offset: 1 },
-            "È",
-        ).unwrap();
+        manuscript
+            .replace(
+                Position {
+                    chapter: first,
+                    offset: 1,
+                },
+                Position {
+                    chapter: second,
+                    offset: 1,
+                },
+                "È",
+            )
+            .unwrap();
         library.save_manuscript(&mut book, &manuscript).unwrap();
-        assert_eq!(Manuscript::from_book(&library.load(id).unwrap()).unwrap(), manuscript);
+        assert_eq!(
+            Manuscript::from_book(&library.load(id).unwrap()).unwrap(),
+            manuscript
+        );
         assert_eq!(fs::metadata(unchanged).unwrap().modified().unwrap(), before);
         assert!(!library.has_pending_save(id).unwrap());
     }
@@ -334,7 +362,9 @@ mod tests {
         fs::write(&path, "broken = [").unwrap();
         assert!(library.recover_pending(id).is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), "broken = [");
-        let first = library.chapter_path(id, book.manifest.chapters[0].id).unwrap();
+        let first = library
+            .chapter_path(id, book.manifest.chapters[0].id)
+            .unwrap();
         assert_eq!(fs::read_to_string(first).unwrap(), "one");
     }
 }

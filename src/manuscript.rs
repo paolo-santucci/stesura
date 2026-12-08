@@ -154,10 +154,7 @@ impl Manuscript {
     }
 
     /// Diff only content; refuse to treat structural changes as text edits.
-    pub fn changed_chapters<'a>(
-        &'a self,
-        baseline: &Self,
-    ) -> io::Result<Vec<&'a ChapterText>> {
+    pub fn changed_chapters<'a>(&'a self, baseline: &Self) -> io::Result<Vec<&'a ChapterText>> {
         if self.chapters.len() != baseline.chapters.len()
             || self
                 .chapters
@@ -224,7 +221,9 @@ mod tests {
             let position = projection.position(offset).unwrap();
             assert_eq!(projection.offset(position).unwrap(), offset);
         }
-        assert!(projection.position(projection.text.chars().count() + 1).is_err());
+        assert!(projection
+            .position(projection.text.chars().count() + 1)
+            .is_err());
     }
 
     #[test]
@@ -246,7 +245,13 @@ mod tests {
                 "nuovo",
             )
             .unwrap();
-        assert_eq!(caret, Position { chapter: first, offset: 7 });
+        assert_eq!(
+            caret,
+            Position {
+                chapter: first,
+                offset: 7
+            }
+        );
         assert_eq!(manuscript.project().text, "È nuovo\n\n 🌱\nquattro");
         assert_eq!(manuscript.chapters().len(), 4);
         assert_eq!(
@@ -271,7 +276,16 @@ mod tests {
         let last = manuscript.project().position(3).unwrap();
         assert!(manuscript.replace(last, first, "x").is_err());
         assert!(manuscript.replace(first, last, "\0").is_err());
-        assert!(manuscript.replace(Position { chapter: first.chapter, offset: 8 }, last, "").is_err());
+        assert!(manuscript
+            .replace(
+                Position {
+                    chapter: first.chapter,
+                    offset: 8
+                },
+                last,
+                ""
+            )
+            .is_err());
         assert_eq!(manuscript, baseline);
     }
 
@@ -291,18 +305,28 @@ mod tests {
         let mut book = library.create("Book", "it-IT").unwrap();
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È").unwrap();
-        let second = library.append_chapter(&mut book, Some("Titolo"), "🌱").unwrap();
+        let second = library
+            .append_chapter(&mut book, Some("Titolo"), "🌱")
+            .unwrap();
         let baseline = Manuscript::from_book(&book).unwrap();
         assert_eq!(baseline.project().text, "È\n🌱");
         let mut edited = baseline.clone();
-        let point = Position { chapter: second, offset: 1 };
+        let point = Position {
+            chapter: second,
+            offset: 1,
+        };
         edited.replace(point, point, " fine").unwrap();
         let changes = edited.changed_chapters(&baseline).unwrap();
         assert_eq!(changes.len(), 1);
-        library.save_chapter(&mut book, changes[0].id, &changes[0].prose).unwrap();
+        library
+            .save_chapter(&mut book, changes[0].id, &changes[0].prose)
+            .unwrap();
         let reopened = library.load(book.manifest.book.id).unwrap();
         assert_eq!(reopened.chapter_prose(first).unwrap(), "È");
-        assert_eq!(reopened.manifest.chapters[1].title.as_deref(), Some("Titolo"));
+        assert_eq!(
+            reopened.manifest.chapters[1].title.as_deref(),
+            Some("Titolo")
+        );
         assert_eq!(Manuscript::from_book(&reopened).unwrap(), edited);
     }
 }

@@ -36,3 +36,7 @@ Flatpak CI passed at 393a236. Multi-chapter persistence APIs and regression test
 ### Continuous projection checkpoint
 
 Multi-chapter storage CI green at ec12d4c. Domain-level Unicode projection and text edits authored; virtual chapter separators are not persisted. Multi-file saves still need a recoverable journal; no UI exposure before that gate. Full structural merge/split, Undo/Redo, scene and rich-text semantics remain binding. New CI pending.
+
+### Recoverable batch save checkpoint
+
+Text-only batch journal and explicit roll-forward recovery authored, awaiting CI. Pending intent blocks ordinary loads and writes; no recovery UI yet. Structural transaction and Undo, external conflict preservation UX, actual power-loss/portal validation and multi-chapter GTK integration are still required.

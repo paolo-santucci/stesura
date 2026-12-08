@@ -8,6 +8,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+mod journal;
+
 const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,6 +144,8 @@ impl Library {
     }
 
     pub fn load(&self, id: Uuid) -> io::Result<OpenedBook> {
+        let _lock = self.lock_book(id)?;
+        self.require_no_pending(id)?;
         let manifest = self.manifest(id)?;
         let mut markdown = Vec::with_capacity(manifest.chapters.len());
         for chapter in &manifest.chapters {
@@ -163,6 +167,7 @@ impl Library {
 
     /// Persist only the changed chapter, preserving the other files' mtimes.
     pub fn save_chapter(&self, opened: &mut OpenedBook, id: Uuid, prose: &str) -> io::Result<()> {
+        let _lock = self.lock_book(opened.manifest.book.id)?;
         let next = crate::markdown::encode(prose)?;
         let index = opened.chapter_index(id)?;
         self.verify(opened)?;
@@ -190,6 +195,7 @@ impl Library {
         title: Option<&str>,
         prose: &str,
     ) -> io::Result<Uuid> {
+        let _lock = self.lock_book(opened.manifest.book.id)?;
         let title = chapter_title(title)?;
         let source = crate::markdown::encode(prose)?;
         self.verify(opened)?;
@@ -219,6 +225,7 @@ impl Library {
         id: Uuid,
         title: Option<&str>,
     ) -> io::Result<()> {
+        let _lock = self.lock_book(opened.manifest.book.id)?;
         let index = opened.chapter_index(id)?;
         let mut next = opened.manifest.clone();
         next.chapters[index].title = chapter_title(title)?;
@@ -233,6 +240,7 @@ impl Library {
         id: Uuid,
         destination: usize,
     ) -> io::Result<()> {
+        let _lock = self.lock_book(opened.manifest.book.id)?;
         let index = opened.chapter_index(id)?;
         if destination >= opened.manifest.chapters.len() {
             return Err(invalid("Invalid chapter destination"));
@@ -249,6 +257,7 @@ impl Library {
     /// A comparison protocol, not a distributed lock: external applications
     /// can still race the final rename. Full conflict recovery remains a gate.
     fn verify(&self, opened: &OpenedBook) -> io::Result<()> {
+        self.require_no_pending(opened.manifest.book.id)?;
         if self.manifest(opened.manifest.book.id)? != opened.manifest
             || opened.markdown.len() != opened.manifest.chapters.len()
         {

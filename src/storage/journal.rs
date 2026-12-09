@@ -9,7 +9,7 @@ use crate::manuscript::Manuscript;
 use std::fs::OpenOptions;
 
 mod deletion;
-use deletion::DeleteWrite;
+use deletion::{DeleteWrite, RestoreWrite};
 
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";
@@ -27,6 +27,8 @@ struct Intent {
     merge: Option<MergeWrite>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     delete: Option<DeleteWrite>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restore: Option<RestoreWrite>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -124,6 +126,7 @@ impl Library {
             chapters: writes,
             append: None,
             delete: None,
+            restore: None,
             merge: None,
         };
         self.stage_intent(id, &intent)?;
@@ -228,6 +231,7 @@ impl Library {
             }],
             append: None,
             delete: None,
+            restore: None,
             merge: Some(MergeWrite {
                 removed,
                 source: opened.markdown[second].clone(),
@@ -345,6 +349,7 @@ impl Library {
             manifest: opened.manifest.clone(),
             chapters: writes,
             delete: None,
+            restore: None,
             merge: None,
             append: Some(AppendWrite {
                 chapter: chapter.clone(),
@@ -503,6 +508,10 @@ impl Library {
         if intent.version != JOURNAL_VERSION {
             return Err(invalid("Unknown journal version"));
         }
+        if intent.restore.is_some() {
+            self.restore_manifest(id, intent)?;
+            return Ok(());
+        }
         if intent.delete.is_some() {
             self.delete_manifest(id, intent)?;
             return Ok(());
@@ -568,6 +577,9 @@ impl Library {
         mut checkpoint: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<()> {
         self.preflight(id, intent)?;
+        if intent.restore.is_some() {
+            return self.replay_restore(id, intent, checkpoint);
+        }
         if intent.delete.is_some() {
             return self.replay_delete(id, intent, checkpoint);
         }
@@ -627,6 +639,7 @@ mod tests {
             manifest: book.manifest.clone(),
             append: None,
             delete: None,
+            restore: None,
             merge: None,
             chapters: vec![
                 ChapterWrite {
@@ -793,6 +806,7 @@ mod tests {
             manifest: book.manifest.clone(),
             chapters: Vec::new(),
             delete: None,
+            restore: None,
             merge: None,
             append: Some(AppendWrite {
                 chapter: Chapter {

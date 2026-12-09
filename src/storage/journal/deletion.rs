@@ -12,6 +12,14 @@ pub(super) struct DeleteWrite {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct RestoreWrite {
+    removed: Uuid,
+    archive: String,
+    source: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DeletedChapter {
     chapter: Chapter,
     index: usize,
@@ -45,6 +53,7 @@ impl Library {
             chapters: Vec::new(),
             append: None,
             merge: None,
+            restore: None,
             delete: Some(DeleteWrite {
                 removed,
                 source: opened.markdown[index].clone(),
@@ -172,6 +181,132 @@ impl Library {
         }
         self.clear_intent(id)
     }
+
+    /// Restore the retained Markdown at the archived position. Later edits to
+    /// active chapters are preserved. No full structural history is implied.
+    pub fn restore_deleted_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> io::Result<()> {
+        let id = opened.manifest.book.id;
+        let _lock = self.lock_book(id)?;
+        self.verify(opened)?;
+        let intent = self.restore_intent(opened, removed)?;
+        let next = self.restore_manifest(id, &intent)?;
+        let restore = intent
+            .restore
+            .as_ref()
+            .ok_or_else(|| invalid("Missing restoration journal"))?;
+        let record: DeletedChapter = toml::from_str(&restore.archive).map_err(invalid)?;
+        self.stage_intent(id, &intent)?;
+        self.replay(id, &intent, |_| Ok(()))?;
+        opened.manifest = next;
+        opened.markdown.insert(record.index, restore.source.clone());
+        Ok(())
+    }
+
+    fn restore_intent(&self, opened: &OpenedBook, removed: Uuid) -> io::Result<Intent> {
+        let id = opened.manifest.book.id;
+        Ok(Intent {
+            version: JOURNAL_VERSION,
+            manifest: opened.manifest.clone(),
+            chapters: Vec::new(),
+            append: None,
+            merge: None,
+            delete: None,
+            restore: Some(RestoreWrite {
+                removed,
+                archive: regular_text(&self.deleted_path(id, removed))?,
+                source: regular_text(&self.chapter_path(id, removed)?)?,
+            }),
+        })
+    }
+
+    fn restore_archive_present(&self, id: Uuid, restore: &RestoreWrite) -> io::Result<bool> {
+        match regular_text(&self.deleted_path(id, restore.removed)) {
+            Ok(archive) if archive == restore.archive => Ok(true),
+            Ok(_) => Err(conflict()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(super) fn restore_manifest(&self, id: Uuid, intent: &Intent) -> io::Result<Manifest> {
+        let restore = intent
+            .restore
+            .as_ref()
+            .ok_or_else(|| invalid("Missing restoration journal"))?;
+        let record: DeletedChapter = toml::from_str(&restore.archive).map_err(invalid)?;
+        let chapter = record.chapter;
+        let mut next = intent.manifest.clone();
+        if next.book.id != id
+            || intent.append.is_some()
+            || intent.merge.is_some()
+            || intent.delete.is_some()
+            || !intent.chapters.is_empty()
+            || chapter.id != restore.removed
+            || chapter.kind != "chapter"
+            || chapter.file != chapter_file(chapter.id)
+            || chapter_title(chapter.title.as_deref())? != chapter.title
+            || record.index > next.chapters.len()
+            || next.chapters.iter().any(|old| old.id == chapter.id)
+        {
+            return Err(invalid("Invalid restoration journal or archived position"));
+        }
+        crate::markdown::decode(&restore.source)?;
+        if regular_text(&self.chapter_path(id, chapter.id)?)? != restore.source {
+            return Err(conflict());
+        }
+        next.chapters.insert(record.index, chapter);
+        let current = self.manifest(id)?;
+        if current != intent.manifest && current != next {
+            return Err(conflict());
+        }
+        if !self.restore_archive_present(id, restore)? && current != next {
+            return Err(conflict());
+        }
+        Ok(next)
+    }
+
+    pub(super) fn replay_restore(
+        &self,
+        id: Uuid,
+        intent: &Intent,
+        mut checkpoint: impl FnMut(usize) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let next = self.restore_manifest(id, intent)?;
+        let restore = intent
+            .restore
+            .as_ref()
+            .ok_or_else(|| invalid("Missing restoration journal"))?;
+        let book_dir = self.books.join(id.to_string());
+        if self.manifest(id)? != next {
+            let source = toml::to_string_pretty(&next).map_err(invalid)?;
+            let staged = prepared_file(&book_dir, source.as_bytes())?;
+            self.restore_manifest(id, intent)?;
+            if self.manifest(id)? != next {
+                staged
+                    .persist(book_dir.join("book.toml"))
+                    .map_err(|error| error.error)?;
+            }
+        }
+        sync_directory(&book_dir)?;
+        checkpoint(0)?;
+        if self.restore_manifest(id, intent)? != next || self.manifest(id)? != next {
+            return Err(conflict());
+        }
+        // Remove the recovery record only after the active manifest is durable.
+        // The journal still contains the original archive until cleanup succeeds.
+        if self.restore_archive_present(id, restore)? {
+            fs::remove_file(self.deleted_path(id, restore.removed))?;
+        }
+        sync_directory(&book_dir)?;
+        checkpoint(1)?;
+        if self.restore_manifest(id, intent)? != next
+            || self.manifest(id)? != next
+            || self.restore_archive_present(id, restore)?
+        {
+            return Err(conflict());
+        }
+        self.clear_intent(id)
+    }
 }
 
 #[cfg(test)]
@@ -253,6 +388,90 @@ mod tests {
             let (_root, library, book, removed) = fixture();
             let id = book.manifest.book.id;
             let intent = Library::delete_intent(&book, removed).unwrap();
+            library.stage_intent(id, &intent).unwrap();
+            let path = if archive_conflict {
+                library.deleted_path(id, removed)
+            } else {
+                library.chapter_path(id, removed).unwrap()
+            };
+            fs::write(&path, "external").unwrap();
+            assert!(library.recover_pending(id).is_err());
+            assert_eq!(regular_text(&path).unwrap(), "external");
+            assert_eq!(library.manifest(id).unwrap(), book.manifest);
+            assert!(library.has_pending_save(id).unwrap());
+        }
+    }
+
+    #[test]
+    fn restoration_preserves_identity_title_prose_and_later_edits() {
+        let (_root, library, mut book, removed) = fixture();
+        let id = book.manifest.book.id;
+        let before = book.manifest.clone();
+        let chapter_path = library.chapter_path(id, removed).unwrap();
+        let source = regular_text(&chapter_path).unwrap();
+        library.delete_chapter(&mut book, removed).unwrap();
+        let first = book.manifest.chapters[0].id;
+        library
+            .save_chapter(&mut book, first, "Later edit")
+            .unwrap();
+        library.restore_deleted_chapter(&mut book, removed).unwrap();
+        assert_eq!(book.manifest, before);
+        assert_eq!(book.chapter_prose(first).unwrap(), "Later edit");
+        assert_eq!(book.chapter_prose(removed).unwrap(), "È 🌱");
+        assert_eq!(regular_text(&chapter_path).unwrap(), source);
+        assert!(!library.deleted_path(id, removed).exists());
+        assert!(!library.has_pending_save(id).unwrap());
+        assert!(library
+            .restore_deleted_chapter(&mut book, removed)
+            .is_err());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, before);
+        library
+            .set_chapter_title(&mut book, removed, Some("New title"))
+            .unwrap();
+        library.move_chapter(&mut book, removed, 2).unwrap();
+        library.delete_chapter(&mut book, removed).unwrap();
+        library.restore_deleted_chapter(&mut book, removed).unwrap();
+        assert_eq!(book.manifest.chapters[2].id, removed);
+        assert_eq!(book.manifest.chapters[2].title.as_deref(), Some("New title"));
+    }
+
+    #[test]
+    fn interrupted_restoration_recovers_at_both_checkpoints() {
+        for stop in 0..2 {
+            let (root, library, mut book, removed) = fixture();
+            let id = book.manifest.book.id;
+            let before = book.manifest.clone();
+            library.delete_chapter(&mut book, removed).unwrap();
+            let intent = library.restore_intent(&book, removed).unwrap();
+            library.stage_intent(id, &intent).unwrap();
+            assert!(library
+                .replay(id, &intent, |index| {
+                    if index == stop {
+                        Err(io::Error::other("simulated interruption"))
+                    } else {
+                        Ok(())
+                    }
+                })
+                .is_err());
+            let reopened = Library::open(root.path()).unwrap();
+            assert!(reopened.load(id).is_err());
+            assert!(reopened.recover_pending(id).unwrap());
+            assert!(!reopened.recover_pending(id).unwrap());
+            let saved = reopened.load(id).unwrap();
+            assert_eq!(saved.manifest, before);
+            assert_eq!(saved.chapter_prose(removed).unwrap(), "È 🌱");
+            assert!(!reopened.deleted_path(id, removed).exists());
+        }
+    }
+
+    #[test]
+    fn restoration_rejects_conflicts_without_overwriting() {
+        for archive_conflict in [false, true] {
+            let (_root, library, mut book, removed) = fixture();
+            let id = book.manifest.book.id;
+            library.delete_chapter(&mut book, removed).unwrap();
+            let intent = library.restore_intent(&book, removed).unwrap();
             library.stage_intent(id, &intent).unwrap();
             let path = if archive_conflict {
                 library.deleted_path(id, removed)

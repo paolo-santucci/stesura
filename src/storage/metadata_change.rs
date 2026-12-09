@@ -139,7 +139,9 @@ mod tests {
             .unwrap();
         assert!(rename.revert(&library, &mut book).is_err());
         assert_eq!(
-            library.load(id).unwrap().manifest.chapters[0].title.as_deref(),
+            library.load(id).unwrap().manifest.chapters[0]
+                .title
+                .as_deref(),
             Some("Different")
         );
         let other = ChapterMetadataChange::rename(&book, first, None).unwrap();
@@ -147,7 +149,10 @@ mod tests {
         fs::write(&path, "external").unwrap();
         assert!(other.apply(&library, &mut book).is_err());
         assert_eq!(regular_text(&path).unwrap(), "external");
-        assert_eq!(book.manifest.chapters[0].title.as_deref(), Some("Different"));
+        assert_eq!(
+            book.manifest.chapters[0].title.as_deref(),
+            Some("Different")
+        );
     }
 
     #[test]

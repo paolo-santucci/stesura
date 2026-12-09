@@ -1,4 +1,4 @@
-//! Recoverable roll-forward text writes, chapter append and split.
+//! Recoverable roll-forward text writes, chapter append, split and merge.
 //! A durable intent contains the old and new Markdown, not another canonical
 //! document format. The manifest must match and every destination must contain
 //! either its recorded old or new value. Never overwrite an observed conflict.
@@ -20,12 +20,21 @@ struct Intent {
     chapters: Vec<ChapterWrite>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     append: Option<AppendWrite>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    merge: Option<MergeWrite>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AppendWrite {
     chapter: Chapter,
+    source: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MergeWrite {
+    removed: Uuid,
     source: String,
 }
 
@@ -109,6 +118,7 @@ impl Library {
             manifest: opened.manifest.clone(),
             chapters: writes,
             append: None,
+            merge: None,
         };
         self.stage_intent(id, &intent)?;
         self.replay(id, &intent, |_| Ok(()))?;
@@ -169,6 +179,136 @@ impl Library {
         self.insert_with_journal(opened, None, crate::markdown::encode(right)?, vec![write])
     }
 
+    /// Merge adjacent chapters by concatenating their exact decoded prose.
+    /// Keep the first ID/title and retain the detached Markdown on disk.
+    /// Until structural metadata recovery exists, refuse a titled second chapter.
+    pub fn merge_chapters(
+        &self,
+        opened: &mut OpenedBook,
+        retained: Uuid,
+        removed: Uuid,
+    ) -> io::Result<()> {
+        let book_id = opened.manifest.book.id;
+        let _lock = self.lock_book(book_id)?;
+        self.verify(opened)?;
+        let intent = Self::merge_intent(opened, retained, removed)?;
+        let next = self.merge_manifest(book_id, &intent)?;
+        self.stage_intent(book_id, &intent)?;
+        self.replay(book_id, &intent, |_| Ok(()))?;
+        let first = opened.chapter_index(retained)?;
+        let second = opened.chapter_index(removed)?;
+        opened.markdown[first] = intent.chapters[0].after.clone();
+        opened.markdown.remove(second);
+        opened.manifest = next;
+        Ok(())
+    }
+
+    fn merge_intent(
+        opened: &OpenedBook,
+        retained: Uuid,
+        removed: Uuid,
+    ) -> io::Result<Intent> {
+        let first = opened.chapter_index(retained)?;
+        let second = opened.chapter_index(removed)?;
+        if second != first + 1 || opened.manifest.chapters[second].title.is_some() {
+            return Err(invalid("Merge requires an adjacent untitled second chapter"));
+        }
+        let prose = opened.chapter_prose(retained)? + &opened.chapter_prose(removed)?;
+        Ok(Intent {
+            version: JOURNAL_VERSION,
+            manifest: opened.manifest.clone(),
+            chapters: vec![ChapterWrite {
+                id: retained,
+                before: opened.markdown[first].clone(),
+                after: crate::markdown::encode(&prose)?,
+            }],
+            append: None,
+            merge: Some(MergeWrite {
+                removed,
+                source: opened.markdown[second].clone(),
+            }),
+        })
+    }
+
+    fn merge_manifest(&self, id: Uuid, intent: &Intent) -> io::Result<Manifest> {
+        let merge = intent
+            .merge
+            .as_ref()
+            .ok_or_else(|| invalid("Missing merge journal"))?;
+        let [write] = intent.chapters.as_slice() else {
+            return Err(invalid("Merge requires one retained chapter"));
+        };
+        let mut next = intent.manifest.clone();
+        if next.book.id != id || intent.append.is_some() {
+            return Err(invalid("Invalid merge journal"));
+        }
+        let first = next
+            .chapters
+            .iter()
+            .position(|chapter| chapter.id == write.id)
+            .ok_or_else(|| invalid("Unknown retained chapter"))?;
+        let removed = next
+            .chapters
+            .get(first + 1)
+            .ok_or_else(|| invalid("Missing adjacent chapter"))?;
+        if removed.id != merge.removed
+            || removed.id == write.id
+            || removed.title.is_some()
+            || removed.kind != "chapter"
+            || removed.file != chapter_file(removed.id)
+        {
+            return Err(invalid("Invalid merge destination"));
+        }
+        let before = crate::markdown::decode(&write.before)?;
+        let suffix = crate::markdown::decode(&merge.source)?;
+        let after = crate::markdown::decode(&write.after)?;
+        if before + &suffix != after {
+            return Err(invalid("Merge must preserve all prose"));
+        }
+        next.chapters.remove(first + 1);
+        let current = self.manifest(id)?;
+        if current != intent.manifest && current != next {
+            return Err(conflict());
+        }
+        if regular_text(&self.chapter_path(id, merge.removed)?)? != merge.source {
+            return Err(conflict());
+        }
+        let source = self.check_destination(id, write)?;
+        if current == next && source != write.after {
+            return Err(conflict());
+        }
+        Ok(next)
+    }
+
+    fn replay_merge(
+        &self,
+        id: Uuid,
+        intent: &Intent,
+        mut checkpoint: impl FnMut(usize) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let next = self.merge_manifest(id, intent)?;
+        self.replay_chapter_write(id, &intent.chapters[0])?;
+        checkpoint(0)?;
+        self.merge_manifest(id, intent)?;
+        let book_dir = self.books.join(id.to_string());
+        if self.manifest(id)? != next {
+            let source = toml::to_string_pretty(&next).map_err(invalid)?;
+            let staged = prepared_file(&book_dir, source.as_bytes())?;
+            self.merge_manifest(id, intent)?;
+            if self.manifest(id)? != next {
+                staged
+                    .persist(book_dir.join("book.toml"))
+                    .map_err(|error| error.error)?;
+            }
+        }
+        sync_directory(&book_dir)?;
+        checkpoint(1)?;
+        if self.merge_manifest(id, intent)? != next || self.manifest(id)? != next {
+            return Err(conflict());
+        }
+        self.clear_intent(id)
+    }
+
     fn insert_with_journal(
         &self,
         opened: &mut OpenedBook,
@@ -199,6 +339,7 @@ impl Library {
             version: JOURNAL_VERSION,
             manifest: opened.manifest.clone(),
             chapters: writes,
+            merge: None,
             append: Some(AppendWrite {
                 chapter: chapter.clone(),
                 source: source.clone(),
@@ -356,6 +497,10 @@ impl Library {
         if intent.version != JOURNAL_VERSION {
             return Err(invalid("Unknown journal version"));
         }
+        if intent.merge.is_some() {
+            self.merge_manifest(id, intent)?;
+            return Ok(());
+        }
         if let Some(append) = &intent.append {
             self.append_manifest(id, intent, append)?;
             return Ok(());
@@ -413,6 +558,9 @@ impl Library {
         mut checkpoint: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<()> {
         self.preflight(id, intent)?;
+        if intent.merge.is_some() {
+            return self.replay_merge(id, intent, checkpoint);
+        }
         if let Some(append) = &intent.append {
             return self.replay_append(id, intent, append, checkpoint);
         }
@@ -465,6 +613,7 @@ mod tests {
             version: JOURNAL_VERSION,
             manifest: book.manifest.clone(),
             append: None,
+            merge: None,
             chapters: vec![
                 ChapterWrite {
                     id: book.manifest.chapters[0].id,
@@ -629,6 +778,7 @@ mod tests {
             version: JOURNAL_VERSION,
             manifest: book.manifest.clone(),
             chapters: Vec::new(),
+            merge: None,
             append: Some(AppendWrite {
                 chapter: Chapter {
                     id,
@@ -736,6 +886,89 @@ mod tests {
         assert!(library.recover_pending(id).is_err());
         assert_eq!(fs::read_to_string(first).unwrap(), "external");
         assert!(!library.chapter_path(id, new_id).unwrap().exists());
+        assert_eq!(library.manifest(id).unwrap(), book.manifest);
+        assert!(library.has_pending_save(id).unwrap());
+    }
+
+    #[test]
+    fn merge_preserves_prose_identity_and_detached_source() {
+        let (_root, library, mut book) = fixture();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let second = book.manifest.chapters[1].id;
+        let third = book.manifest.chapters[2].id;
+        library.save_chapter(&mut book, second, "È🌱").unwrap();
+        library.save_chapter(&mut book, third, "\n fine").unwrap();
+        assert!(library.merge_chapters(&mut book, first, third).is_err());
+        assert!(library.merge_chapters(&mut book, first, second).is_err());
+        assert!(!library.has_pending_save(id).unwrap());
+        library.merge_chapters(&mut book, second, third).unwrap();
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters.len(), 2);
+        assert_eq!(saved.manifest.chapters[1].id, second);
+        assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Two"));
+        assert_eq!(saved.chapter_prose(second).unwrap(), "È🌱\n fine");
+        assert_eq!(saved.chapter_prose(first).unwrap(), "one");
+        assert!(saved.chapter_prose(third).is_err());
+        let detached = library.chapter_path(id, third).unwrap();
+        assert_eq!(
+            regular_text(&detached).unwrap(),
+            crate::markdown::encode("\n fine").unwrap()
+        );
+    }
+
+    #[test]
+    fn interrupted_merge_recovers_at_both_durable_checkpoints() {
+        for stop in 0..2 {
+            let (root, library, book) = fixture();
+            let id = book.manifest.book.id;
+            let second = book.manifest.chapters[1].id;
+            let third = book.manifest.chapters[2].id;
+            let intent = Library::merge_intent(&book, second, third).unwrap();
+            {
+                let _lock = library.lock_book(id).unwrap();
+                library.stage_intent(id, &intent).unwrap();
+                assert!(library
+                    .replay(id, &intent, |index| {
+                        if index == stop {
+                            Err(io::Error::other("simulated interruption"))
+                        } else {
+                            Ok(())
+                        }
+                    })
+                    .is_err());
+            }
+            let reopened = Library::open(root.path()).unwrap();
+            assert!(reopened.load(id).is_err());
+            assert!(reopened.recover_pending(id).unwrap());
+            assert!(!reopened.recover_pending(id).unwrap());
+            let saved = reopened.load(id).unwrap();
+            assert_eq!(saved.manifest.chapters.len(), 2);
+            assert_eq!(saved.chapter_prose(second).unwrap(), "twothree");
+            let detached = reopened.chapter_path(id, third).unwrap();
+            assert_eq!(regular_text(&detached).unwrap(), "three");
+        }
+    }
+
+    #[test]
+    fn merge_recovery_rejects_nonconserving_intent_and_external_change() {
+        let (_root, library, book) = fixture();
+        let id = book.manifest.book.id;
+        let second = book.manifest.chapters[1].id;
+        let third = book.manifest.chapters[2].id;
+        let mut intent = Library::merge_intent(&book, second, third).unwrap();
+        intent.chapters[0].after = "lost".into();
+        assert!(library.stage_intent(id, &intent).is_err());
+        assert!(!library.has_pending_save(id).unwrap());
+        let intent = Library::merge_intent(&book, second, third).unwrap();
+        library.stage_intent(id, &intent).unwrap();
+        let detached = library.chapter_path(id, third).unwrap();
+        fs::write(&detached, "external").unwrap();
+        assert!(library.recover_pending(id).is_err());
+        assert_eq!(regular_text(&detached).unwrap(), "external");
+        let retained = library.chapter_path(id, second).unwrap();
+        assert_eq!(regular_text(&retained).unwrap(), "two");
         assert_eq!(library.manifest(id).unwrap(), book.manifest);
         assert!(library.has_pending_save(id).unwrap());
     }

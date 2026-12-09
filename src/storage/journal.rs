@@ -203,15 +203,13 @@ impl Library {
         Ok(())
     }
 
-    fn merge_intent(
-        opened: &OpenedBook,
-        retained: Uuid,
-        removed: Uuid,
-    ) -> io::Result<Intent> {
+    fn merge_intent(opened: &OpenedBook, retained: Uuid, removed: Uuid) -> io::Result<Intent> {
         let first = opened.chapter_index(retained)?;
         let second = opened.chapter_index(removed)?;
         if second != first + 1 || opened.manifest.chapters[second].title.is_some() {
-            return Err(invalid("Merge requires an adjacent untitled second chapter"));
+            return Err(invalid(
+                "Merge requires an adjacent untitled second chapter",
+            ));
         }
         let prose = opened.chapter_prose(retained)? + &opened.chapter_prose(removed)?;
         Ok(Intent {

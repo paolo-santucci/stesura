@@ -25,6 +25,58 @@ struct DeletedChapter {
     index: usize,
 }
 
+/// A book-bound reversible deletion of a chapter with stable identity.
+/// Prose is retained on disk, not copied into the command. This primitive
+/// does not yet provide a persistent history or a Darlings user interface.
+#[derive(Clone, Debug)]
+pub struct ChapterDeletion {
+    before: Manifest,
+    after: Manifest,
+    removed: Uuid,
+}
+
+impl ChapterDeletion {
+    /// Prepare a deletion without touching storage.
+    ///
+    /// # Errors
+    /// Rejects an unknown chapter or removal of the final chapter.
+    pub fn prepare(book: &OpenedBook, removed: Uuid) -> io::Result<Self> {
+        let index = book.chapter_index(removed)?;
+        if book.manifest.chapters.len() <= 1 {
+            return Err(invalid("Cannot delete the last chapter"));
+        }
+        let mut after = book.manifest.clone();
+        after.chapters.remove(index);
+        Ok(Self {
+            before: book.manifest.clone(),
+            after,
+            removed,
+        })
+    }
+
+    /// Apply or redo the deletion, retaining the current saved Markdown.
+    ///
+    /// # Errors
+    /// Rejects unexpected metadata or storage conflicts; propagates I/O errors.
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+        if book.manifest != self.before {
+            return Err(conflict());
+        }
+        library.delete_chapter(book, self.removed)
+    }
+
+    /// Undo the deletion without overwriting subsequent active chapter edits.
+    ///
+    /// # Errors
+    /// Rejects unexpected metadata, a mismatching archive or storage conflicts.
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+        if book.manifest != self.after {
+            return Err(conflict());
+        }
+        library.restore_deleted_chapter_matching(book, self.removed, Some(&self.before))
+    }
+}
+
 impl Library {
     /// Detach a chapter without destroying its Markdown, identity or title.
     /// The archive is a recovery record; structural Undo is not exposed yet.
@@ -189,11 +241,25 @@ impl Library {
         opened: &mut OpenedBook,
         removed: Uuid,
     ) -> io::Result<()> {
+        self.restore_deleted_chapter_matching(opened, removed, None)
+    }
+
+    fn restore_deleted_chapter_matching(
+        &self,
+        opened: &mut OpenedBook,
+        removed: Uuid,
+        expected: Option<&Manifest>,
+    ) -> io::Result<()> {
         let id = opened.manifest.book.id;
         let _lock = self.lock_book(id)?;
         self.verify(opened)?;
         let intent = self.restore_intent(opened, removed)?;
         let next = self.restore_manifest(id, &intent)?;
+        // Validate the archived identity, title and position against the
+        // command before publishing any intent or changing the manifest.
+        if expected.is_some_and(|target| target != &next) {
+            return Err(conflict());
+        }
         let restore = intent
             .restore
             .as_ref()
@@ -326,6 +392,69 @@ mod tests {
             .unwrap();
         library.append_chapter(&mut book, None, "three").unwrap();
         (root, library, book, removed)
+    }
+
+    #[test]
+    fn deletion_command_reverses_without_losing_later_prose() {
+        let (_root, library, mut book, removed) = fixture();
+        let before = book.manifest.clone();
+        let first = before.chapters[0].id;
+        let command = ChapterDeletion::prepare(&book, removed).unwrap();
+        command.apply(&library, &mut book).unwrap();
+        library.save_chapter(&mut book, first, "Later 🌱").unwrap();
+        command.revert(&library, &mut book).unwrap();
+        assert_eq!(book.manifest, before);
+        assert_eq!(book.chapter_prose(first).unwrap(), "Later 🌱");
+        assert_eq!(book.chapter_prose(removed).unwrap(), "È 🌱");
+        library
+            .save_chapter(&mut book, removed, "Revised 🌱")
+            .unwrap();
+        command.apply(&library, &mut book).unwrap();
+        command.revert(&library, &mut book).unwrap();
+        let saved = library.load(before.book.id).unwrap();
+        assert_eq!(saved.manifest, before);
+        assert_eq!(saved.chapter_prose(removed).unwrap(), "Revised 🌱");
+        assert_eq!(saved.chapter_prose(first).unwrap(), "Later 🌱");
+    }
+
+    #[test]
+    fn deletion_command_rejects_altered_archive_before_restoring() {
+        let (_root, library, mut book, removed) = fixture();
+        let id = book.manifest.book.id;
+        let command = ChapterDeletion::prepare(&book, removed).unwrap();
+        command.apply(&library, &mut book).unwrap();
+        let detached = book.manifest.clone();
+        let path = library.deleted_path(id, removed);
+        let mut archive: DeletedChapter =
+            toml::from_str(&regular_text(&path).unwrap()).unwrap();
+        archive.chapter.title = Some("Altered title".into());
+        let altered = toml::to_string_pretty(&archive).unwrap();
+        fs::write(&path, &altered).unwrap();
+
+        assert!(command.revert(&library, &mut book).is_err());
+        assert_eq!(library.load(id).unwrap().manifest, detached);
+        assert_eq!(book.manifest, detached);
+        assert_eq!(regular_text(&path).unwrap(), altered);
+        assert!(!library.has_pending_save(id).unwrap());
+    }
+
+    #[test]
+    fn deletion_command_rejects_stale_metadata_and_invalid_targets() {
+        let (_root, library, mut book, removed) = fixture();
+        let id = book.manifest.book.id;
+        let command = ChapterDeletion::prepare(&book, removed).unwrap();
+        let first = book.manifest.chapters[0].id;
+        library
+            .set_chapter_title(&mut book, first, Some("Changed"))
+            .unwrap();
+        assert!(command.apply(&library, &mut book).is_err());
+        assert_eq!(library.load(id).unwrap().manifest, book.manifest);
+        assert!(ChapterDeletion::prepare(&book, Uuid::new_v4()).is_err());
+        let mut other = library.create("Other", "en").unwrap();
+        let only = other.manifest.chapters[0].id;
+        assert!(ChapterDeletion::prepare(&other, only).is_err());
+        assert!(command.apply(&library, &mut other).is_err());
+        assert!(!library.has_pending_save(id).unwrap());
     }
 
     #[test]

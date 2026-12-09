@@ -9,6 +9,7 @@ use crate::manuscript::Manuscript;
 use std::fs::OpenOptions;
 
 mod deletion;
+pub use deletion::ChapterDeletion;
 use deletion::{DeleteWrite, RestoreWrite};
 
 const JOURNAL_VERSION: u32 = 1;

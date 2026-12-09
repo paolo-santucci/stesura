@@ -11,6 +11,7 @@ use uuid::Uuid;
 mod journal;
 mod metadata_change;
 
+pub use journal::ChapterDeletion;
 pub use metadata_change::ChapterMetadataChange;
 
 const SCHEMA_VERSION: u32 = 1;

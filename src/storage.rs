@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 mod journal;
+mod metadata_change;
+
+pub use metadata_change::ChapterMetadataChange;
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -205,12 +208,7 @@ impl Library {
         id: Uuid,
         title: Option<&str>,
     ) -> io::Result<()> {
-        let _lock = self.lock_book(opened.manifest.book.id)?;
-        let index = opened.chapter_index(id)?;
-        let mut next = opened.manifest.clone();
-        next.chapters[index].title = chapter_title(title)?;
-        let markdown = opened.markdown.clone();
-        self.commit_manifest(opened, next, markdown)
+        ChapterMetadataChange::rename(opened, id, title)?.apply(self, opened)
     }
 
     /// Reorder by stable ID; no chapter file is renamed or rewritten.
@@ -220,18 +218,7 @@ impl Library {
         id: Uuid,
         destination: usize,
     ) -> io::Result<()> {
-        let _lock = self.lock_book(opened.manifest.book.id)?;
-        let index = opened.chapter_index(id)?;
-        if destination >= opened.manifest.chapters.len() {
-            return Err(invalid("Invalid chapter destination"));
-        }
-        let mut next = opened.manifest.clone();
-        let mut markdown = opened.markdown.clone();
-        let chapter = next.chapters.remove(index);
-        next.chapters.insert(destination, chapter);
-        let source = markdown.remove(index);
-        markdown.insert(destination, source);
-        self.commit_manifest(opened, next, markdown)
+        ChapterMetadataChange::reorder(opened, id, destination)?.apply(self, opened)
     }
 
     /// A comparison protocol, not a distributed lock: external applications

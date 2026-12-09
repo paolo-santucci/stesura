@@ -425,8 +425,7 @@ mod tests {
         command.apply(&library, &mut book).unwrap();
         let detached = book.manifest.clone();
         let path = library.deleted_path(id, removed);
-        let mut archive: DeletedChapter =
-            toml::from_str(&regular_text(&path).unwrap()).unwrap();
+        let mut archive: DeletedChapter = toml::from_str(&regular_text(&path).unwrap()).unwrap();
         archive.chapter.title = Some("Altered title".into());
         let altered = toml::to_string_pretty(&archive).unwrap();
         fs::write(&path, &altered).unwrap();

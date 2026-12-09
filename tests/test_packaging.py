@@ -42,12 +42,14 @@ class PackagingTests(unittest.TestCase):
                 "bin/stesura": binary,
                 f"share/applications/{APP_ID}.desktop": ROOT / "data" / f"{APP_ID}.desktop",
                 f"share/metainfo/{APP_ID}.metainfo.xml": ROOT / "data" / f"{APP_ID}.metainfo.xml",
-                f"share/icons/hicolor/scalable/apps/{APP_ID}.svg": ROOT / "design/icons/concept-b.svg",
+                f"share/icons/hicolor/scalable/apps/{APP_ID}.svg": ROOT / "design/icons/stesura.svg",
             }
             actual = {str(p.relative_to(prefix)) for p in prefix.rglob("*") if p.is_file()}
             self.assertEqual(actual, set(expected))
             for relative, source in expected.items():
                 self.assertEqual((prefix / relative).read_bytes(), source.read_bytes())
+            installed_icon = prefix / f"share/icons/hicolor/scalable/apps/{APP_ID}.svg"
+            self.assertEqual(ET.parse(installed_icon).getroot().tag, "{http://www.w3.org/2000/svg}svg")
             self.assertTrue((prefix / "bin/stesura").stat().st_mode & 0o111)
 
 

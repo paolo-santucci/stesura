@@ -10,5 +10,5 @@ id=io.github.paolo_santucci.Stesura
 install -Dm755 "$1" "$2/bin/stesura"
 install -Dm644 "$root/data/$id.desktop" "$2/share/applications/$id.desktop"
 install -Dm644 "$root/data/$id.metainfo.xml" "$2/share/metainfo/$id.metainfo.xml"
-# Temporary development icon; both original candidates remain unchanged.
-install -Dm644 "$root/design/icons/concept-b.svg" "$2/share/icons/hicolor/scalable/apps/$id.svg"
+# Use the current repository artwork without modifying its source.
+install -Dm644 "$root/design/icons/stesura.svg" "$2/share/icons/hicolor/scalable/apps/$id.svg"

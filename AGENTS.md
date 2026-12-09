@@ -26,6 +26,94 @@ Apply **Clean Code, SOLID, SLAP and TDD** consistently.
 - Use deterministic synthetic fixtures, including Unicode, invalid input, interrupted operations and conflict cases as appropriate. Do not use real manuscripts or personal data.
 - Preserve the committed Cargo.lock and pinned Rust toolchain. Do not weaken assertions, formatting, Clippy, CI or security checks to obtain a green build.
 
+### 2.1 Explicit control flow and documentation
+
+Prefer explicit code at the call site over helper indirection when the code controls behavior, ownership, borrowing, resource lifetime or synchronization. Use ordinary Rust control-flow constructs and the standard library directly where they express the intent clearly.
+
+Document public APIs with Rustdoc (`///` for items, `//!` for module/crate documentation). Explain design choices, invariants, ownership and borrowing expectations, side effects, and relevant error, panic or safety contracts using conventional Rustdoc sections such as `# Errors`, `# Panics` and `# Safety` where applicable. Document non-obvious internal decisions as well. For non-trivial loops, explain what is being traversed, what is being sought or accumulated, and why the traversal or termination condition matters. Do not narrate obvious syntax.
+
+The Markdown design documents in `docs/` and approved ADRs in `DEVELOPMENT.md` preserve the original design intent even when implementation details lag behind the code. Consult them when APIs disagree or the implementation is ambiguous; update an affected design or decomposition plan in the same commit when its implementation changes, without silently changing approved intent.
+
+### 2.2 Modularity and responsibility ownership
+
+Features belong to cohesive, self-contained Rust modules with narrow interfaces. A feature module should not know the application core, its callers, or sibling feature implementations. The core/application composition layer owns orchestration and communication between features. Shared domain types and explicitly defined lower-level contracts are allowed; avoid direct peer-to-peer feature coupling, circular dependencies and upward dependencies on orchestration or UI code.
+
+**A new job gets a new module.** When a change introduces a distinct capability (directory enumeration, background scheduling, cache coordination, and similar work), ask whose responsibility it is before choosing where to put the code. If no existing module owns it, create a dedicated Rust module with its own source file and minimal interface. Do not attach a new responsibility to the first file that needs it.
+
+Watch for two warning signs:
+- The module's dependency list grows to include unrelated subsystems or new kinds of resources.
+- Different parts of a source file no longer share meaningful state, invariants or dependencies.
+
+Apply the second-caller test: if another consumer would have to copy the implementation rather than ask the module for its result, the capability probably lacks a proper owner. Search for existing callers and hand-rolled duplicates before creating a new implementation. Reuse or extend the existing owning API where appropriate.
+
+Split responsibilities when they first appear, not after a file becomes unwieldy. Keep module boundaries aligned with the documented decomposition. This rule allows independent algorithms and data-structure utilities; it does not justify wrappers that merely conceal control flow or lifetimes. The criterion is a distinct, nameable responsibility, not line count or reuse alone.
+
+Use Rust's module system, private-by-default items, structs, enums, inherent `impl` blocks and traits for encapsulation and abstract contracts. Prefer composition to simulated class inheritance. Introduce generics, trait objects or callbacks only when the abstraction has a genuine purpose. Avoid macros that merely emulate object-oriented C or obscure normal Rust interfaces.
+
+### 2.3 Helper and editing policy
+
+Do not introduce or retain helpers whose main effect is to conceal:
+- Fallback selection or buffer/source selection.
+- Lock acquisition, release or read/write transitions.
+- Ownership transfer, cloning, borrowing or resource lifetime.
+- Cleanup ordering.
+- Early returns or failure routing.
+
+Prefer a small amount of local duplication to indirection that hides these decisions. Do not wrap an API call in a function that does nothing else. Prefer editing existing code over adding another abstraction layer; minimize symbols and cross-file entry points. Inline trivial private forwarding or presence-check helpers where doing so does not break an established public contract.
+
+Helpers are appropriate for reusable math and geometry, format conversions, data-structure utilities, self-contained algorithms without hidden resource lifetimes, substantially reused code and complex logic whose extraction makes control flow clearer. Avoid single-use helpers by default; an independently meaningful module responsibility, testable algorithm or substantial complexity reduction is a legitimate exception. Do not create helpers solely to satisfy numerical complexity targets.
+
+Avoid unnecessary duplication of substantive algorithms and business rules. Use the existing API or extend its owning module when needed. Prefer the least code, fewest types and smallest interface that correctly express domain invariants. Do not sacrifice type safety or data safety merely to shorten code.
+
+### 2.4 Ownership, locking and resource lifetime
+
+Use Rust ownership, borrowing and RAII. Keep the scope of lock guards and other resource owners apparent in the function that uses the resource.
+
+- Acquire `Mutex`/`RwLock` guards or equivalent synchronization guards in the function that begins accessing protected state whenever possible.
+- Release guards at the end of a clearly bounded lexical scope, with explicit `drop(guard)` when earlier release is needed, or along a clearly paired teardown path. Do not manually reproduce RAII cleanup.
+- Do not return or transfer a held guard from a helper unless the owner explicitly requests that contract. Keep read/write transitions and lock ordering visible. Do not hold synchronous guards across asynchronous suspension, GUI callbacks, blocking I/O or unrelated work unless the protected invariant specifically requires it and the design is documented.
+- Respect GTK main-thread affinity; keep GUI objects on their permitted thread and use explicit interfaces for worker communication. Preserve `Send`/`Sync` constraints.
+- Let the compiler and Clippy enforce ownership and thread-safety constraints. Do not silence diagnostics, introduce unchecked thread-safety implementations, or use `unsafe` to avoid a design that can be expressed safely. Any necessary unsafe code must have a narrowly documented safety invariant and a justified boundary.
+- Prefer owned Rust values and their standard destruction semantics. At C/GLib FFI boundaries, use the binding's ownership conventions or the exact allocator/deallocator pair required by the foreign API. Never manually free memory still owned by Rust or mix incompatible allocators.
+
+### 2.5 Error handling and contracts
+
+Assume validated internal contracts hold. Do not repeat checks for preconditions guaranteed by types, constructors or upstream callers. Encode required inputs as non-optional references or validated types; represent legitimate absence with `Option<T>`, not nullable pointers. Resolve optional required inputs at the highest appropriate calling boundary and prevent dependent functions from running without them.
+
+Validate untrusted input, filesystem state, serialized documents, FFI pointers and other external boundaries; do not remove safety-critical checks, transaction revalidation or conflict detection under the pretext of avoiding defensive programming. Internal contracts do not establish that external state is still valid.
+
+- Return `Result<T, E>` (including `Result<(), E>` for success/failure only) for fallible operations, with meaningful error types or the established subsystem error type. Use `Option<T>` for expected absence, not to discard error information. Use enums for domain outcomes when appropriate; do not imitate C integer status codes in Rust.
+- Propagate failures promptly with `?`, explicit `match` or early returns; preserve useful context and underlying causes. Do not continue a dependent operation after a failure, silently swallow an error, or replace a recoverable failure with `unwrap()`/`expect()`/panic in production. Panic is reserved for genuine programmer invariants where justified and documented, not normal I/O or user failures.
+- Keep checks for locally owned failures, such as I/O errors, unavailable GUI state, cache misses, resource acquisition failures and optional accelerator failures. Consolidate equivalent fallback paths near the start of the function when practical. Recover only through an explicit, valid fallback.
+- At FFI boundaries check critical raw pointers with `is_null()` before dereference or conversion to references/ownership. Prefer safe binding abstractions and `NonNull<T>` when appropriate, rather than redundant downstream null checks. Do not suppress legitimate programmer errors through repeated presence checks.
+
+### 2.6 Rust coding style and complexity
+
+- Use standard Rust naming conventions and rustfmt. Prefer flat control flow, guard clauses, early returns, exhaustive `match` and straightforward iterator combinators or loops over deeply nested cumulative conditions.
+- Aim for no more than two or three `if` expressions per function where practical. Do not nest conditional branching (`if`, `match` or equivalent) more than three levels; refactor around actual responsibilities or simpler control flow instead of hiding branches in wrappers.
+- The aggregate cyclomatic complexity of a single source file must not exceed 500. When it approaches the limit, split cohesive responsibilities into submodules/source files and update the design documentation as needed. Use a consistent metric when tooling is available; disclose unmeasured complexity rather than claiming compliance without evidence.
+- For functions with many related inputs, prefer a meaningful typed parameter/configuration struct or domain object. Do not create a bag of unrelated fields merely to shorten a signature.
+- For structural equality, prefer derived or explicitly implemented `PartialEq`/`Eq`, and standard slice/array equality. Use byte comparison for genuine byte sequences only. Never emulate C `memcmp` over arbitrary Rust structs: padding, representation and semantic equality may differ.
+- Keep items private by default; use `pub(super)`, `pub(crate)` or `pub` only as required. Expose minimal stable interfaces and keep implementation details encapsulated.
+- Remove genuinely unused parameters from private APIs where appropriate. If a trait, public contract or GTK callback requires an unused parameter, use `_name` or `_`; do not add dummy expressions such as `let _ = arg;` merely to silence warnings.
+- If SQL is ever required by an approved subsystem, encapsulate queries in the owning persistence module behind reusable typed APIs and parameterized queries. Never embed SQL in GUI or unrelated feature modules. This does not authorize replacing Markdown persistence or adding a database.
+- Use Rust's typed formatting (`format!`, `write!`, `Display`, etc.) for integers, sizes and offsets. Keep native types such as `usize`, `isize`, `u64` and `i64` accurate; avoid arbitrary casts just to satisfy formatting. If a C variadic formatting boundary is unavoidable, use the foreign API's exact ABI types and portable format specifiers, not guessed length modifiers. This does not expand Stesura's supported platform scope.
+
+### 2.7 Parallelism, SIMD and performance
+
+Parallelize independent, sufficiently expensive iterations when measurement shows that parallel execution outweighs scheduling and synchronization overhead. Do not parallelize inherently sequential work, main-thread GTK operations or tiny loops indiscriminately. Prefer disjoint mutable slices/chunks, safe scoped threads or an approved existing parallel iterator library (such as Rayon if already available or separately approved). Avoid false sharing, unnecessary contention, shared mutable state and nondeterministic results. Maintain a correct sequential path for configurations without parallel execution support. Do not add a dependency merely to parallelize a loop.
+
+For relevant raster, color or other numeric hot paths, prefer suitable typed vectors and compiler auto-vectorization; use explicit SIMD only where supported, justified by measurements and compatible with the project's portability requirements. The original C image-processing pixel types are not applicable to Stesura. Where an aligned SIMD load or FFI call is necessary, establish alignment by a suitable type/layout (for example `#[repr(align(N))]` on a dedicated representation) and verify the actual address and relevant offset/stride constraints. Otherwise use safe unaligned operations. Never assert alignment that is not proven; do not cast an ordinary array or slice to an aligned pointer merely because it happens to be aligned in one run.
+
+When optimizing:
+- Establish a representative baseline and measure runtime, allocations or memory use as appropriate; retain correctness and regression tests.
+- Examine optimized assembly for the affected hot path, for example `cargo rustc --release --lib -- --emit=asm` (with the appropriate feature/target selection). Compare generated code and performance for portable package settings and local native settings (for example a separate `-C target-cpu=native` experiment), where meaningful. Do not silently make host-specific flags the distribution default.
+- Record the toolchain, hardware, inputs, relevant build flags and observed results. If a compiler or profiler is unavailable, state that limitation rather than inventing performance or assembly evidence.
+
+### 2.8 Focused validation
+
+After any non-trivial code change, run the narrowest relevant build or test target that exercises the edited behavior, followed by the applicable broader gates in section 5. For a regression, demonstrate failure before the fix and success afterward when execution is possible. Never omit mandatory exact-candidate CI or acceptance gates merely because a focused test passed.
+
 ## 3. Architectural and data-safety constraints
 
 - Rust, GTK 4, Libadwaita, native GTK/Pango/GSK editing and a separate testable pagination engine. No Electron, WebView or HTML layout engine for the editor.

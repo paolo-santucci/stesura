@@ -158,7 +158,7 @@ mod tests {
         let mut other = library.create("Other", "en").unwrap();
         let first = book.manifest.chapters[0].id;
         assert!(ChapterMetadataChange::reorder(&book, first, 1).is_err());
-        assert!(ChapterMetadataChange::rename(&book, first, Some("bad\n")).is_err());
+        assert!(ChapterMetadataChange::rename(&book, first, Some("bad\nname")).is_err());
         let change = ChapterMetadataChange::rename(&book, first, Some("New")).unwrap();
         assert!(change.apply(&library, &mut other).is_err());
         assert_eq!(other.manifest.chapters[0].title, None);

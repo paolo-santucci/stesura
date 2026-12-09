@@ -8,6 +8,9 @@ use super::*;
 use crate::manuscript::Manuscript;
 use std::fs::OpenOptions;
 
+mod deletion;
+use deletion::DeleteWrite;
+
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";
 const LOCK_NAME: &str = ".write-lock";
@@ -22,6 +25,8 @@ struct Intent {
     append: Option<AppendWrite>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     merge: Option<MergeWrite>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delete: Option<DeleteWrite>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -118,6 +123,7 @@ impl Library {
             manifest: opened.manifest.clone(),
             chapters: writes,
             append: None,
+            delete: None,
             merge: None,
         };
         self.stage_intent(id, &intent)?;
@@ -221,6 +227,7 @@ impl Library {
                 after: crate::markdown::encode(&prose)?,
             }],
             append: None,
+            delete: None,
             merge: Some(MergeWrite {
                 removed,
                 source: opened.markdown[second].clone(),
@@ -337,6 +344,7 @@ impl Library {
             version: JOURNAL_VERSION,
             manifest: opened.manifest.clone(),
             chapters: writes,
+            delete: None,
             merge: None,
             append: Some(AppendWrite {
                 chapter: chapter.clone(),
@@ -495,6 +503,10 @@ impl Library {
         if intent.version != JOURNAL_VERSION {
             return Err(invalid("Unknown journal version"));
         }
+        if intent.delete.is_some() {
+            self.delete_manifest(id, intent)?;
+            return Ok(());
+        }
         if intent.merge.is_some() {
             self.merge_manifest(id, intent)?;
             return Ok(());
@@ -556,6 +568,9 @@ impl Library {
         mut checkpoint: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<()> {
         self.preflight(id, intent)?;
+        if intent.delete.is_some() {
+            return self.replay_delete(id, intent, checkpoint);
+        }
         if intent.merge.is_some() {
             return self.replay_merge(id, intent, checkpoint);
         }
@@ -611,6 +626,7 @@ mod tests {
             version: JOURNAL_VERSION,
             manifest: book.manifest.clone(),
             append: None,
+            delete: None,
             merge: None,
             chapters: vec![
                 ChapterWrite {
@@ -776,6 +792,7 @@ mod tests {
             version: JOURNAL_VERSION,
             manifest: book.manifest.clone(),
             chapters: Vec::new(),
+            delete: None,
             merge: None,
             append: Some(AppendWrite {
                 chapter: Chapter {

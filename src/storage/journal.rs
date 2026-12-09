@@ -659,7 +659,10 @@ mod tests {
         let saved = library.load(id).unwrap();
         assert_eq!(saved.manifest, book.manifest);
         assert_eq!(saved.manifest.chapters[0].id, first);
-        assert_eq!(saved.manifest.chapters[0].title.as_deref(), Some("Original"));
+        assert_eq!(
+            saved.manifest.chapters[0].title.as_deref(),
+            Some("Original")
+        );
         assert_eq!(saved.manifest.chapters[1].id, new_id);
         assert_eq!(saved.manifest.chapters[1].title, None);
         assert_eq!(saved.manifest.chapters[2].id, second);

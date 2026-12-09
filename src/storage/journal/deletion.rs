@@ -184,7 +184,11 @@ impl Library {
 
     /// Restore the retained Markdown at the archived position. Later edits to
     /// active chapters are preserved. No full structural history is implied.
-    pub fn restore_deleted_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> io::Result<()> {
+    pub fn restore_deleted_chapter(
+        &self,
+        opened: &mut OpenedBook,
+        removed: Uuid,
+    ) -> io::Result<()> {
         let id = opened.manifest.book.id;
         let _lock = self.lock_book(id)?;
         self.verify(opened)?;
@@ -421,9 +425,7 @@ mod tests {
         assert_eq!(regular_text(&chapter_path).unwrap(), source);
         assert!(!library.deleted_path(id, removed).exists());
         assert!(!library.has_pending_save(id).unwrap());
-        assert!(library
-            .restore_deleted_chapter(&mut book, removed)
-            .is_err());
+        assert!(library.restore_deleted_chapter(&mut book, removed).is_err());
         let saved = library.load(id).unwrap();
         assert_eq!(saved.manifest, before);
         library
@@ -433,7 +435,10 @@ mod tests {
         library.delete_chapter(&mut book, removed).unwrap();
         library.restore_deleted_chapter(&mut book, removed).unwrap();
         assert_eq!(book.manifest.chapters[2].id, removed);
-        assert_eq!(book.manifest.chapters[2].title.as_deref(), Some("New title"));
+        assert_eq!(
+            book.manifest.chapters[2].title.as_deref(),
+            Some("New title")
+        );
     }
 
     #[test]

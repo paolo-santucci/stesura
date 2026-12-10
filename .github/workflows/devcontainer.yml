@@ -23,7 +23,7 @@ on:
 permissions:
   contents: read
 env:
-  IMAGE: ghcr.io/paolo-santucci/stesura-dev
+  IMAGE: ghcr.io/paolo-santucci/stesura-devcontainer
 jobs:
   validate:
     if: github.event_name == 'pull_request'

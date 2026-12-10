@@ -11,8 +11,8 @@ use std::fs::OpenOptions;
 mod deletion;
 mod merge_change;
 pub use deletion::ChapterDeletion;
-pub use merge_change::ChapterMerge;
 use deletion::{DeleteWrite, RestoreWrite};
+pub use merge_change::ChapterMerge;
 
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";

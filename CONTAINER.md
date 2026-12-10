@@ -1,0 +1,334 @@
+# Development container
+
+One image has everything needed to build, test and package Stesura on Linux:
+the Rust toolchain `rust-toolchain.toml` pins, GTK 4, libadwaita and Pango,
+Typst, the desktop and AppStream validators, Xvfb and D-Bus for headless
+runs, flatpak-builder with the GNOME 50 runtimes, and the command-line tools.
+Your personal state (git identity, GitHub login, crate cache) lives in your
+home directory, not in the image, and a bootstrap script sets it up.
+
+The image is published as **`ghcr.io/paolo-santucci/stesura`** and built from
+[`container/Containerfile`](container/Containerfile). It contains no
+application source or manuscripts: the checkout comes from your machine or is
+cloned into your home. It is a development environment, not a Stesura
+release. Use synthetic data only.
+
+- [What is in the image](#what-is-in-the-image)
+- [Get the image](#get-the-image)
+- [Use it with airtight-box](#use-it-with-airtight-box) (recommended for agents)
+- [Use it with Podman](#use-it-with-podman)
+- [Use it with Docker](#use-it-with-docker)
+- [Bootstrap](#bootstrap)
+- [Smoke tests](#smoke-tests)
+- [Daily work](#daily-work)
+- [GUI, accessibility and Flatpak](#gui-accessibility-and-flatpak)
+- [Build the image locally](#build-the-image-locally)
+- [How CI builds and publishes the image](#how-ci-builds-and-publishes-the-image)
+- [What the image does not contain](#what-the-image-does-not-contain)
+- [Troubleshooting](#troubleshooting)
+- [Changes from the old dev container](#changes-from-the-old-dev-container)
+
+## What is in the image
+
+| Component | Details |
+| --- | --- |
+| Base | Ubuntu 24.04 (the CI runner), `linux/amd64` |
+| Rust | The channel in `rust-toolchain.toml`, with rustfmt and Clippy, through rustup in `/opt/rustup` (proxies in `/opt/cargo/bin`). `CARGO_HOME` stays `~/.cargo`, so the crate cache and `cargo install` belong to you |
+| GNOME | GTK 4 (≥ 4.8), libadwaita, Pango development files, `gdb` |
+| Publication | Typst 0.13.1 (checksum-verified), `poppler-utils` (`pdfinfo`, `pdftotext`) |
+| Checks | `desktop-file-validate`, `appstreamcli`, `python3` for the contract tests |
+| Headless | Xvfb (`xvfb-run`), D-Bus (`dbus-run-session`), `xdotool`, `wayland-info`, DejaVu and Liberation fonts |
+| Flatpak | `flatpak`, `flatpak-builder`, and system-wide `org.gnome.Platform//50`, `org.gnome.Sdk//50`, `org.freedesktop.Sdk.Extension.rust-stable//25.08` (read from the Flatpak manifest) |
+| Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
+| Seed | A crate cache for `Cargo.lock` (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
+| User | `dev`, uid/gid 1000, **no sudo** |
+| Helpers | `stesura-bootstrap`, `stesura-smoke-test` |
+
+Environment: `RUSTUP_HOME` is set and `PATH` has the rustup proxies.
+`/etc/profile.d/10-stesura.sh`, read by login shells and by interactive bash,
+adds `~/.cargo/bin` and restores the rest for shells that do not inherit the
+image environment (`su -`, SSH, some terminal integrations).
+
+## Get the image
+
+```bash
+podman pull ghcr.io/paolo-santucci/stesura:latest
+```
+
+Tags: `latest` (the last build of `main` or `feature/application`),
+`sha-<commit>` (every published build) and `YYYYMMDD` (weekly rebuild). OS
+packages and Flatpak branches are not locked to exact revisions: for an exact
+snapshot use the digest. If the pull is denied, the package is private: log
+in with a token that has `read:packages`:
+
+```bash
+read -rsp 'GHCR read token: ' GHCR_TOKEN; echo
+printf '%s' "$GHCR_TOKEN" | podman login ghcr.io -u YOUR_GITHUB_LOGIN --password-stdin
+unset GHCR_TOKEN
+```
+
+To build the image yourself, see [Build the image locally](#build-the-image-locally).
+
+## Use it with airtight-box
+
+[airtight-box](https://github.com/paolo-santucci/airtight-box) runs the image
+as a persistent rootless Podman container with its own home, no access to
+your real home, and SELinux enforcing. It is the recommended way to let coding
+agents work on Stesura.
+
+```bash
+airtight-box stesura --image ghcr.io/paolo-santucci/stesura:latest \
+    --home-mode shared --gpu auto --gui wayland \
+    --pids 4096 --memory 8g
+
+airtight-box --enter stesura
+stesura-bootstrap --clone        # clones feature/application into ~/stesura, then sets up
+cd ~/stesura
+cargo test --locked
+cargo run --locked               # opens Stesura on your desktop
+```
+
+- **Home:** `/home/stesura` inside the container, `~/podman-home/stesura` on
+  the host. With `--home-mode shared` you can open the checkout from the host
+  as your own files. The image's `dev` account becomes your login name.
+- **GUI:** `--gui wayland` lets Stesura open its window on your desktop. It
+  needs the airtight-box SELinux domain, installed once (see the airtight-box
+  README). Without it, use `--gui none` and run headless.
+- **Root:** there is no sudo. Run administrative commands from the host with
+  `airtight-box --root-run stesura COMMAND` (create the box with `--packages`
+  if you need `apt-get`).
+- **Updating the image:** pull the new image, remove the container and create
+  it again with the same command. The home is kept; run `stesura-bootstrap`
+  again, it only changes what is missing.
+
+## Use it with Podman
+
+Rootless Podman, with your checkout on the host mounted into the container:
+
+```bash
+cd ~/src/stesura                         # your checkout on the host
+podman run -d --name stesura \
+    --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z \
+    -v stesura-home:/home/dev \
+    --memory 8g --pids-limit 4096 \
+    ghcr.io/paolo-santucci/stesura:latest sleep infinity
+
+podman exec -it stesura bash -l
+stesura-bootstrap
+```
+
+What each option does:
+
+| Option | Why |
+| --- | --- |
+| `--userns=keep-id:uid=1000,gid=1000` | Maps your host user onto `dev`, whatever your host uid, so the checkout is writable and new files belong to you |
+| `-v "$PWD":/workspace:Z` | The checkout. `:Z` gives it a private SELinux label for this container, so SELinux stays on (do not use `--security-opt label=disable`). Use `:Z` only on your own project directories, never on your home, and do not share one checkout between two containers labelled this way |
+| `-v stesura-home:/home/dev` | A named volume for the home: crate cache, git configuration and GitHub login survive a new container |
+| `--memory`, `--pids-limit` | Compiling GTK crates needs room; the pids limit counts threads |
+
+For GPU rendering add `--device /dev/dri`. For a one-off shell instead of a
+long-running container:
+
+```bash
+podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z -v stesura-home:/home/dev \
+    ghcr.io/paolo-santucci/stesura:latest
+```
+
+To check the image and the checkout fully offline, as CI does:
+
+```bash
+podman run --rm --network none -e CARGO_NET_OFFLINE=true \
+    --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z -v stesura-home:/home/dev \
+    ghcr.io/paolo-santucci/stesura:latest stesura-smoke-test --full
+```
+
+Root commands: `podman exec --user root stesura apt-get install -y PACKAGE`.
+Changes made this way stay in that container only; add lasting packages to
+the Containerfile.
+
+## Use it with Docker
+
+The image works with Docker as well, on Linux:
+
+```bash
+docker run -it --rm -v "$PWD":/workspace -v stesura-home:/home/dev \
+    ghcr.io/paolo-santucci/stesura:latest
+```
+
+The development user is uid 1000: the checkout must be writable by uid 1000
+(or pass `--user "$(id -u):$(id -g)"`).
+
+## Bootstrap
+
+`stesura-bootstrap` sets up what an image cannot carry, because it is
+personal or belongs to one checkout. It never needs root and every step
+checks before it changes anything, so you can run it again at any time.
+
+| Step | What it does |
+| --- | --- |
+| git identity | Asks for `user.name` and `user.email` if they are missing; sets `init.defaultBranch=main` and `core.editor=vim` only when unset |
+| GitHub CLI | Uses `GH_TOKEN`/`GITHUB_TOKEN` if set, otherwise runs `gh auth login` and `gh auth setup-git` |
+| Checkout | Finds the checkout (current directory, `/workspace`, `~/stesura`) or clones `feature/application` with `--clone[=DIR]` |
+| safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
+| Rust toolchain | Installs the channel the checkout's `rust-toolchain.toml` pins if the image does not have it (it then lives in that container only: pull a newer image) |
+| Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for whatever the checkout's `Cargo.lock` still needs |
+| Host integration | Reports whether a display, a GPU render node and a session D-Bus are available |
+| Smoke test | Runs `stesura-smoke-test` at the level you choose |
+
+```text
+stesura-bootstrap [options]
+  --non-interactive    never prompt; steps that need input are reported instead
+  --interactive        prompt even when stdin does not look like a terminal
+  --repo DIR           the checkout
+  --clone[=DIR]        clone the repository into DIR (default ~/stesura),
+                       branch feature/application
+  --skip-project-setup do not install the pinned toolchain or fetch crates
+  --skip-smoke-test    do not run the smoke test at the end
+  --smoke-level LEVEL  image | project | full  (default: image)
+```
+
+`STESURA_REPO_URL` and `STESURA_REPO_BRANCH` override the clone source. The
+script ends with a summary of what is still to do by hand and exits with
+status 1 if anything failed.
+
+## Smoke tests
+
+`stesura-smoke-test` checks that the environment is healthy. It runs every
+check and reports all problems at once; warnings do not fail the run.
+
+| Level | Checks |
+| --- | --- |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.8, libadwaita, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
+| `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, `cargo test --locked --no-default-features` (domain tests) passes |
+| `--full` | Also what `application.yml` runs: `cargo test --locked`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke`), `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
+
+```bash
+stesura-smoke-test              # the image, offline, in under a minute
+stesura-smoke-test --project    # plus the contract and domain tests
+stesura-smoke-test --full       # plus the application gates
+```
+
+## Daily work
+
+The gates of `AGENTS.md` section 5 run unchanged inside the container, from
+the repository root:
+
+```sh
+cargo test --locked --no-default-features
+cargo test --locked
+xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+cargo clippy --locked --all-targets -- -D warnings
+cargo fmt --all -- --check
+python3 tests/test_packaging.py
+desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
+appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
+python3 tests/test_flatpak.py
+```
+
+`stesura-smoke-test --full` runs the same set. The seeded crate cache covers
+the committed `Cargo.lock`; new dependencies and the separate pagination
+spike may need the network on their first build.
+
+## GUI, accessibility and Flatpak
+
+Xvfb supports headless GUI tests, not visual inspection of a real GNOME
+session. With airtight-box `--gui wayland`, `cargo run` opens Stesura on your
+desktop with SELinux still enforcing; plain Podman cannot connect to the
+session socket while SELinux is on, and privileged mode or disabled SELinux
+are not acceptable workarounds.
+
+Interactive Wayland, accessibility (Orca), portal and Flatpak sandbox
+acceptance require a real GNOME host or the applicable CI. Nested Flatpak
+sandboxes depend on the host's namespace policy and usually do not run in a
+rootless container. The installed Flatpak refs are there for development and
+inspection; [`flatpak.yml`](.github/workflows/flatpak.yml) remains
+authoritative for the offline build and the sandbox smoke test.
+
+## Build the image locally
+
+The build context is the repository root:
+
+```bash
+podman build -f container/Containerfile -t stesura .
+```
+
+Then use `localhost/stesura` instead of `ghcr.io/paolo-santucci/stesura:latest`
+in the commands above. Build arguments:
+
+| Argument | Default |
+| --- | --- |
+| `TYPST_VERSION` / `TYPST_SHA256` | `0.13.1` and its checksum |
+| `USERNAME`, `USER_UID`, `USER_GID` | `dev`, `1000`, `1000` |
+
+The Rust channel comes from `rust-toolchain.toml` and the Flatpak refs from
+the manifest, so the image follows the repository. Only `Cargo.toml`,
+`Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest and the three
+scripts in `container/` are sent to the build (`.dockerignore`, which Podman
+reads too). Installing the Flatpak SDK makes the build large and slow;
+pulling from GHCR is quicker.
+
+## How CI builds and publishes the image
+
+`.github/workflows/container.yml`:
+
+| Trigger | Builds and tests | Publishes |
+| --- | --- | --- |
+| Push to `main` or `feature/application` touching `container/**`, `.dockerignore`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
+| Pull request touching the same paths | yes | no |
+| Weekly schedule (Monday 06:17 UTC, from `main`): Ubuntu security fixes, new `gh` releases, Flatpak updates | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
+| Manual run on `main` or `feature/application` | yes | yes |
+
+Every run lints the scripts in `container/` with shellcheck, executes the
+image smoke test without network, runs the bootstrap (with network) into a
+home volume, then the `--full` smoke test **with the network disabled**: the
+contract, domain and native tests, the headless smoke run, Clippy and
+rustfmt. Nothing is published unless every step passes. Registry login uses
+the workflow's scoped `GITHUB_TOKEN`.
+
+## What the image does not contain
+
+- **Application source, manuscripts and personal data:** only manifests and
+  the container scripts enter the build.
+- **Anything personal:** git identity, GitHub login, tokens and caches are
+  created in your home by the bootstrap.
+- **sudo:** the development user cannot become root. Root work goes through
+  the host (`podman exec --user root`, `airtight-box --root-run`), so an agent
+  working as the development user cannot either.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `denied` / `unauthorized` pulling the image | Log in to `ghcr.io` with a `read:packages` token (see [Get the image](#get-the-image)) |
+| `Permission denied` on `/workspace` | Rootless Podman: use `--userns=keep-id:uid=1000,gid=1000` and mount with `:Z` |
+| `git` refuses the checkout (`dubious ownership`) | Run `stesura-bootstrap` (marks it safe) |
+| `the checkout pins Rust X, which is not installed` | Run `stesura-bootstrap` (installs it), and pull a newer image to keep it |
+| The first build downloads every crate | Run `stesura-bootstrap`, which copies the seeded crate cache into `~/.cargo` |
+| `cargo` fails offline on a new dependency | Run `cargo fetch --locked` once with the network |
+| `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status stesura`; after a new login, `airtight-box --restart stesura` |
+| `flatpak-builder` fails with bubblewrap or namespace errors | Nested sandboxes are not available in the container; use `flatpak.yml` or a real host |
+| `this shell lacked RUSTUP_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
+
+## Changes from the old dev container
+
+The VS Code dev container configuration (`.devcontainer/`, its
+`verify.sh`, `docs/DEV_CONTAINER.md` and `.github/workflows/devcontainer.yml`)
+was replaced by this setup:
+
+- The image is now `ghcr.io/paolo-santucci/stesura`;
+  `stesura-devcontainer` is no longer updated.
+- The user is `dev` instead of `vscode`, without sudo, and the checkout is
+  mounted at `/workspace`.
+- Rust lives in `/opt/rustup` instead of `/home/vscode/.rustup`, and the
+  Flatpak runtimes are installed system-wide instead of in the user's home,
+  so both survive a home volume. The crate cache moved from the image's
+  `CARGO_HOME` to a seed the bootstrap copies into `~/.cargo`.
+- `CARGO_BUILD_JOBS=2` and `CARGO_PROFILE_DEV_DEBUG=0` are no longer set in
+  the image: they were CI constraints; `application.yml` keeps them.
+- `stesura-smoke-test --full` replaces `.devcontainer/verify.sh`, and
+  `stesura-bootstrap` is new. CI still runs the full gates offline.
+- Typst is now checksum-verified, and `gh` comes from GitHub's apt repository.
+- The Podman instructions keep SELinux on (`:Z`) instead of disabling labels.

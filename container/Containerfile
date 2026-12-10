@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# container/Containerfile — the Stesura development image.
+#
+# Published by .github/workflows/container.yml as
+#   ghcr.io/paolo-santucci/stesura
+# and documented in CONTAINER.md. It is a development environment, not an
+# application release.
+#
+# Everything needed to build, test and package Stesura is installed here:
+#   - the Rust toolchain rust-toolchain.toml pins, with rustfmt and Clippy
+#   - GTK 4, libadwaita and Pango development files, gdb
+#   - the desktop/packaging validators: desktop-file-utils, appstream
+#   - Typst (the publication spike) and poppler-utils (PDF inspection)
+#   - Xvfb, D-Bus and xdotool for headless and keyboard smoke tests
+#   - flatpak-builder with the GNOME 50 Platform and SDK and the Freedesktop
+#     25.08 Rust extension the Flatpak manifest uses, installed system-wide
+#   - a crate cache seed for Cargo.lock, copied into the user's ~/.cargo by
+#     stesura-bootstrap
+#   - git, git-filter-repo, gh, vim, ripgrep, shellcheck, jq, python3
+#   - a non-root user `dev` (uid/gid 1000), without sudo
+#
+# No application source or manuscript data is included in the image.
+#
+# Build context is the REPOSITORY ROOT (Cargo.toml, Cargo.lock,
+# rust-toolchain.toml and the Flatpak manifest are copied in; .dockerignore
+# lets nothing else through):
+#   podman build -f container/Containerfile -t stesura .
+
+FROM docker.io/library/ubuntu:24.04
+
+# The Typst version the publication spike CI uses, checksum-verified.
+ARG TYPST_VERSION=0.13.1
+ARG TYPST_SHA256=7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f
+ARG USERNAME=dev
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+LABEL org.opencontainers.image.title="stesura" \
+      org.opencontainers.image.description="Stesura GNOME development environment (not an application release)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/stesura" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Etc/UTC
+
+# ---------------------------------------------------------------------------
+# System packages.
+#   tools:     the required git, git-filter-repo, vim, ripgrep (gh below)
+#   native:    build-essential, pkg-config, GTK 4, libadwaita, Pango, gdb
+#   checks:    desktop-file-utils, appstream, poppler-utils, python3
+#   headless:  xvfb, xauth, dbus, dbus-x11, xdotool, wayland-utils, fonts
+#   flatpak:   flatpak, flatpak-builder
+# ---------------------------------------------------------------------------
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        bash-completion ca-certificates curl file git git-filter-repo gnupg \
+        jq less openssh-client procps python3 ripgrep shellcheck unzip vim \
+        xz-utils \
+        build-essential gdb libadwaita-1-dev libgtk-4-dev libpango1.0-dev pkg-config \
+        appstream desktop-file-utils poppler-utils \
+        dbus dbus-x11 fonts-dejavu-core fonts-liberation wayland-utils xauth \
+        xdotool xvfb \
+        flatpak flatpak-builder \
+ && rm -rf /var/lib/apt/lists/* \
+ && dbus-uuidgen --ensure
+
+# ---------------------------------------------------------------------------
+# GitHub CLI from GitHub's own apt repository (Ubuntu's package lags behind).
+# ---------------------------------------------------------------------------
+RUN install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends gh \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# Typst, pinned and checksum-verified.
+# ---------------------------------------------------------------------------
+RUN curl -fsSL --retry 3 -o /tmp/typst.tar.xz \
+        "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
+ && echo "${TYPST_SHA256}  /tmp/typst.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/typst.tar.xz -C /tmp \
+ && install -m 0755 /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst \
+ && rm -rf /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl \
+ && typst --version
+
+# ---------------------------------------------------------------------------
+# Flatpak runtimes, system-wide: the GNOME Platform and SDK the manifest
+# names, and the Freedesktop 25.08 Rust extension the GNOME 50 SDK uses.
+# Optional related runtimes are skipped. Read from the manifest, so the image
+# follows it.
+# ---------------------------------------------------------------------------
+COPY flatpak/io.github.paolo_santucci.Stesura.json /tmp/stesura-flatpak.json
+RUN runtime=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["runtime"] + "//" + m["runtime-version"])') \
+ && sdk=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["sdk"] + "//" + m["runtime-version"])') \
+ && flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+ && flatpak --system install -y --noninteractive --no-related flathub \
+        "${runtime}" "${sdk}" org.freedesktop.Sdk.Extension.rust-stable//25.08 \
+ && rm /tmp/stesura-flatpak.json
+
+# ---------------------------------------------------------------------------
+# Non-root user. ubuntu:24.04 ships a user `ubuntu` on uid 1000; it is removed
+# so `dev` can take uid/gid 1000 (what `podman --userns=keep-id` and
+# airtight-box expect). No sudo: root work goes through `podman exec --user
+# root` or `airtight-box --root-run`, never through the development user.
+# The toolchain and seed directories are created for `dev`, so the layers
+# below are written by `dev` directly, and rustup can add a toolchain later.
+# ---------------------------------------------------------------------------
+RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+ && groupadd --gid "${USER_GID}" "${USERNAME}" \
+ && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
+ && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 \
+        /opt/rustup /opt/cargo /opt/cargo-seed /workspace
+
+# rustup and the toolchain live in /opt; CARGO_HOME is left to its default,
+# ~/.cargo, so the crate cache and `cargo install` land in the user's home.
+ENV RUSTUP_HOME=/opt/rustup \
+    PATH=/opt/cargo/bin:${PATH}
+
+# ---------------------------------------------------------------------------
+# The same environment for shells that do not inherit the ENV above (su -,
+# SSH, terminal integrations): login shells read /etc/profile.d,
+# interactive non-login bash shells read /etc/bash.bashrc.
+# ---------------------------------------------------------------------------
+COPY container/profile.sh /etc/profile.d/10-stesura.sh
+RUN chmod 0644 /etc/profile.d/10-stesura.sh \
+ && printf '\n# Stesura development defaults (see /etc/profile.d/10-stesura.sh)\n. /etc/profile.d/10-stesura.sh\n' \
+        >> /etc/bash.bashrc
+
+USER ${USERNAME}
+
+# ---------------------------------------------------------------------------
+# Rust: rustup, then the toolchain rust-toolchain.toml pins, with rustfmt and
+# Clippy. STESURA_RUST_TOOLCHAIN records it for the smoke test.
+# ---------------------------------------------------------------------------
+COPY --chown=${USER_UID}:${USER_GID} rust-toolchain.toml /tmp/stesura-deps/rust-toolchain.toml
+RUN toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' /tmp/stesura-deps/rust-toolchain.toml) \
+ && test -n "${toolchain}" \
+ && curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup-init.sh \
+ && CARGO_HOME=/opt/cargo sh /tmp/rustup-init.sh -y --no-modify-path --default-toolchain none \
+ && rm /tmp/rustup-init.sh \
+ && CARGO_HOME=/opt/cargo rustup toolchain install "${toolchain}" \
+        --profile minimal --component rustfmt --component clippy \
+ && CARGO_HOME=/opt/cargo rustup default "${toolchain}" \
+ && rustc --version \
+ && printf '%s\n' "${toolchain}" > /opt/rustup/stesura-toolchain
+
+# ---------------------------------------------------------------------------
+# Crate cache seed for Cargo.lock, from the manifest and empty stub targets
+# (no sources). stesura-bootstrap copies it into ~/.cargo, so the first build
+# resolves offline.
+# ---------------------------------------------------------------------------
+COPY --chown=${USER_UID}:${USER_GID} Cargo.toml Cargo.lock /tmp/stesura-deps/
+RUN cd /tmp/stesura-deps \
+ && mkdir src \
+ && touch src/lib.rs src/main.rs \
+ && CARGO_HOME=/opt/cargo-seed cargo fetch --locked \
+ && rm -rf /opt/cargo-seed/.package-cache /opt/cargo-seed/.global-cache \
+ && cd / \
+ && rm -rf /tmp/stesura-deps
+
+# Helper scripts last: editing them does not rebuild the layers above.
+#   stesura-bootstrap    per-user, per-checkout set-up
+#   stesura-smoke-test   environment health checks
+COPY container/bootstrap.sh  /usr/local/bin/stesura-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/stesura-smoke-test
+
+WORKDIR /workspace
+CMD ["bash", "-l"]

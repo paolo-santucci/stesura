@@ -9,9 +9,18 @@ A native GNOME word processor for authors, designed to make writing a book feel 
 - [Implementation plan and acceptance gates](docs/IMPLEMENTATION.md)
 - [Rendering spike](spikes/native-pagination/RESULTS.md)
 
-## Prebuilt development container (recommended)
+## Development container (recommended)
 
-Develop with the prebuilt GHCR image using Docker or rootless Podman, with VS Code or a terminal. See the [development container guide](docs/DEV_CONTAINER.md) for setup, registry authentication, tests, updates and local builds.
+The image `ghcr.io/paolo-santucci/stesura` has the pinned Rust toolchain, GTK 4, libadwaita, Pango, Typst, the desktop validators, Xvfb, flatpak-builder with the GNOME 50 runtimes, `git`, `gh`, `git-filter-repo`, `vim` and `ripgrep`. It runs with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker, without an IDE:
+
+```sh
+podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z -v stesura-home:/home/dev \
+    ghcr.io/paolo-santucci/stesura:latest
+stesura-bootstrap
+```
+
+`stesura-bootstrap` sets up git, GitHub CLI, the toolchain and the crate cache; `stesura-smoke-test --full` runs every application gate. Details: **[CONTAINER.md](CONTAINER.md)**.
 
 ## Developer build (Linux only)
 

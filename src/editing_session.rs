@@ -1,7 +1,7 @@
 //! Application-level history of durable text and structural edits.
 //! The storage layer owns transactions and the manuscript owns text semantics.
 
-use crate::manuscript::{Manuscript, Position};
+use crate::manuscript::{Manuscript, Position, Projection};
 use crate::storage::{Library, OpenedBook, StructuralCommand};
 use std::collections::VecDeque;
 use std::io;
@@ -79,6 +79,43 @@ impl<'a> EditingSession<'a> {
     ) -> io::Result<Position> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
+        self.replace_in(before, start, end, replacement)
+    }
+
+    /// Apply a buffer edit using Unicode scalar offsets in a known projection.
+    /// Both text and chapter spans must still match, even if a reorder left
+    /// the visible text unchanged. The returned caret is a logical position.
+    ///
+    /// # Errors
+    /// Rejects stale projections, invalid offsets or text without changing
+    /// history; storage errors invalidate the session.
+    pub fn replace_projected(
+        &mut self,
+        expected: &Projection,
+        start: usize,
+        end: usize,
+        replacement: &str,
+    ) -> io::Result<Position> {
+        self.require_active()?;
+        let before = Manuscript::from_book(&self.book)?;
+        if &before.project() != expected {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Manuscript projection is stale",
+            ));
+        }
+        let start = expected.position(start)?;
+        let end = expected.position(end)?;
+        self.replace_in(before, start, end, replacement)
+    }
+
+    fn replace_in(
+        &mut self,
+        before: Manuscript,
+        start: Position,
+        end: Position,
+        replacement: &str,
+    ) -> io::Result<Position> {
         let mut after = before.clone();
         let caret = after.replace(start, end, replacement)?;
         if before != after {
@@ -342,6 +379,71 @@ mod tests {
             Some("Chapter 24")
         );
         assert_eq!(saved.chapter_prose(first).unwrap(), "è".repeat(25));
+    }
+
+    #[test]
+    fn projected_edit_maps_unicode_and_preserves_chapter_identity() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "È🌱").unwrap();
+        let second = library.append_chapter(&mut book, None, "漢fine").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+
+        let caret = session.replace_projected(&projection, 1, 4, "é").unwrap();
+        assert_eq!(
+            caret,
+            Position {
+                chapter: first,
+                offset: 2,
+            }
+        );
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "Èé");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "fine");
+        assert_eq!(saved.manifest.chapters[1].id, second);
+
+        assert!(session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È🌱");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "漢fine");
+        assert!(session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "Èé");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "fine");
+    }
+
+    #[test]
+    fn stale_projection_with_identical_text_cannot_edit_reordered_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "same").unwrap();
+        let second = library.append_chapter(&mut book, None, "same").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let stale = Manuscript::from_book(session.book()).unwrap().project();
+        let reorder = ChapterMetadataChange::reorder(session.book(), second, 0).unwrap();
+        assert!(session
+            .execute(StructuralCommand::Metadata(reorder))
+            .unwrap());
+        let current = Manuscript::from_book(session.book()).unwrap().project();
+        assert_eq!(stale.text, current.text);
+        assert!(session.replace_projected(&stale, 0, 1, "X").is_err());
+        assert!(session.replace_projected(&current, 0, 99, "X").is_err());
+        assert!(session.replace_projected(&current, 1, 0, "X").is_err());
+        assert!(!session.requires_reopen());
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
+        assert!(session.can_redo());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest.chapters[0].id, first);
+        assert_eq!(saved.chapter_prose(first).unwrap(), "same");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "same");
     }
 
     #[test]

@@ -1,0 +1,9 @@
+# Send only environment inputs to the image builder.
+**
+!.devcontainer/
+!.devcontainer/Dockerfile
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!flatpak/
+!flatpak/io.github.paolo_santucci.Stesura.json

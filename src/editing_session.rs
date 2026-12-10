@@ -212,7 +212,9 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         let mut session = EditingSession::open(&library, id).unwrap();
         let rename = ChapterMetadataChange::rename(session.book(), first, Some("A")).unwrap();
-        assert!(session.execute(StructuralCommand::Metadata(rename)).unwrap());
+        assert!(session
+            .execute(StructuralCommand::Metadata(rename))
+            .unwrap());
         assert!(session.undo().unwrap());
 
         let point = Position {
@@ -251,7 +253,10 @@ mod tests {
         assert!(session.undo().is_err());
         assert!(session.redo().is_err());
         assert!(session.replace(point, point, "New").is_err());
-        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "External");
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(first).unwrap(),
+            "External"
+        );
         let mut reopened = EditingSession::open(&library, id).unwrap();
         assert!(!reopened.undo().unwrap());
         assert_eq!(reopened.book().chapter_prose(first).unwrap(), "External");

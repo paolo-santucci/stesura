@@ -1,0 +1,259 @@
+//! Application-level history of durable text and structural edits.
+//! The storage layer owns transactions and the manuscript owns text semantics.
+
+use crate::manuscript::{Manuscript, Position};
+use crate::storage::{Library, OpenedBook, StructuralCommand};
+use std::collections::VecDeque;
+use std::io;
+use uuid::Uuid;
+
+const HISTORY_LIMIT: usize = 50;
+
+enum Action {
+    Text {
+        before: Manuscript,
+        after: Manuscript,
+    },
+    Structure(Box<StructuralCommand>),
+}
+
+impl Action {
+    fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+        match self {
+            Self::Text { after, .. } => library.save_manuscript(book, after),
+            Self::Structure(command) => command.apply(library, book),
+        }
+    }
+
+    fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+        match self {
+            Self::Text { before, .. } => library.save_manuscript(book, before),
+            Self::Structure(command) => command.revert(library, book),
+        }
+    }
+}
+
+/// A session with exclusive ownership of the in-memory book and one ordered
+/// history of the latest 50 successful edits. Each edit is persisted before
+/// recording it. This is a synchronous domain integration, not an autosave
+/// policy or a GTK editor. Recover and reopen after a storage failure; an
+/// error can occur after an on-disk change has become visible.
+pub struct EditingSession<'a> {
+    library: &'a Library,
+    book: OpenedBook,
+    actions: VecDeque<Action>,
+    cursor: usize,
+    failed: bool,
+}
+
+impl<'a> EditingSession<'a> {
+    /// Load a fresh book without history. Pending recovery prevents opening.
+    ///
+    /// # Errors
+    /// Propagates storage and validation errors.
+    pub fn open(library: &'a Library, id: Uuid) -> io::Result<Self> {
+        Ok(Self {
+            library,
+            book: library.load(id)?,
+            actions: VecDeque::new(),
+            cursor: 0,
+            failed: false,
+        })
+    }
+
+    /// The current in-memory snapshot, available for projection and command
+    /// preparation. After a storage error it must not be used for new edits.
+    pub fn book(&self) -> &OpenedBook {
+        &self.book
+    }
+
+    /// Persist a text replacement and record it only if prose changes.
+    ///
+    /// # Errors
+    /// Rejects invalid selections or text; storage errors invalidate the session.
+    pub fn replace(
+        &mut self,
+        start: Position,
+        end: Position,
+        replacement: &str,
+    ) -> io::Result<Position> {
+        self.require_active()?;
+        let before = Manuscript::from_book(&self.book)?;
+        let mut after = before.clone();
+        let caret = after.replace(start, end, replacement)?;
+        if before != after {
+            self.library
+                .save_manuscript(&mut self.book, &after)
+                .inspect_err(|_| self.failed = true)?;
+            self.record(Action::Text { before, after });
+        }
+        Ok(caret)
+    }
+
+    /// Persist a structural command and record it only if metadata changes.
+    ///
+    /// # Errors
+    /// Command or storage errors invalidate the session.
+    pub fn execute(&mut self, command: StructuralCommand) -> io::Result<bool> {
+        self.require_active()?;
+        let before = self.book.manifest.clone();
+        command
+            .apply(self.library, &mut self.book)
+            .inspect_err(|_| self.failed = true)?;
+        if before == self.book.manifest {
+            return Ok(false);
+        }
+        self.record(Action::Structure(Box::new(command)));
+        Ok(true)
+    }
+
+    /// Revert the latest text or structural edit, advancing history only
+    /// after a successful durable operation.
+    ///
+    /// # Errors
+    /// Storage errors invalidate the session without moving the cursor.
+    pub fn undo(&mut self) -> io::Result<bool> {
+        self.require_active()?;
+        let Some(index) = self.cursor.checked_sub(1) else {
+            return Ok(false);
+        };
+        self.actions[index]
+            .revert(self.library, &mut self.book)
+            .inspect_err(|_| self.failed = true)?;
+        self.cursor = index;
+        Ok(true)
+    }
+
+    /// Reapply the next edit, if present.
+    ///
+    /// # Errors
+    /// Storage errors invalidate the session without moving the cursor.
+    pub fn redo(&mut self) -> io::Result<bool> {
+        self.require_active()?;
+        let Some(action) = self.actions.get(self.cursor) else {
+            return Ok(false);
+        };
+        action
+            .apply(self.library, &mut self.book)
+            .inspect_err(|_| self.failed = true)?;
+        self.cursor += 1;
+        Ok(true)
+    }
+
+    fn require_active(&self) -> io::Result<()> {
+        if self.failed {
+            return Err(io::Error::other("Reopen book after storage failure"));
+        }
+        Ok(())
+    }
+
+    fn record(&mut self, action: Action) {
+        self.actions.truncate(self.cursor);
+        self.actions.push_back(action);
+        if self.actions.len() > HISTORY_LIMIT {
+            self.actions.pop_front();
+        }
+        self.cursor = self.actions.len();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::{ChapterMetadataChange, ChapterSplit};
+
+    #[test]
+    fn text_and_structure_share_one_chronological_history() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "È 🌱").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 3,
+        };
+        session.replace(point, point, " fine").unwrap();
+        let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+        let suffix = split.inserted_id();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        let point = Position {
+            chapter: suffix,
+            offset: 1,
+        };
+        session.replace(point, point, "漢").unwrap();
+        assert_eq!(session.book().chapter_prose(suffix).unwrap(), "🌱漢 fine");
+
+        assert!(session.undo().unwrap());
+        assert_eq!(session.book().chapter_prose(suffix).unwrap(), "🌱 fine");
+        assert!(session.undo().unwrap());
+        assert_eq!(session.book().chapter_prose(first).unwrap(), "È 🌱 fine");
+        assert!(session.undo().unwrap());
+        assert_eq!(session.book().chapter_prose(first).unwrap(), "È 🌱");
+        assert!(!session.undo().unwrap());
+
+        for _ in 0..3 {
+            assert!(session.redo().unwrap());
+        }
+        assert!(!session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest.chapters[1].id, suffix);
+        assert_eq!(saved.chapter_prose(suffix).unwrap(), "🌱漢 fine");
+    }
+
+    #[test]
+    fn noops_preserve_redo_and_new_text_discards_structural_redo() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let rename = ChapterMetadataChange::rename(session.book(), first, Some("A")).unwrap();
+        assert!(session.execute(StructuralCommand::Metadata(rename)).unwrap());
+        assert!(session.undo().unwrap());
+
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        assert!(session.replace(point, point, "\0").is_err());
+        session.replace(point, point, "").unwrap();
+        let noop = ChapterMetadataChange::rename(session.book(), first, None).unwrap();
+        assert!(!session.execute(StructuralCommand::Metadata(noop)).unwrap());
+        assert!(session.redo().unwrap());
+        assert!(session.undo().unwrap());
+        session.replace(point, point, "New").unwrap();
+        assert!(!session.redo().unwrap());
+        assert!(session.undo().unwrap());
+        assert_eq!(session.book().chapter_prose(first).unwrap(), "");
+        assert_eq!(session.book().manifest.chapters[0].title, None);
+    }
+
+    #[test]
+    fn storage_conflict_blocks_further_history_until_reopen() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "Draft").unwrap();
+        book = library.load(id).unwrap();
+        library.save_chapter(&mut book, first, "External").unwrap();
+
+        assert!(session.undo().is_err());
+        assert!(session.redo().is_err());
+        assert!(session.replace(point, point, "New").is_err());
+        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "External");
+        let mut reopened = EditingSession::open(&library, id).unwrap();
+        assert!(!reopened.undo().unwrap());
+        assert_eq!(reopened.book().chapter_prose(first).unwrap(), "External");
+    }
+}

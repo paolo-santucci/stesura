@@ -48,3 +48,7 @@ Text-only batch journal and explicit roll-forward recovery authored, awaiting CI
 ### Structural history checkpoint (2026-12-10)
 
 All five reversible structural primitive families have passed exact-SHA application and Flatpak CI at 30a07499; split and merge remain nondivergent-only. The new `src/storage/structural_history.rs` owns the session-local command sequence, cursor and 50-action bound; existing storage commands own durable transactions and conflict checks. The application composition layer will later own the combined text/structure history and GTK integration. New history tests await CI. Divergent prose preservation, Darlings, references, recovery reconciliation, accessible input and all UAT gates remain open.
+
+### Unified editing session checkpoint (2026-12-10)
+
+Exact-HEAD application and Flatpak CI at de763e49 passed. The application composition layer now has a session-local chronological history for durable text replacements and existing structural commands, bounded to 50 actions. Three regression tests await CI. Session invalidation after a storage error requires recovery/reopen; no GTK or autosave integration yet. Split/merge divergence and Darlings, references, persistent recovery reconciliation, memory/performance and all UAT gates remain open.

@@ -44,3 +44,7 @@ Text-only batch journal and explicit roll-forward recovery authored, awaiting CI
 ### Explicit recovery UI checkpoint
 
 21 unit tests, native smoke, Clippy, rustfmt and Flatpak green at 722849f. Contextual library recovery prompt and GTK regression smoke authored; new CI pending. Structural transaction and Undo, continuous GTK projection and full conflict UX remain next. UAT still blocked.
+
+### Structural history checkpoint (2026-12-10)
+
+All five reversible structural primitive families have passed exact-SHA application and Flatpak CI at 30a07499; split and merge remain nondivergent-only. The new `src/storage/structural_history.rs` owns the session-local command sequence, cursor and 50-action bound; existing storage commands own durable transactions and conflict checks. The application composition layer will later own the combined text/structure history and GTK integration. New history tests await CI. Divergent prose preservation, Darlings, references, recovery reconciliation, accessible input and all UAT gates remain open.

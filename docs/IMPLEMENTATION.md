@@ -52,3 +52,7 @@ All five reversible structural primitive families have passed exact-SHA applicat
 ### Unified editing session checkpoint (2026-12-10)
 
 Exact-HEAD application and Flatpak CI at de763e49 passed. The application composition layer now has a session-local chronological history for durable text replacements and existing structural commands, bounded to 50 actions. Three regression tests await CI. Session invalidation after a storage error requires recovery/reopen; no GTK or autosave integration yet. Split/merge divergence and Darlings, references, persistent recovery reconciliation, memory/performance and all UAT gates remain open.
+
+### Grouped projected editing checkpoint (2026-12-11)
+
+Exact-SHA application, Flatpak and development container CI passed at 8f53d45e. The editing session accepts a group of logical projected replacements, validates the entire group before persistence, and records the net change as one history action. Three regressions await CI. This prepares GTK user-action grouping; no multi-chapter editing UI, autosave, IME or structural merge policy is enabled by this increment. UAT remains blocked.

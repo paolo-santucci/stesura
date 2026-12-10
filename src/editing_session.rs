@@ -140,6 +140,24 @@ impl<'a> EditingSession<'a> {
         Ok(true)
     }
 
+    /// Whether Undo can be offered without using a stale session.
+    #[must_use]
+    pub fn can_undo(&self) -> bool {
+        !self.failed && self.cursor > 0
+    }
+
+    /// Whether Redo can be offered without using a stale session.
+    #[must_use]
+    pub fn can_redo(&self) -> bool {
+        !self.failed && self.cursor < self.actions.len()
+    }
+
+    /// Whether a storage failure requires recovery or reopening the book.
+    #[must_use]
+    pub fn requires_reopen(&self) -> bool {
+        self.failed
+    }
+
     fn require_active(&self) -> io::Result<()> {
         if self.failed {
             return Err(io::Error::other("Reopen book after storage failure"));
@@ -232,6 +250,98 @@ mod tests {
         assert!(session.undo().unwrap());
         assert_eq!(session.book().chapter_prose(first).unwrap(), "");
         assert_eq!(session.book().manifest.chapters[0].title, None);
+    }
+
+    #[test]
+    fn history_availability_tracks_branching_and_storage_failure() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+
+        assert!(!session.can_undo());
+        assert!(!session.can_redo());
+        assert!(!session.requires_reopen());
+        session.replace(point, point, "Draft").unwrap();
+        assert!(session.can_undo());
+        assert!(!session.can_redo());
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
+        assert!(session.can_redo());
+        session.replace(point, point, "").unwrap();
+        assert!(session.can_redo());
+        session.replace(point, point, "New").unwrap();
+        assert!(session.can_undo());
+        assert!(!session.can_redo());
+
+        book = library.load(id).unwrap();
+        library.save_chapter(&mut book, first, "External").unwrap();
+        assert!(session.undo().is_err());
+        assert!(session.requires_reopen());
+        assert!(!session.can_undo());
+        assert!(!session.can_redo());
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(first).unwrap(),
+            "External"
+        );
+    }
+
+    #[test]
+    fn mixed_history_retains_exactly_the_latest_fifty_actions() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+
+        let initial =
+            ChapterMetadataChange::rename(session.book(), first, Some("Initial")).unwrap();
+        assert!(session
+            .execute(StructuralCommand::Metadata(initial))
+            .unwrap());
+        for offset in 0..25 {
+            let title = format!("Chapter {offset}");
+            let rename =
+                ChapterMetadataChange::rename(session.book(), first, Some(&title)).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(rename))
+                .unwrap());
+            let point = Position {
+                chapter: first,
+                offset,
+            };
+            session.replace(point, point, "è").unwrap();
+        }
+
+        for _ in 0..50 {
+            assert!(session.can_undo());
+            assert!(session.undo().unwrap());
+        }
+        assert!(!session.can_undo());
+        assert!(!session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest.chapters[0].title.as_deref(), Some("Initial"));
+        assert_eq!(saved.chapter_prose(first).unwrap(), "");
+
+        for _ in 0..50 {
+            assert!(session.can_redo());
+            assert!(session.redo().unwrap());
+        }
+        assert!(!session.can_redo());
+        assert!(!session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(
+            saved.manifest.chapters[0].title.as_deref(),
+            Some("Chapter 24")
+        );
+        assert_eq!(saved.chapter_prose(first).unwrap(), "è".repeat(25));
     }
 
     #[test]

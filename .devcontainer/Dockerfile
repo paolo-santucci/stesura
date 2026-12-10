@@ -11,7 +11,9 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     libadwaita-1-dev libgtk-4-dev libpango1.0-dev pkg-config poppler-utils \
     python3 sudo xauth xdotool xvfb xz-utils \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home --shell /bin/bash --uid 1000 vscode \
+    && if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+    && useradd --create-home --user-group --shell /bin/bash --uid 1000 vscode \
+    && install -d -o vscode -g vscode /tmp/stesura-deps \
     && dbus-uuidgen --ensure
 
 # Typst version used by the existing publication spike CI.
@@ -49,7 +51,7 @@ RUN curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --re
 # Skip optional related runtimes; no nested sandbox is needed for downloads.
 COPY --chown=vscode:vscode flatpak/io.github.paolo_santucci.Stesura.json /tmp/stesura-deps/flatpak.json
 RUN flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
-    && flatpak install --user --noninteractive --no-related flathub \
+    && dbus-run-session -- flatpak install --user --noninteractive --no-related flathub \
        "$(python3 -c 'import json; m=json.load(open("flatpak.json")); print(m["runtime"]+"//"+m["runtime-version"])')" \
        "$(python3 -c 'import json; m=json.load(open("flatpak.json")); print(m["sdk"]+"//"+m["runtime-version"])')" \
        org.freedesktop.Sdk.Extension.rust-stable//25.08

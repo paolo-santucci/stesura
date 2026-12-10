@@ -7,9 +7,9 @@ LABEL org.opencontainers.image.source="https://github.com/paolo-santucci/stesura
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     appstream build-essential ca-certificates curl dbus dbus-x11 desktop-file-utils \
-    flatpak flatpak-builder fonts-dejavu-core fonts-liberation git gdb \
+    flatpak flatpak-builder fonts-dejavu-core fonts-liberation gdb gh git git-filter-repo \
     libadwaita-1-dev libgtk-4-dev libpango1.0-dev pkg-config poppler-utils \
-    python3 sudo xauth xdotool xvfb xz-utils \
+    python3 ripgrep sudo vim xauth xdotool xvfb xz-utils \
     && rm -rf /var/lib/apt/lists/* \
     && if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
     && useradd --create-home --user-group --shell /bin/bash --uid 1000 vscode \

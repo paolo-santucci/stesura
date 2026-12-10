@@ -2,6 +2,14 @@
 # Execute from the repository root in the prebuilt image, without network.
 set -eu
 test "$(id -u)" -ne 0
+
+# Developer CLI tools must be available to the non-root user offline.
+vim --version
+gh --version
+git --version
+git filter-repo --version
+rg --version
+
 version=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 rustc --version | grep -F "rustc $version "
 cargo fmt --version

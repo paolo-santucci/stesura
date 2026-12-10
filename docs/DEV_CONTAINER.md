@@ -11,6 +11,9 @@ No local installation of Rust, GTK or the Flatpak SDK is needed.
   rustfmt, Clippy, locked application crate cache, GTK 4, Libadwaita, Pango,
   Typst 0.13.1, PDF inspection, Xvfb/D-Bus/xdotool, desktop/AppStream validation,
   Flatpak Builder, GNOME Platform/SDK 50 and Freedesktop 25.08 Rust SDK extension.
+- Developer CLI tools: Vim (`vim`), GitHub CLI (`gh`), Git (`git`),
+  Git Filter Repo (`git filter-repo`) and ripgrep (`rg`). The verification
+  script checks all five commands offline before the image is published.
 
 The image contains no application source or manuscripts. The checkout is mounted
 from the host. This is a development environment, not a Stesura release.

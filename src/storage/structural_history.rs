@@ -2,8 +2,8 @@
 //! durability, conflict detection and preservation of participating prose.
 
 use super::{
-    conflict, ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, Manifest,
-    OpenedBook,
+    conflict, ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library,
+    Manifest, OpenedBook,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -154,7 +154,9 @@ mod tests {
         let final_manifest = book.manifest.clone();
 
         assert!(history.undo(&library, &mut book).unwrap());
-        library.save_chapter(&mut book, other, "Later 漢字").unwrap();
+        library
+            .save_chapter(&mut book, other, "Later 漢字")
+            .unwrap();
         for _ in 0..4 {
             assert!(history.undo(&library, &mut book).unwrap());
         }
@@ -167,7 +169,10 @@ mod tests {
             assert!(history.redo(&library, &mut book).unwrap());
         }
         assert!(!history.redo(&library, &mut book).unwrap());
-        assert_eq!(library.load(original.book.id).unwrap().manifest, final_manifest);
+        assert_eq!(
+            library.load(original.book.id).unwrap().manifest,
+            final_manifest
+        );
         assert!(history.undo(&library, &mut book).unwrap());
         assert_eq!(book.chapter_prose(other).unwrap(), "Later 漢字");
     }
@@ -178,8 +183,8 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         let mut history = StructuralHistory::new(&book);
         for i in 0..51 {
-            let rename = ChapterMetadataChange::rename(&book, first, Some(&format!("Title {i}")))
-                .unwrap();
+            let rename =
+                ChapterMetadataChange::rename(&book, first, Some(&format!("Title {i}"))).unwrap();
             assert!(history
                 .execute(StructuralCommand::Metadata(rename), &library, &mut book)
                 .unwrap());
@@ -196,7 +201,11 @@ mod tests {
         assert!(history.redo(&library, &mut book).unwrap());
         let replacement = ChapterMetadataChange::rename(&book, first, Some("New")).unwrap();
         assert!(history
-            .execute(StructuralCommand::Metadata(replacement), &library, &mut book)
+            .execute(
+                StructuralCommand::Metadata(replacement),
+                &library,
+                &mut book
+            )
             .unwrap());
         assert!(!history.redo(&library, &mut book).unwrap());
     }
@@ -236,10 +245,16 @@ mod tests {
         let mut other = library.create("Other", "en").unwrap();
         assert!(history.undo(&library, &mut other).is_err());
 
-        library.set_chapter_title(&mut book, first, Some("B")).unwrap();
+        library
+            .set_chapter_title(&mut book, first, Some("B"))
+            .unwrap();
         let replacement = ChapterMetadataChange::rename(&book, first, Some("C")).unwrap();
         assert!(history
-            .execute(StructuralCommand::Metadata(replacement), &library, &mut book)
+            .execute(
+                StructuralCommand::Metadata(replacement),
+                &library,
+                &mut book
+            )
             .is_err());
         assert!(history.undo(&library, &mut book).is_err());
         assert_eq!(book.manifest.chapters[0].title.as_deref(), Some("B"));

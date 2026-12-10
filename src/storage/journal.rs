@@ -12,7 +12,7 @@ mod deletion;
 mod merge_change;
 pub use deletion::ChapterDeletion;
 use deletion::{DeleteWrite, RestoreWrite};
-pub use merge_change::ChapterMerge;
+pub use merge_change::{ChapterMerge, ChapterSplit};
 
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";
@@ -171,6 +171,15 @@ impl Library {
         offset: usize,
     ) -> io::Result<Uuid> {
         let _lock = self.lock_book(opened.manifest.book.id)?;
+        let (write, suffix) = Self::split_write(opened, id, offset)?;
+        self.insert_with_journal(opened, None, suffix, vec![write])
+    }
+
+    fn split_write(
+        opened: &OpenedBook,
+        id: Uuid,
+        offset: usize,
+    ) -> io::Result<(ChapterWrite, String)> {
         let index = opened.chapter_index(id)?;
         let prose = opened.chapter_prose(id)?;
         let byte = if offset == prose.chars().count() {
@@ -188,7 +197,7 @@ impl Library {
             before: opened.markdown[index].clone(),
             after: crate::markdown::encode(left)?,
         };
-        self.insert_with_journal(opened, None, crate::markdown::encode(right)?, vec![write])
+        Ok((write, crate::markdown::encode(right)?))
     }
 
     /// Merge adjacent chapters by concatenating their exact decoded prose.

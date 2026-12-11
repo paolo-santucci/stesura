@@ -9,16 +9,8 @@ use uuid::Uuid;
 
 const HISTORY_LIMIT: usize = 50;
 
-/// A replacement in the projected manuscript, measured in Unicode scalars.
-/// In a batch, offsets refer to the projection after preceding edits.
-pub struct ProjectedEdit<'a> {
-    /// Inclusive start offset.
-    pub start: usize,
-    /// Exclusive end offset.
-    pub end: usize,
-    /// Prose to insert in place of the selected range.
-    pub replacement: &'a str,
-}
+mod projected_group;
+pub use projected_group::{ProjectedEdit, ProjectedGroup};
 
 enum Action {
     Text {
@@ -134,23 +126,42 @@ impl<'a> EditingSession<'a> {
         expected: &Projection,
         edits: &[ProjectedEdit<'_>],
     ) -> io::Result<Option<Position>> {
+        let mut group = self.begin_projected_group(expected)?;
+        for edit in edits {
+            group.replace(edit)?;
+        }
+        self.commit_projected_group(group)
+    }
+
+    /// Begin a temporary user action without writing to disk or history.
+    /// The caller can preview replacements and discard the group on cancel.
+    ///
+    /// # Errors
+    /// Rejects inactive sessions and stale projections.
+    pub fn begin_projected_group(&self, expected: &Projection) -> io::Result<ProjectedGroup> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
-        let mut projection = before.project();
-        if &projection != expected {
+        if &before.project() != expected {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "Manuscript projection is stale",
             ));
         }
-        let mut after = before.clone();
-        let mut caret = None;
-        for edit in edits {
-            let start = projection.position(edit.start)?;
-            let end = projection.position(edit.end)?;
-            caret = Some(after.replace(start, end, edit.replacement)?);
-            projection = after.project();
-        }
+        Ok(ProjectedGroup::new(self.book.manifest.book.id, before))
+    }
+
+    /// Publish a validated group as one durable history action.
+    ///
+    /// # Errors
+    /// Rejects failed groups, a different book or a changed baseline without
+    /// recording any edit. Storage errors invalidate the session.
+    pub fn commit_projected_group(
+        &mut self,
+        group: ProjectedGroup,
+    ) -> io::Result<Option<Position>> {
+        self.require_active()?;
+        let before = Manuscript::from_book(&self.book)?;
+        let (after, caret) = group.into_candidate(self.book.manifest.book.id, &before)?;
         self.persist_text(before, after)?;
         Ok(caret)
     }
@@ -634,6 +645,164 @@ mod tests {
             library.load(id).unwrap().chapter_prose(first).unwrap(),
             "Draft"
         );
+    }
+
+    #[test]
+    fn staged_group_previews_without_writing_and_commits_one_action() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "È🌱").unwrap();
+        let second = library.append_chapter(&mut book, None, "漢").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let mut group = session.begin_projected_group(&projection).unwrap();
+        group
+            .replace(&ProjectedEdit {
+                start: 1,
+                end: 4,
+                replacement: "é",
+            })
+            .unwrap();
+        assert_eq!(group.preview().text, "Èé\n");
+        group
+            .replace(&ProjectedEdit {
+                start: 3,
+                end: 3,
+                replacement: "漢",
+            })
+            .unwrap();
+        assert_eq!(group.preview().text, "Èé\n漢");
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È🌱");
+        assert!(!session.can_undo());
+
+        assert_eq!(
+            session.commit_projected_group(group).unwrap(),
+            Some(Position {
+                chapter: second,
+                offset: 1,
+            })
+        );
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "Èé");
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È🌱");
+        assert!(session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "Èé");
+    }
+
+    #[test]
+    fn discarded_or_invalid_staged_group_preserves_redo() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "Draft").unwrap();
+        assert!(session.undo().unwrap());
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let insert = ProjectedEdit {
+            start: 0,
+            end: 0,
+            replacement: "🌱",
+        };
+        let mut abandoned = session.begin_projected_group(&projection).unwrap();
+        abandoned.replace(&insert).unwrap();
+        drop(abandoned);
+        let mut invalid = session.begin_projected_group(&projection).unwrap();
+        invalid.replace(&insert).unwrap();
+        assert!(invalid
+            .replace(&ProjectedEdit {
+                start: 1,
+                end: 99,
+                replacement: "",
+            })
+            .is_err());
+        assert!(invalid.replace(&insert).is_err());
+        assert!(session.commit_projected_group(invalid).is_err());
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        assert!(session.can_redo());
+        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "");
+        assert!(session.redo().unwrap());
+    }
+
+    #[test]
+    fn staged_group_rejects_reordered_identical_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "same").unwrap();
+        let second = library.append_chapter(&mut book, None, "same").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let mut group = session.begin_projected_group(&projection).unwrap();
+        group
+            .replace(&ProjectedEdit {
+                start: 0,
+                end: 1,
+                replacement: "X",
+            })
+            .unwrap();
+        let reorder = ChapterMetadataChange::reorder(session.book(), second, 0).unwrap();
+        assert!(session
+            .execute(StructuralCommand::Metadata(reorder))
+            .unwrap());
+        assert!(session.commit_projected_group(group).is_err());
+        assert!(!session.requires_reopen());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest.chapters[0].id, second);
+        assert_eq!(saved.chapter_prose(first).unwrap(), "same");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "same");
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
+    }
+
+    #[test]
+    fn staged_group_rejects_another_book_and_changed_prose() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let another = library.create("Another", "it-IT").unwrap();
+        let mut other = EditingSession::open(&library, another.manifest.book.id).unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let edit = ProjectedEdit {
+            start: 0,
+            end: 0,
+            replacement: "🌱",
+        };
+        let mut wrong_book = session.begin_projected_group(&projection).unwrap();
+        wrong_book.replace(&edit).unwrap();
+        assert!(other.commit_projected_group(wrong_book).is_err());
+        assert!(!other.can_undo());
+        let mut stale = session.begin_projected_group(&projection).unwrap();
+        stale.replace(&edit).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "New").unwrap();
+        assert!(session.commit_projected_group(stale).is_err());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "New");
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
     }
 
     #[test]

@@ -9,6 +9,8 @@ use std::time::Duration;
 use stesura::storage::{Library, OpenedBook};
 use uuid::Uuid;
 
+mod projected_group_smoke;
+
 const APP_ID: &str = "io.github.paolo_santucci.Stesura";
 
 fn italian() -> bool {
@@ -542,6 +544,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     state.shelf();
     recovery_smoke(&state, root.path(), id)?;
+    projected_group_smoke::run(&state.library)?;
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
     Ok(())

@@ -9,6 +9,17 @@ use uuid::Uuid;
 
 const HISTORY_LIMIT: usize = 50;
 
+/// A replacement in the projected manuscript, measured in Unicode scalars.
+/// In a batch, offsets refer to the projection after preceding edits.
+pub struct ProjectedEdit<'a> {
+    /// Inclusive start offset.
+    pub start: usize,
+    /// Exclusive end offset.
+    pub end: usize,
+    /// Prose to insert in place of the selected range.
+    pub replacement: &'a str,
+}
+
 enum Action {
     Text {
         before: Manuscript,
@@ -109,6 +120,41 @@ impl<'a> EditingSession<'a> {
         self.replace_in(before, start, end, replacement)
     }
 
+    /// Persist a group of projected replacements as one text history action.
+    /// Each range addresses the logical projection after preceding replacements,
+    /// including preserved virtual chapter separators. Validate the entire group
+    /// in memory before writing. Return the final caret, or None for an empty
+    /// group. A net no-op does not discard redo history.
+    ///
+    /// # Errors
+    /// Rejects stale projections, invalid offsets or text without persisting
+    /// any part of the group; storage errors invalidate the session.
+    pub fn replace_projected_batch(
+        &mut self,
+        expected: &Projection,
+        edits: &[ProjectedEdit<'_>],
+    ) -> io::Result<Option<Position>> {
+        self.require_active()?;
+        let before = Manuscript::from_book(&self.book)?;
+        let mut projection = before.project();
+        if &projection != expected {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Manuscript projection is stale",
+            ));
+        }
+        let mut after = before.clone();
+        let mut caret = None;
+        for edit in edits {
+            let start = projection.position(edit.start)?;
+            let end = projection.position(edit.end)?;
+            caret = Some(after.replace(start, end, edit.replacement)?);
+            projection = after.project();
+        }
+        self.persist_text(before, after)?;
+        Ok(caret)
+    }
+
     fn replace_in(
         &mut self,
         before: Manuscript,
@@ -118,13 +164,18 @@ impl<'a> EditingSession<'a> {
     ) -> io::Result<Position> {
         let mut after = before.clone();
         let caret = after.replace(start, end, replacement)?;
+        self.persist_text(before, after)?;
+        Ok(caret)
+    }
+
+    fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> io::Result<()> {
         if before != after {
             self.library
                 .save_manuscript(&mut self.book, &after)
                 .inspect_err(|_| self.failed = true)?;
             self.record(Action::Text { before, after });
         }
-        Ok(caret)
+        Ok(())
     }
 
     /// Persist a structural command and record it only if metadata changes.
@@ -444,6 +495,145 @@ mod tests {
         assert_eq!(saved.manifest.chapters[0].id, first);
         assert_eq!(saved.chapter_prose(first).unwrap(), "same");
         assert_eq!(saved.chapter_prose(second).unwrap(), "same");
+    }
+
+    #[test]
+    fn projected_batch_is_one_durable_history_action() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "È🌱").unwrap();
+        let second = library.append_chapter(&mut book, None, "漢fine").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let edits = [
+            ProjectedEdit {
+                start: 1,
+                end: 2,
+                replacement: "",
+            },
+            ProjectedEdit {
+                start: 2,
+                end: 2,
+                replacement: "é",
+            },
+        ];
+
+        assert_eq!(
+            session
+                .replace_projected_batch(&projection, &edits)
+                .unwrap(),
+            Some(Position {
+                chapter: second,
+                offset: 1,
+            })
+        );
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "é漢fine");
+        assert!(session.undo().unwrap());
+        assert!(!session.can_undo());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È🌱");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "漢fine");
+        assert!(session.redo().unwrap());
+        assert!(!session.can_redo());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(first).unwrap(), "È");
+        assert_eq!(saved.chapter_prose(second).unwrap(), "é漢fine");
+    }
+
+    #[test]
+    fn invalid_projected_batch_preserves_prose_and_redo() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, "È").unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 1,
+        };
+        session.replace(point, point, "🌱").unwrap();
+        assert!(session.undo().unwrap());
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let edits = [
+            ProjectedEdit {
+                start: 0,
+                end: 1,
+                replacement: "漢",
+            },
+            ProjectedEdit {
+                start: 1,
+                end: 99,
+                replacement: "",
+            },
+        ];
+
+        assert!(session
+            .replace_projected_batch(&projection, &edits)
+            .is_err());
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        assert!(session.can_redo());
+        assert_eq!(session.book().chapter_prose(first).unwrap(), "È");
+        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "È");
+        assert!(session.redo().unwrap());
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(first).unwrap(),
+            "È🌱"
+        );
+    }
+
+    #[test]
+    fn empty_and_net_noop_batches_preserve_redo() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "it-IT").unwrap();
+        let id = book.manifest.book.id;
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "Draft").unwrap();
+        assert!(session.undo().unwrap());
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        assert_eq!(
+            session.replace_projected_batch(&projection, &[]).unwrap(),
+            None
+        );
+        let edits = [
+            ProjectedEdit {
+                start: 0,
+                end: 0,
+                replacement: "🌱",
+            },
+            ProjectedEdit {
+                start: 0,
+                end: 1,
+                replacement: "",
+            },
+        ];
+        assert_eq!(
+            session
+                .replace_projected_batch(&projection, &edits)
+                .unwrap(),
+            Some(point)
+        );
+        assert!(!session.can_undo());
+        assert!(session.can_redo());
+        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "");
+        assert!(session.redo().unwrap());
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(first).unwrap(),
+            "Draft"
+        );
     }
 
     #[test]

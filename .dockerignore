@@ -1,9 +1,25 @@
-# Send only environment inputs to the image builder.
+# Build context for container/Containerfile is the repository root, but the
+# image only needs the toolchain and dependency manifests, the container
+# scripts and the common parts from the container/common submodule. Sources,
+# manuscripts, .git and build output stay out.
 **
-!.devcontainer/
-!.devcontainer/Dockerfile
 !Cargo.toml
 !Cargo.lock
 !rust-toolchain.toml
 !flatpak/
+flatpak/**
 !flatpak/io.github.paolo_santucci.Stesura.json
+!container/
+container/**
+!container/Containerfile
+!container/profile.sh
+!container/bootstrap.sh
+!container/smoke-test.sh
+!container/common/
+container/common/**
+!container/common/install/
+!container/common/install/**
+!container/common/lib/
+!container/common/lib/**
+!container/common/stacks/
+!container/common/stacks/**

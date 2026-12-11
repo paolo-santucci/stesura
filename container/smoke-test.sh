@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# shellcheck disable=SC2317,SC2329 # hooks and helpers are called by the framework
+#
+# container/smoke-test.sh — installed as `stesura-smoke-test`. The common
+# checks (user, environment, git, gh, git-filter-repo, vim, ripgrep and just
+# exercised, host integration, the checkout) come from
+# container/common/lib/smoke.sh; this file adds Stesura's. Levels, each one
+# including the previous:
+#
+#   (default)   image: the pinned Rust toolchain with rustfmt and Clippy (a
+#               crate is built and run), GTK 4 / libadwaita / Pango (a GTK 4
+#               program is compiled and linked), Typst (a PDF is produced and
+#               read back), the desktop validators, Xvfb, D-Bus, the Flatpak
+#               runtimes, the crate cache seed. No repository, no network.
+#   --project   also the checkout: its toolchain is installed, Cargo.lock is
+#               committed and resolves offline, the packaging and Flatpak
+#               contract tests, the desktop file and the AppStream metadata
+#               validate, and the domain tests pass.
+#   --full      also what application.yml runs: the native build and tests,
+#               the headless application smoke run, strict Clippy and
+#               rustfmt.
+#
+# Exit status: 0 when every check passed (warnings allowed), 1 otherwise.
+
+CC_PROJECT=stesura
+CC_ENV_VARS=(RUSTUP_HOME)
+CC_EXTRA_TOOLS=(curl jq shellcheck python3 cargo rustc gcc gdb pkg-config typst pdfinfo xdotool desktop-file-validate appstreamcli flatpak flatpak-builder xvfb-run dbus-run-session bash)
+CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
+
+cc_is_checkout() {
+    [[ -n "$1" && -f "$1/Cargo.toml" && -f "$1/rust-toolchain.toml" ]] \
+        && grep -q '^name = "stesura"$' "$1/Cargo.toml"
+}
+
+# shellcheck source=lib/smoke.sh
+. "$CC_ROOT/lib/smoke.sh"
+# shellcheck source=stacks/rust/smoke.sh
+. "$CC_ROOT/stacks/rust/smoke.sh"
+
+shellcheck_works() {
+    printf '#!/usr/bin/env bash\necho "ok"\n' > "$CC_WORK/s.sh" && shellcheck "$CC_WORK/s.sh"
+}
+
+gtk4_compiles() {
+    local -a adw_flags
+    printf '#include <adwaita.h>\nint main(void) { return gtk_get_major_version() == 4 ? 0 : 1; }\n' > "$CC_WORK/adw.c" \
+        && read -r -a adw_flags <<<"$(pkg-config --cflags --libs libadwaita-1 gtk4)" \
+        && cc -o "$CC_WORK/adw" "$CC_WORK/adw.c" "${adw_flags[@]}" \
+        && "$CC_WORK/adw"
+}
+
+typst_works() {
+    printf '= Smoke\n\nHello from Stesura.\n' > "$CC_WORK/doc.typ" \
+        && typst compile "$CC_WORK/doc.typ" "$CC_WORK/doc.pdf" \
+        && pdfinfo "$CC_WORK/doc.pdf" | grep -q '^Pages: *1$'
+}
+
+smoke_run() {
+    local runtime rc
+    runtime=$(mktemp -d)
+    XDG_RUNTIME_DIR="$runtime" xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+    rc=$?
+    rm -rf "$runtime"
+    return "$rc"
+}
+
+cc_smoke_image() {
+    local pc ref
+    cc_check "shellcheck lints a script" shellcheck_works
+    cc_rust_smoke rustfmt clippy
+
+    cc_section "GNOME libraries, publication and packaging tools"
+    if pkg-config --atleast-version=4.8 gtk4; then
+        cc_ok "GTK $(pkg-config --modversion gtk4) (>= 4.8, the gtk4 crate's v4_8 feature)"
+    else
+        cc_bad "gtk4" "pkg-config finds no GTK 4.8 or newer"
+    fi
+    for pc in libadwaita-1 pango pangocairo; do
+        if pkg-config --exists "$pc"; then
+            cc_ok "pkg-config finds $pc $(pkg-config --modversion "$pc")"
+        else
+            cc_bad "pkg-config $pc" "pkg-config cannot find $pc"
+        fi
+    done
+    cc_check "cc compiles and links a GTK 4 / libadwaita program" gtk4_compiles
+    cc_check "typst compiles a document and pdfinfo reads the PDF" typst_works
+    # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
+    cc_check "Xvfb starts a display (xvfb-run)" xvfb-run -a sh -c 'test -n "$DISPLAY"'
+    # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
+    cc_check "a private session D-Bus starts (dbus-run-session)" dbus-run-session -- sh -c 'test -n "$DBUS_SESSION_BUS_ADDRESS"'
+    for ref in org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08; do
+        cc_check "Flatpak runtime installed: $ref" flatpak info --system "$ref"
+    done
+}
+
+# --project and --full, run inside the checkout.
+cc_smoke_project() {
+    local want image
+    cc_section "Stesura checkout"
+    cc_rust_project_smoke --locked
+    want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+    image=$(cat "${RUSTUP_HOME:-/opt/rustup}/cc-toolchain" 2>/dev/null || true)
+    [[ "$want" == "$image" ]] \
+        || cc_warn "the checkout pins Rust $want but the image was built for ${image:-?}: pull a newer image"
+    if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
+        cc_ok "Cargo.lock is committed"
+    else
+        cc_bad "Cargo.lock" "Cargo.lock is not tracked by git"
+    fi
+
+    cc_section "Contract tests and domain tests"
+    cc_check "python3 tests/test_packaging.py" python3 tests/test_packaging.py
+    cc_check "python3 tests/test_flatpak.py" python3 tests/test_flatpak.py
+    cc_check "desktop-file-validate" desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
+    cc_check "appstreamcli validate --no-net" appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
+    cc_check "cargo test --locked --no-default-features (domain)" cargo test --locked --no-default-features
+
+    if cc_level_at_least full; then
+        cc_section "Full verification (what application.yml runs)"
+        cc_check "cargo test --locked (native)" cargo test --locked
+        cc_check "application smoke (xvfb-run dbus-run-session cargo run -- --smoke)" smoke_run
+        cc_check "cargo clippy --all-targets -D warnings" cargo clippy --locked --all-targets -- -D warnings
+        cc_check "cargo fmt --check" cargo fmt --all -- --check
+    fi
+}
+
+cc_smoke_main "$@"

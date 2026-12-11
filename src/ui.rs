@@ -9,6 +9,7 @@ use std::time::Duration;
 use stesura::storage::{Library, OpenedBook};
 use uuid::Uuid;
 
+mod projected_action;
 mod projected_group_smoke;
 
 const APP_ID: &str = "io.github.paolo_santucci.Stesura";

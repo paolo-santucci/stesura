@@ -161,6 +161,37 @@ Use the Flatpak workflow for locked source preparation, offline build, isolated 
 
 Consult CI on the exact candidate SHA. A workflow omitted by path filters is **not run**, not green. Cancelled, skipped, pending and unavailable checks are not successful checks. A GTK smoke without the accessibility bus does not establish Orca/accessibility acceptance; Xvfb does not establish real GNOME Wayland behavior. Keep the UAT gates and full release criteria separate.
 
+### Development container
+
+
+The development environment is the image `ghcr.io/paolo-santucci/stesura`
+(`container/`, guide `CONTAINER.md`), built by the rules in
+`container/common/RULES.md`. When you work inside it:
+
+- Run `stesura-bootstrap` once per container (idempotent; it never needs
+  root) and `stesura-smoke-test` when the environment seems broken. Use
+  `--project` to include the checkout, `--full` for what CI runs.
+- There is **no sudo**. Never try to obtain root, add packages at run time or
+  disable SELinux; if a package or tool is missing, change
+  `container/Containerfile` and say so.
+- Never accept a licence on the user's behalf (`--accept-…` flags): ask.
+- Never store tokens, keys or personal data in the repository, the image or
+  logs.
+
+When you change the container:
+
+- Follow `container/common/RULES.md`: names, layout, required packages,
+  what goes in the image and what in the bootstrap.
+- **Never edit `container/common/`**: it is a submodule. Common changes go to
+  `paolo-santucci/common-container`, then the submodule is updated.
+- Keep `CONTAINER.md` in sync in the same commit (sections and tables listed
+  in `RULES.md`, section 12) and `README.md`'s container section.
+- Before committing: `shellcheck container/*.sh`, `bash -n` on every
+  changed script, and parse `.github/workflows/container.yml` as YAML.
+- The `Container image` workflow is the proof: an image change is done when
+  it is green on the pull request. Report the run; do not claim checks you
+  did not run.
+
 ## 6. Progress and mandatory execution report
 
 For every autonomous development execution, including a blocked or zero-change run, provide a report in Italian with:

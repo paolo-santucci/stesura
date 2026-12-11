@@ -7,8 +7,9 @@ runs, flatpak-builder with the GNOME 50 runtimes, and the command-line tools.
 Your personal state (git identity, GitHub login, crate cache) lives in your
 home directory, not in the image, and a bootstrap script sets it up.
 
-The image is published as **`ghcr.io/paolo-santucci/stesura`** and built from
-[`container/Containerfile`](container/Containerfile). It contains no
+The image is published as **`ghcr.io/paolo-santucci/stesura`**, built from
+[`container/Containerfile`](container/Containerfile) following the
+[common container rules](container/common/RULES.md). It contains no
 application source or manuscripts: the checkout comes from your machine or is
 cloned into your home. It is a development environment, not a Stesura
 release. Use synthetic data only.
@@ -26,6 +27,7 @@ release. Use synthetic data only.
 - [How CI builds and publishes the image](#how-ci-builds-and-publishes-the-image)
 - [What the image does not contain](#what-the-image-does-not-contain)
 - [Troubleshooting](#troubleshooting)
+- [Changes: common container parts](#changes-common-container-parts)
 - [Changes from the old dev container](#changes-from-the-old-dev-container)
 
 ## What is in the image
@@ -39,7 +41,7 @@ release. Use synthetic data only.
 | Checks | `desktop-file-validate`, `appstreamcli`, `python3` for the contract tests |
 | Headless | Xvfb (`xvfb-run`), D-Bus (`dbus-run-session`), `xdotool`, `wayland-info`, DejaVu and Liberation fonts |
 | Flatpak | `flatpak`, `flatpak-builder`, and system-wide `org.gnome.Platform//50`, `org.gnome.Sdk//50`, `org.freedesktop.Sdk.Extension.rust-stable//25.08` (read from the Flatpak manifest) |
-| Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
+| Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `just`, `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
 | Seed | A crate cache for `Cargo.lock` (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
 | User | `dev`, uid/gid 1000, **no sudo** |
 | Helpers | `stesura-bootstrap`, `stesura-smoke-test` |
@@ -88,9 +90,10 @@ cargo test --locked
 cargo run --locked               # opens Stesura on your desktop
 ```
 
-- **Home:** `/home/stesura` inside the container, `~/podman-home/stesura` on
-  the host. With `--home-mode shared` you can open the checkout from the host
-  as your own files. The image's `dev` account becomes your login name.
+- **Home:** `/home/stesura` inside the container, `~/airtight-home/stesura`
+  on the host. With `--home-mode shared` you can open the checkout from the
+  host as your own files. The image's `dev` account is renamed after the box
+  (`stesura`), like its home.
 - **GUI:** `--gui wayland` lets Stesura open its window on your desktop. It
   needs the airtight-box SELinux domain, installed once (see the airtight-box
   README). Without it, use `--gui none` and run headless.
@@ -175,7 +178,6 @@ checks before it changes anything, so you can run it again at any time.
 | safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
 | Rust toolchain | Installs the channel the checkout's `rust-toolchain.toml` pins if the image does not have it (it then lives in that container only: pull a newer image) |
 | Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for whatever the checkout's `Cargo.lock` still needs |
-| Host integration | Reports whether a display, a GPU render node and a session D-Bus are available |
 | Smoke test | Runs `stesura-smoke-test` at the level you choose |
 
 ```text
@@ -185,7 +187,8 @@ stesura-bootstrap [options]
   --repo DIR           the checkout
   --clone[=DIR]        clone the repository into DIR (default ~/stesura),
                        branch feature/application
-  --skip-project-setup do not install the pinned toolchain or fetch crates
+  --skip-project-setup skip Stesura's steps (the pinned toolchain, the crate
+                       cache)
   --skip-smoke-test    do not run the smoke test at the end
   --smoke-level LEVEL  image | project | full  (default: image)
 ```
@@ -201,7 +204,7 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.8, libadwaita, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.8, libadwaita, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
 | `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, `cargo test --locked --no-default-features` (domain tests) passes |
 | `--full` | Also what `application.yml` runs: `cargo test --locked`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke`), `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
 
@@ -249,9 +252,11 @@ authoritative for the offline build and the sandbox smoke test.
 
 ## Build the image locally
 
-The build context is the repository root:
+The build context is the repository root, and the common parts come from the
+`container/common` submodule:
 
 ```bash
+git submodule update --init
 podman build -f container/Containerfile -t stesura .
 ```
 
@@ -261,12 +266,11 @@ in the commands above. Build arguments:
 | Argument | Default |
 | --- | --- |
 | `TYPST_VERSION` / `TYPST_SHA256` | `0.13.1` and its checksum |
-| `USERNAME`, `USER_UID`, `USER_GID` | `dev`, `1000`, `1000` |
 
 The Rust channel comes from `rust-toolchain.toml` and the Flatpak refs from
 the manifest, so the image follows the repository. Only `Cargo.toml`,
-`Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest and the three
-scripts in `container/` are sent to the build (`.dockerignore`, which Podman
+`Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest, the files in
+`container/` and the common parts are sent to the build (`.dockerignore`, which Podman
 reads too). Installing the Flatpak SDK makes the build large and slow;
 pulling from GHCR is quicker.
 
@@ -276,17 +280,23 @@ pulling from GHCR is quicker.
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` or `feature/application` touching `container/**`, `.dockerignore`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
+| Push to `main` or `feature/application` touching `container/**`, `.dockerignore`, `.gitmodules`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
 | Pull request touching the same paths | yes | no |
 | Weekly schedule (Monday 06:17 UTC, from `main`): Ubuntu security fixes, new `gh` releases, Flatpak updates | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
 | Manual run on `main` or `feature/application` | yes | yes |
 
-Every run lints the scripts in `container/` with shellcheck, executes the
+Every run lints the scripts in `container/` with shellcheck (following the
+common frameworks), executes the
 image smoke test without network, runs the bootstrap (with network) into a
 home volume, then the `--full` smoke test **with the network disabled**: the
 contract, domain and native tests, the headless smoke run, Clippy and
 rustfmt. Nothing is published unless every step passes. Registry login uses
 the workflow's scoped `GITHUB_TOKEN`.
+
+Dependabot (`.github/dependabot.yml`) opens a pull request against
+`feature/application` when `container/common` changes; the same workflow
+tests it. Dependabot reads its configuration from `main`, so it starts once
+the file reaches `main`.
 
 ## What the image does not contain
 
@@ -311,6 +321,22 @@ the workflow's scoped `GITHUB_TOKEN`.
 | `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status stesura`; after a new login, `airtight-box --restart stesura` |
 | `flatpak-builder` fails with bubblewrap or namespace errors | Nested sandboxes are not available in the container; use `flatpak.yml` or a real host |
 | `this shell lacked RUSTUP_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
+| `podman build` fails on `container/common/...` | The submodule is not checked out: `git submodule update --init` |
+
+## Changes: common container parts
+
+The scripts are now built on
+[common-container](https://github.com/paolo-santucci/common-container),
+included as the `container/common` submodule: the common packages (now with
+`just`), the user, the profile installation, the bootstrap and smoke-test
+frameworks and the Rust stack are shared by every project.
+
+- The image records its Rust toolchain in `/opt/rustup/cc-toolchain`
+  (it was `/opt/rustup/stesura-toolchain`).
+- The bootstrap no longer reports the display, the GPU and the session bus:
+  the smoke test does, as warnings.
+- The `USERNAME`, `USER_UID` and `USER_GID` build arguments are gone: the
+  user is always `dev`, uid/gid 1000.
 
 ## Changes from the old dev container
 

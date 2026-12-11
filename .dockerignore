@@ -1,6 +1,7 @@
 # Build context for container/Containerfile is the repository root, but the
-# image only needs the toolchain and dependency manifests and the container
-# scripts. Sources, manuscripts, .git and build output stay out.
+# image only needs the toolchain and dependency manifests, the container
+# scripts and the common parts from the container/common submodule. Sources,
+# manuscripts, .git and build output stay out.
 **
 !Cargo.toml
 !Cargo.lock
@@ -10,6 +11,15 @@ flatpak/**
 !flatpak/io.github.paolo_santucci.Stesura.json
 !container/
 container/**
+!container/Containerfile
 !container/profile.sh
 !container/bootstrap.sh
 !container/smoke-test.sh
+!container/common/
+container/common/**
+!container/common/install/
+!container/common/install/**
+!container/common/lib/
+!container/common/lib/**
+!container/common/stacks/
+!container/common/stacks/**

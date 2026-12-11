@@ -11,7 +11,7 @@ A native GNOME word processor for authors, designed to make writing a book feel 
 
 ## Development container (recommended)
 
-The image `ghcr.io/paolo-santucci/stesura` has the pinned Rust toolchain, GTK 4, libadwaita, Pango, Typst, the desktop validators, Xvfb, flatpak-builder with the GNOME 50 runtimes, `git`, `gh`, `git-filter-repo`, `vim` and `ripgrep`. It runs with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker, without an IDE:
+The image `ghcr.io/paolo-santucci/stesura` has the pinned Rust toolchain, GTK 4, libadwaita, Pango, Typst, the desktop validators, Xvfb, flatpak-builder with the GNOME 50 runtimes, `git`, `gh`, `git-filter-repo`, `vim`, `ripgrep` and `just`; its common parts come from the `container/common` submodule ([common-container](https://github.com/paolo-santucci/common-container)). It runs with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker, without an IDE:
 
 ```sh
 podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \

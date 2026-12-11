@@ -60,9 +60,9 @@ fn observe(buffer: &gtk::TextBuffer, group: ProjectedGroup) -> Completed {
     projected_action::connect(
         buffer,
         move || {
-            pending.take().ok_or_else(|| {
-                std::io::Error::other("Synthetic action already consumed")
-            })
+            pending
+                .take()
+                .ok_or_else(|| std::io::Error::other("Synthetic action already consumed"))
         },
         move |group| {
             assert!(result.replace(Some(group)).is_none());

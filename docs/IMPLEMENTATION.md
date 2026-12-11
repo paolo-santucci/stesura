@@ -60,3 +60,11 @@ Exact-SHA application, Flatpak and development container CI passed at 8f53d45e. 
 ### Grouped editing formatting repair (2026-12-11)
 
 At 10a6b811, all 63 domain/native tests (including the three grouped regressions), native smoke and strict Clippy passed; application and container formatting gates failed, Flatpak push and PR passed. The exact four rustfmt hunks are applied without behavior changes. New candidate CI pending; GTK integration and UAT remain blocked.
+
+### Staged projected user actions (2026-12-11)
+
+At 085bd7b4, all five exact-SHA workflows passed, with 63 tests in both configurations. A temporary projected group can now preview edits without writing, reject invalid or stale groups, and commit as one durable Undo/Redo action. The existing batch method reuses this boundary. Four domain regressions and a native single-chapter GtkTextBuffer offset probe await exact-candidate CI. Production GTK signals, IME, autosave and multichapter input remain unconnected; UAT is blocked.
+
+### Native projected user-action signal adapter (2026-12-11)
+
+At f2372222, all five exact-SHA workflows passed, 67 tests in both configurations and the native staged probe passed. A separate GTK signal adapter now stages the outermost action and validates the real buffer after each change, returning a candidate or error without saving. Three synthetic native scenarios await CI. Live editor wiring, ungrouped changes, IME, autosave and conflict/caret handling remain open; UAT is blocked.

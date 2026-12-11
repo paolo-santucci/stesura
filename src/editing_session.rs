@@ -522,7 +522,9 @@ mod tests {
         ];
 
         assert_eq!(
-            session.replace_projected_batch(&projection, &edits).unwrap(),
+            session
+                .replace_projected_batch(&projection, &edits)
+                .unwrap(),
             Some(Position {
                 chapter: second,
                 offset: 1,
@@ -572,14 +574,19 @@ mod tests {
             },
         ];
 
-        assert!(session.replace_projected_batch(&projection, &edits).is_err());
+        assert!(session
+            .replace_projected_batch(&projection, &edits)
+            .is_err());
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         assert!(session.can_redo());
         assert_eq!(session.book().chapter_prose(first).unwrap(), "È");
         assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "È");
         assert!(session.redo().unwrap());
-        assert_eq!(library.load(id).unwrap().chapter_prose(first).unwrap(), "È🌱");
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(first).unwrap(),
+            "È🌱"
+        );
     }
 
     #[test]
@@ -614,7 +621,9 @@ mod tests {
             },
         ];
         assert_eq!(
-            session.replace_projected_batch(&projection, &edits).unwrap(),
+            session
+                .replace_projected_batch(&projection, &edits)
+                .unwrap(),
             Some(point)
         );
         assert!(!session.can_undo());

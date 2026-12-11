@@ -56,3 +56,7 @@ Exact-HEAD application and Flatpak CI at de763e49 passed. The application compos
 ### Grouped projected editing checkpoint (2026-12-11)
 
 Exact-SHA application, Flatpak and development container CI passed at 8f53d45e. The editing session accepts a group of logical projected replacements, validates the entire group before persistence, and records the net change as one history action. Three regressions await CI. This prepares GTK user-action grouping; no multi-chapter editing UI, autosave, IME or structural merge policy is enabled by this increment. UAT remains blocked.
+
+### Grouped editing formatting repair (2026-12-11)
+
+At 10a6b811, all 63 domain/native tests (including the three grouped regressions), native smoke and strict Clippy passed; application and container formatting gates failed, Flatpak push and PR passed. The exact four rustfmt hunks are applied without behavior changes. New candidate CI pending; GTK integration and UAT remain blocked.

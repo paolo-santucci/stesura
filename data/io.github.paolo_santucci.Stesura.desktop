@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Stesura
+Comment=Write and organize books
+Comment[it]=Scrivi e organizza libri
+Exec=stesura
+Icon=io.github.paolo_santucci.Stesura
+Terminal=false
+Type=Application
+Categories=Office;WordProcessor;
+Keywords=Writing;Book;Novel;Manuscript;
+Keywords[it]=Scrittura;Libro;Romanzo;Manoscritto;
+StartupNotify=true

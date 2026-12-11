@@ -1,0 +1,47 @@
+name: Stesura Flatpak
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, feature/application]
+permissions:
+  contents: read
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manifest contract
+        run: python3 tests/test_flatpak.py
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
+      - name: Prepare locked sources
+        run: sh flatpak/prepare.sh
+      - name: Resolve SDK extension
+        run: flatpak-builder --user --install-deps-from=flathub --download-only flatpak/build flatpak/io.github.paolo_santucci.Stesura.json
+      - name: Offline build and isolated installation
+        run: |
+          flatpak-builder --user --disable-download --force-clean --repo=flatpak/repo flatpak/build flatpak/io.github.paolo_santucci.Stesura.json
+          flatpak remote-add --user --no-gpg-verify stesura-ci flatpak/repo
+          flatpak install --user -y stesura-ci io.github.paolo_santucci.Stesura
+          flatpak info --user --show-permissions io.github.paolo_santucci.Stesura
+      - name: Sandbox smoke
+        run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolo_santucci.Stesura --smoke
+      - name: Bundle
+        run: |
+          flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura
+          sha256sum stesura-development.flatpak > stesura-development.flatpak.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-development-flatpak
+          path: |
+            stesura-development.flatpak
+            stesura-development.flatpak.sha256

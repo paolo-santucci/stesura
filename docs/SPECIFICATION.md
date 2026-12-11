@@ -1,0 +1,608 @@
+# Stesura: specifica di prodotto e requisiti software
+
+**Progetto:** Stesura · applicazione GNOME per autori  
+**Versione:** 0.4 · proposta di specifica da revisionare  
+**Data:** 7 dicembre 2026  
+**Baseline funzionale:** NEO Desktop 2.0.1, repository `paolo-santucci/neo`, commit `f559fd1f0cb9189ce62126b96967d0f5be3307dd` del 1 dicembre 2026.  
+**Stato:** requisiti da validare; questa revisione riguarda la specifica, non lo stato dell’implementazione.
+
+**Changelog 0.2:** nome Stesura confermato; rafforzati i requisiti di continuità del manoscritto, naturalezza dell’interazione, centralità delle HIG, strategia di implementazione indipendente e criteri di sviluppo/test. Tutti i requisiti funzionali della v0.1 sono mantenuti; licenza, App ID, dialetto Markdown e tecnologie candidate restano da validare.
+
+**Changelog 0.3:** introdotti due vincoli trasversali: utilizzo integrale tramite tastiera (non soltanto i flussi principali) e CI/CD obbligatoria dal bootstrap, con quality gate, verifica del Flatpak e rilascio controllato. Conservati i requisiti precedenti.
+
+**Changelog 0.4:** approvata l’architettura ibrida per rendering e paginazione: GTK/Pango per editing interattivo, motore Rust di paginazione, GTK/GSK per visualizzazione, Typst per composizione editoriale e PDF. ADR-03 e ADR-05 aggiornati; fattibilità da verificare mediante SP-01 e SP-05. Conservati tutti i requisiti precedenti.
+
+## 1. Visione, obiettivi e perimetro
+
+Applicazione di scrittura narrativa e sceneggiatura, nativa Linux, che conserva l'esperienza minimalista di NEO ma utilizza Rust, GTK 4, Libadwaita e documenti Markdown. Deve permettere di passare dall'idea al manoscritto esportabile senza interrompere il flusso creativo. Non è un editor Markdown generico, né un clone grafico di NEO.
+
+**Mission:** A native GNOME word processor for authors, designed to make writing a book feel as natural as writing on paper.
+
+Stesura è centrata sul libro, non sul documento o sulla gestione di un progetto. La struttura narrativa emerge dalla scrittura; l’interfaccia non deve costringere l’autore a interrompere il pensiero per amministrare capitoli, scene o file.
+
+### 1.1 Decisioni vincolanti
+
+- Nome del prodotto: **Stesura**. App ID, tagline, licenza e identità grafica rimangono da approvare.
+- Linux esclusivamente; distribuzione Flatpak; nessun Electron, browser incorporato o runtime JavaScript per l'interfaccia.
+- Logica applicativa Rust, interfaccia GTK 4/Libadwaita tramite gtk-rs; conformità alle GNOME Human Interface Guidelines (HIG).
+- Architettura di rendering approvata: GTK/Pango e paginazione Rust per l’editor, GTK/GSK per lo schermo, Typst per anteprima editoriale e PDF. Nessuna WebView; fattibilità dei componenti da validare negli spike.
+- Markdown come formato canonico del contenuto; metadati aperti e separati. HTML consentito solo come formato di import/export e clipboard, non come sorgente del manoscritto.
+- Parità funzionale con tutte le funzionalità desktop di NEO presenti nella baseline, anche quelle opzionali, non solo il nucleo minimale. Il completamento del primo rilascio stabile richiede la copertura di tutti i requisiti obbligatori, non il solo prototipo.
+- Outline Cards: ogni capitolo inizia su una nuova riga, anche se la riga precedente ha spazio residuo.
+- Titolo facoltativo per ogni capitolo, modificabile mediante un'azione esplicita e coerente in tutte le viste.
+- Italiano come lingua di scrittura e di interfaccia di prima classe. Nessuna rinuncia ai dizionari NEO esistenti.
+- Tutte le funzionalità dell’applicazione devono essere utilizzabili esclusivamente da tastiera, dall’onboarding all’esportazione, senza mouse o touchpad.
+- CI/CD obbligatoria dal bootstrap: ogni modifica deve superare controlli automatici di qualità e ogni release deve essere tracciabile, verificata e distribuibile come Flatpak.
+
+### 1.2 Principi
+
+Scrittura senza distrazioni; interfaccia progressivamente rivelata ma accessibile; nessuna notifica intrusiva durante la digitazione; nessun account obbligatorio; dati dell'autore leggibili senza l'app; nessuna perdita silenziosa di parole; salvataggi affidabili; niente rete per il lavoro ordinario. La minimalità è una proprietà dell'interfaccia, non una riduzione del perimetro funzionale.
+
+Principi di interazione:
+
+- **Continuous manuscript:** l’intero libro è percepito come un unico spazio di scrittura; i confini dei file sono invisibili.
+- **Structure through writing:** un paragrafo, una scena o un capitolo nascono attraverso i gesti naturali della scrittura, senza passaggi amministrativi obbligatori.
+- **Zero configuration writing:** dopo il primo onboarding non è necessario configurare ogni libro prima di poter scrivere; le impostazioni hanno valori sensati e modificabili.
+- **Invisible complexity:** strumenti completi ma presentati nel contesto d’uso; niente dashboard, toolbar o pannelli permanenti non necessari al compito.
+- **Keyboard first, keyboard-complete:** ogni operazione è eseguibile senza mouse o touchpad; le azioni frequenti hanno scorciatoie efficienti, quelle meno frequenti sono raggiungibili tramite focus e menu. Il mouse rimane facoltativo e pienamente supportato.
+- **Non-interruptive editing:** niente sottolineature ortografiche automatiche durante la prima stesura, né suggerimenti non richiesti; errori critici comunicati in modo comprensibile e proporzionato.
+- **Immediate typography:** un nuovo manoscritto ha subito l’aspetto di un libro; l’autore non deve costruire stili o impaginazione per iniziare.
+- **Reversible by design:** modifiche strutturali annullabili e parole recuperabili; nessuna perdita silenziosa.
+- **GNOME native:** le HIG sono lo standard per design, navigazione, accessibilità, scorciatoie e feedback; NEO è lo standard di confronto per la fluidità del lavoro, non per l’aspetto grafico.
+
+### 1.3 Interpretazione della parità
+
+I comportamenti osservabili sono da replicare; non le scelte implementative Electron/HTML, i layout pixel-per-pixel o i bug. Pocket per iOS/Android, integrazioni macOS/Windows, updater Electron e installer AppImage non rientrano nel prodotto Linux-only. Le capacità desktop di utilizzo di una libreria sincronizzata esternamente, invece, restano obbligatorie. I servizi facoltativi già presenti in NEO (generazione copertine, invio bozza per email) sono conservati e isolati dal flusso offline. Il README contiene idee di roadmap: solo le capacità già implementate e riscontrate nel sorgente sono obbligatorie; non si promettono global end matter avanzati ulteriori non riscontrati.
+
+### 1.4 Convenzioni
+
+`SHALL`/"deve" indica un requisito obbligatorio. Gli identificativi sono stabili. I criteri di verifica accanto a ciascun gruppo costituiscono la base per i test di accettazione. Le tecnologie e i valori non esplicitamente scelti dall'utente sono proposte da validare, non decisioni irrevocabili. Le fasi di sviluppo ordinano il lavoro, non cancellano requisiti.
+
+## 2. Esperienza utente e design GNOME
+
+| ID | Requisito | Verifica di accettazione |
+|---|---|---|
+| UX-01 | Finestra `AdwApplicationWindow`, header bar nativa, menu primario e menu contestuali, nessuna menu bar tradizionale. | Tema e controlli seguono GNOME; tutte le azioni restano raggiungibili. |
+| UX-02 | Vista Libreria e vista progetto, con Manoscritto, Note, Outline e Darlings; navigazione coerente e ritorno alla libreria. | Cambio vista conserva documento, posizione, selezione ove applicabile. |
+| UX-03 | Pannelli laterali di navigazione e strumenti contestuali apribili su richiesta e fissabili. Controlli discreti, non dipendenti esclusivamente dall'hover. | Mouse, tastiera e tecnologie assistive possono aprire/chiudere i pannelli; Esc ritorna all'editor quando appropriato. |
+| UX-04 | Layout adattivo (`AdwOverlaySplitView`/`AdwNavigationSplitView`, breakpoint), supporto finestra stretta, HiDPI, input da tastiera e mouse. | Nessun comando essenziale tagliato a larghezze supportate; pannelli sovrapponibili. |
+| UX-05 | Tema sistema/chiaro/scuro via `AdwStyleManager`; profili pagina Night, Paper e Light di NEO preservati come impostazioni della superficie di scrittura. | Paper può mostrare pagina chiara in ambiente scuro; header e menu non hanno colori hardcoded; alto contrasto rispettato. |
+| UX-06 | Brighter Interface separato per scrittura/libreria e viste ausiliarie, adattato a contrasto e leggibilità HIG. | La preferenza non rende testo, focus o controlli illeggibili; persiste al riavvio. |
+| UX-07 | Modalità schermo intero, ritorno esplicito, modalità focus e scorrimento typewriter; controlli ridotti durante scrittura. | Entrata/uscita da tastiera; nessuna perdita della posizione. |
+| UX-08 | Dialoghi nativi, toast discreti per esiti, errori comprensibili e conferme proporzionate al rischio. | Un errore di salvataggio non viene mascherato da un toast di successo; nessun pop-up promozionale. |
+| UX-09 | Accessibilità: nomi/ruoli per controlli, ordine di focus, lettore di schermo, ridimensionamento del testo, indicatori non basati solo sul colore; alternativa a ogni drag-and-drop. | Verifica con Orca e navigazione senza mouse; high contrast e focus visibile. |
+| UX-10 | Finestra preferenze, guida scorciatoie contestuale, About, What's New. | Funzioni attive elencate correttamente; aggiornamenti demandati a Flatpak/GNOME Software. |
+| UX-11 | Avvio della scrittura senza passaggi obbligatori di configurazione del progetto, scelta del formato o apertura di singoli file dopo l’onboarding. | Dalla libreria, creare un libro e iniziare a digitare immediatamente; titolo e metadati possono essere completati senza interrompere la stesura. |
+| UX-12 | Le azioni più frequenti (creare paragrafo/scena/capitolo, scrivere, navigare, inserire placeholder, correggere su richiesta) non richiedono cambi di vista o finestre di dialogo se non necessari al risultato. | Percorrere gli stessi flussi in NEO e Stesura; registrare gesti, passaggi obbligatori, spostamenti di focus e interruzioni. Motivare eventuali differenze richieste da HIG, accessibilità o sicurezza. |
+| UX-13 | Progressive disclosure senza compromettere la scopribilità: pannelli e strumenti avanzati disponibili su richiesta; azioni essenziali accessibili anche senza hover; nessuna duplicazione di strumenti non motivata. | Test di prima utilizzazione e flussi da tastiera/mouse; verificare che l'autore possa trovare gli strumenti senza mantenere aperti pannelli permanenti. |
+
+**Componenti candidati:** `AdwHeaderBar`, `AdwToolbarView`, `AdwViewStack`/view switcher dove adatti, `AdwPreferencesDialog`, `AdwAlertDialog`, `AdwToastOverlay`, `GtkFileDialog`, `GAction`, `GMenuModel`. La scelta finale dei widget segue spike e HIG, non costituisce un vincolo sulla disposizione esatta.
+
+### 2.1 Utilizzo integrale da tastiera (requisito trasversale)
+
+La tastiera non è un'opzione di accessibilità da attivare, ma una modalità completa di interazione predefinita. Il requisito si applica a tutte le funzioni obbligatorie e opzionali quando attive, anche alle operazioni tradizionalmente affidate a hover, trascinamento, click destro o gesture. Non è necessario assegnare una scorciatoia dedicata a ogni azione: tutte devono comunque essere scopribili e raggiungibili senza puntatore. L'eventuale modalità Vim resta opzionale e non è un prerequisito.
+
+| ID | Requisito | Verifica di accettazione |
+|---|---|---|
+| KEY-01 | Parità completa mouse/tastiera: onboarding, libreria, editor, note, Outline, Darlings, sceneggiature, preferenze, import/export, snapshot, servizi facoltativi e tutti i dialoghi. | Eseguire ogni azione della matrice funzionale con il solo input da tastiera. Nessuna azione esclusivamente hover, click, drag o touch. |
+| KEY-02 | Focus iniziale prevedibile, visibile e coerente; Tab/Shift+Tab tra controlli secondo convenzioni GTK, frecce nei gruppi/list/grid, navigazione tra regioni mediante un comando esplicito (F6/Shift+F6 candidati), ripristino del focus e del cursore dopo menu, dialoghi e cambio vista. | Nessun focus intrappolato o perso; apertura pannelli chiusi, ritorno al manoscritto e layout adattivo verificati; focus visibile anche con UI attenuata o alto contrasto. |
+| KEY-03 | Tutti i menu, popover, controlli rivelati e azioni contestuali sono raggiungibili e attivabili da tastiera; supportare il tasto Menu/Shift+F10 ove appropriato. Esc chiude il livello transitorio corrente o ritorna alla scrittura senza perdere dati; i dialoghi modali mantengono il focus secondo convenzioni GTK. | Aprire menu capitolo, libro, card, parola e note; scegliere o annullare l'azione; verificare il focus di ritorno. |
+| KEY-04 | Alternativa semantica a ogni drag-and-drop: selezionare singoli elementi o intervalli, spostare/riordinare libri, scaffali, capitoli, scene e card, trasferire tra gruppi/scaffali/loose cards, convertire capitoli e sezioni, inviare testo ai Darlings e ripristinarlo. Comandi di spostamento o selezione destinazione con feedback accessibile e Undo ove previsto. | Stesso risultato, ordine, metadati e possibilità di recupero delle azioni col puntatore; nessuna simulazione del movimento del mouse richiesta. |
+| KEY-05 | Editing senza interrompere il flusso: preservare Enter ×1/2/3, formattazione, ricerca, suggerimenti ortografici, aggiunta/modifica note e titoli, navigazione intercapitolo e selezione testuale; mantenere i comportamenti speciali per Outline, poesia, LitRPG e screenplay nei rispettivi contesti. | Scrivere, strutturare, correggere ed esportare un libro senza toccare il mouse; IME, layout IT/EN, tasti morti, selezione e modalità Vim testati. |
+| KEY-06 | Azioni GTK condivise tra menu, comandi contestuali e scorciatoie (`GAction` e acceleratori ove opportuni); rispettare le scorciatoie standard GNOME e i tasti riservati al desktop e alle tecnologie assistive. Guida contestuale raggiungibile da tastiera, con scorciatoie visibili e aggiornate. | Mappa azioni/scorciatoie verificata per contesto e feature attive; nessuna collisione non risolta, nessuna scorciatoia globale necessaria. |
+| KEY-07 | Le operazioni delegate al sistema (file picker, accesso directory, stampa, client email e altri portali) devono poter essere avviate e completate da tastiera nell'ambiente supportato; se un servizio esterno non è disponibile o accessibile, fornire un'alternativa da tastiera per quanto controllato da Stesura, ad esempio export locale. | Test del Flatpak reale su GNOME Wayland, inclusi portali; limiti dei servizi esterni esplicitati, nessuna promessa di controllo su tutte le applicazioni di terzi. |
+| KEY-08 | Test keyboard-only obbligatori per ogni nuova funzionalità e regressione di navigazione/focus; tracciabilità delle azioni e dei test. | Inventario delle azioni con percorso da tastiera e test associato; copertura del 100% delle azioni funzionali applicabili prima della release, non solo dei flussi frequenti. |
+
+**Criterio UX:** il requisito non è soddisfatto da un percorso teoricamente raggiungibile ma inutilmente laborioso. Le operazioni ripetute durante la scrittura devono poter essere eseguite con pochi gesti, senza cambiare vista o perdere il punto di inserimento quando non necessario. Le scorciatoie specifiche saranno definite con le HIG e validate negli spike; Tab ed Esc devono rispettare anche le semantiche di editing e IME del contesto, senza intercettazioni globali indiscriminate.
+
+## 3. Libreria, autori, copertine e onboarding
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| LIB-01 | Onboarding minimale: nome autore facoltativo, anonimo, pantser/plotter, font e stile capilettera con anteprima; impostazioni modificabili. | Nuovo libro apre manoscritto vuoto o Outline secondo preferenza. |
+| LIB-02 | Bookshelf visuale con scaffali etichettati, copertine, nuovo libro e nuova sceneggiatura; progressi dell'obiettivo sul libro. | Creazione, apertura e riordinamento persistono. |
+| LIB-03 | Creazione/rinomina/riordino scaffali e spostamento libri fra scaffali; drag-and-drop e comandi equivalenti da tastiera. | Nessuna duplicazione o perdita di libri. |
+| LIB-04 | Titolo libro modificabile, duplicazione indipendente del progetto, rimozione recuperabile, esportazione dal menu contestuale. | Duplicato con ID nuovi; cancellazione nel cestino o procedura sicura; fallimento lascia originale intatto. |
+| LIB-05 | Più autori/pseudonimi, cambio/rinomina autore, scaffali per autore, reshelve. | Eliminare un autore trasferisce i libri/scaffali a un altro, senza distruggerli. |
+| LIB-06 | Zoom della libreria, gestione e cambio cartella libreria, riapertura dello stato recente. | Cambio cartella non sposta implicitamente dati; avviso chiaro e scelta consapevole. |
+| COV-01 | Copertine astratte generate localmente con seed riproducibile, almeno sei stili grafici e sei template tipografici equivalenti a NEO, titolo/autore in testo reale. | Nuovo libro ha una copertina offline; reseed esplicito, senza cambiare testo. |
+| COV-02 | Import immagine copertina (drag/drop o file picker), rapporto indicativo 2:3, sostituzione/ripristino; conservare file originali. | La copertina compare in libreria ed export dove prevista. |
+| COV-03 | Copertine dipinte dal testo, su richiesta, con chiave OpenAI dell'utente; abilitazione dopo 1.000 parole, rigenerazione e passaggio seeded/painted senza perdita. | Nessun invio senza opt-in; lavorazione asincrona nell'app; errori/costi gestiti; testo condiviso esplicitato, titolo/autore non inviati come campi di lettering. |
+| COV-04 | Credenziali separate dalla libreria in secret store compatibile con sandbox; fallback sicuro senza persistenza in chiaro; rimozione chiave. | Backup, log e file progetto non contengono segreti. |
+
+## 4. Manoscritto e struttura del libro
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| DOC-01 | Editor WYSIWYG nativo: un unico manoscritto continuo, anche se composto da molti file Markdown. Scorrimento, navigazione, selezione, taglio/copia/incolla, scrittura e cancellazione attraversano i confini dei capitoli senza apertura manuale di documenti. I cambi strutturali risultanti mantengono dati, note e titoli recuperabili. | Sintassi Markdown nascosta; selezione da tastiera e mouse a cavallo di capitoli; modifica/Undo intercapitolo, conservazione del caret e della struttura, salvataggio dei soli file interessati. |
+| DOC-02 | Enter crea paragrafo, due Enter creano separatore di scena, tre Enter nuovo capitolo; comportamento speciale rispettato in poesia, box e script. | Sequenze consecutive e Undo corretti, IME non interpretato come comando. |
+| DOC-03 | Numerazione automatica capitoli, inserimento, riordino, split/merge, eliminazione recuperabile; almeno un capitolo per libro. | Numeri rigenerati senza mutare ID, note o riferimenti. |
+| DOC-04 | Capitoli numerati, non numerati, prologo, epilogo, Parti, copyright, dedica, epigrafe, indice, ringraziamenti, autore; ordine coerente e trasformazioni contestuali. | Prologo/epilogo esclusi dalla numerazione; un solo indice e nessuna conversione che nasconde testo esistente. |
+| DOC-05 | Opzione di ripartenza numerazione da 1 a ogni Parte; storia con un solo capitolo senza intestazione artificiale di default. | Inserire secondo capitolo rinumera; impostazione Parte propagata a TOC/export. |
+| DOC-06 | Capitolo esportabile autonomamente, navigazione per capitolo e conteggi, note sintetiche nella lista. | Il file esportato contiene solo il capitolo scelto e le sue note pubblicabili. |
+| DOC-07 | Taglio/copia/incolla con formattazione e incolla solo testo; selezione totale, Undo/Redo testuale e strutturale, scorciatoie. | Round-trip clipboard tra progetti e Undo su cambi struttura senza perdita di scrittura successiva. |
+| DOC-08 | Ripristino ultimo punto di scrittura e posizione; gestione separata dei movimenti che non sono edit. | Riapertura coerente dopo riavvio o cambio vista. |
+
+### 4.1 Titoli dei capitoli (modifica richiesta M-02)
+
+**Baseline verificata:** NEO già memorizza `book.chapterTitles`, modifica il titolo cliccando dopo il numero in `app/editor.js`, usa `chapterHeading` in `app/core.js` e prevede `Chapter titles only` per gli export. Il requisito non introduce un concetto inesistente, ma lo rende scopribile e coerente.
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| TIT-01 | Titolo facoltativo separato da numero, nota, testo e ID del capitolo. | Rinominare non rinomina necessariamente il file e non modifica il testo. Titoli duplicati ammessi. |
+| TIT-02 | Azione visibile contestuale «Modifica titolo…» nel manoscritto, nella lista capitoli, in Outline List e Cards; anche editing diretto dell'intestazione ove ergonomico. | Si può assegnare/rimuovere un titolo da qualunque vista, con mouse o tastiera. |
+| TIT-03 | Propagazione immediata del titolo a intestazione, navigazione, Cards/List, note, Darlings, ricerca e indice. | Una sola fonte di verità; nessuna copia divergente; persistenza dopo riapertura. |
+| TIT-04 | Presentazione predefinita «Capitolo N – Titolo» (se assente, «Capitolo N»); opzione export solo titolo con fallback al numero quando manca. Capitoli non numerati mantengono il proprio titolo. | Export PDF/DOCX/EPUB/MD/HTML/TXT e TOC coerenti. |
+| TIT-05 | Il titolo non entra nel conteggio parole del corpo; rinumerazione, spostamento, snapshot, undo, duplicazione e ripristino conservano il titolo. | Test di round-trip e di spostamento intercapitolo. |
+| TIT-06 | Proposta: storia singola con titolo esplicito può mostrare il titolo se impostato; la storia singola senza titolo mantiene il comportamento NEO privo di capitoli. | Nessuna intestazione artificiale; il titolo non si perde in export. |
+
+## 5. Tipografia, editing e visualizzazione
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| EDT-01 | Grassetto, corsivo, grassetto+corsivo, sottolineato, barrato; formattazione da scorciatoie e azioni contestuali, Markdown emphasis opzionale durante digitazione/incolla. | Formati sopravvivono a salvataggio, copia e export; Undo immediato conserva i delimitatori se l'autore lo desidera. |
+| EDT-02 | Smart typography locale-aware: caporali/virgolette, apostrofi, due trattini in lineetta lunga, tre punti in ellissi, maiuscole intelligenti, abbreviazioni e regole per lingua; preservare convenzioni già adottate nel libro. | Test per italiano, francese, tedesco, inglese e altre lingue baseline; nessuna modifica inattesa a testo importato. |
+| EDT-03 | Paragrafo di prosa con rientro, flush paragraph (Shift+Enter), poetry paragraph (Ctrl+Shift+Enter) anche sotto intestazione prima della prosa; poesia di default in corsivo ma modificabile. | Transizioni di stile e round-trip con righe, spazi e versi intatti. |
+| EDT-04 | Capilettera Literary, Fantasy, Sci-Fi, Off; font corpo predefiniti e font di sistema opzionali. | Capilettera sul primo paragrafo di prosa, non su box o verso; layout e export conformi. |
+| EDT-05 | Allineamento sinistra/centro/destra/giustificato per paragrafo, e allineamento prosa dell'intero libro con un solo Undo. | Poesia, flush, separatori e pagine speciali non vengono alterati dall'azione globale. |
+| EDT-06 | Larghezze Regular/Wide/Wider, dimensione font, zoom, reset, zoom per vista; visualizzazione continua, pagine singole e due pagine affiancate con numerazione. | Il cambio layout non altera Markdown; impaginazione non spezza impropriamente Unicode. |
+| EDT-07 | Mostrare segni non separabili (spazi/trattini) su richiesta, conservando i caratteri Unicode originali. | Decorazioni assenti da file ed export. |
+| EDT-08 | Typewriter scrolling; focus Off/Paragraph/Sentence; fullscreen. | Posizione riga stabile, passaggio focus senza perdita di contrasto/accessibilità. |
+| EDT-09 | Modalità Vim opzionale: normal/insert/visual, navigazione h/j/k/l, parole, righe, frasi, paragrafi, capitoli, gg/G, mezza pagina, i/a/I/A/o/O, selezione yank/delete, x, / e n/N. | Azioni non interferiscono con input normale quando Vim è disabilitato. |
+| EDT-10 | LitRPG: `[[` a inizio riga apre box monospazio, Enter aggiunge righe, Enter su ultima riga vuota chiude, Shift+Enter aggiunge riga vuota, Backspace all'inizio torna prosa; Undo conserva delimitatori. | Spazi, colonne, blank lines, copy/paste e export mantenuti; smart typography esclusa nei box. |
+
+## 6. Outline: List, Cards e loose cards
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| OUT-01 | Due rappresentazioni dello stesso outline, Cards e List; il manoscritto determina capitoli e sezioni fra separatori, senza una struttura parallela incoerente. | Modifiche in ogni vista immediatamente coerenti con le altre. |
+| OUT-02 | Card capitolo e card sezione; note modificabili, testo iniziale del manoscritto come anteprima se nota assente; navigazione al testo; zoom delle card. | Pantser può ignorare Outline; le card nascono comunque dal manoscritto. |
+| OUT-03 | Creazione capitoli/sezioni con +, Alt+Enter, Enter su card appena creata e Tab per avanzare; Esc/Enter vuoto termina la sequenza. | Creazione rapida da tastiera, senza duplicati. |
+| OUT-04 | List: Enter nuovo capitolo, Tab nuova sezione/indentazione, Shift+Tab promozione sezione a capitolo; impedire conversioni non valide. | Nessuna perdita di testo; Undo e sincronizzazione Cards. |
+| OUT-05 | Riordinare capitoli/sezioni e spostare sezioni fra capitoli trascinando card; comando alternativo; capitolo su altro capitolo diventa sezione; sezione promossa a capitolo. | Testo, note, riferimenti, conteggi e titoli preservati; undo strutturale. |
+| OUT-06 | Multiselezione Ctrl-click, Shift-click, lasso; eliminazione/movimento come operazione unica, con Darlings per parole rimosse. | Ordine relativo preservato, una sola azione Undo, almeno un capitolo. |
+| OUT-07 | Loose cards nel pannello contestuale: idee libere, sezioni, capitoli e scene di sceneggiatura possono uscire e rientrare dal manoscritto portando contenuto e metadati. | Fuori dal manoscritto non contribuiscono ai conteggi; cancellazione recuperabile; capitoli riposizionabili solo in posizioni valide. |
+| OUT-08 | Ghost notes nel manoscritto e walking note vicino al testo mentre si scrive; Dismiss esplicito; side cards contestuali sincronizzate con posizione del cursore. | Le note ghost non entrano nel manoscritto né negli export; Dismiss non cancella la nota. |
+| OUT-09 | Incolla outline da elenchi semplici e gerarchici (testo/clipboard HTML), interpretando livelli come capitoli/sezioni. | Anteprima o gestione chiara di casi ambigui; nessuna modifica non richiesta. |
+
+### 6.1 Cards per righe di capitolo (modifica richiesta M-01)
+
+In NEO le card scorrono come una sequenza continua, da sinistra a destra, poi a capo: più capitoli possono iniziare sulla medesima riga. Nella nuova applicazione ogni gruppo di capitolo occupa una fascia propria e inizia a sinistra su una riga nuova. Se un capitolo è troppo lungo, le sue sezioni proseguono su righe successive; il capitolo successivo non usa mai lo spazio libero a fine riga del precedente.
+
+Esempio (larghezza utile: quattro card; le colonne dipendono da zoom e dimensione finestra):
+
+```text
+┌──────────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐
+│ 1 La partenza│ │ Scena 1 │ │ Scena 2 │ │ Scena 3 │
+└──────────────┘ └─────────┘ └─────────┘ └─────────┘
+                 ┌─────────┐
+                 │ Scena 4 │
+                 └─────────┘
+┌──────────────┐ ┌─────────┐
+│ 2 Il viaggio │ │ Scena 1 │
+└──────────────┘ └─────────┘
+┌──────────────┐ ┌─────────┐ ┌─────────┐
+│ 3 Il ritorno │ │ Scena 1 │ │ Scena 2 │
+└──────────────┘ └─────────┘ └─────────┘
+```
+
+La posizione esatta delle card di continuazione (rientrate oppure a tutta larghezza) è una decisione UX da validare; il requisito è il confine di gruppo obbligatorio.
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| ROW-01 | Il primo elemento di ciascun gruppo è la card del capitolo con numero/titolo e nota; inizia sempre su una nuova riga, allineata al margine iniziale. | Due capitoli senza scene non condividono mai riga, anche con finestra molto larga. |
+| ROW-02 | Le scene/sezioni si dispongono a destra della card e vanno a capo soltanto nel gruppo corrente; appartenenza al gruppo leggibile anche senza colore. | Gruppo lungo su più righe; il successivo inizia dopo l'ultima riga occupata. |
+| ROW-03 | Ridimensionamento/zoom ricalcola quante card entrano per riga senza violare ROW-01; nessuno scroll orizzontale obbligatorio in layout stretto. | Test con 1, 2, 4 e 8 colonne, titoli lunghi, 0/1/20 sezioni. |
+| ROW-04 | Le Parti e pagine speciali rimangono distinguibili e iniziano su riga propria dove rappresentate; prologo, epilogo e capitoli non numerati seguono la stessa regola dei capitoli. | Nessuna commistione fra gruppi. |
+| ROW-05 | Drag-and-drop fra gruppi, riordino, conversione capitolo/sezione, lasso, selezione e undo preservano il comportamento NEO. | Drop fra righe distingue inserimento capitolo da inserimento scena; focus e feedback espliciti. |
+| ROW-06 | Le card di sceneggiatura restano per scena, con layout fluido: la regola del capitolo riguarda la narrativa, non introduce capitoli artificiali negli script. | Script invariato nel comportamento dell'Outline. |
+
+## 7. Note, footnotes, placeholders, Darlings
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| NOT-01 | Note libere di libro e pagine note per capitolo, navigazione e anteprime, note sintetiche di Outline; copia dal manoscritto alle note. | Distinte dalle note pubblicabili; capitoli spostati conservano le proprie note. |
+| NOT-02 | Placeholder/sticky note al cursore (Ctrl+Shift+X), testo modificabile e ancorato; indicatori capitolo, lista contestuale e globale, salto alla posizione, risoluzione. | Un placeholder può essere inserito senza abbandonare il flusso; segue testo spostato e non esce negli export. |
+| NOT-03 | Footnotes numerate progressivamente in tutto il libro, inserimento Ctrl+Shift+N, popover di editing, ritorno alla frase, elenco a fine capitolo. | Numero calcolato, nota segue il riferimento, clipboard e export; rimozione recuperabile. |
+| NOT-04 | Darlings: spostamento del testo selezionato tramite drag o scorciatoia/azione; archivio dei tagli con provenienza; ripristino al punto originario quando possibile. | Il testo sparisce dal manoscritto ma resta leggibile, formattato e recuperabile; se ancora non identificabile, scelta guidata del punto, mai perdita. |
+| NOT-05 | Eliminare capitoli, sezioni, scene, footnote o loose cards con testo salva anche il contenuto e le note pertinenti nei Darlings; snapshot selezione verso Darlings. | Undo e restore su struttura modificata con riferimenti stabili. |
+| NOT-06 | Darlings e cronologia snapshot accessibili nello stesso ambito di lavoro come NEO, con pannello contestuale. | Lettura del passato non muta il manoscritto. |
+
+## 8. Lingue, spelling, lettura e ricerca
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| LNG-01 | Interfaccia i18n Gettext, selezione esplicita o lingua sistema, plurali e fallback; parità con lingue presenti nella baseline: en, fr, fr-CA, es, pt, pt-PT, de, de-CH, it, nl, pl, ro, ru, uk, hu, ko, vi. | Verifica cataloghi, assenza di chiavi mancanti in IT/EN; fallback coerente e revisione linguistica delle altre traduzioni. |
+| LNG-02 | Lingua di scrittura indipendente dall'interfaccia, default segue interfaccia quando disponibile, scelta esplicita persiste; regole tipografiche coerenti con la lingua di scrittura. | Cambiare lingua UI non sovrascrive una lingua di scrittura scelta. |
+| LNG-03 | Spellcheck on-demand, off a ogni avvio, nessuna sottolineatura finché non richiesto; suggerimenti contestuali, sostituzione, apprendimento parole personali, cache invalidata al cambio lingua. | Ctrl+; attiva/disattiva; risultati solo decorazioni, nessuna modifica automatica del testo. |
+| LNG-04 | Dizionari offline per en-US, en-GB, en-CA, en-AU, fr, es, de, nl, pl, pt-BR, ro, hu, ru, uk, sv, da, el e **it**. | Ogni dizionario selezionabile compare nell'elenco e funziona nel Flatpak senza dipendenze host. |
+| LNG-05 | Supporto accenti, apostrofi tipografici, Unicode composto/decomposto, normalizzazione rumena storica, trattini, flessioni e maiuscole contestuali. | Fixture linguistiche e suggerimenti; nessuna normalizzazione distruttiva del manoscritto. |
+| LNG-06 | Controllo ortografico tramite Libspelling/Enchant/Hunspell o equivalente Rust validato; elenco lingue basato sui dizionari realmente disponibili, errori espliciti; licenze dei dizionari rispettate. | Test di pacchetto con rete disattivata e audit licenze. |
+| LNG-07 | Read aloud dalla posizione del cursore, voce di sistema o servizio locale accessibile dalla sandbox, arresto con Esc/azione, Look Up parola selezionata. | Nessun blocco dell'editor; lookup con fallback/errore esplicito se provider assente. |
+| FIND-01 | Find & Replace nel libro, navigazione occorrenze, sostituzione singola/tutte e opzioni equivalenti a NEO; evidenziazioni temporanee. | Match fra capitoli, Unicode, sostituzione annullabile; non alterare markup strutturale. |
+
+**Nota:** spellcheck italiano è aggiunta rispetto a NEO; NLP avanzato e Revision Lens non sono funzionalità NEO Desktop confermate e non vengono introdotte automaticamente. I dizionari e le traduzioni sono deliverable di parità, non esclusi perché il primo prototipo parte da IT/EN.
+
+## 9. Obiettivi e statistiche
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| GOA-01 | Conteggio parole libro/capitolo, parole di oggi, obiettivo giornaliero e obiettivo libro, indicatore sulla copertina. | Toggle del contatore; solo contenuto narrativo pertinente. |
+| GOA-02 | Stanza progressi: grafico ultimi 30 giorni e andamento verso obiettivo, sprint a target parole, durata e riepilogo. | Avvio/fine manuale e raggiungimento target; feedback non intrusivo. |
+| GOA-03 | Spostamenti di testo, split/merge, cambio tipo capitolo e rilettura esterna non costituiscono scrittura nuova. Merge conteggi giornalieri secondo comportamento NEO. | Test spostamenti non gonfiano progresso e sprint; import/sync non attribuiti come nuova digitazione. |
+| GOA-04 | Script: contatore scene, pagine e durata stimata a un minuto per pagina, conteggio in ottavi di pagina per scena. | Valori coerenti con il layout della sceneggiatura. |
+
+## 10. Sceneggiature
+
+Le sceneggiature sono obbligatorie anche se non sono il caso d'uso primario. Nessun bisogno di mostrare controlli script quando è aperto un romanzo.
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| SCR-01 | Nuovo Script dalla libreria, copertina tipo sceneggiatura, documento continuo con Courier Prime o equivalente conforme, pagine US Letter, numerazione e title page (titolo, autore, contatti, draft/data). | Creazione e impaginazione coerenti con PDF. |
+| SCR-02 | Elementi Scene Heading, Action, Character, Parenthetical, Dialogue, Transition, Shot; Ctrl+1…7 e Tab/Shift+Tab; riconoscimento automatico INT./EXT., nomi maiuscoli, parentesi e TO:. | Test delle transizioni, modifica manuale, Undo di inferenze errate. |
+| SCR-03 | Suggerimenti locali grigi per luoghi, DAY/NIGHT e prossimo interlocutore; accettazione Tab/Enter/freccia destra e rifiuto Esc/digitazione; (CONT'D) automatico disattivabile. | Suggerimento non accettato non viene salvato o esportato. |
+| SCR-04 | Dopo Character Enter→Dialogue, dopo Dialogue Enter→Action, Enter successivo propone Character; Backspace corregge falsa inferenza; scene heading sottolineabile, page break manuale. | Sequenze identiche nei casi baseline; page break persistente, rimozione prevista. |
+| SCR-05 | Pannello scene e Outline Cards per scena: heading modificabile, ottavi di pagina, cast, nota, anteprima prima riga; creazione, riordino, loose cards e ghost notes. | Spostamento conserva righe e scene ID; Undo; nessun titolo capitolo artificiale. |
+| SCR-06 | Import/export Fountain e Final Draft FDX, anche paste Fountain e drag/drop file; PDF conforme al formato settore; titolo in grassetto, corsivo, sottolineato mantenuto negli export. | Test con fixture esterne; round-trip strutturale. |
+| SCR-07 | Note, Darlings, placeholder, sprints, ricerca, snapshot e email bozza disponibili anche per script; formati export di narrativa non applicati impropriamente. | Funzioni comuni in entrambi i tipi di progetto. |
+
+## 11. Antologie, libri composti e pagine editoriali
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| BND-01 | Legare uno scaffale in un solo libro (omnibus, trilogia, raccolta), conservando progetti originali; unbind reversibile. | Nessuna copia distruttiva; libri individuali ancora leggibili. |
+| BND-02 | Pagine editoriali del volume: copyright, dedica, epigrafe, prologo/epilogo, ringraziamenti, autore; Parti opzionali prima dei titoli. | Editing nel contesto corretto; ordinamento preservato. |
+| BND-03 | Export unico con copertina, indice, struttura Parti, numerazione continua o configurata; supporto EPUB, DOCX, PDF e formati applicabili. | Tutti i contributi inclusi una volta, nessuna perdita dopo unbind. |
+| BND-04 | Metadati e opzioni editoriali per autore/volume: titolo, byline, biografia, altri libri e informazioni back matter dove previste. | Dati separati dal manoscritto e correttamente applicati al volume esportato. |
+
+## 12. Import, export e stampa
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| IMP-01 | Import di manoscritti DOCX/TXT/MD, file picker e drag/drop; rilevamento titoli, capitoli, parti, separatori e formattazione riconoscibile. | Anteprima/report dei casi non riconosciuti, sorgente intatta. |
+| IMP-02 | Import Chapters in libro esistente, inserimento capitoli mantenendo ID nuovi e ordine. | Undo e salvataggio non distruttivo. |
+| IMP-03 | Import Fountain/FDX secondo SCR-06. | Fixture e diagnostica per elementi non supportati. |
+| IMP-04 | Proposta aggiuntiva: importazione migratoria di librerie NEO HTML/JSON, in sola lettura rispetto alla sorgente, con report di mapping e campi non convertibili. | Confronto inventario, parole, note, titoli, card, Darlings, snapshot, risorse; nessuna modifica all'originale. |
+| EXP-01 | Export narrativa: EPUB 3 con TOC e metadati, DOCX editabile, PDF con pagine/bookmark, Markdown, HTML, TXT. | Fixture ricche, validatori indipendenti e apertura con lettori/editor esterni. |
+| EXP-02 | Export libro intero, capitolo, antologia e sceneggiatura secondo tipi supportati; titoli, parti, note a piè di pagina, formati poesia/flush/LitRPG, copertina e allineamenti corretti. | Esclusione note di lavoro, placeholder, Darlings e decorazioni. |
+| EXP-03 | Manuscript Format per agenti/editor (Shunn): DOCX/PDF, title page contatti e conteggio arrotondato, font Times New Roman o Courier, 12 pt, doppia spaziatura, margini 1 pollice, rientro mezzo pollice, header cognome/titolo/pagina, capitoli su nuova pagina a un terzo, # per scene, END opzionale. | Header e numerazione della storia da 1; titolo senza header; short-story layout; Parti ed epigrafe preservate; pagine editoriali escluse secondo baseline. |
+| EXP-04 | Dialogo Manuscript Format ricorda contatti globali e override per libro, font e END. | Riavvio e round-trip di preferenze, Unicode intatto. |
+| EXP-05 | Paperback for KDP: PDF interno e PDF template copertina affiancati; trim 5×8, 5.25×8, 5.5×8, 6×9 pollici, carta, ISBN, fiction notice, margini/gutter secondo regole KDP verificate al momento dell'implementazione. | Dimensioni PDF esatte; ricalcolo se cambio fascia pagine; numero pagine pari; capitoli a destra, pagine bianche senza header, numeri esterni. |
+| EXP-06 | Paperback: sillabazione per lingua, evitare divisioni inappropriate, controllare font embedding, indice, front/back matter, dedica e link/testi autore/recensione; persistenza impostazioni. | Golden file e verifica manuale stampa; nessuna affermazione automatica di accettazione KDP. |
+| EXP-07 | Email Draft to Myself (Ctrl+E): PDF con timestamp, SHA-256 del testo e allegato, configurazione destinatario; integrazione email di sistema via portal ove possibile, fallback esporta PDF e prepara messaggio. | Nessun invio automatico non autorizzato; test con client compatibile; hash riproducibile. Non è certificazione temporale legale. |
+| EXP-08 | Esportazione e rendering fuori dal main loop, progressi/cancellazione, percorso destinazione ricordato; file temporanei sicuri e nessun overwrite silenzioso. | Editor reattivo; errori non danneggiano manoscritto o file preesistenti. |
+
+**Decisione tecnica approvata:** Typst è il motore di composizione editoriale e di esportazione PDF; GTK/Pango con paginazione Rust è il motore di editing a schermo. L’anteprima editoriale e il PDF condividono la stessa composizione. Le pagine dell’editor possono differire da quelle dell’edizione pubblicata; per la sceneggiatura resta vincolante la coerenza richiesta da SCR-01. Verificare fedeltà, licenze, font e supporto Flatpak in SP-05. La scelta architetturale non equivale a una validazione sperimentale. I formati HTML/DOCX/EPUB possono usare markup internamente in quanto formati di scambio. Non si aggiunge una WebView alla GUI per emulare NEO.
+
+## 13. Preferenze e progressive disclosure
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| OPT-01 | Preferenze permettono abilitare/disabilitare singolarmente e in blocco i 12 gruppi NEO: Cards, Chapter notes pages, Poetry, Footnotes, Alignment and other fonts, Pen names and bound shelves, Painted covers, Page views, Focus mode, Read aloud/Look Up, Vim keys, More exports. | Lista con 12 voci, default off come NEO 2.0; feature disponibili senza affollare la UI. |
+| OPT-02 | Impostazioni Markdown emphasis, non-breaking marks, apertura nuovi libri, solo titoli export, lingua interfaccia/spellcheck, dimensione interfaccia (rispettando scaling GNOME). | Persistenza; disabilitare Markdown emphasis non modifica file esistenti. |
+| OPT-03 | Feature off nasconde soltanto comandi superflui, mai contenuti già presenti: footnote, poesia, card, note, pseudonimi, antologie e copertine restano accessibili ed esportabili. | Round-trip con feature off non distruttivo. |
+| OPT-04 | Preferenze visive per dispositivo (tema, font, zoom per vista, focus, page width, pagine, contatore, outline view, Vim, typewriter, brightness), contenuto e scelte di libro condivisibili. | Due installazioni non si sovrascrivono impostazioni locali. |
+| OPT-05 | Riferimento scorciatoie dinamico per contesto e feature attive; scorciatoie NEO Linux preservate salvo conflitti GNOME/accessibilità documentati. | Tutte le azioni raggiungibili da tastiera anche attraverso menu; niente scorciatoie globali invasive. |
+
+## 14. Persistenza Markdown e modello documentale
+
+### 14.1 Schema proposto
+
+```text
+library/
+  library.toml              # autori, scaffali, ordine libri, preferenze condivise
+  custom-words.toml
+  books/<book-uuid>/
+    book.toml               # titolo, autore, lingua, capitoli ordinati, opzioni export
+    manuscript/<chapter-uuid>.md
+    notes/book.md
+    notes/<chapter-uuid>.md
+    outline.toml            # note/ID delle sezioni e loose cards
+    annotations.toml        # anchor e testo dei placeholder
+    darlings/<uuid>.md
+    darlings/index.toml
+    assets/                 # copertine e immagini, con metadati aperti
+    history/<snapshot-id>/
+  backups/
+```
+
+Sceneggiature: documento Markdown canonico con blocchi strutturati espliciti per i sette elementi; Fountain è formato di scambio. La scelta di rappresentare la sceneggiatura direttamente in Fountain è un'alternativa da decidere solo se l'utente accetta l'eccezione alla persistenza Markdown; questa specifica non la assume.
+
+```toml
+schema_version = 1
+[book]
+id = "9ef45496-3a4b-4ce8-829a-d178a5899201"
+title = "Il giardino delle ombre"
+language = "it-IT"
+format = "novel"
+restart_numbering_by_part = false
+
+[[chapters]]
+id = "2bc0bc9d-e855-4eb6-84bf-bccbead9f9e3"
+kind = "chapter"
+title = "La partenza"
+file = "manuscript/2bc0bc9d-e855-4eb6-84bf-bccbead9f9e3.md"
+```
+
+```markdown
+La casa era rimasta esattamente come la ricordava.
+
+«Sei tornato», disse una voce.
+
+*Non ebbe bisogno di voltarsi.*
+
+***
+
+La porta era aperta.[^fn-1]
+
+[^fn-1]: Nota dell'autore destinata alla pubblicazione.
+```
+
+Il titolo del capitolo è canonico nel manifest, non duplicato obbligatoriamente nel corpo Markdown. In esportazione può essere emesso come heading. Nessun nome di file dipende dall'ordine o dal titolo.
+
+La struttura su disco non deve determinare la struttura dell’interazione: l’adapter editor espone una vista logica continua dell’intero manoscritto, proiettando le operazioni sui file e sugli ID appropriati. Un singolo buffer oppure una composizione di buffer sono ipotesi tecniche, non requisiti; la scelta deve superare SP-01 e DOC-01.
+
+### 14.2 Dialetto e modello
+
+CommonMark come base; estensioni documentate per footnotes, strike, underline, poetry/flush, allineamento, LitRPG (fenced block), page break e screenplay elements. I caratteri tipografici sono Unicode reale. Le estensioni dovranno usare una grammatica limitata e leggibile (ad es. direttive/fenced blocks e metadati sidecar), non HTML nascosto. Un paragrafo visuale semplice resta un paragrafo Markdown semplice. Il parser e serializzatore devono preservare anche contenuto sconosciuto o rifiutare modifiche non lossless in modo esplicito, senza scartarlo. Sintassi esatta da congelare dopo SP-01/SP-02.
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| DAT-01 | AST tipizzato, indipendente da GTK; ID stabili per libro/capitolo/scena/nota e mapping fra offset UTF-8, caratteri GTK e grafemi. | Test accenti, emoji, CJK, combinazioni Unicode e selezioni. |
+| DAT-02 | Round-trip semantico lossless Markdown↔AST↔buffer editor, con rappresentazione esplicita di ogni elemento supportato; documenti non modificati non riscritti. | Property test e golden files per tutte le combinazioni, 100 cicli di apertura/salvataggio. |
+| DAT-03 | Separare decorazioni UI da contenuto; nessun ghost, highlight, numero calcolato o cache NLP nel testo. | Diff e test di export. |
+| DAT-04 | Anchor robusti per scene, sticky, Darlings, footnote e posizione; usare ID e contesto testuale, rilevare anchor ambigui; migrazioni esplicite. | Spostamento e modifiche esterne non associano silenziosamente note a testo errato. |
+| DAT-05 | Metadati con schema_version, convalida path relativi, migrazione con backup, rifiuto traversal/symlink pericolosi; nessun database proprietario. | Libreria leggibile e ripristinabile da file; test corruzione e input malevolo. |
+| DAT-06 | Formato canonico UTF-8, regole newline e serializzazione documentate; cache locali ricostruibili. | Eliminare cache non perde parole, note, struttura o preferenze editoriali. |
+
+## 15. Autosave, sicurezza dei dati, backup e snapshot
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| STO-01 | Autosave incrementale solo file modificati; riferimento NEO debounce 800 ms, flush periodico ~20 s e su cambio vista/focus/chiusura; indicatori discreti. | Typing non bloccato; file invariati conservano hash/mtime; chiusura non perde buffer. |
+| STO-02 | Scrittura durevole mediante file temporaneo, fsync e rename atomico dove supportati; fallback/errore esplicito su filesystem non compatibile. Transazioni/journal recuperabili per operazioni multi-file. | Fault injection tra scritture, rename e crash; file precedente o nuovo completo, mai vuoto per errore. |
+| STO-03 | Metadati con copia valida precedente, recupero da temporanei/backup, ricostruzione minima da file capitolo senza distruggere originali. | Apertura di manifest troncato con ripristino esplicito, contenuto non cancellato. |
+| STO-04 | Monitoraggio filesystem GIO, aggiornamento su focus e polling di sicurezza; confronti di hash/generazioni, nessuna lettura sovrascrive save in corso. | File modificato esternamente e buffer pulito → adozione; entrambi modificati → conservare entrambe le versioni. |
+| STO-05 | Replica comportamento conflitto NEO: capitolo locale resta sul posto e versione esterna diventa capitolo conflitto adiacente con provenienza/titolo; se versione esterna pulita rimuove testo, conservare quello spostato in Darlings. | Test due dispositivi, file mancanti/vuoti, modifica simultanea; niente last-write-wins. |
+| STO-06 | Backup ZIP giornaliero, 14 copie, in background nell'app, esclusione history come baseline NEO; report file non disponibili, timeout per file e nessun blocco UI. | Backup ripristinabile; rotazione non cancella ultima copia valida; destinazione autorizzata. |
+| STO-07 | Snapshot manuale Ctrl+S e automatico prima della prima modifica di ogni giorno; incrementale, manifest completo e hash per capitolo, immutabile dopo commit. | Snapshot riproduce ordine, titoli, tipi, testo e metadati necessari. Nessuno snapshot giornaliero a libreria immutata. |
+| STO-08 | Snapshot manuali mantenuti fino a cancellazione, daily e pre-restore dopo 30 giorni; consolidamento prima di thinning/eliminazione. | Snapshot successivi rimangono completi anche se predecessore rimosso; eliminazione recuperabile. |
+| STO-09 | Cronologia read-only, evidenziare parole rimosse, recuperare capitolo o tutto il libro con snapshot pre-restore e Undo; estrarre passaggi come Darlings. | Restore non distrugge modifiche correnti senza copia; test cronologia e confronto. |
+| STO-10 | Undo/Redo strutturale almeno 50 azioni come NEO, mutazioni transazionali, preservare scrittura successiva alle azioni; Darlings se necessaria conservazione del testo divergente. | Sequenze split/merge/spostamento/cancellazione/restore/redo; nessuna perdita. |
+| STO-11 | Libreria compatibile con sync esterno (Syncthing o cartella sincronizzata); nessun servizio sync proprietario richiesto. File remoti non disponibili non vengono interpretati come vuoti. | Test disco lento, file sparsi, I/O bloccato, permessi revocati; main loop resta reattivo. |
+| STO-12 | Cestino tramite GIO se disponibile; se fallisce, conservare originale e spiegare. Protezione da import non fidati (limiti ZIP, XML sicuro, path, sanitizzazione HTML e immagini). | Test attacchi path traversal, archive bomb, risorse remote; nessuna esecuzione di contenuto. |
+
+## 16. Architettura tecnica proposta
+
+Monolite modulare Rust; confini fra dominio puro, adapters GTK, filesystem, lingua, esportazione. Nessun processo backend obbligatorio; task lunghi su worker con messaggi e cancellazione. GTK main thread esclusivamente per GUI.
+
+```text
+src/
+  application/        # use cases, commands, session, undo
+  domain/             # Library, Book, Chapter, Section, Screenplay, Annotation
+  document/           # AST, operations, Markdown parser/serializer, anchors
+  storage/            # repository, atomic writes, journal, snapshot, conflict
+  editor/             # GTK buffer adapter, caret, selection, formatting
+  layout/             # pagination, typography, position mapping, cache
+  rendering/          # GTK/GSK screen rendering
+  language/           # dictionaries, spellcheck, TTS, word counts
+  outline/            # projection, cards layout, drag operations
+  import/             # DOCX/TXT/MD/Fountain/FDX, NEO migration candidate
+  export/             # format-neutral export model, format writers, Typst adapter, PDF
+  covers/             # deterministic rendering, optional provider adapter
+  ui/                 # GTK/Libadwaita, actions, dialogs, preferences
+  platform/           # portals, GSettings, secrets, desktop services
+```
+
+| Area | Candidati | Condizione |
+|---|---|---|
+| GUI/editor | gtk4-rs, libadwaita-rs, GtkSourceView 5 o GtkTextView, GtkTextTag, Pango | Spike WYSIWYG, IME, Undo tag, accessibilità, drop cap e paginazione. |
+| Markdown | pulldown-cmark + serializzatore controllato o equivalente | Dialetto lossless, offset mapping. |
+| Metadati | Serde + TOML | Schema versionato, leggibilità. |
+| Spelling | Libspelling/Enchant/Hunspell | Binding o adapter sicuro, distribuzione dizionari offline. |
+| Paginazione interattiva | Rust + Pango; rendering GTK/GSK (approvato) | SP-01/SP-05: widget, mapping, reflow incrementale, accessibilità. |
+| Stampa e anteprima editoriale | Typst (approvato) | SP-05: qualità, specifiche PDF, font, licenze e integrazione Flatpak. |
+| Localizzazione | Gettext, GLib | Cataloghi e fallback. |
+| I/O | Rust std, GIO | Scritture durevoli e accesso portal. |
+| Build | Cargo + Meson (proposta) | Build offline riproducibile, risorse GResource e AppStream. |
+
+### 16.1 Strategia di implementazione e principi di sviluppo
+
+Stesura è un’implementazione indipendente, non un fork applicativo di NEO, Scribe o Skribisto. NEO costituisce la baseline funzionale e di interazione; le HIG costituiscono la baseline di design. Scribe (editor GTK/Markdown), Skribisto (dominio narrativo Rust), Apostrophe (UX GNOME) e altri progetti possono essere esaminati per singole soluzioni tecniche. Nessun riuso di codice o asset è già approvato: prima del riuso occorre verificare qualità, licenza, compatibilità, manutenzione e pertinenza rispetto ai requisiti. Non importare complessità di interfaccia o architetture altrui per mera convenienza.
+
+Principi vincolanti di sviluppo:
+
+- **TDD:** per ogni comportamento verificabile, partire da un test fallente, implementare il minimo necessario, rifattorizzare a test verdi; per ogni bug riproducibile, introdurre un test di regressione. Gli spike esplorativi non sono automaticamente codice di produzione.
+- **Clean Code:** nomi espliciti, responsabilità leggibili, codice semplice, niente astrazioni speculative.
+- **SOLID:** separare dominio, casi d’uso e dettagli GTK/I/O; dipendenze orientate verso il dominio; introdurre trait e astrazioni quando giustificati da un confine reale o dalla testabilità.
+- **SLAP (Single Level of Abstraction Principle):** ogni funzione esprime operazioni a un livello di astrazione coerente.
+
+La memoria tecnica del progetto è `DEVELOPMENT.md` nel [repository Stesura](https://github.com/paolo-santucci/stesura). Le decisioni approvate, i risultati degli spike e i compromessi tecnici devono essere mantenuti coerenti con quella documentazione. Questa specifica definisce il prodotto, non sostituisce la memoria tecnica né certifica lo stato del codice.
+
+Non adottare SQLite come sorgente canonica. Non aggiungere Python, Node, JVM o dipendenze remote obbligatorie. Eventuali librerie esterne vanno motivate, auditate e incluse nel pacchetto quando necessarie.
+
+
+### 16.2 Architettura di rendering e paginazione (approvata)
+
+**Stato:** approvata il 7 dicembre 2026. ADR-03 e ADR-05 sono parzialmente risolti: le responsabilità e le tecnologie principali sono decise, non la fattibilità del widget o i dettagli d’integrazione.
+
+```text
+Markdown <-> modello semantico Rust (AST, operazioni, ancore)
+                |                             |
+                v                             v
+     Editing GTK + Pango               Adapter Typst
+                |                             |
+     Layout paginato Rust              Composizione editoriale
+                |                             |
+     Rendering GTK/GSK                 Anteprima e PDF
+```
+
+Il modello semantico è condiviso; non esistono due sorgenti autorevoli del contenuto. Le pagine sono rappresentazioni derivate, non file o entità narrative. L’eventuale sorgente Typst è un artefatto intermedio e non sostituisce Markdown. Il motore interattivo non dipende dal compilatore Typst per ogni tasto premuto. L’integrazione precisa di Typst (libreria o processo controllato), la sua versione, i font e il visualizzatore dell’anteprima saranno decisi dopo SP-05.
+
+| ID | Requisito | Verifica di accettazione |
+|---|---|---|
+| PAG-01 | GTK/Pango per editing, layout Rust e GTK/GSK per le viste continua, pagine singole e affiancate, tutte modificabili; stesso modello, selezione, posizione logica del cursore e cronologia Undo/Redo. | Cambiare vista/zoom senza modificare il contenuto o perdere selezione e cronologia. |
+| PAG-02 | Inserimento, cancellazione, selezione, navigazione e copia/incolla attraverso i confini di pagina e capitolo, con ricomposizione automatica; IME, Unicode, keyboard-only e Orca. | Digitare a fine pagina, cancellare a inizio pagina, selezionare e annullare attraverso più pagine; test UI e manuali. |
+| PAG-03 | Ricalcolo incrementale dal primo punto invalidato finché le interruzioni e lo stato di layout successivi si stabilizzano; priorità alla zona visibile, cache invalidata per modifiche di font, dimensione e larghezza. | Confrontare layout incrementale e ricalcolo completo, misurare latenza e memoria su un romanzo di 150.000 parole; registrare hardware, risultati e soglie concordate. |
+| PAG-04 | Typst per composizione editoriale e PDF (narrativa, manuscript format, screenplay e KDP); anteprima e PDF condividono gli stessi parametri e la stessa composizione. | Confrontare numero di pagine, geometria, font, note, segnalibri e testo selezionabile con fixture e PDF indipendentemente validati; SCR-01 resta obbligatorio. |
+| PAG-05 | Separare layout, mapping testo/coordinate e rendering dai comandi di editing; calcoli testabili senza finestra GTK ove possibile. Operazioni editoriali lunghe cancellabili, senza bloccare il main loop; funzionamento offline nel Flatpak. | Test di regressione in CI, confronto mapping e layout, verifica sandbox e audit di dipendenze/font. |
+
+**Rischio residuo:** GtkTextView/GtkSourceView non offrono una paginazione editoriale completa. SP-01/SP-05 devono verificare se è possibile mantenerli come superficie di editing; un widget specializzato è un’alternativa da valutare, non una scelta già adottata. In tale caso accessibilità, IME, caret, selezione e Undo/Redo non possono essere sacrificati. La corrispondenza pixel-per-pixel delle pagine narrative di editing con il PDF non è richiesta; la coerenza tipografica dell’anteprima editoriale con il PDF e i requisiti specifici della sceneggiatura rimangono obbligatori. Non introdurre HTML o WebView per risolvere la paginazione.
+
+## 17. Flatpak, integrazione Linux e sicurezza
+
+| ID | Requisito | Verifica |
+|---|---|---|
+| PKG-01 | Manifest Flatpak, GNOME Platform/SDK e Rust SDK extension compatibili con le versioni GTK/Libadwaita scelte; Cargo.lock e dipendenze vendorizzate. | Build offline da sorgente pulito con flatpak-builder, installazione e aggiornamento. |
+| PKG-02 | App ID reverse-DNS stabile da definire, coerente in desktop entry, AppStream metainfo, GApplication, GSettings, icona SVG e D-Bus. | GNOME Shell e launcher mostrano icona/nome corretti e associano la finestra all'app. |
+| PKG-03 | Wayland nativo, fallback X11; tema di sistema; nessuna menu bar Electron. | Test GNOME Wayland, X11 se supportato, tema chiaro/scuro e scaling. |
+| PKG-04 | Accesso alla libreria e ai file tramite portali e GIO; niente `--filesystem=host` o home indiscriminata come default. Dati app in XDG sandbox. | Grant persistente per directory, riapertura, revoca, rename atomico, monitoraggio e trash testati nel pacchetto reale. |
+| PKG-05 | Funzionalità core senza rete. Le funzioni opzionali di copertina online/lookup/email devono avere consenso e UX trasparente; eventuale permesso rete nel manifest o meccanismo portal da decidere esplicitamente. | Modalità offline non degrada editing; nessun traffico senza azione pertinente; nessuna falsa promessa di permesso rete dinamico Flatpak. |
+| PKG-06 | Integrazione con client email, speech e secret store senza accesso D-Bus indiscriminato; fallback espliciti se servizio assente. | Test dentro sandbox con servizi disponibili/non disponibili. |
+| PKG-07 | Release con icona originale, screenshot, descrizione, licenze, AppStream validato, manifest e istruzioni riproducibili; Flathub proposto come canale, x86_64/aarch64 da validare. | Avvio da menu applicazioni e GNOME Software; lint manifest/metainfo. |
+| SEC-01 | Nessuna telemetria, account o sincronizzazione remota obbligatoria. Segreti esclusi da file/export/diagnostica. | Audit dei flussi di rete e log; esportazione dati completa. |
+| SEC-02 | Licenza del nuovo progetto da approvare; proposta AGPL-3.0 con audit SPDX di Rust crates, librerie, font, dizionari e asset. | NOTICE/licenze e sorgenti richiesti disponibili; se si riusa codice MIT di NEO, avvisi originali conservati. |
+
+## 18. Requisiti non funzionali e test
+
+| ID | Requisito | Criterio proposto |
+|---|---|---|
+| NFR-01 | Reattività. | Benchmark su hardware Linux di riferimento (da fissare): nessun I/O bloccante in UI, p95 input→render <50 ms su capitolo 10k parole come obiettivo, ricerca e export cancellabili. |
+| NFR-02 | Scalabilità. | Progetto 100 capitoli, 200k parole, 500 card, migliaia di note; test di apertura, scorrimento, editing, zoom e riordino; budget da consolidare con misure. |
+| NFR-03 | Affidabilità. | Zero perdita nei test di crash, conflitto e round-trip; no save distruttivo di campi sconosciuti. |
+| NFR-04 | Accessibilità e localizzazione. | Tastiera-only, Orca, high contrast, 200% scaling, italiano/inglese senza stringhe mancanti, input IME e RTL ove applicabile. |
+| NFR-05 | Manutenibilità. | TDD, Clean Code, SOLID, SLAP; test dominio indipendenti da GTK; cargo fmt/clippy/test, integration test in sandbox, UI test automatizzati dove fattibile, fixture di export e report regressioni. |
+| NFR-06 | Riproducibilità e sicurezza. | Dipendenze pin, inventario licenze, controlli vulnerabilità, test parser/import, pacchetto Flatpak avviabile senza tool di sviluppo. |
+
+### 18.1 Matrice di accettazione end-to-end
+
+| Test | Scenario | Requisiti |
+|---|---|---|
+| E2E-01 | Onboarding → libro → 3 capitoli, titoli, prologo/epilogo, rinumerazione → riavvio. | LIB, DOC, TIT |
+| E2E-02 | 3 capitoli con 0, 1, 20 sezioni, layout 1/2/4/8 colonne, zoom e resize, titolo lungo, Parti. | ROW-01…06 |
+| E2E-03 | Card e List → scene spostate e convertite → loose card → ripristino → multiselezione → Undo/Redo. | OUT, STO-10 |
+| E2E-04 | Markdown con corsivo, underline, strike, poesia, flush, footnotes, LitRPG e page break → edit, save, reopen, clipboard. | EDT, DAT, NOT |
+| E2E-05 | Placeholder e Darlings con note e anchor → spostamento testo → riavvio → restore. | NOT, DAT-04 |
+| E2E-06 | Dizionari IT/EN e tutte le lingue baseline in sandbox; accenti, elisioni, parole personalizzate; switch con pass attivo. | LNG |
+| E2E-07 | Script con elementi, suggerimenti, scene, (CONT'D), pagine, notes; Fountain/FDX/PDF. | SCR, GOA |
+| E2E-08 | Pseudonimi, duplicazione, reshelve, copertina, bind/unbind, export raccolta. | LIB, COV, BND |
+| E2E-09 | Export tutti i formati, validazione EPUB, DOCX, PDF e KDP, titoli-only, note escluse. | EXP, TIT-04 |
+| E2E-10 | Fault injection durante save, snapshot/delete/thinning, restore libro, backup/rotazione. | STO |
+| E2E-11 | Due istanze/dispositivi con modifica esterna, conflitto, file non disponibile e revoca permessi. | STO-04/05/11, PKG-04 |
+| E2E-12 | Tema GNOME, icona, installazione/update Flatpak, accessibilità e keyboard-only, feature off con contenuto esistente. | UX, OPT, PKG |
+| E2E-13 | Obiettivi, sprint, conteggi dopo split/merge e sync, grafico 30 giorni. | GOA |
+| E2E-14 | Cover online con opt-in e provider simulato, email bozza con hash e client compatibile, TTS/lookup disponibili e assenti. | COV-03/04, LNG-07, EXP-07, SEC |
+| E2E-15 | Scrivere un manoscritto continuo con più capitoli, selezionare un passaggio intercapitolo, tagliarlo/incollarlo, annullare, riaprire; verificare metadati e note recuperabili, nessuna perdita. | DOC-01, DOC-07, DAT, STO |
+| E2E-16 | Confrontare in NEO e Stesura: nuovo libro, scrittura, creazione scena/capitolo via Enter, placeholder, recupero di un Darling, spellcheck su richiesta e ritorno alla scrittura. Valutare passaggi, focus, dialoghi e interruzioni; motivare le differenze. | UX-11…13, DOC-02, NOT, LNG |
+| E2E-17 | Solo tastiera: onboarding, libreria, libro, capitoli/titoli, note/placeholder/footnotes, spellcheck, ricerca, Darlings, snapshot, preferenze ed export tramite portal; verificare anche dialoghi di errore e ripresa del focus. | KEY-01…08 |
+| E2E-18 | Solo tastiera: riordino scaffali/libri/capitoli/scene, selezione multipla, trasferimento loose cards, conversioni, bind/unbind, screenplay, copertine e servizi opzionali; ripristino/Undo, resize e focus visibile. | KEY-01…08, OUT, ROW, LIB, BND, SCR |
+| E2E-19 | Validazione della pipeline: una modifica con test fallente o lint bloccante non può essere integrata; un tag valido produce artefatti tracciabili dopo i controlli, un tag con gate fallito non pubblica. | CI-01…10 |
+| E2E-20 | Editing multipagina e intercapitolo, cambio vista/zoom, reflow incrementale, Unicode/IME e keyboard-only; confronto anteprima/PDF, script e KDP in Flatpak offline. | PAG-01…05, EDT-06, SCR-01, EXP |
+
+### 18.2 Validazione della naturalezza
+
+La sola disponibilità di una funzione non basta a dimostrare la parità d’esperienza. Prima del rilascio, eseguire i flussi principali in entrambi i programmi e documentare le differenze osservate. Criterio proposto: non introdurre passaggi obbligatori o cambi di contesto aggiuntivi senza una ragione documentata di accessibilità, conformità GNOME o sicurezza dei dati. I test automatizzati verificano il comportamento; prove manuali con autori e review HIG verificano la qualità dell’interazione. Non assegnare punteggi soggettivi inventati né dichiarare superata una prova non svolta.
+
+### 18.3 Continuous Integration e Continuous Delivery (CI/CD)
+
+La CI/CD è parte del prodotto fin dal primo incremento, non un'attività finale. GitHub Actions è la scelta proposta per il repository GitHub del progetto. Ogni modifica deve essere verificabile localmente con gli stessi comandi della CI e ogni merge deve rispettare i quality gate. Si adottano pipeline mantenute nel repository, modificabili e revisionabili come codice. Il ramo principale deve rimanere compilabile e testabile; il completamento di un gate non dimostra da solo la conformità HIG o la qualità dell'interazione.
+
+| ID | Requisito | Verifica di accettazione |
+|---|---|---|
+| CI-01 | Workflow versionati e documentati dal bootstrap: pull request, push su main, verifiche periodiche di sicurezza/regressione e tag di release. Versioni Rust, runtime GNOME e tool coerenti con il Flatpak, Cargo.lock committato, build con `--locked` e dipendenze fissate. | Una checkout pulita può eseguire i controlli documentati; i log identificano commit, toolchain e ambiente. |
+| CI-02 | Quality gate su ogni PR: formattazione (`cargo fmt --all -- --check`), Clippy (`cargo clippy --locked --all-targets -- -D warnings`, esteso ai workspace/features applicabili), compilazione, test unitari/integration/doctest e validazione risorse e metadati. I comandi esatti seguono la struttura Cargo effettiva. | Errori, warning Clippy e test fallenti impediscono il merge; nessuna soppressione indiscriminata dei warning o dei test. |
+| CI-03 | TDD e regressioni: test dominio senza GTK; fixture Markdown, Unicode, import/export, undo, conflitti e crash; test UI automatizzati per editing e focus con tastiera, più test d'integrazione nel Flatpak. | Ogni bug corretto ha un test riproducibile, salvo eccezione motivata; i test usano dati sintetici e non richiedono credenziali reali o servizi a pagamento. |
+| CI-04 | Misurazione coverage con report per PR e branch principale (strumento candidato `cargo-llvm-cov`); baseline per moduli, divieto di regressioni ingiustificate nelle aree critiche e soglie concordate dopo misure iniziali. Review della qualità dei test, separazione delle responsabilità e complessità del codice. | Report consultabile, modifiche prive di test motivate; soglie e eccezioni tracciate. La coverage non sostituisce test significativi o code review. |
+| CI-05 | Build e smoke test del Flatpak su ogni PR che può influenzarlo (o su tutte le PR per semplicità), con gate obbligatorio sempre riportato. Compilazione offline dopo il recupero delle sorgenti, validazione manifest, AppStream, desktop entry e permessi; installazione e avvio in ambiente isolato. | Artefatto installabile e log disponibili; verifica fallisce se il pacchetto non si avvia, contiene metadati invalidi o richiede tool di sviluppo. |
+| CI-06 | Audit di vulnerabilità e licenze (candidati `cargo audit`, `cargo deny`), inventario/SBOM anche per librerie native, font, dizionari e asset. Aggiornamenti dipendenze via PR (candidato Dependabot), pin delle GitHub Actions esterne a SHA completo, token a privilegi minimi; nessun segreto di release esposto alle PR non fidate. | Vulnerabilità bloccanti e licenze incompatibili impediscono la release; eccezioni motivate, a scadenza, approvate e verificabili. |
+| CI-07 | Protezione main tramite ruleset/branch protection secondo disponibilità GitHub: merge via PR con status check obbligatori sul commit da integrare, review secondo ruolo e disponibilità del team, niente bypass ordinari, force push o cancellazione del ramo protetto. | Provare che un check rosso o mancante impedisce il merge. Se il piano non supporta i controlli richiesti, documentare il limite e adottare un gate equivalente prima del rilascio. |
+| CI-08 | Continuous Delivery: da main verde produrre build di sviluppo installabili come artefatti; per tag di versione SemVer approvati e provenienti da main verificata, eseguire tutti i gate di release e generare Flatpak, sorgenti/manifest di build, note, checksum e inventario dipendenze. Isolare i canali di test da quello stabile. | Versione e commit coerenti; gli artefatti distribuiti corrispondono alla sorgente verificata, con provenienza e controlli d'integrità; build fallita non diventa release. |
+| CI-09 | Pubblicazione stabile controllata, con approvazione esplicita, senza deployment automatico di ogni commit. Se Flathub viene adottato, seguire il suo workflow di review/build/pubblicazione, non aggirarlo. Verificare installazione pulita, upgrade dalla release precedente, compatibilità/migrazione dei dati e recovery; test per ogni architettura dichiarata supportata. | Nessuna pubblicazione con gate fallito; documentare procedura di fix/rollback compatibile con i dati salvati, senza promettere downgrade sempre sicuri. |
+| CI-10 | Documentare comandi locali, struttura test, risultati, gestione failure e processo di release in `DEVELOPMENT.md` o documenti collegati. Test manuali HIG, keyboard-only, Orca, Wayland/portali e tipografia completano i gate automatici; registrare esiti e responsabilità, senza dichiarare test mai eseguiti. | Checklist di PR/release e matrice requisiti-test aggiornate; guasti diagnosticabili; approvazione release subordinata agli esiti manuali obbligatori. |
+
+**Pipeline proposta:**
+
+| Evento | Controlli e risultato |
+|---|---|
+| Pull request | fmt, Clippy, build, unit/integration, regressioni, test keyboard-only automatizzabili, coverage, audit e build Flatpak con smoke test; report allegati. |
+| Push su main | Ripetizione dei gate pertinenti, artefatto Flatpak di sviluppo e tracciabilità del commit. |
+| Verifica periodica | Audit aggiornato, regressioni estese, benchmark, verifica runtime e dipendenze; apertura/segnalazione dei problemi. |
+| Tag di release | Suite completa, validazioni Flatpak, sicurezza, export, dati e accessibilità; esiti manuali registrati; artefatti, checksum, release notes; pubblicazione soltanto dopo approvazione. |
+
+I test UI possono usare un ambiente grafico virtuale appropriato per la CI e input reali da tastiera; non sostituire i test di navigazione con la sola invocazione programmatica delle azioni. La verifica manuale su GNOME Wayland e in sandbox reale resta necessaria per ciò che il runner non riproduce. I gate più pesanti possono essere parallelizzati o eseguiti nel ramo principale e prima del rilascio secondo un piano documentato, ma non possono essere omessi se obbligatori. Le soglie numeriche di coverage, i runner, le versioni degli strumenti e le modalità di firma/attestazione sono decisioni tecniche ancora da validare.
+
+## 19. Piano di sviluppo e criteri di completamento
+
+### 19.1 Spike obbligatori prima dell'implementazione estesa
+
+| Spike | Obiettivo | Esito richiesto |
+|---|---|---|
+| SP-01 | Editor GTK WYSIWYG e manoscritto continuo multi-file; IME, tag, formattazione e Undo | Editing naturale, scorrimento e selezione intercapitolo, split/merge via tastiera, round-trip e clipboard nativi, salvataggio incrementale. Misurare su manoscritto realistico. Priorità tecnica iniziale: non assumere che GtkTextTag o un singolo buffer bastino. |
+| SP-02 | Dialetto Markdown e AST completo | Tutti gli elementi NEO rappresentabili, incluso script e LitRPG; fixture e test semantici. |
+| SP-03 | Flatpak Document Portal e I/O durevole | Accesso persistente a directory, atomic rename, sync esterna e crash recovery. |
+| SP-04 | Spelling multilingue nativo e dizionario italiano | Verifica in sandbox offline, licenze e suggerimenti. |
+| SP-05 | Rendering paginato ibrido GTK/Pango/Rust + Typst (approvato) | PAG-01…05: editing multipagina e intercapitolo, IME, Orca, capilettera, note, due pagine, reflow incrementale su 150.000 parole, anteprima/PDF, script e KDP, font embedding, Flatpak offline. Insieme a SP-01 prima dell’implementazione estesa; nessun esito ancora validato. |
+| SP-06 | Cards raggruppate e DnD GTK | Layout ROW-01…06, multiselezione, lasso, accessibilità e drop semantico; equivalenti da tastiera. |
+| SP-07 | Export/import interoperabile | DOCX/EPUB/FDX/Fountain/PDF e fixture ricche, perdita zero per elementi supportati. |
+| SP-08 | Servizi opzionali in sandbox | TTS, lookup, email allegati, secret store, cover provider opt-in. |
+
+SP-01 è il primo spike tecnico prioritario (dopo l’eventuale bootstrap minimo), poiché la continuità del manoscritto è il rischio decisivo per l’esperienza d’uso. Se uno spike non supera i criteri, modificare l'implementazione candidata, non rimuovere unilateralmente la funzionalità.
+
+### 19.2 Incrementi (tutti necessari per la release di parità)
+
+1. Bootstrap Rust/GTK/Libadwaita/Flatpak, CI/CD (quality gate e protezione main prima dei merge ordinari), i18n, app ID provvisorio e dominio; primo smoke test e percorso keyboard-only.
+2. Storage durevole, Markdown/AST, libro/libreria, editing base, capitoli e titoli; test early.
+3. Outline List/Cards con righe per capitolo, note/placeholder/footnotes/Darlings, undo e snapshot.
+4. Tipografia, modalità pagina/focus/Vim/LitRPG, spelling multilingue, ricerca, goals/sprints, TTS.
+5. Pseudonimi, antologie, copertine e servizi opzionali; screenplay completo.
+6. Import/export, impaginazione professionale, KDP, compatibilità, sicurezza e release.
+7. Audit finale di parità su sorgenti/test baseline, test manuali comparativi, correzioni, validazione Flatpak e HIG.
+
+Le fasi possono sovrapporsi dopo gli spike, ma nessuna funzione della parità è relegata a una futura versione indefinita. Il prototipo non è il rilascio stabile.
+
+### 19.3 Definition of Done
+
+Per ogni incremento: test TDD/regressione, review Clean Code/SOLID/SLAP, percorsi da tastiera e documentazione aggiornati, gate CI obbligatori verdi prima del merge. Per la release di parità: tutti i requisiti obbligatori implementati e verificati con test associati; matrice di parità completata senza funzioni mancanti non approvate; test di regressione Markdown e data safety verdi; build Flatpak installabile; HIG, accessibilità e fluidità dei flussi E2E-15/16 verificate manualmente; export validati; cataloghi lingua e dizionari verificati; documentazione del formato, guida utente e licenze pubblicate. Nessun problema noto di perdita dati aperto. Copertura integrale delle azioni da tastiera (KEY-01…08), E2E-17/18 completati, quality gate e artefatti di release verificati (CI-01…10), approvazione esplicita della pubblicazione stabile. Ogni deviazione richiede ADR e approvazione esplicita del committente.
+
+## 20. Decisioni architetturali e rischi
+
+| ID | Decisione / rischio | Proposta o mitigazione |
+|---|---|---|
+| ADR-01 | Licenza finale, App ID e identità grafica. | Nome Stesura confermato; AGPL-3.0 proposta, asset originali; App ID da concordare. Verifica formale delle omonimie/marchi ancora aperta. |
+| ADR-02 | Dialetto Markdown per elementi non standard e sceneggiature. | Prototipare e congelare dopo round-trip; no HTML canonico. |
+| ADR-03 | Approvata l’architettura editing GTK/Pango, layout Rust e GTK/GSK. | Restano aperti GtkTextView vs GtkSourceView o widget specializzato, modello Undo e mapping. SP-01 e SP-05; non assumere che GtkTextTag basti. |
+| ADR-04 | Formato manifest TOML e anchor strategy. | Test con editing esterno, conflitti, note e migrazioni; confermare. |
+| ADR-05 | Approvato Typst per composizione editoriale, anteprima e PDF. | Restano da validare API/processo, font, licenze, packaging, coerenza e standard KDP con golden PDF (SP-05). |
+| ADR-06 | Portali e accessi persistenti a cartelle, rete facoltativa, TTS e lookup. | Validare Flatpak reale; eventuali permessi aggiuntivi solo motivati. |
+| ADR-07 | Migrazione NEO completa (aggiunta proposta, non necessaria alla mera parità). | Stabilire se inclusa nel primo rilascio; preservare sorgenti e segnalare campi non importabili. |
+| ADR-08 | Pubblicazione Flathub e architetture; runtime GNOME minimo. | Stabilire al bootstrap e verificare versioni supportate. |
+| ADR-09 | Titolo di racconto mono-capitolo e layout continuazioni Cards. | Confermare TIT-06 e dettaglio grafico ROW; requisiti principali già definiti. |
+| ADR-10 | Servizio generazione copertine. | Compatibilità OpenAI facoltativa come NEO; eventuali provider alternativi non richiesti. |
+| ADR-11 | Traduzioni e dizionari. | IT/EN primi test, tutte le lingue baseline per parità; revisione madrelingua e verifica licenze. |
+| ADR-12 | Strumenti CI/CD, runner grafici, soglie coverage, policy review e release. | GitHub Actions proposta; validare disponibilità ruleset, test UI/headless e Flatpak reale; fissare soglie sulla baseline, attestazioni e canale stabile al bootstrap. |
+| ADR-13 | Mappa scorciatoie, navigazione tra regioni e test keyboard-only. | HIG e GTK come riferimento; verificare conflitti IME/Vim/desktop, azioni equivalenti al drag-and-drop e focus nello spike. Il requisito di copertura integrale non è in discussione. |
+
+Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa, recovery multi-file nella sandbox, interoperabilità DOCX/EPUB/FDX, e copertura linguistica. Questa specifica non afferma che tali spike siano già riusciti.
+
+## 21. Tracciabilità rispetto a NEO e fonti
+
+Le fonti primarie sono state consultate nel repository. La baseline è ancorata al commit indicato, non alla roadmap futura. La documentazione talvolta è arretrata rispetto al codice (ad es. lingua greca nel registro spellcheck, titoli capitolo, snapshot e manuscript format già implementati); in caso di discrepanza il codice della baseline ha precedenza per definire il comportamento corrente.
+
+| Area | Fonte NEO | Requisiti |
+|---|---|---|
+| Filosofia e libreria | [README.md](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/README.md), [TUTORIAL.md](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/TUTORIAL.md), `app/shelf.js` (inventario documentato) | UX, LIB, COV, BND |
+| Invarianti, features, cards, script, LitRPG, snapshot, stampa, storage | [AGENTS.md](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/AGENTS.md) | OUT, SCR, EDT, STO, EXP, OPT |
+| Titoli e tipi capitolo | [app/editor.js](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/app/editor.js), [app/core.js](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/app/core.js) | DOC, TIT |
+| Cards, Darlings, note, navigazione | [app/cards.js](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/app/cards.js), `app/nav.js`, `app/footnotes.js`, `app/undo.js` | OUT, ROW, NOT, STO |
+| Menu, feature flags, scorciatoie | `main.js`, `app/menu.js`, `app/core.js`, `app/options.js` | UX, EDT, OPT, EXP |
+| Lingue e convenzioni | [TRANSLATING.md](https://github.com/paolo-santucci/neo/blob/f559fd1f0cb9189ce62126b96967d0f5be3307dd/TRANSLATING.md), `main.js` (`SPELL_LANGUAGES`), `app/spellcheck.js`, `app/typing-rules.js` | LNG, GOA, EDT |
+| Export e TOC | `app/export.js`, AGENTS sezioni Manuscript Format e Paperbacks, menu in `main.js` | EXP, BND, DOC |
+| Test e build esistenti | `package.json`, inventario `scripts/` della baseline | E2E, STO, PKG |
+
+Riferimenti di progetto (da applicare e verificare rispetto al runtime scelto): [GNOME HIG](https://developer.gnome.org/hig/), [GTK 4](https://docs.gtk.org/gtk4/), [Libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/), [Flatpak](https://docs.flatpak.org/), [CommonMark](https://spec.commonmark.org/).
+
+Riferimenti aggiunti v0.3: [GNOME HIG Keyboard](https://developer.gnome.org/hig/guidelines/keyboard.html), [Standard Keyboard Shortcuts](https://developer.gnome.org/hig/reference/keyboard.html), [Pointer & Touch](https://developer.gnome.org/hig/guidelines/pointer-touch.html), [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use), [Flatpak CI integration](https://docs.flatpak.org/en/latest/flatpak-devel.html).
+
+Riferimenti tecnici v0.4: [Pango Layout](https://docs.gtk.org/Pango/class.Layout.html), [GTK Snapshot](https://docs.gtk.org/gtk4/class.Snapshot.html), [Typst](https://typst.app/docs/), [Typst source](https://github.com/typst/typst).
+
+**Limiti della ricognizione:** sono stati letti README, tutorial, AGENTS, traduzioni e le principali aree di codice citate, non eseguiti tutti i test né provato NEO interattivamente. La copertura è un inventario funzionale ampio ma non una certificazione di equivalenza di ogni micro-comportamento. Prima di dichiarare la parità, confrontare ogni azione e fixture del repository fissato, inclusi menu contestuali e opzioni rare. Le proposte tecniche non validate sono esplicitamente marcate. Nessuna modifica al repository NEO è stata effettuata.

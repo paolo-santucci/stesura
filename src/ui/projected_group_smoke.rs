@@ -31,7 +31,7 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È🌱fine");
     buffer.end_user_action();
 
-    let group = completed.borrow_mut().take().unwrap()?;
+    let group = completed.borrow_mut().take().unwrap().0?;
     let preview = group.preview();
     let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
     assert_eq!(text.as_str(), preview.text.as_str());
@@ -45,11 +45,13 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     assert!(session.redo()?);
     assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È漢éfine");
     rejects_divergence(library)?;
+    restores_rejected_selection(library)?;
     println!("Projected group smoke: GTK Unicode offsets, preview, durable commit and Undo/Redo");
     Ok(())
 }
 
-type Completed = Rc<RefCell<Option<std::io::Result<ProjectedGroup>>>>;
+type Outcome = (std::io::Result<ProjectedGroup>, projected_action::SelectionSnapshot);
+type Completed = Rc<RefCell<Option<Outcome>>>;
 
 // Supply a single staged action without capturing a borrowed library in a
 // static GTK callback. The smoke alone owns and commits the editing session.
@@ -64,8 +66,8 @@ fn observe(buffer: &gtk::TextBuffer, group: ProjectedGroup) -> Completed {
                 .take()
                 .ok_or_else(|| std::io::Error::other("Synthetic action already consumed"))
         },
-        move |group| {
-            assert!(result.replace(Some(group)).is_none());
+        move |group, selection| {
+            assert!(result.replace(Some((group, selection))).is_none());
         },
     );
     completed
@@ -90,18 +92,53 @@ fn rejects_divergence(library: &Library) -> Result<(), Box<dyn std::error::Error
     // Restoring the same visible text must not rehabilitate a divergent group.
     buffer.insert(&mut start, "\n");
     buffer.end_user_action();
-    assert!(completed.borrow_mut().take().unwrap().is_err());
+    assert!(completed.borrow_mut().take().unwrap().0.is_err());
 
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text("Stale");
     let completed = observe(&buffer, session.begin_projected_group(&projection)?);
     buffer.begin_user_action();
     buffer.end_user_action();
-    assert!(completed.borrow_mut().take().unwrap().is_err());
+    assert!(completed.borrow_mut().take().unwrap().0.is_err());
     let saved = library.load(id)?;
     assert_eq!(saved.chapter_prose(first)?, "È");
     assert_eq!(saved.chapter_prose(second)?, "漢");
     assert!(!session.can_undo());
     println!("Projected signal smoke: divergent and stale buffers rejected");
+    Ok(())
+}
+
+fn restores_rejected_selection(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
+    let mut book = library.create("Selection recovery smoke", "it-IT")?;
+    let id = book.manifest.book.id;
+    let chapter = book.manifest.chapters[0].id;
+    library.save_chapter(&mut book, chapter, "È🌱")?;
+    library.append_chapter(&mut book, None, "漢é")?;
+    let session = EditingSession::open(library, id)?;
+    let projection = Manuscript::from_book(session.book())?.project();
+    let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
+    buffer.set_text(&projection.text);
+    // The insertion mark is at the lower end of a backwards selection.
+    buffer.select_range(&buffer.iter_at_offset(1), &buffer.iter_at_offset(4));
+    let completed = observe(&buffer, session.begin_projected_group(&projection)?);
+    buffer.begin_user_action();
+    let mut start = buffer.iter_at_offset(1);
+    let mut end = buffer.iter_at_offset(4);
+    buffer.delete(&mut start, &mut end);
+    buffer.end_user_action();
+    let (candidate, selection) = completed.borrow_mut().take().unwrap();
+    assert!(candidate.is_err());
+
+    // Only the owner may decide whether restoring the text is appropriate.
+    buffer.set_text("");
+    assert!(selection.restore(&buffer).is_err());
+    buffer.set_text(&projection.text);
+    selection.restore(&buffer)?;
+    assert_eq!(buffer.cursor_position(), 1);
+    let (start, end) = buffer.selection_bounds().unwrap();
+    assert_eq!((start.offset(), end.offset()), (1, 4));
+    assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È🌱");
+    assert!(!session.can_undo());
+    println!("Projected selection smoke: rejected action preserves backwards selection");
     Ok(())
 }

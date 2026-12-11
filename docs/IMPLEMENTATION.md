@@ -68,3 +68,7 @@ At 085bd7b4, all five exact-SHA workflows passed, with 63 tests in both configur
 ### Native projected user-action signal adapter (2026-12-11)
 
 At f2372222, all five exact-SHA workflows passed, 67 tests in both configurations and the native staged probe passed. A separate GTK signal adapter now stages the outermost action and validates the real buffer after each change, returning a candidate or error without saving. Three synthetic native scenarios await CI. Live editor wiring, ungrouped changes, IME, autosave and conflict/caret handling remain open; UAT is blocked.
+
+### Projected selection checkpoint (2026-12-11)
+
+At 1eeb96ae, all five exact-SHA workflows passed, 67 tests in both configurations and all three projected native scenarios passed. The adapter now captures insertion and selection-bound offsets for owner-directed reconciliation, including backwards selections and explicit bounds validation. One new synthetic GTK regression awaits CI. Live editor wiring, safe conflict reconciliation, ungrouped input, IME, autosave and UAT remain open.

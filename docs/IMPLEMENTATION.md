@@ -1,6 +1,6 @@
 # Implementation and UAT gates
 
-Status: implementation in progress. This is a working roadmap, not a reduction of the specification. The full baseline is docs/SPECIFICATION.md (v0.4), including all stable requirement IDs. NEO reference is paolo-santucci/neo at f559fd1f0cb9189ce62126b96967d0f5be3307dd. Native visual design follows the official GNOME HIG. The two preserved icon candidates under design/icons are not a final selection. GPL-3.0-only follows the repository license; provisional application ID is io.github.paolo_santucci.Stesura.
+Status: implementation in progress. This is a working roadmap, not a reduction of the specification. The full baseline is docs/SPECIFICATION.md (v0.5), including all stable requirement IDs. NEO reference is paolo-santucci/neo at f559fd1f0cb9189ce62126b96967d0f5be3307dd. Native visual design follows the official GNOME HIG. The two preserved icon candidates under design/icons are not a final selection. GPL-3.0-only follows the repository license; provisional application ID is io.github.paolo_santucci.Stesura.
 
 ## Delivery policy
 
@@ -13,7 +13,7 @@ Work on feature/application, stacked on the validated spike; no merge to main, r
 3. Editor and layout: integrate the experimentally validated GtkTextBuffer/Pango/Rust paginated engine without promoting the spike's incomplete input layer unchanged. Continuous, single and facing pages, native accessible text/Orca, complete IME preedit/surrounding text, keyboard navigation, selection, clipboard, styling, incremental reflow and realistic benchmarks.
 4. Contextual panels and bottom navigation: Manuscript, Notes, Outline, Darlings, return to library. Native minimal header bar and standard theme, no duplicate top navigation. List/Cards chapter groups start on their own row; loose cards, notes, footnotes, placeholders, undo and keyboard alternatives for every drag/drop.
 5. Remaining narrative features, preferences, Italian spelling and all baseline languages, goals, focus, Vim, LitRPG, screenplay, TTS, library/pen names, covers, anthologies, front/back matter and optional services.
-6. Import/export and publication: Typst preview/PDF parity, KDP, screenplay, EPUB/DOCX/HTML/TXT/MD/FDX/Fountain, NEO parity audit, Flatpak offline and license/security checks.
+6. Import/export and publication: Typst preview/PDF parity, KDP, screenplay, EPUB/DOCX/HTML/TXT/MD/FDX/Fountain, NEO library import (IMP-04), NEO parity audit, Flatpak offline and license/security checks.
 7. User-test readiness and final stable release gate. UAT is separate from stable publication. Full mandatory scope remains binding.
 
 ## First user-test candidate: mandatory before notification

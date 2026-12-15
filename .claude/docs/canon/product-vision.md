@@ -7,28 +7,28 @@
 ## Audience and problem
 
 - **Who:** Anyone writing a book on Linux and GNOME, novelists and screenwriters on equal footing. Italian and English are first-class; more languages may follow. Academic writing is out (NG6).
-- **Problem:** Writing a book means managing files, styles and windows that pull the author out of the sentence.
+- **Problem:** Managing files, styles and windows pulls the author out of the sentence.
 - **Today they:** Use NEO Desktop, an Electron app that fits Linux poorly, or LibreOffice, which treats a book as one long document to format.
 
 ## North star
 
 **NS.** An author never loses their place: every tool they switched on arrives with one key and brings them back exactly where they were writing.
 
-Stesura stays out of the way while the author writes. It may depart from NEO and add new features, but none may make a frequent action need extra navigation or a change of view.
+Stesura may depart from NEO and add new features, but none may make a frequent action need extra navigation or a change of view.
 
 ## User promises
 
 - **P1. Your writing point is sacred.** Leaving and returning from any panel, view or dialog restores caret, selection and scroll. *You can tell it holds when:* round-trip tests leave the caret unmoved (NAT-04).
 - **P2. No word is lost silently.** Every edit can be undone or lands in Darlings; an interrupted save can be recovered. *You can tell it holds when:* simulated crashes leave every word recoverable.
 - **P3. Your books are yours.** Markdown, Fountain and TOML files in a visible folder, readable without Stesura; no account, no network for ordinary work. *You can tell it holds when:* a book reads fully in a text editor and the app works offline.
-- **P4. Everything works from the keyboard.** Every action, from onboarding to export. *You can tell it holds when:* keyboard-only end-to-end tests cover every action.
+- **P4. Everything works from the keyboard.** Every action, from onboarding to export. *You can tell it holds when:* keyboard-only tests cover every action.
 - **P5. Nothing steals your focus while you write.** No popups, notifications or unrequested underlines, except to protect data. *You can tell it holds when:* focus stays in the text through autosave, sync and non-critical errors (NAT-01).
 - **P6. Switching a feature off never hides what you wrote.** *You can tell it holds when:* round trips with each feature off or omitted lose nothing (OPT-03, MOD-05).
 
 ## Strategic bets
 
 - **B1. Native GNOME, Linux first.** We believe Linux authors want a writing app that belongs to their desktop, not a port. So we invest in Rust, GTK 4, Libadwaita, the HIG and Flatpak, with a GTK-free core so an Android or Mac interface stays possible. We give up Windows and Mac users for now. We would be wrong if, 12 months after the first Flathub release, no author other than Paolo has completed a work in Stesura.
-- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
+- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests with community volunteers, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
 - **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing, not its exact behavior, is the right baseline. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if authors coming from NEO cannot find the features they use regularly.
 
 ## Non-goals
@@ -69,9 +69,10 @@ When principles or promises pull in different directions, resolve them in this o
 
 ## Success signals
 
-- **S1.** Authors other than Paolo complete a work in Stesura (supports NS, B1). Target: at least one within 12 months of the first Flathub release. Learned without tracking (NG5): a public "Finished with Stesura" page linked from About, plus Flathub statistics, issues and donations.
+- **S1.** Authors other than Paolo complete a work in Stesura (supports NS, B1). Target: at least one within 12 months of the first Flathub release. Learned through the community, not tracking (NG5): a public "Finished with Stesura" page linked from About, Flathub statistics, issues, donations.
 - **S2.** Paolo writes his next book entirely in Stesura (supports NS). No target yet.
 - **S3.** No reference task exceeds its maximum steps or regresses between releases (supports D3).
+- **S4.** A community of authors forms around Stesura: discussions, test volunteers, outside contributions. It replaces telemetry (supports B1, B2). No target yet.
 
 ## Open questions
 

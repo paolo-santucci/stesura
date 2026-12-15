@@ -2,17 +2,17 @@
 
 > **Status:** Approved on 2026-12-15
 > **Last updated:** 2026-12-15
-> **In one sentence:** A native GNOME word processor for anyone writing a book, where the whole book is one writing space and every tool the author switched on is one key away.
+> **In one sentence:** A native GNOME word processor for anyone writing a book, where the whole book is one writing space and every tool the author switched on is at hand without leaving the page.
 
 ## Audience and problem
 
-- **Who:** Anyone writing a book on Linux and GNOME, novelists and screenwriters on equal footing. Italian and English are first-class; more languages may follow. Academic writing is out (NG6).
+- **Who:** Anyone writing a book on Linux and GNOME, novelists and screenwriters on equal footing. Italian and English are first-class; 1.0 also ships every interface language and spellcheck dictionary NEO Desktop offers. Academic writing is out (NG6).
 - **Problem:** Managing files, styles and windows pulls the author out of the sentence.
 - **Today they:** Use NEO Desktop, an Electron app that fits Linux poorly, or LibreOffice, which treats a book as one long document to format.
 
 ## North star
 
-**NS.** An author never loses their place: every tool they switched on arrives with one key and brings them back exactly where they were writing.
+**NS.** An author never loses their place: every tool they switched on is at hand without extra navigation, and brings them back exactly where they were writing.
 
 Stesura may depart from NEO and add new features, but none may make a frequent action need extra navigation or a change of view.
 
@@ -28,7 +28,7 @@ Stesura may depart from NEO and add new features, but none may make a frequent a
 ## Strategic bets
 
 - **B1. Native GNOME, Linux first.** We believe Linux authors want a writing app that belongs to their desktop, not a port. So we invest in Rust, GTK 4, Libadwaita, the HIG and Flatpak, with a GTK-free core so an Android or Mac interface stays possible. We give up Windows and Mac users for now. We would be wrong if, 12 months after the first Flathub release, no author other than Paolo has completed a work in Stesura.
-- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
+- **B2. Every optional feature is a module, off by default.** The core writing features (manuscript, chapters, scenes, notes, placeholders, Darlings, snapshots, Find, spellcheck) are always on. We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
 - **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing, not its exact behavior, is the right baseline. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if authors coming from NEO cannot find the features they use regularly.
 
 ## Non-goals
@@ -36,7 +36,7 @@ Stesura may depart from NEO and add new features, but none may make a frequent a
 - **NG1. No third-party plugins.** We will not load external code, even though others could add features.
 - **NG2. No Stesura sync, cloud or account.** We will not run a service, even though built-in sync is convenient; folders synced by other tools keep working.
 - **NG3. No AI that writes.** We will not generate or rewrite manuscript text, even though authors ask for it. AI may serve outside the text (painted covers today; brainstorming or hostile review later), only on opt-in with the author's own key.
-- **NG4. No tables or images in the manuscript.** We will not support them, even though some books use them; existing ones are preserved.
+- **NG4. No lists, tables, links or images in the manuscript.** We follow NEO: the editor cannot create them and pasted ones are flattened, even though some books use them; ones already in a file are preserved.
 - **NG5. No telemetry.** No usage data, even anonymous, even though it would show whether authors finish books.
 - **NG6. No academic writing.** No citations or thesis templates, even though students would ask.
 - **NG7. No paid tier.** Free under GPL-3.0-only, even though a paid edition could fund it; donations welcome.

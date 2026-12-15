@@ -26,7 +26,7 @@ This is the vision's positioning (product-vision.md) with competitor names remov
 
 ## Messaging pillars
 
-1. **You never lose your place.** Every tool comes with one key and brings you back to the exact word you left. *Backed by:* NS, P1
+1. **You never lose your place.** Every tool is at hand without extra navigation and brings you back to the exact word you left. *Backed by:* NS, P1
 2. **Your books are your files.** Plain Markdown and Fountain in a folder you can see, readable without Stesura, with no account. *Backed by:* P3, NG2, NG5
 3. **Only the tools you choose.** Everything beyond writing is off until you switch it on, so the page shows only what you need. *Backed by:* B2, P6
 

@@ -12,7 +12,7 @@
 
 **Changelog 0.4:** approvata l’architettura ibrida per rendering e paginazione: GTK/Pango per editing interattivo, motore Rust di paginazione, GTK/GSK per visualizzazione, Typst per composizione editoriale e PDF. ADR-03 e ADR-05 aggiornati; fattibilità da verificare mediante SP-01 e SP-05. Conservati tutti i requisiti precedenti.
 
-**Changelog 0.5:** recepite le decisioni successive alla v0.4 (licenza GPL-3.0-only, App ID provvisorio, widget paginato dedicato con `GtkTextBuffer` condiviso, runtime GNOME 50 provvisorio, layout della finestra approvato, icone candidate). Decisioni del committente del 15 dicembre 2026: sceneggiature in Fountain con sidecar TOML; vista continua predefinita con Page views disattivata come NEO; pannello NOTES senza funzione commenti; libreria in cartella visibile scelta all’onboarding; TIT-06 approvato; card di continuazione rientrate; importazione NEO obbligatoria nella 1.0; elenchi, tabelle, link e immagini non supportati nel manoscritto ma preservati. Aggiunti glossario (appendice A), conflitti noti di scorciatoie (ADR-13) e questioni aperte (§20.1). Decisioni architetturali del 15 dicembre 2026: architettura modulare delle funzionalità (§13.1, MOD-01…09), con 15 funzionalità attivabili indipendenti a runtime ed escludibili in compilazione; regola Cards/Sceneggiatura; core portabile senza dipendenze GTK/GIO per non precludere una futura interfaccia mobile (§16.3, PORT-01…07, ADR-14). Stella polare del prodotto e regole di naturalezza verificabili (§1.0, NAT-01…10), con riferimenti UX e un insieme di compiti di riferimento con numero massimo di passi. Conservati tutti i requisiti precedenti.
+**Changelog 0.5:** recepite le decisioni successive alla v0.4 (licenza GPL-3.0-only, App ID provvisorio, widget paginato dedicato con `GtkTextBuffer` condiviso, runtime GNOME 50 provvisorio, layout della finestra approvato, icone candidate). Decisioni del committente del 15 dicembre 2026: sceneggiature in Fountain con sidecar TOML; vista continua predefinita con Page views disattivata come NEO; pannello NOTES senza funzione commenti; libreria in cartella visibile scelta all’onboarding; TIT-06 approvato; card di continuazione rientrate; importazione NEO obbligatoria nella 1.0; elenchi, tabelle, link e immagini non supportati nel manoscritto ma preservati. Aggiunti glossario (appendice A), conflitti noti di scorciatoie (ADR-13) e questioni aperte (§20.1). Decisioni architetturali del 15 dicembre 2026: architettura modulare delle funzionalità (§13.1, MOD-01…09), con 15 funzionalità attivabili indipendenti a runtime ed escludibili in compilazione; regola Cards/Sceneggiatura; core portabile senza dipendenze GTK/GIO per non precludere una futura interfaccia mobile (§16.3, PORT-01…07, ADR-14). Stella polare del prodotto e regole di naturalezza verificabili (§1.0, NAT-01…10), con riferimenti UX e un insieme di compiti di riferimento con numero massimo di passi. Allineamento con la visione di prodotto approvata (`docs/canon/product-vision.md`): parità NEO sui risultati e non sui comportamenti, sceneggiatori alla pari dei romanzieri, Linux unica piattaforma per ora senza escluderne altre, tagline «Stay in the sentence.», intelligenza artificiale limitata alle copertine, link per le donazioni, ordine di priorità D1…D6, possibili evoluzioni future (§20.2). Conservati tutti i requisiti precedenti.
 
 ## 1. Visione, obiettivi e perimetro
 
@@ -25,6 +25,15 @@ Stesura è centrata sul libro, non sul documento o sulla gestione di un progetto
 ### 1.0 Stella polare: un flusso di scrittura naturale (decisione 15/12)
 
 Stesura potrà allontanarsi da NEO e aggiungere funzionalità che NEO non ha. Ciò che non cambia è la stella polare: **il flusso di lavoro senza attriti**. Mentre l’autore scrive, l’applicazione si fa da parte; quando serve uno strumento, è a portata di mano, con un tasto o uno sguardo, senza navigazioni né clic superflui. Ogni nuova funzionalità, compresa quella oltre la parità NEO, deve rispettare le regole seguenti; in caso di conflitto con un’altra esigenza prevale questa sezione, salvo sicurezza dei dati e accessibilità.
+
+**Ordine di priorità** (principi D1…D6 della visione di prodotto, `docs/canon/product-vision.md`, vincolanti anche per questa specifica). Quando requisiti o principi sono in conflitto si decide in quest’ordine:
+
+1. **D1. Sicurezza dei dati:** le parole perse non si recuperano.
+2. **D2. Accessibilità prima del flusso:** un autore che non raggiunge una funzione non ha flusso (KEY, NFR-04).
+3. **D3. Flusso prima delle funzionalità:** se una funzionalità aggiunge passi a un compito di riferimento (BEN-01…18) o interrompe la scrittura, va riprogettata o scartata.
+4. **D4. HIG prima di NEO:** in caso di disaccordo si seguono le HIG, salvo eccezione documentata da un ADR (come UX-14).
+5. **D5. Core portabile prima della comodità:** GTK e GIO restano fuori dal core (§16.3).
+6. **D6. Familiarità NEO come criterio di spareggio:** se nulla di superiore decide, si mantiene il comportamento di NEO.
 
 **Riferimenti** (fonti in §21):
 
@@ -76,8 +85,8 @@ I limiti sono una proposta da validare in SP-01 e nello studio comparativo con N
 
 ### 1.1 Decisioni vincolanti
 
-- Nome del prodotto: **Stesura**. Licenza GPL-3.0-only, coerente con il repository. App ID provvisorio `io.github.paolo_santucci.Stesura`, da confermare prima della prima pubblicazione su Flathub. Tagline e icona definitiva rimangono da approvare.
-- Linux esclusivamente; distribuzione Flatpak; nessun Electron, browser incorporato o runtime JavaScript per l'interfaccia.
+- Nome del prodotto: **Stesura**. Licenza GPL-3.0-only, coerente con il repository. App ID provvisorio `io.github.paolo_santucci.Stesura`, da confermare prima della prima pubblicazione su Flathub. Tagline approvata: «Stay in the sentence.» (15/12). L’icona definitiva rimane da approvare.
+- Linux è per ora l’unica piattaforma supportata, senza escludere altre piattaforme in futuro (§16.3); distribuzione Flatpak; nessun Electron, browser incorporato o runtime JavaScript per l'interfaccia.
 - Logica applicativa Rust, interfaccia GTK 4/Libadwaita tramite gtk-rs; conformità alle GNOME Human Interface Guidelines (HIG).
 - Architettura di rendering approvata: GTK/Pango e paginazione Rust per l’editor, GTK/GSK per lo schermo, Typst per anteprima editoriale e PDF. Nessuna WebView; fattibilità dei componenti da validare negli spike.
 - Markdown come formato canonico del contenuto narrativo; Fountain come formato canonico delle sceneggiature (decisione 15/12); metadati aperti e separati in TOML. HTML consentito solo come formato di import/export e clipboard, non come sorgente del manoscritto.
@@ -106,7 +115,7 @@ Principi di interazione:
 
 ### 1.3 Interpretazione della parità
 
-I comportamenti osservabili sono da replicare; non le scelte implementative Electron/HTML, i layout pixel-per-pixel o i bug. Pocket per iOS/Android, integrazioni macOS/Windows, updater Electron e installer AppImage non rientrano nel prodotto Linux-only. Un’eventuale versione mobile con interfaccia propria non è un requisito, ma l’architettura non deve precluderla (§16.3). Le capacità desktop di utilizzo di una libreria sincronizzata esternamente, invece, restano obbligatorie. I servizi facoltativi già presenti in NEO (generazione copertine, invio bozza per email) sono conservati e isolati dal flusso offline. Il README contiene idee di roadmap: solo le capacità già implementate e riscontrate nel sorgente sono obbligatorie; non si promettono global end matter avanzati ulteriori non riscontrati.
+La parità riguarda i risultati, non i comportamenti (visione, B3; decisione 15/12): ogni capacità osservabile di NEO Desktop deve essere disponibile nella 1.0, ma un comportamento NEO può essere sostituito da uno migliore. I comportamenti di NEO (per esempio la navigazione tra viste e finestre) sono la base di partenza da migliorare dove possibile; quando nulla di superiore decide (D1…D5), si mantiene il comportamento NEO (D6). Non si replicano le scelte implementative Electron/HTML, i layout pixel-per-pixel o i bug. Pocket per iOS/Android, integrazioni macOS/Windows, updater Electron e installer AppImage non rientrano nel prodotto Linux-only. Versioni per altre piattaforme (mobile, macOS o altre) con interfaccia propria non sono un requisito, ma l’architettura non deve precluderle (§16.3). Le capacità desktop di utilizzo di una libreria sincronizzata esternamente, invece, restano obbligatorie. I servizi facoltativi già presenti in NEO (generazione copertine, invio bozza per email) sono conservati e isolati dal flusso offline. Il README contiene idee di roadmap: solo le capacità già implementate e riscontrate nel sorgente sono obbligatorie; non si promettono global end matter avanzati ulteriori non riscontrati.
 
 ### 1.4 Convenzioni
 
@@ -125,7 +134,7 @@ I comportamenti osservabili sono da replicare; non le scelte implementative Elec
 | UX-07 | Modalità schermo intero, ritorno esplicito, modalità focus e scorrimento typewriter; controlli ridotti durante scrittura. | Entrata/uscita da tastiera; nessuna perdita della posizione. |
 | UX-08 | Dialoghi nativi, toast discreti per esiti, errori comprensibili e conferme proporzionate al rischio. | Un errore di salvataggio non viene mascherato da un toast di successo; nessun pop-up promozionale. |
 | UX-09 | Accessibilità: nomi/ruoli per controlli, ordine di focus, lettore di schermo, ridimensionamento del testo, indicatori non basati solo sul colore; alternativa a ogni drag-and-drop. | Verifica con Orca e navigazione senza mouse; high contrast e focus visibile. |
-| UX-10 | Finestra preferenze, guida scorciatoie contestuale, About, What's New. | Funzioni attive elencate correttamente; aggiornamenti demandati a Flatpak/GNOME Software. |
+| UX-10 | Finestra preferenze, guida scorciatoie contestuale, dialogo About (`AdwAboutDialog`) con le note di rilascio al posto di un dialogo What's New separato, che sarebbe un pop-up (NAT-01, UX-08), e un link per le donazioni. | Funzioni attive elencate correttamente; note di rilascio raggiungibili dall’About senza apertura automatica; link donazioni presente anche nei metadati AppStream; aggiornamenti demandati a Flatpak/GNOME Software. |
 | UX-11 | Avvio della scrittura senza passaggi obbligatori di configurazione del progetto, scelta del formato o apertura di singoli file dopo l’onboarding. | Dalla libreria, creare un libro e iniziare a digitare immediatamente; titolo e metadati possono essere completati senza interrompere la stesura. |
 | UX-12 | Le azioni più frequenti (creare paragrafo/scena/capitolo, scrivere, navigare, inserire placeholder, correggere su richiesta) non richiedono cambi di vista o finestre di dialogo se non necessari al risultato. | Percorrere gli stessi flussi in NEO e Stesura; registrare gesti, passaggi obbligatori, spostamenti di focus e interruzioni. Motivare eventuali differenze richieste da HIG, accessibilità o sicurezza. |
 | UX-14 | Layout approvato della vista progetto: header bar Libadwaita essenziale senza navigazione di progetto duplicata; barra inferiore con ritorno alla Libreria a sinistra, Manoscritto/Note/Outline/Darlings al centro, statistiche, capitolo corrente e zoom a destra. Manoscritto: pannello facoltativo CHAPTERS a sinistra, pannelli facoltativi CARDS e NOTES a destra, chiudibili indipendentemente; Outline: CHAPTERS a sinistra, LOOSE CARDS a destra. Le azioni di aggiunta stanno in fondo agli elenchi, non nell’header. Il selettore di viste resta in basso a ogni larghezza, come in NEO: deviazione deliberata dal pattern HIG (view switcher in header quando largo, `AdwViewSwitcherBar` quando stretto), motivata dalla continuità con NEO e dalla header bar minimale. | Layout verificato a larghezza ampia e stretta; pannelli apribili/chiudibili da tastiera (F9 candidato); nessuna navigazione duplicata; nessun tema o colore personalizzato dell’header. |
@@ -289,7 +298,7 @@ Le card di continuazione sono rientrate: le righe successive iniziano sotto la p
 
 ## 10. Sceneggiature
 
-Le sceneggiature sono obbligatorie anche se non sono il caso d'uso primario. Nessun bisogno di mostrare controlli script quando è aperto un romanzo.
+Romanzieri e sceneggiatori sono destinatari alla pari (visione, Audience; decisione 15/12): le sceneggiature hanno la stessa cura di esperienza, flusso e qualità della narrativa, pur essendo una funzionalità attivabile (§13.1). Nessun bisogno di mostrare controlli script quando è aperto un romanzo, né controlli di narrativa in una sceneggiatura.
 
 | ID | Requisito | Verifica |
 |---|---|---|
@@ -502,7 +511,7 @@ Non adottare SQLite come sorgente canonica. Non aggiungere Python, Node, JVM o d
 
 ### 16.3 Portabilità del core (decisione 15/12)
 
-Linux resta l’unica piattaforma supportata. L’architettura non deve però precludere un’eventuale interfaccia mobile nativa (per esempio Android, con UI propria che chiama il core Rust). Al 15 dicembre 2026 dominio, Markdown, manoscritto continuo, sessione di editing, storage, journal e cronologia Undo non dipendono da GTK e la CI li compila senza GTK; gli algoritmi di paginazione dello spike non dipendono da Pango, solo la misura delle righe.
+Linux è per ora l’unica piattaforma supportata. L’architettura non deve però precludere interfacce native per altre piattaforme in futuro (per esempio Android o macOS, con UI propria che chiama il core Rust). Al 15 dicembre 2026 dominio, Markdown, manoscritto continuo, sessione di editing, storage, journal e cronologia Undo non dipendono da GTK e la CI li compila senza GTK; gli algoritmi di paginazione dello spike non dipendono da Pango, solo la misura delle righe.
 
 | ID | Requisito | Verifica |
 |---|---|---|
@@ -670,11 +679,11 @@ Per ogni incremento: test TDD/regressione, review Clean Code/SOLID/SLAP, percors
 | ADR-07 | Migrazione NEO completa. | Inclusa nella 1.0 (decisione 15/12, IMP-04); preservare sorgenti e segnalare campi non importabili. |
 | ADR-08 | Pubblicazione Flathub e architetture; runtime GNOME minimo. | GNOME 50 ed estensione SDK Rust stabile scelti in via provvisoria al bootstrap; pin completo dell’SDK e architetture da confermare. |
 | ADR-09 | Titolo di racconto mono-capitolo e layout continuazioni Cards. | Risolto (decisione 15/12): TIT-06 approvato; continuazioni rientrate (§6.1). |
-| ADR-10 | Servizio generazione copertine. | Compatibilità OpenAI facoltativa come NEO; eventuali provider alternativi non richiesti. |
+| ADR-10 | Servizio generazione copertine e uso dell’intelligenza artificiale. | Compatibilità OpenAI facoltativa come NEO; eventuali provider alternativi non richiesti. Nessuna IA genera o riscrive il testo del manoscritto (visione, NG3). Per la 1.0 l’unico uso dell’IA sono le copertine dipinte (COV-03), con consenso esplicito e chiave dell’autore. |
 | ADR-11 | Traduzioni e dizionari. | IT/EN primi test, tutte le lingue baseline per parità; revisione madrelingua e verifica licenze. |
 | ADR-12 | Strumenti CI/CD, runner grafici, soglie coverage, policy review e release. | GitHub Actions proposta; validare disponibilità ruleset, test UI/headless e Flatpak reale; fissare soglie sulla baseline, attestazioni e canale stabile al bootstrap. |
 | ADR-13 | Mappa scorciatoie, navigazione tra regioni e test keyboard-only. | HIG e GTK come riferimento; verificare conflitti IME/Vim/desktop, azioni equivalenti al drag-and-drop e focus nello spike. Il requisito di copertura integrale non è in discussione. Conflitti noti da risolvere e documentare: Ctrl+S (HIG: Salva; qui snapshot manuale, coerente con l’autosave), Ctrl+E per l’email bozza (HIG propone Ctrl+M per invio/condivisione), Ctrl+; per lo spellcheck (sul layout italiano «;» richiede Maiuscolo), Tab nell’editor per elementi di sceneggiatura, Outline e LitRPG (Ctrl+Tab per uscire dal testo, come `GtkTextView`), Ctrl+Shift+P usato nello spike (HIG: anteprima di stampa). Find & Replace segue Ctrl+F / Ctrl+H. |
-| ADR-14 | Portabilità del core e modularità delle funzionalità. | Approvate (decisione 15/12): core portabile senza GTK/GIO (§16.3), funzionalità indipendenti attivabili a runtime ed escludibili in compilazione (§13.1). Linux resta l’unica piattaforma supportata; una versione mobile non è un requisito. |
+| ADR-14 | Portabilità del core e modularità delle funzionalità. | Approvate (decisione 15/12): core portabile senza GTK/GIO (§16.3), funzionalità indipendenti attivabili a runtime ed escludibili in compilazione (§13.1). Linux è per ora l’unica piattaforma supportata; versioni per altre piattaforme (mobile, macOS) non sono un requisito ma restano possibili. |
 
 Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa, recovery multi-file nella sandbox, interoperabilità DOCX/EPUB/FDX, e copertura linguistica. Questa specifica non afferma che tali spike siano già riusciti.
 
@@ -696,8 +705,18 @@ Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa
 | Q-12 | Hardware di riferimento e budget numerici: latenza misurata sul manoscritto continuo da 150.000 parole, apertura, scorrimento, reflow, memoria, tempo di avvio, soglie di coverage. | NFR-01, NFR-02, PAG-03, CI-04 |
 | Q-13 | Matrice di parità NEO e inventario delle azioni da tastiera: formato, posizione nel repository e responsabile; una riga per azione/opzione NEO con file sorgente al commit di baseline, ID requisito, ID test e stato. | §1.3, KEY-08, §19.3 |
 | Q-14 | Codici lingua: «pt» in LNG-01 indica presumibilmente pt-BR. RTL in NFR-04: nessuna lingua baseline è RTL. | LNG-01, NFR-04 |
-| Q-15 | «What's New» come dialogo dopo un aggiornamento rispetto al divieto di pop-up (UX-08); alternativa: note di rilascio nel dialogo About di Libadwaita. | UX-08, UX-10 |
+| Q-15 | Risolta il 15/12: note di rilascio nel dialogo About, nessun dialogo What's New (UX-10). | UX-08, UX-10 |
 | Q-16 | Collocazione della milestone UAT, oggi definita solo in `docs/IMPLEMENTATION.md`. | §19 |
+
+### 20.2 Possibili evoluzioni future (non requisiti della 1.0)
+
+Elencate per non precluderle nell’architettura; nessuna è richiesta per la 1.0 e ognuna dovrà rispettare §1.0 e l’ordine D1…D6.
+
+- Scelta dei moduli durante l’onboarding del primo avvio, mai per singolo libro (visione, B2).
+- Usi dell’IA fuori dal testo, sempre su consenso e con chiave dell’autore, per esempio brainstorming o revisione critica (visione, NG3). La generazione o riscrittura del manoscritto resta esclusa.
+- Pagina pubblica «Finished with Stesura» collegata dall’About, per conoscere i libri completati senza telemetria (visione, S1).
+- Dashboard di progetto: oggi escluse dal principio «Invisible complexity» (§1.2); da valutare solo se non violano D3.
+- Interfacce per altre piattaforme (§16.3).
 
 ## 21. Tracciabilità rispetto a NEO e fonti
 

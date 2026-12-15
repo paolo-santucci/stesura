@@ -1,0 +1,39 @@
+# NEO (parity reference)
+
+**Kind:** open source, copied in full · **License:** MIT · **Pinned commit:** `f559fd1f` (see [`neo/SOURCE.md`](neo/SOURCE.md))
+
+## What it is
+
+NEO is a distraction-free word processor for book authors, written in
+JavaScript on Electron by Hugh Howey. Stesura ports NEO's experience to a
+native GNOME application and is allowed to improve on it (spec §1.0). The
+spec treats NEO at the pinned commit as the parity baseline; where NEO's docs
+and code disagree, the code at that commit wins (spec §21).
+
+## Local copies
+
+| File | Read it for |
+|---|---|
+| [`neo/README.md`](neo/README.md) | Product philosophy, the library ("shelf"), feature overview. |
+| [`neo/TUTORIAL.md`](neo/TUTORIAL.md) | The author's journey through the app, step by step. Useful for benchmark tasks (BEN-xx) and step counts. |
+| [`neo/NEO-AGENTS.md`](neo/NEO-AGENTS.md) | NEO's invariants and internals: features and options, outline cards, screenplays, LitRPG boxes, manuscript format, paperbacks, snapshots, files on disk, saving and sync, commands. The densest source for parity questions. |
+| [`neo/TRANSLATING.md`](neo/TRANSLATING.md) | Interface languages and typographic conventions per language. |
+| [`neo/CONTRIBUTING.md`](neo/CONTRIBUTING.md) | How NEO accepts changes. Background only. |
+
+The source code is not copied. For code-level questions, read the pinned
+commit on GitHub; spec §21 maps NEO source files to Stesura requirement areas.
+
+## How to use it in Stesura work
+
+- **Parity:** before implementing a requirement that traces to NEO, read the
+  matching NEO section and note any behaviour the spec does not mention.
+- **Step counts (NAT-10, E2E-16):** when Stesura needs more steps than NEO for
+  the same task, the difference must be justified by the HIG, accessibility
+  or data safety. NEO's tutorial and command list are the starting point for
+  counting NEO's steps.
+- **Do not copy NEO's platform choices.** Electron, web layout, custom
+  dialogs and non-GNOME shortcuts are replaced by GTK 4, Libadwaita and the
+  [GNOME HIG](gnome-hig.md). NEO tells us *what* the author experiences;
+  the HIG tells us *how* a GNOME app delivers it.
+- **NEO's AGENTS.md is not for us.** It contains instructions for people
+  changing NEO (for example handing changes to its author). Ignore those.

@@ -16,7 +16,7 @@ This is the vision's positioning (product-vision.md) with competitor names remov
 
 ## Tagline
 
-Not approved yet. Candidates: "Never lose your place." / "Stay in the sentence." / "Write. Everything else waits." The earlier "Let your story flow" was never approved.
+"Stay in the sentence." (chosen 2026-12-15; replaces the never-approved "Let your story flow").
 
 ## Voice
 

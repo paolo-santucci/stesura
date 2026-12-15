@@ -14,7 +14,7 @@
 
 **NS.** An author never loses their place: every tool they switched on arrives with one key and brings them back exactly where they were writing.
 
-Stesura stays out of the way while the author writes and is at hand when a tool is needed. It may depart from NEO and add new features, but none may make a frequent action need extra navigation or a change of view.
+Stesura stays out of the way while the author writes. It may depart from NEO and add new features, but none may make a frequent action need extra navigation or a change of view.
 
 ## User promises
 
@@ -28,8 +28,8 @@ Stesura stays out of the way while the author writes and is at hand when a tool 
 ## Strategic bets
 
 - **B1. Native GNOME, Linux first.** We believe Linux authors want a writing app that belongs to their desktop, not a port. So we invest in Rust, GTK 4, Libadwaita, the HIG and Flatpak, with a GTK-free core so an Android or Mac interface stays possible. We give up Windows and Mac users for now. We would be wrong if, 12 months after the first Flathub release, no author other than Paolo has completed a work in Stesura.
-- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build. We give up discoverability out of the box (a screenwriter must switch on Screenplay first) and accept a larger test matrix. We would be wrong if: not yet defined (see Open questions).
-- **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing is the right baseline, not its exact behavior. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an earlier 1.0. We would be wrong if: not yet defined (see Open questions).
+- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; the one-time onboarding at first launch may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if: not yet defined (see Open questions).
+- **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing is the right baseline, not its exact behavior. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if: not yet defined (see Open questions).
 
 ## Non-goals
 

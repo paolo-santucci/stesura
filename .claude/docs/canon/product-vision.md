@@ -72,7 +72,7 @@ When principles or promises pull in different directions, resolve them in this o
 - **S1.** Authors other than Paolo complete a work in Stesura (supports NS, B1). Target: at least one within 12 months of the first Flathub release. Learned through the community, not tracking (NG5): a public "Finished with Stesura" page linked from About, Flathub statistics, issues, donations.
 - **S2.** Paolo writes his next book entirely in Stesura (supports NS). No target yet.
 - **S3.** No reference task exceeds its maximum steps or regresses between releases (supports D3).
-- **S4.** A community of authors forms around Stesura: discussions, test volunteers, outside contributions. It replaces telemetry (supports B1, B2). No target yet.
+- **S4.** After the first release, a community of authors forms around Stesura: discussions, test volunteers, outside contributions. It replaces telemetry (supports B1, B2). No target yet.
 
 ## Open questions
 

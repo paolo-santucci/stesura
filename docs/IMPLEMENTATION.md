@@ -1,6 +1,6 @@
 # Implementation and UAT gates
 
-Status: implementation in progress. This is a working roadmap, not a reduction of the specification. The full baseline is docs/SPECIFICATION.md (v0.5), including all stable requirement IDs. NEO reference is paolo-santucci/neo at f559fd1f0cb9189ce62126b96967d0f5be3307dd. Native visual design follows the official GNOME HIG. The two preserved icon candidates under design/icons are not a final selection. GPL-3.0-only follows the repository license; provisional application ID is io.github.paolo_santucci.Stesura.
+Status: implementation in progress. This is a working roadmap, not a reduction of the specification. The full baseline is docs/SPECIFICATION.md (v0.5), including all stable requirement IDs, the feature modularity rules (§13.1) and core portability rules (§16.3). NEO reference is paolo-santucci/neo at f559fd1f0cb9189ce62126b96967d0f5be3307dd. Native visual design follows the official GNOME HIG. The two preserved icon candidates under design/icons are not a final selection. GPL-3.0-only follows the repository license; provisional application ID is io.github.paolo_santucci.Stesura.
 
 ## Delivery policy
 

@@ -1,6 +1,6 @@
 # Product vision: Stesura
 
-> **Status:** Draft
+> **Status:** Approved on 2026-12-15
 > **Last updated:** 2026-12-15
 > **In one sentence:** A native GNOME word processor for anyone writing a book, where the whole book is one writing space and every tool the author switched on is one key away.
 

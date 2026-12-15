@@ -1,6 +1,6 @@
 # Product narrative: Stesura
 
-> **Status:** Draft
+> **Status:** Approved on 2026-12-15
 > **Last updated:** 2026-12-15
 > **Source:** product-vision.md, 2026-12-15
 

@@ -28,7 +28,7 @@ Stesura may depart from NEO and add new features, but none may make a frequent a
 ## Strategic bets
 
 - **B1. Native GNOME, Linux first.** We believe Linux authors want a writing app that belongs to their desktop, not a port. So we invest in Rust, GTK 4, Libadwaita, the HIG and Flatpak, with a GTK-free core so an Android or Mac interface stays possible. We give up Windows and Mac users for now. We would be wrong if, 12 months after the first Flathub release, no author other than Paolo has completed a work in Stesura.
-- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests with community volunteers, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
+- **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if, in moderated first-use tests, authors cannot find a module they need without help, or feature requests keep arriving for what a module already does.
 - **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing, not its exact behavior, is the right baseline. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if authors coming from NEO cannot find the features they use regularly.
 
 ## Non-goals
@@ -69,10 +69,9 @@ When principles or promises pull in different directions, resolve them in this o
 
 ## Success signals
 
-- **S1.** Authors other than Paolo complete a work in Stesura (supports NS, B1). Target: at least one within 12 months of the first Flathub release. Learned through the community, not tracking (NG5): a public "Finished with Stesura" page linked from About, Flathub statistics, issues, donations.
+- **S1.** Authors other than Paolo complete a work in Stesura (supports NS, B1). Target: at least one within 12 months of the first Flathub release. Learned without tracking (NG5): a public "Finished with Stesura" page linked from About, Flathub statistics, issues, donations.
 - **S2.** Paolo writes his next book entirely in Stesura (supports NS). No target yet.
 - **S3.** No reference task exceeds its maximum steps or regresses between releases (supports D3).
-- **S4.** After the first release, a community of authors forms around Stesura: discussions, test volunteers, outside contributions. It replaces telemetry (supports B1, B2). No target yet.
 
 ## Open questions
 

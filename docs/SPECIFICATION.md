@@ -12,7 +12,7 @@
 
 **Changelog 0.4:** approvata l’architettura ibrida per rendering e paginazione: GTK/Pango per editing interattivo, motore Rust di paginazione, GTK/GSK per visualizzazione, Typst per composizione editoriale e PDF. ADR-03 e ADR-05 aggiornati; fattibilità da verificare mediante SP-01 e SP-05. Conservati tutti i requisiti precedenti.
 
-**Changelog 0.5:** recepite le decisioni successive alla v0.4 (licenza GPL-3.0-only, App ID provvisorio, widget paginato dedicato con `GtkTextBuffer` condiviso, runtime GNOME 50 provvisorio, layout della finestra approvato, icone candidate). Decisioni del committente del 15 dicembre 2026: sceneggiature in Fountain con sidecar TOML; vista continua predefinita con Page views disattivata come NEO; pannello NOTES senza funzione commenti; libreria in cartella visibile scelta all’onboarding; TIT-06 approvato; card di continuazione rientrate; importazione NEO obbligatoria nella 1.0; elenchi, tabelle, link e immagini non supportati nel manoscritto ma preservati. Aggiunti glossario (appendice A), conflitti noti di scorciatoie (ADR-13) e questioni aperte (§20.1). Decisioni architetturali del 15 dicembre 2026: architettura modulare delle funzionalità (§13.1, MOD-01…09), con 15 funzionalità attivabili indipendenti a runtime ed escludibili in compilazione; regola Cards/Sceneggiatura; core portabile senza dipendenze GTK/GIO per non precludere una futura interfaccia mobile (§16.3, PORT-01…07, ADR-14). Conservati tutti i requisiti precedenti.
+**Changelog 0.5:** recepite le decisioni successive alla v0.4 (licenza GPL-3.0-only, App ID provvisorio, widget paginato dedicato con `GtkTextBuffer` condiviso, runtime GNOME 50 provvisorio, layout della finestra approvato, icone candidate). Decisioni del committente del 15 dicembre 2026: sceneggiature in Fountain con sidecar TOML; vista continua predefinita con Page views disattivata come NEO; pannello NOTES senza funzione commenti; libreria in cartella visibile scelta all’onboarding; TIT-06 approvato; card di continuazione rientrate; importazione NEO obbligatoria nella 1.0; elenchi, tabelle, link e immagini non supportati nel manoscritto ma preservati. Aggiunti glossario (appendice A), conflitti noti di scorciatoie (ADR-13) e questioni aperte (§20.1). Decisioni architetturali del 15 dicembre 2026: architettura modulare delle funzionalità (§13.1, MOD-01…09), con 15 funzionalità attivabili indipendenti a runtime ed escludibili in compilazione; regola Cards/Sceneggiatura; core portabile senza dipendenze GTK/GIO per non precludere una futura interfaccia mobile (§16.3, PORT-01…07, ADR-14). Stella polare del prodotto e regole di naturalezza verificabili (§1.0, NAT-01…10), con riferimenti UX e un insieme di compiti di riferimento con numero massimo di passi. Conservati tutti i requisiti precedenti.
 
 ## 1. Visione, obiettivi e perimetro
 
@@ -21,6 +21,58 @@ Applicazione di scrittura narrativa e sceneggiatura, nativa Linux, che conserva 
 **Mission:** A native GNOME word processor for authors, designed to make writing a book feel as natural as writing on paper.
 
 Stesura è centrata sul libro, non sul documento o sulla gestione di un progetto. La struttura narrativa emerge dalla scrittura; l’interfaccia non deve costringere l’autore a interrompere il pensiero per amministrare capitoli, scene o file.
+
+### 1.0 Stella polare: un flusso di scrittura naturale (decisione 15/12)
+
+Stesura potrà allontanarsi da NEO e aggiungere funzionalità che NEO non ha. Ciò che non cambia è la stella polare: **il flusso di lavoro senza attriti**. Mentre l’autore scrive, l’applicazione si fa da parte; quando serve uno strumento, è a portata di mano, con un tasto o uno sguardo, senza navigazioni né clic superflui. Ogni nuova funzionalità, compresa quella oltre la parità NEO, deve rispettare le regole seguenti; in caso di conflitto con un’altra esigenza prevale questa sezione, salvo sicurezza dei dati e accessibilità.
+
+**Riferimenti** (fonti in §21):
+
+- Jef Raskin, *The Humane Interface* (2000): **luogo dell’attenzione** (l’autore ha un solo punto di attenzione; l’interfaccia non deve sottrarlo), **assenza di modi** (lo stesso gesto produce sempre lo stesso risultato), **abituazione** (le azioni ripetute diventano automatiche, perciò le conferme di routine vengono ignorate: meglio l’Undo).
+- Mihaly Csikszentmihalyi, *Flow* (1990): lo stato di flusso richiede concentrazione continua, obiettivi chiari e riscontro immediato; ogni interruzione lo spezza.
+- Mark Weiser e John Seely Brown, *Designing Calm Technology* (1995), e Amber Case, *Calm Technology* (2015): l’informazione sta alla periferia dell’attenzione e passa al centro solo quando serve.
+- Jakob Nielsen, *Progressive Disclosure* (2006): mostrare prima l’essenziale, rendere disponibile il resto su richiesta.
+- Card, Moran e Newell, *Keystroke-Level Model* (1980): il costo di un compito si misura contando operazioni elementari (tasti, puntamenti, preparazione mentale); serve a confrontare i percorsi e a fissare soglie.
+- Legge di Fitts (1954) e legge di Hick (1952): il tempo per raggiungere un bersaglio cresce con la distanza e diminuisce con la dimensione; il tempo di scelta cresce con il numero di opzioni.
+- GNOME HIG, principi di progettazione: *Design for People*, *Make it Simple*, *Reduce User Effort*, *Be Considerate*.
+
+| ID | Regola | Verifica |
+|---|---|---|
+| NAT-01 | Nessun dialogo modale, popup o notifica che sottragga il focus durante la scrittura, salvo errori che mettono a rischio i dati (Raskin, Calm Technology). Stato, conteggi e salvataggio stanno alla periferia (barra inferiore) e non spostano il caret. | Inventario dei dialoghi: ognuno è avviato dall’autore o protegge dati; test che il focus resti nel testo durante autosave, sync e errori non critici. |
+| NAT-02 | Assenza di modi: lo stesso gesto ha sempre lo stesso effetto nello stesso contesto. I modi inevitabili (Vim, focus, schermo intero, sprint) mostrano sempre il proprio stato e si lasciano con Esc o con lo stesso comando. | Ogni modo ha indicatore visibile e uscita da tastiera; nessun modo nascosto. |
+| NAT-03 | Undo al posto delle conferme: le azioni reversibili non chiedono conferma; si annullano con un solo Undo. Le conferme restano solo per azioni non reversibili (Raskin, abituazione; UX-08). | Inventario delle conferme con motivazione; ogni azione senza conferma è annullabile. |
+| NAT-04 | Il punto di scrittura è sacro: tornare dalla navigazione, da un pannello, da una vista o da un dialogo riporta caret, selezione e scorrimento dove erano (DOC-08, KEY-02). Esc torna alla scrittura da qualunque livello transitorio. | Test per ogni pannello, vista e dialogo: andata e ritorno senza perdita del caret. |
+| NAT-05 | Le azioni frequenti durante la scrittura si eseguono senza cambiare vista e senza lasciare la tastiera (KLM: niente operatori di ritorno al mouse). Le azioni meno frequenti sono a un comando o a un menu di distanza. | Compiti di riferimento sotto, eseguiti solo da tastiera. |
+| NAT-06 | Divulgazione progressiva: la superficie di scrittura mostra solo il testo; strumenti e pannelli compaiono nel contesto o su richiesta; le funzionalità sono spente in una nuova libreria (OPT-01, §13.1). Nessuna funzione resta introvabile: ogni azione è nel menu o nella guida scorciatoie (UX-13). | Test di prima utilizzazione; ogni azione ha un percorso scopribile. |
+| NAT-07 | Menu e scelte brevi (Hick): menu contestuali con le azioni frequenti in alto e senza voci non pertinenti al contesto; bersagli del puntatore ampi e vicini al punto d’uso (Fitts). | Revisione HIG dei menu; nessun menu contestuale con voci disattivate non pertinenti. |
+| NAT-08 | Riscontro immediato e mai bloccante (Flow): input→render entro NFR-01, salvataggi e operazioni lunghe fuori dal main loop, avanzamento visibile solo quando serve. | Benchmark NFR-01; nessun blocco della digitazione durante salvataggio, export o sync. |
+| NAT-09 | Gate di regressione della naturalezza: una modifica non può aumentare i passi di un compito di riferimento; una nuova funzionalità aggiunge i propri compiti alla tabella con un massimo approvato. | Test automatici da tastiera che contano i passi; deroghe solo con ADR. |
+| NAT-10 | Confronto con NEO (E2E-16): dove Stesura richiede più passi di NEO per lo stesso compito, la differenza va motivata da HIG, accessibilità o sicurezza dei dati (§18.2). | Tabella di confronto aggiornata prima di ogni release. |
+
+**Compiti di riferimento.** Un *passo* è un’azione distinta dell’utente secondo il KLM: una combinazione di tasti, un clic o un puntamento con clic. Il testo digitato dall’autore (titolo, nota, parola cercata) conta come un solo passo, qualunque sia la sua lunghezza. Si parte con il caret nel testo, salvo indicazione diversa; il compito finisce quando l’autore può riprendere a scrivere nello stesso punto. I limiti valgono per il percorso solo da tastiera e sono massimi, non obiettivi.
+
+| ID | Compito | Passi massimi | Note |
+|---|---|---|---|
+| BEN-01 | Creare un libro dalla libreria e iniziare a scrivere | 2 | UX-11 |
+| BEN-02 | Nuova scena | 2 | Enter ×2, DOC-02 |
+| BEN-03 | Nuovo capitolo | 3 | Enter ×3, DOC-02 |
+| BEN-04 | Dare un titolo al capitolo corrente e tornare al testo | 3 | Comando, titolo digitato, conferma; TIT-02 |
+| BEN-05 | Inserire un placeholder con nota e tornare al testo | 3 | Ctrl+Shift+X, nota, Esc; NOT-02 |
+| BEN-06 | Inserire una nota a piè di pagina e tornare al testo | 3 | NOT-03 |
+| BEN-07 | Mandare la selezione ai Darlings | 1 | A selezione fatta; NOT-04 |
+| BEN-08 | Attivare o disattivare lo spellcheck | 1 | LNG-03 |
+| BEN-09 | Correggere la parola sotto il caret con un suggerimento | 3 | Menu, scelta, conferma |
+| BEN-10 | Cercare una parola nel libro e tornare al punto di partenza | 4 | Ctrl+F, parola, Enter, Esc; FIND-01 |
+| BEN-11 | Saltare a un altro capitolo | 3 | Navigazione, scelta, conferma |
+| BEN-12 | Aprire l’Outline e tornare a scrivere nello stesso punto | 2 | NAT-04 |
+| BEN-13 | Leggere o modificare la nota della scena corrente | 2 | Pannello o card laterale, OUT-08 |
+| BEN-14 | Spostare la scena corrente prima della precedente | 4 | Comando di spostamento, KEY-04 |
+| BEN-15 | Creare uno snapshot manuale | 1 | STO-07 |
+| BEN-16 | Avviare uno sprint con un obiettivo | 4 | Funzionalità Obiettivi attiva; GOA-02 |
+| BEN-17 | Esportare il libro in PDF | 4 | Più la conferma del selettore di file di sistema; EXP-01 |
+| BEN-18 | Tornare alla scrittura da qualunque pannello, menu o popover | 1 | Esc |
+
+I limiti sono una proposta da validare in SP-01 e nello studio comparativo con NEO (E2E-16); una volta approvati diventano il gate NAT-09.
 
 ### 1.1 Decisioni vincolanti
 
@@ -665,6 +717,8 @@ Le fonti primarie sono state consultate nel repository. La baseline è ancorata 
 Riferimenti di progetto (da applicare e verificare rispetto al runtime scelto): [GNOME HIG](https://developer.gnome.org/hig/), [GTK 4](https://docs.gtk.org/gtk4/), [Libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/), [Flatpak](https://docs.flatpak.org/), [CommonMark](https://spec.commonmark.org/).
 
 Riferimenti aggiunti v0.3: [GNOME HIG Keyboard](https://developer.gnome.org/hig/guidelines/keyboard.html), [Standard Keyboard Shortcuts](https://developer.gnome.org/hig/reference/keyboard.html), [Pointer & Touch](https://developer.gnome.org/hig/guidelines/pointer-touch.html), [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use), [Flatpak CI integration](https://docs.flatpak.org/en/latest/flatpak-devel.html).
+
+Riferimenti UX v0.5 (§1.0): Jef Raskin, *The Humane Interface: New Directions for Designing Interactive Systems*, Addison-Wesley, 2000 ([O'Reilly](https://www.oreilly.com/library/view/humane-interface-the/0201379376/)); Mihaly Csikszentmihalyi, *Flow: The Psychology of Optimal Experience*, Harper & Row, 1990; Mark Weiser e John Seely Brown, [*Designing Calm Technology*](https://calmtech.com/papers/designing-calm-technology), Xerox PARC, 1995; Amber Case, *Calm Technology: Principles and Patterns for Non-Intrusive Design*, O'Reilly, 2015; Jakob Nielsen, [*Progressive Disclosure*](https://www.nngroup.com/articles/progressive-disclosure/), Nielsen Norman Group, 2006; Stuart K. Card, Thomas P. Moran, Allen Newell, «The Keystroke-Level Model for User Performance Time with Interactive Systems», *Communications of the ACM* 23(7), 1980, pp. 396–410, [doi:10.1145/358886.358895](https://doi.org/10.1145/358886.358895); Paul M. Fitts, «The information capacity of the human motor system in controlling the amplitude of movement», *Journal of Experimental Psychology* 47(6), 1954, pp. 381–391 ([PubMed](https://pubmed.ncbi.nlm.nih.gov/13174710)); W. E. Hick, «On the rate of gain of information», *Quarterly Journal of Experimental Psychology* 4(1), 1952, pp. 11–26; [GNOME HIG, Design Principles](https://developer.gnome.org/hig/principles.html).
 
 Riferimenti tecnici v0.4: [Pango Layout](https://docs.gtk.org/Pango/class.Layout.html), [GTK Snapshot](https://docs.gtk.org/gtk4/class.Snapshot.html), [Typst](https://typst.app/docs/), [Typst source](https://github.com/typst/typst).
 

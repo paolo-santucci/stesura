@@ -29,7 +29,7 @@ Stesura stays out of the way while the author writes. It may depart from NEO and
 
 - **B1. Native GNOME, Linux first.** We believe Linux authors want a writing app that belongs to their desktop, not a port. So we invest in Rust, GTK 4, Libadwaita, the HIG and Flatpak, with a GTK-free core so an Android or Mac interface stays possible. We give up Windows and Mac users for now. We would be wrong if, 12 months after the first Flathub release, no author other than Paolo has completed a work in Stesura.
 - **B2. Every feature is a module, off by default.** We believe each author needs different tools, and a screen showing only what they chose keeps them writing. So we invest in independent modules, switchable at runtime and omittable from a build; first-launch onboarding, before any writing starts, may offer them, never per book. We give up discoverability out of the box and accept a larger test matrix. We would be wrong if: not yet defined (see Open questions).
-- **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing is the right baseline, not its exact behavior. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if: not yet defined (see Open questions).
+- **B3. NEO parity on outcomes, not behavior.** We believe NEO's way of writing, not its exact behavior, is the right baseline. So 1.0 delivers every observable NEO Desktop capability, including NEO import, and may replace a behavior with a better one. We give up an early 1.0. We would be wrong if authors coming from NEO cannot find the features they use regularly.
 
 ## Non-goals
 
@@ -39,7 +39,7 @@ Stesura stays out of the way while the author writes. It may depart from NEO and
 - **NG4. No tables or images in the manuscript.** We will not support them, even though some books use them; existing ones are preserved.
 - **NG5. No telemetry.** No usage data, even anonymous, even though it would show whether authors finish books.
 - **NG6. No academic writing.** No citations or thesis templates, even though students would ask.
-- **NG7. No paid tier.** Stesura stays free under GPL-3.0-only, even though a paid edition could fund it; donations are welcome.
+- **NG7. No paid tier.** Free under GPL-3.0-only, even though a paid edition could fund it; donations welcome.
 
 ## Decision principles
 
@@ -75,6 +75,6 @@ When principles or promises pull in different directions, resolve them in this o
 
 ## Open questions
 
-- What would prove B2 and B3 wrong? *Why it matters:* a bet without a failure signal cannot be revisited. *Who can answer:* founder.
+- What would prove B2 wrong? *Why it matters:* a bet without a failure signal cannot be revisited. *Who can answer:* founder.
 - How will we learn that an outside author completed a work, given NG5? *Why it matters:* S1 and B1 depend on it. *Who can answer:* founder.
 - Collaboration, Windows and project dashboards are neither promised nor ruled out. *Why it matters:* each would test NG2, D3 or B1. *Who can answer:* founder, on first request.

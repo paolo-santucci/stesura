@@ -43,6 +43,7 @@ class PackagingTests(unittest.TestCase):
                 f"share/applications/{APP_ID}.desktop": ROOT / "data" / f"{APP_ID}.desktop",
                 f"share/metainfo/{APP_ID}.metainfo.xml": ROOT / "data" / f"{APP_ID}.metainfo.xml",
                 f"share/icons/hicolor/scalable/apps/{APP_ID}.svg": ROOT / "design/icons/stesura.svg",
+                f"share/icons/hicolor/symbolic/apps/{APP_ID}-symbolic.svg": ROOT / "design/icons/stesura-symbolic.svg",
             }
             actual = {str(p.relative_to(prefix)) for p in prefix.rglob("*") if p.is_file()}
             self.assertEqual(actual, set(expected))

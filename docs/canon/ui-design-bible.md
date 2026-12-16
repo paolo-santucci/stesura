@@ -32,10 +32,11 @@ Out of scope: the cover designer's templates (they are content, not UI) and expo
 |---|---|---|
 | `brand.name` | Stesura | Window title, About, AppStream. |
 | `brand.tagline` | Stay in the sentence. | AppStream summary, About comments, website. Never inside the running UI. |
-| `brand.navy` | `#083d5d` | App icon; AppStream `<branding>` primary colour, light scheme. |
-| `brand.amber` | `#fcae33` | App icon; AppStream `<branding>` primary colour, dark scheme. |
+| `brand.beige` | `#c3b497` | App icon body; AppStream `<branding>` primary colour, light scheme. |
+| `brand.keys` | `#3d3a40` | App icon keys; AppStream `<branding>` primary colour, dark scheme. |
+| `brand.red` | `#e01b24` | The single red key of the app icon (GNOME palette Red 3). Icon only. |
 
-The brand colours appear only in the icon, the AppStream metadata and the store listing. They never appear in the chrome or on the page. The icon follows the GNOME app icon guidelines (`design/icons/stesura.svg`, symbolic variant required).
+The brand colours appear only in the icon, the AppStream metadata and the store listing. They never appear in the chrome or on the page. The icon follows the GNOME app icon guidelines (`design/icons/stesura.svg`, symbolic variant `design/icons/stesura-symbolic.svg`). It shows an open book rising from the slot of a portable typewriter: a curved beige body with a 4 px front edge, dark round keys with one red key, a black roller, and a book whose pages use `page.sheet`, `page.ink` and `page.ornament`. It is drawn at 128 px on the 2 px grid, sits on the template baseline (y 116) inside the landscape guide, uses gradients only on curved surfaces (roller, knobs, pages) and has no outer shadow. The drop cap S is an outline, not live text. The artwork remains provisional until the release gate (ADR-01).
 
 Voice (from the product narrative): calm, precise, warm. UI copy uses sentence case, no exclamation marks, no promotional text (UX-08), and names actions by their result ("Restore", "Move to Darlings"), not by the mechanism.
 
@@ -264,4 +265,4 @@ Nothing animates while the author types, except the caret and the one-time perip
 1. Gelasio and TeX Gyre (GUST Font License) need the SEC-02 licence check before bundling.
 2. Card surface colours in Night are a new value (NEO has no dark cards); confirm on screen.
 3. Periphery dimming needs a usability check against NAT-02: dimmed chrome must never read as disabled.
-4. A symbolic app icon variant does not exist yet.
+4. The symbolic app icon is a first version; check it and the full-colour icon in App Icon Preview (contexts, uniqueness, nightly variant) before the first release.

@@ -1,13 +1,13 @@
 # Stesura UI design bible
 
-Status: proposal, 15 December 2026. Derived from `docs/SPECIFICATION.md` v0.5 and `docs/canon/product-vision.md`. Where this file and the specification disagree, the specification wins until this file is updated.
+Status: proposal, 15 December 2026; layout revised 16 December 2026 (spec UX-14…16). Derived from `docs/SPECIFICATION.md` v0.5 and `docs/canon/product-vision.md`. Where this file and the specification disagree, the specification wins until this file is updated.
 
 ## 1. Principles
 
 The design system serves the north star: the author stays in the sentence, and every tool they switched on is at hand without extra navigation (§1.0, NAT-01…10). Four rules follow from it.
 
-1. **Two layers, two owners.** The *chrome* (header bar, bottom bar, panels, dialogs, preferences, library) belongs to GNOME: it is built only from Libadwaita widgets, style classes and named colours, and it follows the system theme, accent colour, high contrast and text scaling. The *page* (the manuscript surface and everything printed on it) belongs to the book: it has its own typography and colour profiles, as NEO does. No token crosses the boundary in either direction.
-2. **The page is quiet.** The writing surface shows only text and the marks the author put there. Status, counts and saving live at the edge (bottom bar), never over the text (NAT-01, NAT-06).
+1. **Two layers, two owners.** The *chrome* (header bar, panes, dialogs, preferences, library) belongs to GNOME: it is built only from Libadwaita widgets, style classes and named colours, and it follows the system theme, accent colour, high contrast and text scaling. The *page* (the manuscript surface and everything printed on it) belongs to the book: it has its own typography and colour profiles, as NEO does. No token crosses the boundary in either direction.
+2. **The page is quiet.** The writing surface shows only text and the marks the author put there. Status, counts and saving live in the bottom corners, never over the text, and the whole chrome dims while the author types (NAT-01, NAT-06, UX-15, UX-16).
 3. **No custom chrome.** No hardcoded colours, custom header styles or branded widgets in the chrome (UX-05, UX-14). If Libadwaita has a widget for it, use that widget unchanged.
 4. **Never colour alone.** Every state that colour shows is also shown by shape, position, text or an icon (UX-09, ROW-02).
 
@@ -118,12 +118,12 @@ The chrome adds almost nothing to Libadwaita. These are the only Stesura values.
 | `space.unit` | 6 px | Libadwaita rhythm. Allowed steps: 3, 6, 12, 18, 24, 36, 48. |
 | `radius.card` | 12 px | Outline cards, bookshelf covers (Libadwaita `.card` radius). |
 | `radius.small` | 6 px | Chips, the zoom entry, list highlights (Libadwaita button radius). |
-| `pane.width` | 260 px default, 200–360 px, remembered | CHAPTERS, CARDS, NOTES, LOOSE CARDS. |
-| `bottombar.height` | 46 px | Same as an `AdwHeaderBar`, so the window looks balanced. |
+| `pane.width` | 260 px default, 200–360 px, remembered | BOOK, MARGIN, LOOSE CARDS. |
 | `breakpoint.narrow` | 720 sp | Below it, panes overlay the page (`AdwOverlaySplitView` collapsed). |
-| `breakpoint.compact` | 480 sp | Below it, bottom-bar statistics collapse into a popover; the view switcher stays (UX-14). |
-| `type.pane-heading` | `.caption-heading`, uppercase label | CHAPTERS, CARDS, NOTES, LOOSE CARDS. |
-| `type.stats` | `.numeric`, `.caption` | Word count, chapter, zoom in the bottom bar. |
+| `breakpoint.compact` | 600 sp | Below it, the view switcher moves to an `AdwViewSwitcherBar` at the bottom and the corner status moves to the header subtitle (UX-14, UX-16). |
+| `type.pane-heading` | `.caption-heading`, uppercase label | BOOK, MARGIN, LOOSE CARDS and their section headings. |
+| `type.stats` | `.numeric`, `.caption`, colour `page.ink-muted` on the desk | Corner status (UX-16). |
+| `chrome.dimmed-opacity` | 0.55 | Chrome while typing (UX-15). Keeps primary labels and icons ≥ 3:1 in both schemes (dark 0.35 and light 0.55 are the minimums); `.dim-label` text switches to the full foreground colour while dimmed so it stays ≥ 3:1. |
 
 Colours in the chrome come only from Libadwaita named colours and style classes (`.accent`, `.success`, `.warning`, `.error`, `.dim-label`, `.card`, `.boxed-list`, `.navigation-sidebar`).
 
@@ -133,29 +133,41 @@ Libadwaita widgets are used as shipped. The components below are the ones specif
 
 ### 6.1 Project window (UX-01, UX-14)
 
-Anatomy, top to bottom: `AdwHeaderBar` (book title, primary menu, pane toggles; no project navigation) → `AdwOverlaySplitView` (start pane CHAPTERS, content, end pane CARDS/NOTES or LOOSE CARDS) → bottom bar.
+Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOOK, content, end pane MARGIN or LOOSE CARDS) → content with the corner status. No bottom bar on wide windows.
 
-- Panes open and close independently from the keyboard (F9 for the start pane is the candidate; Shift+F9 or a menu entry for the end pane) and remember their state per view.
-- F6 / Shift+F6 cycle regions: page → bottom bar → start pane → end pane → header bar (KEY-02).
-- Esc from any pane or popover returns the caret to where it was (NAT-04).
-
-### 6.2 Bottom bar
-
-| Zone | Content | Widget |
+| Header zone | Content | Widget |
 |---|---|---|
-| Start | Back to Library | Flat button, `go-previous-symbolic` + "Library" label at wide sizes |
-| Centre | Manuscript, Notes, Outline, Darlings | Linked toggle-button group (`.linked`), one active; Ctrl+1…4 |
-| End | Words today / total, current chapter, zoom | `.numeric .caption` labels; chapter is a menu button; zoom is a menu button with −, reset, + |
+| Start | Back to Library, BOOK pane toggle | Flat icon buttons with tooltips |
+| Centre | Manuscript, Notes, Outline, Darlings | `AdwViewSwitcher` (icon + label); Ctrl+1…4 |
+| End | Search, MARGIN pane toggle, primary menu | Flat icon buttons, `open-menu-symbolic` |
 
-States: the active view uses the toggle's checked state (shape and weight, not colour only). In focus mode and fullscreen the bar fades out after 2 s of typing and returns on pointer motion near the bottom edge or on any shortcut that needs it (UX-07). This is a deliberate deviation from the HIG view switcher (UX-14).
+- Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
+- F9 toggles BOOK and Shift+F9 toggles MARGIN. F9 is the HIG's standard side-pane key; Shift+F9 is Stesura's convention for the second pane. Each pane remembers its state per view.
+- F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
+- Esc from any pane or popover returns the caret to where it was (NAT-04).
+- Ctrl+? opens the standard shortcuts window (`AdwShortcutsDialog`), filtered by active features (OPT-05).
+
+### 6.2 Corner status and dimmed periphery (UX-15, UX-16)
+
+| Corner | Content | Behaviour |
+|---|---|---|
+| Bottom left of the window | Chapter and position ("Ch. 3 · 42 %") | Click or Enter opens the chapter menu |
+| Bottom right of the window | Words today, total, save state ("1,240 today · 48,312 words · Saved") | Click or Enter opens goals and sprints (GOA) |
+
+- Each label sits on the desk when the pane on its side is closed, and in that pane's footer (above a 1 px separator) when it is open, so it never overlaps the sheet. On the desk it uses `page.ink-muted`; in a pane, `.numeric .caption` with the chrome's colours.
+- Below `breakpoint.compact` both move into the header subtitle.
+- They form a polite live region: Orca hears save errors at once and counts only on request.
+- **Dimming.** After 1.5 s of typing, the header bar, panes and corner status go to `chrome.dimmed-opacity` over `motion.dim`. Pointer motion, keyboard focus outside the page, F6, or any shortcut that opens chrome restores full opacity at once. Off with high contrast; instant with animations disabled; Brighter Interface raises the dimmed opacity to 0.75.
+- Save errors never dim: they use the banner in 6.8.
 
 ### 6.3 Side panes
 
 - Heading: `type.pane-heading`, 12 px start padding, 18 px top.
-- Body: `.navigation-sidebar` list for CHAPTERS; card list for CARDS; `.boxed-list` for NOTES.
-- Add actions sit at the bottom of each list as a flat row "New chapter", "New card", "New note", never in the header bar (UX-14).
-- Drag-and-drop reorders; every reorder also has a keyboard path (Alt+↑/↓) and menu entries "Move up/down" (UX-09).
-- Current chapter: selected row state of the sidebar list.
+- **BOOK** (left, structure): `.navigation-sidebar` list of parts and chapters, each with word count and its note; under the current chapter, its section cards with the caret's section highlighted (OUT-08).
+- **MARGIN** (right, marginalia of the current chapter): sections "Placeholders" (open ones first, with "Open" icon and label), "Darlings" (cut from this chapter, each with Restore), and a link "Chapter notes page" to the Notes view. In the Outline it shows LOOSE CARDS instead.
+- Add actions sit at the bottom of each list as a flat row ("New chapter", "New loose card"), never in the header bar (UX-14).
+- Drag-and-drop reorders; every reorder also has a keyboard path (Shift+Ctrl+↑/↓; Alt shortcuts are reserved by the HIG) and menu entries "Move up/down" (UX-09).
+- Current chapter: selected row state of the BOOK list.
 
 ### 6.4 Manuscript page
 
@@ -192,7 +204,7 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 ### 6.7 Notes, placeholders and Darlings
 
 - Placeholder on the page: see 4.2. Clicking or Enter on it opens an inline popover anchored to the mark (not a dialog); Esc returns to the caret (BEN-05).
-- NOTES pane: one `.boxed-list` row per note or placeholder, chapter in `.caption .dim-label` above, unresolved rows prefixed with an icon and the word "Open".
+- MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer.
 - Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry.
 
 ### 6.8 Feedback
@@ -202,7 +214,7 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 | Reversible result (moved, deleted, restored) | `AdwToast` with Undo, 5 s; never a confirmation (NAT-03). |
 | Irreversible action | `AdwAlertDialog`, destructive response styled `.destructive-action`, default response is Cancel. |
 | Save or I/O error | `AdwBanner` at the top of the content area, persistent until resolved, with a "Show details" action; never a success toast (UX-08). |
-| Long operation (export, import) | Progress in the bottom bar's end zone with Cancel; the page stays editable. |
+| Long operation (export, import) | Progress in the bottom-right corner status with Cancel; the page stays editable. |
 | Release notes, donation | Only in `AdwAboutDialog` (UX-10). No "What's new" pop-up. |
 
 ### 6.9 Preferences and onboarding
@@ -215,15 +227,15 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 |---|---|---|
 | `motion.fast` | 150 ms, ease-out | Focus-mode dimming, hover overlays |
 | `motion.base` | 250 ms, ease-out-cubic | View changes (NEO's fade), pane reveal (Libadwaita default) |
-| `motion.bar-fade` | 400 ms, ease-in-out, after 2 s idle | Bottom bar in focus mode and fullscreen |
+| `motion.dim` | 400 ms, ease-in-out, after 1.5 s of typing | Periphery dimming (UX-15); restoring is instant |
 
-Nothing animates while the author types, except the caret. With animations disabled every transition is instant. No motion carries meaning on its own.
+Nothing animates while the author types, except the caret and the one-time periphery dimming. With animations disabled every transition is instant. No motion carries meaning on its own.
 
 ## 8. Accessibility checklist
 
 - Text on the page ≥ 4.5:1 in every profile; dimmed text ≥ 3:1; high contrast as in 4.5.
 - Every interactive element is reachable by keyboard, has an accessible name and role, and shows the Libadwaita focus ring.
-- Pointer targets ≥ 24 × 24 px; frequent targets (bottom bar, pane rows) ≥ 34 px high.
+- Pointer targets ≥ 24 × 24 px; frequent targets (header buttons, pane rows) ≥ 34 px high.
 - Every drag has a keyboard and menu alternative.
 - Group membership, selection, unresolved state and active view are readable without colour.
 - Tested with Orca, keyboard only, 200 % text scale and high contrast (E2E-17).
@@ -248,5 +260,5 @@ Nothing animates while the author types, except the caret. With animations disab
 
 1. Gelasio and TeX Gyre (GUST Font License) need the SEC-02 licence check before bundling.
 2. Card surface colours in Night are a new value (NEO has no dark cards); confirm on screen.
-3. The bottom bar's fade-out in focus mode needs a usability check against NAT-02 (no hidden modes).
+3. Periphery dimming needs a usability check against NAT-02: dimmed chrome must never read as disabled.
 4. A symbolic app icon variant does not exist yet.

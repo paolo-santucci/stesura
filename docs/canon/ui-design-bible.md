@@ -146,6 +146,9 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 - F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
 - Esc from any pane or popover returns the caret to where it was (NAT-04).
 - Ctrl+? opens the standard shortcuts window (`AdwShortcutsDialog`), filtered by active features (OPT-05).
+- Panes mirror the caret: BOOK highlights the caret's chapter and section, MARGIN shows the caret's chapter. They have no selection of their own; navigation commands move the caret and the panes follow, open or closed (UX-17).
+- Ctrl+Page Up/Down: previous/next chapter. Ctrl+J / Shift+Ctrl+J: next/previous open placeholder. Ctrl+L: the Go to popover (below).
+- **Go to popover** (`GtkPopover` under the header centre, `GtkSearchEntry` + `GtkListView`): matches chapter titles, scene titles and notes as you type; each row shows the chapter number, the match with the typed letters in bold, and its kind (scene, note) as a `.caption .dim-label` suffix. Enter jumps; Esc closes and returns the caret.
 
 ### 6.2 Corner status and dimmed periphery (UX-15, UX-16)
 

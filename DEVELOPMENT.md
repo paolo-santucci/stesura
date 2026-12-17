@@ -1,1 +1,33 @@
+# Stesura — Development
 
+Technical memory of the project. Record approved architecture decisions, their validation status, and results of technical spikes here. Apply TDD, Clean Code, SOLID and SLAP; follow the GNOME Human Interface Guidelines.
+
+## ADR-03 / ADR-05 — Native editing and typesetting architecture
+
+- **Date:** 2026-12-07
+- **Status:** Architecture approved by the project owner. Implementation and feasibility validation pending.
+- **Specification:** v0.4, section 16.2 (PAG-01–PAG-05), SP-01, SP-05.
+
+### Decision
+
+Use a hybrid architecture with a shared Rust semantic document model and Markdown as the canonical persistent content:
+
+- GTK 4 / Libadwaita for the UI, GTK and Pango for interactive editing and text layout.
+- A dedicated Rust pagination engine with incremental reflow, independent of graphical rendering where feasible; render on screen through GTK/GSK.
+- Continuous, single-page and facing-page manuscript views must all remain editable. Page boundaries are derived layout, not document boundaries. Preserve caret, selection, Undo/Redo, IME, accessibility and keyboard-only operation across views and chapters.
+- Typst is the approved typesetting engine for publication preview and PDF exports, including manuscript format, screenplay and KDP. Preview and export share the same composition and parameters. Typst source, if generated, is intermediate, not a second canonical format.
+- Editing must not invoke the Typst compiler on every keystroke. Narrative editing pagination may differ from publication pagination; screenplay consistency requirements remain binding.
+- No Electron, WebView or HTML-based layout engine for the editor. Offline operation in Flatpak is required.
+
+### Rationale
+
+GTK/Pango is aligned with the native GNOME editing experience; Typst avoids implementing an entire professional typesetting system from scratch. Separation of the semantic model, interactive layout, rendering and publication composition keeps responsibilities testable and distinct.
+
+### Remaining questions and required validation
+
+- SP-01/SP-05: validate GtkTextView versus GtkSourceView 5 as the editing surface; evaluate a custom widget only if required. Do not sacrifice IME, Orca, keyboard operation, cross-page selection or Undo/Redo.
+- Validate source/coordinate mapping, drop caps, footnotes, reflow stability and responsiveness with a realistic 150,000-word manuscript. Compare incremental and full layouts; record hardware, measured results and justified thresholds.
+- Validate Typst integration mode (library or controlled process), pinned version, font embedding/licences, exact PDF geometry, preview/PDF consistency, screenplay and KDP output, and offline Flatpak packaging.
+- Incorporate automated regression tests and manual GNOME accessibility checks into the CI/CD release gates.
+
+No spike, benchmark or implementation is claimed complete. If feasibility tests fail, document the results and obtain approval for any architectural change before replacing this decision.

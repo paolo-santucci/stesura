@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# container/Containerfile — the Stesura development image.
+#
+# Published by .github/workflows/container.yml as
+#   ghcr.io/paolo-santucci/stesura
+# and documented in CONTAINER.md. Rules: container/common/RULES.md. It is a
+# development environment, not an application release.
+#
+# Everything needed to build, test and package Stesura is installed here:
+#   - the common developer tools (vim, gh, git, git-filter-repo, ripgrep,
+#     just, shellcheck, jq, python3, ...) from container/common/install
+#   - the Rust toolchain rust-toolchain.toml pins, with rustfmt and Clippy
+#   - GTK 4, libadwaita and Pango development files, gdb
+#   - the desktop/packaging validators: desktop-file-utils, appstream
+#   - Typst (the publication spike) and poppler-utils (PDF inspection)
+#   - Xvfb, D-Bus and xdotool for headless and keyboard smoke tests
+#   - flatpak-builder with the GNOME 50 Platform and SDK and the Freedesktop
+#     25.08 Rust extension the Flatpak manifest uses, installed system-wide
+#   - a crate cache seed for Cargo.lock, copied into the user's ~/.cargo by
+#     stesura-bootstrap
+#   - a non-root user `dev` (uid/gid 1000), without sudo
+#
+# No application source or manuscript data is included in the image.
+#
+# Build context is the REPOSITORY ROOT, with the container/common submodule
+# checked out; .dockerignore lets only the manifests, the container scripts
+# and the common parts through:
+#   git submodule update --init
+#   podman build -f container/Containerfile -t stesura .
+
+FROM docker.io/library/ubuntu:24.04
+
+# The Typst version the publication spike CI uses, checksum-verified.
+ARG TYPST_VERSION=0.13.1
+ARG TYPST_SHA256=7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f
+
+LABEL org.opencontainers.image.title="stesura" \
+      org.opencontainers.image.description="Stesura GNOME development environment (not an application release)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/stesura" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Etc/UTC
+
+# ---------------------------------------------------------------------------
+# System packages: the common set (container/common/install/base-ubuntu.sh)
+# plus
+#   build:      build-essential gdb, GTK 4 / libadwaita / Pango dev files
+#   packaging:  appstream desktop-file-utils flatpak flatpak-builder
+#   PDF:        poppler-utils
+#   headless:   D-Bus, Xvfb, xauth, xdotool, fonts, wayland-utils
+# then the user and the directories Rust and the crate seed go into.
+# ---------------------------------------------------------------------------
+COPY container/common/install/ /usr/local/lib/common-container/install/
+RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
+        build-essential gdb libadwaita-1-dev libgtk-4-dev libpango1.0-dev pkg-config \
+        appstream desktop-file-utils poppler-utils \
+        dbus dbus-x11 fonts-dejavu-core fonts-liberation wayland-utils xauth \
+        xdotool xvfb \
+        flatpak flatpak-builder \
+ && dbus-uuidgen --ensure \
+ && /usr/local/lib/common-container/install/user.sh \
+        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed
+
+# Typst, pinned and checksum-verified.
+RUN curl -fsSL --retry 3 -o /tmp/typst.tar.xz \
+        "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
+ && echo "${TYPST_SHA256}  /tmp/typst.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/typst.tar.xz -C /tmp \
+ && install -m 0755 /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst \
+ && rm -rf /tmp/typst.tar.xz /tmp/typst-x86_64-unknown-linux-musl \
+ && typst --version
+
+# ---------------------------------------------------------------------------
+# Flatpak runtimes, system-wide: the GNOME Platform and SDK the manifest
+# names (read from it, so they follow the manifest) and the Rust extension.
+# ---------------------------------------------------------------------------
+COPY flatpak/io.github.paolo_santucci.Stesura.json /tmp/stesura-flatpak.json
+RUN runtime=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["runtime"] + "//" + m["runtime-version"])') \
+ && sdk=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["sdk"] + "//" + m["runtime-version"])') \
+ && flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+ && flatpak --system install -y --noninteractive --no-related flathub \
+        "${runtime}" "${sdk}" org.freedesktop.Sdk.Extension.rust-stable//25.08 \
+ && rm /tmp/stesura-flatpak.json
+
+ENV RUSTUP_HOME=/opt/rustup \
+    PATH=/opt/cargo/bin:${PATH}
+
+COPY container/profile.sh /tmp/profile.sh
+RUN /usr/local/lib/common-container/install/profile.sh stesura /tmp/profile.sh \
+ && rm /tmp/profile.sh
+
+USER dev
+
+# ---------------------------------------------------------------------------
+# Rust: the channel rust-toolchain.toml pins, with rustfmt and Clippy, in
+# /opt (see container/common/stacks/rust/install.sh).
+# ---------------------------------------------------------------------------
+COPY --chown=1000:1000 container/common/stacks/rust/install.sh /tmp/rust-install.sh
+COPY --chown=1000:1000 rust-toolchain.toml /tmp/rust-toolchain.toml
+RUN /tmp/rust-install.sh --toolchain-file /tmp/rust-toolchain.toml \
+        --component rustfmt --component clippy \
+ && rm /tmp/rust-install.sh /tmp/rust-toolchain.toml
+
+# ---------------------------------------------------------------------------
+# Seed: every crate in Cargo.lock, fetched against stub targets (no source
+# enters the image). stesura-bootstrap copies it into ~/.cargo.
+# ---------------------------------------------------------------------------
+COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
+COPY --chown=1000:1000 Cargo.toml Cargo.lock /tmp/stesura-deps/
+RUN mkdir /tmp/stesura-deps/src \
+ && touch /tmp/stesura-deps/src/lib.rs /tmp/stesura-deps/src/main.rs \
+ && /tmp/cargo-seed.sh /tmp/stesura-deps --locked \
+ && rm -rf /tmp/stesura-deps /tmp/cargo-seed.sh
+
+# ---------------------------------------------------------------------------
+# The common library and the project's scripts, last: editing them never
+# rebuilds the layers above.
+#   stesura-bootstrap    per-user, per-checkout set-up
+#   stesura-smoke-test   environment health checks
+# ---------------------------------------------------------------------------
+COPY container/common/lib/ /usr/local/lib/common-container/lib/
+COPY container/common/stacks/ /usr/local/lib/common-container/stacks/
+COPY container/bootstrap.sh  /usr/local/bin/stesura-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/stesura-smoke-test
+
+WORKDIR /workspace
+CMD ["bash", "-l"]

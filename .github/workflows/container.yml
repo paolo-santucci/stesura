@@ -5,7 +5,7 @@ name: Container image
 # Build the development image from container/Containerfile, prove it is
 # healthy, and publish it to GitHub Container Registry:
 #
-#   ghcr.io/<owner>/stesura:latest        main or feature/application
+#   ghcr.io/<owner>/stesura:latest        main
 #   ghcr.io/<owner>/stesura:sha-<short>   every published build
 #   ghcr.io/<owner>/stesura:YYYYMMDD      weekly scheduled rebuild (main)
 #
@@ -16,20 +16,19 @@ name: Container image
 # Every run uses the full smoke level, offline: after the bootstrap has filled
 # the home volume, the application gates (tests, smoke run, Clippy, rustfmt)
 # run with the network disabled, proving the image and the seeded crate cache
-# are self-sufficient. A manual run is only possible from main, which is not
-# the development branch, so there is no lighter default to opt out of.
+# are self-sufficient. Manual runs publish only from main, so there is no
+# lighter default to opt out of.
 #
 # The common parts come from the container/common submodule
 # (paolo-santucci/common-container); Dependabot updates it with a pull request
-# against feature/application, which this workflow tests like any other
-# change.
+# against main, which this workflow tests like any other change.
 #
 # This workflow verifies the ENVIRONMENT; application.yml and flatpak.yml
 # verify the code. Guide: CONTAINER.md.
 
 on:
   push:
-    branches: [main, feature/application]
+    branches: [main]
     paths:
       - 'container/**'
       - '.dockerignore'
@@ -70,10 +69,10 @@ jobs:
       packages: write
 
     env:
-      # main and feature/application publish (push, schedule, dispatch).
+      # Only main publishes (push, schedule, dispatch).
       # Scheduled events carry no repository payload, so the branch is
       # compared directly.
-      PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/application') }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
       TEST_TAG: stesura:test
 
     steps:

@@ -4,7 +4,7 @@ Status: implementation in progress. This is a working roadmap, not a reduction o
 
 ## Delivery policy
 
-Work on feature/application, stacked on the validated spike; no merge to main, release publication or changes to NEO without explicit approval. Use synthetic data, small reviewable commits and tests first. Never drop a parity requirement or silently change an approved architectural decision. Record actual CI results (commit and run links), blockers and assumptions in DEVELOPMENT.md. Avoid creating a parallel canonical format. Never declare a test passed before evidence exists.
+Work on a short-lived branch from main with a draft pull request into main; no merge to main, release publication or changes to NEO without explicit approval. Use synthetic data, small reviewable commits and tests first. Never drop a parity requirement or silently change an approved architectural decision. Record actual CI results (commit and run links), blockers and assumptions in DEVELOPMENT.md. Avoid creating a parallel canonical format. Never declare a test passed before evidence exists.
 
 ## Increments
 

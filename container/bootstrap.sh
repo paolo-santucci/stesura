@@ -13,8 +13,8 @@
 #   - the crate cache: the image's seed copied into ~/.cargo, then completed
 #     for the checkout's Cargo.lock (cargo fetch --locked)
 #
-# --clone checks out feature/application, the authorized implementation
-# branch (STESURA_REPO_BRANCH overrides it). No manuscript data, credential
+# --clone checks out main, the development branch (STESURA_REPO_BRANCH
+# overrides it). No manuscript data, credential
 # or signing material is set up here or stored in the image.
 #
 # Idempotent: every step checks before it changes anything. It never needs
@@ -22,7 +22,7 @@
 
 CC_PROJECT=stesura
 CC_REPO_URL="${STESURA_REPO_URL:-https://github.com/paolo-santucci/stesura.git}"
-CC_REPO_BRANCH="${STESURA_REPO_BRANCH:-feature/application}"
+CC_REPO_BRANCH="${STESURA_REPO_BRANCH:-main}"
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {

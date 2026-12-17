@@ -16,6 +16,8 @@ Use the latest verified checkpoint rather than assuming older milestone descript
 
 The NEO parity reference is `paolo-santucci/neo` at the revision pinned in the implementation plan. Treat it as read-only. Follow the GNOME Human Interface Guidelines.
 
+Before UX or interaction work, read the reference wiki index, `docs/references/README.md`, and only the pages it points you to. It summarises the sources behind spec §1.0 (NAT rules), holds a copy of NEO's documentation, and explains how to fetch the GNOME HIG locally. Follow its rules when you update it: never copy copyrighted text, and update a page when you learn something new about its source.
+
 ## 2. Engineering principles
 
 Apply **Clean Code, SOLID, SLAP and TDD** consistently.

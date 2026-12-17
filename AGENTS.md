@@ -129,7 +129,7 @@ After any non-trivial code change, run the narrowest relevant build or test targ
 
 ## 4. Autonomous implementation protocol
 
-The authorized implementation branch is `feature/application` (draft PR #3). Do not merge to main, publish releases, force-push, modify NEO or bypass branch protection without explicit owner authorization.
+The authorized implementation branch is `feature/application`. Its former stack (PRs #2, #3, #6 and #7) was merged into main on 2026-12-17 with the owner's authorization, so main and `feature/application` share that history. Each further merge to main needs its own explicit owner authorization. Do not merge to main, publish releases, force-push, modify NEO or bypass branch protection without explicit owner authorization.
 
 At the start of **every** execution, manual or scheduled:
 
@@ -138,7 +138,7 @@ At the start of **every** execution, manual or scheduled:
 3. If CI is red, fix the first reproducible failure before advancing dependent work. If green, immediately select the next bounded, testable increment in dependency order. If genuinely running, prepare an independent safe test or increment without interfering with concurrent work; do not repeatedly wait or bypass a gate. Recheck completed runs.
 4. Implement real code/tests or a necessary concrete build correction. If the planned increment is too large, complete a meaningful compatible subset. Never substitute analysis, a status report, a promise, a dummy change or an empty commit for implementation.
 5. Run relevant checks when tooling permits; otherwise record the precise limitation. Update `DEVELOPMENT.md` with requirement IDs, changes, verified evidence, assumptions, remaining gaps and next step. Do not mark new CI results as passed before observing them.
-6. Re-read branch HEAD before publishing. If it changed, reconcile with concurrent changes before writing; never overwrite another contributor's work. Publish a small atomic commit including its tests and checkpoint using a guarded ref update with `expected_sha` and no force. Verify the resulting branch HEAD, commit contents and new exact-SHA CI status. Keep the existing draft PR; do not promote or merge it.
+6. Re-read branch HEAD before publishing. If it changed, reconcile with concurrent changes before writing; never overwrite another contributor's work. Publish a small atomic commit including its tests and checkpoint using a guarded ref update with `expected_sha` and no force. Verify the resulting branch HEAD, commit contents and new exact-SHA CI status. Keep the open draft PR from `feature/application` into main, or open one if none is open; do not promote or merge it.
 7. For transient errors, retry only in a limited safe manner after checking whether the previous action took effect. If authentication, approval or human intervention is required, stop that action and report the observed blocker. Never bypass permissions or invent success.
 
 If a safe useful increment cannot be completed, document the precise observed reason; report zero code progress and any independent work actually completed.

@@ -4,7 +4,7 @@ A native GNOME word processor for authors, designed to make writing a book feel 
 
 **Development branch: not ready for user testing or real manuscripts.** The first vertical slice supports a local library, new books, one continuous plain-prose chapter, native text editing and conservative autosave. The paginated editor and Typst experiments are retained separately in spikes/native-pagination. All NEO parity requirements remain in scope.
 
-- [Product specification v0.4](docs/SPECIFICATION.md)
+- [Product specification v0.5](docs/SPECIFICATION.md)
 - [Technical memory](DEVELOPMENT.md)
 - [Implementation plan and acceptance gates](docs/IMPLEMENTATION.md)
 - [Rendering spike](spikes/native-pagination/RESULTS.md)

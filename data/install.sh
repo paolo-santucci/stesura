@@ -12,3 +12,4 @@ install -Dm644 "$root/data/$id.desktop" "$2/share/applications/$id.desktop"
 install -Dm644 "$root/data/$id.metainfo.xml" "$2/share/metainfo/$id.metainfo.xml"
 # Use the current repository artwork without modifying its source.
 install -Dm644 "$root/design/icons/stesura.svg" "$2/share/icons/hicolor/scalable/apps/$id.svg"
+install -Dm644 "$root/design/icons/stesura-symbolic.svg" "$2/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"

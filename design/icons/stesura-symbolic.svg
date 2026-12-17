@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<title>Stesura symbolic</title>
+<g fill="#2e3436">
+<path d="M3 2 Q5 1.5 7 3 V7 H4 Z M9 3 Q11 1.5 13 2 L12 7 H9 Z"/>
+<rect x="1" y="5" width="2" height="3"/><rect x="13" y="5" width="2" height="3"/><rect x="3" y="6" width="10" height="1"/>
+<path fill-rule="evenodd" d="M4 7 H12 L14 12 V14 Q14 15 13 15 H3 Q2 15 2 14 V12 Z M7 7 V8 H5 V10 H11 V8 H9 V7 Z M4 11 H6 V12 H4 Z M7 11 H9 V12 H7 Z M10 11 H12 V12 H10 Z M5 13 H11 V14 H5 Z"/>
+</g>
+</svg>

@@ -50,7 +50,10 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-type Outcome = (std::io::Result<ProjectedGroup>, projected_action::SelectionSnapshot);
+type Outcome = (
+    std::io::Result<ProjectedGroup>,
+    projected_action::SelectionSnapshot,
+);
 type Completed = Rc<RefCell<Option<Outcome>>>;
 
 // Supply a single staged action without capturing a borrowed library in a

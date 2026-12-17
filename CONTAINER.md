@@ -57,7 +57,7 @@ image environment (`su -`, SSH, some terminal integrations).
 podman pull ghcr.io/paolo-santucci/stesura:latest
 ```
 
-Tags: `latest` (the last build of `main` or `feature/application`),
+Tags: `latest` (the last build of `main`),
 `sha-<commit>` (every published build) and `YYYYMMDD` (weekly rebuild). OS
 packages and Flatpak branches are not locked to exact revisions: for an exact
 snapshot use the digest. If the pull is denied, the package is private: log
@@ -84,7 +84,7 @@ airtight-box stesura --image ghcr.io/paolo-santucci/stesura:latest \
     --pids 4096 --memory 8g
 
 airtight-box --enter stesura
-stesura-bootstrap --clone        # clones feature/application into ~/stesura, then sets up
+stesura-bootstrap --clone        # clones main into ~/stesura, then sets up
 cd ~/stesura
 cargo test --locked
 cargo run --locked               # opens Stesura on your desktop
@@ -174,7 +174,7 @@ checks before it changes anything, so you can run it again at any time.
 | --- | --- |
 | git identity | Asks for `user.name` and `user.email` if they are missing; sets `init.defaultBranch=main` and `core.editor=vim` only when unset |
 | GitHub CLI | Uses `GH_TOKEN`/`GITHUB_TOKEN` if set, otherwise runs `gh auth login` and `gh auth setup-git` |
-| Checkout | Finds the checkout (current directory, `/workspace`, `~/stesura`) or clones `feature/application` with `--clone[=DIR]` |
+| Checkout | Finds the checkout (current directory, `/workspace`, `~/stesura`) or clones `main` with `--clone[=DIR]` |
 | safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
 | Rust toolchain | Installs the channel the checkout's `rust-toolchain.toml` pins if the image does not have it (it then lives in that container only: pull a newer image) |
 | Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for whatever the checkout's `Cargo.lock` still needs |
@@ -186,7 +186,7 @@ stesura-bootstrap [options]
   --interactive        prompt even when stdin does not look like a terminal
   --repo DIR           the checkout
   --clone[=DIR]        clone the repository into DIR (default ~/stesura),
-                       branch feature/application
+                       branch main
   --skip-project-setup skip Stesura's steps (the pinned toolchain, the crate
                        cache)
   --skip-smoke-test    do not run the smoke test at the end
@@ -280,10 +280,11 @@ pulling from GHCR is quicker.
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` or `feature/application` touching `container/**`, `.dockerignore`, `.gitmodules`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
+| Push to `main` touching `container/**`, `.dockerignore`, `.gitmodules`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
 | Pull request touching the same paths | yes | no |
 | Weekly schedule (Monday 06:17 UTC, from `main`): Ubuntu security fixes, new `gh` releases, Flatpak updates | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
-| Manual run on `main` or `feature/application` | yes | yes |
+| Manual run on `main` | yes | yes |
+| Manual run on another branch | yes | no |
 
 Every run lints the scripts in `container/` with shellcheck (following the
 common frameworks), executes the
@@ -294,9 +295,7 @@ rustfmt. Nothing is published unless every step passes. Registry login uses
 the workflow's scoped `GITHUB_TOKEN`.
 
 Dependabot (`.github/dependabot.yml`) opens a pull request against
-`feature/application` when `container/common` changes; the same workflow
-tests it. Dependabot reads its configuration from `main`, so it starts once
-the file reaches `main`.
+`main` when `container/common` changes; the same workflow tests it.
 
 ## What the image does not contain
 

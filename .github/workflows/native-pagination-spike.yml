@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - spike/native-pagination
+      - main
     paths:
       - 'spikes/native-pagination/**'
       - '.github/workflows/native-pagination-spike.yml'

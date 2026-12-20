@@ -86,8 +86,8 @@ airtight-box stesura --image ghcr.io/paolo-santucci/stesura:latest \
 airtight-box --enter stesura
 stesura-bootstrap --clone        # clones main into ~/stesura, then sets up
 cd ~/stesura
-cargo test --locked
-cargo run --locked               # opens Stesura on your desktop
+cargo test --locked --workspace
+cargo run --locked -p stesura    # opens Stesura on your desktop
 ```
 
 - **Home:** `/home/stesura` inside the container, `~/airtight-home/stesura`
@@ -205,25 +205,28 @@ check and reports all problems at once; warnings do not fail the run.
 | Level | Checks |
 | --- | --- |
 | *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.8, libadwaita, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
-| `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, `cargo test --locked --no-default-features` (domain tests) passes |
-| `--full` | Also what `application.yml` runs: `cargo test --locked`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke`), `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
+| `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, the workspace has exactly the `stesura` and `stesura-core` packages, `cargo test --locked -p stesura-core` (core tests) passes |
+| `--full` | Also what `application.yml` runs: `cargo test --locked --workspace`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke`), `cargo clippy --locked --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
 
 ```bash
 stesura-smoke-test              # the image, offline, in under a minute
-stesura-smoke-test --project    # plus the contract and domain tests
+stesura-smoke-test --project    # plus the contract and core tests
 stesura-smoke-test --full       # plus the application gates
 ```
 
 ## Daily work
 
+The repository is a Cargo workspace: the application package `stesura` at the
+root and the GTK-free `stesura-core` in `crates/stesura-core`.
+
 The gates of `AGENTS.md` section 5 run unchanged inside the container, from
 the repository root:
 
 ```sh
-cargo test --locked --no-default-features
-cargo test --locked
-xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
-cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked -p stesura-core
+cargo test --locked --workspace
+xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
+cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 python3 tests/test_packaging.py
 desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
@@ -269,7 +272,7 @@ in the commands above. Build arguments:
 
 The Rust channel comes from `rust-toolchain.toml` and the Flatpak refs from
 the manifest, so the image follows the repository. Only `Cargo.toml`,
-`Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest, the files in
+`crates/stesura-core/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest, the files in
 `container/` and the common parts are sent to the build (`.dockerignore`, which Podman
 reads too). Installing the Flatpak SDK makes the build large and slow;
 pulling from GHCR is quicker.
@@ -280,7 +283,7 @@ pulling from GHCR is quicker.
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` touching `container/**`, `.dockerignore`, `.gitmodules`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
+| Push to `main` touching `container/**`, `.dockerignore`, `.gitmodules`, `Cargo.toml`, `crates/**/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, the Flatpak manifest or the workflow | yes | `latest`, `sha-<commit>` |
 | Pull request touching the same paths | yes | no |
 | Weekly schedule (Monday 06:17 UTC, from `main`): Ubuntu security fixes, new `gh` releases, Flatpak updates | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
 | Manual run on `main` | yes | yes |
@@ -290,7 +293,7 @@ Every run lints the scripts in `container/` with shellcheck (following the
 common frameworks), executes the
 image smoke test without network, runs the bootstrap (with network) into a
 home volume, then the `--full` smoke test **with the network disabled**: the
-contract, domain and native tests, the headless smoke run, Clippy and
+contract, core and workspace tests, the headless smoke run, Clippy and
 rustfmt. Nothing is published unless every step passes. Registry login uses
 the workflow's scoped `GITHUB_TOKEN`.
 

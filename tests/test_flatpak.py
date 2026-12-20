@@ -20,6 +20,9 @@ class FlatpakTests(unittest.TestCase):
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc"
         })
 
+    def test_runtime_version(self):
+        self.assertEqual(self.manifest["runtime-version"], "50")
+
     def test_offline_locked_build(self):
         self.assertEqual(self.manifest["build-options"]["env"]["CARGO_NET_OFFLINE"], "true")
         module = self.manifest["modules"][0]

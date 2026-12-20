@@ -4,9 +4,9 @@ use super::projected_action;
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use stesura::editing_session::{EditingSession, ProjectedGroup};
-use stesura::manuscript::Manuscript;
-use stesura::storage::Library;
+use stesura_core::editing_session::{EditingSession, ProjectedGroup};
+use stesura_core::manuscript::Manuscript;
+use stesura_core::storage::Library;
 
 pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     let mut book = library.create("Projected group smoke", "it-IT")?;

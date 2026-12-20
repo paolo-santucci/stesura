@@ -679,6 +679,17 @@ dependencies = [
  "gtk4",
  "libadwaita",
  "serde",
+ "stesura-core",
+ "tempfile",
+ "toml 0.8.23",
+ "uuid",
+]
+
+[[package]]
+name = "stesura-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "tempfile",
  "toml 0.8.23",
  "uuid",

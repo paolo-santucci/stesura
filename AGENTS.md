@@ -148,10 +148,10 @@ If a safe useful increment cannot be completed, document the precise observed re
 Follow the actual workflows in `.github/workflows/application.yml` and `.github/workflows/flatpak.yml`. Core checks from the repository root:
 
 ```sh
-cargo test --locked --no-default-features
-cargo test --locked
-xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
-cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked -p stesura-core
+cargo test --locked --workspace
+xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
+cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 python3 tests/test_packaging.py
 desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop

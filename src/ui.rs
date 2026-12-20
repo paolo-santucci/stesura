@@ -6,7 +6,7 @@ use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
-use stesura::storage::{Library, OpenedBook};
+use stesura_core::storage::{Library, OpenedBook};
 use uuid::Uuid;
 
 mod projected_action;
@@ -560,7 +560,7 @@ fn recovery_smoke(
 ) -> Result<(), Box<dyn std::error::Error>> {
     use serde::Serialize;
     use std::fs;
-    use stesura::storage::Manifest;
+    use stesura_core::storage::Manifest;
 
     #[derive(Serialize)]
     struct Intent<'a> {
@@ -581,7 +581,7 @@ fn recovery_smoke(
     let directory = root.join("books").join(id.to_string());
     let chapter_path = directory.join(&book.manifest.chapters[0].file);
     let before = fs::read_to_string(&chapter_path)?;
-    let after = stesura::markdown::encode("Recuperato. 🌱")?;
+    let after = stesura_core::markdown::encode("Recuperato. 🌱")?;
     let journal = directory.join(".pending-save.toml");
     let source = toml::to_string(&Intent {
         version: 1,

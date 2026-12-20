@@ -14,10 +14,11 @@
 #               read back), the desktop validators, Xvfb, D-Bus, the Flatpak
 #               runtimes, the crate cache seed. No repository, no network.
 #   --project   also the checkout: its toolchain is installed, Cargo.lock is
-#               committed and resolves offline, the packaging and Flatpak
-#               contract tests, the desktop file and the AppStream metadata
-#               validate, and the domain tests pass.
-#   --full      also what application.yml runs: the native build and tests,
+#               committed and resolves offline, the workspace has exactly its
+#               two packages, the packaging and Flatpak contract tests, the
+#               desktop file and the AppStream metadata validate, and the
+#               core tests pass.
+#   --full      also what application.yml runs: the workspace build and tests,
 #               the headless application smoke run, strict Clippy and
 #               rustfmt.
 #
@@ -59,7 +60,7 @@ typst_works() {
 smoke_run() {
     local runtime rc
     runtime=$(mktemp -d)
-    XDG_RUNTIME_DIR="$runtime" xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+    XDG_RUNTIME_DIR="$runtime" xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
     rc=$?
     rm -rf "$runtime"
     return "$rc"
@@ -94,6 +95,14 @@ cc_smoke_image() {
     done
 }
 
+# Exactly the application and the core: a missing or extra member would let the
+# workspace-wide gates cover something else than CI does.
+workspace_members_ok() {
+    local metadata
+    metadata=$(cargo metadata --locked --offline --format-version 1 --no-deps) || return 1
+    jq -e '[.packages[].name] | sort == ["stesura", "stesura-core"]' <<<"$metadata" >/dev/null
+}
+
 # --project and --full, run inside the checkout.
 cc_smoke_project() {
     local want image
@@ -109,18 +118,19 @@ cc_smoke_project() {
         cc_bad "Cargo.lock" "Cargo.lock is not tracked by git"
     fi
 
-    cc_section "Contract tests and domain tests"
+    cc_section "Contract tests and core tests"
+    cc_check "workspace members are stesura and stesura-core" workspace_members_ok
     cc_check "python3 tests/test_packaging.py" python3 tests/test_packaging.py
     cc_check "python3 tests/test_flatpak.py" python3 tests/test_flatpak.py
     cc_check "desktop-file-validate" desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
     cc_check "appstreamcli validate --no-net" appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
-    cc_check "cargo test --locked --no-default-features (domain)" cargo test --locked --no-default-features
+    cc_check "cargo test --locked -p stesura-core" cargo test --locked -p stesura-core
 
     if cc_level_at_least full; then
         cc_section "Full verification (what application.yml runs)"
-        cc_check "cargo test --locked (native)" cargo test --locked
-        cc_check "application smoke (xvfb-run dbus-run-session cargo run -- --smoke)" smoke_run
-        cc_check "cargo clippy --all-targets -D warnings" cargo clippy --locked --all-targets -- -D warnings
+        cc_check "cargo test --locked --workspace" cargo test --locked --workspace
+        cc_check "application smoke (xvfb-run dbus-run-session cargo run -p stesura -- --smoke)" smoke_run
+        cc_check "cargo clippy --workspace --all-targets -D warnings" cargo clippy --locked --workspace --all-targets -- -D warnings
         cc_check "cargo fmt --check" cargo fmt --all -- --check
     fi
 }

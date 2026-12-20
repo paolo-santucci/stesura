@@ -6,6 +6,10 @@
 !Cargo.toml
 !Cargo.lock
 !rust-toolchain.toml
+!crates/
+crates/**
+!crates/stesura-core/
+!crates/stesura-core/Cargo.toml
 !flatpak/
 flatpak/**
 !flatpak/io.github.paolo_santucci.Stesura.json

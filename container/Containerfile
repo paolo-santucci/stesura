@@ -107,12 +107,15 @@ RUN /tmp/rust-install.sh --toolchain-file /tmp/rust-toolchain.toml \
 
 # ---------------------------------------------------------------------------
 # Seed: every crate in Cargo.lock, fetched against stub targets (no source
-# enters the image). stesura-bootstrap copies it into ~/.cargo.
+# enters the image). Every workspace member needs its manifest and a stub, or
+# cargo cannot load the workspace. stesura-bootstrap copies the seed into
+# ~/.cargo.
 # ---------------------------------------------------------------------------
 COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
 COPY --chown=1000:1000 Cargo.toml Cargo.lock /tmp/stesura-deps/
-RUN mkdir /tmp/stesura-deps/src \
- && touch /tmp/stesura-deps/src/lib.rs /tmp/stesura-deps/src/main.rs \
+COPY --chown=1000:1000 crates/stesura-core/Cargo.toml /tmp/stesura-deps/crates/stesura-core/
+RUN mkdir /tmp/stesura-deps/src /tmp/stesura-deps/crates/stesura-core/src \
+ && touch /tmp/stesura-deps/src/main.rs /tmp/stesura-deps/crates/stesura-core/src/lib.rs \
  && /tmp/cargo-seed.sh /tmp/stesura-deps --locked \
  && rm -rf /tmp/stesura-deps /tmp/cargo-seed.sh
 

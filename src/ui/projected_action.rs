@@ -5,7 +5,7 @@ use gtk::prelude::*;
 use std::cell::RefCell;
 use std::io;
 use std::rc::Rc;
-use stesura::editing_session::{ProjectedEdit, ProjectedGroup};
+use stesura_core::editing_session::{ProjectedEdit, ProjectedGroup};
 
 /// The native insertion and selection-bound offsets before a user action.
 /// These offsets are valid only for the corresponding original projection.

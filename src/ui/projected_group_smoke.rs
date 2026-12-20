@@ -13,7 +13,7 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     let id = book.manifest.book.id;
     let chapter = book.manifest.chapters[0].id;
     library.save_chapter(&mut book, chapter, "È🌱fine")?;
-    let mut session = EditingSession::open(library, id)?;
+    let mut session = EditingSession::open(library.clone(), id)?;
     let projection = Manuscript::from_book(session.book())?.project();
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&projection.text);
@@ -82,7 +82,7 @@ fn rejects_divergence(library: &Library) -> Result<(), Box<dyn std::error::Error
     let first = book.manifest.chapters[0].id;
     library.save_chapter(&mut book, first, "È")?;
     let second = library.append_chapter(&mut book, None, "漢")?;
-    let session = EditingSession::open(library, id)?;
+    let session = EditingSession::open(library.clone(), id)?;
     let projection = Manuscript::from_book(session.book())?.project();
 
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
@@ -117,7 +117,7 @@ fn restores_rejected_selection(library: &Library) -> Result<(), Box<dyn std::err
     let chapter = book.manifest.chapters[0].id;
     library.save_chapter(&mut book, chapter, "È🌱")?;
     library.append_chapter(&mut book, None, "漢é")?;
-    let session = EditingSession::open(library, id)?;
+    let session = EditingSession::open(library.clone(), id)?;
     let projection = Manuscript::from_book(session.book())?.project();
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&projection.text);

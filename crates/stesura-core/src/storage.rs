@@ -72,6 +72,13 @@ impl OpenedBook {
     }
 }
 
+/// Handle to the books below one root directory.
+///
+/// A clone is an independent handle to the same directory. It holds no lock
+/// and no cached disk state: each operation takes the per-book lock it needs
+/// and verifies the caller's `OpenedBook` against disk, so a write made
+/// through one handle surfaces as a conflict through any other.
+#[derive(Clone)]
 pub struct Library {
     books: PathBuf,
 }

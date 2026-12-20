@@ -1,7 +1,7 @@
 //! Temporary projected edits, isolated from storage and history.
 
 use crate::manuscript::{Manuscript, Position, Projection};
-use std::io;
+use crate::{Error, Result};
 use uuid::Uuid;
 
 /// A replacement in the projected manuscript, measured in Unicode scalars.
@@ -45,13 +45,12 @@ impl ProjectedGroup {
     /// Apply an edit relative to the preceding preview.
     ///
     /// # Errors
-    /// An invalid edit permanently invalidates this group.
-    pub fn replace(&mut self, edit: &ProjectedEdit<'_>) -> io::Result<Position> {
+    /// An invalid edit reports [`Error::InvalidLocation`] or
+    /// [`Error::UnsupportedText`] and permanently invalidates this group,
+    /// which then reports [`Error::StaleProjection`].
+    pub fn replace(&mut self, edit: &ProjectedEdit<'_>) -> Result<Position> {
         if self.invalid {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Projected group is invalid",
-            ));
+            return Err(Error::StaleProjection);
         }
         let projection = self.after.project();
         let result = projection.position(edit.start).and_then(|start| {
@@ -67,12 +66,9 @@ impl ProjectedGroup {
         self,
         book_id: Uuid,
         current: &Manuscript,
-    ) -> io::Result<(Manuscript, Option<Position>)> {
+    ) -> Result<(Manuscript, Option<Position>)> {
         if self.invalid || self.book_id != book_id || &self.before != current {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Projected group is invalid or stale",
-            ));
+            return Err(Error::StaleProjection);
         }
         Ok((self.after, self.caret))
     }

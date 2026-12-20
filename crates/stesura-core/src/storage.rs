@@ -1,6 +1,7 @@
 //! Local book storage. The UI never constructs a path from a title.
 //! Ordered multi-chapter storage. Chapter identity is independent of order and title.
 
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -52,23 +53,23 @@ pub struct OpenedBook {
 
 impl OpenedBook {
     /// Compatibility with the one-chapter UI. Never silently omit other chapters.
-    pub fn prose(&self) -> io::Result<String> {
+    pub fn prose(&self) -> Result<String> {
         if self.manifest.chapters.len() != 1 {
-            return Err(invalid("The current editor only supports one chapter"));
+            return Err(Error::MultiChapterUnsupported);
         }
         self.chapter_prose(self.manifest.chapters[0].id)
     }
 
-    pub fn chapter_prose(&self, id: Uuid) -> io::Result<String> {
+    pub fn chapter_prose(&self, id: Uuid) -> Result<String> {
         crate::markdown::decode(&self.markdown[self.chapter_index(id)?])
     }
 
-    fn chapter_index(&self, id: Uuid) -> io::Result<usize> {
+    fn chapter_index(&self, id: Uuid) -> Result<usize> {
         self.manifest
             .chapters
             .iter()
             .position(|chapter| chapter.id == id)
-            .ok_or_else(|| invalid("Unknown chapter"))
+            .ok_or(Error::InvalidLocation)
     }
 }
 
@@ -84,7 +85,7 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn open(root: &Path) -> io::Result<Self> {
+    pub fn open(root: &Path) -> Result<Self> {
         fs::create_dir_all(root)?;
         directory(root)?;
         let books = root.join("books");
@@ -93,7 +94,7 @@ impl Library {
         Ok(Self { books })
     }
 
-    pub fn list(&self) -> io::Result<Vec<Manifest>> {
+    pub fn list(&self) -> Result<Vec<Manifest>> {
         directory(&self.books)?;
         let mut books = Vec::new();
         for entry in fs::read_dir(&self.books)? {
@@ -116,11 +117,11 @@ impl Library {
         Ok(books)
     }
 
-    pub fn create(&self, title: &str, language: &str) -> io::Result<OpenedBook> {
+    pub fn create(&self, title: &str, language: &str) -> Result<OpenedBook> {
         directory(&self.books)?;
         let title = title.trim();
         if title.is_empty() || title.chars().any(char::is_control) {
-            return Err(invalid("Enter a nonempty book title"));
+            return Err(Error::InvalidTitle);
         }
         let book_id = Uuid::new_v4();
         let chapter_id = Uuid::new_v4();
@@ -144,7 +145,7 @@ impl Library {
         let manuscript = stage.path().join("manuscript");
         fs::create_dir(&manuscript)?;
         durable_create(&stage.path().join(&manifest.chapters[0].file), b"")?;
-        let source = toml::to_string_pretty(&manifest).map_err(invalid)?;
+        let source = toml::to_string_pretty(&manifest).map_err(|_| Error::Serialization)?;
         durable_create(&stage.path().join("book.toml"), source.as_bytes())?;
         sync_directory(&manuscript)?;
         sync_directory(stage.path())?;
@@ -156,7 +157,7 @@ impl Library {
         })
     }
 
-    pub fn load(&self, id: Uuid) -> io::Result<OpenedBook> {
+    pub fn load(&self, id: Uuid) -> Result<OpenedBook> {
         let _lock = self.lock_book(id)?;
         self.require_no_pending(id)?;
         let manifest = self.manifest(id)?;
@@ -170,33 +171,31 @@ impl Library {
     }
 
     /// The old single-chapter editor is fail-closed for multi-chapter books.
-    pub fn save(&self, opened: &mut OpenedBook, prose: &str) -> io::Result<()> {
+    pub fn save(&self, opened: &mut OpenedBook, prose: &str) -> Result<()> {
         if opened.manifest.chapters.len() != 1 {
-            return Err(invalid("The current editor only supports one chapter"));
+            return Err(Error::MultiChapterUnsupported);
         }
         let id = opened.manifest.chapters[0].id;
         self.save_chapter(opened, id, prose)
     }
 
     /// Persist only the changed chapter, preserving the other files' mtimes.
-    pub fn save_chapter(&self, opened: &mut OpenedBook, id: Uuid, prose: &str) -> io::Result<()> {
+    pub fn save_chapter(&self, opened: &mut OpenedBook, id: Uuid, prose: &str) -> Result<()> {
         let _lock = self.lock_book(opened.manifest.book.id)?;
         let next = crate::markdown::encode(prose)?;
         let index = opened.chapter_index(id)?;
         self.verify(opened)?;
         let path = self.chapter_path(opened.manifest.book.id, id)?;
-        let parent = path
-            .parent()
-            .ok_or_else(|| invalid("Missing chapter directory"))?;
+        let parent = path.parent().ok_or(Error::InvalidBook)?;
         if next == opened.markdown[index] {
-            return sync_directory(parent);
+            return Ok(sync_directory(parent)?);
         }
         let temp = prepared_file(parent, next.as_bytes())?;
         self.verify(opened)?;
         temp.persist(&path).map_err(|error| error.error)?;
         // Retain the new comparison baseline even if directory fsync fails.
         opened.markdown[index] = next;
-        sync_directory(parent)
+        Ok(sync_directory(parent)?)
     }
 
     /// Append through a recoverable journal without rewriting existing chapters.
@@ -205,7 +204,7 @@ impl Library {
         opened: &mut OpenedBook,
         title: Option<&str>,
         prose: &str,
-    ) -> io::Result<Uuid> {
+    ) -> Result<Uuid> {
         let _lock = self.lock_book(opened.manifest.book.id)?;
         let title = chapter_title(title)?;
         let source = crate::markdown::encode(prose)?;
@@ -217,7 +216,7 @@ impl Library {
         opened: &mut OpenedBook,
         id: Uuid,
         title: Option<&str>,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         ChapterMetadataChange::rename(opened, id, title)?.apply(self, opened)
     }
 
@@ -227,23 +226,23 @@ impl Library {
         opened: &mut OpenedBook,
         id: Uuid,
         destination: usize,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         ChapterMetadataChange::reorder(opened, id, destination)?.apply(self, opened)
     }
 
     /// A comparison protocol, not a distributed lock: external applications
     /// can still race the final rename. Full conflict recovery remains a gate.
-    fn verify(&self, opened: &OpenedBook) -> io::Result<()> {
+    fn verify(&self, opened: &OpenedBook) -> Result<()> {
         self.require_no_pending(opened.manifest.book.id)?;
         if self.manifest(opened.manifest.book.id)? != opened.manifest
             || opened.markdown.len() != opened.manifest.chapters.len()
         {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         for (chapter, source) in opened.manifest.chapters.iter().zip(&opened.markdown) {
             let path = self.chapter_path(opened.manifest.book.id, chapter.id)?;
             if regular_text(&path)? != *source {
-                return Err(conflict());
+                return Err(Error::Conflict);
             }
         }
         Ok(())
@@ -254,13 +253,13 @@ impl Library {
         opened: &mut OpenedBook,
         next: Manifest,
         markdown: Vec<String>,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         self.verify(opened)?;
         let parent = self.books.join(opened.manifest.book.id.to_string());
         if next == opened.manifest {
-            return sync_directory(&parent);
+            return Ok(sync_directory(&parent)?);
         }
-        let source = toml::to_string_pretty(&next).map_err(invalid)?;
+        let source = toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?;
         let temp = prepared_file(&parent, source.as_bytes())?;
         self.verify(opened)?;
         temp.persist(parent.join("book.toml"))
@@ -268,38 +267,42 @@ impl Library {
         // Update both parts of the snapshot once the manifest is visible.
         opened.manifest = next;
         opened.markdown = markdown;
-        sync_directory(&parent)
+        Ok(sync_directory(&parent)?)
     }
 
-    fn manifest(&self, id: Uuid) -> io::Result<Manifest> {
+    fn manifest(&self, id: Uuid) -> Result<Manifest> {
         directory(&self.books)?;
         let book_dir = self.books.join(id.to_string());
         directory(&book_dir)?;
-        let manifest: Manifest =
-            toml::from_str(&regular_text(&book_dir.join("book.toml"))?).map_err(invalid)?;
+        // The parser's message quotes the file, so it is dropped here.
+        let manifest: Manifest = toml::from_str(&regular_text(&book_dir.join("book.toml"))?)
+            .map_err(|_| Error::InvalidBook)?;
         if manifest.schema_version != SCHEMA_VERSION
             || manifest.book.id != id
             || manifest.book.format != "novel"
             || manifest.chapters.is_empty()
         {
-            return Err(invalid(
-                "Unsupported book schema or structure; original files untouched",
-            ));
+            return Err(Error::InvalidBook);
         }
         let mut ids = HashSet::new();
         for chapter in &manifest.chapters {
             if chapter.kind != "chapter"
                 || chapter.file != chapter_file(chapter.id)
                 || !ids.insert(chapter.id)
-                || chapter_title(chapter.title.as_deref())? != chapter.title
+                // A stored title that is rejected or not normalised makes the
+                // book invalid; it is not a title the caller typed.
+                || !matches!(
+                    chapter_title(chapter.title.as_deref()),
+                    Ok(title) if title == chapter.title
+                )
             {
-                return Err(invalid("Invalid chapter path, title, type or duplicate ID"));
+                return Err(Error::InvalidBook);
             }
         }
         Ok(manifest)
     }
 
-    fn chapter_path(&self, book_id: Uuid, chapter_id: Uuid) -> io::Result<PathBuf> {
+    fn chapter_path(&self, book_id: Uuid, chapter_id: Uuid) -> Result<PathBuf> {
         let book = self.books.join(book_id.to_string());
         directory(&book)?;
         let dir = book.join("manuscript");
@@ -308,9 +311,9 @@ impl Library {
     }
 }
 
-fn chapter_title(title: Option<&str>) -> io::Result<Option<String>> {
+fn chapter_title(title: Option<&str>) -> Result<Option<String>> {
     match title.map(str::trim).filter(|title| !title.is_empty()) {
-        Some(title) if title.chars().any(char::is_control) => Err(invalid("Invalid chapter title")),
+        Some(title) if title.chars().any(char::is_control) => Err(Error::InvalidTitle),
         Some(title) => Ok(Some(title.to_owned())),
         None => Ok(None),
     }
@@ -327,29 +330,18 @@ fn chapter_file(id: Uuid) -> String {
     format!("manuscript/{id}.md")
 }
 
-fn invalid(error: impl std::fmt::Display) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
-}
-
-fn conflict() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::AlreadyExists,
-        "Book changed externally. Save stopped; copy your unsaved text before leaving.",
-    )
-}
-
-fn directory(path: &Path) -> io::Result<()> {
+fn directory(path: &Path) -> Result<()> {
     if !fs::symlink_metadata(path)?.file_type().is_dir() {
-        return Err(invalid("Expected a real directory, not a symlink"));
+        return Err(Error::InvalidBook);
     }
     Ok(())
 }
 
-fn regular_text(path: &Path) -> io::Result<String> {
+fn regular_text(path: &Path) -> Result<String> {
     if !fs::symlink_metadata(path)?.file_type().is_file() {
-        return Err(invalid("Expected a regular file, not a symlink"));
+        return Err(Error::InvalidBook);
     }
-    fs::read_to_string(path)
+    Ok(fs::read_to_string(path)?)
 }
 
 fn durable_create(path: &Path, data: &[u8]) -> io::Result<()> {
@@ -368,6 +360,7 @@ fn sync_directory(path: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Error;
 
     fn library() -> (tempfile::TempDir, Library) {
         let root = tempfile::tempdir().unwrap();
@@ -402,9 +395,11 @@ mod tests {
             .chapter_path(book.manifest.book.id, book.manifest.chapters[0].id)
             .unwrap();
         fs::write(&path, "outside").unwrap();
-        let error = library.save(&mut book, "local").unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
-        assert_eq!(fs::read_to_string(path).unwrap(), "outside");
+        for _ in 0..2 {
+            let result = library.save(&mut book, "local");
+            assert!(matches!(result, Err(Error::Conflict)));
+            assert_eq!(fs::read_to_string(&path).unwrap(), "outside");
+        }
     }
 
     #[test]
@@ -418,8 +413,14 @@ mod tests {
         fs::write(&outside, "untouched").unwrap();
         fs::remove_file(&path).unwrap();
         std::os::unix::fs::symlink(&outside, &path).unwrap();
-        assert!(library.load(book.manifest.book.id).is_err());
-        assert!(library.save(&mut book, "local").is_err());
+        assert!(matches!(
+            library.load(book.manifest.book.id),
+            Err(Error::InvalidBook)
+        ));
+        assert!(matches!(
+            library.save(&mut book, "local"),
+            Err(Error::InvalidBook)
+        ));
         assert_eq!(fs::read_to_string(outside).unwrap(), "untouched");
     }
 
@@ -440,7 +441,10 @@ mod tests {
             .chapter_path(book.manifest.book.id, book.manifest.chapters[0].id)
             .unwrap();
         fs::write(&path, "*existing formatting*").unwrap();
-        assert!(library.load(book.manifest.book.id).is_err());
+        assert!(matches!(
+            library.load(book.manifest.book.id),
+            Err(Error::UnsupportedText)
+        ));
         assert_eq!(fs::read_to_string(path).unwrap(), "*existing formatting*");
     }
 
@@ -481,7 +485,10 @@ mod tests {
         );
         assert_eq!(reopened.chapter_prose(first).unwrap(), "Prima scena.");
         assert_eq!(reopened.chapter_prose(second).unwrap(), "È l’alba. 🌱\n");
-        assert!(reopened.prose().is_err());
+        assert!(matches!(
+            reopened.prose(),
+            Err(Error::MultiChapterUnsupported)
+        ));
     }
 
     #[test]
@@ -497,9 +504,10 @@ mod tests {
             .join("book.toml");
         let first_time = fs::metadata(&first_path).unwrap().modified().unwrap();
         let manifest_time = fs::metadata(&manifest_path).unwrap().modified().unwrap();
-        assert!(library
-            .save(&mut book, "unsafe single-chapter save")
-            .is_err());
+        assert!(matches!(
+            library.save(&mut book, "unsafe single-chapter save"),
+            Err(Error::MultiChapterUnsupported)
+        ));
         library.save_chapter(&mut book, second, "Updated").unwrap();
         assert_eq!(
             fs::metadata(&first_path).unwrap().modified().unwrap(),
@@ -527,7 +535,10 @@ mod tests {
         let second = library.append_chapter(&mut book, None, "Two").unwrap();
         let path = library.chapter_path(book.manifest.book.id, second).unwrap();
         fs::write(&path, "outside").unwrap();
-        assert!(library.save_chapter(&mut book, first, "local").is_err());
+        assert!(matches!(
+            library.save_chapter(&mut book, first, "local"),
+            Err(Error::Conflict)
+        ));
         assert!(library.move_chapter(&mut book, first, 1).is_err());
         assert!(library.append_chapter(&mut book, None, "Three").is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), "outside");
@@ -541,10 +552,11 @@ mod tests {
         let id = book.manifest.book.id;
         let second = library.append_chapter(&mut book, None, "Two").unwrap();
         fs::remove_file(library.chapter_path(id, second).unwrap()).unwrap();
-        assert!(library.load(id).is_err());
-        assert!(library
-            .set_chapter_title(&mut book, second, Some("new"))
-            .is_err());
+        assert!(matches!(library.load(id), Err(Error::Io(_))));
+        assert!(matches!(
+            library.set_chapter_title(&mut book, second, Some("new")),
+            Err(Error::Io(_))
+        ));
         let mut duplicate = book.manifest.clone();
         duplicate.chapters.push(duplicate.chapters[0].clone());
         fs::write(
@@ -552,6 +564,152 @@ mod tests {
             toml::to_string_pretty(&duplicate).unwrap(),
         )
         .unwrap();
-        assert!(library.manifest(id).is_err());
+        assert!(matches!(library.manifest(id), Err(Error::InvalidBook)));
+    }
+
+    /// Every file below `dir` with its bytes, except the lock that readers create.
+    pub(super) fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut files = Vec::new();
+        let mut pending = vec![dir.to_path_buf()];
+        // Depth-first walk; the result is sorted so that two snapshots compare.
+        while let Some(current) = pending.pop() {
+            for entry in fs::read_dir(current).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else if !path.ends_with(".write-lock") {
+                    files.push((path.clone(), fs::read(path).unwrap()));
+                }
+            }
+        }
+        files.sort();
+        files
+    }
+
+    #[test]
+    fn broken_manifest_is_invalid_and_its_text_is_not_reported() {
+        let (_root, library) = library();
+        let id = library.create("Book", "en").unwrap().manifest.book.id;
+        let dir = library.books.join(id.to_string());
+        fs::write(dir.join("book.toml"), "title = SEGRETO-7f3a [").unwrap();
+        let before = snapshot(&dir);
+        let errors = [
+            library.list().err().unwrap(),
+            library.load(id).err().unwrap(),
+        ];
+        for error in errors {
+            assert!(matches!(error, Error::InvalidBook), "{error:?}");
+            assert!(!format!("{error} {error:?}").contains("SEGRETO-7f3a"));
+        }
+        assert_eq!(snapshot(&dir), before);
+    }
+
+    #[test]
+    fn unreadable_books_are_classified_and_left_unchanged() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let dir = library.books.join(id.to_string());
+
+        let mut schema = book.manifest.clone();
+        schema.schema_version = 2;
+        let mut mismatched = book.manifest.clone();
+        mismatched.book.id = Uuid::new_v4();
+        let mut duplicate = book.manifest.clone();
+        duplicate.chapters.push(duplicate.chapters[0].clone());
+        let mut control = book.manifest.clone();
+        control.chapters[0].title = Some("a\u{7}b".into());
+        for manifest in [schema, mismatched, duplicate, control] {
+            let source = toml::to_string_pretty(&manifest).unwrap();
+            fs::write(dir.join("book.toml"), source).unwrap();
+            let before = snapshot(&dir);
+            assert!(matches!(library.load(id), Err(Error::InvalidBook)));
+            assert!(matches!(library.list(), Err(Error::InvalidBook)));
+            assert_eq!(snapshot(&dir), before);
+        }
+    }
+
+    #[test]
+    fn rejected_titles_create_nothing() {
+        let (_root, library) = library();
+        for title in ["", "   ", "a\u{7}b"] {
+            let result = library.create(title, "en");
+            assert!(matches!(result, Err(Error::InvalidTitle)), "{title:?}");
+        }
+        assert_eq!(fs::read_dir(&library.books).unwrap().count(), 0);
+        assert_eq!(library.list().unwrap(), vec![]);
+    }
+
+    #[test]
+    fn refused_saves_report_their_cause_and_write_nothing() {
+        let (_root, library) = library();
+        let mut book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let dir = library.books.join(id.to_string());
+        let before = snapshot(&dir);
+        for prose in ["a\r\nb", "a\0b"] {
+            let result = library.save(&mut book, prose);
+            assert!(matches!(result, Err(Error::UnsupportedText)), "{prose:?}");
+        }
+        assert_eq!(snapshot(&dir), before);
+
+        let path = library
+            .chapter_path(id, book.manifest.chapters[0].id)
+            .unwrap();
+        fs::remove_file(&path).unwrap();
+        let error = library.save(&mut book, "local").unwrap_err();
+        assert!(
+            matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
+            "{error:?}"
+        );
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn root_that_is_not_a_directory_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("file");
+        fs::write(&file, "").unwrap();
+        assert!(matches!(Library::open(&file), Err(Error::Io(_))));
+
+        let target = root.path().join("target");
+        fs::create_dir(&target).unwrap();
+        let linked = root.path().join("linked");
+        fs::create_dir(&linked).unwrap();
+        std::os::unix::fs::symlink(&target, linked.join("books")).unwrap();
+        assert!(matches!(Library::open(&linked), Err(Error::InvalidBook)));
+    }
+
+    #[test]
+    fn version_1_book_loads_without_rewriting_any_byte() {
+        let (_root, library) = library();
+        let id = "6f1c2a9e-3b7d-4c51-9a0e-2d4f8b6c1e35";
+        let first = "0b9d7e42-5a18-4f63-8c2b-71a4e3d905f8";
+        let second = "c4e8a1f7-92d6-4b0a-bd35-6e1f70c2a984";
+        let dir = library.books.join(id);
+        fs::create_dir_all(dir.join("manuscript")).unwrap();
+        let manifest = format!(
+            "schema_version = 1\n\n[book]\nid = \"{id}\"\ntitle = \"Il ponte\"\n\
+             language = \"it-IT\"\nformat = \"novel\"\nrestart_numbering_by_part = false\n\n\
+             [[chapters]]\nid = \"{first}\"\nkind = \"chapter\"\n\
+             file = \"manuscript/{first}.md\"\n\n\
+             [[chapters]]\nid = \"{second}\"\nkind = \"chapter\"\ntitle = \"Il ritorno\"\n\
+             file = \"manuscript/{second}.md\"\n"
+        );
+        fs::write(dir.join("book.toml"), manifest).unwrap();
+        fs::write(dir.join(format!("manuscript/{first}.md")), "È l’alba\\. 🌱").unwrap();
+        fs::write(dir.join(format!("manuscript/{second}.md")), "漢字\n\n«Sì»").unwrap();
+        let before = snapshot(&dir);
+
+        let book = library.load(Uuid::parse_str(id).unwrap()).unwrap();
+
+        let second = Uuid::parse_str(second).unwrap();
+        assert_eq!(book.chapter_prose(second).unwrap(), "漢字\n«Sì»");
+        assert!(matches!(book.prose(), Err(Error::MultiChapterUnsupported)));
+        assert!(matches!(
+            book.chapter_prose(Uuid::new_v4()),
+            Err(Error::InvalidLocation)
+        ));
+        assert_eq!(snapshot(&dir), before);
     }
 }

@@ -40,10 +40,10 @@ impl ChapterDeletion {
     ///
     /// # Errors
     /// Rejects an unknown chapter or removal of the final chapter.
-    pub fn prepare(book: &OpenedBook, removed: Uuid) -> io::Result<Self> {
+    pub fn prepare(book: &OpenedBook, removed: Uuid) -> Result<Self> {
         let index = book.chapter_index(removed)?;
         if book.manifest.chapters.len() <= 1 {
-            return Err(invalid("Cannot delete the last chapter"));
+            return Err(Error::InvalidStructuralEdit);
         }
         let mut after = book.manifest.clone();
         after.chapters.remove(index);
@@ -58,9 +58,9 @@ impl ChapterDeletion {
     ///
     /// # Errors
     /// Rejects unexpected metadata or storage conflicts; propagates I/O errors.
-    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         if book.manifest != self.before {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         library.delete_chapter(book, self.removed)
     }
@@ -69,9 +69,9 @@ impl ChapterDeletion {
     ///
     /// # Errors
     /// Rejects unexpected metadata, a mismatching archive or storage conflicts.
-    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         if book.manifest != self.after {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         library.restore_deleted_chapter_matching(book, self.removed, Some(&self.before))
     }
@@ -80,7 +80,7 @@ impl ChapterDeletion {
 impl Library {
     /// Detach a chapter without destroying its Markdown, identity or title.
     /// The archive is a recovery record; structural Undo is not exposed yet.
-    pub fn delete_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> io::Result<()> {
+    pub fn delete_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> Result<()> {
         let id = opened.manifest.book.id;
         let _lock = self.lock_book(id)?;
         self.verify(opened)?;
@@ -94,10 +94,10 @@ impl Library {
         Ok(())
     }
 
-    fn delete_intent(opened: &OpenedBook, removed: Uuid) -> io::Result<Intent> {
+    fn delete_intent(opened: &OpenedBook, removed: Uuid) -> Result<Intent> {
         let index = opened.chapter_index(removed)?;
         if opened.manifest.chapters.len() <= 1 {
-            return Err(invalid("Cannot delete the last chapter"));
+            return Err(Error::InvalidStructuralEdit);
         }
         Ok(Intent {
             version: JOURNAL_VERSION,
@@ -119,44 +119,35 @@ impl Library {
             .join(format!(".deleted-{removed}.toml"))
     }
 
-    fn deleted_record(intent: &Intent) -> io::Result<String> {
-        let deletion = intent
-            .delete
-            .as_ref()
-            .ok_or_else(|| invalid("Missing deletion journal"))?;
+    fn deleted_record(intent: &Intent) -> Result<String> {
+        let deletion = intent.delete.as_ref().ok_or(Error::CorruptJournal)?;
         let index = intent
             .manifest
             .chapters
             .iter()
             .position(|chapter| chapter.id == deletion.removed)
-            .ok_or_else(|| invalid("Unknown deleted chapter"))?;
+            .ok_or(Error::CorruptJournal)?;
         let record = DeletedChapter {
             chapter: intent.manifest.chapters[index].clone(),
             index,
         };
-        toml::to_string_pretty(&record).map_err(invalid)
+        toml::to_string_pretty(&record).map_err(|_| Error::Serialization)
     }
 
-    fn deleted_destination(&self, id: Uuid, intent: &Intent) -> io::Result<bool> {
-        let deletion = intent
-            .delete
-            .as_ref()
-            .ok_or_else(|| invalid("Missing deletion journal"))?;
+    fn deleted_destination(&self, id: Uuid, intent: &Intent) -> Result<bool> {
+        let deletion = intent.delete.as_ref().ok_or(Error::CorruptJournal)?;
         let path = self.deleted_path(id, deletion.removed);
         let expected = Self::deleted_record(intent)?;
         match regular_text(&path) {
             Ok(source) if source == expected => Ok(true),
-            Ok(_) => Err(conflict()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Ok(_) => Err(Error::Conflict),
+            Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(error) => Err(error),
         }
     }
 
-    pub(super) fn delete_manifest(&self, id: Uuid, intent: &Intent) -> io::Result<Manifest> {
-        let deletion = intent
-            .delete
-            .as_ref()
-            .ok_or_else(|| invalid("Missing deletion journal"))?;
+    pub(super) fn delete_manifest(&self, id: Uuid, intent: &Intent) -> Result<Manifest> {
+        let deletion = intent.delete.as_ref().ok_or(Error::CorruptJournal)?;
         let mut next = intent.manifest.clone();
         if next.book.id != id
             || next.chapters.len() <= 1
@@ -164,32 +155,32 @@ impl Library {
             || intent.merge.is_some()
             || !intent.chapters.is_empty()
         {
-            return Err(invalid("Invalid deletion journal"));
+            return Err(Error::CorruptJournal);
         }
         let index = next
             .chapters
             .iter()
             .position(|chapter| chapter.id == deletion.removed)
-            .ok_or_else(|| invalid("Unknown deleted chapter"))?;
+            .ok_or(Error::CorruptJournal)?;
         let removed = next.chapters.remove(index);
         if removed.kind != "chapter"
             || removed.file != chapter_file(removed.id)
-            || chapter_title(removed.title.as_deref())? != removed.title
+            || !recorded_title_is_valid(&removed)
             || next.chapters.iter().any(|chapter| chapter.id == removed.id)
         {
-            return Err(invalid("Invalid deleted chapter"));
+            return Err(Error::CorruptJournal);
         }
-        crate::markdown::decode(&deletion.source)?;
+        recorded_prose(&deletion.source)?;
         let current = self.manifest(id)?;
         if current != intent.manifest && current != next {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         if regular_text(&self.chapter_path(id, removed.id)?)? != deletion.source {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         let archived = self.deleted_destination(id, intent)?;
         if current == next && !archived {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         Ok(next)
     }
@@ -199,12 +190,9 @@ impl Library {
         id: Uuid,
         intent: &Intent,
         mut checkpoint: impl FnMut(usize) -> io::Result<()>,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         let next = self.delete_manifest(id, intent)?;
-        let deletion = intent
-            .delete
-            .as_ref()
-            .ok_or_else(|| invalid("Missing deletion journal"))?;
+        let deletion = intent.delete.as_ref().ok_or(Error::CorruptJournal)?;
         let book_dir = self.books.join(id.to_string());
         if !self.deleted_destination(id, intent)? {
             let record = Self::deleted_record(intent)?;
@@ -217,7 +205,7 @@ impl Library {
         checkpoint(0)?;
         self.delete_manifest(id, intent)?;
         if self.manifest(id)? != next {
-            let source = toml::to_string_pretty(&next).map_err(invalid)?;
+            let source = toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?;
             let staged = prepared_file(&book_dir, source.as_bytes())?;
             self.delete_manifest(id, intent)?;
             if self.manifest(id)? != next {
@@ -229,18 +217,14 @@ impl Library {
         sync_directory(&book_dir)?;
         checkpoint(1)?;
         if self.delete_manifest(id, intent)? != next || self.manifest(id)? != next {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         self.clear_intent(id)
     }
 
     /// Restore the retained Markdown at the archived position. Later edits to
     /// active chapters are preserved. No full structural history is implied.
-    pub fn restore_deleted_chapter(
-        &self,
-        opened: &mut OpenedBook,
-        removed: Uuid,
-    ) -> io::Result<()> {
+    pub fn restore_deleted_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> Result<()> {
         self.restore_deleted_chapter_matching(opened, removed, None)
     }
 
@@ -249,7 +233,7 @@ impl Library {
         opened: &mut OpenedBook,
         removed: Uuid,
         expected: Option<&Manifest>,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         let id = opened.manifest.book.id;
         let _lock = self.lock_book(id)?;
         self.verify(opened)?;
@@ -258,13 +242,11 @@ impl Library {
         // Validate the archived identity, title and position against the
         // command before publishing any intent or changing the manifest.
         if expected.is_some_and(|target| target != &next) {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
-        let restore = intent
-            .restore
-            .as_ref()
-            .ok_or_else(|| invalid("Missing restoration journal"))?;
-        let record: DeletedChapter = toml::from_str(&restore.archive).map_err(invalid)?;
+        let restore = intent.restore.as_ref().ok_or(Error::CorruptJournal)?;
+        let record: DeletedChapter =
+            toml::from_str(&restore.archive).map_err(|_| Error::CorruptJournal)?;
         self.stage_intent(id, &intent)?;
         self.replay(id, &intent, |_| Ok(()))?;
         opened.manifest = next;
@@ -272,7 +254,7 @@ impl Library {
         Ok(())
     }
 
-    fn restore_intent(&self, opened: &OpenedBook, removed: Uuid) -> io::Result<Intent> {
+    fn restore_intent(&self, opened: &OpenedBook, removed: Uuid) -> Result<Intent> {
         let id = opened.manifest.book.id;
         Ok(Intent {
             version: JOURNAL_VERSION,
@@ -289,21 +271,19 @@ impl Library {
         })
     }
 
-    fn restore_archive_present(&self, id: Uuid, restore: &RestoreWrite) -> io::Result<bool> {
+    fn restore_archive_present(&self, id: Uuid, restore: &RestoreWrite) -> Result<bool> {
         match regular_text(&self.deleted_path(id, restore.removed)) {
             Ok(archive) if archive == restore.archive => Ok(true),
-            Ok(_) => Err(conflict()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Ok(_) => Err(Error::Conflict),
+            Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(error) => Err(error),
         }
     }
 
-    pub(super) fn restore_manifest(&self, id: Uuid, intent: &Intent) -> io::Result<Manifest> {
-        let restore = intent
-            .restore
-            .as_ref()
-            .ok_or_else(|| invalid("Missing restoration journal"))?;
-        let record: DeletedChapter = toml::from_str(&restore.archive).map_err(invalid)?;
+    pub(super) fn restore_manifest(&self, id: Uuid, intent: &Intent) -> Result<Manifest> {
+        let restore = intent.restore.as_ref().ok_or(Error::CorruptJournal)?;
+        let record: DeletedChapter =
+            toml::from_str(&restore.archive).map_err(|_| Error::CorruptJournal)?;
         let chapter = record.chapter;
         let mut next = intent.manifest.clone();
         if next.book.id != id
@@ -314,23 +294,23 @@ impl Library {
             || chapter.id != restore.removed
             || chapter.kind != "chapter"
             || chapter.file != chapter_file(chapter.id)
-            || chapter_title(chapter.title.as_deref())? != chapter.title
+            || !recorded_title_is_valid(&chapter)
             || record.index > next.chapters.len()
             || next.chapters.iter().any(|old| old.id == chapter.id)
         {
-            return Err(invalid("Invalid restoration journal or archived position"));
+            return Err(Error::CorruptJournal);
         }
-        crate::markdown::decode(&restore.source)?;
+        recorded_prose(&restore.source)?;
         if regular_text(&self.chapter_path(id, chapter.id)?)? != restore.source {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         next.chapters.insert(record.index, chapter);
         let current = self.manifest(id)?;
         if current != intent.manifest && current != next {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         if !self.restore_archive_present(id, restore)? && current != next {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         Ok(next)
     }
@@ -340,15 +320,12 @@ impl Library {
         id: Uuid,
         intent: &Intent,
         mut checkpoint: impl FnMut(usize) -> io::Result<()>,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         let next = self.restore_manifest(id, intent)?;
-        let restore = intent
-            .restore
-            .as_ref()
-            .ok_or_else(|| invalid("Missing restoration journal"))?;
+        let restore = intent.restore.as_ref().ok_or(Error::CorruptJournal)?;
         let book_dir = self.books.join(id.to_string());
         if self.manifest(id)? != next {
-            let source = toml::to_string_pretty(&next).map_err(invalid)?;
+            let source = toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?;
             let staged = prepared_file(&book_dir, source.as_bytes())?;
             self.restore_manifest(id, intent)?;
             if self.manifest(id)? != next {
@@ -360,7 +337,7 @@ impl Library {
         sync_directory(&book_dir)?;
         checkpoint(0)?;
         if self.restore_manifest(id, intent)? != next || self.manifest(id)? != next {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         // Remove the recovery record only after the active manifest is durable.
         // The journal still contains the original archive until cleanup succeeds.
@@ -373,7 +350,7 @@ impl Library {
             || self.manifest(id)? != next
             || self.restore_archive_present(id, restore)?
         {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         self.clear_intent(id)
     }
@@ -430,7 +407,10 @@ mod tests {
         let altered = toml::to_string_pretty(&archive).unwrap();
         fs::write(&path, &altered).unwrap();
 
-        assert!(command.revert(&library, &mut book).is_err());
+        assert!(matches!(
+            command.revert(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert_eq!(library.load(id).unwrap().manifest, detached);
         assert_eq!(book.manifest, detached);
         assert_eq!(regular_text(&path).unwrap(), altered);
@@ -446,13 +426,25 @@ mod tests {
         library
             .set_chapter_title(&mut book, first, Some("Changed"))
             .unwrap();
-        assert!(command.apply(&library, &mut book).is_err());
+        assert!(matches!(
+            command.apply(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert_eq!(library.load(id).unwrap().manifest, book.manifest);
-        assert!(ChapterDeletion::prepare(&book, Uuid::new_v4()).is_err());
+        assert!(matches!(
+            ChapterDeletion::prepare(&book, Uuid::new_v4()),
+            Err(Error::InvalidLocation)
+        ));
         let mut other = library.create("Other", "en").unwrap();
         let only = other.manifest.chapters[0].id;
-        assert!(ChapterDeletion::prepare(&other, only).is_err());
-        assert!(command.apply(&library, &mut other).is_err());
+        assert!(matches!(
+            ChapterDeletion::prepare(&other, only),
+            Err(Error::InvalidStructuralEdit)
+        ));
+        assert!(matches!(
+            command.apply(&library, &mut other),
+            Err(Error::Conflict)
+        ));
         assert!(!library.has_pending_save(id).unwrap());
     }
 
@@ -476,11 +468,17 @@ mod tests {
         assert_eq!(record.chapter, before.chapters[1]);
         assert_eq!(record.index, 1);
         assert!(!library.has_pending_save(id).unwrap());
-        assert!(library.delete_chapter(&mut book, removed).is_err());
+        assert!(matches!(
+            library.delete_chapter(&mut book, removed),
+            Err(Error::InvalidLocation)
+        ));
         let last = book.manifest.chapters[1].id;
         library.delete_chapter(&mut book, last).unwrap();
         let first = book.manifest.chapters[0].id;
-        assert!(library.delete_chapter(&mut book, first).is_err());
+        assert!(matches!(
+            library.delete_chapter(&mut book, first),
+            Err(Error::InvalidStructuralEdit)
+        ));
         assert!(!library.has_pending_save(id).unwrap());
     }
 
@@ -491,22 +489,26 @@ mod tests {
             let id = book.manifest.book.id;
             let intent = Library::delete_intent(&book, removed).unwrap();
             library.stage_intent(id, &intent).unwrap();
-            assert!(library
-                .replay(id, &intent, |index| {
+            assert!(matches!(
+                library.replay(id, &intent, |index| {
                     if index == stop {
                         Err(io::Error::other("simulated interruption"))
                     } else {
                         Ok(())
                     }
-                })
-                .is_err());
+                }),
+                Err(Error::Io(_))
+            ));
             let reopened = Library::open(root.path()).unwrap();
-            assert!(reopened.load(id).is_err());
+            assert!(matches!(reopened.load(id), Err(Error::RecoveryRequired)));
             assert!(reopened.recover_pending(id).unwrap());
             assert!(!reopened.recover_pending(id).unwrap());
             let saved = reopened.load(id).unwrap();
             assert_eq!(saved.manifest.chapters.len(), 2);
-            assert!(saved.chapter_prose(removed).is_err());
+            assert!(matches!(
+                saved.chapter_prose(removed),
+                Err(Error::InvalidLocation)
+            ));
             let record = regular_text(&reopened.deleted_path(id, removed)).unwrap();
             assert_eq!(record, Library::deleted_record(&intent).unwrap());
             let source = regular_text(&reopened.chapter_path(id, removed).unwrap()).unwrap();
@@ -527,7 +529,7 @@ mod tests {
                 library.chapter_path(id, removed).unwrap()
             };
             fs::write(&path, "external").unwrap();
-            assert!(library.recover_pending(id).is_err());
+            assert!(matches!(library.recover_pending(id), Err(Error::Conflict)));
             assert_eq!(regular_text(&path).unwrap(), "external");
             assert_eq!(library.manifest(id).unwrap(), book.manifest);
             assert!(library.has_pending_save(id).unwrap());
@@ -553,7 +555,10 @@ mod tests {
         assert_eq!(regular_text(&chapter_path).unwrap(), source);
         assert!(!library.deleted_path(id, removed).exists());
         assert!(!library.has_pending_save(id).unwrap());
-        assert!(library.restore_deleted_chapter(&mut book, removed).is_err());
+        assert!(matches!(
+            library.restore_deleted_chapter(&mut book, removed),
+            Err(Error::Io(_))
+        ));
         let saved = library.load(id).unwrap();
         assert_eq!(saved.manifest, before);
         library
@@ -578,17 +583,18 @@ mod tests {
             library.delete_chapter(&mut book, removed).unwrap();
             let intent = library.restore_intent(&book, removed).unwrap();
             library.stage_intent(id, &intent).unwrap();
-            assert!(library
-                .replay(id, &intent, |index| {
+            assert!(matches!(
+                library.replay(id, &intent, |index| {
                     if index == stop {
                         Err(io::Error::other("simulated interruption"))
                     } else {
                         Ok(())
                     }
-                })
-                .is_err());
+                }),
+                Err(Error::Io(_))
+            ));
             let reopened = Library::open(root.path()).unwrap();
-            assert!(reopened.load(id).is_err());
+            assert!(matches!(reopened.load(id), Err(Error::RecoveryRequired)));
             assert!(reopened.recover_pending(id).unwrap());
             assert!(!reopened.recover_pending(id).unwrap());
             let saved = reopened.load(id).unwrap();
@@ -612,7 +618,7 @@ mod tests {
                 library.chapter_path(id, removed).unwrap()
             };
             fs::write(&path, "external").unwrap();
-            assert!(library.recover_pending(id).is_err());
+            assert!(matches!(library.recover_pending(id), Err(Error::Conflict)));
             assert_eq!(regular_text(&path).unwrap(), "external");
             assert_eq!(library.manifest(id).unwrap(), book.manifest);
             assert!(library.has_pending_save(id).unwrap());

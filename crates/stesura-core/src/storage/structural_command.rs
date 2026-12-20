@@ -4,7 +4,7 @@
 use super::{
     ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, OpenedBook,
 };
-use std::io;
+use crate::Result;
 
 /// A reversible structural command using the existing storage primitives.
 pub enum StructuralCommand {
@@ -15,7 +15,7 @@ pub enum StructuralCommand {
 }
 
 impl StructuralCommand {
-    pub(crate) fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub(crate) fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Metadata(command) => command.apply(library, book),
             Self::Delete(command) => command.apply(library, book),
@@ -24,7 +24,7 @@ impl StructuralCommand {
         }
     }
 
-    pub(crate) fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub(crate) fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Metadata(command) => command.revert(library, book),
             Self::Delete(command) => command.revert(library, book),

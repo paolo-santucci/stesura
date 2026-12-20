@@ -4,7 +4,7 @@
 //! Structural merge/split and recovery are separate, still-required operations.
 
 use crate::storage::OpenedBook;
-use std::io;
+use crate::{Error, Result};
 use std::ops::Range;
 use uuid::Uuid;
 
@@ -37,26 +37,33 @@ pub struct Projection {
 impl Projection {
     /// Each virtual newline occupies one scalar between adjacent spans.
     /// Even empty chapters have a unique, addressable position.
-    pub fn position(&self, offset: usize) -> io::Result<Position> {
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] if the offset is past the end.
+    pub fn position(&self, offset: usize) -> Result<Position> {
         let span = self
             .spans
             .iter()
             .find(|span| span.characters.start <= offset && offset <= span.characters.end)
-            .ok_or_else(|| invalid("Offset outside manuscript"))?;
+            .ok_or(Error::InvalidLocation)?;
         Ok(Position {
             chapter: span.chapter,
             offset: offset - span.characters.start,
         })
     }
 
-    pub fn offset(&self, position: Position) -> io::Result<usize> {
+    /// Projected offset of a logical position.
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] for an unknown chapter or offset.
+    pub fn offset(&self, position: Position) -> Result<usize> {
         let span = self
             .spans
             .iter()
             .find(|span| span.chapter == position.chapter)
-            .ok_or_else(|| invalid("Unknown chapter"))?;
+            .ok_or(Error::InvalidLocation)?;
         if position.offset > span.characters.len() {
-            return Err(invalid("Offset outside chapter"));
+            return Err(Error::InvalidLocation);
         }
         Ok(span.characters.start + position.offset)
     }
@@ -68,7 +75,11 @@ pub struct Manuscript {
 }
 
 impl Manuscript {
-    pub fn from_book(book: &OpenedBook) -> io::Result<Self> {
+    /// Read every chapter of an opened book, in manifest order.
+    ///
+    /// # Errors
+    /// Those of [`Manuscript::new`] and of reading a chapter's prose.
+    pub fn from_book(book: &OpenedBook) -> Result<Self> {
         let chapters = book
             .manifest
             .chapters
@@ -79,14 +90,19 @@ impl Manuscript {
                     prose: book.chapter_prose(chapter.id)?,
                 })
             })
-            .collect::<io::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         Self::new(chapters)
     }
 
-    pub fn new(chapters: Vec<ChapterText>) -> io::Result<Self> {
+    /// Build a manuscript from ordered chapters.
+    ///
+    /// # Errors
+    /// [`Error::InvalidBook`] for an empty list or repeated IDs,
+    /// [`Error::UnsupportedText`] for prose the codec cannot keep.
+    pub fn new(chapters: Vec<ChapterText>) -> Result<Self> {
         let mut ids = std::collections::HashSet::new();
         if chapters.is_empty() || chapters.iter().any(|chapter| !ids.insert(chapter.id)) {
-            return Err(invalid("A manuscript needs unique, ordered chapter IDs"));
+            return Err(Error::InvalidBook);
         }
         for chapter in &chapters {
             crate::markdown::encode(&chapter.prose)?;
@@ -124,17 +140,21 @@ impl Manuscript {
     ///
     /// This is a safe interim policy, not final structural merge behavior.
     /// Return the logical caret, which remains valid after reprojection.
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] for an unknown or reversed selection,
+    /// [`Error::UnsupportedText`] for the replacement. Nothing changes.
     pub fn replace(
         &mut self,
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         crate::markdown::encode(replacement)?;
         let (first, a) = self.resolve(start)?;
         let (last, b) = self.resolve(end)?;
         if (first, a) > (last, b) {
-            return Err(invalid("Reversed manuscript selection"));
+            return Err(Error::InvalidLocation);
         }
 
         if first == last {
@@ -154,7 +174,10 @@ impl Manuscript {
     }
 
     /// Diff only content; refuse to treat structural changes as text edits.
-    pub fn changed_chapters<'a>(&'a self, baseline: &Self) -> io::Result<Vec<&'a ChapterText>> {
+    ///
+    /// # Errors
+    /// [`Error::InvalidStructuralEdit`] if chapter IDs or order differ.
+    pub fn changed_chapters<'a>(&'a self, baseline: &Self) -> Result<Vec<&'a ChapterText>> {
         if self.chapters.len() != baseline.chapters.len()
             || self
                 .chapters
@@ -162,7 +185,7 @@ impl Manuscript {
                 .zip(&baseline.chapters)
                 .any(|(a, b)| a.id != b.id)
         {
-            return Err(invalid("Structural changes require a separate transaction"));
+            return Err(Error::InvalidStructuralEdit);
         }
         Ok(self
             .chapters
@@ -172,25 +195,21 @@ impl Manuscript {
             .collect())
     }
 
-    fn resolve(&self, position: Position) -> io::Result<(usize, usize)> {
+    fn resolve(&self, position: Position) -> Result<(usize, usize)> {
         let index = self
             .chapters
             .iter()
             .position(|chapter| chapter.id == position.chapter)
-            .ok_or_else(|| invalid("Unknown chapter"))?;
+            .ok_or(Error::InvalidLocation)?;
         let text = &self.chapters[index].prose;
         let byte = text
             .char_indices()
             .map(|(byte, _)| byte)
             .chain(std::iter::once(text.len()))
             .nth(position.offset)
-            .ok_or_else(|| invalid("Offset outside chapter"))?;
+            .ok_or(Error::InvalidLocation)?;
         Ok((index, byte))
     }
-}
-
-fn invalid(message: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, message)
 }
 
 #[cfg(test)]
@@ -221,9 +240,11 @@ mod tests {
             let position = projection.position(offset).unwrap();
             assert_eq!(projection.offset(position).unwrap(), offset);
         }
-        assert!(projection
-            .position(projection.text.chars().count() + 1)
-            .is_err());
+        let past_end = projection.text.chars().count() + 1;
+        assert!(matches!(
+            projection.position(past_end),
+            Err(Error::InvalidLocation)
+        ));
     }
 
     #[test]
@@ -274,18 +295,26 @@ mod tests {
         let baseline = manuscript.clone();
         let first = manuscript.project().position(0).unwrap();
         let last = manuscript.project().position(3).unwrap();
-        assert!(manuscript.replace(last, first, "x").is_err());
-        assert!(manuscript.replace(first, last, "\0").is_err());
-        assert!(manuscript
-            .replace(
-                Position {
-                    chapter: first.chapter,
-                    offset: 8
-                },
-                last,
-                ""
-            )
-            .is_err());
+        assert!(matches!(
+            manuscript.replace(last, first, "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            manuscript.replace(first, last, "\0"),
+            Err(Error::UnsupportedText)
+        ));
+        let outside = Position {
+            chapter: first.chapter,
+            offset: 8,
+        };
+        assert!(matches!(
+            manuscript.replace(outside, last, ""),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            manuscript.replace(first, last, "\r"),
+            Err(Error::UnsupportedText)
+        ));
         assert_eq!(manuscript, baseline);
     }
 
@@ -328,5 +357,32 @@ mod tests {
             Some("Titolo")
         );
         assert_eq!(Manuscript::from_book(&reopened).unwrap(), edited);
+    }
+
+    #[test]
+    fn unknown_chapters_bad_id_lists_and_structural_diffs_are_typed() {
+        let manuscript = fixture(&["🌱", "second"]);
+        let unknown = Position {
+            chapter: Uuid::from_u128(99),
+            offset: 0,
+        };
+        assert!(matches!(
+            manuscript.project().offset(unknown),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            Manuscript::new(Vec::new()),
+            Err(Error::InvalidBook)
+        ));
+        let mut duplicated = manuscript.chapters().to_vec();
+        duplicated.push(duplicated[0].clone());
+        assert!(matches!(
+            Manuscript::new(duplicated),
+            Err(Error::InvalidBook)
+        ));
+        assert!(matches!(
+            manuscript.changed_chapters(&fixture(&["🌱"])),
+            Err(Error::InvalidStructuralEdit)
+        ));
     }
 }

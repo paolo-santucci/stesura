@@ -3,8 +3,8 @@
 
 use crate::manuscript::{Manuscript, Position, Projection};
 use crate::storage::{Library, OpenedBook, StructuralCommand};
+use crate::{Error, Result};
 use std::collections::VecDeque;
-use std::io;
 use uuid::Uuid;
 
 const HISTORY_LIMIT: usize = 50;
@@ -21,14 +21,14 @@ enum Action {
 }
 
 impl Action {
-    fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Text { after, .. } => library.save_manuscript(book, after),
             Self::Structure(command) => command.apply(library, book),
         }
     }
 
-    fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Text { before, .. } => library.save_manuscript(book, before),
             Self::Structure(command) => command.revert(library, book),
@@ -40,7 +40,8 @@ impl Action {
 /// history of the latest 50 successful edits. Each edit is persisted before
 /// recording it. This is a synchronous domain integration, not an autosave
 /// policy or a GTK editor. Recover and reopen after a storage failure; an
-/// error can occur after an on-disk change has become visible.
+/// error can occur after an on-disk change has become visible. From then on
+/// every edit, Undo and Redo reports [`Error::ReopenRequired`].
 ///
 /// The session owns its [`Library`] handle, so it borrows nothing from its
 /// creator. A caller that keeps a clone can still write to the same books;
@@ -57,8 +58,8 @@ impl EditingSession {
     /// Load a fresh book without history. Pending recovery prevents opening.
     ///
     /// # Errors
-    /// Propagates storage and validation errors.
-    pub fn open(library: Library, id: Uuid) -> io::Result<Self> {
+    /// Those of [`Library::load`], including [`Error::RecoveryRequired`].
+    pub fn open(library: Library, id: Uuid) -> Result<Self> {
         let book = library.load(id)?;
         Ok(Self {
             library,
@@ -84,7 +85,7 @@ impl EditingSession {
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         self.replace_in(before, start, end, replacement)
@@ -103,14 +104,11 @@ impl EditingSession {
         start: usize,
         end: usize,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         if &before.project() != expected {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Manuscript projection is stale",
-            ));
+            return Err(Error::StaleProjection);
         }
         let start = expected.position(start)?;
         let end = expected.position(end)?;
@@ -130,7 +128,7 @@ impl EditingSession {
         &mut self,
         expected: &Projection,
         edits: &[ProjectedEdit<'_>],
-    ) -> io::Result<Option<Position>> {
+    ) -> Result<Option<Position>> {
         let mut group = self.begin_projected_group(expected)?;
         for edit in edits {
             group.replace(edit)?;
@@ -143,14 +141,11 @@ impl EditingSession {
     ///
     /// # Errors
     /// Rejects inactive sessions and stale projections.
-    pub fn begin_projected_group(&self, expected: &Projection) -> io::Result<ProjectedGroup> {
+    pub fn begin_projected_group(&self, expected: &Projection) -> Result<ProjectedGroup> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         if &before.project() != expected {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Manuscript projection is stale",
-            ));
+            return Err(Error::StaleProjection);
         }
         Ok(ProjectedGroup::new(self.book.manifest.book.id, before))
     }
@@ -160,10 +155,7 @@ impl EditingSession {
     /// # Errors
     /// Rejects failed groups, a different book or a changed baseline without
     /// recording any edit. Storage errors invalidate the session.
-    pub fn commit_projected_group(
-        &mut self,
-        group: ProjectedGroup,
-    ) -> io::Result<Option<Position>> {
+    pub fn commit_projected_group(&mut self, group: ProjectedGroup) -> Result<Option<Position>> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         let (after, caret) = group.into_candidate(self.book.manifest.book.id, &before)?;
@@ -177,14 +169,14 @@ impl EditingSession {
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         let mut after = before.clone();
         let caret = after.replace(start, end, replacement)?;
         self.persist_text(before, after)?;
         Ok(caret)
     }
 
-    fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> io::Result<()> {
+    fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> Result<()> {
         if before != after {
             self.library
                 .save_manuscript(&mut self.book, &after)
@@ -198,7 +190,7 @@ impl EditingSession {
     ///
     /// # Errors
     /// Command or storage errors invalidate the session.
-    pub fn execute(&mut self, command: StructuralCommand) -> io::Result<bool> {
+    pub fn execute(&mut self, command: StructuralCommand) -> Result<bool> {
         self.require_active()?;
         let before = self.book.manifest.clone();
         command
@@ -216,7 +208,7 @@ impl EditingSession {
     ///
     /// # Errors
     /// Storage errors invalidate the session without moving the cursor.
-    pub fn undo(&mut self) -> io::Result<bool> {
+    pub fn undo(&mut self) -> Result<bool> {
         self.require_active()?;
         let Some(index) = self.cursor.checked_sub(1) else {
             return Ok(false);
@@ -232,7 +224,7 @@ impl EditingSession {
     ///
     /// # Errors
     /// Storage errors invalidate the session without moving the cursor.
-    pub fn redo(&mut self) -> io::Result<bool> {
+    pub fn redo(&mut self) -> Result<bool> {
         self.require_active()?;
         let Some(action) = self.actions.get(self.cursor) else {
             return Ok(false);
@@ -262,9 +254,9 @@ impl EditingSession {
         self.failed
     }
 
-    fn require_active(&self) -> io::Result<()> {
+    fn require_active(&self) -> Result<()> {
         if self.failed {
-            return Err(io::Error::other("Reopen book after storage failure"));
+            return Err(Error::ReopenRequired);
         }
         Ok(())
     }
@@ -346,7 +338,10 @@ mod tests {
             chapter: first,
             offset: 0,
         };
-        assert!(session.replace(point, point, "\0").is_err());
+        assert!(matches!(
+            session.replace(point, point, "\0"),
+            Err(Error::UnsupportedText)
+        ));
         session.replace(point, point, "").unwrap();
         let noop = ChapterMetadataChange::rename(session.book(), first, None).unwrap();
         assert!(!session.execute(StructuralCommand::Metadata(noop)).unwrap());
@@ -389,7 +384,7 @@ mod tests {
 
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
-        assert!(session.undo().is_err());
+        assert!(matches!(session.undo(), Err(Error::Conflict)));
         assert!(session.requires_reopen());
         assert!(!session.can_undo());
         assert!(!session.can_redo());
@@ -503,9 +498,18 @@ mod tests {
             .unwrap());
         let current = Manuscript::from_book(session.book()).unwrap().project();
         assert_eq!(stale.text, current.text);
-        assert!(session.replace_projected(&stale, 0, 1, "X").is_err());
-        assert!(session.replace_projected(&current, 0, 99, "X").is_err());
-        assert!(session.replace_projected(&current, 1, 0, "X").is_err());
+        assert!(matches!(
+            session.replace_projected(&stale, 0, 1, "X"),
+            Err(Error::StaleProjection)
+        ));
+        assert!(matches!(
+            session.replace_projected(&current, 0, 99, "X"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&current, 1, 0, "X"),
+            Err(Error::InvalidLocation)
+        ));
         assert!(!session.requires_reopen());
         assert!(session.undo().unwrap());
         assert!(!session.can_undo());
@@ -593,9 +597,10 @@ mod tests {
             },
         ];
 
-        assert!(session
-            .replace_projected_batch(&projection, &edits)
-            .is_err());
+        assert!(matches!(
+            session.replace_projected_batch(&projection, &edits),
+            Err(Error::InvalidLocation)
+        ));
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         assert!(session.can_redo());
@@ -730,15 +735,23 @@ mod tests {
         drop(abandoned);
         let mut invalid = session.begin_projected_group(&projection).unwrap();
         invalid.replace(&insert).unwrap();
-        assert!(invalid
-            .replace(&ProjectedEdit {
-                start: 1,
-                end: 99,
-                replacement: "",
-            })
-            .is_err());
-        assert!(invalid.replace(&insert).is_err());
-        assert!(session.commit_projected_group(invalid).is_err());
+        let out_of_range = ProjectedEdit {
+            start: 1,
+            end: 99,
+            replacement: "",
+        };
+        assert!(matches!(
+            invalid.replace(&out_of_range),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            invalid.replace(&insert),
+            Err(Error::StaleProjection)
+        ));
+        assert!(matches!(
+            session.commit_projected_group(invalid),
+            Err(Error::StaleProjection)
+        ));
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         assert!(session.can_redo());
@@ -769,7 +782,10 @@ mod tests {
         assert!(session
             .execute(StructuralCommand::Metadata(reorder))
             .unwrap());
-        assert!(session.commit_projected_group(group).is_err());
+        assert!(matches!(
+            session.commit_projected_group(group),
+            Err(Error::StaleProjection)
+        ));
         assert!(!session.requires_reopen());
         let saved = library.load(id).unwrap();
         assert_eq!(saved.manifest.chapters[0].id, second);
@@ -797,7 +813,10 @@ mod tests {
         };
         let mut wrong_book = session.begin_projected_group(&projection).unwrap();
         wrong_book.replace(&edit).unwrap();
-        assert!(other.commit_projected_group(wrong_book).is_err());
+        assert!(matches!(
+            other.commit_projected_group(wrong_book),
+            Err(Error::StaleProjection)
+        ));
         assert!(!other.can_undo());
         let mut stale = session.begin_projected_group(&projection).unwrap();
         stale.replace(&edit).unwrap();
@@ -806,7 +825,10 @@ mod tests {
             offset: 0,
         };
         session.replace(point, point, "New").unwrap();
-        assert!(session.commit_projected_group(stale).is_err());
+        assert!(matches!(
+            session.commit_projected_group(stale),
+            Err(Error::StaleProjection)
+        ));
         let saved = library.load(id).unwrap();
         assert_eq!(saved.chapter_prose(first).unwrap(), "New");
         assert!(session.undo().unwrap());
@@ -829,9 +851,12 @@ mod tests {
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
 
-        assert!(session.undo().is_err());
-        assert!(session.redo().is_err());
-        assert!(session.replace(point, point, "New").is_err());
+        assert!(matches!(session.undo(), Err(Error::Conflict)));
+        assert!(matches!(session.redo(), Err(Error::ReopenRequired)));
+        assert!(matches!(
+            session.replace(point, point, "New"),
+            Err(Error::ReopenRequired)
+        ));
         assert_eq!(
             library.load(id).unwrap().chapter_prose(first).unwrap(),
             "External"
@@ -887,8 +912,8 @@ mod tests {
             .collect()
     }
 
-    fn assert_conflict<T: std::fmt::Debug>(result: io::Result<T>) {
-        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+    fn assert_conflict<T: std::fmt::Debug>(result: Result<T>) {
+        assert!(matches!(result, Err(Error::Conflict)), "{result:?}");
     }
 
     #[test]
@@ -1023,8 +1048,10 @@ mod tests {
             offset: 1,
         };
 
-        let error = session.replace(point, point, "\0").unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(matches!(
+            session.replace(point, point, "\0"),
+            Err(Error::UnsupportedText)
+        ));
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         session.replace(point, point, "").unwrap();
@@ -1066,14 +1093,12 @@ mod tests {
             chapter: first,
             offset: 0,
         };
-        // `Other` is the reopen-required refusal, not a second conflict.
-        for refused in [
-            session.undo().unwrap_err(),
-            session.redo().unwrap_err(),
-            session.replace(point, point, "New").unwrap_err(),
-        ] {
-            assert_eq!(refused.kind(), io::ErrorKind::Other);
-        }
+        assert!(matches!(session.undo(), Err(Error::ReopenRequired)));
+        assert!(matches!(session.redo(), Err(Error::ReopenRequired)));
+        assert!(matches!(
+            session.replace(point, point, "New"),
+            Err(Error::ReopenRequired)
+        ));
         assert_eq!(snapshot(root.path()), files);
     }
 
@@ -1237,6 +1262,139 @@ mod tests {
         assert_conflict(second.replace(point, point, "Second "));
 
         assert!(second.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    // Typed failures: what is refused before a write, and what a write reports.
+
+    #[test]
+    fn requests_refused_before_a_write_keep_the_session_and_the_files() {
+        let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let at = |offset| Position {
+            chapter: first,
+            offset,
+        };
+        let files = snapshot(root.path());
+
+        assert!(matches!(
+            session.replace(at(9), at(9), "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace(at(2), at(1), "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&projection, 0, 99, "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&projection, 2, 1, "x"),
+            Err(Error::InvalidLocation)
+        ));
+        for text in ["\r", "\0"] {
+            assert!(matches!(
+                session.replace(at(0), at(0), text),
+                Err(Error::UnsupportedText)
+            ));
+            assert!(matches!(
+                session.replace_projected(&projection, 0, 0, text),
+                Err(Error::UnsupportedText)
+            ));
+        }
+
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        assert_eq!(prose(session.book()), ["È 🌱", "漢字"]);
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Write {
+        Text,
+        Execute,
+        Undo,
+        Redo,
+    }
+
+    #[test]
+    fn a_failed_write_is_typed_and_requires_reopen() {
+        for write in [Write::Text, Write::Execute, Write::Undo, Write::Redo] {
+            for delete_chapter in [false, true] {
+                let (root, library, start) = book_with(&["È 🌱"]);
+                let id = start.manifest.book.id;
+                let first = start.manifest.chapters[0].id;
+                let mut session = EditingSession::open(library.clone(), id).unwrap();
+                let point = Position {
+                    chapter: first,
+                    offset: 0,
+                };
+                session.replace(point, point, "Draft ").unwrap();
+                if matches!(write, Write::Redo) {
+                    assert!(session.undo().unwrap());
+                }
+                let projection = Manuscript::from_book(session.book()).unwrap().project();
+                if delete_chapter {
+                    let chapter = format!("books/{id}/manuscript/{first}.md");
+                    fs::remove_file(root.path().join(chapter)).unwrap();
+                } else {
+                    let mut external = library.load(id).unwrap();
+                    library.save(&mut external, "External").unwrap();
+                }
+                let files = snapshot(root.path());
+
+                let error = match write {
+                    Write::Text => session.replace(point, point, "New").map(drop),
+                    Write::Execute => {
+                        let rename =
+                            ChapterMetadataChange::rename(session.book(), first, Some("A"))
+                                .unwrap();
+                        session
+                            .execute(StructuralCommand::Metadata(rename))
+                            .map(drop)
+                    }
+                    Write::Undo => session.undo().map(drop),
+                    Write::Redo => session.redo().map(drop),
+                }
+                .unwrap_err();
+
+                let expected = if delete_chapter {
+                    matches!(&error, Error::Io(source) if source.kind() == std::io::ErrorKind::NotFound)
+                } else {
+                    matches!(error, Error::Conflict)
+                };
+                assert!(expected, "{write:?}, deleted: {delete_chapter}: {error:?}");
+                assert!(session.requires_reopen());
+                assert!(!session.can_undo());
+                assert!(!session.can_redo());
+                assert!(matches!(
+                    session.replace(point, point, "New"),
+                    Err(Error::ReopenRequired)
+                ));
+                assert!(matches!(
+                    session.begin_projected_group(&projection),
+                    Err(Error::ReopenRequired)
+                ));
+                assert_eq!(snapshot(root.path()), files);
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_session_has_nothing_to_replay_and_writes_nothing() {
+        let (root, library, start) = book_with(&[""]);
+        let mut session = EditingSession::open(library, start.manifest.book.id).unwrap();
+        let files = snapshot(root.path());
+
+        assert!(!session.undo().unwrap());
+        assert!(!session.redo().unwrap());
+
+        assert!(!session.can_undo());
+        assert!(!session.can_redo());
         assert_eq!(snapshot(root.path()), files);
     }
 }

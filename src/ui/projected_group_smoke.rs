@@ -1,12 +1,13 @@
 //! Native signal integration probe on synthetic books, not the live editor.
 
-use super::projected_action;
+use super::projected_action::{self, ActionError};
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use stesura_core::editing_session::{EditingSession, ProjectedGroup};
 use stesura_core::manuscript::Manuscript;
 use stesura_core::storage::Library;
+use stesura_core::Error;
 
 pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     let mut book = library.create("Projected group smoke", "it-IT")?;
@@ -51,24 +52,20 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 type Outcome = (
-    std::io::Result<ProjectedGroup>,
+    Result<ProjectedGroup, ActionError>,
     projected_action::SelectionSnapshot,
 );
 type Completed = Rc<RefCell<Option<Outcome>>>;
 
-// Supply a single staged action without capturing a borrowed library in a
-// static GTK callback. The smoke alone owns and commits the editing session.
+// Supply a single staged action, so the static GTK callbacks never hold the
+// editing session. The smoke alone owns and commits it.
 fn observe(buffer: &gtk::TextBuffer, group: ProjectedGroup) -> Completed {
     let pending = RefCell::new(Some(group));
     let completed = Completed::default();
     let result = completed.clone();
     projected_action::connect(
         buffer,
-        move || {
-            pending
-                .take()
-                .ok_or_else(|| std::io::Error::other("Synthetic action already consumed"))
-        },
+        move || pending.take().ok_or(Error::StaleProjection),
         move |group, selection| {
             assert!(result.replace(Some((group, selection))).is_none());
         },
@@ -95,14 +92,20 @@ fn rejects_divergence(library: &Library) -> Result<(), Box<dyn std::error::Error
     // Restoring the same visible text must not rehabilitate a divergent group.
     buffer.insert(&mut start, "\n");
     buffer.end_user_action();
-    assert!(completed.borrow_mut().take().unwrap().0.is_err());
+    assert!(matches!(
+        completed.borrow_mut().take().unwrap().0,
+        Err(ActionError::BufferDiverged)
+    ));
 
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text("Stale");
     let completed = observe(&buffer, session.begin_projected_group(&projection)?);
     buffer.begin_user_action();
     buffer.end_user_action();
-    assert!(completed.borrow_mut().take().unwrap().0.is_err());
+    assert!(matches!(
+        completed.borrow_mut().take().unwrap().0,
+        Err(ActionError::BufferDiverged)
+    ));
     let saved = library.load(id)?;
     assert_eq!(saved.chapter_prose(first)?, "È");
     assert_eq!(saved.chapter_prose(second)?, "漢");
@@ -130,11 +133,14 @@ fn restores_rejected_selection(library: &Library) -> Result<(), Box<dyn std::err
     buffer.delete(&mut start, &mut end);
     buffer.end_user_action();
     let (candidate, selection) = completed.borrow_mut().take().unwrap();
-    assert!(candidate.is_err());
+    assert!(matches!(candidate, Err(ActionError::BufferDiverged)));
 
     // Only the owner may decide whether restoring the text is appropriate.
     buffer.set_text("");
-    assert!(selection.restore(&buffer).is_err());
+    assert!(matches!(
+        selection.restore(&buffer),
+        Err(ActionError::SelectionOutsideBuffer)
+    ));
     buffer.set_text(&projection.text);
     selection.restore(&buffer)?;
     assert_eq!(buffer.cursor_position(), 1);

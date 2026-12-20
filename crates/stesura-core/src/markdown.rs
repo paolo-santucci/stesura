@@ -2,9 +2,9 @@
 //! An editor newline becomes a paragraph separator. This is not a general
 //! CommonMark parser. Unrecognized existing source must never be overwritten.
 
-use std::io;
+use crate::{Error, Result};
 
-pub fn encode(text: &str) -> io::Result<String> {
+pub fn encode(text: &str) -> Result<String> {
     let mut result = String::new();
     for (index, line) in text.split('\n').enumerate() {
         if index != 0 {
@@ -14,7 +14,7 @@ pub fn encode(text: &str) -> io::Result<String> {
         let end = line.trim_end_matches(' ').len();
         for (byte, ch) in line.char_indices() {
             match ch {
-                '\r' | '\0' => return Err(invalid()),
+                '\r' | '\0' => return Err(Error::UnsupportedText),
                 ' ' if byte < first || byte >= end => result.push_str("&#32;"),
                 '\t' => result.push_str("&#9;"),
                 '\\' | '*' | '_' | '#' | '[' | ']' | '<' | '>' | '&' | '~' | '|' | '-' | '+'
@@ -29,7 +29,7 @@ pub fn encode(text: &str) -> io::Result<String> {
     Ok(result)
 }
 
-pub fn decode(source: &str) -> io::Result<String> {
+pub fn decode(source: &str) -> Result<String> {
     let mut result = String::new();
     let mut rest = source;
     while !rest.is_empty() {
@@ -43,31 +43,25 @@ pub fn decode(source: &str) -> io::Result<String> {
             result.push('\t');
             rest = after;
         } else if let Some(after) = rest.strip_prefix('\\') {
-            let ch = after.chars().next().ok_or_else(invalid)?;
+            let ch = after.chars().next().ok_or(Error::UnsupportedText)?;
             result.push(ch);
             rest = &after[ch.len_utf8()..];
         } else {
-            let ch = rest.chars().next().ok_or_else(invalid)?;
+            let ch = rest.chars().next().ok_or(Error::UnsupportedText)?;
             result.push(ch);
             rest = &rest[ch.len_utf8()..];
         }
     }
     if encode(&result)? != source {
-        return Err(invalid());
+        return Err(Error::UnsupportedText);
     }
     Ok(result)
-}
-
-fn invalid() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        "Unsupported Markdown in the bootstrap prose codec; original file left untouched",
-    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Error;
 
     #[test]
     fn prose_round_trips_unicode_and_paragraphs() {
@@ -86,7 +80,12 @@ mod tests {
     #[test]
     fn unsupported_source_is_rejected() {
         for source in ["# Heading", "*emphasis*", "a\nb", "foo  ", "a\r\nb"] {
-            assert!(decode(source).is_err(), "{source:?}");
+            let result = decode(source);
+            assert!(matches!(result, Err(Error::UnsupportedText)), "{source:?}");
+        }
+        for text in ["a\r\nb", "a\0b"] {
+            let result = encode(text);
+            assert!(matches!(result, Err(Error::UnsupportedText)), "{text:?}");
         }
     }
 }

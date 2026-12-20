@@ -42,7 +42,7 @@ impl Library {
         }
         let chapter = Chapter {
             id,
-            kind: "chapter".into(),
+            kind: ChapterKind::Chapter,
             title,
             file: chapter_file(id),
         };
@@ -78,7 +78,7 @@ impl Library {
         let chapter = &append.chapter;
         if intent.chapters.len() > 1
             || intent.manifest.book.id != id
-            || chapter.kind != "chapter"
+            || chapter.kind != ChapterKind::Chapter
             || chapter.file != chapter_file(chapter.id)
             || !recorded_title_is_valid(chapter)
             || intent

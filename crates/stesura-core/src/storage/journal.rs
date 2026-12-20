@@ -198,7 +198,7 @@ impl Library {
         if removed.id != merge.removed
             || removed.id == write.id
             || removed.title.is_some()
-            || removed.kind != "chapter"
+            || removed.kind != ChapterKind::Chapter
             || removed.file != chapter_file(removed.id)
         {
             return Err(Error::CorruptJournal);
@@ -423,7 +423,7 @@ mod tests {
             append: Some(AppendWrite {
                 chapter: Chapter {
                     id,
-                    kind: "chapter".into(),
+                    kind: ChapterKind::Chapter,
                     title: Some("Quattro".into()),
                     file: chapter_file(id),
                 },
@@ -907,7 +907,7 @@ mod tests {
             )
         };
         let record = format!(
-            "version = 1\n\n[manifest]\nschema_version = 1\n\n[manifest.book]\nid = \"{id}\"\n\
+            "version = 1\n\n[manifest]\nschema_version = 2\n\n[manifest.book]\nid = \"{id}\"\n\
              title = \"Journal\"\nlanguage = \"it-IT\"\nformat = \"novel\"\n\
              restart_numbering_by_part = false\n\n{}{}{}\
              [[chapters]]\nid = \"{first}\"\nbefore = \"one\"\nafter = \"È 🌱\"\n",
@@ -923,7 +923,7 @@ mod tests {
         assert_eq!(saved.manifest, book.manifest);
         assert_eq!(saved.chapter_prose(first).unwrap(), "È 🌱");
         assert_eq!(saved.chapter_prose(second).unwrap(), "two");
-        assert_eq!((JOURNAL_VERSION, saved.manifest.schema_version), (1, 1));
+        assert_eq!((JOURNAL_VERSION, saved.manifest.schema_version), (1, 2));
     }
 
     #[test]

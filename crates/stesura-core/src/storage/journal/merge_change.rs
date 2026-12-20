@@ -129,7 +129,7 @@ impl ChapterSplit {
             first + 1,
             Chapter {
                 id: removed,
-                kind: "chapter".into(),
+                kind: ChapterKind::Chapter,
                 title: None,
                 file: chapter_file(removed),
             },

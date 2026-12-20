@@ -22,7 +22,7 @@ mod sidecar;
 mod structural_command;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit};
-pub use manifest::{Book, Chapter, Manifest};
+pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use structural_command::StructuralCommand;
 
@@ -111,12 +111,12 @@ impl Library {
                 id: book_id,
                 title: title.into(),
                 language: language.into(),
-                format: "novel".into(),
+                format: BookFormat::Novel,
                 restart_numbering_by_part: false,
             },
             chapters: vec![Chapter {
                 id: chapter_id,
-                kind: "chapter".into(),
+                kind: ChapterKind::Chapter,
                 title: None,
                 file: chapter_file(chapter_id),
             }],
@@ -254,9 +254,7 @@ impl Library {
         directory(&self.books)?;
         let book_dir = self.books.join(id.to_string());
         directory(&book_dir)?;
-        // The parser's message quotes the file, so it is dropped here.
-        let manifest: Manifest = toml::from_str(&regular_text(&book_dir.join("book.toml"))?)
-            .map_err(|_| Error::InvalidBook)?;
+        let manifest = Manifest::parse(&regular_text(&book_dir.join("book.toml"))?)?;
         if manifest.book.id != id {
             return Err(Error::InvalidBook);
         }
@@ -573,15 +571,13 @@ mod tests {
         let id = book.manifest.book.id;
         let dir = library.books.join(id.to_string());
 
-        let mut schema = book.manifest.clone();
-        schema.schema_version = 2;
         let mut mismatched = book.manifest.clone();
         mismatched.book.id = Uuid::new_v4();
         let mut duplicate = book.manifest.clone();
         duplicate.chapters.push(duplicate.chapters[0].clone());
         let mut control = book.manifest.clone();
         control.chapters[0].title = Some("a\u{7}b".into());
-        for manifest in [schema, mismatched, duplicate, control] {
+        for manifest in [mismatched, duplicate, control] {
             let source = toml::to_string_pretty(&manifest).unwrap();
             fs::write(dir.join("book.toml"), source).unwrap();
             let before = snapshot(&dir);
@@ -589,6 +585,38 @@ mod tests {
             assert!(matches!(library.list(), Err(Error::InvalidBook)));
             assert_eq!(snapshot(&dir), before);
         }
+    }
+
+    #[test]
+    fn created_book_has_schema_version_2() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let dir = library.books.join(book.manifest.book.id.to_string());
+        assert_eq!(book.manifest.schema_version, 2);
+        let source = fs::read_to_string(dir.join("book.toml")).unwrap();
+        assert!(source.starts_with("schema_version = 2\n"), "{source}");
+    }
+
+    /// Replaces the stored golden (version 1) assertion: such a book is now
+    /// refused as unsupported and left byte for byte as it was (D-08, NFR-06).
+    #[test]
+    fn load_refuses_version_1_without_modifying_files() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let dir = library.books.join(id.to_string());
+        let path = dir.join("book.toml");
+        let source = fs::read_to_string(&path).unwrap();
+        fs::write(
+            &path,
+            source.replacen("schema_version = 2", "schema_version = 1", 1),
+        )
+        .unwrap();
+        let before = snapshot(&dir);
+
+        assert!(matches!(library.load(id), Err(Error::UnsupportedVersion)));
+        assert!(matches!(library.list(), Err(Error::UnsupportedVersion)));
+        assert_eq!(snapshot(&dir), before);
     }
 
     #[test]
@@ -643,7 +671,7 @@ mod tests {
     }
 
     #[test]
-    fn version_1_book_loads_without_rewriting_any_byte() {
+    fn version_2_book_loads_without_rewriting_any_byte() {
         let (_root, library) = library();
         let id = "6f1c2a9e-3b7d-4c51-9a0e-2d4f8b6c1e35";
         let first = "0b9d7e42-5a18-4f63-8c2b-71a4e3d905f8";
@@ -651,7 +679,7 @@ mod tests {
         let dir = library.books.join(id);
         fs::create_dir_all(dir.join("manuscript")).unwrap();
         let manifest = format!(
-            "schema_version = 1\n\n[book]\nid = \"{id}\"\ntitle = \"Il ponte\"\n\
+            "schema_version = 2\n\n[book]\nid = \"{id}\"\ntitle = \"Il ponte\"\n\
              language = \"it-IT\"\nformat = \"novel\"\nrestart_numbering_by_part = false\n\n\
              [[chapters]]\nid = \"{first}\"\nkind = \"chapter\"\n\
              file = \"manuscript/{first}.md\"\n\n\

@@ -6,7 +6,29 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use uuid::Uuid;
 
-pub(super) const SCHEMA_VERSION: u32 = 1;
+pub(super) const SCHEMA_VERSION: u32 = 2;
+
+/// Publication format of a book. Only a novel exists in format version 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BookFormat {
+    #[serde(rename = "novel")]
+    Novel,
+}
+
+/// Kind of a manifest chapter entry. Only plain chapters exist in format version 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChapterKind {
+    #[serde(rename = "chapter")]
+    Chapter,
+}
+
+/// Reads `schema_version` alone, ignoring every other field, so that a
+/// manifest written by another format version can be told apart from a
+/// corrupt one before the strict parse.
+#[derive(Deserialize)]
+struct VersionProbe {
+    schema_version: i64,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -14,7 +36,7 @@ pub struct Book {
     pub id: Uuid,
     pub title: String,
     pub language: String,
-    pub format: String,
+    pub format: BookFormat,
     pub restart_numbering_by_part: bool,
 }
 
@@ -22,7 +44,7 @@ pub struct Book {
 #[serde(deny_unknown_fields)]
 pub struct Chapter {
     pub id: Uuid,
-    pub kind: String,
+    pub kind: ChapterKind,
     pub title: Option<String>,
     pub file: String,
 }
@@ -36,10 +58,34 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    /// Parses the text of a `book.toml`, checking the format version first.
+    ///
+    /// The version is read as an integer before the strict parse, so a
+    /// manifest of another version is reported as unsupported even when its
+    /// other fields are unknown to this build. The parser's messages quote
+    /// the file and are dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnsupportedVersion`] for a non-negative integer
+    /// version other than the supported one, and [`Error::InvalidBook`] for
+    /// text that is not TOML, a missing, negative or non-integer version, or
+    /// a version-2 manifest that does not match the strict schema.
+    pub fn parse(source: &str) -> Result<Self> {
+        let probe: VersionProbe = toml::from_str(source).map_err(|_| Error::InvalidBook)?;
+        if probe.schema_version < 0 {
+            return Err(Error::InvalidBook);
+        }
+        if probe.schema_version != i64::from(SCHEMA_VERSION) {
+            return Err(Error::UnsupportedVersion);
+        }
+        toml::from_str(source).map_err(|_| Error::InvalidBook)
+    }
+
     /// Checks every rule a manifest must satisfy on its own, without a disk.
     ///
-    /// The rules are: the supported schema version, the `novel` format, a
-    /// non-empty chapter list, chapter kind `chapter`, unique chapter IDs, a
+    /// The rules are: the supported schema version, a
+    /// non-empty chapter list, unique chapter IDs, a
     /// file name derived from the ID (`manuscript/<id>.md`) and a stored title
     /// that is already normalised. That the book ID matches its directory
     /// depends on the disk and is checked by the caller that read the file.
@@ -48,17 +94,13 @@ impl Manifest {
     ///
     /// Returns [`Error::InvalidBook`] for the first violated rule.
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version != SCHEMA_VERSION
-            || self.book.format != "novel"
-            || self.chapters.is_empty()
-        {
+        if self.schema_version != SCHEMA_VERSION || self.chapters.is_empty() {
             return Err(Error::InvalidBook);
         }
         // Each chapter ID must appear once; the set remembers those seen.
         let mut ids = HashSet::new();
         for chapter in &self.chapters {
-            if chapter.kind != "chapter"
-                || chapter.file != chapter_file(chapter.id)
+            if chapter.file != chapter_file(chapter.id)
                 || !ids.insert(chapter.id)
                 // A stored title that is rejected or not normalised makes the
                 // book invalid; it is not a title the caller typed.
@@ -84,6 +126,76 @@ mod tests {
         let library = Library::open(root.path()).unwrap();
         let manifest = library.create("Book", "en").unwrap().manifest;
         (root, library, manifest)
+    }
+
+    fn manifest_source(version: &str, extra: &str) -> String {
+        let (_root, _library, manifest) = created();
+        let source = toml::to_string_pretty(&manifest).unwrap();
+        let source = source.replacen(
+            "schema_version = 2",
+            &format!("schema_version = {version}"),
+            1,
+        );
+        format!("{extra}{source}")
+    }
+
+    #[test]
+    fn probe_version_1_and_3_with_unknown_fields_is_unsupported() {
+        for version in ["1", "3", "0", "99"] {
+            let source = manifest_source(version, "future_field = \"x\"\n");
+            let source = source.replacen("[book]", "[book]\nmystery = true", 1);
+            assert!(
+                matches!(Manifest::parse(&source), Err(Error::UnsupportedVersion)),
+                "{version}"
+            );
+        }
+    }
+
+    #[test]
+    fn probe_version_2_with_unknown_field_is_invalid_book() {
+        let top = manifest_source("2", "future_field = \"x\"\n");
+        let nested = manifest_source("2", "").replacen("[book]", "[book]\nmystery = true", 1);
+        for source in [top, nested] {
+            assert!(matches!(Manifest::parse(&source), Err(Error::InvalidBook)));
+        }
+        assert!(Manifest::parse(&manifest_source("2", "")).is_ok());
+    }
+
+    #[test]
+    fn probe_missing_negative_string_float_is_invalid_book() {
+        let missing = manifest_source("2", "").replacen("schema_version = 2\n", "", 1);
+        let sources = [
+            missing,
+            manifest_source("-1", ""),
+            manifest_source("\"2\"", ""),
+            manifest_source("2.0", ""),
+            manifest_source("true", ""),
+            "not toml [".to_string(),
+        ];
+        for source in sources {
+            assert!(
+                matches!(Manifest::parse(&source), Err(Error::InvalidBook)),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn format_and_kind_accept_only_their_one_value() {
+        let valid = manifest_source("2", "");
+        for (from, to) in [
+            ("format = \"novel\"", "format = \"essay\""),
+            ("kind = \"chapter\"", "kind = \"part\""),
+            ("format = \"novel\"", "format = \"Novel\""),
+            ("kind = \"chapter\"", "kind = \"\""),
+        ] {
+            let source = valid.replacen(from, to, 1);
+            assert_ne!(source, valid, "{from}");
+            assert!(
+                matches!(Manifest::parse(&source), Err(Error::InvalidBook)),
+                "{to}"
+            );
+        }
     }
 
     #[test]

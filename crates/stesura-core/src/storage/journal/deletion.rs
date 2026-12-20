@@ -163,7 +163,7 @@ impl Library {
             .position(|chapter| chapter.id == deletion.removed)
             .ok_or(Error::CorruptJournal)?;
         let removed = next.chapters.remove(index);
-        if removed.kind != "chapter"
+        if removed.kind != ChapterKind::Chapter
             || removed.file != chapter_file(removed.id)
             || !recorded_title_is_valid(&removed)
             || next.chapters.iter().any(|chapter| chapter.id == removed.id)
@@ -292,7 +292,7 @@ impl Library {
             || intent.delete.is_some()
             || !intent.chapters.is_empty()
             || chapter.id != restore.removed
-            || chapter.kind != "chapter"
+            || chapter.kind != ChapterKind::Chapter
             || chapter.file != chapter_file(chapter.id)
             || !recorded_title_is_valid(&chapter)
             || record.index > next.chapters.len()

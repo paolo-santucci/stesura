@@ -69,6 +69,34 @@ pub(super) fn message(error: &Error) -> Message {
             english: "The book data could not be prepared for saving. Nothing was changed.",
             italian: "Impossibile preparare i dati del libro per il salvataggio. Non è stato modificato nulla.",
         },
+        Error::ExternalChange => Message {
+            english: "A file of this book changed outside Stesura. Nothing was changed.",
+            italian: "Un file di questo libro è stato modificato fuori da Stesura. Non è stato modificato nulla.",
+        },
+        Error::ProtectedContent => Message {
+            english: "This edit would alter content that Stesura protects. Nothing was changed.",
+            italian: "Questa modifica altererebbe un contenuto che Stesura protegge. Non è stato modificato nulla.",
+        },
+        Error::InvalidDocument => Message {
+            english: "The text of this book does not form a valid document. Nothing was changed.",
+            italian: "Il testo di questo libro non forma un documento valido. Non è stato modificato nulla.",
+        },
+        Error::DuplicateIdentifier => Message {
+            english: "Two parts of this book share the same identifier. Nothing was changed.",
+            italian: "Due parti di questo libro hanno lo stesso identificatore. Non è stato modificato nulla.",
+        },
+        Error::InvalidEncoding => Message {
+            english: "This book contains text that is not valid UTF-8. Nothing was changed.",
+            italian: "Questo libro contiene testo non valido in UTF-8. Non è stato modificato nulla.",
+        },
+        Error::UnsupportedVersion => Message {
+            english: "This book was saved in a format version that this Stesura cannot read. Nothing was changed.",
+            italian: "Questo libro è stato salvato in una versione del formato che questa versione di Stesura non può leggere. Non è stato modificato nulla.",
+        },
+        Error::InvalidSidecar => Message {
+            english: "A companion file of this book cannot be trusted. Nothing was changed.",
+            italian: "Un file accessorio di questo libro non è affidabile. Non è stato modificato nulla.",
+        },
     }
 }
 
@@ -163,6 +191,40 @@ mod tests {
             assert!(!english.is_empty() && !italian.is_empty(), "{error:?}");
             assert_ne!(actual_english, actual_italian, "{error:?}");
             assert!(seen.insert(actual_english), "duplicate for {error:?}");
+        }
+    }
+
+    #[test]
+    fn new_document_format_errors_name_cause_and_safe_state_without_paths() {
+        let errors = [
+            Error::ExternalChange,
+            Error::ProtectedContent,
+            Error::InvalidDocument,
+            Error::DuplicateIdentifier,
+            Error::InvalidEncoding,
+            Error::UnsupportedVersion,
+            Error::InvalidSidecar,
+        ];
+        let mut seen = HashSet::new();
+        for error in errors {
+            let shown = message(&error);
+
+            assert!(
+                !shown.english.is_empty() && !shown.italian.is_empty(),
+                "{error:?}"
+            );
+            assert_ne!(shown.english, shown.italian, "{error:?}");
+            assert!(seen.insert(shown.english), "duplicate for {error:?}");
+            assert!(shown.english.contains("Nothing was changed."), "{error:?}");
+            assert!(
+                shown.italian.contains("Non è stato modificato nulla."),
+                "{error:?}"
+            );
+            for text in [shown.english, shown.italian] {
+                for forbidden in ["/", "\\", ".toml"] {
+                    assert!(!text.contains(forbidden), "{error:?}: {text}");
+                }
+            }
         }
     }
 

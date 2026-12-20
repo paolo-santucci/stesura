@@ -5,18 +5,27 @@
 //! Advisory locking coordinates Stesura processes, not external editors.
 
 use super::*;
-use crate::manuscript::Manuscript;
-use std::fs::OpenOptions;
 
+mod append;
 mod deletion;
+mod lock;
 mod merge_change;
+mod text_save;
+
+// Reserved stubs: later M4 tasks own these files.
+mod fault;
+#[cfg(test)]
+mod fault_matrix;
+mod record;
+mod replay;
+mod retained;
+use append::AppendWrite;
 pub use deletion::ChapterDeletion;
 use deletion::{DeleteWrite, RestoreWrite};
 pub use merge_change::{ChapterMerge, ChapterSplit};
 
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";
-const LOCK_NAME: &str = ".write-lock";
 
 /// Decode prose held by an intent: text the codec refuses means the record
 /// cannot be trusted, not that the caller typed unsupported text.
@@ -50,13 +59,6 @@ struct Intent {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AppendWrite {
-    chapter: Chapter,
-    source: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct MergeWrite {
     removed: Uuid,
     source: String,
@@ -71,29 +73,6 @@ struct ChapterWrite {
 }
 
 impl Library {
-    pub(super) fn lock_book(&self, id: Uuid) -> Result<File> {
-        directory(&self.books)?;
-        let book = self.books.join(id.to_string());
-        directory(&book)?;
-        let path = book.join(LOCK_NAME);
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if !metadata.file_type().is_file() => {
-                return Err(Error::CorruptJournal);
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)?;
-        lock.lock()?;
-        Ok(lock)
-    }
-
     pub(super) fn require_no_pending(&self, id: Uuid) -> Result<()> {
         if self.has_pending_save(id)? {
             return Err(Error::RecoveryRequired);
@@ -111,49 +90,6 @@ impl Library {
         }
     }
 
-    /// Save a text-only edit of the complete manuscript. Once intent is
-    /// durable, recovery can finish it after interruption. Never call this
-    /// for structural changes; the journal format is intentionally narrow.
-    pub fn save_manuscript(&self, opened: &mut OpenedBook, manuscript: &Manuscript) -> Result<()> {
-        let id = opened.manifest.book.id;
-        let _lock = self.lock_book(id)?;
-        self.verify(opened)?;
-        // The manuscript layer still reports `io::Error`, which `?` would turn
-        // into `Io`; each of these calls has a single cause here.
-        let baseline = Manuscript::from_book(opened).map_err(|_| Error::InvalidBook)?;
-        let mut writes = Vec::new();
-        let changed = manuscript
-            .changed_chapters(&baseline)
-            .map_err(|_| Error::InvalidStructuralEdit)?;
-        for chapter in changed {
-            let index = opened.chapter_index(chapter.id)?;
-            writes.push(ChapterWrite {
-                id: chapter.id,
-                before: opened.markdown[index].clone(),
-                after: crate::markdown::encode(&chapter.prose)?,
-            });
-        }
-        if writes.is_empty() {
-            return Ok(());
-        }
-        let intent = Intent {
-            version: JOURNAL_VERSION,
-            manifest: opened.manifest.clone(),
-            chapters: writes,
-            append: None,
-            delete: None,
-            restore: None,
-            merge: None,
-        };
-        self.stage_intent(id, &intent)?;
-        self.replay(id, &intent, |_| Ok(()))?;
-        for write in intent.chapters {
-            let index = opened.chapter_index(write.id)?;
-            opened.markdown[index] = write.after;
-        }
-        Ok(())
-    }
-
     /// Explicit recovery entry point. Returns false if there is no intent.
     /// A conflict keeps the journal and all observed external text on disk.
     /// After recovery, reopen the book rather than reusing a stale snapshot.
@@ -165,15 +101,6 @@ impl Library {
         let intent = self.read_intent(id)?;
         self.replay(id, &intent, |_| Ok(()))?;
         Ok(true)
-    }
-
-    pub(super) fn append_with_journal(
-        &self,
-        opened: &mut OpenedBook,
-        title: Option<String>,
-        source: String,
-    ) -> Result<Uuid> {
-        self.insert_with_journal(opened, title, source, Vec::new())
     }
 
     /// Split at a Unicode scalar offset, retaining original ID and title.
@@ -326,161 +253,6 @@ impl Library {
         self.clear_intent(id)
     }
 
-    fn insert_with_journal(
-        &self,
-        opened: &mut OpenedBook,
-        title: Option<String>,
-        source: String,
-        writes: Vec<ChapterWrite>,
-    ) -> Result<Uuid> {
-        self.verify(opened)?;
-        let index = match writes.first() {
-            Some(write) => opened.chapter_index(write.id)? + 1,
-            None => opened.manifest.chapters.len(),
-        };
-        let book_id = opened.manifest.book.id;
-        let id = Uuid::new_v4();
-        let path = self.chapter_path(book_id, id)?;
-        match fs::symlink_metadata(&path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-            Ok(_) => return Err(Error::Conflict),
-        }
-        let chapter = Chapter {
-            id,
-            kind: "chapter".into(),
-            title,
-            file: chapter_file(id),
-        };
-        let intent = Intent {
-            version: JOURNAL_VERSION,
-            manifest: opened.manifest.clone(),
-            chapters: writes,
-            delete: None,
-            restore: None,
-            merge: None,
-            append: Some(AppendWrite {
-                chapter: chapter.clone(),
-                source: source.clone(),
-            }),
-        };
-        self.stage_intent(book_id, &intent)?;
-        self.replay(book_id, &intent, |_| Ok(()))?;
-        for write in intent.chapters {
-            let old_index = opened.chapter_index(write.id)?;
-            opened.markdown[old_index] = write.after;
-        }
-        opened.manifest.chapters.insert(index, chapter);
-        opened.markdown.insert(index, source);
-        Ok(id)
-    }
-
-    fn append_manifest(&self, id: Uuid, intent: &Intent, append: &AppendWrite) -> Result<Manifest> {
-        let chapter = &append.chapter;
-        if intent.chapters.len() > 1
-            || intent.manifest.book.id != id
-            || chapter.kind != "chapter"
-            || chapter.file != chapter_file(chapter.id)
-            || !recorded_title_is_valid(chapter)
-            || intent
-                .manifest
-                .chapters
-                .iter()
-                .any(|old| old.id == chapter.id)
-        {
-            return Err(Error::CorruptJournal);
-        }
-        let suffix = recorded_prose(&append.source)?;
-        let mut next = intent.manifest.clone();
-        let index = if let Some(write) = intent.chapters.first() {
-            let original = next
-                .chapters
-                .iter()
-                .position(|old| old.id == write.id)
-                .ok_or(Error::CorruptJournal)?;
-            let before = recorded_prose(&write.before)?;
-            let after = recorded_prose(&write.after)?;
-            if after + &suffix != before || chapter.title.is_some() {
-                return Err(Error::CorruptJournal);
-            }
-            original + 1
-        } else {
-            next.chapters.len()
-        };
-        next.chapters.insert(index, chapter.clone());
-        let current = self.manifest(id)?;
-        if current != intent.manifest && current != next {
-            return Err(Error::Conflict);
-        }
-        let present = self.append_destination(id, append)?;
-        if current == next && !present {
-            return Err(Error::Conflict);
-        }
-        if let Some(write) = intent.chapters.first() {
-            let source = self.check_destination(id, write)?;
-            if (current == next && source != write.after) || (!present && source != write.before) {
-                return Err(Error::Conflict);
-            }
-        }
-        Ok(next)
-    }
-
-    fn append_destination(&self, id: Uuid, append: &AppendWrite) -> Result<bool> {
-        let path = self.chapter_path(id, append.chapter.id)?;
-        match regular_text(&path) {
-            Ok(source) if source == append.source => Ok(true),
-            Ok(_) => Err(Error::Conflict),
-            Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(error),
-        }
-    }
-
-    fn replay_append(
-        &self,
-        id: Uuid,
-        intent: &Intent,
-        append: &AppendWrite,
-        mut checkpoint: impl FnMut(usize) -> io::Result<()>,
-    ) -> Result<()> {
-        let next = self.append_manifest(id, intent, append)?;
-        let path = self.chapter_path(id, append.chapter.id)?;
-        let parent = path.parent().ok_or(Error::InvalidBook)?;
-        if !self.append_destination(id, append)? {
-            let staged = prepared_file(parent, append.source.as_bytes())?;
-            staged
-                .persist_noclobber(&path)
-                .map_err(|error| error.error)?;
-        }
-        sync_directory(parent)?;
-        checkpoint(0)?;
-        self.append_manifest(id, intent, append)?;
-        if let Some(write) = intent.chapters.first() {
-            self.replay_chapter_write(id, write)?;
-            checkpoint(1)?;
-        }
-        self.append_manifest(id, intent, append)?;
-        let book_dir = self.books.join(id.to_string());
-        if self.manifest(id)? != next {
-            let source = toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?;
-            let staged = prepared_file(&book_dir, source.as_bytes())?;
-            self.append_manifest(id, intent, append)?;
-            if self.manifest(id)? != next {
-                staged
-                    .persist(book_dir.join("book.toml"))
-                    .map_err(|error| error.error)?;
-            }
-        }
-        sync_directory(&book_dir)?;
-        checkpoint(1 + intent.chapters.len())?;
-        if self.append_manifest(id, intent, append)? != next || self.manifest(id)? != next {
-            return Err(Error::Conflict);
-        }
-        if !self.append_destination(id, append)? {
-            return Err(Error::Conflict);
-        }
-        self.clear_intent(id)
-    }
-
     fn intent_path(&self, id: Uuid) -> Result<PathBuf> {
         directory(&self.books)?;
         let book = self.books.join(id.to_string());
@@ -622,12 +394,13 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
+    use super::lock::LOCK_NAME;
     use super::*;
-    use crate::manuscript::Position;
+    use crate::manuscript::Manuscript;
     use crate::storage::tests::snapshot;
     use crate::storage::{ChapterDeletion, ChapterMetadataChange};
 
-    fn fixture() -> (tempfile::TempDir, Library, OpenedBook) {
+    pub(super) fn fixture() -> (tempfile::TempDir, Library, OpenedBook) {
         let root = tempfile::tempdir().unwrap();
         let library = Library::open(root.path()).unwrap();
         let mut book = library.create("Journal", "it-IT").unwrap();
@@ -639,7 +412,27 @@ mod tests {
         (root, library, book)
     }
 
-    fn intent(book: &OpenedBook) -> Intent {
+    pub(super) fn append_intent(book: &OpenedBook, id: Uuid) -> Intent {
+        Intent {
+            version: JOURNAL_VERSION,
+            manifest: book.manifest.clone(),
+            chapters: Vec::new(),
+            delete: None,
+            restore: None,
+            merge: None,
+            append: Some(AppendWrite {
+                chapter: Chapter {
+                    id,
+                    kind: "chapter".into(),
+                    title: Some("Quattro".into()),
+                    file: chapter_file(id),
+                },
+                source: "È 🌱".into(),
+            }),
+        }
+    }
+
+    pub(super) fn intent(book: &OpenedBook) -> Intent {
         Intent {
             version: JOURNAL_VERSION,
             manifest: book.manifest.clone(),
@@ -660,55 +453,6 @@ mod tests {
                 },
             ],
         }
-    }
-
-    #[test]
-    fn interrupted_batch_recovers_after_each_durable_write() {
-        for stop in 0..2 {
-            let (root, library, book) = fixture();
-            let id = book.manifest.book.id;
-            let intent = intent(&book);
-            {
-                let _lock = library.lock_book(id).unwrap();
-                library.stage_intent(id, &intent).unwrap();
-                let result = library.replay(id, &intent, |index| {
-                    if index == stop {
-                        Err(io::Error::other("simulated interruption"))
-                    } else {
-                        Ok(())
-                    }
-                });
-                assert!(matches!(result, Err(Error::Io(_))));
-            }
-            let reopened = Library::open(root.path()).unwrap();
-            assert!(reopened.has_pending_save(id).unwrap());
-            assert!(matches!(reopened.load(id), Err(Error::RecoveryRequired)));
-            assert!(reopened.recover_pending(id).unwrap());
-            assert!(!reopened.recover_pending(id).unwrap());
-            let saved = reopened.load(id).unwrap();
-            assert_eq!(saved.chapter_prose(intent.chapters[0].id).unwrap(), "È");
-            assert_eq!(saved.chapter_prose(intent.chapters[1].id).unwrap(), "🌱");
-            assert_eq!(
-                saved.chapter_prose(book.manifest.chapters[2].id).unwrap(),
-                "three"
-            );
-            assert_eq!(saved.manifest, book.manifest);
-        }
-    }
-
-    #[test]
-    fn conflict_stops_recovery_before_replacing_other_destinations() {
-        let (_root, library, book) = fixture();
-        let id = book.manifest.book.id;
-        let intent = intent(&book);
-        library.stage_intent(id, &intent).unwrap();
-        let second = library.chapter_path(id, intent.chapters[1].id).unwrap();
-        fs::write(&second, "external").unwrap();
-        assert!(matches!(library.recover_pending(id), Err(Error::Conflict)));
-        assert_eq!(fs::read_to_string(second).unwrap(), "external");
-        let first = library.chapter_path(id, intent.chapters[0].id).unwrap();
-        assert_eq!(fs::read_to_string(first).unwrap(), "one");
-        assert!(library.has_pending_save(id).unwrap());
     }
 
     #[test]
@@ -734,107 +478,6 @@ mod tests {
             Err(Error::RecoveryRequired)
         ));
         assert!(library.has_pending_save(id).unwrap());
-    }
-
-    #[test]
-    fn successful_batch_persists_only_changed_chapters() {
-        let (_root, library, mut book) = fixture();
-        let id = book.manifest.book.id;
-        let first = book.manifest.chapters[0].id;
-        let second = book.manifest.chapters[1].id;
-        let third = book.manifest.chapters[2].id;
-        let unchanged = library.chapter_path(id, third).unwrap();
-        let before = fs::metadata(&unchanged).unwrap().modified().unwrap();
-        let mut manuscript = Manuscript::from_book(&book).unwrap();
-        manuscript
-            .replace(
-                Position {
-                    chapter: first,
-                    offset: 1,
-                },
-                Position {
-                    chapter: second,
-                    offset: 1,
-                },
-                "È",
-            )
-            .unwrap();
-        library.save_manuscript(&mut book, &manuscript).unwrap();
-        assert_eq!(
-            Manuscript::from_book(&library.load(id).unwrap()).unwrap(),
-            manuscript
-        );
-        assert_eq!(fs::metadata(unchanged).unwrap().modified().unwrap(), before);
-        assert!(!library.has_pending_save(id).unwrap());
-    }
-
-    #[test]
-    fn interrupted_append_recovers_after_each_durable_checkpoint() {
-        for stop in 0..2 {
-            let (root, library, book) = fixture();
-            let id = book.manifest.book.id;
-            let new_id = Uuid::new_v4();
-            let intent = append_intent(&book, new_id);
-            {
-                let _lock = library.lock_book(id).unwrap();
-                library.stage_intent(id, &intent).unwrap();
-                assert!(matches!(
-                    library.replay(id, &intent, |index| {
-                        if index == stop {
-                            Err(io::Error::other("simulated interruption"))
-                        } else {
-                            Ok(())
-                        }
-                    }),
-                    Err(Error::Io(_))
-                ));
-            }
-            let reopened = Library::open(root.path()).unwrap();
-            assert!(matches!(reopened.load(id), Err(Error::RecoveryRequired)));
-            assert!(reopened.recover_pending(id).unwrap());
-            assert!(!reopened.recover_pending(id).unwrap());
-            let saved = reopened.load(id).unwrap();
-            assert_eq!(saved.manifest.chapters.len(), 4);
-            assert_eq!(&saved.manifest.chapters[..3], &book.manifest.chapters);
-            assert_eq!(saved.manifest.chapters[3].id, new_id);
-            assert_eq!(saved.manifest.chapters[3].title.as_deref(), Some("Quattro"));
-            assert_eq!(saved.chapter_prose(new_id).unwrap(), "È 🌱");
-        }
-    }
-
-    #[test]
-    fn append_recovery_preserves_conflicting_destination() {
-        let (_root, library, book) = fixture();
-        let id = book.manifest.book.id;
-        let new_id = Uuid::new_v4();
-        let intent = append_intent(&book, new_id);
-        library.stage_intent(id, &intent).unwrap();
-        let path = library.chapter_path(id, new_id).unwrap();
-        fs::write(&path, "external").unwrap();
-        assert!(matches!(library.recover_pending(id), Err(Error::Conflict)));
-        assert_eq!(fs::read_to_string(path).unwrap(), "external");
-        assert_eq!(library.manifest(id).unwrap(), book.manifest);
-        assert!(library.has_pending_save(id).unwrap());
-    }
-
-    fn append_intent(book: &OpenedBook, id: Uuid) -> Intent {
-        Intent {
-            version: JOURNAL_VERSION,
-            manifest: book.manifest.clone(),
-            chapters: Vec::new(),
-            delete: None,
-            restore: None,
-            merge: None,
-            append: Some(AppendWrite {
-                chapter: Chapter {
-                    id,
-                    kind: "chapter".into(),
-                    title: Some("Quattro".into()),
-                    file: chapter_file(id),
-                },
-                source: "È 🌱".into(),
-            }),
-        }
     }
 
     #[test]

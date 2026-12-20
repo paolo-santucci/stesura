@@ -57,6 +57,20 @@ pub enum Error {
     /// Stesura could not serialise its own manifest or journal before writing.
     /// Nothing was written.
     Serialization,
+    /// A file changed on disk after the caller's baseline was read.
+    ExternalChange,
+    /// An edit would alter content the document model protects.
+    ProtectedContent,
+    /// A document or manuscript does not satisfy the document model.
+    InvalidDocument,
+    /// Two records claim the same stable identifier.
+    DuplicateIdentifier,
+    /// Stored bytes are not valid UTF-8 text.
+    InvalidEncoding,
+    /// The stored format version is not one this build can read.
+    UnsupportedVersion,
+    /// A sidecar file cannot be trusted or does not match its document.
+    InvalidSidecar,
 }
 
 /// The result of a public core operation.
@@ -86,6 +100,13 @@ impl fmt::Display for Error {
             Self::InvalidBook => "the book is not a readable version 1 book",
             Self::CorruptJournal => "the pending journal or lock file cannot be trusted",
             Self::Serialization => "the data could not be serialised",
+            Self::ExternalChange => "a file changed outside Stesura",
+            Self::ProtectedContent => "the edit would change protected content",
+            Self::InvalidDocument => "the document is not valid",
+            Self::DuplicateIdentifier => "an identifier is used more than once",
+            Self::InvalidEncoding => "the stored text is not valid UTF-8",
+            Self::UnsupportedVersion => "the format version is not supported",
+            Self::InvalidSidecar => "the sidecar file cannot be trusted",
         };
         formatter.write_str(message)
     }
@@ -142,6 +163,56 @@ mod tests {
             let message = error.to_string();
             assert!(!message.is_empty(), "{error:?}");
             assert!(!message.contains('/'), "{error:?}: {message}");
+            assert!(error.source().is_none(), "{error:?}");
+        }
+    }
+
+    /// Exhaustive on purpose: adding a variant fails to compile until it is
+    /// classified here and given a message above.
+    fn kind(error: &Error) -> &'static str {
+        match error {
+            Error::Io(_) => "io",
+            Error::Conflict => "conflict",
+            Error::RecoveryRequired => "recovery-required",
+            Error::ReopenRequired => "reopen-required",
+            Error::StaleProjection => "stale-projection",
+            Error::InvalidLocation => "invalid-location",
+            Error::UnsupportedText => "unsupported-text",
+            Error::InvalidTitle => "invalid-title",
+            Error::MultiChapterUnsupported => "multi-chapter-unsupported",
+            Error::InvalidStructuralEdit => "invalid-structural-edit",
+            Error::InvalidBook => "invalid-book",
+            Error::CorruptJournal => "corrupt-journal",
+            Error::Serialization => "serialization",
+            Error::ExternalChange => "external-change",
+            Error::ProtectedContent => "protected-content",
+            Error::InvalidDocument => "invalid-document",
+            Error::DuplicateIdentifier => "duplicate-identifier",
+            Error::InvalidEncoding => "invalid-encoding",
+            Error::UnsupportedVersion => "unsupported-version",
+            Error::InvalidSidecar => "invalid-sidecar",
+        }
+    }
+
+    #[test]
+    fn new_variants_are_fieldless_and_path_free() {
+        let errors = [
+            Error::ExternalChange,
+            Error::ProtectedContent,
+            Error::InvalidDocument,
+            Error::DuplicateIdentifier,
+            Error::InvalidEncoding,
+            Error::UnsupportedVersion,
+            Error::InvalidSidecar,
+        ];
+
+        for error in errors {
+            let message = error.to_string();
+            assert!(!kind(&error).is_empty());
+            assert!(!message.is_empty(), "{error:?}");
+            for forbidden in ["/", "\\", ".toml"] {
+                assert!(!message.contains(forbidden), "{error:?}: {message}");
+            }
             assert!(error.source().is_none(), "{error:?}");
         }
     }

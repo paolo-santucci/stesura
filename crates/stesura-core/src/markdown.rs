@@ -4,6 +4,15 @@
 
 use crate::{Error, Result};
 
+mod escape;
+mod inline;
+mod parse;
+#[cfg(test)]
+mod performance;
+#[cfg(test)]
+mod properties;
+mod serialise;
+
 pub fn encode(text: &str) -> Result<String> {
     let mut result = String::new();
     for (index, line) in text.split('\n').enumerate() {

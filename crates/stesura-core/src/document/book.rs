@@ -1,0 +1,1 @@
+//! Book-level document metadata.

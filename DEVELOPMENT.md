@@ -363,3 +363,52 @@ CI evidence:
 Remaining gaps: Android runtime behaviour is not verified (the core is only compiled for that target). Orca, IME and real GNOME Wayland are not verified, and CI smoke has no accessibility bus; UAT gates are unchanged at 0/6. The live editor still does not use `EditingSession`. CI for the documentation commit that carries this entry is not yet observed.
 
 Next step: commit the documentation, observe the CI runs on that exact SHA, and leave PR #12 in draft until the owner authorizes a merge.
+
+## ADR-15 — Book format version 2: Markdown grammar, identifiers, sidecars and recovery copies (OQ-19)
+
+Status: Proposed (2026-12-20). Approval: owner, pending. M5 does not start before approval.
+
+Context: M4 freezes the content model before the editing session (M5) and the editor (M6)
+(risks R-04, R-13). No real writing exists yet; D-08 allows a format break without migration.
+
+Decision:
+1. Format version 2 for every TOML file of a book (book.toml, annotations.toml,
+   notes/index.toml, darlings/index.toml, .deleted-*.toml, .pending-save.toml,
+   conflicts/*/record.toml). Any other version is refused before any write. Version 1 is
+   not migrated; such books are listed as damaged and left untouched.
+2. Grammar: the Pandoc-compatible subset in SP-spec M4 §5.2.2 and §5.2.3. Emphasis *x*,
+   underline [x]{.underline}, strike ~~x~~, poetry "| line", flush [x]{.flush}, scene
+   break "*** {#s-<uuid>}", placeholder []{#p-<uuid>}, anchor []{#a-<uuid>}. Paragraphs are
+   separated by a blank line; a single final newline is preserved.
+3. Canonical-or-unknown parsing: a construct is typed only when its bytes are its canonical
+   form; everything else is an unknown node holding raw bytes, so parse then serialise is
+   the identity on every UTF-8 source and unchanged files are never rewritten. Unknown
+   nodes cannot be split or altered by edits.
+4. Offsets: Unicode scalar positions over visible text; one U+FFFC per atomic node
+   (scene break, anchor, placeholder, unknown block); markup and chapter titles excluded;
+   one virtual newline between chapters (SP-spec M4 §5.2.4).
+5. Identifiers: chapter UUIDs in book.toml; scene, anchor and placeholder UUIDs in the
+   text; note and Darling UUIDs in their index sidecars. Files inside a book are named only
+   from a typed kind plus UUIDs (layout in SP-spec M4 §5.2.1). Note bodies are named by note
+   UUID, a deliberate difference from SPECIFICATION §14.1.
+6. Journal: one intent shape, an operation tag plus ordered file writes (before, after),
+   manifest last, used by every multi-file and manifest operation.
+7. Recovery conflicts keep both versions: when any destination holds neither the recorded
+   old nor new bytes, recovery keeps every on-disk file, writes Stesura's intended bytes to
+   conflicts/<intent-uuid>/ with a record, clears the intent and reports "kept both".
+   The core never deletes a retained copy. This differs from STO-05's adjacent conflict
+   chapter, which needs the reconcile UI of M5/M6; it is the data-safe minimum.
+8. API breaks accepted under D-08: Library::list returns a listing with damaged entries;
+   recover_pending returns a typed outcome; Error::Conflict becomes ExternalChange;
+   UnsupportedText is narrowed; markdown::encode/decode and ChapterText are removed.
+
+Alternatives considered: in-text IDs via HTML comments (rejected: hidden HTML, §14.2);
+scene IDs by ordinal in a sidecar (rejected: an external insertion silently re-associates
+identities, DAT-04); raw source spans on every node (rejected: heavier clones, two
+equalities); per-sidecar version numbers (rejected: one number is simpler to reason about);
+"recovery overwrites" or "recovery blocks" (rejected: loses words or leaves a dead end).
+
+Consequences: hand-wrapped paragraphs, CRLF files, a bare "***" and headings load as
+read-only unknown blocks until a later, explicit conversion exists. The single-chapter
+GTK path refuses chapters that are not plain prose with a message. Development libraries
+written before M4 become read-only damaged entries.

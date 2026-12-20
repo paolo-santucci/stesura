@@ -2,6 +2,7 @@
 //! Ordered multi-chapter storage. Chapter identity is independent of order and title.
 
 use crate::{Error, Result};
+use manifest::SCHEMA_VERSION;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -9,42 +10,21 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+#[cfg(test)]
+mod acceptance;
+mod baseline;
+mod book_file;
 mod journal;
+mod listing;
+mod manifest;
 mod metadata_change;
+mod sidecar;
 mod structural_command;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit};
+pub use manifest::{Book, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use structural_command::StructuralCommand;
-
-const SCHEMA_VERSION: u32 = 1;
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Book {
-    pub id: Uuid,
-    pub title: String,
-    pub language: String,
-    pub format: String,
-    pub restart_numbering_by_part: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Chapter {
-    pub id: Uuid,
-    pub kind: String,
-    pub title: Option<String>,
-    pub file: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Manifest {
-    pub schema_version: u32,
-    pub book: Book,
-    pub chapters: Vec<Chapter>,
-}
 
 pub struct OpenedBook {
     pub manifest: Manifest,
@@ -277,28 +257,10 @@ impl Library {
         // The parser's message quotes the file, so it is dropped here.
         let manifest: Manifest = toml::from_str(&regular_text(&book_dir.join("book.toml"))?)
             .map_err(|_| Error::InvalidBook)?;
-        if manifest.schema_version != SCHEMA_VERSION
-            || manifest.book.id != id
-            || manifest.book.format != "novel"
-            || manifest.chapters.is_empty()
-        {
+        if manifest.book.id != id {
             return Err(Error::InvalidBook);
         }
-        let mut ids = HashSet::new();
-        for chapter in &manifest.chapters {
-            if chapter.kind != "chapter"
-                || chapter.file != chapter_file(chapter.id)
-                || !ids.insert(chapter.id)
-                // A stored title that is rejected or not normalised makes the
-                // book invalid; it is not a title the caller typed.
-                || !matches!(
-                    chapter_title(chapter.title.as_deref()),
-                    Ok(title) if title == chapter.title
-                )
-            {
-                return Err(Error::InvalidBook);
-            }
-        }
+        manifest.validate()?;
         Ok(manifest)
     }
 

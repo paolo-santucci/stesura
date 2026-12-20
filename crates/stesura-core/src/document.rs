@@ -17,6 +17,6 @@
 
 mod book;
 mod edit;
-mod model;
+pub(crate) mod model;
 mod offsets;
 mod records;

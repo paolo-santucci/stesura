@@ -22,6 +22,7 @@ mod sidecar;
 mod structural_command;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit};
+pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use structural_command::StructuralCommand;
@@ -72,29 +73,6 @@ impl Library {
         fs::create_dir_all(&books)?;
         directory(&books)?;
         Ok(Self { books })
-    }
-
-    pub fn list(&self) -> Result<Vec<Manifest>> {
-        directory(&self.books)?;
-        let mut books = Vec::new();
-        for entry in fs::read_dir(&self.books)? {
-            let entry = entry?;
-            if let Some(id) = entry
-                .file_name()
-                .to_str()
-                .and_then(|s| Uuid::parse_str(s).ok())
-            {
-                books.push(self.manifest(id)?);
-            }
-        }
-        books.sort_by(|a, b| {
-            a.book
-                .title
-                .to_lowercase()
-                .cmp(&b.book.title.to_lowercase())
-                .then_with(|| a.book.id.cmp(&b.book.id))
-        });
-        Ok(books)
     }
 
     pub fn create(&self, title: &str, language: &str) -> Result<OpenedBook> {
@@ -344,7 +322,17 @@ mod tests {
         let reopened = Library::open(root.path()).unwrap().load(id).unwrap();
         assert_eq!(reopened.prose().unwrap(), prose);
         assert_eq!(reopened.manifest, book.manifest);
-        assert_eq!(library.list().unwrap(), vec![book.manifest]);
+        let listing = library.list().unwrap();
+        assert_eq!(
+            listing,
+            LibraryListing {
+                books: vec![ListedBook {
+                    manifest: book.manifest,
+                    state: BookState::Openable
+                }],
+                damaged: vec![],
+            }
+        );
     }
 
     #[test]
@@ -390,7 +378,9 @@ mod tests {
         let first = library.create("../same", "it-IT").unwrap();
         let second = library.create("../same", "it-IT").unwrap();
         assert_ne!(first.manifest.book.id, second.manifest.book.id);
-        assert_eq!(library.list().unwrap().len(), 2);
+        let listing = library.list().unwrap();
+        assert_eq!(listing.books.len(), 2);
+        assert!(listing.damaged.is_empty());
     }
 
     #[test]
@@ -553,14 +543,19 @@ mod tests {
         let dir = library.books.join(id.to_string());
         fs::write(dir.join("book.toml"), "title = SEGRETO-7f3a [").unwrap();
         let before = snapshot(&dir);
-        let errors = [
-            library.list().err().unwrap(),
-            library.load(id).err().unwrap(),
-        ];
-        for error in errors {
-            assert!(matches!(error, Error::InvalidBook), "{error:?}");
-            assert!(!format!("{error} {error:?}").contains("SEGRETO-7f3a"));
-        }
+        let listing = library.list().unwrap();
+        assert!(listing.books.is_empty());
+        assert_eq!(
+            listing.damaged,
+            vec![DamagedBook {
+                id,
+                reason: DamageReason::InvalidManifest
+            }]
+        );
+        assert!(!format!("{listing:?}").contains("SEGRETO-7f3a"));
+        let error = library.load(id).err().unwrap();
+        assert!(matches!(error, Error::InvalidBook), "{error:?}");
+        assert!(!format!("{error} {error:?}").contains("SEGRETO-7f3a"));
         assert_eq!(snapshot(&dir), before);
     }
 
@@ -582,7 +577,16 @@ mod tests {
             fs::write(dir.join("book.toml"), source).unwrap();
             let before = snapshot(&dir);
             assert!(matches!(library.load(id), Err(Error::InvalidBook)));
-            assert!(matches!(library.list(), Err(Error::InvalidBook)));
+            assert_eq!(
+                library.list().unwrap(),
+                LibraryListing {
+                    books: vec![],
+                    damaged: vec![DamagedBook {
+                        id,
+                        reason: DamageReason::InvalidManifest
+                    }],
+                }
+            );
             assert_eq!(snapshot(&dir), before);
         }
     }
@@ -615,7 +619,16 @@ mod tests {
         let before = snapshot(&dir);
 
         assert!(matches!(library.load(id), Err(Error::UnsupportedVersion)));
-        assert!(matches!(library.list(), Err(Error::UnsupportedVersion)));
+        assert_eq!(
+            library.list().unwrap(),
+            LibraryListing {
+                books: vec![],
+                damaged: vec![DamagedBook {
+                    id,
+                    reason: DamageReason::UnsupportedVersion
+                }],
+            }
+        );
         assert_eq!(snapshot(&dir), before);
     }
 
@@ -627,7 +640,13 @@ mod tests {
             assert!(matches!(result, Err(Error::InvalidTitle)), "{title:?}");
         }
         assert_eq!(fs::read_dir(&library.books).unwrap().count(), 0);
-        assert_eq!(library.list().unwrap(), vec![]);
+        assert_eq!(
+            library.list().unwrap(),
+            LibraryListing {
+                books: vec![],
+                damaged: vec![],
+            }
+        );
     }
 
     #[test]

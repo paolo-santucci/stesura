@@ -3,8 +3,8 @@
 
 use crate::manuscript::{Manuscript, Position, Projection};
 use crate::storage::{Library, OpenedBook, StructuralCommand};
+use crate::{Error, Result};
 use std::collections::VecDeque;
-use std::io;
 use uuid::Uuid;
 
 const HISTORY_LIMIT: usize = 50;
@@ -21,14 +21,14 @@ enum Action {
 }
 
 impl Action {
-    fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Text { after, .. } => library.save_manuscript(book, after),
             Self::Structure(command) => command.apply(library, book),
         }
     }
 
-    fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
             Self::Text { before, .. } => library.save_manuscript(book, before),
             Self::Structure(command) => command.revert(library, book),
@@ -40,24 +40,30 @@ impl Action {
 /// history of the latest 50 successful edits. Each edit is persisted before
 /// recording it. This is a synchronous domain integration, not an autosave
 /// policy or a GTK editor. Recover and reopen after a storage failure; an
-/// error can occur after an on-disk change has become visible.
-pub struct EditingSession<'a> {
-    library: &'a Library,
+/// error can occur after an on-disk change has become visible. From then on
+/// every edit, Undo and Redo reports [`Error::ReopenRequired`].
+///
+/// The session owns its [`Library`] handle, so it borrows nothing from its
+/// creator. A caller that keeps a clone can still write to the same books;
+/// the session's next mutation of a book changed that way is a conflict.
+pub struct EditingSession {
+    library: Library,
     book: OpenedBook,
     actions: VecDeque<Action>,
     cursor: usize,
     failed: bool,
 }
 
-impl<'a> EditingSession<'a> {
+impl EditingSession {
     /// Load a fresh book without history. Pending recovery prevents opening.
     ///
     /// # Errors
-    /// Propagates storage and validation errors.
-    pub fn open(library: &'a Library, id: Uuid) -> io::Result<Self> {
+    /// Those of [`Library::load`], including [`Error::RecoveryRequired`].
+    pub fn open(library: Library, id: Uuid) -> Result<Self> {
+        let book = library.load(id)?;
         Ok(Self {
             library,
-            book: library.load(id)?,
+            book,
             actions: VecDeque::new(),
             cursor: 0,
             failed: false,
@@ -79,7 +85,7 @@ impl<'a> EditingSession<'a> {
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         self.replace_in(before, start, end, replacement)
@@ -98,14 +104,11 @@ impl<'a> EditingSession<'a> {
         start: usize,
         end: usize,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         if &before.project() != expected {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Manuscript projection is stale",
-            ));
+            return Err(Error::StaleProjection);
         }
         let start = expected.position(start)?;
         let end = expected.position(end)?;
@@ -125,7 +128,7 @@ impl<'a> EditingSession<'a> {
         &mut self,
         expected: &Projection,
         edits: &[ProjectedEdit<'_>],
-    ) -> io::Result<Option<Position>> {
+    ) -> Result<Option<Position>> {
         let mut group = self.begin_projected_group(expected)?;
         for edit in edits {
             group.replace(edit)?;
@@ -138,14 +141,11 @@ impl<'a> EditingSession<'a> {
     ///
     /// # Errors
     /// Rejects inactive sessions and stale projections.
-    pub fn begin_projected_group(&self, expected: &Projection) -> io::Result<ProjectedGroup> {
+    pub fn begin_projected_group(&self, expected: &Projection) -> Result<ProjectedGroup> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         if &before.project() != expected {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Manuscript projection is stale",
-            ));
+            return Err(Error::StaleProjection);
         }
         Ok(ProjectedGroup::new(self.book.manifest.book.id, before))
     }
@@ -155,10 +155,7 @@ impl<'a> EditingSession<'a> {
     /// # Errors
     /// Rejects failed groups, a different book or a changed baseline without
     /// recording any edit. Storage errors invalidate the session.
-    pub fn commit_projected_group(
-        &mut self,
-        group: ProjectedGroup,
-    ) -> io::Result<Option<Position>> {
+    pub fn commit_projected_group(&mut self, group: ProjectedGroup) -> Result<Option<Position>> {
         self.require_active()?;
         let before = Manuscript::from_book(&self.book)?;
         let (after, caret) = group.into_candidate(self.book.manifest.book.id, &before)?;
@@ -172,14 +169,14 @@ impl<'a> EditingSession<'a> {
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> io::Result<Position> {
+    ) -> Result<Position> {
         let mut after = before.clone();
         let caret = after.replace(start, end, replacement)?;
         self.persist_text(before, after)?;
         Ok(caret)
     }
 
-    fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> io::Result<()> {
+    fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> Result<()> {
         if before != after {
             self.library
                 .save_manuscript(&mut self.book, &after)
@@ -193,11 +190,11 @@ impl<'a> EditingSession<'a> {
     ///
     /// # Errors
     /// Command or storage errors invalidate the session.
-    pub fn execute(&mut self, command: StructuralCommand) -> io::Result<bool> {
+    pub fn execute(&mut self, command: StructuralCommand) -> Result<bool> {
         self.require_active()?;
         let before = self.book.manifest.clone();
         command
-            .apply(self.library, &mut self.book)
+            .apply(&self.library, &mut self.book)
             .inspect_err(|_| self.failed = true)?;
         if before == self.book.manifest {
             return Ok(false);
@@ -211,13 +208,13 @@ impl<'a> EditingSession<'a> {
     ///
     /// # Errors
     /// Storage errors invalidate the session without moving the cursor.
-    pub fn undo(&mut self) -> io::Result<bool> {
+    pub fn undo(&mut self) -> Result<bool> {
         self.require_active()?;
         let Some(index) = self.cursor.checked_sub(1) else {
             return Ok(false);
         };
         self.actions[index]
-            .revert(self.library, &mut self.book)
+            .revert(&self.library, &mut self.book)
             .inspect_err(|_| self.failed = true)?;
         self.cursor = index;
         Ok(true)
@@ -227,13 +224,13 @@ impl<'a> EditingSession<'a> {
     ///
     /// # Errors
     /// Storage errors invalidate the session without moving the cursor.
-    pub fn redo(&mut self) -> io::Result<bool> {
+    pub fn redo(&mut self) -> Result<bool> {
         self.require_active()?;
         let Some(action) = self.actions.get(self.cursor) else {
             return Ok(false);
         };
         action
-            .apply(self.library, &mut self.book)
+            .apply(&self.library, &mut self.book)
             .inspect_err(|_| self.failed = true)?;
         self.cursor += 1;
         Ok(true)
@@ -257,9 +254,9 @@ impl<'a> EditingSession<'a> {
         self.failed
     }
 
-    fn require_active(&self) -> io::Result<()> {
+    fn require_active(&self) -> Result<()> {
         if self.failed {
-            return Err(io::Error::other("Reopen book after storage failure"));
+            return Err(Error::ReopenRequired);
         }
         Ok(())
     }
@@ -277,7 +274,10 @@ impl<'a> EditingSession<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::{ChapterMetadataChange, ChapterSplit};
+    use crate::storage::{ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit};
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn text_and_structure_share_one_chronological_history() {
@@ -287,7 +287,7 @@ mod tests {
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È 🌱").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 3,
@@ -327,7 +327,7 @@ mod tests {
         let book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let rename = ChapterMetadataChange::rename(session.book(), first, Some("A")).unwrap();
         assert!(session
             .execute(StructuralCommand::Metadata(rename))
@@ -338,7 +338,10 @@ mod tests {
             chapter: first,
             offset: 0,
         };
-        assert!(session.replace(point, point, "\0").is_err());
+        assert!(matches!(
+            session.replace(point, point, "\0"),
+            Err(Error::UnsupportedText)
+        ));
         session.replace(point, point, "").unwrap();
         let noop = ChapterMetadataChange::rename(session.book(), first, None).unwrap();
         assert!(!session.execute(StructuralCommand::Metadata(noop)).unwrap());
@@ -358,7 +361,7 @@ mod tests {
         let mut book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 0,
@@ -381,7 +384,7 @@ mod tests {
 
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
-        assert!(session.undo().is_err());
+        assert!(matches!(session.undo(), Err(Error::Conflict)));
         assert!(session.requires_reopen());
         assert!(!session.can_undo());
         assert!(!session.can_redo());
@@ -398,7 +401,7 @@ mod tests {
         let book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
 
         let initial =
             ChapterMetadataChange::rename(session.book(), first, Some("Initial")).unwrap();
@@ -452,7 +455,7 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È🌱").unwrap();
         let second = library.append_chapter(&mut book, None, "漢fine").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let projection = Manuscript::from_book(session.book()).unwrap().project();
 
         let caret = session.replace_projected(&projection, 1, 4, "é").unwrap();
@@ -487,7 +490,7 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "same").unwrap();
         let second = library.append_chapter(&mut book, None, "same").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let stale = Manuscript::from_book(session.book()).unwrap().project();
         let reorder = ChapterMetadataChange::reorder(session.book(), second, 0).unwrap();
         assert!(session
@@ -495,9 +498,18 @@ mod tests {
             .unwrap());
         let current = Manuscript::from_book(session.book()).unwrap().project();
         assert_eq!(stale.text, current.text);
-        assert!(session.replace_projected(&stale, 0, 1, "X").is_err());
-        assert!(session.replace_projected(&current, 0, 99, "X").is_err());
-        assert!(session.replace_projected(&current, 1, 0, "X").is_err());
+        assert!(matches!(
+            session.replace_projected(&stale, 0, 1, "X"),
+            Err(Error::StaleProjection)
+        ));
+        assert!(matches!(
+            session.replace_projected(&current, 0, 99, "X"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&current, 1, 0, "X"),
+            Err(Error::InvalidLocation)
+        ));
         assert!(!session.requires_reopen());
         assert!(session.undo().unwrap());
         assert!(!session.can_undo());
@@ -517,7 +529,7 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È🌱").unwrap();
         let second = library.append_chapter(&mut book, None, "漢fine").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let projection = Manuscript::from_book(session.book()).unwrap().project();
         let edits = [
             ProjectedEdit {
@@ -564,7 +576,7 @@ mod tests {
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 1,
@@ -585,9 +597,10 @@ mod tests {
             },
         ];
 
-        assert!(session
-            .replace_projected_batch(&projection, &edits)
-            .is_err());
+        assert!(matches!(
+            session.replace_projected_batch(&projection, &edits),
+            Err(Error::InvalidLocation)
+        ));
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         assert!(session.can_redo());
@@ -607,7 +620,7 @@ mod tests {
         let book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 0,
@@ -656,7 +669,7 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "È🌱").unwrap();
         let second = library.append_chapter(&mut book, None, "漢").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let projection = Manuscript::from_book(session.book()).unwrap().project();
         let mut group = session.begin_projected_group(&projection).unwrap();
         group
@@ -704,7 +717,7 @@ mod tests {
         let book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 0,
@@ -722,15 +735,23 @@ mod tests {
         drop(abandoned);
         let mut invalid = session.begin_projected_group(&projection).unwrap();
         invalid.replace(&insert).unwrap();
-        assert!(invalid
-            .replace(&ProjectedEdit {
-                start: 1,
-                end: 99,
-                replacement: "",
-            })
-            .is_err());
-        assert!(invalid.replace(&insert).is_err());
-        assert!(session.commit_projected_group(invalid).is_err());
+        let out_of_range = ProjectedEdit {
+            start: 1,
+            end: 99,
+            replacement: "",
+        };
+        assert!(matches!(
+            invalid.replace(&out_of_range),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            invalid.replace(&insert),
+            Err(Error::StaleProjection)
+        ));
+        assert!(matches!(
+            session.commit_projected_group(invalid),
+            Err(Error::StaleProjection)
+        ));
         assert!(!session.requires_reopen());
         assert!(!session.can_undo());
         assert!(session.can_redo());
@@ -747,7 +768,7 @@ mod tests {
         let first = book.manifest.chapters[0].id;
         library.save_chapter(&mut book, first, "same").unwrap();
         let second = library.append_chapter(&mut book, None, "same").unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let projection = Manuscript::from_book(session.book()).unwrap().project();
         let mut group = session.begin_projected_group(&projection).unwrap();
         group
@@ -761,7 +782,10 @@ mod tests {
         assert!(session
             .execute(StructuralCommand::Metadata(reorder))
             .unwrap());
-        assert!(session.commit_projected_group(group).is_err());
+        assert!(matches!(
+            session.commit_projected_group(group),
+            Err(Error::StaleProjection)
+        ));
         assert!(!session.requires_reopen());
         let saved = library.load(id).unwrap();
         assert_eq!(saved.manifest.chapters[0].id, second);
@@ -779,8 +803,8 @@ mod tests {
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
         let another = library.create("Another", "it-IT").unwrap();
-        let mut other = EditingSession::open(&library, another.manifest.book.id).unwrap();
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut other = EditingSession::open(library.clone(), another.manifest.book.id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let projection = Manuscript::from_book(session.book()).unwrap().project();
         let edit = ProjectedEdit {
             start: 0,
@@ -789,7 +813,10 @@ mod tests {
         };
         let mut wrong_book = session.begin_projected_group(&projection).unwrap();
         wrong_book.replace(&edit).unwrap();
-        assert!(other.commit_projected_group(wrong_book).is_err());
+        assert!(matches!(
+            other.commit_projected_group(wrong_book),
+            Err(Error::StaleProjection)
+        ));
         assert!(!other.can_undo());
         let mut stale = session.begin_projected_group(&projection).unwrap();
         stale.replace(&edit).unwrap();
@@ -798,7 +825,10 @@ mod tests {
             offset: 0,
         };
         session.replace(point, point, "New").unwrap();
-        assert!(session.commit_projected_group(stale).is_err());
+        assert!(matches!(
+            session.commit_projected_group(stale),
+            Err(Error::StaleProjection)
+        ));
         let saved = library.load(id).unwrap();
         assert_eq!(saved.chapter_prose(first).unwrap(), "New");
         assert!(session.undo().unwrap());
@@ -812,7 +842,7 @@ mod tests {
         let mut book = library.create("Book", "it-IT").unwrap();
         let id = book.manifest.book.id;
         let first = book.manifest.chapters[0].id;
-        let mut session = EditingSession::open(&library, id).unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
         let point = Position {
             chapter: first,
             offset: 0,
@@ -821,15 +851,550 @@ mod tests {
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
 
-        assert!(session.undo().is_err());
-        assert!(session.redo().is_err());
-        assert!(session.replace(point, point, "New").is_err());
+        assert!(matches!(session.undo(), Err(Error::Conflict)));
+        assert!(matches!(session.redo(), Err(Error::ReopenRequired)));
+        assert!(matches!(
+            session.replace(point, point, "New"),
+            Err(Error::ReopenRequired)
+        ));
         assert_eq!(
             library.load(id).unwrap().chapter_prose(first).unwrap(),
             "External"
         );
-        let mut reopened = EditingSession::open(&library, id).unwrap();
+        let mut reopened = EditingSession::open(library.clone(), id).unwrap();
         assert!(!reopened.undo().unwrap());
         assert_eq!(reopened.book().chapter_prose(first).unwrap(), "External");
+    }
+
+    // Text and structural history behaviour, observed through the session.
+
+    /// A fresh library holding one book with a chapter per entry of `prose`.
+    fn book_with(prose: &[&str]) -> (tempfile::TempDir, Library, OpenedBook) {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, prose[0]).unwrap();
+        for text in &prose[1..] {
+            library.append_chapter(&mut book, None, text).unwrap();
+        }
+        (root, library, book)
+    }
+
+    /// Every file below the books directory with its bytes, to prove that a
+    /// refused operation wrote nothing.
+    fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        let mut files = BTreeMap::new();
+        let mut pending = vec![root.join("books")];
+        // Walk the whole tree: chapters, manifests, archives and journals.
+        while let Some(directory) = pending.pop() {
+            for entry in fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    let bytes = fs::read(&path).unwrap();
+                    files.insert(path, bytes);
+                }
+            }
+        }
+        files
+    }
+
+    fn chapter_ids(book: &OpenedBook) -> Vec<Uuid> {
+        book.manifest.chapters.iter().map(|c| c.id).collect()
+    }
+
+    fn prose(book: &OpenedBook) -> Vec<String> {
+        chapter_ids(book)
+            .into_iter()
+            .map(|id| book.chapter_prose(id).unwrap().to_owned())
+            .collect()
+    }
+
+    fn assert_conflict<T: std::fmt::Debug>(result: Result<T>) {
+        assert!(matches!(result, Err(Error::Conflict)), "{result:?}");
+    }
+
+    #[test]
+    fn mixed_structural_commands_undo_and_redo_in_order() {
+        // The first pass edits a restored chapter externally between two Undo
+        // steps; the second completes the round trip undisturbed.
+        for external_save in [true, false] {
+            let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+            let id = start.manifest.book.id;
+            let first = start.manifest.chapters[0].id;
+            let other = start.manifest.chapters[1].id;
+            let mut session = EditingSession::open(library.clone(), id).unwrap();
+
+            let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+            let suffix = split.inserted_id();
+            assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+            let merge = ChapterMerge::prepare(session.book(), first, suffix).unwrap();
+            assert!(session.execute(StructuralCommand::Merge(merge)).unwrap());
+            let rename =
+                ChapterMetadataChange::rename(session.book(), first, Some("Title")).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(rename))
+                .unwrap());
+            let movement = ChapterMetadataChange::reorder(session.book(), other, 0).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(movement))
+                .unwrap());
+            let deletion = ChapterDeletion::prepare(session.book(), other).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Delete(deletion))
+                .unwrap());
+            let final_manifest = session.book().manifest.clone();
+
+            assert!(session.undo().unwrap());
+            if external_save {
+                let mut external = library.load(id).unwrap();
+                library
+                    .save_chapter(&mut external, other, "Later 漢字")
+                    .unwrap();
+                assert_conflict(session.undo());
+                assert!(session.requires_reopen());
+                let saved = library.load(id).unwrap();
+                assert_eq!(saved.chapter_prose(other).unwrap(), "Later 漢字");
+                continue;
+            }
+            for _ in 0..4 {
+                assert!(session.undo().unwrap());
+            }
+            assert!(!session.undo().unwrap());
+            assert_eq!(session.book().manifest, start.manifest);
+            assert_eq!(chapter_ids(session.book()), [first, other]);
+            assert_eq!(prose(session.book()), ["È 🌱", "漢字"]);
+
+            for _ in 0..5 {
+                assert!(session.redo().unwrap());
+            }
+            assert!(!session.redo().unwrap());
+            let saved = library.load(id).unwrap();
+            assert_eq!(saved.manifest, final_manifest);
+            assert_eq!(prose(&saved), ["È 🌱"]);
+        }
+    }
+
+    #[test]
+    fn text_edit_after_structural_undo_shares_the_single_history() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
+
+        let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        assert!(session.undo().unwrap());
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "A ").unwrap();
+        assert!(!session.redo().unwrap());
+
+        let split = ChapterSplit::prepare(session.book(), first, 4).unwrap();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        assert_eq!(prose(session.book()), ["A È ", "🌱", "漢字"]);
+
+        assert!(session.undo().unwrap());
+        assert_eq!(prose(session.book()), ["A È 🌱", "漢字"]);
+        assert!(session.undo().unwrap());
+        assert!(!session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, start.manifest);
+        assert_eq!(prose(&saved), ["È 🌱", "漢字"]);
+    }
+
+    #[test]
+    fn cross_chapter_replace_undo_redo_preserves_ids_and_unicode() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字 due", "terzo"]);
+        let id = start.manifest.book.id;
+        let ids = chapter_ids(&start);
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
+        let from = Position {
+            chapter: ids[0],
+            offset: 2,
+        };
+        let to = Position {
+            chapter: ids[1],
+            offset: 3,
+        };
+
+        session.replace(from, to, "nuovo").unwrap();
+        let edited = ["È nuovo", "due", "terzo"];
+        assert_eq!(prose(&library.load(id).unwrap()), edited);
+
+        assert!(session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(chapter_ids(&saved), ids);
+        assert_eq!(prose(&saved), ["È 🌱", "漢字 due", "terzo"]);
+
+        assert!(session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(chapter_ids(&saved), ids);
+        assert_eq!(prose(&saved), edited);
+    }
+
+    #[test]
+    fn invalid_and_noop_text_edits_add_no_history() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 1,
+        };
+
+        assert!(matches!(
+            session.replace(point, point, "\0"),
+            Err(Error::UnsupportedText)
+        ));
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        session.replace(point, point, "").unwrap();
+        assert!(!session.can_undo());
+
+        session.replace(point, point, "A").unwrap();
+        assert!(session.undo().unwrap());
+        session.replace(point, point, "B").unwrap();
+        assert!(!session.redo().unwrap());
+        assert!(session.undo().unwrap());
+        assert!(!session.undo().unwrap());
+        assert_eq!(prose(&library.load(id).unwrap()), ["È 🌱", "漢字"]);
+    }
+
+    #[test]
+    fn failed_inverse_changes_nothing_and_requires_reopen() {
+        let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
+        let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+        let suffix = split.inserted_id();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        let mut external = library.load(id).unwrap();
+        library
+            .save_chapter(&mut external, suffix, "Later")
+            .unwrap();
+        let manifest = session.book().manifest.clone();
+        let in_memory = prose(session.book());
+        let files = snapshot(root.path());
+
+        assert_conflict(session.undo());
+
+        assert_eq!(snapshot(root.path()), files);
+        assert_eq!(session.book().manifest, manifest);
+        assert_eq!(prose(session.book()), in_memory);
+        assert!(session.requires_reopen());
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        assert!(matches!(session.undo(), Err(Error::ReopenRequired)));
+        assert!(matches!(session.redo(), Err(Error::ReopenRequired)));
+        assert!(matches!(
+            session.replace(point, point, "New"),
+            Err(Error::ReopenRequired)
+        ));
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn command_prepared_for_another_book_is_rejected() {
+        let (root, library, book) = book_with(&["È 🌱", "漢字"]);
+        let other = library.create("Other", "en").unwrap();
+        let first = book.manifest.chapters[0].id;
+        let rename = ChapterMetadataChange::rename(&book, first, Some("A")).unwrap();
+        let mut session = EditingSession::open(library.clone(), other.manifest.book.id).unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(session.execute(StructuralCommand::Metadata(rename)));
+
+        assert!(!session.can_undo());
+        assert!(session.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn out_of_band_structure_change_blocks_execute_and_undo() {
+        // One session per operation: a conflict invalidates its session.
+        for use_undo in [false, true] {
+            let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+            let id = start.manifest.book.id;
+            let first = start.manifest.chapters[0].id;
+            let mut session = EditingSession::open(library.clone(), id).unwrap();
+            let rename = ChapterMetadataChange::rename(session.book(), first, Some("A")).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(rename))
+                .unwrap());
+            let mut external = library.load(id).unwrap();
+            library
+                .set_chapter_title(&mut external, first, Some("B"))
+                .unwrap();
+            let files = snapshot(root.path());
+
+            if use_undo {
+                assert_conflict(session.undo());
+            } else {
+                let next = ChapterMetadataChange::rename(session.book(), first, Some("C")).unwrap();
+                assert_conflict(session.execute(StructuralCommand::Metadata(next)));
+            }
+
+            assert!(session.requires_reopen());
+            assert_eq!(snapshot(root.path()), files);
+            let saved = library.load(id).unwrap();
+            assert_eq!(saved.manifest.chapters[0].title.as_deref(), Some("B"));
+        }
+    }
+
+    #[test]
+    fn deletion_undo_redo_restores_chapter_and_rejects_tampered_archive() {
+        let (root, library, mut book) = book_with(&["È 🌱", "漢字", "terzo"]);
+        let id = book.manifest.book.id;
+        let middle = book.manifest.chapters[1].id;
+        library
+            .set_chapter_title(&mut book, middle, Some("Titolo"))
+            .unwrap();
+        let mut session = EditingSession::open(library.clone(), id).unwrap();
+        let deletion = ChapterDeletion::prepare(session.book(), middle).unwrap();
+        assert!(session
+            .execute(StructuralCommand::Delete(deletion))
+            .unwrap());
+        let detached = session.book().manifest.clone();
+
+        assert!(session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters[1].id, middle);
+        assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Titolo"));
+        assert_eq!(prose(&saved), ["È 🌱", "漢字", "terzo"]);
+        assert!(session.redo().unwrap());
+        assert_eq!(library.load(id).unwrap().manifest, detached);
+
+        let archive = root
+            .path()
+            .join(format!("books/{id}/.deleted-{middle}.toml"));
+        let record = fs::read_to_string(&archive).unwrap();
+        fs::write(&archive, record.replace("Titolo", "Altered")).unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(session.undo());
+
+        assert!(session.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+        assert_eq!(session.book().manifest, detached);
+    }
+
+    // Owned library handle: a session does not borrow from its creator.
+
+    /// A session on a one-chapter book, returned after the handle that created
+    /// the library was dropped, next to a clone of that handle.
+    fn open_session() -> (tempfile::TempDir, Library, EditingSession) {
+        let root = tempfile::tempdir().unwrap();
+        let creator = Library::open(root.path()).unwrap();
+        let id = creator.create("Book", "it-IT").unwrap().manifest.book.id;
+        let session = EditingSession::open(creator.clone(), id).unwrap();
+        (root, creator.clone(), session)
+    }
+
+    fn start_of_first_chapter(session: &EditingSession) -> Position {
+        Position {
+            chapter: session.book().manifest.chapters[0].id,
+            offset: 0,
+        }
+    }
+
+    #[test]
+    fn session_edits_and_replays_after_its_creator_handle_is_dropped() {
+        let (_root, library, mut session) = open_session();
+        let id = session.book().manifest.book.id;
+        let point = start_of_first_chapter(&session);
+        session.replace(point, point, "È 🌱").unwrap();
+        assert!(session.undo().unwrap());
+        assert_eq!(prose(&library.load(id).unwrap()), [""]);
+        assert!(session.redo().unwrap());
+        assert_eq!(prose(&library.load(id).unwrap()), ["È 🌱"]);
+    }
+
+    #[test]
+    fn cloned_library_saves_after_the_session_is_dropped() {
+        let (_root, library, mut session) = open_session();
+        let id = session.book().manifest.book.id;
+        let point = start_of_first_chapter(&session);
+        session.replace(point, point, "Draft").unwrap();
+        drop(session);
+
+        let mut book = library.load(id).unwrap();
+        library.save(&mut book, "漢字").unwrap();
+
+        assert_eq!(prose(&library.load(id).unwrap()), ["漢字"]);
+    }
+
+    #[test]
+    fn change_through_a_clone_conflicts_with_the_live_session() {
+        let (root, library, mut session) = open_session();
+        let id = session.book().manifest.book.id;
+        let point = start_of_first_chapter(&session);
+        let mut external = library.load(id).unwrap();
+        library.save(&mut external, "Clone 漢字").unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(session.replace(point, point, "Session"));
+
+        assert!(session.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn second_of_two_independently_opened_libraries_conflicts() {
+        let (root, library, start) = book_with(&["È 🌱"]);
+        let id = start.manifest.book.id;
+        let mut first = EditingSession::open(library, id).unwrap();
+        let other = Library::open(root.path()).unwrap();
+        let mut second = EditingSession::open(other, id).unwrap();
+        let point = start_of_first_chapter(&first);
+        first.replace(point, point, "First ").unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(second.replace(point, point, "Second "));
+
+        assert!(second.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    // Typed failures: what is refused before a write, and what a write reports.
+
+    #[test]
+    fn requests_refused_before_a_write_keep_the_session_and_the_files() {
+        let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let at = |offset| Position {
+            chapter: first,
+            offset,
+        };
+        let files = snapshot(root.path());
+
+        assert!(matches!(
+            session.replace(at(9), at(9), "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace(at(2), at(1), "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&projection, 0, 99, "x"),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            session.replace_projected(&projection, 2, 1, "x"),
+            Err(Error::InvalidLocation)
+        ));
+        for text in ["\r", "\0"] {
+            assert!(matches!(
+                session.replace(at(0), at(0), text),
+                Err(Error::UnsupportedText)
+            ));
+            assert!(matches!(
+                session.replace_projected(&projection, 0, 0, text),
+                Err(Error::UnsupportedText)
+            ));
+        }
+
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        assert_eq!(prose(session.book()), ["È 🌱", "漢字"]);
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Write {
+        Text,
+        Execute,
+        Undo,
+        Redo,
+    }
+
+    #[test]
+    fn a_failed_write_is_typed_and_requires_reopen() {
+        for write in [Write::Text, Write::Execute, Write::Undo, Write::Redo] {
+            for delete_chapter in [false, true] {
+                let (root, library, start) = book_with(&["È 🌱"]);
+                let id = start.manifest.book.id;
+                let first = start.manifest.chapters[0].id;
+                let mut session = EditingSession::open(library.clone(), id).unwrap();
+                let point = Position {
+                    chapter: first,
+                    offset: 0,
+                };
+                session.replace(point, point, "Draft ").unwrap();
+                if matches!(write, Write::Redo) {
+                    assert!(session.undo().unwrap());
+                }
+                let projection = Manuscript::from_book(session.book()).unwrap().project();
+                if delete_chapter {
+                    let chapter = format!("books/{id}/manuscript/{first}.md");
+                    fs::remove_file(root.path().join(chapter)).unwrap();
+                } else {
+                    let mut external = library.load(id).unwrap();
+                    library.save(&mut external, "External").unwrap();
+                }
+                let files = snapshot(root.path());
+
+                let error = match write {
+                    Write::Text => session.replace(point, point, "New").map(drop),
+                    Write::Execute => {
+                        let rename =
+                            ChapterMetadataChange::rename(session.book(), first, Some("A"))
+                                .unwrap();
+                        session
+                            .execute(StructuralCommand::Metadata(rename))
+                            .map(drop)
+                    }
+                    Write::Undo => session.undo().map(drop),
+                    Write::Redo => session.redo().map(drop),
+                }
+                .unwrap_err();
+
+                let expected = if delete_chapter {
+                    matches!(&error, Error::Io(source) if source.kind() == std::io::ErrorKind::NotFound)
+                } else {
+                    matches!(error, Error::Conflict)
+                };
+                assert!(expected, "{write:?}, deleted: {delete_chapter}: {error:?}");
+                assert!(session.requires_reopen());
+                assert!(!session.can_undo());
+                assert!(!session.can_redo());
+                assert!(matches!(
+                    session.replace(point, point, "New"),
+                    Err(Error::ReopenRequired)
+                ));
+                assert!(matches!(
+                    session.begin_projected_group(&projection),
+                    Err(Error::ReopenRequired)
+                ));
+                assert_eq!(snapshot(root.path()), files);
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_session_has_nothing_to_replay_and_writes_nothing() {
+        let (root, library, start) = book_with(&[""]);
+        let mut session = EditingSession::open(library, start.manifest.book.id).unwrap();
+        let files = snapshot(root.path());
+
+        assert!(!session.undo().unwrap());
+        assert!(!session.redo().unwrap());
+
+        assert!(!session.can_undo());
+        assert!(!session.can_redo());
+        assert_eq!(snapshot(root.path()), files);
     }
 }

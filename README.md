@@ -22,17 +22,28 @@ stesura-bootstrap
 
 `stesura-bootstrap` sets up git, GitHub CLI, the toolchain and the crate cache; `stesura-smoke-test --full` runs every application gate. Details: **[CONTAINER.md](CONTAINER.md)**.
 
+## Repository layout
+
+A Cargo workspace with two crates:
+
+- `crates/stesura-core` (package `stesura-core`): the GTK-free domain, storage and editing-session library.
+- The root package `stesura` (`src/`): the GTK 4 / libadwaita application, which depends on the core.
+
+`spikes/native-pagination` is excluded from the workspace.
+
 ## Developer build (Linux only)
 
-Rust stable, GTK 4 >= 4.8, libadwaita, pkg-config and a C linker. On Fedora: gcc gtk4-devel libadwaita-devel pkgconf-pkg-config. On Ubuntu: build-essential libgtk-4-dev libadwaita-1-dev pkg-config.
+Rust stable, GTK 4 >= 4.22 and libadwaita >= 1.9 (the GNOME 50 floor, as in Ubuntu 26.04), pkg-config and a C linker. On Fedora: gcc gtk4-devel libadwaita-devel pkgconf-pkg-config. On Ubuntu: build-essential libgtk-4-dev libadwaita-1-dev pkg-config.
 
     CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1
 
 Development data: XDG data directory / stesura-development / library. Do not open or store a real manuscript in this experimental build. Enter a book title, press Enter, write and return to the library using the bottom button or Alt+Left. Changes save after a pause and before returning/closing. A detected external change or write failure blocks leaving rather than overwriting silently.
 
-    cargo test --no-default-features
-    cargo test
-    xvfb-run -a dbus-run-session -- cargo run -- --smoke
+    cargo test --locked -p stesura-core
+    cargo test --locked --workspace
+    xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
+    cargo clippy --locked --workspace --all-targets -- -D warnings
+    cargo fmt --all -- --check
 
 The smoke uses temporary synthetic data, not the development library. The GUI is not a full WYSIWYG editor yet. Its reversible plain-prose subset rejects unsupported Markdown rather than silently discarding it. The data format is not frozen. Full keyboard access, accessibility parity, user testing and Flatpak distribution are still gates.
 

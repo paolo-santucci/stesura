@@ -1,7 +1,5 @@
-#[cfg(feature = "gui")]
 mod ui;
 
-#[cfg(feature = "gui")]
 fn main() -> std::process::ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
@@ -16,9 +14,4 @@ fn main() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
-}
-
-#[cfg(not(feature = "gui"))]
-fn main() {
-    eprintln!("Stesura requires the GUI feature to run.");
 }

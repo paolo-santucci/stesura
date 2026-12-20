@@ -21,7 +21,7 @@ impl ChapterMerge {
     ///
     /// # Errors
     /// Rejects unknown, nonadjacent or titled second chapters and invalid prose.
-    pub fn prepare(book: &OpenedBook, retained: Uuid, removed: Uuid) -> io::Result<Self> {
+    pub fn prepare(book: &OpenedBook, retained: Uuid, removed: Uuid) -> Result<Self> {
         let intent = Library::merge_intent(book, retained, removed)?;
         let first = book.chapter_index(retained)?;
         let second = book.chapter_index(removed)?;
@@ -42,12 +42,12 @@ impl ChapterMerge {
     ///
     /// # Errors
     /// Rejects divergent metadata or prose and propagates storage errors.
-    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         if book.manifest != self.before
             || book.markdown[book.chapter_index(self.retained)?] != self.left
             || book.markdown[book.chapter_index(self.removed)?] != self.right
         {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         library.merge_chapters(book, self.retained, self.removed)
     }
@@ -58,7 +58,7 @@ impl ChapterMerge {
     ///
     /// # Errors
     /// Rejects changed metadata, prose, archives or pending recovery.
-    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         self.reattach(library, book, true)
     }
 
@@ -67,17 +67,17 @@ impl ChapterMerge {
         library: &Library,
         book: &mut OpenedBook,
         require_archive: bool,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         let id = book.manifest.book.id;
         let _lock = library.lock_book(id)?;
         library.verify(book)?;
         let first = book.chapter_index(self.retained)?;
         if book.manifest != self.after || book.markdown[first] != self.merged {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         let path = library.chapter_path(id, self.removed)?;
         if require_archive && regular_text(&path)? != self.right {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         let chapter = self.before.chapters[first + 1].clone();
         let intent = Intent {
@@ -98,12 +98,9 @@ impl ChapterMerge {
         };
         // Reuse the conservation and destination checks of split replay.
         // Confirm the exact original manifest before publishing the intent.
-        let append = intent
-            .append
-            .as_ref()
-            .ok_or_else(|| invalid("Missing split journal"))?;
+        let append = intent.append.as_ref().ok_or(Error::CorruptJournal)?;
         if library.append_manifest(id, &intent, append)? != self.before {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         library.stage_intent(id, &intent)?;
         library.replay(id, &intent, |_| Ok(()))?;
@@ -123,7 +120,7 @@ pub struct ChapterSplit {
 
 impl ChapterSplit {
     /// Prepare a split at a Unicode scalar offset without writing files.
-    pub fn prepare(book: &OpenedBook, id: Uuid, offset: usize) -> io::Result<Self> {
+    pub fn prepare(book: &OpenedBook, id: Uuid, offset: usize) -> Result<Self> {
         let (write, right) = Library::split_write(book, id, offset)?;
         let first = book.chapter_index(id)?;
         let removed = Uuid::new_v4();
@@ -156,12 +153,12 @@ impl ChapterSplit {
 
     /// Apply or redo through the split journal. A missing destination may
     /// be created from the captured suffix; a changed archive is rejected.
-    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         self.inverse.reattach(library, book, false)
     }
 
     /// Undo through the merge journal without discarding divergent prose.
-    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         self.inverse.apply(library, book)
     }
 }
@@ -208,7 +205,10 @@ mod tests {
         let id = book.manifest.book.id;
         command.apply(&library, &mut book).unwrap();
         library.save_chapter(&mut book, right, "Later").unwrap();
-        assert!(command.revert(&library, &mut book).is_err());
+        assert!(matches!(
+            command.revert(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert!(!library.has_pending_save(id).unwrap());
         assert_eq!(
             library.load(id).unwrap().chapter_prose(right).unwrap(),
@@ -219,7 +219,10 @@ mod tests {
         command.revert(&library, &mut book).unwrap();
         let path = library.chapter_path(id, right).unwrap();
         fs::write(&path, "External").unwrap();
-        assert!(command.apply(&library, &mut book).is_err());
+        assert!(matches!(
+            command.apply(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert!(!library.has_pending_save(id).unwrap());
         assert_eq!(regular_text(&path).unwrap(), "External");
         assert_eq!(
@@ -231,10 +234,16 @@ mod tests {
     #[test]
     fn split_boundary_and_book_identity_are_checked() {
         let (_root, library, mut book, left, _) = fixture();
-        assert!(ChapterSplit::prepare(&book, left, 4).is_err());
+        assert!(matches!(
+            ChapterSplit::prepare(&book, left, 4),
+            Err(Error::InvalidLocation)
+        ));
         let command = ChapterSplit::prepare(&book, left, 0).unwrap();
         let mut other = library.create("Other", "en").unwrap();
-        assert!(command.apply(&library, &mut other).is_err());
+        assert!(matches!(
+            command.apply(&library, &mut other),
+            Err(Error::InvalidLocation)
+        ));
         assert!(!library.has_pending_save(other.manifest.book.id).unwrap());
         command.apply(&library, &mut book).unwrap();
         assert_eq!(book.chapter_prose(left).unwrap(), "");
@@ -279,7 +288,10 @@ mod tests {
         command.apply(&library, &mut book).unwrap();
         library.save_chapter(&mut book, left, "Later 🌱").unwrap();
 
-        assert!(command.revert(&library, &mut book).is_err());
+        assert!(matches!(
+            command.revert(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         let id = book.manifest.book.id;
         assert!(!library.has_pending_save(id).unwrap());
         assert_eq!(
@@ -297,13 +309,19 @@ mod tests {
         let (_root, library, mut book, left, right) = fixture();
         let command = ChapterMerge::prepare(&book, left, right).unwrap();
         let mut other = library.create("Other", "en").unwrap();
-        assert!(command.apply(&library, &mut other).is_err());
+        assert!(matches!(
+            command.apply(&library, &mut other),
+            Err(Error::Conflict)
+        ));
         command.apply(&library, &mut book).unwrap();
         let id = book.manifest.book.id;
         let path = library.chapter_path(id, right).unwrap();
         fs::write(&path, "External").unwrap();
 
-        assert!(command.revert(&library, &mut book).is_err());
+        assert!(matches!(
+            command.revert(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert!(!library.has_pending_save(id).unwrap());
         assert_eq!(regular_text(&path).unwrap(), "External");
         assert_eq!(

@@ -8,6 +8,7 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - 'src/**'
+      - 'crates/**'
       - 'tests/**'
       - 'data/**'
       - 'design/icons/**'
@@ -18,6 +19,7 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - 'src/**'
+      - 'crates/**'
       - 'tests/**'
       - 'data/**'
       - 'design/icons/**'
@@ -29,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       CARGO_BUILD_JOBS: 2
@@ -52,13 +54,32 @@ jobs:
           rustc --version
       - name: Committed lockfile gate
         run: git ls-files --error-unmatch Cargo.lock
-      - name: Domain tests
-        run: cargo test --locked --no-default-features
-      - name: Native build and tests
-        run: cargo test --locked
+      - name: Core tests (counted)
+        shell: bash
+        run: |
+          cargo test --locked -p stesura-core 2>&1 | tee core-tests.log
+          passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' core-tests.log)
+          ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' core-tests.log)
+          echo "stesura-core tests passed: $passed"
+          echo "stesura-core tests ignored: $ignored"
+          test "$passed" -ge 67
+          test "$ignored" -eq 0
+      - name: Core stays GTK-free
+        shell: bash
+        run: |
+          deps=$(cargo tree --locked -p stesura-core -e normal,build,dev --prefix none)
+          if grep -E '^(gtk|gdk|gsk|gio|glib|gobject|libadwaita|adw|pango|cairo|graphene|flatpak)' <<<"$deps"; then
+            exit 1
+          fi
+      - name: Core for Android
+        run: |
+          rustup target add aarch64-linux-android
+          cargo build --locked -p stesura-core --target aarch64-linux-android
+      - name: Workspace tests
+        run: cargo test --locked --workspace
       - name: Application smoke
-        run: xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+        run: xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
       - name: Strict Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Formatting
         run: cargo fmt --all -- --check

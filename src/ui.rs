@@ -2,13 +2,16 @@
 //! The specialized paginated widget remains a separately tested spike.
 
 use adw::prelude::*;
+use error_text::{message, Message};
 use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
-use stesura::storage::{Library, OpenedBook};
+use stesura_core::storage::{Library, OpenedBook};
 use uuid::Uuid;
 
+mod error_text;
+mod failure_smoke;
 mod projected_action;
 mod projected_group_smoke;
 
@@ -26,6 +29,10 @@ fn tr(english: &'static str, italian_text: &'static str) -> &'static str {
     } else {
         english
     }
+}
+
+fn tr_message(message: Message) -> &'static str {
+    tr(message.english, message.italian)
 }
 
 struct Workspace {
@@ -79,7 +86,7 @@ impl Workspace {
                     self.list.append(&button);
                 }
             }
-            Err(error) => self.library_status.set_text(&error.to_string()),
+            Err(error) => self.library_status.set_text(tr_message(message(&error))),
         }
     }
 
@@ -90,10 +97,10 @@ impl Workspace {
             Ok(book) => {
                 self.entry.set_text("");
                 if let Err(error) = self.enter_book(book) {
-                    self.library_status.set_text(&error.to_string());
+                    self.library_status.set_text(tr_message(message(&error)));
                 }
             }
-            Err(error) => self.library_status.set_text(&error.to_string()),
+            Err(error) => self.library_status.set_text(tr_message(message(&error))),
         }
     }
 
@@ -112,13 +119,13 @@ impl Workspace {
             }
             Ok(false) => {}
             Err(error) => {
-                self.library_status.set_text(&error.to_string());
+                self.library_status.set_text(tr_message(message(&error)));
                 return;
             }
         }
         match self.library.load(id).and_then(|book| self.enter_book(book)) {
             Ok(()) => {}
-            Err(error) => self.library_status.set_text(&error.to_string()),
+            Err(error) => self.library_status.set_text(tr_message(message(&error))),
         }
     }
 
@@ -162,17 +169,18 @@ impl Workspace {
             }
             Err(error) => {
                 self.library_status.set_text(&format!(
-                    "{}: {error}",
+                    "{}: {}",
                     tr(
                         "Recovery stopped. The recovery record is retained",
                         "Recupero interrotto. Il registro di recupero è conservato"
                     ),
+                    tr_message(message(&error)),
                 ));
             }
         }
     }
 
-    fn enter_book(&self, book: OpenedBook) -> std::io::Result<()> {
+    fn enter_book(&self, book: OpenedBook) -> stesura_core::Result<()> {
         let prose = book.prose()?;
         let title = book.manifest.book.title.clone();
         let buffer = self.editor.buffer();
@@ -236,8 +244,11 @@ impl Workspace {
                 true
             }
             Err(error) => {
-                self.editor_status
-                    .set_text(&format!("{}: {error}", tr("Not saved", "Non salvato")));
+                self.editor_status.set_text(&format!(
+                    "{}: {}",
+                    tr("Not saved", "Non salvato"),
+                    tr_message(message(&error)),
+                ));
                 self.retry.set_visible(true);
                 false
             }
@@ -260,7 +271,7 @@ impl Workspace {
 
 fn install_style() {
     let css = gtk::CssProvider::new();
-    css.load_from_data("textview.manuscript { font-family: serif; font-size: 18px; }");
+    css.load_from_string("textview.manuscript { font-family: serif; font-size: 18px; }");
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(
             &display,
@@ -493,8 +504,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(error) => {
                 let label = gtk::Label::new(Some(&format!(
-                    "{}: {error}",
-                    tr("Cannot open library", "Impossibile aprire la libreria")
+                    "{}: {}",
+                    tr("Cannot open library", "Impossibile aprire la libreria"),
+                    tr_message(message(&error)),
                 )));
                 label.set_wrap(true);
                 margin(&label, 24);
@@ -544,6 +556,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     );
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     state.shelf();
+    failure_smoke::run(&app)?;
     recovery_smoke(&state, root.path(), id)?;
     projected_group_smoke::run(&state.library)?;
     window.close();
@@ -560,7 +573,7 @@ fn recovery_smoke(
 ) -> Result<(), Box<dyn std::error::Error>> {
     use serde::Serialize;
     use std::fs;
-    use stesura::storage::Manifest;
+    use stesura_core::storage::Manifest;
 
     #[derive(Serialize)]
     struct Intent<'a> {
@@ -581,7 +594,7 @@ fn recovery_smoke(
     let directory = root.join("books").join(id.to_string());
     let chapter_path = directory.join(&book.manifest.chapters[0].file);
     let before = fs::read_to_string(&chapter_path)?;
-    let after = stesura::markdown::encode("Recuperato. 🌱")?;
+    let after = stesura_core::markdown::encode("Recuperato. 🌱")?;
     let journal = directory.join(".pending-save.toml");
     let source = toml::to_string(&Intent {
         version: 1,
@@ -610,6 +623,20 @@ fn recovery_smoke(
     assert_eq!(fs::read_to_string(&chapter_path)?, "external");
     assert_eq!(fs::read_to_string(&journal)?, source);
     assert!(state.current.borrow().is_none());
+    assert_eq!(
+        state.library_status.text(),
+        format!(
+            "{}: {}",
+            tr(
+                "Recovery stopped. The recovery record is retained",
+                "Recupero interrotto. Il registro di recupero è conservato"
+            ),
+            tr(
+                "Book changed externally. Save stopped; copy your unsaved text before leaving.",
+                "Il libro è stato modificato esternamente. Salvataggio interrotto: copia il testo non salvato prima di uscire."
+            ),
+        )
+    );
 
     // Restore only the synthetic fixture to exercise a recoverable intent.
     fs::write(&chapter_path, &before)?;

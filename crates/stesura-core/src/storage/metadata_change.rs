@@ -19,7 +19,7 @@ impl ChapterMetadataChange {
     ///
     /// # Errors
     /// Returns an error for an unknown chapter or an invalid title.
-    pub fn rename(book: &OpenedBook, id: Uuid, title: Option<&str>) -> io::Result<Self> {
+    pub fn rename(book: &OpenedBook, id: Uuid, title: Option<&str>) -> Result<Self> {
         let index = book.chapter_index(id)?;
         let mut after = book.manifest.clone();
         after.chapters[index].title = chapter_title(title)?;
@@ -33,11 +33,11 @@ impl ChapterMetadataChange {
     ///
     /// # Errors
     /// Returns an error for an unknown chapter or an out-of-range position.
-    pub fn reorder(book: &OpenedBook, id: Uuid, destination: usize) -> io::Result<Self> {
+    pub fn reorder(book: &OpenedBook, id: Uuid, destination: usize) -> Result<Self> {
         let index = book.chapter_index(id)?;
         let mut after = book.manifest.clone();
         if destination >= after.chapters.len() {
-            return Err(invalid("Invalid chapter destination"));
+            return Err(Error::InvalidLocation);
         }
         let chapter = after.chapters.remove(index);
         after.chapters.insert(destination, chapter);
@@ -52,7 +52,7 @@ impl ChapterMetadataChange {
     /// # Errors
     /// Refuses stale metadata, a different book, pending recovery or observed
     /// external changes. Propagates storage errors.
-    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         library.apply_metadata_change(book, &self.before, &self.after)
     }
 
@@ -61,7 +61,7 @@ impl ChapterMetadataChange {
     /// # Errors
     /// Refuses stale metadata, a different book, pending recovery or observed
     /// external changes. Propagates storage errors.
-    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> io::Result<()> {
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         library.apply_metadata_change(book, &self.after, &self.before)
     }
 }
@@ -72,10 +72,10 @@ impl Library {
         book: &mut OpenedBook,
         expected: &Manifest,
         target: &Manifest,
-    ) -> io::Result<()> {
+    ) -> Result<()> {
         let _lock = self.lock_book(book.manifest.book.id)?;
         if &book.manifest != expected {
-            return Err(conflict());
+            return Err(Error::Conflict);
         }
         self.verify(book)?;
         // Follow the target chapter order but retain the current saved Markdown
@@ -137,7 +137,10 @@ mod tests {
         library
             .set_chapter_title(&mut book, first, Some("Different"))
             .unwrap();
-        assert!(rename.revert(&library, &mut book).is_err());
+        assert!(matches!(
+            rename.revert(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert_eq!(
             library.load(id).unwrap().manifest.chapters[0]
                 .title
@@ -147,7 +150,10 @@ mod tests {
         let other = ChapterMetadataChange::rename(&book, first, None).unwrap();
         let path = library.chapter_path(id, first).unwrap();
         fs::write(&path, "external").unwrap();
-        assert!(other.apply(&library, &mut book).is_err());
+        assert!(matches!(
+            other.apply(&library, &mut book),
+            Err(Error::Conflict)
+        ));
         assert_eq!(regular_text(&path).unwrap(), "external");
         assert_eq!(
             book.manifest.chapters[0].title.as_deref(),
@@ -162,10 +168,19 @@ mod tests {
         let book = library.create("Book", "en").unwrap();
         let mut other = library.create("Other", "en").unwrap();
         let first = book.manifest.chapters[0].id;
-        assert!(ChapterMetadataChange::reorder(&book, first, 1).is_err());
-        assert!(ChapterMetadataChange::rename(&book, first, Some("bad\nname")).is_err());
+        assert!(matches!(
+            ChapterMetadataChange::reorder(&book, first, 1),
+            Err(Error::InvalidLocation)
+        ));
+        assert!(matches!(
+            ChapterMetadataChange::rename(&book, first, Some("bad\nname")),
+            Err(Error::InvalidTitle)
+        ));
         let change = ChapterMetadataChange::rename(&book, first, Some("New")).unwrap();
-        assert!(change.apply(&library, &mut other).is_err());
+        assert!(matches!(
+            change.apply(&library, &mut other),
+            Err(Error::Conflict)
+        ));
         assert_eq!(other.manifest.chapters[0].title, None);
     }
 }

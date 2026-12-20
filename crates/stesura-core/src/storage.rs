@@ -10,11 +10,11 @@ use uuid::Uuid;
 
 mod journal;
 mod metadata_change;
-mod structural_history;
+mod structural_command;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit};
 pub use metadata_change::ChapterMetadataChange;
-pub use structural_history::{StructuralCommand, StructuralHistory};
+pub use structural_command::StructuralCommand;
 
 const SCHEMA_VERSION: u32 = 1;
 

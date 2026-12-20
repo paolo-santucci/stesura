@@ -277,7 +277,10 @@ impl<'a> EditingSession<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::{ChapterMetadataChange, ChapterSplit};
+    use crate::storage::{ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit};
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn text_and_structure_share_one_chronological_history() {
@@ -831,5 +834,327 @@ mod tests {
         let mut reopened = EditingSession::open(&library, id).unwrap();
         assert!(!reopened.undo().unwrap());
         assert_eq!(reopened.book().chapter_prose(first).unwrap(), "External");
+    }
+
+    // Text and structural history behaviour, observed through the session.
+
+    /// A fresh library holding one book with a chapter per entry of `prose`.
+    fn book_with(prose: &[&str]) -> (tempfile::TempDir, Library, OpenedBook) {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        let first = book.manifest.chapters[0].id;
+        library.save_chapter(&mut book, first, prose[0]).unwrap();
+        for text in &prose[1..] {
+            library.append_chapter(&mut book, None, text).unwrap();
+        }
+        (root, library, book)
+    }
+
+    /// Every file below the books directory with its bytes, to prove that a
+    /// refused operation wrote nothing.
+    fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        let mut files = BTreeMap::new();
+        let mut pending = vec![root.join("books")];
+        // Walk the whole tree: chapters, manifests, archives and journals.
+        while let Some(directory) = pending.pop() {
+            for entry in fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    let bytes = fs::read(&path).unwrap();
+                    files.insert(path, bytes);
+                }
+            }
+        }
+        files
+    }
+
+    fn chapter_ids(book: &OpenedBook) -> Vec<Uuid> {
+        book.manifest.chapters.iter().map(|c| c.id).collect()
+    }
+
+    fn prose(book: &OpenedBook) -> Vec<String> {
+        chapter_ids(book)
+            .into_iter()
+            .map(|id| book.chapter_prose(id).unwrap().to_owned())
+            .collect()
+    }
+
+    fn assert_conflict<T: std::fmt::Debug>(result: io::Result<T>) {
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+    }
+
+    #[test]
+    fn mixed_structural_commands_undo_and_redo_in_order() {
+        // The first pass edits a restored chapter externally between two Undo
+        // steps; the second completes the round trip undisturbed.
+        for external_save in [true, false] {
+            let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+            let id = start.manifest.book.id;
+            let first = start.manifest.chapters[0].id;
+            let other = start.manifest.chapters[1].id;
+            let mut session = EditingSession::open(&library, id).unwrap();
+
+            let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+            let suffix = split.inserted_id();
+            assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+            let merge = ChapterMerge::prepare(session.book(), first, suffix).unwrap();
+            assert!(session.execute(StructuralCommand::Merge(merge)).unwrap());
+            let rename =
+                ChapterMetadataChange::rename(session.book(), first, Some("Title")).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(rename))
+                .unwrap());
+            let movement = ChapterMetadataChange::reorder(session.book(), other, 0).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(movement))
+                .unwrap());
+            let deletion = ChapterDeletion::prepare(session.book(), other).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Delete(deletion))
+                .unwrap());
+            let final_manifest = session.book().manifest.clone();
+
+            assert!(session.undo().unwrap());
+            if external_save {
+                let mut external = library.load(id).unwrap();
+                library
+                    .save_chapter(&mut external, other, "Later 漢字")
+                    .unwrap();
+                assert_conflict(session.undo());
+                assert!(session.requires_reopen());
+                let saved = library.load(id).unwrap();
+                assert_eq!(saved.chapter_prose(other).unwrap(), "Later 漢字");
+                continue;
+            }
+            for _ in 0..4 {
+                assert!(session.undo().unwrap());
+            }
+            assert!(!session.undo().unwrap());
+            assert_eq!(session.book().manifest, start.manifest);
+            assert_eq!(chapter_ids(session.book()), [first, other]);
+            assert_eq!(prose(session.book()), ["È 🌱", "漢字"]);
+
+            for _ in 0..5 {
+                assert!(session.redo().unwrap());
+            }
+            assert!(!session.redo().unwrap());
+            let saved = library.load(id).unwrap();
+            assert_eq!(saved.manifest, final_manifest);
+            assert_eq!(prose(&saved), ["È 🌱"]);
+        }
+    }
+
+    #[test]
+    fn text_edit_after_structural_undo_shares_the_single_history() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+
+        let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        assert!(session.undo().unwrap());
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        session.replace(point, point, "A ").unwrap();
+        assert!(!session.redo().unwrap());
+
+        let split = ChapterSplit::prepare(session.book(), first, 4).unwrap();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        assert_eq!(prose(session.book()), ["A È ", "🌱", "漢字"]);
+
+        assert!(session.undo().unwrap());
+        assert_eq!(prose(session.book()), ["A È 🌱", "漢字"]);
+        assert!(session.undo().unwrap());
+        assert!(!session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, start.manifest);
+        assert_eq!(prose(&saved), ["È 🌱", "漢字"]);
+    }
+
+    #[test]
+    fn cross_chapter_replace_undo_redo_preserves_ids_and_unicode() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字 due", "terzo"]);
+        let id = start.manifest.book.id;
+        let ids = chapter_ids(&start);
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let from = Position {
+            chapter: ids[0],
+            offset: 2,
+        };
+        let to = Position {
+            chapter: ids[1],
+            offset: 3,
+        };
+
+        session.replace(from, to, "nuovo").unwrap();
+        let edited = ["È nuovo", "due", "terzo"];
+        assert_eq!(prose(&library.load(id).unwrap()), edited);
+
+        assert!(session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(chapter_ids(&saved), ids);
+        assert_eq!(prose(&saved), ["È 🌱", "漢字 due", "terzo"]);
+
+        assert!(session.redo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(chapter_ids(&saved), ids);
+        assert_eq!(prose(&saved), edited);
+    }
+
+    #[test]
+    fn invalid_and_noop_text_edits_add_no_history() {
+        let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let point = Position {
+            chapter: first,
+            offset: 1,
+        };
+
+        let error = session.replace(point, point, "\0").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        session.replace(point, point, "").unwrap();
+        assert!(!session.can_undo());
+
+        session.replace(point, point, "A").unwrap();
+        assert!(session.undo().unwrap());
+        session.replace(point, point, "B").unwrap();
+        assert!(!session.redo().unwrap());
+        assert!(session.undo().unwrap());
+        assert!(!session.undo().unwrap());
+        assert_eq!(prose(&library.load(id).unwrap()), ["È 🌱", "漢字"]);
+    }
+
+    #[test]
+    fn failed_inverse_changes_nothing_and_requires_reopen() {
+        let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+        let id = start.manifest.book.id;
+        let first = start.manifest.chapters[0].id;
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let split = ChapterSplit::prepare(session.book(), first, 2).unwrap();
+        let suffix = split.inserted_id();
+        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+        let mut external = library.load(id).unwrap();
+        library
+            .save_chapter(&mut external, suffix, "Later")
+            .unwrap();
+        let manifest = session.book().manifest.clone();
+        let in_memory = prose(session.book());
+        let files = snapshot(root.path());
+
+        assert_conflict(session.undo());
+
+        assert_eq!(snapshot(root.path()), files);
+        assert_eq!(session.book().manifest, manifest);
+        assert_eq!(prose(session.book()), in_memory);
+        assert!(session.requires_reopen());
+        let point = Position {
+            chapter: first,
+            offset: 0,
+        };
+        // `Other` is the reopen-required refusal, not a second conflict.
+        for refused in [
+            session.undo().unwrap_err(),
+            session.redo().unwrap_err(),
+            session.replace(point, point, "New").unwrap_err(),
+        ] {
+            assert_eq!(refused.kind(), io::ErrorKind::Other);
+        }
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn command_prepared_for_another_book_is_rejected() {
+        let (root, library, book) = book_with(&["È 🌱", "漢字"]);
+        let other = library.create("Other", "en").unwrap();
+        let first = book.manifest.chapters[0].id;
+        let rename = ChapterMetadataChange::rename(&book, first, Some("A")).unwrap();
+        let mut session = EditingSession::open(&library, other.manifest.book.id).unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(session.execute(StructuralCommand::Metadata(rename)));
+
+        assert!(!session.can_undo());
+        assert!(session.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn out_of_band_structure_change_blocks_execute_and_undo() {
+        // One session per operation: a conflict invalidates its session.
+        for use_undo in [false, true] {
+            let (root, library, start) = book_with(&["È 🌱", "漢字"]);
+            let id = start.manifest.book.id;
+            let first = start.manifest.chapters[0].id;
+            let mut session = EditingSession::open(&library, id).unwrap();
+            let rename = ChapterMetadataChange::rename(session.book(), first, Some("A")).unwrap();
+            assert!(session
+                .execute(StructuralCommand::Metadata(rename))
+                .unwrap());
+            let mut external = library.load(id).unwrap();
+            library
+                .set_chapter_title(&mut external, first, Some("B"))
+                .unwrap();
+            let files = snapshot(root.path());
+
+            if use_undo {
+                assert_conflict(session.undo());
+            } else {
+                let next = ChapterMetadataChange::rename(session.book(), first, Some("C")).unwrap();
+                assert_conflict(session.execute(StructuralCommand::Metadata(next)));
+            }
+
+            assert!(session.requires_reopen());
+            assert_eq!(snapshot(root.path()), files);
+            let saved = library.load(id).unwrap();
+            assert_eq!(saved.manifest.chapters[0].title.as_deref(), Some("B"));
+        }
+    }
+
+    #[test]
+    fn deletion_undo_redo_restores_chapter_and_rejects_tampered_archive() {
+        let (root, library, mut book) = book_with(&["È 🌱", "漢字", "terzo"]);
+        let id = book.manifest.book.id;
+        let middle = book.manifest.chapters[1].id;
+        library
+            .set_chapter_title(&mut book, middle, Some("Titolo"))
+            .unwrap();
+        let mut session = EditingSession::open(&library, id).unwrap();
+        let deletion = ChapterDeletion::prepare(session.book(), middle).unwrap();
+        assert!(session
+            .execute(StructuralCommand::Delete(deletion))
+            .unwrap());
+        let detached = session.book().manifest.clone();
+
+        assert!(session.undo().unwrap());
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters[1].id, middle);
+        assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Titolo"));
+        assert_eq!(prose(&saved), ["È 🌱", "漢字", "terzo"]);
+        assert!(session.redo().unwrap());
+        assert_eq!(library.load(id).unwrap().manifest, detached);
+
+        let archive = root
+            .path()
+            .join(format!("books/{id}/.deleted-{middle}.toml"));
+        let record = fs::read_to_string(&archive).unwrap();
+        fs::write(&archive, record.replace("Titolo", "Altered")).unwrap();
+        let files = snapshot(root.path());
+
+        assert_conflict(session.undo());
+
+        assert!(session.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+        assert_eq!(session.book().manifest, detached);
     }
 }

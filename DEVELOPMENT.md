@@ -314,3 +314,52 @@ DOC-01/DOC-07 partial: capture the native insertion and selection-bound offsets 
 ## Stack merged into main — 2026-12-17
 
 With the project owner's authorization, the stacked pull requests were merged into main in order with merge commits: [#2](https://github.com/paolo-santucci/stesura/pull/2) (`spike/native-pagination`), [#3](https://github.com/paolo-santucci/stesura/pull/3) (`feature/application`), [#6](https://github.com/paolo-santucci/stesura/pull/6) (`docs/specification-v0.5`) and [#7](https://github.com/paolo-santucci/stesura/pull/7) (`docs/ux-reference-wiki`). Before merging #3, a rustfmt-only repair of `src/ui/projected_group_smoke.rs` (the `Outcome` type alias) was pushed to `feature/application` as 70770dc; its exact-SHA application checks, Flatpak sandbox and container build-test-publish runs succeeded. #6 and #7 had no new CI after their base changed to main; a local merge of both onto main passed `cargo fmt --all -- --check`, and its only source difference from the `docs/specification-v0.5` head (whose Clippy and tests had passed) was that repair. Development now branches from main: Dependabot targets main, the application, Flatpak and container workflows run on pushes to main only (the pagination spike workflow likewise, instead of its retired branch), only main publishes the container image, and `stesura-bootstrap --clone` checks out main. `feature/application` and the other merged branches are retired. No release, no change to UAT or validation status.
+
+## ADR: GTK 4.22 / Libadwaita 1.9 floor (OQ-12)
+
+- **Date:** 2026-12-20
+- **Status:** Approved by the project owner; implemented in 6769cf0 (draft [PR #12](https://github.com/paolo-santucci/stesura/pull/12), not merged).
+- **Requirements:** FR-19, FR-20, NFR-07; parent FR-01.
+
+### Decision
+
+Raise the GTK/Libadwaita floor to the GNOME 50 runtime level that the Flatpak already uses:
+
+- The application requires GTK 4.22 and Libadwaita 1.9 (`gtk4` 0.11 with `v4_22`, `libadwaita` 0.9 with `v1_9`).
+- The application workflow runs on `ubuntu-26.04`.
+- The development image is built from `ubuntu:26.04`, and its smoke test fails below GTK 4.22 or Libadwaita 1.9.
+- The `ubuntu:26.04` base is a project deviation from `container/common/RULES.md` §4. `container/common/` is not edited.
+
+### Rationale
+
+Native CI and the development image provided GTK 4.14 and Libadwaita 1.5 (Ubuntu 24.04), while the Flatpak used the GNOME 50 runtime. Native gates did not prove what ships, and the floor that later work needs was absent.
+
+### Consequences
+
+A host with older libraries can still build and test `stesura-core`, but not the application: use the development image for application gates. `docs/SPECIFICATION.md` (ADR-08, provisional GNOME 50) is not edited in M1; this entry is the recorded write-back for OQ-12.
+
+## M1 checkpoint: core crate split, typed errors and GNOME 50 floor (2026-12-20)
+
+Starting HEAD 98056ac (`main`). Branch `feature/m1-core-crate`, draft [PR #12](https://github.com/paolo-santucci/stesura/pull/12). Commits: 0249f83 (workspace split), ecb3352 (unused histories removed), 3f014a2 (owned library handle), 7dceace (typed core errors), 6769cf0 (library floor).
+
+FR-01 to FR-21, NFR-01 to NFR-07 (parent FR-01, FR-02):
+
+- Layout: the root package `stesura` is the GTK application; the GTK-free library is the workspace member `crates/stesura-core`. The `gui` feature and the non-GUI `main` stub are removed. `spikes/native-pagination` stays outside the workspace.
+- `TextHistory` and `StructuralHistory` are removed; the `EditingSession` history is the only Undo history and `StructuralCommand` is retained. `EditingSession` owns a cloned `Library` handle.
+- Core operations return `stesura_core::Error`. `src/ui/error_text.rs` maps every variant to an English and Italian message with no wildcard arm, so raw internal error text is not shown.
+- CI, path filters, the development image, its smoke test and the command documentation cover every workspace member. CI also counts core tests, checks that the core dependency tree is GTK-free and builds the core for Android.
+- The GTK floor follows the ADR above.
+
+Commands, from the application workflow: `cargo test --locked -p stesura-core`, `cargo build --locked -p stesura-core --target aarch64-linux-android`, `cargo test --locked --workspace`, `xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, `python3 tests/test_packaging.py`.
+
+Tests, authored and executed: core tests went from 67 to 92 (net, after removing the 6 tests of the old histories); 3 application tests were added. In CI on 6769cf0 the core ran 92 passed, 0 ignored, the application 3 passed, and the smoke lines were printed. On the authoring host, `cargo test --locked -p stesura-core` ran 92 passed, 0 failed, 0 ignored and `python3 tests/test_packaging.py` ran 2/2. That host has GTK 4.14.5 and Libadwaita 1.5.0, so application gates were not run there for this entry.
+
+CI evidence:
+
+- 7dceace (before the floor raise): [application](https://github.com/paolo-santucci/stesura/actions/runs/50660777640) and [Flatpak](https://github.com/paolo-santucci/stesura/actions/runs/50660777623) succeeded.
+- 6769cf0: [application](https://github.com/paolo-santucci/stesura/actions/runs/50661477761) succeeded (`ubuntu-26.04`, GTK 4.22.4, Libadwaita 1.9.1, including the Android aarch64 build step) and [Flatpak](https://github.com/paolo-santucci/stesura/actions/runs/50661477967) succeeded.
+- 6769cf0: [container image](https://github.com/paolo-santucci/stesura/actions/runs/50661552172) succeeded as a manual `workflow_dispatch` run, including `stesura-smoke-test --full` inside the image (68 passed, 4 warnings, 0 failed). The workflow is normally disabled manually and was enabled for this PR with the owner's approval.
+
+Remaining gaps: Android runtime behaviour is not verified (the core is only compiled for that target). Orca, IME and real GNOME Wayland are not verified, and CI smoke has no accessibility bus; UAT gates are unchanged at 0/6. The live editor still does not use `EditingSession`. CI for the documentation commit that carries this entry is not yet observed.
+
+Next step: commit the documentation, observe the CI runs on that exact SHA, and leave PR #12 in draft until the owner authorizes a merge.

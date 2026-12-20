@@ -271,7 +271,7 @@ impl Workspace {
 
 fn install_style() {
     let css = gtk::CssProvider::new();
-    css.load_from_data("textview.manuscript { font-family: serif; font-size: 18px; }");
+    css.load_from_string("textview.manuscript { font-family: serif; font-size: 18px; }");
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(
             &display,

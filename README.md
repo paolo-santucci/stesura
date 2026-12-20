@@ -33,7 +33,7 @@ A Cargo workspace with two crates:
 
 ## Developer build (Linux only)
 
-Rust stable, GTK 4 >= 4.8, libadwaita, pkg-config and a C linker. On Fedora: gcc gtk4-devel libadwaita-devel pkgconf-pkg-config. On Ubuntu: build-essential libgtk-4-dev libadwaita-1-dev pkg-config.
+Rust stable, GTK 4 >= 4.22 and libadwaita >= 1.9 (the GNOME 50 floor, as in Ubuntu 26.04), pkg-config and a C linker. On Fedora: gcc gtk4-devel libadwaita-devel pkgconf-pkg-config. On Ubuntu: build-essential libgtk-4-dev libadwaita-1-dev pkg-config.
 
     CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1
 

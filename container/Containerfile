@@ -29,7 +29,7 @@
 #   git submodule update --init
 #   podman build -f container/Containerfile -t stesura .
 
-FROM docker.io/library/ubuntu:24.04
+FROM docker.io/library/ubuntu:26.04
 
 # The Typst version the publication spike CI uses, checksum-verified.
 ARG TYPST_VERSION=0.13.1

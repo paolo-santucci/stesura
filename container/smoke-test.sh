@@ -9,10 +9,11 @@
 # including the previous:
 #
 #   (default)   image: the pinned Rust toolchain with rustfmt and Clippy (a
-#               crate is built and run), GTK 4 / libadwaita / Pango (a GTK 4
-#               program is compiled and linked), Typst (a PDF is produced and
-#               read back), the desktop validators, Xvfb, D-Bus, the Flatpak
-#               runtimes, the crate cache seed. No repository, no network.
+#               crate is built and run), GTK >= 4.22 and libadwaita >= 1.9
+#               (the GNOME 50 floor) with Pango (a GTK 4 program is compiled
+#               and linked), Typst (a PDF is produced and read back), the
+#               desktop validators, Xvfb, D-Bus, the Flatpak runtimes, the
+#               crate cache seed. No repository, no network.
 #   --project   also the checkout: its toolchain is installed, Cargo.lock is
 #               committed and resolves offline, the workspace has exactly its
 #               two packages, the packaging and Flatpak contract tests, the
@@ -72,12 +73,17 @@ cc_smoke_image() {
     cc_rust_smoke rustfmt clippy
 
     cc_section "GNOME libraries, publication and packaging tools"
-    if pkg-config --atleast-version=4.8 gtk4; then
-        cc_ok "GTK $(pkg-config --modversion gtk4) (>= 4.8, the gtk4 crate's v4_8 feature)"
+    if pkg-config --atleast-version=4.22 gtk4; then
+        cc_ok "GTK $(pkg-config --modversion gtk4) (>= 4.22, the GNOME 50 floor)"
     else
-        cc_bad "gtk4" "pkg-config finds no GTK 4.8 or newer"
+        cc_bad "gtk4" "pkg-config finds no GTK 4.22 or newer"
     fi
-    for pc in libadwaita-1 pango pangocairo; do
+    if pkg-config --atleast-version=1.9 libadwaita-1; then
+        cc_ok "libadwaita $(pkg-config --modversion libadwaita-1) (>= 1.9, the GNOME 50 floor)"
+    else
+        cc_bad "libadwaita-1" "pkg-config finds no libadwaita 1.9 or newer"
+    fi
+    for pc in pango pangocairo; do
         if pkg-config --exists "$pc"; then
             cc_ok "pkg-config finds $pc $(pkg-config --modversion "$pc")"
         else

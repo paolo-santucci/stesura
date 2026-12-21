@@ -170,8 +170,13 @@ fn refused_structural_requests_report_their_cause_and_write_nothing() {
         library.append_chapter(&mut book, Some("a\u{7}b"), ""),
         Err(Error::InvalidTitle)
     ));
-    let fewer =
-        Manuscript::new(Manuscript::from_book(&book).unwrap().chapters()[..1].to_vec()).unwrap();
+    let fewer = Manuscript::new(
+        Manuscript::from_book(&book).unwrap().chapters()[..1]
+            .iter()
+            .map(|chapter| crate::document::model::ChapterDocument::clone(chapter))
+            .collect(),
+    )
+    .unwrap();
     assert!(matches!(
         library.save_manuscript(&mut book, &fewer),
         Err(Error::InvalidStructuralEdit)

@@ -140,6 +140,14 @@ impl BookDocument {
         self.chapters.iter().map(Arc::as_ref)
     }
 
+    /// The chapters as shared handles, in book order; never empty.
+    ///
+    /// A clone of a handle is the same allocation, so a holder can tell an
+    /// unchanged chapter from an edited one by `Arc::ptr_eq`.
+    pub(crate) fn chapter_arcs(&self) -> &[Arc<ChapterDocument>] {
+        &self.chapters
+    }
+
     /// Mutable access to one chapter, or `None` when no chapter has that id.
     ///
     /// Copy on write: the chapter is cloned only if its `Arc` is shared (with

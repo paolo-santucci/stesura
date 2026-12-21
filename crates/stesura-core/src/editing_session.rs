@@ -79,7 +79,11 @@ impl EditingSession {
     /// Persist a text replacement and record it only if prose changes.
     ///
     /// # Errors
-    /// Rejects invalid selections or text; storage errors invalidate the session.
+    /// Rejects invalid selections or text, and [`Error::ProtectedContent`] for a
+    /// selection that would split or remove an unknown inline or block; none of
+    /// these changes history. A storage failure, including
+    /// [`Error::ExternalChange`] for a file changed behind the session,
+    /// invalidates the session.
     pub fn replace(
         &mut self,
         start: Position,
@@ -96,8 +100,9 @@ impl EditingSession {
     /// the visible text unchanged. The returned caret is a logical position.
     ///
     /// # Errors
-    /// Rejects stale projections, invalid offsets or text without changing
-    /// history; storage errors invalidate the session.
+    /// Rejects stale projections, invalid offsets or text, and
+    /// [`Error::ProtectedContent`], without changing history; storage errors
+    /// (including [`Error::ExternalChange`]) invalidate the session.
     pub fn replace_projected(
         &mut self,
         expected: &Projection,
@@ -1269,6 +1274,31 @@ mod tests {
         assert_external_change(second.replace(point, point, "Second "));
 
         assert!(second.requires_reopen());
+        assert_eq!(snapshot(root.path()), files);
+    }
+
+    #[test]
+    fn edit_across_a_chapter_holding_an_unknown_block_is_protected_and_writes_nothing() {
+        let (root, library, start) = book_with(&["first", "second", "third"]);
+        let id = start.manifest.book.id;
+        let middle = start.manifest.chapters[1].id;
+        let file = root
+            .path()
+            .join("books")
+            .join(id.to_string())
+            .join("manuscript")
+            .join(format!("{middle}.md"));
+        fs::write(&file, "> quoted").unwrap();
+        let mut session = EditingSession::open(library, id).unwrap();
+        let projection = Manuscript::from_book(session.book()).unwrap().project();
+        let end = projection.text.chars().count() - 2;
+        let files = snapshot(root.path());
+
+        let result = session.replace_projected(&projection, 2, end, "x");
+
+        assert!(matches!(result, Err(Error::ProtectedContent)), "{result:?}");
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
         assert_eq!(snapshot(root.path()), files);
     }
 

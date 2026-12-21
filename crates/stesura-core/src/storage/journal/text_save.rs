@@ -1,6 +1,6 @@
 //! Text and document saves. The typed builder and validator produce and check
 //! `OperationKind::Text` and `Document` intents over a [`BookDocument`];
-//! `save_manuscript` is the transitional save over a prose manuscript.
+//! `save_manuscript` saves the chapters a manuscript edited, found by pointer.
 //! Staging and replay stay in the parent.
 
 use super::record::{FileWrite, Intent as Record, OperationKind};
@@ -18,34 +18,31 @@ impl Library {
     /// Save a text-only edit of the complete manuscript, through
     /// [`Library::save_document`].
     ///
-    /// Transitional: the manuscript still carries prose strings, so each chapter
-    /// whose prose differs from the one `opened` holds has the whole range of its
-    /// visible text replaced on a clone of the document, and the clone is saved.
-    /// Only plain-prose chapters can be edited this way; the other files are not
+    /// The chapters to save are those of `manuscript` that are not the same
+    /// allocation as the chapters `opened` holds ([`Manuscript::changed_chapters`]),
+    /// each copied into a clone of the document, and the clone is saved. The other
+    /// chapters keep their allocation, so `save_document` serialises only the
+    /// edited ones, and writes only those whose bytes differ. No other file is
     /// rewritten. Never call this for structural changes.
+    ///
+    /// A manuscript read from another load of the same book shares nothing with
+    /// `opened`: every chapter is then compared by bytes, which stays correct.
     ///
     /// # Errors
     ///
-    /// - [`Error::InvalidBook`]: the current manuscript cannot be read back.
+    /// - [`Error::InvalidBook`]: the document of `opened` does not match its manifest.
     /// - [`Error::InvalidStructuralEdit`]: the chapter ids or their order differ.
-    /// - [`Error::ProtectedContent`]: a changed chapter is not plain prose.
-    /// - Those of [`Library::save_document`], and of the replacement (for
-    ///   example [`Error::UnsupportedText`]).
+    /// - Those of [`Library::save_document`], for example
+    ///   [`Error::ExternalChange`] when a file changed on disk.
     pub fn save_manuscript(&self, opened: &mut OpenedBook, manuscript: &Manuscript) -> Result<()> {
-        // The manuscript layer still reports `io::Error`, which `?` would turn
-        // into `Io`; each of these calls has a single cause here.
-        let baseline = Manuscript::from_book(opened).map_err(|_| Error::InvalidBook)?;
-        let changed = manuscript
-            .changed_chapters(&baseline)
-            .map_err(|_| Error::InvalidStructuralEdit)?;
+        let baseline = Manuscript::from_book(opened)?;
+        let changed = manuscript.changed_chapters(&baseline)?;
         let mut next = opened.document().clone();
         for chapter in changed {
-            let current = next.chapter_mut(chapter.id).ok_or(Error::InvalidLocation)?;
-            if !current.body().is_plain_prose() {
-                return Err(Error::ProtectedContent);
-            }
-            let end = current.body().offsets().len();
-            current.replace(0..end, &chapter.prose)?;
+            let current = next
+                .chapter_mut(chapter.id())
+                .ok_or(Error::InvalidStructuralEdit)?;
+            *current = ChapterDocument::clone(chapter);
         }
         self.save_document(opened, &next)
     }

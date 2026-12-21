@@ -32,6 +32,8 @@ use uuid::Uuid;
 use super::latency::{evidence_line, print_evidence};
 use super::{open, pump};
 
+/// Program and application name the readback driver looks for (`--app-name`).
+const APP_NAME: &str = "stesura-chapter-sheets-spike";
 /// Exit status when the accessibility bus is unreachable.
 const EXIT_NO_BUS: i32 = 69;
 const BUS_CALL_TIMEOUT_MS: i32 = 2000;
@@ -131,6 +133,10 @@ pub fn run() -> i32 {
         eprintln!("a11y-probe: no accessibility bus (exit 69; the criterion is not tested)");
         return EXIT_NO_BUS;
     }
+    // The readback driver finds this process by its accessible application
+    // name, which GTK reports as "Unnamed" unless it is set explicitly.
+    gtk::glib::set_prgname(Some(APP_NAME));
+    gtk::glib::set_application_name(APP_NAME);
     let titles = probe_titles();
     let harness = match open(probe_chapters(), &titles, 700, 500) {
         Ok(harness) => harness,

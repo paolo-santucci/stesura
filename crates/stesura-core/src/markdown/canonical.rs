@@ -1,0 +1,78 @@
+//! Canonical form of one edited block.
+//!
+//! An edit rebuilds a paragraph from items and can leave a tree that no source
+//! spells back: an unknown inline that ends in an unmatched opener next to typed
+//! text, or an unknown inline that now spells a whole block. [canonical_block]
+//! asks the codec itself, so no second copy of the grammar exists in the editor.
+
+use super::{parse_body, serialise_body};
+use crate::document::model::{Block, Body, LineEnding};
+use crate::{Error, Result};
+
+/// Returns `block` as the parser reads its own serialisation.
+///
+/// A block the codec reads back unchanged is returned as it is. When the parser
+/// reads the source as a different block with the same visible text (typed text
+/// that an unknown opener absorbs, for example), the parsed block is returned:
+/// offsets, carets and selections stay valid. Blocks are separated by a blank
+/// line, so one block never changes how a neighbour is read.
+///
+/// The cost is linear in the size of the block.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the source would be read as a block of another
+/// shape or width (an unknown inline that spells a scene break or an
+/// unknown block, for example), so the edit has no canonical result and is refused.
+pub(crate) fn canonical_block(block: Block) -> Result<Block> {
+    let alone = Body::new(vec![block], LineEnding::None)?;
+    let reparsed = parse_body(&serialise_body(&alone));
+    if reparsed == alone {
+        return Ok(alone.into_single_block());
+    }
+    let [parsed] = reparsed.blocks() else {
+        return Err(Error::ProtectedContent);
+    };
+    if reparsed.visible_text() != alone.visible_text() {
+        return Err(Error::ProtectedContent);
+    }
+    Ok(parsed.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document::model::{Inline, Paragraph, ParagraphStyle, UnknownInline};
+
+    fn paragraph(content: Vec<Inline>) -> Block {
+        Block::Paragraph(Paragraph::new(ParagraphStyle::Body, content).unwrap())
+    }
+
+    fn unknown(raw: &str) -> Inline {
+        Inline::Unknown(UnknownInline::new(raw.to_owned()))
+    }
+
+    #[test]
+    fn a_canonical_block_is_returned_unchanged() {
+        let block = paragraph(vec![Inline::Text("plain".to_owned())]);
+        assert_eq!(canonical_block(block.clone()).unwrap(), block);
+    }
+
+    #[test]
+    fn text_after_an_unmatched_opener_merges_into_the_unknown_inline() {
+        let block = paragraph(vec![unknown("~~"), Inline::Text("0".to_owned())]);
+        assert_eq!(
+            canonical_block(block).unwrap(),
+            paragraph(vec![unknown("~~0")])
+        );
+    }
+
+    #[test]
+    fn an_unknown_inline_that_would_read_as_another_block_is_refused() {
+        let block = paragraph(vec![unknown("```")]);
+        assert!(matches!(
+            canonical_block(block),
+            Err(Error::ProtectedContent)
+        ));
+    }
+}

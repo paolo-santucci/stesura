@@ -13,6 +13,7 @@ use super::model::{
     AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
     PlaceholderId, UnknownInline,
 };
+use crate::markdown::canonical_block;
 use crate::{Error, Result};
 use std::ops::Range;
 
@@ -433,11 +434,16 @@ fn edge_into_block(edge: Edge) -> Result<Block> {
     }
 }
 
+/// Builds a paragraph block from items. The block is passed through the codec
+/// (see [canonical_block]) so that what an edit returns is what parsing its
+/// serialisation gives back.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the block has no canonical spelling of the same width.
 fn paragraph_block(style: ParagraphStyle, items: Vec<Item>) -> Result<Block> {
-    Ok(Block::Paragraph(Paragraph::new(
-        style,
-        build_inlines(items, 0),
-    )?))
+    let paragraph = Paragraph::new(style, build_inlines(items, 0))?;
+    canonical_block(Block::Paragraph(paragraph))
 }
 
 /// The line ending the model accepts: a final empty body paragraph forbids

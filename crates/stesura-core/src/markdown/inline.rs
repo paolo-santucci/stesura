@@ -274,6 +274,8 @@ impl Scanner<'_> {
         let position = Position {
             starts_paragraph: tokens[0].start == 0,
             ends_paragraph: tokens[tokens.len() - 1].end == self.text.len(),
+            previous: self.text[..tokens[0].start].chars().next_back(),
+            next: self.text[tokens[tokens.len() - 1].end..].chars().next(),
         };
         let expected = escape_text(&decoded, position);
         let mut rest = expected.as_str();
@@ -551,30 +553,43 @@ mod tests {
     /// Spells a parsed paragraph back as source: typed nodes in canonical
     /// form, unknown nodes as their raw bytes. A text run is escaped knowing
     /// whether it begins the output and whether it is the last top-level node.
-    fn render(nodes: &[Inline], top_level: bool, out: &mut String) {
+    fn render(nodes: &[Inline], after: Option<char>, out: &mut String) {
         for (index, node) in nodes.iter().enumerate() {
-            let last = top_level && index + 1 == nodes.len();
+            let last = after.is_none() && index + 1 == nodes.len();
             match node {
                 Inline::Text(run) => {
+                    let next = match nodes.get(index + 1) {
+                        Some(Inline::Marked(Mark::Emphasis, _)) => Some('*'),
+                        Some(Inline::Marked(Mark::Strike, _)) => Some('~'),
+                        Some(
+                            Inline::Marked(Mark::Underline, _)
+                            | Inline::Placeholder(_)
+                            | Inline::Anchor(_),
+                        ) => Some('['),
+                        Some(Inline::Unknown(raw)) => raw.raw().chars().next(),
+                        Some(Inline::Text(_)) | None => after,
+                    };
                     let position = Position {
                         starts_paragraph: out.is_empty(),
                         ends_paragraph: last,
+                        previous: out.chars().next_back(),
+                        next,
                     };
                     out.push_str(&escape_text(run, position));
                 }
                 Inline::Marked(Mark::Emphasis, children) => {
                     out.push('*');
-                    render(children, false, out);
+                    render(children, Some('*'), out);
                     out.push('*');
                 }
                 Inline::Marked(Mark::Strike, children) => {
                     out.push_str("~~");
-                    render(children, false, out);
+                    render(children, Some('~'), out);
                     out.push_str("~~");
                 }
                 Inline::Marked(Mark::Underline, children) => {
                     out.push('[');
-                    render(children, false, out);
+                    render(children, Some(']'), out);
                     out.push_str("]{.underline}");
                 }
                 Inline::Placeholder(id) => {
@@ -590,7 +605,7 @@ mod tests {
 
     fn rendered(nodes: &[Inline]) -> String {
         let mut out = String::new();
-        render(nodes, true, &mut out);
+        render(nodes, None, &mut out);
         out
     }
 

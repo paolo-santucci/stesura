@@ -16,6 +16,9 @@
 //!   UUID of atomic nodes, never an offset.
 
 mod book;
+// Test-only path for the performance checks; the public export is pending.
+#[cfg(test)]
+pub(crate) use book::BookDocument;
 mod edit;
 pub(crate) mod model;
 mod offsets;

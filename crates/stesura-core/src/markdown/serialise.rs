@@ -47,32 +47,48 @@ pub fn serialise_chapter(chapter: &ChapterDocument) -> String {
 fn write_paragraph(out: &mut String, paragraph: &Paragraph) {
     let content = paragraph.content();
     match paragraph.style() {
-        ParagraphStyle::Body => write_inlines(out, content, true),
+        ParagraphStyle::Body => write_content(out, content),
         ParagraphStyle::Poetry if content.is_empty() => out.push('|'),
         ParagraphStyle::Poetry => {
             out.push_str("| ");
-            write_inlines(out, content, true);
+            write_content(out, content);
         }
         ParagraphStyle::Flush => {
             out.push('[');
-            write_inlines(out, content, true);
+            write_content(out, content);
             out.push_str("]{.flush}");
         }
     }
 }
 
-/// Appends sibling inlines. `at_edges` tells whether the list is the paragraph
-/// content itself: only then does its first run begin, and its last run end, the
-/// paragraph. Inside a mark the delimiter precedes and follows every run, so no
-/// run is at an edge.
-fn write_inlines(out: &mut String, content: &[Inline], at_edges: bool) {
+/// Appends the inline content of a paragraph. The content begins at the current
+/// end of `out`, which is how a run knows what source character precedes it.
+fn write_content(out: &mut String, content: &[Inline]) {
+    let content_start = out.len();
+    write_inlines(out, content, content_start, None);
+}
+
+/// Appends sibling inlines. `content_start` is the byte of `out` where the
+/// paragraph content begins. `after` is the source character that follows the
+/// list: `None` at the end of the paragraph content, otherwise the first character
+/// of the closing delimiter of the enclosing mark. Only a list that starts and
+/// ends the paragraph content has runs at its edges: inside a mark the delimiter
+/// precedes and follows every run.
+fn write_inlines(out: &mut String, content: &[Inline], content_start: usize, after: Option<char>) {
+    let at_edges = content_start == out.len();
     let last = content.len().saturating_sub(1);
     for (index, inline) in content.iter().enumerate() {
         match inline {
             Inline::Text(text) => {
+                let next = match content.get(index + 1) {
+                    Some(sibling) => opening_char(sibling),
+                    None => after,
+                };
                 let position = Position {
                     starts_paragraph: at_edges && index == 0,
-                    ends_paragraph: at_edges && index == last,
+                    ends_paragraph: after.is_none() && index == last,
+                    previous: out[content_start..].chars().next_back(),
+                    next,
                 };
                 out.push_str(&escape_text(text, position));
             }
@@ -83,7 +99,7 @@ fn write_inlines(out: &mut String, content: &[Inline], at_edges: bool) {
                     Mark::Strike => ("~~", "~~"),
                 };
                 out.push_str(open);
-                write_inlines(out, children, false);
+                write_inlines(out, children, content_start, close.chars().next());
                 out.push_str(close);
             }
             Inline::Placeholder(id) => {
@@ -92,6 +108,19 @@ fn write_inlines(out: &mut String, content: &[Inline], at_edges: bool) {
             Inline::Anchor(id) => out.push_str(&format!("[]{{#a-{}}}", id.uuid().hyphenated())),
             Inline::Unknown(unknown) => out.push_str(unknown.raw()),
         }
+    }
+}
+
+/// The first source character of a non-text inline, the one a preceding run abuts.
+/// A text run is never followed by another, so `Text` has no answer here.
+fn opening_char(inline: &Inline) -> Option<char> {
+    match inline {
+        Inline::Text(_) => None,
+        Inline::Marked(Mark::Emphasis, _) => Some('*'),
+        Inline::Marked(Mark::Underline, _) => Some('['),
+        Inline::Marked(Mark::Strike, _) => Some('~'),
+        Inline::Placeholder(_) | Inline::Anchor(_) => Some('['),
+        Inline::Unknown(unknown) => unknown.raw().chars().next(),
     }
 }
 

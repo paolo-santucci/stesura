@@ -4,6 +4,7 @@
 
 use crate::{Error, Result};
 
+mod canonical;
 mod escape;
 mod inline;
 mod parse;
@@ -13,6 +14,7 @@ mod performance;
 mod properties;
 mod serialise;
 
+pub(crate) use canonical::canonical_block;
 pub use parse::{parse_body, parse_chapter};
 pub use serialise::{serialise_body, serialise_chapter};
 

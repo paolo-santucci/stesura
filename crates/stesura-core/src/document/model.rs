@@ -306,6 +306,17 @@ impl Body {
         Ok(Self { blocks, ending })
     }
 
+    /// The only block of a body that holds exactly one.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the body holds several blocks, a caller programming error.
+    pub(crate) fn into_single_block(self) -> Block {
+        let mut blocks = self.blocks;
+        assert!(blocks.len() == 1, "the body holds more than one block");
+        blocks.remove(0)
+    }
+
     /// The blocks in document order; never empty.
     #[must_use]
     pub fn blocks(&self) -> &[Block] {

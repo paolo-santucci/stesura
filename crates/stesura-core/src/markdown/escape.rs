@@ -12,13 +12,20 @@
 //! characters (line feed, carriage return, NUL, U+FFFC) have no rule: model
 //! text never holds them, and in a source they belong to unknown nodes.
 
-/// Where a text run sits inside its paragraph.
+/// Where a text run sits inside its paragraph, and what the source holds
+/// directly around it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Position {
     /// The run begins the paragraph content, so its first character begins a source line.
     pub starts_paragraph: bool,
     /// The run ends the paragraph content.
     pub ends_paragraph: bool,
+    /// The source character directly before the run inside the paragraph content
+    /// (the last character of an opening delimiter or of a sibling), if any.
+    pub previous: Option<char>,
+    /// The source character directly after the run inside the paragraph content
+    /// (the first character of a closing delimiter or of a sibling), if any.
+    pub next: Option<char>,
 }
 
 /// How the table spells a character that needs escaping.
@@ -48,7 +55,9 @@ impl Escape {
 enum Condition {
     /// Every occurrence.
     Always,
-    /// The previous or the next character of the run is the same character.
+    /// The character before or after it in the source is the same character, whether
+    /// that neighbour belongs to the run or to a delimiter or sibling around it. A
+    /// `~` next to a `~~` delimiter would otherwise lengthen or end the delimiter.
     AdjacentSame,
     /// The next character of the run is an ASCII letter or a hash.
     BeforeLetterOrHash,
@@ -75,10 +84,14 @@ impl Rule {
         let mid = Position {
             starts_paragraph: false,
             ends_paragraph: false,
+            previous: None,
+            next: None,
         };
         let start = Position {
             starts_paragraph: true,
             ends_paragraph: false,
+            previous: None,
+            next: None,
         };
         match self.when {
             Condition::Always => (format!("a{ch}b"), mid, 1),
@@ -138,7 +151,11 @@ impl Condition {
         let after = &chars[index + 1..];
         match self {
             Condition::Always => true,
-            Condition::AdjacentSame => before.last() == Some(&ch) || after.first() == Some(&ch),
+            Condition::AdjacentSame => {
+                let previous = before.last().copied().or(position.previous);
+                let next = after.first().copied().or(position.next);
+                previous == Some(ch) || next == Some(ch)
+            }
             Condition::BeforeLetterOrHash => {
                 matches!(after.first(), Some(next) if next.is_ascii_alphabetic() || *next == '#')
             }
@@ -216,18 +233,26 @@ mod tests {
     const MID: Position = Position {
         starts_paragraph: false,
         ends_paragraph: false,
+        previous: None,
+        next: None,
     };
     const START: Position = Position {
         starts_paragraph: true,
         ends_paragraph: false,
+        previous: None,
+        next: None,
     };
     const END: Position = Position {
         starts_paragraph: false,
         ends_paragraph: true,
+        previous: None,
+        next: None,
     };
     const WHOLE: Position = Position {
         starts_paragraph: true,
         ends_paragraph: true,
+        previous: None,
+        next: None,
     };
 
     #[test]

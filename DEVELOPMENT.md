@@ -412,3 +412,53 @@ Consequences: hand-wrapped paragraphs, CRLF files, a bare "***" and headings loa
 read-only unknown blocks until a later, explicit conversion exists. The single-chapter
 GTK path refuses chapters that are not plain prose with a message. Development libraries
 written before M4 become read-only damaged entries.
+
+## M4 checkpoint: versioned book format and lossless round trip (2026-12-21)
+
+Requirement IDs: NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-07, NFR-09, NFR-10, FR-12 (SP-spec M4), built on ADR-15 (format version 2, OQ-19).
+
+Changes (branch feature/m4-document-format, base f1b3729, 12 commits up to e616d12):
+
+- A typed document model (`document`) and a canonical-or-unknown Markdown codec (`markdown`: parse, serialise, escape table, inline scanner) where parse then serialise is the identity on every UTF-8 source.
+- Format version 2 for every TOML file of a book, damage-tolerant listing, baseline verification, sidecar schemas, retained recovery copies.
+- One generalised journal (operation tag plus ordered file writes, manifest last) used by every multi-file operation; the legacy journal and `recover_intent` are removed.
+- `Manuscript` reads shared chapter documents; `EditingSession` signatures are unchanged.
+- GUI smoke flows for damaged, recoverable and recovered books.
+
+Deliberate contract changes (accepted under D-08, listed in ADR-15 item 8): `Library::list` returns a listing with damaged entries; `recover_pending` returns a typed outcome; `Error::Conflict` becomes `ExternalChange`; `UnsupportedText` is narrowed; `markdown::encode`, `markdown::decode` and `ChapterText` are removed; format version 1 books are listed as damaged and not migrated.
+
+Tests, authored and executed on this host (counts from `cargo test --locked -p stesura-core -- --list`). The assessment baseline was counted, not run: markdown 2, manuscript 6, journal 19, storage 15. After M1 the core had 92 tests. Now: 402 passed, 0 failed, 0 ignored, in debug and in `--release`. By module prefix: document 59, editing_session 30, error 5, manuscript 11, markdown 60, storage 231 (of which 116 in `storage::journal`, 5 `fault_matrix`, 28 `storage::acceptance`), testing 6. The application crate tests were not run here.
+
+Gates run on the authoring host (rustc 1.100.1, cargo 1.100.1, pinned by rust-toolchain.toml; Linux x86_64):
+
+| Gate | Result |
+| --- | --- |
+| `cargo test --locked -p stesura-core` | exit 0, 402 passed |
+| `cargo test --locked -p stesura-core --release` | exit 0, 402 passed |
+| `cargo test --locked -p stesura-core --release markdown::properties` | exit 0, 12 passed (suite 0.24 s) |
+| `cargo clippy --locked -p stesura-core --all-targets -- -D warnings` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo build --locked -p stesura-core --no-default-features` | exit 0 |
+| `cargo tree -p stesura-core --no-default-features` | 39 lines, no GTK, GIO, GLib or Adwaita crate |
+| `git diff --exit-code Cargo.lock` | exit 0 |
+| `python3 tests/test_packaging.py` | 2 tests OK |
+| `cargo doc --no-deps -p stesura-core` | exit 0 but **18 warnings, not 0** (see below) |
+| `cargo test --locked --workspace`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `--smoke` | not run: host has GTK 4.14, the floor is 4.22. CI pending until the exact-SHA run is observed |
+| Flatpak, `desktop-file-validate`, `appstreamcli`, `tests/test_flatpak.py` | not run for this entry |
+
+The rustdoc gate does not meet its target: 18 warnings, all "public documentation links to private item" (for example `Library::apply_intent`, `LineEnding::Newline`, `classify`, `build_split`). They need the links turned into plain code spans in the owning files; this entry changes no source, so they are recorded and not fixed.
+
+Measurements (NFR-03, NFR-04; `cargo test --locked -p stesura-core --release markdown::performance -- --nocapture`; rustc 1.100.1, release profile, no extra flags, no `target-cpu`; Intel Core i7-11850H 2.50 GHz, 4 logical CPUs as reported by nproc, Linux x86_64; synthetic fixture of 100 chapters and 150,000 words, seed 0x05EED0150000, one run on a possibly shared host):
+
+- Parse plus serialise of the whole fixture: 55.0 ms, best of 3, bound 500 ms (met).
+- Retained size: pre-M4 String baseline 870,374 B; document model 1,196,970 B (1.375x); model plus one clone 1,197,866 B (1.376x); bound 1.5x (met).
+- After an edit of one chapter, 99 of 100 chapter allocations are shared; unchanged chapters cause zero re-encodes.
+- Property suite (MC-01) under release: 0.24 s in total, well within the 60 s budget of NFR-02.
+
+Complexity disclosure: no complexity tool is available on this host (scc, tokei, lizard and rust-code-analysis-cli are absent), so the AGENTS.md section 2.6 limit of 500 per file is unmeasured. By line count the largest files are `editing_session.rs` (1,433), `storage.rs` (1,326), `document/edit.rs` (955), `markdown/properties.rs` (808) and `storage/acceptance.rs` (784); a large share of these lines is test code, which does not establish compliance.
+
+Remaining gaps: exact-SHA CI for the branch is not observed; the workspace gates, `--smoke`, Flatpak and the accessibility, IME and GNOME Wayland checks are unverified; UAT gates are unchanged at 0/6; the live editor still does not use `EditingSession`; the 18 rustdoc warnings above.
+
+ADR-15 status: Proposed, owner approval pending. Approval is requested here and is not assumed.
+
+Next step: the owner decides on ADR-15; M5 is blocked until approval. Meanwhile, observe CI on the exact SHA of the branch and fix the rustdoc links.

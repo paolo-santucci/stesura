@@ -5,11 +5,27 @@ if [ "$#" -ne 2 ] || [ -z "$2" ] || [ "$2" = / ]; then
     echo "Usage: install.sh BINARY STAGING_PREFIX" >&2
     exit 2
 fi
+if ! command -v msgfmt >/dev/null; then
+    echo "install.sh: msgfmt is required (GNU gettext)" >&2
+    exit 1
+fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 id=io.github.paolo_santucci.Stesura
+# po/LINGUAS alone decides which translations are built.
+unset LINGUAS
+# msgfmt writes here first, so a failed run never leaves a partial file installed.
+mkdir -p "$2"
+work=$(mktemp -d "$2/.l10n.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 install -Dm755 "$1" "$2/bin/stesura"
-install -Dm644 "$root/data/$id.desktop" "$2/share/applications/$id.desktop"
-install -Dm644 "$root/data/$id.metainfo.xml" "$2/share/metainfo/$id.metainfo.xml"
+for lang in $(sed 's/#.*//' "$root/po/LINGUAS"); do
+    msgfmt -o "$work/stesura.mo" "$root/po/$lang.po"
+    install -Dm644 "$work/stesura.mo" "$2/share/locale/$lang/LC_MESSAGES/stesura.mo"
+done
+msgfmt --desktop --template="$root/data/$id.desktop" -d "$root/po" -o "$work/$id.desktop"
+install -Dm644 "$work/$id.desktop" "$2/share/applications/$id.desktop"
+msgfmt --xml --template="$root/data/$id.metainfo.xml" -d "$root/po" -o "$work/$id.metainfo.xml"
+install -Dm644 "$work/$id.metainfo.xml" "$2/share/metainfo/$id.metainfo.xml"
 # Use the current repository artwork without modifying its source.
 install -Dm644 "$root/design/icons/stesura.svg" "$2/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$root/design/icons/stesura-symbolic.svg" "$2/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"

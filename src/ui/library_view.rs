@@ -3,8 +3,9 @@
 use super::error_text::message;
 use super::style::margin;
 use super::window::Workspace;
-use super::{italian, library_text, tr};
+use super::{i18n, library_text};
 use adw::prelude::*;
+use gettextrs::{gettext, pgettext};
 use std::rc::Rc;
 use stesura_core::storage::{BookState, LibraryListing};
 use uuid::Uuid;
@@ -26,19 +27,19 @@ impl ShelfWidgets {
     pub(super) fn build() -> (Self, adw::Clamp) {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let entry = gtk::Entry::new();
-        entry.set_placeholder_text(Some(tr("Book title", "Titolo del libro")));
-        entry.update_property(&[gtk::accessible::Property::Label(tr(
-            "Book title",
-            "Titolo del libro",
-        ))]);
-        let create = gtk::Button::with_mnemonic(tr("_New book", "_Nuovo libro"));
+        entry.set_widget_name("title-entry");
+        let title_hint = gettext("Book title");
+        entry.set_placeholder_text(Some(&title_hint));
+        entry.update_property(&[gtk::accessible::Property::Label(&title_hint)]);
+        let create = gtk::Button::with_mnemonic(&gettext("_New book"));
+        create.set_widget_name("new-book");
         create.add_css_class("suggested-action");
         let status = gtk::Label::new(None);
         status.set_wrap(true);
         let (recovery, cancel_recovery, confirm_recovery) = recovery_prompt();
         let shelf = gtk::Box::new(gtk::Orientation::Vertical, 12);
         margin(&shelf, 24);
-        let shelf_heading = gtk::Label::new(Some(tr("Your books", "I tuoi libri")));
+        let shelf_heading = gtk::Label::new(Some(&gettext("Your books")));
         shelf_heading.add_css_class("title-1");
         shelf.append(&shelf_heading);
         shelf.append(&entry);
@@ -71,17 +72,18 @@ impl ShelfWidgets {
 /// Recover button.
 fn recovery_prompt() -> (gtk::Box, gtk::Button, gtk::Button) {
     let recovery = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let explanation = gtk::Label::new(Some(tr(
+    let explanation = gtk::Label::new(Some(&gettext(
         "Finish the recorded save? Recovery stops if conflicting changes are detected. You can cancel without changing the book.",
-        "Completare il salvataggio registrato? Il recupero si interrompe se rileva modifiche in conflitto. Puoi annullare senza modificare il libro.",
     )));
     explanation.set_wrap(true);
     explanation.set_xalign(0.0);
     recovery.append(&explanation);
     let recovery_actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     recovery_actions.set_halign(gtk::Align::End);
-    let cancel_recovery = gtk::Button::with_mnemonic(tr("_Cancel", "_Annulla"));
-    let confirm_recovery = gtk::Button::with_mnemonic(tr("_Recover save", "_Recupera salvataggio"));
+    let cancel_recovery = gtk::Button::with_mnemonic(&gettext("_Cancel"));
+    cancel_recovery.set_widget_name("cancel-recovery");
+    let confirm_recovery = gtk::Button::with_mnemonic(&gettext("_Recover save"));
+    confirm_recovery.set_widget_name("recover");
     recovery_actions.append(&cancel_recovery);
     recovery_actions.append(&confirm_recovery);
     recovery.append(&recovery_actions);
@@ -129,24 +131,26 @@ impl Workspace {
                 return;
             }
         };
-        self.shelf.status.set_text(if is_empty_library(&listing) {
-            tr("Create your first book.", "Crea il tuo primo libro.")
+        let invitation = if is_empty_library(&listing) {
+            gettext("Create your first book.")
         } else {
-            ""
-        });
+            String::new()
+        };
+        self.shelf.status.set_text(&invitation);
         // Rows follow `row_kinds`: listed books first, then damaged directories.
         let kinds = row_kinds(&listing);
         for (book, kind) in listing.books.iter().zip(&kinds) {
             let id = book.manifest.book.id;
-            let label = match kind {
-                RowKind::Recover => format!(
-                    "{} · {}",
-                    book.manifest.book.title,
-                    tr("Recovery required", "Recupero necessario")
+            let title = &book.manifest.book.title;
+            let (label, name) = match kind {
+                RowKind::Recover => (
+                    pgettext("book row", "{title} · Recovery required").replace("{title}", title),
+                    "recovery-row",
                 ),
-                RowKind::Open | RowKind::Damaged => book.manifest.book.title.clone(),
+                RowKind::Open | RowKind::Damaged => (title.clone(), "book-row"),
             };
             let button = gtk::Button::with_label(&label);
+            button.set_widget_name(name);
             button.set_halign(gtk::Align::Fill);
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| {
@@ -174,8 +178,8 @@ impl Workspace {
 
     pub(super) fn create_book(&self) {
         self.clear_recovery();
-        let language = if italian() { "it-IT" } else { "en" };
-        match self.library.create(&self.shelf.entry.text(), language) {
+        let language = i18n::book_language();
+        match self.library.create(&self.shelf.entry.text(), &language) {
             Ok(book) => {
                 self.shelf.entry.set_text("");
                 if let Err(error) = self.enter_book(book) {
@@ -191,9 +195,8 @@ impl Workspace {
         match self.library.has_pending_save(id) {
             Ok(true) => {
                 self.recovery_id.set(Some(id));
-                self.shelf.status.set_text(tr(
+                self.shelf.status.set_text(&gettext(
                     "This book has an interrupted save. Review the recovery action below.",
-                    "Questo libro ha un salvataggio interrotto. Verifica l'azione di recupero qui sotto.",
                 ));
                 self.shelf.recovery.set_visible(true);
                 self.shelf.cancel_recovery.grab_focus();
@@ -218,9 +221,8 @@ impl Workspace {
 
     pub(super) fn cancel_pending_recovery(&self) {
         self.clear_recovery();
-        self.shelf.status.set_text(tr(
+        self.shelf.status.set_text(&gettext(
             "Recovery postponed. The book and recovery record have not been changed.",
-            "Recupero rinviato. Il libro e il registro di recupero non sono stati modificati.",
         ));
         self.shelf.entry.grab_focus();
     }
@@ -243,14 +245,10 @@ impl Workspace {
                 self.shelf.entry.grab_focus();
             }
             Err(error) => {
-                self.shelf.status.set_text(&format!(
-                    "{}: {}",
-                    tr(
-                        "Recovery stopped. The recovery record is retained",
-                        "Recupero interrotto. Il registro di recupero è conservato"
-                    ),
-                    message(&error),
-                ));
+                self.shelf.status.set_text(
+                    &gettext("Recovery stopped. The recovery record is retained: {reason}")
+                        .replace("{reason}", &message(&error)),
+                );
             }
         }
     }

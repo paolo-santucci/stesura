@@ -500,3 +500,17 @@ Evidence: outside the image, on Ubuntu 24.04 with GTK 4.14, the same probe and c
 Remaining gaps: this enables automated checks of names, roles, states and focus order; no such check of Stesura's own window exists yet. Orca, IME and real GNOME Wayland acceptance remain local UAT. UAT gates unchanged at 0/6.
 
 Next step: once the container and application CI are green, add an accessibility check of Stesura's main window (names, roles and keyboard focus order) under `dbus-run-session`.
+
+## M3 checkpoint: risk experiments decided from CI (2026-12-21)
+
+Supersedes the outcomes of the earlier M3 checkpoint ("verdicts pending"). Exact SHA eba5c14ec4f5b0cbf259bf55f44fc639c84d6bcd (PR #14): application, Flatpak, container and the three spike workflows passed.
+
+- (a) chapter sheets, MC-01: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423184)). A-BUILD to A-IME-AUTO three runs each, large-document latency p95 about 7.3 ms (threshold 50 ms, Xvfb), AT-SPI readback 26/26. The title heading roles were read by a local run only, because the CI driver discards the probe record.
+- (b) offline Typst PDF and Italian spelling, MC-02: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423227)). Typst 0.13.1 as a controlled process, spellbook 0.3.5 with the runtime it_IT dictionary (OQ-14). aarch64 untested (OQ-10).
+- (c) custom widget, MC-03: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423249)). Preedit, surrounding text and AT-SPI readback; no ADR needed.
+
+Outstanding manual work, not performed: IBus composition (A-IME-MANUAL, C-MANUAL) and Orca on GNOME Wayland (A-ORCA-MANUAL, C-MANUAL). The verdict rules let these stay "not tested"; they are not UAT evidence. UAT gates unchanged at 0/6.
+
+Gaps: owner decisions on the three canon gaps (empty chapter, drop cap, pad-top versus chapter head); the production manifest has no Typst module (phase 11); the sheet view must not keep the frame clock busy, or it may never register with AT-SPI.
+
+Next step: run the manual sessions; close the M3 short plan.

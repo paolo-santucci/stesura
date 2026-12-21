@@ -2,7 +2,7 @@
 
 Feasibility spike for risk R-06 (milestone M3, criterion MC-03): can a custom `gtk::Widget` show IME preedit inline, supply surrounding text and expose accessible text on the GNOME 50 floor (GTK 4.22, libadwaita 1.9)? It is a standalone Cargo project (own `[workspace]`), not part of the application build, and it touches nothing under `src/` or `crates/`.
 
-The result is in [VERDICT.md](VERDICT.md). Its outcome is PENDING until the AT-SPI readback has run (see "Automated versus manual").
+The result is in [VERDICT.md](VERDICT.md). Its outcome is PASS on the automated criteria; the manual session is outstanding (see "Automated versus manual").
 
 ## Layout
 
@@ -26,9 +26,9 @@ python3 -I ../m3-common/verdict_lint.py VERDICT.md --experiment c --final   # ru
 
 | Part | Criterion | How it is checked | Status |
 |---|---|---|---|
-| Preedit | C-PREEDIT | scripted IM context and gtk-im-context-simple (xdotool dead key) under Xvfb | automated, local run recorded |
-| Surrounding text | C-SURROUNDING | scripted IM context, 27 samples, delete-surrounding clamping | automated, local run recorded |
-| Accessible text | C-ATEXT | `--a11y-probe` read back by `atspi_readback.py` over AT-SPI | automated, not run yet (no registry on the host); CI step pending |
+| Preedit | C-PREEDIT | scripted IM context and gtk-im-context-simple (xdotool dead key) under Xvfb | automated, passed in CI |
+| Surrounding text | C-SURROUNDING | scripted IM context, 27 samples, delete-surrounding clamping | automated, passed in CI |
+| Accessible text | C-ATEXT | `--a11y-probe` read back by `atspi_readback.py` over AT-SPI | automated, passed in CI |
 | IBus engine, ibus-typing-booster, Orca | C-MANUAL | `cargo run --locked -- --manual` in an owner session on GNOME 50 Wayland | manual, not performed |
 
 Xvfb and the scripted IM context are not evidence for IBus, Orca or Wayland. Exit 69 from the readback means "not tested", never a pass.

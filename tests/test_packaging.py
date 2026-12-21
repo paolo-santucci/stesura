@@ -137,7 +137,7 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue((prefix / "bin/stesura").stat().st_mode & 0o111)
 
 
-APT_PACKAGES = ("gettext", "xdotool")
+APT_PACKAGES = ("gettext", "xdotool", "locales")
 REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**")
 FORBIDDEN_PATHS = ("docs/**", "**.md")
 CORE_TEST_FLOOR = 402
@@ -208,6 +208,53 @@ def workspace_test_violations(workflow):
     return []
 
 
+CATALOG_COMMAND = "python3 tests/test_catalogs.py"
+TEMPLATE_COMMAND = "sh po/update-pot.sh"
+LOCALE_CHECK = "locale -a | grep -i '^it_IT' || { echo '::error::no Italian locale'; exit 1; }"
+CATALOG_BUILD = 'msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"'
+ITALIAN_SMOKE = (
+    "LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- "
+    "cargo run --locked -p stesura -- --smoke --expect-locale it"
+)
+KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
+KEYBOARD_BUILD = "cargo build --locked -p stesura"
+SANDBOX_ITALIAN_SMOKE = (
+    "xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it "
+    f"--env=LANG=it_IT.UTF-8 {APP_ID} --smoke --expect-locale it"
+)
+
+
+def gate_violations(workflow, name, commands):
+    """One blocking, unconditional step runs every command, in the given order."""
+    steps = steps_running(workflow, commands[-1])
+    if not steps:
+        return [f"{name}: no step runs {commands[-1]}"]
+    step = steps[0]
+    found = [f"{name}: lacks {c}" for c in commands if not steps_running(f"      - {step}", c)]
+    if not found:
+        positions = [step.index(c) for c in commands]
+        if positions != sorted(positions):
+            found.append(f"{name}: commands out of order")
+    if re.search(r"(?m)^\s*(?:continue-on-error|if):", step):
+        found.append(f"{name}: may be skipped or ignored")
+    return found
+
+
+def smoke_violations(workflow):
+    found = [
+        *gate_violations(workflow, "catalogs", [CATALOG_COMMAND]),
+        *gate_violations(workflow, "italian smoke", [LOCALE_CHECK, CATALOG_BUILD, ITALIAN_SMOKE]),
+    ]
+    for name, flag in (("keyboard smoke", ""), ("fixture keyboard smoke", " --features fixture")):
+        commands = [KEYBOARD_BUILD + flag, KEYBOARD_SMOKE + flag]
+        found += gate_violations(workflow, name, commands)
+    # update-pot.sh rewrites the template, so a later gate would compare it with itself.
+    order = [workflow.find(c) for c in (CATALOG_COMMAND, TEMPLATE_COMMAND)]
+    if -1 not in order and order[0] > order[1]:
+        found.append("catalogs: runs after the template is regenerated")
+    return found
+
+
 def workflow_violations(workflow):
     """Name every part of the application workflow contract that the text breaks."""
     return [
@@ -216,6 +263,7 @@ def workflow_violations(workflow):
         *floor_violations(workflow),
         *audit_violations(workflow),
         *workspace_test_violations(workflow),
+        *smoke_violations(workflow),
     ]
 
 
@@ -277,6 +325,64 @@ class ApplicationWorkflowTests(unittest.TestCase):
             "--workspace --no-default-features &&\n          cargo",
         )
         self.assertIn("workspace test runs share one step", found)
+
+    def test_missing_catalog_step_is_rejected(self):
+        found = self.violations_after(CATALOG_COMMAND, "true")
+        self.assertIn(f"catalogs: no step runs {CATALOG_COMMAND}", found)
+
+    def test_catalogs_after_template_regeneration_is_rejected(self):
+        moved = self.workflow.replace(CATALOG_COMMAND, "true") + (
+            f"      - name: Catalogs\n        run: {CATALOG_COMMAND}\n"
+        )
+        self.assertIn(
+            "catalogs: runs after the template is regenerated", workflow_violations(moved)
+        )
+
+    def test_missing_italian_smoke_is_rejected(self):
+        found = self.violations_after("--smoke --expect-locale it", "--smoke")
+        self.assertIn("italian smoke: no step runs", found)
+
+    def test_italian_smoke_without_locale_check_is_rejected(self):
+        found = self.violations_after(LOCALE_CHECK, "locale -a")
+        self.assertIn("italian smoke: lacks locale -a", found)
+
+    def test_italian_locale_check_that_skips_is_rejected(self):
+        found = self.violations_after("exit 1; }", "exit 0; }")
+        self.assertIn("italian smoke: lacks locale -a", found)
+
+    def test_conditional_italian_smoke_is_rejected(self):
+        name = "      - name: Italian smoke\n"
+        found = self.violations_after(name, name + "        if: false\n")
+        self.assertIn("italian smoke: may be skipped or ignored", found)
+
+    def test_missing_keyboard_smoke_is_rejected(self):
+        found = self.violations_after(f"{KEYBOARD_SMOKE}\n", "true\n")
+        self.assertIn(f"keyboard smoke: no step runs {KEYBOARD_SMOKE}", found)
+
+    def test_missing_fixture_keyboard_smoke_is_rejected(self):
+        found = self.violations_after(f"{KEYBOARD_SMOKE} --features fixture", "true")
+        self.assertIn("fixture keyboard smoke: no step runs", found)
+
+    def test_non_blocking_keyboard_smoke_is_rejected(self):
+        name = "      - name: Keyboard smoke\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("keyboard smoke: may be skipped or ignored", found)
+
+
+class FlatpakWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/flatpak.yml").read_text()
+
+    def test_sandbox_runs_the_italian_smoke(self):
+        self.assertEqual(
+            gate_violations(self.workflow, "sandbox", [SANDBOX_ITALIAN_SMOKE]), []
+        )
+
+    def test_sandbox_without_expect_locale_is_rejected(self):
+        mutated = self.workflow.replace(" --expect-locale it", "")
+        self.assertNotEqual(
+            gate_violations(mutated, "sandbox", [SANDBOX_ITALIAN_SMOKE]), []
+        )
 
 
 if __name__ == "__main__":

@@ -49,7 +49,7 @@ jobs:
           sudo apt-get update
           # at-spi2-core: the accessibility bus dbus-run-session starts on
           # demand, so the application smoke runs with GTK's AT-SPI tree.
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream gettext xdotool
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream gettext xdotool locales
           pkg-config --modversion gtk4 libadwaita-1
       - name: Desktop integration tests
         run: |
@@ -103,6 +103,30 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Formatting
         run: cargo fmt --all -- --check
+      # Before the template step, which rewrites po/: afterwards it could not be stale.
+      - name: Catalogs
+        run: python3 tests/test_catalogs.py
+      # Catalogs go next to the debug binary, where the application looks for them.
+      - name: Italian smoke
+        shell: bash
+        run: |
+          sudo locale-gen it_IT.UTF-8 > /dev/null
+          locale -a | grep -i '^it_IT' || { echo '::error::no Italian locale'; exit 1; }
+          for lang in $(sed 's/#.*//' po/LINGUAS); do
+            mkdir -p "target/share/locale/$lang/LC_MESSAGES"
+            msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"
+          done
+          unset LC_ALL
+          LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+      # The script enforces its own 60 s budget; the build stays outside it.
+      - name: Keyboard smoke
+        run: |
+          cargo build --locked -p stesura
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
+      - name: Keyboard smoke, fixture feature
+        run: |
+          cargo build --locked -p stesura --features fixture
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4

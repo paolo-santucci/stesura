@@ -45,6 +45,8 @@ jobs:
           translated=$(flatpak run --user --devel --command=gettext --env=LANG=it_IT.UTF-8 --env=LANGUAGE=it --env=TEXTDOMAINDIR=/app/share/locale "$app" -d stesura "Your books")
           printf '%s\n' "$translated"
           test "$translated" = "I tuoi libri"
+      - name: Sandbox Italian smoke
+        run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
       - name: Bundle
         run: |
           flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura

@@ -2,9 +2,9 @@
 
 use super::error_text::message;
 use super::style::margin;
-use super::tr;
 use super::window::Workspace;
 use adw::prelude::*;
+use gettextrs::{gettext, ngettext, pgettext};
 use gtk::glib;
 use std::rc::Rc;
 use std::time::Duration;
@@ -40,9 +40,11 @@ impl EditorWidgets {
         status.set_wrap(true);
         status.set_hexpand(true);
         status.set_xalign(1.0);
-        let retry = gtk::Button::with_label(tr("Retry save", "Riprova salvataggio"));
+        let retry = gtk::Button::with_label(&gettext("Retry save"));
+        retry.set_widget_name("retry");
         retry.set_visible(false);
-        let back = gtk::Button::with_mnemonic(tr("_Library", "_Libreria"));
+        let back = gtk::Button::with_mnemonic(&pgettext("button", "_Library"));
+        back.set_widget_name("library-button");
         let footer = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         margin(&footer, 6);
         footer.append(&back);
@@ -77,12 +79,22 @@ fn manuscript_view() -> gtk::TextView {
         .accepts_tab(false)
         .vexpand(true)
         .build();
+    view.set_widget_name("editor");
     view.add_css_class("manuscript");
-    view.update_property(&[gtk::accessible::Property::Label(tr(
-        "Manuscript",
-        "Manoscritto",
-    ))]);
+    view.update_property(&[gtk::accessible::Property::Label(&gettext("Manuscript"))]);
     view
+}
+
+/// The footer status: the word count and the save state. Both are arguments of
+/// one translatable pattern, so a catalog can reorder them.
+fn word_count_status(words: usize, state: &str) -> String {
+    // The plural rule takes a u32; a larger count only needs the plural form.
+    let plural_count = u32::try_from(words).unwrap_or(u32::MAX);
+    let count = ngettext("{count} word", "{count} words", plural_count)
+        .replace("{count}", &words.to_string());
+    pgettext("word count status", "{count} · {state}")
+        .replace("{count}", &count)
+        .replace("{state}", state)
 }
 
 impl Workspace {
@@ -105,12 +117,10 @@ impl Workspace {
     }
 
     fn update_status(&self, prose: &str) {
-        self.editor.status.set_text(&format!(
-            "{} {} · {}",
-            prose.split_whitespace().count(),
-            tr("words", "parole"),
-            tr("Saved", "Salvato"),
-        ));
+        let words = prose.split_whitespace().count();
+        self.editor
+            .status
+            .set_text(&word_count_status(words, &gettext("Saved")));
         self.editor.retry.set_visible(false);
     }
 
@@ -121,9 +131,7 @@ impl Workspace {
         if let Some(id) = self.pending.borrow_mut().take() {
             id.remove();
         }
-        self.editor
-            .status
-            .set_text(tr("Unsaved changes", "Modifiche da salvare"));
+        self.editor.status.set_text(&gettext("Unsaved changes"));
         let weak = Rc::downgrade(self);
         let id = glib::timeout_add_local_once(AUTOSAVE_DELAY, move || {
             if let Some(state) = weak.upgrade() {
@@ -151,14 +159,29 @@ impl Workspace {
                 true
             }
             Err(error) => {
-                self.editor.status.set_text(&format!(
-                    "{}: {}",
-                    tr("Not saved", "Non salvato"),
-                    message(&error),
-                ));
+                self.editor.status.set_text(
+                    &gettext("Not saved: {reason}").replace("{reason}", &message(&error)),
+                );
                 self.editor.retry.set_visible(true);
                 false
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::word_count_status;
+
+    /// No text domain is bound in unit tests, so the English msgids are returned.
+    #[test]
+    fn status_shows_the_plural_word_count_and_the_save_state() {
+        for (words, expected) in [
+            (0, "0 words · Saved"),
+            (1, "1 word · Saved"),
+            (2, "2 words · Saved"),
+        ] {
+            assert_eq!(word_count_status(words, "Saved"), expected);
         }
     }
 }

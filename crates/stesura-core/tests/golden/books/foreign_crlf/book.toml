@@ -1,0 +1,13 @@
+schema_version = 2
+
+[book]
+id = "00000000-0000-4000-8000-000001000005"
+title = "Golden foreign_crlf"
+language = "en"
+format = "novel"
+restart_numbering_by_part = false
+
+[[chapters]]
+id = "00000000-0000-4000-8000-000002000005"
+kind = "chapter"
+file = "manuscript/00000000-0000-4000-8000-000002000005.md"

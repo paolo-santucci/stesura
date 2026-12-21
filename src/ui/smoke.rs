@@ -1,0 +1,52 @@
+//! The `--smoke` run of the binary on a synthetic library.
+
+mod failure;
+mod projected_group;
+mod recovery;
+
+use super::window::build_window;
+use adw::prelude::*;
+use failure as failure_smoke;
+use gtk::gio;
+use projected_group as projected_group_smoke;
+use recovery::recovery_smoke;
+use stesura_core::storage::Library;
+
+pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
+    adw::init()?;
+    let root = tempfile::tempdir()?;
+    let app = adw::Application::builder()
+        .application_id("io.github.paolo_santucci.Stesura.Smoke")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(None::<&gio::Cancellable>)?;
+    let (window, state) = build_window(&app, Library::open(root.path())?);
+    state.entry.set_text("Il ponte");
+    state.create_book();
+    assert_eq!(
+        state.stack.visible_child_name().as_deref(),
+        Some("manuscript")
+    );
+    let id = state.current.borrow().as_ref().unwrap().manifest.book.id;
+    let buffer = state.editor.buffer();
+    let prose = "Elisa arrivò.\n«Sono qui». 🌱";
+    buffer.begin_user_action();
+    buffer.insert_at_cursor(prose);
+    buffer.end_user_action();
+    assert!(state.flush());
+    state.shelf();
+    assert_eq!(state.stack.visible_child_name().as_deref(), Some("library"));
+    state.open_book(id);
+    assert_eq!(
+        buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
+        prose
+    );
+    assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
+    state.shelf();
+    failure_smoke::run(&app)?;
+    recovery_smoke(&state, root.path(), id)?;
+    projected_group_smoke::run(&state.library)?;
+    window.close();
+    println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
+    Ok(())
+}

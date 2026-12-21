@@ -1,0 +1,72 @@
+//! Smoke of the in-place recovery prompt.
+
+use super::failure as failure_smoke;
+use crate::ui::library_text;
+use crate::ui::window::Workspace;
+use adw::prelude::*;
+use std::rc::Rc;
+use uuid::Uuid;
+
+/// Synthetic on-disk fixture uses the actual versioned journal wire format.
+/// No test-only recovery bypass is exposed by the storage API.
+pub(super) fn recovery_smoke(
+    state: &Rc<Workspace>,
+    root: &std::path::Path,
+    id: Uuid,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::fs;
+    use stesura_core::storage::RecoveryOutcome;
+
+    let book = state.library.load(id)?;
+    let chapter = book.manifest.chapters[0].id;
+    let directory = root.join("books").join(id.to_string());
+    let chapter_path = directory.join(&book.manifest.chapters[0].file);
+    let before = fs::read_to_string(&chapter_path)?;
+    let after = "Recuperato. 🌱\n".to_owned();
+    let journal = directory.join(".pending-save.toml");
+    let source = failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+
+    state.open_book(id);
+    assert!(state.recovery.is_visible());
+    assert_eq!(state.recovery_id.get(), Some(id));
+    assert!(state.current.borrow().is_none());
+    state.cancel_recovery.emit_clicked();
+    assert!(!state.recovery.is_visible());
+    assert_eq!(fs::read_to_string(&journal)?, source);
+    assert_eq!(fs::read_to_string(&chapter_path)?, before);
+
+    // A destination changed outside Stesura: nothing is applied, both versions
+    // are kept and the outcome message says so.
+    state.open_book(id);
+    fs::write(&chapter_path, "external")?;
+    state.confirm_recovery.emit_clicked();
+    assert!(!state.recovery.is_visible());
+    assert_eq!(fs::read_to_string(&chapter_path)?, "external");
+    assert!(!state.library.has_pending_save(id)?);
+    assert!(state.current.borrow().is_none());
+    assert_eq!(
+        state.library_status.text(),
+        library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 })
+    );
+
+    // Restore only the synthetic fixture and stage the intent again to
+    // exercise a recoverable one.
+    fs::write(&chapter_path, &before)?;
+    failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+    state.open_book(id);
+    state.confirm_recovery.emit_clicked();
+    assert!(!state.recovery.is_visible());
+    assert!(!state.library.has_pending_save(id)?);
+    assert_eq!(fs::read_to_string(&chapter_path)?, after);
+    state.open_book(id);
+    assert_eq!(
+        state.editor.buffer().text(
+            &state.editor.buffer().start_iter(),
+            &state.editor.buffer().end_iter(),
+            true
+        ),
+        "Recuperato. 🌱"
+    );
+    println!("Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen");
+    Ok(())
+}

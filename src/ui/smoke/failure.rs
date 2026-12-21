@@ -2,7 +2,8 @@
 //! must show only its translated pair and keep its protective behaviour. Prints
 //! nothing, so the smoke output lines stay as they are.
 
-use super::{build_window, library_text, tr, Workspace};
+use crate::ui::window::{build_window, Workspace};
+use crate::ui::{library_text, tr};
 use adw::prelude::*;
 use std::fs;
 use std::path::Path;

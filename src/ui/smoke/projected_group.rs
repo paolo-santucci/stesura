@@ -1,6 +1,6 @@
 //! Native signal integration probe on synthetic books, not the live editor.
 
-use super::projected_action::{self, ActionError};
+use crate::ui::projected_action::{self, ActionError};
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;

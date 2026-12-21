@@ -46,7 +46,7 @@ jobs:
           rustup show
           rustc --version
       - name: Committed lockfile gate
-        run: git ls-files --error-unmatch spikes/chapter-sheets/Cargo.lock
+        run: git ls-files --error-unmatch Cargo.lock
         working-directory: .
       - name: Domain tests
         run: cargo test --locked --no-default-features

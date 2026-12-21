@@ -11,7 +11,7 @@ A native GNOME word processor for authors, designed to make writing a book feel 
 
 ## Development container (recommended)
 
-The image `ghcr.io/paolo-santucci/stesura` has the pinned Rust toolchain, GTK 4, libadwaita, Pango, Typst, the desktop validators, Xvfb, the AT-SPI accessibility bus, flatpak-builder with the GNOME 50 runtimes, `git`, `gh`, `git-filter-repo`, `vim`, `ripgrep` and `just`; its common parts come from the `container/common` submodule ([common-container](https://github.com/paolo-santucci/common-container)). It runs with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker, without an IDE:
+The image `ghcr.io/paolo-santucci/stesura` has the pinned Rust toolchain, GTK 4, libadwaita, Pango, Typst, the desktop validators, gettext, Xvfb, the AT-SPI accessibility bus, flatpak-builder with the GNOME 50 runtimes, `git`, `gh`, `git-filter-repo`, `vim`, `ripgrep` and `just`; its common parts come from the `container/common` submodule ([common-container](https://github.com/paolo-santucci/common-container)). It runs with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker, without an IDE:
 
 ```sh
 podman run -it --rm --userns=keep-id:uid=1000,gid=1000 \
@@ -46,6 +46,16 @@ Development data: XDG data directory / stesura-development / library. Do not ope
     cargo fmt --all -- --check
 
 The smoke uses temporary synthetic data, not the development library. The GUI is not a full WYSIWYG editor yet. Its reversible plain-prose subset rejects unsupported Markdown rather than silently discarding it. The data format is not frozen. Full keyboard access, accessibility parity, user testing and Flatpak distribution are still gates.
+
+## Translations
+
+User-visible text is translated with gettext. The catalogs are in `po/`: `stesura.pot` is the template, `it.po` and `en.po` the catalogs, `LINGUAS` the list of languages and `POTFILES.in` the sources and the desktop and AppStream templates that hold translatable text. Mark a string with `gettext`, `ngettext` (plurals) or `pgettext` (context).
+
+To regenerate the template and merge it into every catalog (needs GNU gettext, `xgettext` and `msgmerge`):
+
+    sh po/update-pot.sh
+
+Then complete the new or fuzzy entries in `po/it.po` and `po/en.po`. To add a language, create its `.po` with `msginit` and list it in `po/LINGUAS`. Compiled `.mo` files are never committed: `data/install.sh` and the Flatpak build create them with `msgfmt`. `python3 tests/test_catalogs.py` checks the template, completeness and consistency of the catalogs and scans the sources for hardcoded text.
 
 ## Experimental Flatpak build
 

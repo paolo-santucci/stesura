@@ -22,6 +22,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          # Before the runtime install, so that the Italian locale data is fetched.
+          flatpak config --user --set extra-languages "en;it"
           flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
       - name: Prepare locked sources
         run: sh flatpak/prepare.sh
@@ -35,6 +37,16 @@ jobs:
           flatpak info --user --show-permissions io.github.paolo_santucci.Stesura
       - name: Sandbox smoke
         run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolo_santucci.Stesura --smoke
+      - name: Sandbox translation catalogs
+        run: |
+          set -eu
+          app=io.github.paolo_santucci.Stesura
+          flatpak run --user --command=sh "$app" -c 'test -f /app/share/locale/it/LC_MESSAGES/stesura.mo && test -f /app/share/locale/en/LC_MESSAGES/stesura.mo'
+          translated=$(flatpak run --user --devel --command=gettext --env=LANG=it_IT.UTF-8 --env=LANGUAGE=it --env=TEXTDOMAINDIR=/app/share/locale "$app" -d stesura "Your books")
+          printf '%s\n' "$translated"
+          test "$translated" = "I tuoi libri"
+      - name: Sandbox Italian smoke
+        run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
       - name: Bundle
         run: |
           flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura

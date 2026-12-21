@@ -28,7 +28,7 @@
 
 CC_PROJECT=stesura
 CC_ENV_VARS=(RUSTUP_HOME)
-CC_EXTRA_TOOLS=(curl jq shellcheck python3 cargo rustc gcc gdb pkg-config typst pdfinfo xdotool desktop-file-validate appstreamcli flatpak flatpak-builder xvfb-run dbus-run-session bash)
+CC_EXTRA_TOOLS=(curl jq shellcheck python3 cargo rustc gcc gdb pkg-config typst pdfinfo xdotool msgfmt xgettext msgmerge desktop-file-validate appstreamcli flatpak flatpak-builder xvfb-run dbus-run-session bash)
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {

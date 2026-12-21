@@ -12,6 +12,9 @@ on:
       - 'tests/**'
       - 'data/**'
       - 'design/icons/**'
+      - 'po/**'
+      - 'deny.toml'
+      - 'flatpak/**'
       - '.github/workflows/application.yml'
   pull_request:
     paths:
@@ -23,6 +26,9 @@ on:
       - 'tests/**'
       - 'data/**'
       - 'design/icons/**'
+      - 'po/**'
+      - 'deny.toml'
+      - 'flatpak/**'
       - '.github/workflows/application.yml'
 permissions:
   contents: read
@@ -43,7 +49,7 @@ jobs:
           sudo apt-get update
           # at-spi2-core: the accessibility bus dbus-run-session starts on
           # demand, so the application smoke runs with GTK's AT-SPI tree.
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream gettext xdotool locales
           pkg-config --modversion gtk4 libadwaita-1
       - name: Desktop integration tests
         run: |
@@ -59,29 +65,103 @@ jobs:
       - name: Core tests (counted)
         shell: bash
         run: |
-          cargo test --locked -p stesura-core 2>&1 | tee core-tests.log
+          cargo test --locked -p stesura-core --no-default-features 2>&1 | tee core-tests.log
           passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' core-tests.log)
           ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' core-tests.log)
           echo "stesura-core tests passed: $passed"
           echo "stesura-core tests ignored: $ignored"
-          test "$passed" -ge 67
+          test "$passed" -ge 428
           test "$ignored" -eq 0
+      - name: Core with fixture
+        run: cargo test --locked -p stesura-core --features fixture
+      - name: Feature graph
+        run: python3 tests/test_features.py
       - name: Core stays GTK-free
         shell: bash
         run: |
-          deps=$(cargo tree --locked -p stesura-core -e normal,build,dev --prefix none)
-          if grep -E '^(gtk|gdk|gsk|gio|glib|gobject|libadwaita|adw|pango|cairo|graphene|flatpak)' <<<"$deps"; then
-            exit 1
-          fi
+          for features in --no-default-features --all-features; do
+            deps=$(cargo tree --locked -p stesura-core "$features" -e normal,build,dev --prefix none)
+            if grep -E '^(gtk|gdk|gsk|gio|glib|gobject|libadwaita|adw|pango|cairo|graphene|flatpak|gettext)' <<<"$deps"; then
+              exit 1
+            fi
+          done
       - name: Core for Android
         run: |
           rustup target add aarch64-linux-android
           cargo build --locked -p stesura-core --target aarch64-linux-android
-      - name: Workspace tests
-        run: cargo test --locked --workspace
+      - name: Workspace tests, no optional feature
+        run: cargo test --locked --workspace --no-default-features
+      - name: Workspace tests, all features
+        run: cargo test --locked --workspace --all-features
+      # xvfb-run merges stderr into stdout, so the redirect is inside it.
       - name: Application smoke
-        run: xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura -- --smoke > "$RUNNER_TEMP/smoke-en.txt"'
+          diff -u tests/golden/smoke-en.txt "$RUNNER_TEMP/smoke-en.txt"
       - name: Strict Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Formatting
         run: cargo fmt --all -- --check
+      # Before the template step, which rewrites po/: afterwards it could not be stale.
+      - name: Catalogs
+        run: python3 tests/test_catalogs.py
+      # Catalogs go next to the debug binary, where the application looks for them.
+      - name: Italian smoke
+        shell: bash
+        run: |
+          sudo locale-gen it_IT.UTF-8 > /dev/null
+          locale -a | grep -i '^it_IT' || { echo '::error::no Italian locale'; exit 1; }
+          for lang in $(sed 's/#.*//' po/LINGUAS); do
+            mkdir -p "target/share/locale/$lang/LC_MESSAGES"
+            msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"
+          done
+          unset LC_ALL
+          LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+      # The script enforces its own 60 s budget; the build stays outside it.
+      - name: Keyboard smoke
+        run: |
+          cargo build --locked -p stesura
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
+      - name: Keyboard smoke, fixture feature
+        run: |
+          cargo build --locked -p stesura --features fixture
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
+      - name: Translation template
+        run: sh po/update-pot.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-translation-template
+          path: |
+            po/stesura.pot
+            po/it.po
+            po/en.po
+          if-no-files-found: error
+      # The two temporary policies prove that a violation turns the audit red.
+      - name: Dependency audit
+        shell: bash
+        env:
+          DENY_VERSION: 0.22.3
+          DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+        run: |
+          dist="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$dist.tar.gz"
+          echo "$DENY_SHA256  $dist.tar.gz" | sha256sum -c -
+          tar -xzf "$dist.tar.gz"
+          export PATH="$RUNNER_TEMP/$dist:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          cargo deny --locked check advisories bans licenses sources
+
+          expect_rejection() {
+            if cargo deny --locked --config "$RUNNER_TEMP/$1.toml" check "$2" > "$RUNNER_TEMP/$1.log" 2>&1; then
+              echo "::error::the $1 policy was accepted"
+              exit 1
+            fi
+            cat "$RUNNER_TEMP/$1.log"
+            grep -qE "error\[$3\]" "$RUNNER_TEMP/$1.log"
+          }
+          sed 's/^\[bans\]$/[bans]\ndeny = [{ crate = "toml" }]/' deny.toml > "$RUNNER_TEMP/banned.toml"
+          expect_rejection banned bans banned
+          sed '/^    "MIT",$/d' deny.toml > "$RUNNER_TEMP/no-mit.toml"
+          expect_rejection no-mit licenses rejected

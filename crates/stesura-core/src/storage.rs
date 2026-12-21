@@ -21,6 +21,7 @@ mod acceptance;
 mod baseline;
 mod book_file;
 mod journal;
+mod library_state;
 mod listing;
 mod manifest;
 mod metadata_change;
@@ -28,6 +29,7 @@ mod sidecar;
 mod structural_command;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit, RecoveryOutcome, RetainedCopy};
+pub use library_state::LibraryState;
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
@@ -111,6 +113,8 @@ thread_local! {
 /// through one handle surfaces as a conflict through any other.
 #[derive(Clone)]
 pub struct Library {
+    /// The directory given to [`Library::open`]; library-level files live here.
+    root: PathBuf,
     books: PathBuf,
 }
 
@@ -121,7 +125,10 @@ impl Library {
         let books = root.join("books");
         fs::create_dir_all(&books)?;
         directory(&books)?;
-        Ok(Self { books })
+        Ok(Self {
+            root: root.to_path_buf(),
+            books,
+        })
     }
 
     pub fn create(&self, title: &str, language: &str) -> Result<OpenedBook> {

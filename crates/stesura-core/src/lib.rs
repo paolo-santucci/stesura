@@ -8,6 +8,7 @@
 mod document;
 pub mod editing_session;
 mod error;
+pub mod features;
 pub mod manuscript;
 pub mod markdown;
 pub mod storage;

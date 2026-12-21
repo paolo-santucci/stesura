@@ -1,0 +1,339 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: stesura\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 19:54+0000\n"
+"PO-Revision-Date: 2026-12-21 20:05+0000\n"
+"Last-Translator: Stesura contributors\n"
+"Language-Team: Italian\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/main.rs
+msgid ""
+"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
+"REPORT-FILE]"
+msgstr ""
+"Uso: stesura [--smoke [--expect-locale it] | --keyboard-smoke "
+"CARTELLA-LIBRERIA FILE-RAPPORTO]"
+
+#: src/ui/library_view.rs
+msgid "Book title"
+msgstr "Titolo del libro"
+
+#: src/ui/library_view.rs
+msgid "_New book"
+msgstr "_Nuovo libro"
+
+#: src/ui/library_view.rs
+msgid "Your books"
+msgstr "I tuoi libri"
+
+#: src/ui/library_view.rs
+msgid ""
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
+msgstr ""
+"Completare il salvataggio registrato? Il recupero si interrompe se rileva "
+"modifiche in conflitto. Puoi annullare senza modificare il libro."
+
+#: src/ui/library_view.rs
+msgid "_Cancel"
+msgstr "_Annulla"
+
+#: src/ui/library_view.rs
+msgid "_Recover save"
+msgstr "_Recupera salvataggio"
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgid "Create your first book."
+msgstr "Crea il tuo primo libro."
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgctxt "book row"
+msgid "{title} · Recovery required"
+msgstr "{title} · Recupero necessario"
+
+#: src/ui/library_view.rs
+msgid "This book has an interrupted save. Review the recovery action below."
+msgstr ""
+"Questo libro ha un salvataggio interrotto. Verifica l'azione di recupero qui "
+"sotto."
+
+#: src/ui/library_view.rs
+msgid "Recovery postponed. The book and recovery record have not been changed."
+msgstr ""
+"Recupero rinviato. Il libro e il registro di recupero non sono stati "
+"modificati."
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgid "Recovery stopped. The recovery record is retained: {reason}"
+msgstr "Recupero interrotto. Il registro di recupero è conservato: {reason}"
+
+#: src/ui/editor_view.rs
+msgid "Retry save"
+msgstr "Riprova salvataggio"
+
+#: src/ui/editor_view.rs
+msgctxt "button"
+msgid "_Library"
+msgstr "_Libreria"
+
+#: src/ui/editor_view.rs
+msgid "Manuscript"
+msgstr "Manoscritto"
+
+#: src/ui/editor_view.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} parola"
+msgstr[1] "{count} parole"
+
+#: src/ui/editor_view.rs
+msgctxt "word count status"
+msgid "{count} · {state}"
+msgstr "{count} · {state}"
+
+#: src/ui/editor_view.rs
+msgid "Saved"
+msgstr "Salvato"
+
+#: src/ui/editor_view.rs
+msgid "Unsaved changes"
+msgstr "Modifiche da salvare"
+
+#: src/ui/editor_view.rs src/ui/smoke/failure.rs
+msgid "Not saved: {reason}"
+msgstr "Non salvato: {reason}"
+
+#: src/ui/window.rs
+msgctxt "window subtitle"
+msgid "Library"
+msgstr "Libreria"
+
+#: src/ui/window.rs
+msgid "Cannot open library: {reason}"
+msgstr "Impossibile aprire la libreria: {reason}"
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The library files could not be read or written. Check that the disk is "
+"available and not full."
+msgstr ""
+"Impossibile leggere o scrivere i file della libreria. Verifica che il disco "
+"sia disponibile e non pieno."
+
+#: src/ui/error_text.rs
+msgid ""
+"This book has an interrupted save. Recover it from the library before "
+"editing."
+msgstr ""
+"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima "
+"di modificarlo."
+
+#: src/ui/error_text.rs
+msgid ""
+"Editing stopped after a storage failure. Copy your unsaved text and reopen "
+"the book."
+msgstr ""
+"Modifica interrotta dopo un errore di archiviazione. Copia il testo non "
+"salvato e riapri il libro."
+
+#: src/ui/error_text.rs
+msgid "The edit no longer matches the book and was not applied."
+msgstr "La modifica non corrisponde più al libro e non è stata applicata."
+
+#: src/ui/error_text.rs
+msgid ""
+"The edit refers to a position or chapter that does not exist and was not "
+"applied."
+msgstr ""
+"La modifica si riferisce a una posizione o a un capitolo inesistente e non è "
+"stata applicata."
+
+#: src/ui/error_text.rs
+msgid ""
+"The text contains characters or Markdown that Stesura cannot keep unchanged. "
+"Nothing was changed."
+msgstr ""
+"Il testo contiene caratteri o Markdown che Stesura non può conservare "
+"invariati. Non è stato modificato nulla."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "Enter a nonempty title without control characters."
+msgstr "Inserisci un titolo non vuoto e senza caratteri di controllo."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "The current editor only supports one chapter. The book was not changed."
+msgstr ""
+"L'editor attuale supporta un solo capitolo. Il libro non è stato modificato."
+
+#: src/ui/error_text.rs
+msgid "This chapter change is not possible. Nothing was changed."
+msgstr ""
+"Questa modifica ai capitoli non è possibile. Non è stato modificato nulla."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book's files are not in a format Stesura supports. The original files "
+"were not changed."
+msgstr ""
+"I file di questo libro non sono in un formato supportato da Stesura. I file "
+"originali non sono stati modificati."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The recovery record of this book cannot be read. It has been kept unchanged."
+msgstr ""
+"Il registro di recupero di questo libro non è leggibile. È stato conservato "
+"senza modifiche."
+
+#: src/ui/error_text.rs
+msgid "The book data could not be prepared for saving. Nothing was changed."
+msgstr ""
+"Impossibile preparare i dati del libro per il salvataggio. Non è stato "
+"modificato nulla."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "A file of this book changed outside Stesura. Nothing was changed."
+msgstr ""
+"Un file di questo libro è stato modificato fuori da Stesura. Non è stato "
+"modificato nulla."
+
+#: src/ui/error_text.rs
+msgid ""
+"This edit would alter content that Stesura protects. Nothing was changed."
+msgstr ""
+"Questa modifica altererebbe un contenuto che Stesura protegge. Non è stato "
+"modificato nulla."
+
+#: src/ui/error_text.rs
+msgid ""
+"The text of this book does not form a valid document. Nothing was changed."
+msgstr ""
+"Il testo di questo libro non forma un documento valido. Non è stato "
+"modificato nulla."
+
+#: src/ui/error_text.rs
+msgid "Two parts of this book share the same identifier. Nothing was changed."
+msgstr ""
+"Due parti di questo libro hanno lo stesso identificatore. Non è stato "
+"modificato nulla."
+
+#: src/ui/error_text.rs
+msgid "This book contains text that is not valid UTF-8. Nothing was changed."
+msgstr ""
+"Questo libro contiene testo non valido in UTF-8. Non è stato modificato "
+"nulla."
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book was saved in a format version that this Stesura cannot read. "
+"Nothing was changed."
+msgstr ""
+"Questo libro è stato salvato in una versione del formato che questa versione "
+"di Stesura non può leggere. Non è stato modificato nulla."
+
+#: src/ui/error_text.rs
+msgid "A companion file of this book cannot be trusted. Nothing was changed."
+msgstr ""
+"Un file accessorio di questo libro non è affidabile. Non è stato modificato "
+"nulla."
+
+#: src/ui/error_text.rs
+msgid ""
+"The library settings file is damaged. Stesura is using default settings and "
+"will not change the file."
+msgstr ""
+"Il file delle impostazioni della libreria è danneggiato. Stesura usa le "
+"impostazioni predefinite e non modificherà il file."
+
+#: src/ui/error_text.rs
+msgid ""
+"This feature is not part of this version of Stesura. Nothing was changed."
+msgstr ""
+"Questa funzionalità non fa parte di questa versione di Stesura. Non è stato "
+"modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo manifesto non è leggibile. Non è "
+"stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo manifesto non è valido. Non è "
+"stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: it was saved in a format this version of Stesura "
+"does not support. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: è salvato in un formato che questa "
+"versione di Stesura non supporta. Non è stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
+"was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo registro di recupero non è "
+"affidabile. Non è stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid "There was no interrupted save to recover. Nothing was changed."
+msgstr ""
+"Non c'era alcun salvataggio interrotto da recuperare. Non è stato modificato "
+"nulla."
+
+#: src/ui/library_text.rs
+msgid "The interrupted save was completed."
+msgstr "Il salvataggio interrotto è stato completato."
+
+#: src/ui/library_text.rs
+msgid ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your version of {count} file was kept next to the book."
+msgid_plural ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your versions of {count} files were kept next to the book."
+msgstr[0] ""
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. La tua versione di {count} file è stata conservata "
+"accanto al libro."
+msgstr[1] ""
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. Le tue versioni di {count} file sono state conservate "
+"accanto al libro."
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid "Stesura"
+msgstr "Stesura"
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr "Scrivere e organizzare libri"
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+msgid "Writing;Book;Novel;Manuscript;"
+msgstr "Scrittura;Libro;Romanzo;Manoscritto;"
+
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid ""
+"Stesura is a native writing application for GNOME. This development version "
+"provides a local book library and a continuous prose editor with automatic "
+"saving."
+msgstr ""
+"Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
+"sviluppo offre una libreria di libri locale e un editor di testo in prosa "
+"continuo con salvataggio automatico."

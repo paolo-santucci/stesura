@@ -31,6 +31,26 @@ class FlatpakTests(unittest.TestCase):
         self.assertTrue(any(s.get("dest") == "vendor" for s in module["sources"]))
         self.assertTrue(any(s.get("dest-filename") == "config.toml" for s in module["sources"]))
 
+    def test_translations_ship_inside_the_application(self):
+        self.assertIs(self.manifest.get("separate-locales"), False)
+
+    def test_permissions_are_pinned(self):
+        self.assertEqual(self.manifest["finish-args"], [
+            "--socket=wayland", "--socket=fallback-x11", "--share=ipc"
+        ])
+
+    def test_build_commands_are_pinned(self):
+        commands = self.manifest["modules"][0]["build-commands"]
+        self.assertEqual(commands, [
+            "rustc --version",
+            "cargo --version",
+            "cargo build --frozen",
+            "sh data/install.sh target/debug/stesura /app",
+        ])
+        for command in commands:
+            self.assertNotIn("--features", command)
+            self.assertNotIn("--all-features", command)
+
 
 if __name__ == "__main__":
     unittest.main()

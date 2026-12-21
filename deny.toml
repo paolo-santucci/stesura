@@ -1,0 +1,29 @@
+# cargo-deny policy, run by the "Dependency audit" step of application.yml.
+# Any exception added here carries a date and a reason.
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = []
+
+[licenses]
+# Only the licences the locked dependency graph needs; an unused entry fails.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "GPL-3.0-only",
+    "MIT",
+    "Unicode-3.0",
+]
+unused-allowed-license = "deny"
+unused-license-exception = "deny"
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

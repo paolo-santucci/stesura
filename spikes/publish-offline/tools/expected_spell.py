@@ -163,7 +163,7 @@ def self_test():
         none = evidence("none", [word])
         cases["missing summary fails"] = bool(check_flagged(none))
         cases["absent word flagged fails"] = bool(check_flagged(good, absent=["cancelo"]))
-        cases["missing expected flag fails"] = bool(check_flagged(good, present=["Stesura"]))
+        cases["missing expected flag fails"] = bool(check_flagged(good, present=["Zefirolda"]))
         cases["unreadable evidence fails"] = bool(check_flagged(base / "nope"))
 
         production = base / "production.json"

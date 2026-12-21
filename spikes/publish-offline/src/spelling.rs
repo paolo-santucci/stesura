@@ -188,11 +188,11 @@ mod tests {
 
     #[test]
     fn personal_words_match_exactly_including_curly_apostrophe() {
-        let words = personal(&["Stesura", "d'Aragona"]);
-        assert_eq!(flagged("Stesura d’Aragona d'Aragona", &words), (vec![], 3));
+        let words = personal(&["Zefirolda", "d'Aragona"]);
+        assert_eq!(flagged("Zefirolda d’Aragona d'Aragona", &words), (vec![], 3));
         assert_eq!(flagged("stesura", &words).0, vec!["stesura"]);
         assert_eq!(flagged("Stesur", &words).0, vec!["Stesur"]);
-        assert_eq!(flagged("Stesura", &PersonalWords::default()).0, vec!["Stesura"]);
+        assert_eq!(flagged("Zefirolda", &PersonalWords::default()).0, vec!["Zefirolda"]);
     }
 
     #[test]
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn personal_words_fixture_loads_as_lines() {
         let lines: HashSet<String> = fixture("personal-words.txt").lines().map(str::to_string).collect();
-        assert!(lines.contains("d'Aragona") && lines.contains("Stesura"));
+        assert!(lines.contains("d'Aragona") && lines.contains("Zefirolda"));
     }
 
     #[test]

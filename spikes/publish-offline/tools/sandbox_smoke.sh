@@ -218,14 +218,14 @@ check_spelling() {
   python3 -I "$SCRIPT_DIR/expected_spell.py" flagged --evidence "$WORK_DIR/spell-correct.out" \
     --expected-json "$expected" --fixture spell-correct.txt || fail 'spell-correct flagged list'
 
-  printf 'Stesura e d'"'"'Aragona sono nomi propri.\n' >"$IN_DIR/personal.txt"
+  printf 'Zefirolda e d'"'"'Aragona sono nomi propri.\n' >"$IN_DIR/personal.txt"
   run_spell "$WORK_DIR/spell-personal-off.out" --text "$IN_DIR/personal.txt"
   python3 -I "$SCRIPT_DIR/expected_spell.py" flagged --evidence "$WORK_DIR/spell-personal-off.out" \
-    --present Stesura || fail 'control: without the personal list Stesura must be flagged'
+    --present Zefirolda || fail 'control: without the personal list Zefirolda must be flagged'
   run_spell "$WORK_DIR/spell-personal-on.out" --text "$IN_DIR/personal.txt" \
     --personal-words "$FIXTURES_IN_SANDBOX/personal-words.txt"
   python3 -I "$SCRIPT_DIR/expected_spell.py" flagged --evidence "$WORK_DIR/spell-personal-on.out" \
-    --absent Stesura --absent Aragona --absent "d'Aragona" || fail 'personal words were flagged'
+    --absent Zefirolda --absent Aragona --absent "d'Aragona" || fail 'personal words were flagged'
 }
 
 record_dictionary_source() {

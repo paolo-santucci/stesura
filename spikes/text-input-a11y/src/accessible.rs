@@ -207,13 +207,34 @@ impl gtk::subclass::accessible_text::AccessibleTextImpl for imp::ProbeTextWidget
         )]
     }
 
-    /// The probe applies no text attributes: an empty answer, never the parent's panic.
+    /// The probe styles nothing, but must not say so with an empty list: gtk4-rs 0.11.5 then
+    /// passes null name and value arrays, which GTK dereferences.
     fn default_attributes(&self) -> Vec<(glib::GString, glib::GString)> {
-        Vec::new()
+        vec![("style".into(), "normal".into())]
     }
 
+    /// One run over the whole text, for the same reason as `default_attributes`.
     fn attributes(&self, _offset: u32) -> Vec<(AccessibleTextRange, glib::GString, glib::GString)> {
-        Vec::new()
+        let whole = AccessibleTextRange::new(0, self.model.borrow().len());
+        vec![(whole, "style".into(), "normal".into())]
+    }
+
+    // The probe has no geometry and moves nothing on request. Each of these must still be
+    // answered: the binding's default calls a missing parent implementation and aborts.
+    fn extents(&self, _start: u32, _end: u32) -> Option<gtk::graphene::Rect> {
+        None
+    }
+
+    fn offset(&self, _point: &gtk::graphene::Point) -> Option<u32> {
+        None
+    }
+
+    fn set_caret_position(&self, _position: u32) -> bool {
+        false
+    }
+
+    fn set_selection(&self, _selection: usize, _range: AccessibleTextRange) -> bool {
+        false
     }
 }
 
@@ -378,6 +399,26 @@ pub(crate) mod tests {
         assert!(widget.imp().selection().is_empty());
     }
 
+    /// GTK reads the name and value arrays even when there are none, and gtk4-rs passes null
+    /// for an empty list, so an empty answer crashes the application under a screen reader.
+    fn attributes_are_never_empty() {
+        for text in ["", FIXTURE] {
+            let widget = widget_with(text, 0);
+            assert!(!widget.imp().attributes(0).is_empty());
+            assert!(!widget.imp().default_attributes().is_empty());
+        }
+    }
+
+    /// The binding's defaults call a parent implementation that does not exist and abort.
+    fn unsupported_calls_are_declined() {
+        let widget = widget_with(FIXTURE, 0);
+        let imp = widget.imp();
+        assert!(imp.extents(0, 1).is_none());
+        assert!(imp.offset(&gtk::graphene::Point::new(0.0, 0.0)).is_none());
+        assert!(!imp.set_caret_position(1));
+        assert!(!imp.set_selection(0, AccessibleTextRange::new(0, 1)));
+    }
+
     fn contents_follow_character_offsets_at_twelve_ranges() {
         let widget = widget_with(FIXTURE, 0);
         let chars: Vec<char> = FIXTURE.chars().collect();
@@ -494,6 +535,8 @@ pub(crate) mod tests {
     /// Runs from the single GTK test in `widget`: GTK needs one display-owning thread.
     pub(crate) fn scenarios() {
         empty_model_reports_empty_text_and_caret_zero();
+        attributes_are_never_empty();
+        unsupported_calls_are_declined();
         contents_follow_character_offsets_at_twelve_ranges();
         caret_and_selection_are_scalar_offsets();
         contents_at_returns_the_unit_around_the_offset();

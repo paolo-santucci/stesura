@@ -19,8 +19,8 @@
 |---|---|---|---|---|---|
 | C-PREEDIT | FR-23 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423249, artifact text-input-a11y-evidence: preedit and dead-key checks, 3 byte-identical runs each, C-PREEDIT pass | Scripted IM context and real gtk-im-context-simple dead key; not IBus evidence |
 | C-SURROUNDING | FR-24 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423249, artifact text-input-a11y-evidence: surrounding check, 3 byte-identical runs, C-SURROUNDING pass | Scripted context only, so the ibus-typing-booster path is not shown |
-| C-ATEXT | FR-25 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423249, artifact text-input-a11y-evidence: atspi_readback.py, 3 byte-identical runs of 13 steps (a11y-1 to a11y-3.jsonl), all ok | Automated AT-SPI, Xvfb, no Orca. Checks caret offset and character count over accents, a combining mark and an emoji |
-| C-MANUAL | FR-26 | not tested | not tested | - | path: owner session, cargo run --locked -- --manual on GNOME 50 Wayland with an IBus composing engine, ibus-typing-booster and Orca; reason: no named person performed it and the host has no IBus or Orca |
+| C-ATEXT | FR-25 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423249, artifact text-input-a11y-evidence: atspi_readback.py, 3 byte-identical runs of 13 steps (a11y-1 to a11y-3.jsonl), all ok | Automated AT-SPI, Xvfb, no Orca. Checks caret offset and character count over accents, a combining mark and an emoji. These runs missed a crash: see Decision |
+| C-MANUAL | FR-26 | not tested | not tested | - | Orca part performed: Paolo Santucci reported checklist items C1 to C8 OK on 2026-12-21 with the fixed, uncommitted build (versions and session type not recorded). path: owner session, cargo run --locked -- --manual on GNOME 50 Wayland with an IBus composing engine, ibus-typing-booster and Orca; reason: the IBus engine and ibus-typing-booster checks are not performed |
 
 Evidence: automated = CI run URL + artifact + criterion line, or "local: <command>" (not CI-verified);
 manual = "performer: <name>; date: YYYY-MM-DD; session: <GNOME version, Wayland or X11, IM engine, Orca version>".
@@ -29,11 +29,13 @@ Automated versus manual: preedit (C-PREEDIT) and surrounding text (C-SURROUNDING
 
 ## Decision
 
-MC-03: pass. Preedit, surrounding text and accessible text are demonstrated on GTK 4.22.4 by automated checks, so no alternative and no ADR is needed. C-MANUAL is outstanding under the allowance in spec 5.2.3: no IBus engine, ibus-typing-booster or Orca session has been performed (FR-26: the automated and manual parts are as listed above).
+MC-03: pass. Preedit, surrounding text and accessible text are demonstrated on GTK 4.22.4 by automated checks, so no alternative and no ADR is needed. C-MANUAL is outstanding under the allowance in spec 5.2.3: the owner reported the Orca checks OK on the fixed build, but no IBus engine or ibus-typing-booster session has been performed (FR-26: the automated and manual parts are as listed above).
+
+Correction (2026-12-21, after the merge): at eba5c14 the probe crashed on the first screen-reader session (owner, --manual on the host: segmentation fault). The readback only asked for caret and length. Text attributes segfaulted GTK (gtk4-rs 0.11.5 passes null arrays for an empty list), and extents, offset, set-caret and set-selection aborted (missing parent implementation). Fixed on branch fix/m3-probe-text-attributes: 14 unit tests and the readback, now also asking for an attribute run, pass locally (not CI-verified).
 
 ## Consequences
 
-gtk4-rs 0.11.5 provides AccessibleTextImpl and IMContextImpl subclassing without unsafe code. The manual session remains the check that a real input method and screen reader behave as the automated ones suggest.
+gtk4-rs 0.11.5 provides AccessibleTextImpl and IMContextImpl subclassing without unsafe code. A custom AccessibleText widget must implement every method, and must not return an empty attribute list. The manual session remains the check that a real input method and screen reader behave as the automated ones suggest.
 
 ## History (not evidence)
 

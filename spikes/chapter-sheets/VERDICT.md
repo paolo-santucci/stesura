@@ -31,7 +31,7 @@
 | A-IME-AUTO | FR-09 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423184, artifact chapter-sheets-evidence: A-IME-AUTO pass in all three runs, preedit_seen, committed_once, separator_kept and chapters_unchanged true | gtk-im-context-simple scripted by xdotool: not IBus evidence |
 | A-IME-MANUAL | FR-09 | not tested | not tested | - | Path: run "stesura-chapter-sheets-spike --manual" in a real GNOME 50 Wayland session with IBus and a composing engine (for example ibus-typing-booster), compose into the sheet view across a chapter boundary. Reason: no such session was available to this run (Xvfb only, no IBus, no Wayland); no person performed it |
 | A-ORCA-ATSPI | FR-10 | automated | pass | CI https://github.com/paolo-santucci/stesura/actions/runs/50792423184, artifact chapter-sheets-evidence: atspi_readback.py 26 of 26 caret and length steps ok in each of three runs; title headings: local: bash -c 'target/release/stesura-chapter-sheets-spike --a11y-probe < <(yes next)' on an AT-SPI bus at eba5c14, record A-ORCA-ATSPI pass, titles_heading_with_name 3 of 3 (not CI-verified) | Automated AT-SPI, Xvfb, no Orca. The CI driver reports caret and length only and discards the probe record and exit status, so the heading roles rest on the local run; the local bus used GNOME 50 SDK registry and bindings |
-| A-ORCA-MANUAL | FR-10 | not tested | not tested | - | Path: start "stesura-chapter-sheets-spike --manual" in a real GNOME 50 Wayland session, turn Orca on and walk caret, line and chapter title (heading) reading across two chapters. Reason: no Orca session was available to this run and no person performed it; the manual part is outstanding |
+| A-ORCA-MANUAL | FR-10 | manual | pass | performer: Paolo Santucci; date: 2026-12-21; session: owner host desktop; GNOME version, display server, input method and Orca version not recorded | Owner ran checklist items A1 to A11 on the binary built from eba5c14 and reported all OK. IBus composition is the separate A-IME-MANUAL row |
 | A-CANON | FR-11 | manual | pass | performer: gnome-app-developer (agent, no human); date: 2026-12-21; session: desk review of spec 6.1 canon-gap notes and spikes/chapter-sheets/src/sheet_geometry.rs plus the A-EMPTY-TRAILING and A-TITLES runs above, no GNOME session | Recorded, not resolved by the owner. CANON GAP 1, empty chapter (bible 6.4 has no state): decision, keep the experiment geometry (head space, page.pad-top, one empty line, page.pad-bottom), which A-EMPTY-TRAILING shows holds without overlap; ask the owner to add an Empty chapter state to 6.4; no canon anchor invented. CANON GAP 2, type.dropcap.lines (3 lines): decision, no drop cap in the continuous GtkTextView view (text cannot flow around a multi-line glyph box); it stays a paginated and PDF concern, and an editor drop cap would need custom drawing, which belongs to the custom-widget fallback. CANON GAP 3, page.pad-top against type.chapter-head: decision, order is pad-top, then 4 em head above, title, 2 em below, then pad-bottom, as sheet_geometry.rs implements; owner to confirm in 4.3 and 4.4 |
 
 Evidence: automated = CI run URL + artifact + criterion line, or "local: <command>" (not CI-verified);
@@ -39,13 +39,13 @@ manual = "performer: <name>; date: YYYY-MM-DD; session: <GNOME version, Wayland 
 
 ## Decision
 
-MC-01: pass. Strategy S1 (below-text layer, head-space tag, title overlays) passes every automated Must criterion in CI, three runs each, and the AT-SPI readback passes. The manual rows A-IME-MANUAL and A-ORCA-MANUAL are outstanding under the allowance in spec 5.2.3: no IBus composition or Orca session on GNOME Wayland has been performed. The custom-widget fallback is not needed on this evidence.
+MC-01: pass. Strategy S1 (below-text layer, head-space tag, title overlays) passes every automated Must criterion in CI, three runs each, and the AT-SPI readback passes. A-ORCA-MANUAL passed in the owner session of 2026-12-21. A-IME-MANUAL is outstanding under the allowance in spec 5.2.3: no IBus composition has been performed. The custom-widget fallback is not needed on this evidence.
 
 Changes that passing needed in view.rs: the below-text layer is translated back from buffer to window coordinates; visible chapters are found with line_at_y instead of iter_at_location (which also cut memory from over 2 GB to about 250 MB and latency by half); paste_clipboard deletes a cross-chapter selection itself before pasting.
 
 Changes made while getting CI green: the fixture builds the core Manuscript through markdown::parse_chapter (M4 removed ChapterText); the a11y probe sets its program name; the readback runs without GDK_DEBUG=no-vsync.
 
-Limits: Xvfb with a cairo renderer, a synthetic 100-chapter fixture, no Orca, no IBus, no Wayland.
+Limits of the automated runs: Xvfb with a cairo renderer, a synthetic 100-chapter fixture, no Orca, no IBus, no Wayland.
 
 ## Consequences
 

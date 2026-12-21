@@ -1,0 +1,26 @@
+//! Versioned document model: records, book metadata, offsets and edits.
+//!
+//! # Offset semantics
+//!
+//! - An offset is a Unicode scalar index into a chapter's **visible text**,
+//!   matching `GtkTextIter` offsets.
+//! - Visible text is the blocks' texts joined by one `"\n"`. A paragraph
+//!   contributes the text of its `Text` leaves and the raw text of its `Unknown`
+//!   inlines in order. `Marked` adds nothing. `Placeholder` and `Anchor` add one
+//!   U+FFFC each. `SceneBreak` and `Unknown` blocks add one U+FFFC each. The
+//!   chapter title and the `LineEnding` add nothing.
+//! - The manuscript projection joins chapters with one virtual `"\n"` that
+//!   belongs to no chapter. An edit may not remove it.
+//! - For a plain-prose chapter the visible text equals the pre-M4 decoded prose.
+//! - Positions are `(chapter UUID, offset)`. Node identity across edits is the
+//!   UUID of atomic nodes, never an offset.
+
+mod book;
+// Crate-internal paths for the loader and the performance checks; the public
+// export is pending.
+pub(crate) use book::BookDocument;
+mod edit;
+pub(crate) mod model;
+mod offsets;
+mod records;
+pub(crate) use records::{Darling, DarlingOrigin, Note, NoteTarget, PlaceholderRecord};

@@ -364,6 +364,105 @@ Remaining gaps: Android runtime behaviour is not verified (the core is only comp
 
 Next step: commit the documentation, observe the CI runs on that exact SHA, and leave PR #12 in draft until the owner authorizes a merge.
 
+## ADR-15 — Book format version 2: Markdown grammar, identifiers, sidecars and recovery copies (OQ-19)
+
+Status: Proposed (2026-12-20). Approval: owner, pending. M5 does not start before approval.
+
+Context: M4 freezes the content model before the editing session (M5) and the editor (M6)
+(risks R-04, R-13). No real writing exists yet; D-08 allows a format break without migration.
+
+Decision:
+1. Format version 2 for every TOML file of a book (book.toml, annotations.toml,
+   notes/index.toml, darlings/index.toml, .deleted-*.toml, .pending-save.toml,
+   conflicts/*/record.toml). Any other version is refused before any write. Version 1 is
+   not migrated; such books are listed as damaged and left untouched.
+2. Grammar: the Pandoc-compatible subset in SP-spec M4 §5.2.2 and §5.2.3. Emphasis *x*,
+   underline [x]{.underline}, strike ~~x~~, poetry "| line", flush [x]{.flush}, scene
+   break "*** {#s-<uuid>}", placeholder []{#p-<uuid>}, anchor []{#a-<uuid>}. Paragraphs are
+   separated by a blank line; a single final newline is preserved.
+3. Canonical-or-unknown parsing: a construct is typed only when its bytes are its canonical
+   form; everything else is an unknown node holding raw bytes, so parse then serialise is
+   the identity on every UTF-8 source and unchanged files are never rewritten. Unknown
+   nodes cannot be split or altered by edits.
+4. Offsets: Unicode scalar positions over visible text; one U+FFFC per atomic node
+   (scene break, anchor, placeholder, unknown block); markup and chapter titles excluded;
+   one virtual newline between chapters (SP-spec M4 §5.2.4).
+5. Identifiers: chapter UUIDs in book.toml; scene, anchor and placeholder UUIDs in the
+   text; note and Darling UUIDs in their index sidecars. Files inside a book are named only
+   from a typed kind plus UUIDs (layout in SP-spec M4 §5.2.1). Note bodies are named by note
+   UUID, a deliberate difference from SPECIFICATION §14.1.
+6. Journal: one intent shape, an operation tag plus ordered file writes (before, after),
+   manifest last, used by every multi-file and manifest operation.
+7. Recovery conflicts keep both versions: when any destination holds neither the recorded
+   old nor new bytes, recovery keeps every on-disk file, writes Stesura's intended bytes to
+   conflicts/<intent-uuid>/ with a record, clears the intent and reports "kept both".
+   The core never deletes a retained copy. This differs from STO-05's adjacent conflict
+   chapter, which needs the reconcile UI of M5/M6; it is the data-safe minimum.
+8. API breaks accepted under D-08: Library::list returns a listing with damaged entries;
+   recover_pending returns a typed outcome; Error::Conflict becomes ExternalChange;
+   UnsupportedText is narrowed; markdown::encode/decode and ChapterText are removed.
+
+Alternatives considered: in-text IDs via HTML comments (rejected: hidden HTML, §14.2);
+scene IDs by ordinal in a sidecar (rejected: an external insertion silently re-associates
+identities, DAT-04); raw source spans on every node (rejected: heavier clones, two
+equalities); per-sidecar version numbers (rejected: one number is simpler to reason about);
+"recovery overwrites" or "recovery blocks" (rejected: loses words or leaves a dead end).
+
+Consequences: hand-wrapped paragraphs, CRLF files, a bare "***" and headings load as
+read-only unknown blocks until a later, explicit conversion exists. The single-chapter
+GTK path refuses chapters that are not plain prose with a message. Development libraries
+written before M4 become read-only damaged entries.
+
+## M4 checkpoint: versioned book format and lossless round trip (2026-12-21)
+
+Requirement IDs: NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-07, NFR-09, NFR-10, FR-12 (SP-spec M4), built on ADR-15 (format version 2, OQ-19).
+
+Changes (branch feature/m4-document-format, base f1b3729, 12 commits up to e616d12):
+
+- A typed document model (`document`) and a canonical-or-unknown Markdown codec (`markdown`: parse, serialise, escape table, inline scanner) where parse then serialise is the identity on every UTF-8 source.
+- Format version 2 for every TOML file of a book, damage-tolerant listing, baseline verification, sidecar schemas, retained recovery copies.
+- One generalised journal (operation tag plus ordered file writes, manifest last) used by every multi-file operation; the legacy journal and `recover_intent` are removed.
+- `Manuscript` reads shared chapter documents; `EditingSession` signatures are unchanged.
+- GUI smoke flows for damaged, recoverable and recovered books.
+
+Deliberate contract changes (accepted under D-08, listed in ADR-15 item 8): `Library::list` returns a listing with damaged entries; `recover_pending` returns a typed outcome; `Error::Conflict` becomes `ExternalChange`; `UnsupportedText` is narrowed; `markdown::encode`, `markdown::decode` and `ChapterText` are removed; format version 1 books are listed as damaged and not migrated.
+
+Tests, authored and executed on this host (counts from `cargo test --locked -p stesura-core -- --list`). The assessment baseline was counted, not run: markdown 2, manuscript 6, journal 19, storage 15. After M1 the core had 92 tests. Now: 402 passed, 0 failed, 0 ignored, in debug and in `--release`. By module prefix: document 59, editing_session 30, error 5, manuscript 11, markdown 60, storage 231 (of which 116 in `storage::journal`, 5 `fault_matrix`, 28 `storage::acceptance`), testing 6. The application crate tests were not run here.
+
+Gates run on the authoring host (rustc 1.100.1, cargo 1.100.1, pinned by rust-toolchain.toml; Linux x86_64):
+
+| Gate | Result |
+| --- | --- |
+| `cargo test --locked -p stesura-core` | exit 0, 402 passed |
+| `cargo test --locked -p stesura-core --release` | exit 0, 402 passed |
+| `cargo test --locked -p stesura-core --release markdown::properties` | exit 0, 12 passed (suite 0.24 s) |
+| `cargo clippy --locked -p stesura-core --all-targets -- -D warnings` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo build --locked -p stesura-core --no-default-features` | exit 0 |
+| `cargo tree -p stesura-core --no-default-features` | 39 lines, no GTK, GIO, GLib or Adwaita crate |
+| `git diff --exit-code Cargo.lock` | exit 0 |
+| `python3 tests/test_packaging.py` | 2 tests OK |
+| `cargo doc --no-deps -p stesura-core` | exit 0 but **18 warnings, not 0** (see below) |
+| `cargo test --locked --workspace`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `--smoke` | not run: host has GTK 4.14, the floor is 4.22. CI pending until the exact-SHA run is observed |
+| Flatpak, `desktop-file-validate`, `appstreamcli`, `tests/test_flatpak.py` | not run for this entry |
+
+The rustdoc gate does not meet its target: 18 warnings, all "public documentation links to private item" (for example `Library::apply_intent`, `LineEnding::Newline`, `classify`, `build_split`). They need the links turned into plain code spans in the owning files; this entry changes no source, so they are recorded and not fixed.
+
+Measurements (NFR-03, NFR-04; `cargo test --locked -p stesura-core --release markdown::performance -- --nocapture`; rustc 1.100.1, release profile, no extra flags, no `target-cpu`; Intel Core i7-11850H 2.50 GHz, 4 logical CPUs as reported by nproc, Linux x86_64; synthetic fixture of 100 chapters and 150,000 words, seed 0x05EED0150000, one run on a possibly shared host):
+
+- Parse plus serialise of the whole fixture: 55.0 ms, best of 3, bound 500 ms (met).
+- Retained size: pre-M4 String baseline 870,374 B; document model 1,196,970 B (1.375x); model plus one clone 1,197,866 B (1.376x); bound 1.5x (met).
+- After an edit of one chapter, 99 of 100 chapter allocations are shared; unchanged chapters cause zero re-encodes.
+- Property suite (MC-01) under release: 0.24 s in total, well within the 60 s budget of NFR-02.
+
+Complexity disclosure: no complexity tool is available on this host (scc, tokei, lizard and rust-code-analysis-cli are absent), so the AGENTS.md section 2.6 limit of 500 per file is unmeasured. By line count the largest files are `editing_session.rs` (1,433), `storage.rs` (1,326), `document/edit.rs` (955), `markdown/properties.rs` (808) and `storage/acceptance.rs` (784); a large share of these lines is test code, which does not establish compliance.
+
+Remaining gaps: exact-SHA CI for the branch is not observed; the workspace gates, `--smoke`, Flatpak and the accessibility, IME and GNOME Wayland checks are unverified; UAT gates are unchanged at 0/6; the live editor still does not use `EditingSession`; the 18 rustdoc warnings above.
+
+ADR-15 status: Proposed, owner approval pending. Approval is requested here and is not assumed.
+
+Next step: the owner decides on ADR-15; M5 is blocked until approval. Meanwhile, observe CI on the exact SHA of the branch and fix the rustdoc links.
+
 ## M3 checkpoint: risk experiments, verdicts pending (2026-12-21)
 
 Starting HEAD f1b3729 (`main`). The three experiments are separate Cargo projects under `spikes/`, each with its own `[workspace]` table, and are now also listed in the root `[workspace].exclude`. No file under `src/` or `crates/` and no `Cargo.lock` of the root was changed. The experiments are not committed, there is no pushed draft PR and no exact-SHA run of their workflows, so every verdict is still **PENDING** and no CI link is cited: the links stay "pending" until the owner authorizes pushing the draft PR (section 4 of AGENTS.md).

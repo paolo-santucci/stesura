@@ -7,11 +7,12 @@ use gtk::{gdk, gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
-use stesura_core::storage::{Library, OpenedBook};
+use stesura_core::storage::{BookState, Library, LibraryListing, OpenedBook};
 use uuid::Uuid;
 
 mod error_text;
 mod failure_smoke;
+mod library_text;
 mod projected_action;
 mod projected_group_smoke;
 
@@ -33,6 +34,35 @@ fn tr(english: &'static str, italian_text: &'static str) -> &'static str {
 
 fn tr_message(message: Message) -> &'static str {
     tr(message.english, message.italian)
+}
+
+/// How one row of the library list behaves (FR-25, FR-26, FR-27).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowKind {
+    /// A button that opens the book.
+    Open,
+    /// A button that starts the in-place recovery prompt; the book is not damaged.
+    Recover,
+    /// A focusable label without an action: the directory cannot be listed.
+    Damaged,
+}
+
+/// Decides the kind of every row, in display order: listed books first, then
+/// damaged directories. Pure so that the decision is tested without GTK.
+fn row_kinds(listing: &LibraryListing) -> Vec<RowKind> {
+    let listed = listing.books.iter().map(|book| match book.state {
+        BookState::Openable => RowKind::Open,
+        BookState::RecoveryPending => RowKind::Recover,
+    });
+    let damaged = listing.damaged.iter().map(|_| RowKind::Damaged);
+    listed.chain(damaged).collect()
+}
+
+/// True only when the library holds neither a book nor a damaged directory. A
+/// library with damaged rows only shows them, not the invitation to create a
+/// first book (EC-03).
+fn is_empty_library(listing: &LibraryListing) -> bool {
+    listing.books.is_empty() && listing.damaged.is_empty()
 }
 
 struct Workspace {
@@ -58,35 +88,53 @@ impl Workspace {
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
-        match self.library.list() {
-            Ok(books) => {
-                self.library_status.set_text(if books.is_empty() {
-                    tr("Create your first book.", "Crea il tuo primo libro.")
-                } else {
-                    ""
-                });
-                for book in books {
-                    let label = match self.library.has_pending_save(book.book.id) {
-                        Ok(true) => format!(
-                            "{} · {}",
-                            book.book.title,
-                            tr("Recovery required", "Recupero necessario")
-                        ),
-                        _ => book.book.title.clone(),
-                    };
-                    let button = gtk::Button::with_label(&label);
-                    button.set_halign(gtk::Align::Fill);
-                    let id = book.book.id;
-                    let weak = Rc::downgrade(self);
-                    button.connect_clicked(move |_| {
-                        if let Some(state) = weak.upgrade() {
-                            state.open_book(id);
-                        }
-                    });
-                    self.list.append(&button);
-                }
+        let listing = match self.library.list() {
+            Ok(listing) => listing,
+            Err(error) => {
+                self.library_status.set_text(tr_message(message(&error)));
+                return;
             }
-            Err(error) => self.library_status.set_text(tr_message(message(&error))),
+        };
+        self.library_status.set_text(if is_empty_library(&listing) {
+            tr("Create your first book.", "Crea il tuo primo libro.")
+        } else {
+            ""
+        });
+        // Rows follow `row_kinds`: listed books first, then damaged directories.
+        let kinds = row_kinds(&listing);
+        for (book, kind) in listing.books.iter().zip(&kinds) {
+            let id = book.manifest.book.id;
+            let label = match kind {
+                RowKind::Recover => format!(
+                    "{} · {}",
+                    book.manifest.book.title,
+                    tr("Recovery required", "Recupero necessario")
+                ),
+                RowKind::Open | RowKind::Damaged => book.manifest.book.title.clone(),
+            };
+            let button = gtk::Button::with_label(&label);
+            button.set_halign(gtk::Align::Fill);
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                if let Some(state) = weak.upgrade() {
+                    // `open_book` starts the recovery prompt for a pending save.
+                    state.open_book(id);
+                }
+            });
+            self.list.append(&button);
+        }
+        for (damaged, _) in listing
+            .damaged
+            .iter()
+            .zip(kinds.iter().skip(listing.books.len()))
+        {
+            let text = library_text::damage_text(damaged.id, damaged.reason);
+            let row = gtk::Label::new(Some(&text));
+            row.set_wrap(true);
+            row.set_xalign(0.0);
+            row.set_focusable(true);
+            row.update_property(&[gtk::accessible::Property::Label(&text)]);
+            self.list.append(&row);
         }
     }
 
@@ -151,20 +199,12 @@ impl Workspace {
             return;
         };
         match self.library.recover_pending(id) {
-            Ok(recovered) => {
+            Ok(outcome) => {
                 self.clear_recovery();
                 self.refresh_library();
-                self.library_status.set_text(if recovered {
-                    tr(
-                        "Interrupted save recovered. You can now open the book.",
-                        "Salvataggio interrotto recuperato. Ora puoi aprire il libro.",
-                    )
-                } else {
-                    tr(
-                        "No interrupted save remains. Reopen the book.",
-                        "Non ci sono salvataggi interrotti. Riapri il libro.",
-                    )
-                });
+                // `recovery_text` words every `RecoveryOutcome` variant, with no wildcard.
+                self.library_status
+                    .set_text(&library_text::recovery_text(outcome));
                 self.entry.grab_focus();
             }
             Err(error) => {
@@ -571,41 +611,17 @@ fn recovery_smoke(
     root: &std::path::Path,
     id: Uuid,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use serde::Serialize;
     use std::fs;
-    use stesura_core::storage::Manifest;
-
-    #[derive(Serialize)]
-    struct Intent<'a> {
-        version: u32,
-        manifest: &'a Manifest,
-        chapters: Vec<Write>,
-    }
-
-    #[derive(Serialize)]
-    struct Write {
-        id: Uuid,
-        before: String,
-        after: String,
-    }
+    use stesura_core::storage::RecoveryOutcome;
 
     let book = state.library.load(id)?;
     let chapter = book.manifest.chapters[0].id;
     let directory = root.join("books").join(id.to_string());
     let chapter_path = directory.join(&book.manifest.chapters[0].file);
     let before = fs::read_to_string(&chapter_path)?;
-    let after = stesura_core::markdown::encode("Recuperato. 🌱")?;
+    let after = "Recuperato. 🌱\n".to_owned();
     let journal = directory.join(".pending-save.toml");
-    let source = toml::to_string(&Intent {
-        version: 1,
-        manifest: &book.manifest,
-        chapters: vec![Write {
-            id: chapter,
-            before: before.clone(),
-            after: after.clone(),
-        }],
-    })?;
-    fs::write(&journal, &source)?;
+    let source = failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
 
     state.open_book(id);
     assert!(state.recovery.is_visible());
@@ -616,30 +632,25 @@ fn recovery_smoke(
     assert_eq!(fs::read_to_string(&journal)?, source);
     assert_eq!(fs::read_to_string(&chapter_path)?, before);
 
+    // A destination changed outside Stesura: nothing is applied, both versions
+    // are kept and the outcome message says so.
     state.open_book(id);
     fs::write(&chapter_path, "external")?;
     state.confirm_recovery.emit_clicked();
-    assert!(state.recovery.is_visible());
+    assert!(!state.recovery.is_visible());
     assert_eq!(fs::read_to_string(&chapter_path)?, "external");
-    assert_eq!(fs::read_to_string(&journal)?, source);
+    assert!(!state.library.has_pending_save(id)?);
     assert!(state.current.borrow().is_none());
     assert_eq!(
         state.library_status.text(),
-        format!(
-            "{}: {}",
-            tr(
-                "Recovery stopped. The recovery record is retained",
-                "Recupero interrotto. Il registro di recupero è conservato"
-            ),
-            tr(
-                "Book changed externally. Save stopped; copy your unsaved text before leaving.",
-                "Il libro è stato modificato esternamente. Salvataggio interrotto: copia il testo non salvato prima di uscire."
-            ),
-        )
+        library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 })
     );
 
-    // Restore only the synthetic fixture to exercise a recoverable intent.
+    // Restore only the synthetic fixture and stage the intent again to
+    // exercise a recoverable one.
     fs::write(&chapter_path, &before)?;
+    failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+    state.open_book(id);
     state.confirm_recovery.emit_clicked();
     assert!(!state.recovery.is_visible());
     assert!(!state.library.has_pending_save(id)?);
@@ -653,6 +664,65 @@ fn recovery_smoke(
         ),
         "Recuperato. 🌱"
     );
-    println!("Recovery UI smoke: explicit confirmation, cancel, conflict retention, successful replay and reopen");
+    println!("Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stesura_core::storage::{DamageReason, DamagedBook, ListedBook};
+
+    fn listed(state: BookState) -> ListedBook {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let manifest = library.create("Libro", "it-IT").unwrap().manifest;
+        ListedBook { manifest, state }
+    }
+
+    fn damaged() -> DamagedBook {
+        DamagedBook {
+            id: Uuid::nil(),
+            reason: DamageReason::InvalidManifest,
+        }
+    }
+
+    #[test]
+    fn openable_and_recoverable_rows_are_buttons_and_damaged_rows_are_labels() {
+        let listing = LibraryListing {
+            books: vec![
+                listed(BookState::Openable),
+                listed(BookState::RecoveryPending),
+            ],
+            damaged: vec![damaged()],
+        };
+
+        assert_eq!(
+            row_kinds(&listing),
+            [RowKind::Open, RowKind::Recover, RowKind::Damaged]
+        );
+        assert!(!is_empty_library(&listing));
+    }
+
+    #[test]
+    fn all_damaged_library_shows_only_damaged_rows_and_no_empty_text() {
+        let listing = LibraryListing {
+            books: Vec::new(),
+            damaged: vec![damaged(), damaged()],
+        };
+
+        assert_eq!(row_kinds(&listing), [RowKind::Damaged, RowKind::Damaged]);
+        assert!(!is_empty_library(&listing));
+    }
+
+    #[test]
+    fn library_without_any_directory_is_empty() {
+        let listing = LibraryListing {
+            books: Vec::new(),
+            damaged: Vec::new(),
+        };
+
+        assert!(row_kinds(&listing).is_empty());
+        assert!(is_empty_library(&listing));
+    }
 }

@@ -15,15 +15,12 @@ use std::{fmt, io};
 /// A check on a caller's structural request, before a journal intent exists,
 /// reports [`Error::InvalidStructuralEdit`] or [`Error::InvalidLocation`]. A
 /// check on the content of an intent reports [`Error::CorruptJournal`]. A
-/// destination or manifest that does not match the disk is an [`Error::Conflict`].
+/// file that no longer matches the caller's baseline is an
+/// [`Error::ExternalChange`].
 #[derive(Debug)]
 pub enum Error {
     /// The OS failed a filesystem operation. The source is kept.
     Io(io::Error),
-    /// Disk no longer matches the caller's `OpenedBook` baseline, or a journal
-    /// destination holds neither its recorded old nor new text. Nothing was
-    /// overwritten; a pending journal and all external text are retained.
-    Conflict,
     /// A durable intent is pending; `Library::recover_pending` must run first.
     RecoveryRequired,
     /// The session saw a storage failure and may have published part of a
@@ -35,8 +32,9 @@ pub enum Error {
     /// An offset, selection, split point, destination index or chapter ID
     /// does not exist in the book or manuscript (includes reversed selection).
     InvalidLocation,
-    /// Prose or stored Markdown cannot round-trip through the plain-prose
-    /// codec (e.g. CR, NUL, unsupported syntax). Source is never rewritten.
+    /// An edit holds a reserved character (CR, NUL or U+FFFC, and a line feed
+    /// where the model forbids one). Stored content is never refused with this
+    /// variant; the edit is rejected and nothing is written.
     UnsupportedText,
     /// A book or chapter title is empty (books only) or has control characters.
     InvalidTitle,
@@ -57,6 +55,20 @@ pub enum Error {
     /// Stesura could not serialise its own manifest or journal before writing.
     /// Nothing was written.
     Serialization,
+    /// A file changed on disk after the caller's baseline was read.
+    ExternalChange,
+    /// An edit would alter content the document model protects.
+    ProtectedContent,
+    /// A document or manuscript does not satisfy the document model.
+    InvalidDocument,
+    /// Two records claim the same stable identifier.
+    DuplicateIdentifier,
+    /// Stored bytes are not valid UTF-8 text.
+    InvalidEncoding,
+    /// The stored format version is not one this build can read.
+    UnsupportedVersion,
+    /// A sidecar file cannot be trusted or does not match its document.
+    InvalidSidecar,
 }
 
 /// The result of a public core operation.
@@ -74,18 +86,24 @@ impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::Io(source) => return source.fmt(formatter),
-            Self::Conflict => "the book changed on disk",
             Self::RecoveryRequired => "an interrupted save must be recovered",
             Self::ReopenRequired => "the session must be reopened after a storage failure",
             Self::StaleProjection => "the projection is stale",
             Self::InvalidLocation => "the location does not exist",
-            Self::UnsupportedText => "the text is not supported Markdown prose",
+            Self::UnsupportedText => "the text holds a reserved character",
             Self::InvalidTitle => "the title is not valid",
             Self::MultiChapterUnsupported => "the book has more than one chapter",
             Self::InvalidStructuralEdit => "the structural edit is not allowed",
             Self::InvalidBook => "the book is not a readable version 1 book",
             Self::CorruptJournal => "the pending journal or lock file cannot be trusted",
             Self::Serialization => "the data could not be serialised",
+            Self::ExternalChange => "a file changed outside Stesura",
+            Self::ProtectedContent => "the edit would change protected content",
+            Self::InvalidDocument => "the document is not valid",
+            Self::DuplicateIdentifier => "an identifier is used more than once",
+            Self::InvalidEncoding => "the stored text is not valid UTF-8",
+            Self::UnsupportedVersion => "the format version is not supported",
+            Self::InvalidSidecar => "the sidecar file cannot be trusted",
         };
         formatter.write_str(message)
     }
@@ -124,7 +142,6 @@ mod tests {
     #[test]
     fn other_errors_have_a_message_without_paths_and_no_source() {
         let errors = [
-            Error::Conflict,
             Error::RecoveryRequired,
             Error::ReopenRequired,
             Error::StaleProjection,
@@ -144,6 +161,65 @@ mod tests {
             assert!(!message.contains('/'), "{error:?}: {message}");
             assert!(error.source().is_none(), "{error:?}");
         }
+    }
+
+    /// Exhaustive on purpose: adding a variant fails to compile until it is
+    /// classified here and given a message above.
+    fn kind(error: &Error) -> &'static str {
+        match error {
+            Error::Io(_) => "io",
+            Error::RecoveryRequired => "recovery-required",
+            Error::ReopenRequired => "reopen-required",
+            Error::StaleProjection => "stale-projection",
+            Error::InvalidLocation => "invalid-location",
+            Error::UnsupportedText => "unsupported-text",
+            Error::InvalidTitle => "invalid-title",
+            Error::MultiChapterUnsupported => "multi-chapter-unsupported",
+            Error::InvalidStructuralEdit => "invalid-structural-edit",
+            Error::InvalidBook => "invalid-book",
+            Error::CorruptJournal => "corrupt-journal",
+            Error::Serialization => "serialization",
+            Error::ExternalChange => "external-change",
+            Error::ProtectedContent => "protected-content",
+            Error::InvalidDocument => "invalid-document",
+            Error::DuplicateIdentifier => "duplicate-identifier",
+            Error::InvalidEncoding => "invalid-encoding",
+            Error::UnsupportedVersion => "unsupported-version",
+            Error::InvalidSidecar => "invalid-sidecar",
+        }
+    }
+
+    #[test]
+    fn new_variants_are_fieldless_and_path_free() {
+        let errors = [
+            Error::ExternalChange,
+            Error::ProtectedContent,
+            Error::InvalidDocument,
+            Error::DuplicateIdentifier,
+            Error::InvalidEncoding,
+            Error::UnsupportedVersion,
+            Error::InvalidSidecar,
+        ];
+
+        for error in errors {
+            let message = error.to_string();
+            assert!(!kind(&error).is_empty());
+            assert!(!message.is_empty(), "{error:?}");
+            for forbidden in ["/", "\\", ".toml"] {
+                assert!(!message.contains(forbidden), "{error:?}: {message}");
+            }
+            assert!(error.source().is_none(), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn unsupported_text_names_reserved_characters_only() {
+        // Stored content is never "unsupported": only an edit holding a reserved
+        // character is refused with this variant (FR-06).
+        let message = Error::UnsupportedText.to_string();
+
+        assert!(message.contains("reserved character"), "{message}");
+        assert!(!message.contains("Markdown"), "{message}");
     }
 
     #[test]

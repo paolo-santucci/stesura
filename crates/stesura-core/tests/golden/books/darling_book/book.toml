@@ -1,0 +1,13 @@
+schema_version = 2
+
+[book]
+id = "00000000-0000-4000-8000-000006000000"
+title = "Il libro dei cari"
+language = "en"
+format = "novel"
+restart_numbering_by_part = false
+
+[[chapters]]
+id = "00000000-0000-4000-8000-000006000001"
+kind = "chapter"
+file = "manuscript/00000000-0000-4000-8000-000006000001.md"

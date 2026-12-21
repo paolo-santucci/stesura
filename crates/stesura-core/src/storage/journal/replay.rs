@@ -20,9 +20,8 @@ use std::io;
 use std::path::Path;
 
 /// What recovering a book's journal did.
-#[allow(dead_code)] // Used by the recovery entry point added in a later M4 task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RecoveryOutcome {
+pub enum RecoveryOutcome {
     /// There was no intent to recover.
     NothingPending,
     /// The intent was rolled forward; every destination now holds its after text.
@@ -33,7 +32,6 @@ pub(crate) enum RecoveryOutcome {
 }
 
 /// How one destination relates to its write.
-#[allow(dead_code)] // Used by the recovery entry point added in a later M4 task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum WriteState {
     /// The disk already holds the after text.
@@ -50,7 +48,6 @@ pub(super) enum WriteState {
 /// The after text wins when both match; an absent destination whose write has
 /// a before text is still pending (the file was deleted outside, EC-30), and
 /// anything else, including bytes that are not UTF-8, is diverged.
-#[allow(dead_code)] // Used by the recovery entry point added in a later M4 task.
 pub(super) fn classify(write: &FileWrite, disk: Option<&[u8]>) -> WriteState {
     let after = write.after.as_deref().map(str::as_bytes);
     let before = write.before.as_deref().map(str::as_bytes);
@@ -157,7 +154,6 @@ fn publish(book_dir: &Path, index: usize, write: &FileWrite) -> Result<()> {
 /// [`Error::ExternalChange`] when a destination diverges between
 /// classification and publication, or a retained copy differs; the retention
 /// errors of [`retain`]; [`Error::Io`] for OS failures.
-#[allow(dead_code)] // Used by the recovery entry point added in a later M4 task.
 pub(super) fn apply(book_dir: &Path, intent: &Intent) -> Result<RecoveryOutcome> {
     let mut states = Vec::with_capacity(intent.writes.len());
     for write in &intent.writes {

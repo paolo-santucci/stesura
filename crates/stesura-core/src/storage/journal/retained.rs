@@ -46,9 +46,11 @@ pub(crate) enum RetentionReason {
     Applied,
 }
 
-/// One retained copy, as listed by [`Library::retained_copies`].
+/// One retained copy, as listed by [`Library::retained_copies`] and read back
+/// with [`Library::read_retained`]. The fields are crate-private: a caller
+/// holds the copy as a handle and never builds one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RetainedCopy {
+pub struct RetainedCopy {
     /// The intent whose recovery produced the copy.
     pub(crate) intent: Uuid,
     /// The file whose intended bytes were retained.
@@ -228,7 +230,7 @@ impl Library {
     /// `conflicts` is a symlink or file; [`Error::InvalidSidecar`] for a malformed or
     /// non-regular record; [`Error::UnsupportedVersion`] for a record of another
     /// version; [`Error::Io`] for OS failures.
-    pub(crate) fn retained_copies(&self, id: Uuid) -> Result<Vec<RetainedCopy>> {
+    pub fn retained_copies(&self, id: Uuid) -> Result<Vec<RetainedCopy>> {
         let book_dir = self.books.join(id.to_string());
         directory(&book_dir)?;
         let conflicts = book_dir.join(CONFLICTS_DIR);
@@ -278,7 +280,7 @@ impl Library {
     /// copies; [`Error::InvalidEncoding`] when the bytes are not UTF-8;
     /// [`Error::InvalidSidecar`] when the copy is not a regular file; every error of
     /// [`Library::retained_copies`]; [`Error::Io`] for OS failures.
-    pub(crate) fn read_retained(&self, id: Uuid, copy: &RetainedCopy) -> Result<String> {
+    pub fn read_retained(&self, id: Uuid, copy: &RetainedCopy) -> Result<String> {
         if !self.retained_copies(id)?.contains(copy) {
             return Err(Error::InvalidLocation);
         }

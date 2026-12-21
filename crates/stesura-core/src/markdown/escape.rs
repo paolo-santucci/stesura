@@ -210,6 +210,7 @@ pub(super) fn escape_text(text: &str, position: Position) -> String {
 /// Returns `false` when the table prescribes no escape for that character,
 /// when the spelling differs, and when `index` is out of range, so the caller
 /// keeps the source unchanged as an unknown inline.
+#[cfg(test)]
 pub(super) fn is_canonical_escape(
     text: &str,
     index: usize,

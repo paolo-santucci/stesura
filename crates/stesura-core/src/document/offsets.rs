@@ -31,12 +31,11 @@ struct Leaf {
     len: usize,
 }
 
-/// One block: its start in the visible text, its length (without the separator
-/// newline that follows it) and its leaves in document order.
+/// One block: its start in the visible text and its leaves in document order.
+/// The separator newline that follows it belongs to the block (see `locate`).
 #[derive(Debug)]
 struct BlockSpan {
     start: usize,
-    len: usize,
     leaves: Vec<Leaf>,
 }
 
@@ -90,7 +89,7 @@ impl Body {
                     len = 1;
                 }
             }
-            blocks.push(BlockSpan { start, len, leaves });
+            blocks.push(BlockSpan { start, leaves });
             // The separator newline after the block belongs to it (see `locate`).
             start += len + 1;
         }

@@ -14,7 +14,7 @@
 
 use super::book_file::BookFile;
 use super::journal::record::{FileWrite, Intent, OperationKind};
-use super::{BookState, DamageReason, Library, Manifest, OpenedBook};
+use super::{BookState, DamageReason, Library, Manifest, OpenedBook, RecoveryOutcome};
 use crate::Error;
 use std::collections::BTreeMap;
 use std::fs;
@@ -484,29 +484,19 @@ fn the_handle_that_saved_first_stays_usable() {
 // Listing (FR-24 to FR-26)
 // ---------------------------------------------------------------------------
 
-/// A pending-save record in the earlier layout that replaces the first chapter
-/// of `opened` (its text on disk is `before`) with `after`. It is the only
-/// pending record a public entry point recovers until TASK-40 makes the typed
-/// recovery public, and that layout holds only the earlier plain-prose
-/// encoding, so the recoverable book is created and saved rather than copied
-/// from a golden directory.
-fn write_recoverable_intent(dir: &Path, opened: &OpenedBook, before: &str, after: &str) {
-    let chapter = opened.manifest.chapters[0].id;
-    let mut write = toml::Table::new();
-    write.insert("id".into(), toml::Value::String(chapter.to_string()));
-    write.insert("before".into(), toml::Value::String(before.into()));
-    write.insert("after".into(), toml::Value::String(after.into()));
-    let mut record = toml::Table::new();
-    record.insert("version".into(), toml::Value::Integer(1));
-    record.insert(
-        "manifest".into(),
-        toml::Value::try_from(&opened.manifest).unwrap(),
+/// A pending text intent that replaces the first chapter of `opened` with
+/// `after`, written to `dir` as the record an interrupted save leaves.
+fn write_recoverable_intent(dir: &Path, opened: &OpenedBook, after: &str) {
+    let file = BookFile::Chapter(opened.manifest.chapters[0].id);
+    let intent = Intent::new(
+        OperationKind::Text,
+        vec![FileWrite {
+            file,
+            before: file.read_text(dir).unwrap(),
+            after: Some(after.into()),
+        }],
     );
-    record.insert(
-        "chapters".into(),
-        toml::Value::Array(vec![toml::Value::Table(write)]),
-    );
-    fs::write(dir.join(INTENT_FILE), toml::to_string(&record).unwrap()).unwrap();
+    fs::write(dir.join(INTENT_FILE), toml::to_string(&intent).unwrap()).unwrap();
 }
 
 /// A library with one book in each state the listing distinguishes. Returns
@@ -526,7 +516,7 @@ fn mixed_library() -> (TempLibrary, [Uuid; 5]) {
         .path()
         .join("books")
         .join(recoverable.manifest.book.id.to_string());
-    write_recoverable_intent(&recoverable_dir, &recoverable, "uno", "due");
+    write_recoverable_intent(&recoverable_dir, &recoverable, "due\n");
 
     let manifest = fs::read_to_string(version_one.dir.join("book.toml")).unwrap();
     fs::write(
@@ -606,13 +596,12 @@ fn recovery_started_from_the_listing_finishes_the_write_and_the_book_opens() {
         |book| book.manifest.book.id == recoverable && book.state == BookState::RecoveryPending
     ));
 
-    // The typed `RecoveryOutcome` entry point replaces the boolean one in TASK-40;
-    // until then this is the recovery the listing hands over to.
+    // The typed recovery the listing hands over to.
     let recovered = library.library.recover_pending(recoverable).unwrap();
 
     let opened = library.library.load(recoverable).unwrap();
     let first = opened.manifest.chapters[0].id;
-    assert!(recovered);
+    assert_eq!(recovered, RecoveryOutcome::Replayed);
     assert_eq!(opened.chapter_prose(first).unwrap(), "due");
 }
 

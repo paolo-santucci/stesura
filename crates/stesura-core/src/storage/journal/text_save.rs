@@ -1,6 +1,6 @@
 //! Text and document saves. The typed builder and validator produce and check
-//! `OperationKind::Text` and `Document` intents over a [`BookDocument`]; the
-//! legacy roll-forward `save_manuscript` stays until it is switched over.
+//! `OperationKind::Text` and `Document` intents over a [`BookDocument`];
+//! `save_manuscript` is the transitional save over a prose manuscript.
 //! Staging and replay stay in the parent.
 
 use super::record::{FileWrite, Intent as Record, OperationKind};
@@ -243,57 +243,64 @@ pub(super) fn validate(intent: &Record) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::fault;
     use super::super::tests::{fixture, intent};
     use super::*;
     use crate::manuscript::Position;
 
     #[test]
     fn interrupted_batch_recovers_after_each_durable_write() {
-        for stop in 0..2 {
-            let (root, library, book) = fixture();
+        // Reaches: IntentStaged, then staged and published for each of the two
+        // chapters; the sixth point, after the clear, leaves nothing to recover.
+        for stop in 1..=5 {
+            let (root, library, mut book) = fixture();
             let id = book.manifest.book.id;
+            let ids = [0, 1, 2].map(|index| book.manifest.chapters[index].id);
             let intent = intent(&book);
-            {
-                let _lock = library.lock_book(id).unwrap();
-                library.stage_intent(id, &intent).unwrap();
-                let result = library.replay(id, &intent, |index| {
-                    if index == stop {
-                        Err(io::Error::other("simulated interruption"))
-                    } else {
-                        Ok(())
-                    }
-                });
-                assert!(matches!(result, Err(Error::Io(_))));
-            }
+            fault::fail_at(stop);
+            let result = library.apply_intent(id, &mut book.baseline, &intent);
+            assert!(matches!(result, Err(Error::Io(_))), "stop {stop}");
             let reopened = Library::open(root.path()).unwrap();
             assert!(reopened.has_pending_save(id).unwrap());
             assert!(matches!(reopened.load(id), Err(Error::RecoveryRequired)));
-            assert!(reopened.recover_pending(id).unwrap());
-            assert!(!reopened.recover_pending(id).unwrap());
-            let saved = reopened.load(id).unwrap();
-            assert_eq!(saved.chapter_prose(intent.chapters[0].id).unwrap(), "È");
-            assert_eq!(saved.chapter_prose(intent.chapters[1].id).unwrap(), "🌱");
             assert_eq!(
-                saved.chapter_prose(book.manifest.chapters[2].id).unwrap(),
-                "three"
+                reopened.recover_pending(id).unwrap(),
+                RecoveryOutcome::Replayed,
+                "stop {stop}"
             );
+            assert_eq!(
+                reopened.recover_pending(id).unwrap(),
+                RecoveryOutcome::NothingPending
+            );
+            let saved = reopened.load(id).unwrap();
+            assert_eq!(saved.chapter_prose(ids[0]).unwrap(), "È");
+            assert_eq!(saved.chapter_prose(ids[1]).unwrap(), "🌱");
+            assert_eq!(saved.chapter_prose(ids[2]).unwrap(), "three");
             assert_eq!(saved.manifest, book.manifest);
         }
     }
 
     #[test]
-    fn conflict_stops_recovery_before_replacing_other_destinations() {
+    fn divergence_keeps_both_versions_before_replacing_other_destinations() {
         let (_root, library, book) = fixture();
         let id = book.manifest.book.id;
         let intent = intent(&book);
-        library.stage_intent(id, &intent).unwrap();
-        let second = library.chapter_path(id, intent.chapters[1].id).unwrap();
+        intent.stage(&library.books.join(id.to_string())).unwrap();
+        let second = library
+            .chapter_path(id, book.manifest.chapters[1].id)
+            .unwrap();
         fs::write(&second, "external").unwrap();
-        assert!(matches!(library.recover_pending(id), Err(Error::Conflict)));
+        assert_eq!(
+            library.recover_pending(id).unwrap(),
+            RecoveryOutcome::KeptBoth { retained: 2 }
+        );
         assert_eq!(fs::read_to_string(second).unwrap(), "external");
-        let first = library.chapter_path(id, intent.chapters[0].id).unwrap();
+        let first = library
+            .chapter_path(id, book.manifest.chapters[0].id)
+            .unwrap();
         assert_eq!(fs::read_to_string(first).unwrap(), "one");
-        assert!(library.has_pending_save(id).unwrap());
+        assert!(!library.has_pending_save(id).unwrap());
+        assert_eq!(library.retained_copies(id).unwrap().len(), 2);
     }
 
     #[test]

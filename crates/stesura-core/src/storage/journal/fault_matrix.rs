@@ -6,7 +6,7 @@
 //! error is injected right after that step (`fault::fail_at(k)`, k from 1 to the
 //! operation's reach count). The test then plays the part of a new process:
 //! it opens a fresh [`Library`], and checks that the book is listed and never
-//! damaged, that `recover_intent` finishes the operation, that the book loads
+//! damaged, that `recover_pending` finishes the operation, that the book loads
 //! and that its files are byte-for-byte those of an uninterrupted run, so every
 //! word the operation had flushed is still there.
 //!
@@ -433,7 +433,7 @@ fn run_first_fault_matrix() -> usize {
                 state_after_fault(k, reference.reach),
                 &label,
             );
-            let outcome = library.recover_intent(scene.ids.book).unwrap();
+            let outcome = library.recover_pending(scene.ids.book).unwrap();
             assert_eq!(outcome, outcome_after_fault(k, reference.reach), "{label}");
             assert_matches_reference(operation, &library, &scene, &reference, &label);
             pairs += 1;
@@ -476,7 +476,7 @@ fn second_fault_during_recovery_still_converges_to_the_uninterrupted_state() {
             run_interrupted(operation, &mut probe, k);
             let probe_library = probe.reopened();
             fault::fail_at(usize::MAX);
-            probe_library.recover_intent(probe.ids.book).unwrap();
+            probe_library.recover_pending(probe.ids.book).unwrap();
             let recovery_reach = fault::points();
             assert!(recovery_reach >= 1, "{} k={k}", operation.name);
 
@@ -486,7 +486,7 @@ fn second_fault_during_recovery_still_converges_to_the_uninterrupted_state() {
                 run_interrupted(operation, &mut scene, k);
                 let library = scene.reopened();
                 fault::fail_at(j);
-                let second = library.recover_intent(scene.ids.book);
+                let second = library.recover_pending(scene.ids.book);
                 assert!(matches!(second, Err(Error::Io(_))), "{label}: {second:?}");
                 assert_listed(
                     &library,
@@ -494,7 +494,7 @@ fn second_fault_during_recovery_still_converges_to_the_uninterrupted_state() {
                     state_after_fault(j, recovery_reach),
                     &label,
                 );
-                let outcome = library.recover_intent(scene.ids.book).unwrap();
+                let outcome = library.recover_pending(scene.ids.book).unwrap();
                 assert_eq!(outcome, outcome_after_fault(j, recovery_reach), "{label}");
                 assert_matches_reference(operation, &library, &scene, &reference, &label);
                 pairs += 1;
@@ -534,7 +534,7 @@ fn destination_edited_outside_keeps_both_versions_at_every_pending_step() {
             let external = edit_outside(&book_dir.join(diverged.relative_path()));
             let intended: Vec<_> = intent.writes.iter().filter(|w| w.after.is_some()).collect();
 
-            let outcome = library.recover_intent(scene.ids.book).unwrap();
+            let outcome = library.recover_pending(scene.ids.book).unwrap();
 
             assert_eq!(
                 outcome,
@@ -622,7 +622,7 @@ fn orphan_tmp_entries_never_damage_block_or_vanish_at_any_step() {
                 state_after_fault(k, reference.reach),
                 &label,
             );
-            let outcome = library.recover_intent(scene.ids.book).unwrap();
+            let outcome = library.recover_pending(scene.ids.book).unwrap();
             assert_eq!(outcome, outcome_after_fault(k, reference.reach), "{label}");
             assert_matches_reference(operation, &library, &scene, &reference, &label);
             for (path, expected) in &orphans {

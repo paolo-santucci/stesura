@@ -11,7 +11,6 @@ use journal::{build_append_intent, state_after};
 use manifest::SCHEMA_VERSION;
 use serde::{Deserialize, Serialize};
 use sidecar::{parse_annotations, parse_darlings_index, parse_notes_index, NoteTargetEntry};
-use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -28,7 +27,7 @@ mod metadata_change;
 mod sidecar;
 mod structural_command;
 
-pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit};
+pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit, RecoveryOutcome, RetainedCopy};
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
@@ -39,7 +38,7 @@ pub use structural_command::StructuralCommand;
 ///
 /// Every mutator refreshes `manifest`, `document` and `baseline` after its
 /// write. `markdown` is a transitional mirror of the chapter files that the
-/// remaining legacy journal paths still read; it is removed with them.
+/// legacy mutators still read; it is removed with them.
 pub struct OpenedBook {
     pub manifest: Manifest,
     markdown: Vec<String>,
@@ -328,37 +327,18 @@ impl Library {
         ChapterMetadataChange::reorder(opened, id, destination)?.apply(self, opened)
     }
 
-    /// A comparison protocol, not a distributed lock: external applications
-    /// can still race the final rename. Full conflict recovery remains a gate.
-    fn verify(&self, opened: &OpenedBook) -> Result<()> {
-        self.require_no_pending(opened.manifest.book.id)?;
-        if self.manifest(opened.manifest.book.id)? != opened.manifest
-            || opened.markdown.len() != opened.manifest.chapters.len()
-        {
-            return Err(Error::Conflict);
-        }
-        for (chapter, source) in opened.manifest.chapters.iter().zip(&opened.markdown) {
-            let path = self.chapter_path(opened.manifest.book.id, chapter.id)?;
-            if regular_text(&path)? != *source {
-                return Err(Error::Conflict);
-            }
-        }
-        Ok(())
-    }
-
     /// Compares the files recorded at load with the disk (FR-19, FR-20).
     ///
-    /// Unlike the legacy `verify`, which compares `markdown` and the manifest
-    /// and reports `Conflict`, this checks every recorded file, sidecars and
-    /// note and Darling bodies included, and reports `ExternalChange`. The legacy
-    /// mutators do not refresh the baseline, so only the document-based
-    /// mutators (TASK-35 on) may rely on it after a write.
+    /// Checks every recorded file, sidecars and note and Darling bodies
+    /// included, and reports `ExternalChange`. Production mutators verify the
+    /// baseline inside `apply_intent`; this entry point serves the tests.
     ///
     /// # Errors
     ///
     /// [`Error::RecoveryRequired`] when an intent is pending,
     /// [`Error::ExternalChange`] for the first recorded file that differs, and
     /// [`Error::Io`] for an OS failure.
+    #[cfg(test)]
     pub(crate) fn verify_baseline(&self, opened: &OpenedBook) -> Result<()> {
         let id = opened.manifest.book.id;
         self.require_no_pending(id)?;
@@ -367,6 +347,7 @@ impl Library {
         opened.baseline.verify(&book_dir)
     }
 
+    #[cfg(test)]
     fn manifest(&self, id: Uuid) -> Result<Manifest> {
         directory(&self.books)?;
         let book_dir = self.books.join(id.to_string());
@@ -379,6 +360,7 @@ impl Library {
         Ok(manifest)
     }
 
+    #[cfg(test)]
     fn chapter_path(&self, book_id: Uuid, chapter_id: Uuid) -> Result<PathBuf> {
         let book = self.books.join(book_id.to_string());
         directory(&book)?;
@@ -487,6 +469,7 @@ fn directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn regular_text(path: &Path) -> Result<String> {
     if !fs::symlink_metadata(path)?.file_type().is_file() {
         return Err(Error::InvalidBook);

@@ -7,8 +7,8 @@
 //! structural validation, and the durable lifecycle of the record file: read,
 //! stage (no-clobber) and clear. It does not know how to replay an intent or
 //! how a given operation builds its writes; per-kind validators and replay
-//! belong to their own modules. The legacy version-1 intent in `journal.rs`
-//! is a separate type and is not touched here.
+//! belong to their own modules. A record of another schema version, including
+//! the retired version 1, is never migrated (D-08).
 
 use super::JOURNAL_NAME;
 use crate::storage::book_file::BookFile;

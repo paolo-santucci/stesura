@@ -1,0 +1,13 @@
+schema_version = 2
+
+[book]
+id = "00000000-0000-4000-8000-000001000008"
+title = "Golden foreign_heading"
+language = "en"
+format = "novel"
+restart_numbering_by_part = false
+
+[[chapters]]
+id = "00000000-0000-4000-8000-000002000008"
+kind = "chapter"
+file = "manuscript/00000000-0000-4000-8000-000002000008.md"

@@ -45,8 +45,9 @@ impl ProjectedGroup {
     /// Apply an edit relative to the preceding preview.
     ///
     /// # Errors
-    /// An invalid edit reports [`Error::InvalidLocation`] or
-    /// [`Error::UnsupportedText`] and permanently invalidates this group,
+    /// An invalid edit reports [`Error::InvalidLocation`],
+    /// [`Error::UnsupportedText`] or [`Error::ProtectedContent`] and permanently
+    /// invalidates this group,
     /// which then reports [`Error::StaleProjection`].
     pub fn replace(&mut self, edit: &ProjectedEdit<'_>) -> Result<Position> {
         if self.invalid {

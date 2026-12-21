@@ -21,14 +21,14 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
         .build();
     app.register(None::<&gio::Cancellable>)?;
     let (window, state) = build_window(&app, Library::open(root.path())?);
-    state.entry.set_text("Il ponte");
+    state.shelf.entry.set_text("Il ponte");
     state.create_book();
     assert_eq!(
         state.stack.visible_child_name().as_deref(),
         Some("manuscript")
     );
     let id = state.current.borrow().as_ref().unwrap().manifest.book.id;
-    let buffer = state.editor.buffer();
+    let buffer = state.editor.view.buffer();
     let prose = "Elisa arrivò.\n«Sono qui». 🌱";
     buffer.begin_user_action();
     buffer.insert_at_cursor(prose);

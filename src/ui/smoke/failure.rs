@@ -29,7 +29,7 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
 }
 
 fn assert_status(state: &Workspace, expected: &str) {
-    assert_eq!(state.library_status.text(), expected);
+    assert_eq!(state.shelf.status.text(), expected);
 }
 
 fn assert_not_entered(state: &Workspace) {
@@ -42,7 +42,7 @@ fn book_directory(root: &Path, id: Uuid) -> std::path::PathBuf {
 }
 
 fn rejects_blank_title(state: &Rc<Workspace>) {
-    state.entry.set_text("   ");
+    state.shelf.entry.set_text("   ");
     state.create_book();
     assert_status(
         state,
@@ -51,9 +51,9 @@ fn rejects_blank_title(state: &Rc<Workspace>) {
             "Inserisci un titolo non vuoto e senza caratteri di controllo.",
         ),
     );
-    assert_eq!(state.entry.text(), "   ");
+    assert_eq!(state.shelf.entry.text(), "   ");
     assert_not_entered(state);
-    state.entry.set_text("");
+    state.shelf.entry.set_text("");
 }
 
 fn keeps_text_on_external_change(
@@ -66,7 +66,7 @@ fn keeps_text_on_external_change(
     state.open_book(id);
     let baseline = fs::read(&chapter)?;
     fs::write(&chapter, "external")?;
-    let buffer = state.editor.buffer();
+    let buffer = state.editor.view.buffer();
     buffer.set_text("Non salvato. 🌱");
 
     let expected = format!(
@@ -78,8 +78,8 @@ fn keeps_text_on_external_change(
         ),
     );
     let assert_protected = || -> std::io::Result<()> {
-        assert_eq!(state.editor_status.text(), expected);
-        assert!(state.retry.is_visible());
+        assert_eq!(state.editor.status.text(), expected);
+        assert!(state.editor.retry.is_visible());
         assert_eq!(
             buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
             "Non salvato. 🌱"
@@ -89,7 +89,7 @@ fn keeps_text_on_external_change(
     };
     assert!(!state.flush());
     assert_protected()?;
-    state.retry.emit_clicked();
+    state.editor.retry.emit_clicked();
     assert_protected()?;
 
     fs::write(&chapter, baseline)?;
@@ -140,7 +140,7 @@ fn reports_corrupt_journal(
     let journal = book_directory(root, id).join(".pending-save.toml");
     fs::write(&journal, "SEGRETO-7f3a = [")?;
     state.open_book(id);
-    state.confirm_recovery.emit_clicked();
+    state.shelf.confirm_recovery.emit_clicked();
     assert_status(
         state,
         &format!(
@@ -157,7 +157,7 @@ fn reports_corrupt_journal(
     );
     assert_eq!(fs::read_to_string(&journal)?, "SEGRETO-7f3a = [");
     assert_not_entered(state);
-    state.cancel_recovery.emit_clicked();
+    state.shelf.cancel_recovery.emit_clicked();
     fs::remove_file(journal)?;
     Ok(())
 }
@@ -238,7 +238,7 @@ enum Row {
 
 fn rows(state: &Workspace) -> Vec<Row> {
     let mut rows = Vec::new();
-    let mut child = state.list.first_child();
+    let mut child = state.shelf.list.first_child();
     // Walks the list top to bottom, so the vector keeps the display order.
     while let Some(widget) = child {
         rows.push(match widget.downcast_ref::<gtk::Button>() {
@@ -314,7 +314,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
     // widget and the list order is the Tab order.
     // <!-- CANON GAP: library-row states (damaged, recovery pending) have no canon IDs (spec 6.1). -->
     let root_text = root.path().to_string_lossy().into_owned();
-    let mut child = state.list.first_child();
+    let mut child = state.shelf.list.first_child();
     while let Some(widget) = child {
         if let Some(label) = widget.downcast_ref::<gtk::Label>() {
             let text = label.text().to_string();
@@ -353,9 +353,9 @@ pub(super) fn lists_damaged_and_recoverable_books(
     // The recoverable button starts the prompt; confirming replays the intent
     // and the outcome message replaces the prompt text.
     state.open_book(pending);
-    assert!(state.recovery.is_visible());
-    state.confirm_recovery.emit_clicked();
-    assert!(!state.recovery.is_visible());
+    assert!(state.shelf.recovery.is_visible());
+    state.shelf.confirm_recovery.emit_clicked();
+    assert!(!state.shelf.recovery.is_visible());
     assert_status(
         &state,
         &library_text::recovery_text(RecoveryOutcome::Replayed),
@@ -374,7 +374,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
     let (diverged, chapter, _) = pending_book(&library, root.path(), "Diverged", "Mio testo.\n")?;
     fs::write(&chapter, "external")?;
     state.open_book(diverged);
-    state.confirm_recovery.emit_clicked();
+    state.shelf.confirm_recovery.emit_clicked();
     assert_status(
         &state,
         &library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 }),

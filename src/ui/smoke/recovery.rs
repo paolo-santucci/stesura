@@ -27,11 +27,11 @@ pub(super) fn recovery_smoke(
     let source = failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
 
     state.open_book(id);
-    assert!(state.recovery.is_visible());
+    assert!(state.shelf.recovery.is_visible());
     assert_eq!(state.recovery_id.get(), Some(id));
     assert!(state.current.borrow().is_none());
-    state.cancel_recovery.emit_clicked();
-    assert!(!state.recovery.is_visible());
+    state.shelf.cancel_recovery.emit_clicked();
+    assert!(!state.shelf.recovery.is_visible());
     assert_eq!(fs::read_to_string(&journal)?, source);
     assert_eq!(fs::read_to_string(&chapter_path)?, before);
 
@@ -39,13 +39,13 @@ pub(super) fn recovery_smoke(
     // are kept and the outcome message says so.
     state.open_book(id);
     fs::write(&chapter_path, "external")?;
-    state.confirm_recovery.emit_clicked();
-    assert!(!state.recovery.is_visible());
+    state.shelf.confirm_recovery.emit_clicked();
+    assert!(!state.shelf.recovery.is_visible());
     assert_eq!(fs::read_to_string(&chapter_path)?, "external");
     assert!(!state.library.has_pending_save(id)?);
     assert!(state.current.borrow().is_none());
     assert_eq!(
-        state.library_status.text(),
+        state.shelf.status.text(),
         library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 })
     );
 
@@ -54,15 +54,15 @@ pub(super) fn recovery_smoke(
     fs::write(&chapter_path, &before)?;
     failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
     state.open_book(id);
-    state.confirm_recovery.emit_clicked();
-    assert!(!state.recovery.is_visible());
+    state.shelf.confirm_recovery.emit_clicked();
+    assert!(!state.shelf.recovery.is_visible());
     assert!(!state.library.has_pending_save(id)?);
     assert_eq!(fs::read_to_string(&chapter_path)?, after);
     state.open_book(id);
     assert_eq!(
-        state.editor.buffer().text(
-            &state.editor.buffer().start_iter(),
-            &state.editor.buffer().end_iter(),
+        state.editor.view.buffer().text(
+            &state.editor.view.buffer().start_iter(),
+            &state.editor.view.buffer().end_iter(),
             true
         ),
         "Recuperato. 🌱"

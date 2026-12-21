@@ -1,7 +1,6 @@
 //! Gettext start-up binding, the language of a new book, and the inline
 //! English/Italian selection that the catalogs are replacing.
 
-use super::error_text::Message;
 use gettextrs::LocaleCategory;
 use gtk::glib;
 use std::fmt;
@@ -81,10 +80,6 @@ pub(super) fn tr(english: &'static str, italian_text: &'static str) -> &'static 
     } else {
         english
     }
-}
-
-pub(super) fn tr_message(message: Message) -> &'static str {
-    tr(message.english, message.italian)
 }
 
 /// Turns a POSIX locale name into a BCP 47-style tag: `it_IT.UTF-8` becomes

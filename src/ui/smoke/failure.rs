@@ -1,10 +1,11 @@
 //! Failure paths of the live GUI on a synthetic library of their own: each one
-//! must show only its translated pair and keep its protective behaviour. Prints
+//! must show only its translated message and keep its protective behaviour. Prints
 //! nothing, so the smoke output lines stay as they are.
 
+use crate::ui::library_text;
 use crate::ui::window::{build_window, Workspace};
-use crate::ui::{library_text, tr};
 use adw::prelude::*;
+use gettextrs::{gettext, pgettext};
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
@@ -14,10 +15,7 @@ use uuid::Uuid;
 pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let (window, state) = build_window(app, Library::open(root.path())?);
-    assert_status(
-        &state,
-        tr("Create your first book.", "Crea il tuo primo libro."),
-    );
+    assert_status(&state, &gettext("Create your first book."));
     rejects_blank_title(&state);
     keeps_text_on_external_change(&state, root.path())?;
     refuses_two_chapters(&state)?;
@@ -46,10 +44,7 @@ fn rejects_blank_title(state: &Rc<Workspace>) {
     state.create_book();
     assert_status(
         state,
-        tr(
-            "Enter a nonempty title without control characters.",
-            "Inserisci un titolo non vuoto e senza caratteri di controllo.",
-        ),
+        &gettext("Enter a nonempty title without control characters."),
     );
     assert_eq!(state.shelf.entry.text(), "   ");
     assert_not_entered(state);
@@ -69,13 +64,9 @@ fn keeps_text_on_external_change(
     let buffer = state.editor.view.buffer();
     buffer.set_text("Non salvato. 🌱");
 
-    let expected = format!(
-        "{}: {}",
-        tr("Not saved", "Non salvato"),
-        tr(
-            "A file of this book changed outside Stesura. Nothing was changed.",
-            "Un file di questo libro è stato modificato fuori da Stesura. Non è stato modificato nulla.",
-        ),
+    let expected = gettext("Not saved: {reason}").replace(
+        "{reason}",
+        &gettext("A file of this book changed outside Stesura. Nothing was changed."),
     );
     let assert_protected = || -> std::io::Result<()> {
         assert_eq!(state.editor.status.text(), expected);
@@ -104,10 +95,7 @@ fn refuses_two_chapters(state: &Rc<Workspace>) -> Result<(), Box<dyn std::error:
     state.open_book(book.manifest.book.id);
     assert_status(
         state,
-        tr(
-            "The current editor only supports one chapter. The book was not changed.",
-            "L'editor attuale supporta un solo capitolo. Il libro non è stato modificato.",
-        ),
+        &gettext("The current editor only supports one chapter. The book was not changed."),
     );
     assert_not_entered(state);
     Ok(())
@@ -123,10 +111,7 @@ fn reports_missing_chapter_file(
     state.open_book(id);
     assert_status(
         state,
-        tr(
-            "The library files could not be read or written. Check that the disk is available and not full.",
-            "Impossibile leggere o scrivere i file della libreria. Verifica che il disco sia disponibile e non pieno.",
-        ),
+        &gettext("The library files could not be read or written. Check that the disk is available and not full."),
     );
     assert_not_entered(state);
     Ok(())
@@ -143,15 +128,10 @@ fn reports_corrupt_journal(
     state.shelf.confirm_recovery.emit_clicked();
     assert_status(
         state,
-        &format!(
-            "{}: {}",
-            tr(
-                "Recovery stopped. The recovery record is retained",
-                "Recupero interrotto. Il registro di recupero è conservato",
-            ),
-            tr(
+        &gettext("Recovery stopped. The recovery record is retained: {reason}").replace(
+            "{reason}",
+            &gettext(
                 "The recovery record of this book cannot be read. It has been kept unchanged.",
-                "Il registro di recupero di questo libro non è leggibile. È stato conservato senza modifiche.",
             ),
         ),
     );
@@ -298,10 +278,9 @@ pub(super) fn lists_damaged_and_recoverable_books(
     // Books first (sorted by title), then damaged directories (sorted by ID).
     let expected = [
         Row::Button("Healthy".to_owned()),
-        Row::Button(format!(
-            "Pending · {}",
-            tr("Recovery required", "Recupero necessario")
-        )),
+        Row::Button(
+            pgettext("book row", "{title} · Recovery required").replace("{title}", "Pending"),
+        ),
         Row::Label(library_text::damage_text(first, reason(first))),
         Row::Label(library_text::damage_text(second, reason(second))),
     ];
@@ -333,19 +312,13 @@ pub(super) fn lists_damaged_and_recoverable_books(
     state.open_book(corrupt);
     assert_status(
         &state,
-        tr(
-            "This book's files are not in a format Stesura supports. The original files were not changed.",
-            "I file di questo libro non sono in un formato supportato da Stesura. I file originali non sono stati modificati.",
-        ),
+        &gettext("This book's files are not in a format Stesura supports. The original files were not changed."),
     );
     assert_not_entered(&state);
     state.open_book(old);
     assert_status(
         &state,
-        tr(
-            "This book was saved in a format version that this Stesura cannot read. Nothing was changed.",
-            "Questo libro è stato salvato in una versione del formato che questa versione di Stesura non può leggere. Non è stato modificato nulla.",
-        ),
+        &gettext("This book was saved in a format version that this Stesura cannot read. Nothing was changed."),
     );
     assert_not_entered(&state);
     assert_eq!(fs::read_to_string(&corrupt_manifest)?, "SEGRETO-7f3a = [");

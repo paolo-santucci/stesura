@@ -1,5 +1,7 @@
 mod ui;
 
+use gettextrs::gettext;
+
 fn main() -> std::process::ExitCode {
     // Must stay first: init calls setlocale, which is unsound once threads exist.
     if let Err(error) = ui::init() {
@@ -9,7 +11,7 @@ fn main() -> std::process::ExitCode {
     let result = match args.as_slice() {
         [] => ui::run(),
         [flag] if flag == "--smoke" => ui::smoke(),
-        _ => Err("Usage: stesura [--smoke]".into()),
+        _ => Err(gettext("Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR REPORT-FILE]").into()),
     };
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,

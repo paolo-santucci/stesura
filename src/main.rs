@@ -1,6 +1,10 @@
 mod ui;
 
 fn main() -> std::process::ExitCode {
+    // Must stay first: init calls setlocale, which is unsound once threads exist.
+    if let Err(error) = ui::init() {
+        eprintln!("{error}");
+    }
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
         [] => ui::run(),

@@ -58,6 +58,30 @@ class GiAtspi:
                     return found
         return None
 
+    def _describe(self):
+        """Application names and the matching app's accessible tree, for the failure message."""
+        from gi.repository import Atspi
+        desktop = Atspi.get_desktop(0)
+        names = []
+        tree = []
+
+        def walk(node, depth):
+            if depth > 6:
+                return
+            tree.append("%s%s:%s text=%s" % ("  " * depth, node.get_role_name(), node.get_name(),
+                                            node.get_text_iface() is not None))
+            for i in range(node.get_child_count()):
+                walk(node.get_child_at_index(i), depth + 1)
+
+        for i in range(desktop.get_child_count()):
+            app = desktop.get_child_at_index(i)
+            if app is None:
+                continue
+            names.append(app.get_name())
+            if app.get_name() == self._app_name:
+                walk(app, 0)
+        return "apps=%r wanted=%r tree=\n%s" % (names, self._app_name, "\n".join(tree[:60]))
+
     @staticmethod
     def _find_text(node):
         if node.get_text_iface() is not None:
@@ -74,7 +98,7 @@ class GiAtspi:
             self._text = self._locate_text()
             if self._text is None:
                 if time.monotonic() > deadline:
-                    raise RuntimeError("accessible text widget not found")
+                    raise RuntimeError("accessible text widget not found: " + self._describe())
                 time.sleep(0.2)
         return self._text.get_caret_offset(), self._text.get_character_count()
 

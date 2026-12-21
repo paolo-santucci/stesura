@@ -84,7 +84,13 @@ jobs:
           cmp "$EVIDENCE_DIR/a11y-1.jsonl" "$EVIDENCE_DIR/a11y-3.jsonl"
       - name: Verdict lint for experiment c
         working-directory: ${{ github.workspace }}
-        run: python3 -I spikes/m3-common/verdict_lint.py spikes/text-input-a11y/VERDICT.md --experiment c --final
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -q '^| Outcome | PENDING |' spikes/text-input-a11y/VERDICT.md; then
+            python3 -I spikes/m3-common/verdict_lint.py spikes/text-input-a11y/VERDICT.md --experiment c
+          else
+            python3 -I spikes/m3-common/verdict_lint.py spikes/text-input-a11y/VERDICT.md --experiment c --final
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

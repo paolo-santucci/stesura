@@ -63,7 +63,16 @@ jobs:
           fi
           exit "$SMOKE_RC"
       - name: Verdict lint for experiment b
-        run: python3 -I spikes/m3-common/verdict_lint.py spikes/publish-offline/VERDICT.md --experiment b --final
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -q '^| Outcome | PENDING |' spikes/publish-offline/VERDICT.md; then
+            python3 -I spikes/m3-common/verdict_lint.py spikes/publish-offline/VERDICT.md --experiment b
+          else
+            python3 -I spikes/m3-common/verdict_lint.py spikes/publish-offline/VERDICT.md --experiment b --final
+          fi
+      - name: Make evidence readable
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" evidence || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

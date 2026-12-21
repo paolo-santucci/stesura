@@ -15,6 +15,9 @@
 #   - the desktop/packaging validators: desktop-file-utils, appstream
 #   - Typst (the publication spike) and poppler-utils (PDF inspection)
 #   - Xvfb, D-Bus and xdotool for headless and keyboard smoke tests
+#   - the AT-SPI accessibility bus (at-spi2-core) and pyatspi, so GTK
+#     exposes its accessibility tree under dbus-run-session and tests can
+#     read it
 #   - flatpak-builder with the GNOME 50 Platform and SDK and the Freedesktop
 #     25.08 Rust extension the Flatpak manifest uses, installed system-wide
 #   - a crate cache seed for Cargo.lock, copied into the user's ~/.cargo by
@@ -52,6 +55,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   packaging:  appstream desktop-file-utils flatpak flatpak-builder
 #   PDF:        poppler-utils
 #   headless:   D-Bus, Xvfb, xauth, xdotool, fonts, wayland-utils
+#   a11y:       at-spi2-core (the bus a private session D-Bus starts on
+#               demand) and python3-pyatspi (reads GTK's accessibility tree)
 # then the user and the directories Rust and the crate seed go into.
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
@@ -60,6 +65,7 @@ RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
         appstream desktop-file-utils poppler-utils \
         dbus dbus-x11 fonts-dejavu-core fonts-liberation wayland-utils xauth \
         xdotool xvfb \
+        at-spi2-core python3-pyatspi \
         flatpak flatpak-builder \
  && dbus-uuidgen --ensure \
  && /usr/local/lib/common-container/install/user.sh \

@@ -209,13 +209,13 @@ mod tests {
     use crate::features::{FeatureRegistry, FeatureStates};
     use crate::Error;
     use std::collections::BTreeMap;
-    use std::fs;
+    use std::fs::{self, TryLockError};
     use std::os::unix::fs::{symlink, PermissionsExt};
     use std::path::{Path, PathBuf};
     use std::process::Command;
     use std::sync::{mpsc, Barrier};
     use std::thread;
-    use std::time::{Duration, SystemTime};
+    use std::time::{Duration, Instant, SystemTime};
 
     const VALID: &str = "schema_version = 1\n[features]\nfixture = true\n";
 
@@ -431,8 +431,36 @@ mod tests {
     }
 
     /// Whether nothing holds the library lock.
+    ///
+    /// Retries for a bounded time while the lock is busy: a child that another
+    /// test is spawning holds a copy of every descriptor between fork and exec,
+    /// which keeps a released lock busy for that long. A lock that is really
+    /// still held stays busy past the deadline.
     fn lock_is_free(root: &Path) -> bool {
-        fs::File::open(root.join(LOCK)).unwrap().try_lock().is_ok()
+        let file = fs::File::open(root.join(LOCK)).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        // Ends on the first answer that is not "busy", or at the deadline.
+        loop {
+            match file.try_lock() {
+                Ok(()) => return true,
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => return false,
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_lock_is_not_reported_free() {
+        let root = tempfile::tempdir().unwrap();
+        let holder = fs::File::create(root.path().join(LOCK)).unwrap();
+        holder.lock().unwrap();
+
+        assert!(!lock_is_free(root.path()));
+
+        drop(holder);
+        assert!(lock_is_free(root.path()));
     }
 
     #[test]

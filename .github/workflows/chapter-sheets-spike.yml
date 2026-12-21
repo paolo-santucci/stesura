@@ -104,7 +104,7 @@ jobs:
               launcher_pid=$!
               trap "kill $launcher_pid" EXIT
               sleep 2
-              GTK_A11Y=atspi python3 -I ../m3-common/atspi_readback.py --app-name stesura-chapter-sheets-spike -- "$0" --a11y-probe
+              GTK_A11Y=atspi GTK_DEBUG=a11y python3 -I ../m3-common/atspi_readback.py --app-name stesura-chapter-sheets-spike -- "$0" --a11y-probe
             ' "${binary}"
             echo "::endgroup::"
           done

@@ -1,6 +1,7 @@
 //! The manuscript editor: loading a book, status, autosave and saving.
 
 use super::error_text::message;
+use super::smoke::keyboard::{report, Line, Status};
 use super::style::margin;
 use super::window::Workspace;
 use adw::prelude::*;
@@ -132,6 +133,7 @@ impl Workspace {
             id.remove();
         }
         self.editor.status.set_text(&gettext("Unsaved changes"));
+        report(Line::Status(Status::Unsaved));
         let weak = Rc::downgrade(self);
         let id = glib::timeout_add_local_once(AUTOSAVE_DELAY, move || {
             if let Some(state) = weak.upgrade() {
@@ -156,6 +158,7 @@ impl Workspace {
             Ok(()) => {
                 buffer.set_modified(false);
                 self.update_status(&text);
+                report(Line::Status(Status::Saved));
                 true
             }
             Err(error) => {
@@ -163,6 +166,7 @@ impl Workspace {
                     &gettext("Not saved: {reason}").replace("{reason}", &message(&error)),
                 );
                 self.editor.retry.set_visible(true);
+                report(Line::Status(Status::NotSaved));
                 false
             }
         }

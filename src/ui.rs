@@ -13,7 +13,8 @@ mod style;
 mod window;
 
 pub(crate) use i18n::init;
-pub use smoke::smoke;
+pub(crate) use smoke::check_italian_locale;
+pub use smoke::{keyboard_smoke, smoke};
 pub use window::run;
 
 const APP_ID: &str = "io.github.paolo_santucci.Stesura";

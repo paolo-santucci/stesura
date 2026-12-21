@@ -4,6 +4,7 @@ use super::editor_view::EditorWidgets;
 use super::error_text::message;
 use super::feature_actions;
 use super::library_view::ShelfWidgets;
+use super::smoke::keyboard::{report, Line};
 use super::style::{install_style, margin};
 use super::APP_ID;
 use adw::prelude::*;
@@ -201,6 +202,7 @@ fn install_library_action(
     action.connect_activate(move |_, _| {
         if let Some(state) = weak.upgrade() {
             state.shelf();
+            report(Line::Action("library"));
         }
     });
     window.add_action(&action);

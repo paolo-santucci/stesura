@@ -1,6 +1,8 @@
 //! The `--smoke` run of the binary on a synthetic library.
 
 mod failure;
+pub(super) mod keyboard;
+mod locale_check;
 mod projected_group;
 mod recovery;
 
@@ -8,6 +10,8 @@ use super::window::build_window;
 use adw::prelude::*;
 use failure as failure_smoke;
 use gtk::gio;
+pub use keyboard::run as keyboard_smoke;
+pub(crate) use locale_check::run as check_italian_locale;
 use projected_group as projected_group_smoke;
 use recovery::recovery_smoke;
 use stesura_core::storage::Library;

@@ -1,6 +1,8 @@
 //! Composition layer between the feature registry and GTK: only the actions the
 //! registry offers become `win.<name>` actions with accelerators.
 
+#[cfg(feature = "fixture")]
+use super::smoke::keyboard::{report, Line};
 use adw::prelude::*;
 use gtk::gio;
 use stesura_core::features::{FeatureRegistry, FeatureStates, Platform};
@@ -31,7 +33,9 @@ impl FeatureAction {
     fn activate(self) {
         match self {
             #[cfg(feature = "fixture")]
-            Self::FixtureFirst | Self::FixtureSecond => {}
+            Self::FixtureFirst => report(Line::Action("fixture-first")),
+            #[cfg(feature = "fixture")]
+            Self::FixtureSecond => report(Line::Action("fixture-second")),
         }
     }
 }

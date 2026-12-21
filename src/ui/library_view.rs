@@ -1,6 +1,7 @@
 //! The library shelf: rows, book creation and opening, and save recovery.
 
 use super::error_text::message;
+use super::smoke::keyboard::{report, Line, Status};
 use super::style::margin;
 use super::window::Workspace;
 use super::{i18n, library_text};
@@ -137,6 +138,7 @@ impl Workspace {
             String::new()
         };
         self.shelf.status.set_text(&invitation);
+        report(Line::Books(listing.books.len()));
         // Rows follow `row_kinds`: listed books first, then damaged directories.
         let kinds = row_kinds(&listing);
         for (book, kind) in listing.books.iter().zip(&kinds) {
@@ -200,6 +202,7 @@ impl Workspace {
                 ));
                 self.shelf.recovery.set_visible(true);
                 self.shelf.cancel_recovery.grab_focus();
+                report(Line::Status(Status::RecoveryRequired));
                 return;
             }
             Ok(false) => {}
@@ -225,6 +228,7 @@ impl Workspace {
             "Recovery postponed. The book and recovery record have not been changed.",
         ));
         self.shelf.entry.grab_focus();
+        report(Line::Status(Status::RecoveryPostponed));
     }
 
     pub(super) fn recover_selected(self: &Rc<Self>) {
@@ -243,6 +247,7 @@ impl Workspace {
                     .status
                     .set_text(&library_text::recovery_text(outcome));
                 self.shelf.entry.grab_focus();
+                report(Line::Status(Status::Recovered));
             }
             Err(error) => {
                 self.shelf.status.set_text(

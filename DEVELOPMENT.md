@@ -462,3 +462,21 @@ Remaining gaps: exact-SHA CI for the branch is not observed; the workspace gates
 ADR-15 status: Proposed, owner approval pending. Approval is requested here and is not assumed.
 
 Next step: the owner decides on ADR-15; M5 is blocked until approval. Meanwhile, observe CI on the exact SHA of the branch and fix the rustdoc links.
+
+## Container checkpoint: AT-SPI accessibility bus (2026-12-21)
+
+Requirements: UX-09 and NFR-04 (automated accessibility checks), as an environment prerequisite only. No application code changed.
+
+Every GTK smoke in this repository, in CI and in the development container, ran without the AT-SPI accessibility bus. The container and `application.yml` lacked `at-spi2-core`, the package whose D-Bus service file lets a session bus start the accessibility bus when GTK asks for it. Without it GTK 4 reports `org.a11y.Bus was not provided by any .service files` and `Couldn't connect to accessibility bus`, and can abort, so no accessibility tree could be inspected.
+
+Changes:
+- `container/Containerfile`: adds `at-spi2-core` and `python3-pyatspi`.
+- `container/smoke-test.sh`: a new image-level check runs a GTK 4 window with one button under `xvfb-run -a dbus-run-session` and requires `pyatspi` to find the button by role and name on the accessibility bus.
+- `.github/workflows/application.yml`: installs `at-spi2-core`, so the application smoke runs with the accessibility bus.
+- `CONTAINER.md`, `README.md`: how to run accessibility checks under `dbus-run-session`, and the troubleshooting row.
+
+Evidence: outside the image, on Ubuntu 24.04 with GTK 4.14, the same probe and check passed in about one second with the accessibility bus. With the bus's service file hidden they failed, and GTK aborted with the error above. The image itself (Ubuntu 26.04, GTK ≥ 4.22) and the application smoke with the bus are verified only by exact-SHA CI on the pull request, not yet observed.
+
+Remaining gaps: this enables automated checks of names, roles, states and focus order; no such check of Stesura's own window exists yet. Orca, IME and real GNOME Wayland acceptance remain local UAT. UAT gates unchanged at 0/6.
+
+Next step: once the container and application CI are green, add an accessibility check of Stesura's main window (names, roles and keyboard focus order) under `dbus-run-session`.

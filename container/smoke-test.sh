@@ -12,8 +12,9 @@
 #               crate is built and run), GTK >= 4.22 and libadwaita >= 1.9
 #               (the GNOME 50 floor) with Pango (a GTK 4 program is compiled
 #               and linked), Typst (a PDF is produced and read back), the
-#               desktop validators, Xvfb, D-Bus, the Flatpak runtimes, the
-#               crate cache seed. No repository, no network.
+#               desktop validators, Xvfb, D-Bus, the AT-SPI accessibility
+#               bus (a GTK 4 window is read back through it), the Flatpak
+#               runtimes, the crate cache seed. No repository, no network.
 #   --project   also the checkout: its toolchain is installed, Cargo.lock is
 #               committed and resolves offline, the workspace has exactly its
 #               two packages, the packaging and Flatpak contract tests, the
@@ -58,6 +59,64 @@ typst_works() {
         && pdfinfo "$CC_WORK/doc.pdf" | grep -q '^Pages: *1$'
 }
 
+# A GTK 4 window with one button, run under Xvfb and a private session D-Bus;
+# pyatspi must find the button, by role and name, on the accessibility bus
+# that D-Bus starts on demand (at-spi2-core). GTK aborts without that bus.
+a11y_bus_works() {
+    local -a gtk_flags
+    cat > "$CC_WORK/a11y.c" <<'C'
+#include <gtk/gtk.h>
+static gboolean quit(gpointer loop) { g_main_loop_quit(loop); return G_SOURCE_REMOVE; }
+int main(void) {
+    g_set_prgname("stesura-a11y-probe");
+    gtk_init();
+    GtkWidget *window = gtk_window_new();
+    gtk_window_set_title(GTK_WINDOW(window), "Accessibility probe");
+    gtk_window_set_child(GTK_WINDOW(window), gtk_button_new_with_label("Probe button"));
+    gtk_window_present(GTK_WINDOW(window));
+    GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+    g_timeout_add_seconds(30, quit, loop);
+    g_main_loop_run(loop);
+    return 0;
+}
+C
+    cat > "$CC_WORK/a11y.py" <<'PY'
+import sys
+import time
+
+import pyatspi
+
+
+def has_probe_button(node, depth=0):
+    # Depth-first search of one application's accessibility tree for the
+    # probe's push button; the bound stops a malformed tree from looping.
+    if node is None or depth > 20:
+        return False
+    if node.getRole() == pyatspi.ROLE_PUSH_BUTTON and node.name == "Probe button":
+        return True
+    return any(has_probe_button(node.getChildAtIndex(i), depth + 1) for i in range(node.childCount))
+
+
+# The probe registers a moment after it starts: poll the desktop until then.
+deadline = time.monotonic() + 20
+while time.monotonic() < deadline:
+    for app in pyatspi.Registry.getDesktop(0):
+        if app is not None and app.name == "stesura-a11y-probe" and has_probe_button(app):
+            sys.exit(0)
+    time.sleep(0.5)
+sys.exit(1)
+PY
+    read -r -a gtk_flags <<<"$(pkg-config --cflags --libs gtk4)" \
+        && cc -o "$CC_WORK/a11y" "$CC_WORK/a11y.c" "${gtk_flags[@]}" \
+        || return 1
+    # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
+    XDG_RUNTIME_DIR="$CC_WORK" xvfb-run -a dbus-run-session -- sh -c '
+        "$1" & probe=$!
+        python3 -I "$2"; rc=$?
+        kill "$probe" 2>/dev/null
+        exit "$rc"' sh "$CC_WORK/a11y" "$CC_WORK/a11y.py"
+}
+
 smoke_run() {
     local runtime rc
     runtime=$(mktemp -d)
@@ -96,6 +155,7 @@ cc_smoke_image() {
     cc_check "Xvfb starts a display (xvfb-run)" xvfb-run -a sh -c 'test -n "$DISPLAY"'
     # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
     cc_check "a private session D-Bus starts (dbus-run-session)" dbus-run-session -- sh -c 'test -n "$DBUS_SESSION_BUS_ADDRESS"'
+    cc_check "a GTK 4 window is readable through the AT-SPI accessibility bus" a11y_bus_works
     for ref in org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08; do
         cc_check "Flatpak runtime installed: $ref" flatpak info --system "$ref"
     done

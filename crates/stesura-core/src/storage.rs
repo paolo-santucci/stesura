@@ -7,6 +7,7 @@ use crate::markdown::{parse_body, parse_chapter};
 use crate::{Error, Result};
 use baseline::Baseline;
 use book_file::BookFile;
+use journal::{build_append_intent, state_after};
 use manifest::SCHEMA_VERSION;
 use serde::{Deserialize, Serialize};
 use sidecar::{parse_annotations, parse_darlings_index, parse_notes_index, NoteTargetEntry};
@@ -36,10 +37,9 @@ pub use structural_command::StructuralCommand;
 /// A book as read from disk: its manifest, its parsed document and the exact
 /// text of every file the document came from.
 ///
-/// `document` and `baseline` are the state at load. The legacy mutators
-/// (`save_chapter`, `append_chapter`, split, merge, deletion, metadata changes)
-/// still maintain only `manifest` and the `markdown` strings and do not refresh
-/// them; TASK-35 removes `markdown` and moves every mutator to the document.
+/// Every mutator refreshes `manifest`, `document` and `baseline` after its
+/// write. `markdown` is a transitional mirror of the chapter files that the
+/// remaining legacy journal paths still read; it is removed with them.
 pub struct OpenedBook {
     pub manifest: Manifest,
     markdown: Vec<String>,
@@ -70,11 +70,9 @@ impl OpenedBook {
 
     /// The visible text of a chapter that is plain prose (AD-10).
     ///
-    /// Reads the chapter's current `markdown` string, which the legacy mutators
-    /// keep up to date, rather than `document`, which they do not. Source the
-    /// legacy codec wrote (it escapes more punctuation than the document
-    /// serialiser) is decoded by that codec until TASK-35 moves the single
-    /// chapter save to the document; any other source is plain only when the
+    /// Reads the chapter's current `markdown` string, which every mutator keeps
+    /// up to date (the deletion, restoration and reattachment paths do not
+    /// refresh `document` yet), and parses it. A chapter is plain only when the
     /// document parser reads it as unmarked body paragraphs.
     ///
     /// # Errors
@@ -84,11 +82,7 @@ impl OpenedBook {
     ///   mark, placeholder, anchor, scene break, unknown node or other content
     ///   that a plain string cannot carry back.
     pub fn chapter_prose(&self, id: Uuid) -> Result<String> {
-        let source = &self.markdown[self.chapter_index(id)?];
-        if let Ok(prose) = crate::markdown::decode(source) {
-            return Ok(prose);
-        }
-        let body = parse_body(source);
+        let body = parse_body(&self.markdown[self.chapter_index(id)?]);
         if !body.is_plain_prose() {
             return Err(Error::ProtectedContent);
         }
@@ -258,42 +252,61 @@ impl Library {
         self.save_chapter(opened, id, prose)
     }
 
-    /// Persist only the changed chapter, preserving the other files' mtimes.
+    /// Replaces the text of one plain-prose chapter and writes only that file.
+    ///
+    /// The prose replaces the whole visible text of the chapter in a copy of
+    /// the loaded document; an `\n` starts a new paragraph. The change goes
+    /// through [`Library::save_document`], so a file whose new bytes equal the
+    /// ones read at load is not written (FR-09) and `opened` is refreshed only
+    /// after the record is cleared.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidLocation`]: no chapter has that id.
+    /// - [`Error::ProtectedContent`]: the chapter is not plain prose; nothing
+    ///   is written.
+    /// - [`Error::UnsupportedText`]: `prose` holds `\r`, NUL or U+FFFC.
+    /// - Those of [`Library::save_document`], among them
+    ///   [`Error::ExternalChange`] and [`Error::RecoveryRequired`].
     pub fn save_chapter(&self, opened: &mut OpenedBook, id: Uuid, prose: &str) -> Result<()> {
-        let _lock = self.lock_book(opened.manifest.book.id)?;
-        let next = crate::markdown::encode(prose)?;
-        let index = opened.chapter_index(id)?;
-        // Source the legacy codec cannot read back would be overwritten by the
-        // prose string and lose its structure; refuse until the document-based
-        // save replaces this path.
-        if crate::markdown::decode(&opened.markdown[index]).is_err() {
+        let mut next = opened.document.clone();
+        let chapter = next.chapter_mut(id).ok_or(Error::InvalidLocation)?;
+        if !chapter.body().is_plain_prose() {
             return Err(Error::ProtectedContent);
         }
-        self.verify(opened)?;
-        let path = self.chapter_path(opened.manifest.book.id, id)?;
-        let parent = path.parent().ok_or(Error::InvalidBook)?;
-        if next == opened.markdown[index] {
-            return Ok(sync_directory(parent)?);
+        if chapter.body().visible_text() == prose {
+            return Ok(());
         }
-        let temp = prepared_file(parent, next.as_bytes())?;
-        self.verify(opened)?;
-        temp.persist(&path).map_err(|error| error.error)?;
-        // Retain the new comparison baseline even if directory fsync fails.
-        opened.markdown[index] = next;
-        Ok(sync_directory(parent)?)
+        let end = chapter.body().offsets().len();
+        chapter.replace(0..end, prose)?;
+        self.save_document(opened, &next)
     }
 
-    /// Append through a recoverable journal without rewriting existing chapters.
+    /// Appends a chapter holding `prose` after the last one, through the
+    /// recoverable journal, without rewriting any existing chapter. Returns the
+    /// new chapter's id.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidTitle`]: the title holds a control character.
+    /// - [`Error::UnsupportedText`]: `prose` holds `\r`, NUL or U+FFFC.
+    /// - [`Error::DuplicateIdentifier`], [`Error::InvalidBook`],
+    ///   [`Error::Serialization`]: the book cannot take the chapter.
+    /// - [`Error::ExternalChange`], [`Error::RecoveryRequired`],
+    ///   [`Error::CorruptJournal`] and I/O errors from the journal.
     pub fn append_chapter(
         &self,
         opened: &mut OpenedBook,
         title: Option<&str>,
         prose: &str,
     ) -> Result<Uuid> {
-        let _lock = self.lock_book(opened.manifest.book.id)?;
-        let title = chapter_title(title)?;
-        let source = crate::markdown::encode(prose)?;
-        self.append_with_journal(opened, title, source)
+        let mut chapter = parse_chapter(Uuid::new_v4(), chapter_title(title)?, "");
+        chapter.replace(0..0, prose)?;
+        let intent = build_append_intent(opened, &chapter)?;
+        let next = state_after(opened, &intent)?;
+        self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
+        (opened.manifest, opened.markdown, opened.document) = next;
+        Ok(chapter.id())
     }
 
     pub fn set_chapter_title(
@@ -352,28 +365,6 @@ impl Library {
         let book_dir = self.books.join(id.to_string());
         directory(&book_dir)?;
         opened.baseline.verify(&book_dir)
-    }
-
-    fn commit_manifest(
-        &self,
-        opened: &mut OpenedBook,
-        next: Manifest,
-        markdown: Vec<String>,
-    ) -> Result<()> {
-        self.verify(opened)?;
-        let parent = self.books.join(opened.manifest.book.id.to_string());
-        if next == opened.manifest {
-            return Ok(sync_directory(&parent)?);
-        }
-        let source = toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?;
-        let temp = prepared_file(&parent, source.as_bytes())?;
-        self.verify(opened)?;
-        temp.persist(parent.join("book.toml"))
-            .map_err(|error| error.error)?;
-        // Update both parts of the snapshot once the manifest is visible.
-        opened.manifest = next;
-        opened.markdown = markdown;
-        Ok(sync_directory(&parent)?)
     }
 
     fn manifest(&self, id: Uuid) -> Result<Manifest> {
@@ -566,7 +557,7 @@ mod tests {
         fs::write(&path, "outside").unwrap();
         for _ in 0..2 {
             let result = library.save(&mut book, "local");
-            assert!(matches!(result, Err(Error::Conflict)));
+            assert!(matches!(result, Err(Error::ExternalChange)));
             assert_eq!(fs::read_to_string(&path).unwrap(), "outside");
         }
     }
@@ -588,7 +579,7 @@ mod tests {
         ));
         assert!(matches!(
             library.save(&mut book, "local"),
-            Err(Error::InvalidBook)
+            Err(Error::ExternalChange)
         ));
         assert_eq!(fs::read_to_string(outside).unwrap(), "untouched");
     }
@@ -607,25 +598,98 @@ mod tests {
     /// Replaces the whole-book rejection: such a chapter now loads typed, its
     /// prose is protected and the legacy save refuses to flatten it.
     #[test]
-    fn unknown_markdown_loads_but_is_not_opened_for_prose_writing() {
+    fn heading_chapter_loads_is_saved_unchanged_and_refuses_prose_writing() {
         let (_root, library) = library();
         let mut book = library.create("Book", "en").unwrap();
         let id = book.manifest.book.id;
         let chapter = book.manifest.chapters[0].id;
         let path = library.chapter_path(id, chapter).unwrap();
-        fs::write(&path, "*existing formatting*").unwrap();
-        let loaded = library.load(id).unwrap();
-        assert!(matches!(loaded.prose(), Err(Error::ProtectedContent)));
-
-        // The handle from `create` is stale; reload it for the legacy save.
-        book = loaded;
+        let source = "# Titolo\n\n*existing formatting*";
+        fs::write(&path, source).unwrap();
+        book = library.load(id).unwrap();
+        assert!(matches!(book.prose(), Err(Error::ProtectedContent)));
         let before = snapshot(path.parent().unwrap());
-        assert!(matches!(
-            library.save(&mut book, "flattened"),
-            Err(Error::ProtectedContent)
-        ));
+
+        // Saving the loaded document as it is writes nothing.
+        let same = book.document().clone();
+        library.save_document(&mut book, &same).unwrap();
         assert_eq!(snapshot(path.parent().unwrap()), before);
-        assert_eq!(fs::read_to_string(path).unwrap(), "*existing formatting*");
+
+        for result in [
+            library.save(&mut book, "flattened"),
+            library.save_chapter(&mut book, chapter, source),
+        ] {
+            assert!(matches!(result, Err(Error::ProtectedContent)));
+        }
+        assert_eq!(snapshot(path.parent().unwrap()), before);
+        assert_eq!(fs::read_to_string(path).unwrap(), source);
+    }
+
+    #[test]
+    fn equal_prose_writes_nothing_and_changed_prose_writes_only_that_chapter() {
+        let (_root, library) = library();
+        let mut book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let chapter = book.manifest.chapters[0].id;
+        let dir = library.books.join(id.to_string());
+        library.save(&mut book, "uno\ndue").unwrap();
+        let before = snapshot(&dir);
+
+        library.save(&mut book, "uno\ndue").unwrap();
+        assert_eq!(snapshot(&dir), before);
+
+        library.save(&mut book, "uno\ntre").unwrap();
+        let after = snapshot(&dir);
+        let changed: Vec<_> = before
+            .iter()
+            .zip(&after)
+            .filter(|(old, new)| old != new)
+            .collect();
+        assert_eq!(changed.len(), 1);
+        assert!(changed[0].0 .0.ends_with(format!("{chapter}.md")));
+        assert_eq!(library.load(id).unwrap().prose().unwrap(), "uno\ntre");
+    }
+
+    #[test]
+    fn external_edit_then_title_change_is_an_external_change() {
+        let (_root, library) = library();
+        let mut book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let chapter = book.manifest.chapters[0].id;
+        let path = library.chapter_path(id, chapter).unwrap();
+        fs::write(&path, "outside").unwrap();
+        let before = snapshot(&library.books.join(id.to_string()));
+
+        let result = library.set_chapter_title(&mut book, chapter, Some("Nuovo"));
+
+        assert!(matches!(result, Err(Error::ExternalChange)));
+        assert_eq!(snapshot(&library.books.join(id.to_string())), before);
+        assert_eq!(book.manifest.chapters[0].title, None);
+    }
+
+    #[test]
+    fn append_and_metadata_changes_keep_the_handle_usable() {
+        let (_root, library) = library();
+        let mut book = library.create("Book", "en").unwrap();
+        let first = book.manifest.chapters[0].id;
+        let second = library
+            .append_chapter(&mut book, Some(" Due "), "due\ntre")
+            .unwrap();
+        library
+            .set_chapter_title(&mut book, first, Some("Uno"))
+            .unwrap();
+        library.move_chapter(&mut book, second, 0).unwrap();
+        library.save_chapter(&mut book, first, "uno").unwrap();
+
+        let saved = library.load(book.manifest.book.id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters[0].id, second);
+        assert_eq!(saved.manifest.chapters[0].title.as_deref(), Some("Due"));
+        assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Uno"));
+        assert_eq!(saved.chapter_prose(second).unwrap(), "due\ntre");
+        assert_eq!(saved.chapter_prose(first).unwrap(), "uno");
+        assert_eq!(book.chapter_prose(second).unwrap(), "due\ntre");
+        assert_eq!(book.document(), saved.document());
     }
 
     #[test]
@@ -717,7 +781,7 @@ mod tests {
         fs::write(&path, "outside").unwrap();
         assert!(matches!(
             library.save_chapter(&mut book, first, "local"),
-            Err(Error::Conflict)
+            Err(Error::ExternalChange)
         ));
         assert!(library.move_chapter(&mut book, first, 1).is_err());
         assert!(library.append_chapter(&mut book, None, "Three").is_err());
@@ -735,7 +799,7 @@ mod tests {
         assert!(matches!(library.load(id), Err(Error::Io(_))));
         assert!(matches!(
             library.set_chapter_title(&mut book, second, Some("new")),
-            Err(Error::Io(_))
+            Err(Error::ExternalChange)
         ));
         let mut duplicate = book.manifest.clone();
         duplicate.chapters.push(duplicate.chapters[0].clone());
@@ -886,7 +950,7 @@ mod tests {
         let id = book.manifest.book.id;
         let dir = library.books.join(id.to_string());
         let before = snapshot(&dir);
-        for prose in ["a\r\nb", "a\0b"] {
+        for prose in ["a\r\nb", "a\0b", "a\u{FFFC}b"] {
             let result = library.save(&mut book, prose);
             assert!(matches!(result, Err(Error::UnsupportedText)), "{prose:?}");
         }
@@ -897,10 +961,7 @@ mod tests {
             .unwrap();
         fs::remove_file(&path).unwrap();
         let error = library.save(&mut book, "local").unwrap_err();
-        assert!(
-            matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
-            "{error:?}"
-        );
+        assert!(matches!(error, Error::ExternalChange), "{error:?}");
         assert!(!path.exists());
     }
 

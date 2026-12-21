@@ -2,7 +2,9 @@
 //! Applying an inverse requires the expected metadata state, so later
 //! structural edits cannot be silently overwritten.
 
+use super::journal::record::{FileWrite, Intent, OperationKind};
 use super::*;
+use crate::document::model::ChapterDocument;
 
 /// A book-bound, reversible chapter title or ordering change.
 ///
@@ -66,6 +68,58 @@ impl ChapterMetadataChange {
     }
 }
 
+/// Builds the journal intent that replaces the manifest of `book` by `after`
+/// (rename or reorder): one `OperationKind::Metadata` intent holding a single
+/// manifest write. No chapter file is written, so prose is never at risk.
+///
+/// The write's `before` is the manifest text recorded in the book's baseline,
+/// byte for byte, not a re-serialisation of `book.manifest`; replay classifies
+/// the destination by exact text. `after` is serialised as `Library::create`
+/// does. Nothing is staged or written here.
+///
+/// Returns `Ok(None)` when `after` equals the current manifest: nothing
+/// changes, so nothing is written (FR-09).
+///
+/// # Errors
+///
+/// - [`Error::InvalidBook`]: `after` fails [`Manifest::validate`] (an invalid
+///   title, a duplicate chapter, a wrong file name), or the baseline holds no
+///   manifest text.
+/// - [`Error::InvalidStructuralEdit`]: `after` is not a metadata change of
+///   this book: another book record, or a chapter set that differs from the
+///   book's. Only titles and order may differ.
+/// - [`Error::Serialization`]: the manifest cannot be written as TOML.
+pub(in crate::storage) fn metadata_intent(
+    book: &OpenedBook,
+    after: &Manifest,
+) -> Result<Option<Intent>> {
+    after.validate()?;
+    if after.book != book.manifest.book || after.chapters.len() != book.manifest.chapters.len() {
+        return Err(Error::InvalidStructuralEdit);
+    }
+    // `after` has no duplicate ids (validated) and as many chapters as the
+    // book, so every id being known makes the two chapter sets equal.
+    for chapter in &after.chapters {
+        if book.chapter_index(chapter.id).is_err() {
+            return Err(Error::InvalidStructuralEdit);
+        }
+    }
+    if *after == book.manifest {
+        return Ok(None);
+    }
+    let before = book
+        .baseline
+        .text(BookFile::Manifest)
+        .ok_or(Error::InvalidBook)?;
+    let after = toml::to_string_pretty(after).map_err(|_| Error::Serialization)?;
+    let write = FileWrite {
+        file: BookFile::Manifest,
+        before: Some(before.to_owned()),
+        after: Some(after),
+    };
+    Ok(Some(Intent::new(OperationKind::Metadata, vec![write])))
+}
+
 impl Library {
     fn apply_metadata_change(
         &self,
@@ -73,25 +127,157 @@ impl Library {
         expected: &Manifest,
         target: &Manifest,
     ) -> Result<()> {
-        let _lock = self.lock_book(book.manifest.book.id)?;
+        // The command's own stale-state check; the disk is checked against the
+        // baseline by `apply_intent`, which takes the book lock.
         if &book.manifest != expected {
             return Err(Error::Conflict);
         }
-        self.verify(book)?;
-        // Follow the target chapter order but retain the current saved Markdown
-        // by stable ID; the command never contains a prose snapshot.
+        let Some(intent) = metadata_intent(book, target)? else {
+            return Ok(());
+        };
+        // Follow the target chapter order and titles but retain each chapter's
+        // saved body by stable ID. Built before the write so that nothing can
+        // fail once the manifest is published.
         let mut markdown = Vec::with_capacity(target.chapters.len());
-        for chapter in &target.chapters {
-            let index = book.chapter_index(chapter.id)?;
+        let mut chapters = Vec::with_capacity(target.chapters.len());
+        for entry in &target.chapters {
+            let index = book.chapter_index(entry.id)?;
+            let kept = book
+                .document
+                .chapters()
+                .find(|chapter| chapter.id() == entry.id)
+                .ok_or(Error::InvalidBook)?;
             markdown.push(book.markdown[index].clone());
+            chapters.push(ChapterDocument::new(
+                entry.id,
+                entry.title.clone(),
+                kept.body().clone(),
+            ));
         }
-        self.commit_manifest(book, target.clone(), markdown)
+        let document = BookDocument::new(
+            chapters,
+            book.document.placeholders().to_vec(),
+            book.document.notes().to_vec(),
+            book.document.darlings().to_vec(),
+        )?;
+        self.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
+        book.manifest = target.clone();
+        book.markdown = markdown;
+        book.document = document;
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A freshly loaded two-chapter book, so that its baseline is current.
+    fn loaded() -> (tempfile::TempDir, Library, OpenedBook) {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let mut book = library.create("Book", "it-IT").unwrap();
+        library
+            .append_chapter(&mut book, Some("Due"), "due")
+            .unwrap();
+        let book = library.load(book.manifest.book.id).unwrap();
+        (root, library, book)
+    }
+
+    fn manifest_write(intent: &Intent) -> &FileWrite {
+        assert_eq!(intent.operation, OperationKind::Metadata);
+        assert_eq!(intent.writes.len(), 1);
+        let write = &intent.writes[0];
+        assert_eq!(write.file, BookFile::Manifest);
+        write
+    }
+
+    #[test]
+    fn rename_builds_one_manifest_write_with_the_new_title() {
+        let (root, _library, book) = loaded();
+        let id = book.manifest.chapters[1].id;
+        let on_disk = fs::read_to_string(
+            root.path()
+                .join("books")
+                .join(book.manifest.book.id.to_string())
+                .join("book.toml"),
+        )
+        .unwrap();
+        let change = ChapterMetadataChange::rename(&book, id, Some("  Nuovo  ")).unwrap();
+
+        let intent = metadata_intent(&book, &change.after).unwrap().unwrap();
+
+        let write = manifest_write(&intent);
+        assert_eq!(write.before.as_deref(), Some(on_disk.as_str()));
+        let after = Manifest::parse(write.after.as_deref().unwrap()).unwrap();
+        assert_eq!(after.chapters[1].title.as_deref(), Some("Nuovo"));
+        assert_eq!(after.chapters[0], book.manifest.chapters[0]);
+        assert_eq!(after.book, book.manifest.book);
+        intent.validate().unwrap();
+    }
+
+    #[test]
+    fn reorder_builds_one_manifest_write_with_the_new_order() {
+        let (_root, _library, book) = loaded();
+        let second = book.manifest.chapters[1].id;
+        let change = ChapterMetadataChange::reorder(&book, second, 0).unwrap();
+
+        let intent = metadata_intent(&book, &change.after).unwrap().unwrap();
+
+        let write = manifest_write(&intent);
+        let after = Manifest::parse(write.after.as_deref().unwrap()).unwrap();
+        assert_eq!(after.chapters[0].id, second);
+        assert_eq!(after.chapters[1].id, book.manifest.chapters[0].id);
+        intent.validate().unwrap();
+    }
+
+    #[test]
+    fn unchanged_manifest_builds_no_intent() {
+        let (_root, _library, book) = loaded();
+        assert!(metadata_intent(&book, &book.manifest).unwrap().is_none());
+    }
+
+    #[test]
+    fn invalid_title_builds_no_intent() {
+        let (_root, _library, book) = loaded();
+        let first = book.manifest.chapters[0].id;
+        assert!(matches!(
+            ChapterMetadataChange::rename(&book, first, Some("bad\nname")),
+            Err(Error::InvalidTitle)
+        ));
+        // A title that bypassed `rename` is refused by manifest validation.
+        let mut after = book.manifest.clone();
+        after.chapters[0].title = Some("bad\nname".into());
+        assert!(matches!(
+            metadata_intent(&book, &after),
+            Err(Error::InvalidBook)
+        ));
+    }
+
+    #[test]
+    fn manifest_naming_other_chapters_or_books_is_an_invalid_structural_edit() {
+        let (_root, _library, book) = loaded();
+        let stranger = Uuid::new_v4();
+        let mut unknown = book.manifest.clone();
+        unknown.chapters[1].id = stranger;
+        unknown.chapters[1].file = chapter_file(stranger);
+        assert!(matches!(
+            metadata_intent(&book, &unknown),
+            Err(Error::InvalidStructuralEdit)
+        ));
+        let mut shorter = book.manifest.clone();
+        shorter.chapters.pop();
+        assert!(matches!(
+            metadata_intent(&book, &shorter),
+            Err(Error::InvalidStructuralEdit)
+        ));
+        let mut retitled = book.manifest.clone();
+        retitled.book.title = "Other".into();
+        assert!(matches!(
+            metadata_intent(&book, &retitled),
+            Err(Error::InvalidStructuralEdit)
+        ));
+    }
 
     #[test]
     fn rename_and_move_can_be_reversed_without_losing_later_prose() {
@@ -152,7 +338,7 @@ mod tests {
         fs::write(&path, "external").unwrap();
         assert!(matches!(
             other.apply(&library, &mut book),
-            Err(Error::Conflict)
+            Err(Error::ExternalChange)
         ));
         assert_eq!(regular_text(&path).unwrap(), "external");
         assert_eq!(

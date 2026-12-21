@@ -5,6 +5,10 @@
 //! Advisory locking coordinates Stesura processes, not external editors.
 
 use super::*;
+use crate::document::BookDocument;
+use crate::markdown::parse_chapter;
+use merge_change::{build_merge, build_split, ChapterSource, ManifestSource};
+use record::OperationKind;
 
 mod append;
 mod deletion;
@@ -16,11 +20,12 @@ mod text_save;
 mod fault;
 #[cfg(test)]
 mod fault_matrix;
-mod record;
+pub(in crate::storage) mod record;
 mod replay;
 mod retained;
 use super::baseline::Baseline;
 use super::book_file::BookFile;
+pub(in crate::storage) use append::build_append_intent;
 use append::AppendWrite;
 pub use deletion::ChapterDeletion;
 use deletion::{DeleteWrite, RestoreWrite};
@@ -107,55 +112,165 @@ impl Library {
         Ok(true)
     }
 
-    /// Split at a Unicode scalar offset, retaining original ID and title.
+    /// Split a chapter at a visible-text offset (Unicode scalar values), into
+    /// the chapter itself, which keeps its identity and title, and a new
+    /// untitled chapter placed right after it. Returns the new chapter's id.
+    ///
+    /// The halves come from [`ChapterDocument::split`](crate::document::model::ChapterDocument::split),
+    /// so their visible texts concatenate to the original and no markup is
+    /// rewritten. The change goes through [`Library::apply_intent`]: the book
+    /// lock is taken there, the book is verified against `opened`'s baseline,
+    /// and `opened` is updated only after the record is cleared, so after an
+    /// error it still describes the disk it was loaded from.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidLocation`]: no such chapter, or `offset` is past the
+    ///   end of its text.
+    /// - [`Error::ProtectedContent`]: `offset` is inside an unknown inline or
+    ///   on an atomic block; nothing is written.
+    /// - [`Error::InvalidBook`]: the baseline holds no text for the chapter or
+    ///   the manifest.
+    /// - [`Error::ExternalChange`], [`Error::RecoveryRequired`],
+    ///   [`Error::CorruptJournal`] and I/O errors from [`Library::apply_intent`].
+    ///   After an error past staging, run `recover_intent`.
     pub fn split_chapter(&self, opened: &mut OpenedBook, id: Uuid, offset: usize) -> Result<Uuid> {
-        let _lock = self.lock_book(opened.manifest.book.id)?;
-        let (write, suffix) = Self::split_write(opened, id, offset)?;
-        self.insert_with_journal(opened, None, suffix, vec![write])
+        let new_id = Uuid::new_v4();
+        self.split_chapter_as(opened, id, offset, new_id)?;
+        Ok(new_id)
     }
 
-    fn split_write(opened: &OpenedBook, id: Uuid, offset: usize) -> Result<(ChapterWrite, String)> {
-        let index = opened.chapter_index(id)?;
-        let prose = opened.chapter_prose(id)?;
-        let byte = if offset == prose.chars().count() {
-            prose.len()
-        } else {
-            prose
-                .char_indices()
-                .nth(offset)
-                .map(|(byte, _)| byte)
-                .ok_or(Error::InvalidLocation)?
+    /// [`Library::split_chapter`] with the identity of the new chapter chosen by
+    /// the caller, so that a redo gives the chapter the identity it had.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Library::split_chapter`].
+    pub(in crate::storage) fn split_chapter_as(
+        &self,
+        opened: &mut OpenedBook,
+        id: Uuid,
+        offset: usize,
+        new_id: Uuid,
+    ) -> Result<()> {
+        let chapter = opened
+            .document
+            .chapters()
+            .find(|chapter| chapter.id() == id)
+            .ok_or(Error::InvalidLocation)?;
+        let manifest = ManifestSource {
+            manifest: &opened.manifest,
+            text: opened
+                .baseline
+                .text(BookFile::Manifest)
+                .ok_or(Error::InvalidBook)?,
         };
-        let (left, right) = prose.split_at(byte);
-        let write = ChapterWrite {
-            id,
-            before: opened.markdown[index].clone(),
-            after: crate::markdown::encode(left)?,
+        let source = ChapterSource {
+            chapter,
+            text: opened
+                .baseline
+                .text(BookFile::Chapter(id))
+                .ok_or(Error::InvalidBook)?,
         };
-        Ok((write, crate::markdown::encode(right)?))
+        let intent = build_split(manifest, source, offset, new_id)?;
+        let next = state_after(opened, &intent)?;
+        self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
+        (opened.manifest, opened.markdown, opened.document) = next;
+        Ok(())
     }
 
-    /// Merge adjacent chapters by concatenating their exact decoded prose.
-    /// Keep the first ID/title and retain the detached Markdown on disk.
-    /// Until structural metadata recovery exists, refuse a titled second chapter.
+    /// Merge `removed` into `retained`, the chapter right before it.
+    ///
+    /// The retained chapter keeps its identity and title and receives the
+    /// blocks of both bodies: its visible text becomes the left text, the
+    /// virtual newline, then the right text, and it takes the right chapter's
+    /// line ending. The removed chapter's file stays on disk as the detached
+    /// copy; only the manifest drops its entry. `opened` is updated only after
+    /// the record is cleared (see [`Library::split_chapter`]).
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidLocation`]: either chapter is unknown.
+    /// - [`Error::InvalidStructuralEdit`]: the chapters are not adjacent in that
+    ///   order, or the second one is titled (its title could not be recovered).
+    /// - [`Error::InvalidBook`]: the baseline holds no text for the retained
+    ///   chapter or the manifest.
+    /// - [`Error::ExternalChange`], [`Error::RecoveryRequired`],
+    ///   [`Error::CorruptJournal`] and I/O errors from [`Library::apply_intent`].
     pub fn merge_chapters(
         &self,
         opened: &mut OpenedBook,
         retained: Uuid,
         removed: Uuid,
     ) -> Result<()> {
-        let book_id = opened.manifest.book.id;
-        let _lock = self.lock_book(book_id)?;
-        self.verify(opened)?;
-        let intent = Self::merge_intent(opened, retained, removed)?;
-        let next = self.merge_manifest(book_id, &intent)?;
-        self.stage_intent(book_id, &intent)?;
-        self.replay(book_id, &intent, |_| Ok(()))?;
-        let first = opened.chapter_index(retained)?;
-        let second = opened.chapter_index(removed)?;
-        opened.markdown[first] = intent.chapters[0].after.clone();
-        opened.markdown.remove(second);
-        opened.manifest = next;
+        let first = opened
+            .document
+            .chapters()
+            .find(|chapter| chapter.id() == retained)
+            .ok_or(Error::InvalidLocation)?;
+        let second = opened
+            .document
+            .chapters()
+            .find(|chapter| chapter.id() == removed)
+            .ok_or(Error::InvalidLocation)?;
+        let manifest = ManifestSource {
+            manifest: &opened.manifest,
+            text: opened
+                .baseline
+                .text(BookFile::Manifest)
+                .ok_or(Error::InvalidBook)?,
+        };
+        let source = ChapterSource {
+            chapter: first,
+            text: opened
+                .baseline
+                .text(BookFile::Chapter(retained))
+                .ok_or(Error::InvalidBook)?,
+        };
+        let intent = build_merge(manifest, source, second)?;
+        let next = state_after(opened, &intent)?;
+        self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
+        (opened.manifest, opened.markdown, opened.document) = next;
+        Ok(())
+    }
+
+    /// Save `next` over the document `opened` was loaded with, writing only the
+    /// files whose bytes change (FR-09, FR-13, FR-15).
+    ///
+    /// The intent comes from [`text_save::build_document_intent`]: unchanged
+    /// chapters (same allocation as the baseline's) are not even serialised, and
+    /// a file whose new bytes equal the baseline's is not written. When nothing
+    /// changes, nothing is staged. Otherwise the change goes through
+    /// [`Library::apply_intent`], and `opened` takes `next` as its document
+    /// only after the record is cleared, so a failed save leaves both the
+    /// baseline and the document as they were.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidStructuralEdit`]: the chapter ids or their order differ
+    ///   from `opened`'s document.
+    /// - [`Error::DuplicateIdentifier`]: an identifier repeats in `next`.
+    /// - [`Error::InvalidBook`], [`Error::InvalidSidecar`],
+    ///   [`Error::Serialization`]: `next` cannot be rendered.
+    /// - [`Error::ExternalChange`], [`Error::RecoveryRequired`],
+    ///   [`Error::CorruptJournal`] and I/O errors from [`Library::apply_intent`].
+    ///   After an error past staging, run `recover_intent`.
+    pub fn save_document(&self, opened: &mut OpenedBook, next: &BookDocument) -> Result<()> {
+        let Some(intent) = text_save::build_document_intent(opened, next)? else {
+            return Ok(());
+        };
+        self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
+        // `markdown` is the legacy mirror of the chapter files until TASK-35
+        // removes it. A chapter the manifest does not list has no slot in it.
+        for write in &intent.writes {
+            let (BookFile::Chapter(chapter), Some(after)) = (write.file, &write.after) else {
+                continue;
+            };
+            if let Ok(index) = opened.chapter_index(chapter) {
+                opened.markdown[index] = after.clone();
+            }
+        }
+        opened.document = next.clone();
         Ok(())
     }
 
@@ -396,14 +511,112 @@ impl Library {
     }
 }
 
+/// Runs the checks of the operation `intent` records: the structural rules
+/// every intent obeys, then the validator of its kind.
+///
+/// The `match` has no wildcard, so a new `OperationKind` cannot be added
+/// without deciding how its intents are checked. It runs before an intent is
+/// staged and again before one read back from disk is replayed, because a
+/// record on disk is untrusted: a tampered intent is refused with
+/// `CorruptJournal` and left in place.
+///
+/// A `Metadata` intent has no validator of its own yet; it must be exactly one
+/// write, of the manifest (which `Intent::validate` already requires to parse
+/// and pass `Manifest::validate`).
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] for the first violated rule;
+/// [`Error::UnsupportedVersion`] for a deletion archive of another version.
+fn validate_operation(intent: &record::Intent) -> Result<()> {
+    intent.validate()?;
+    match intent.operation {
+        OperationKind::Text | OperationKind::Document => text_save::validate(intent),
+        OperationKind::Append => append::validate(intent),
+        OperationKind::Split => merge_change::validate_split(intent),
+        OperationKind::Merge => merge_change::validate_merge(intent),
+        OperationKind::Delete => deletion::validate_delete(intent),
+        OperationKind::Restore => deletion::validate_restore(intent),
+        OperationKind::Metadata => match intent.writes.as_slice() {
+            [write] if write.file == BookFile::Manifest => Ok(()),
+            _ => Err(Error::CorruptJournal),
+        },
+    }
+}
+
+/// What `opened` holds once `intent` has been applied: its manifest, the
+/// legacy `markdown` mirror and its document, all in the order of the new
+/// manifest.
+///
+/// Computed before the intent is applied so that the caller can assign the
+/// result only after the record is cleared, with nothing left that can fail. A
+/// chapter the intent writes is parsed from its after-text; the others are kept
+/// as `opened` holds them, and the sidecar records are carried over. The
+/// intent must carry the manifest write when the manifest changes, as split and
+/// merge intents do.
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the intent's manifest does not parse;
+/// [`Error::InvalidLocation`] or [`Error::InvalidBook`] when a chapter the
+/// intent leaves alone is not held by `opened`;
+/// [`Error::DuplicateIdentifier`] when the resulting document repeats an identifier.
+pub(in crate::storage) fn state_after(
+    opened: &OpenedBook,
+    intent: &record::Intent,
+) -> Result<(Manifest, Vec<String>, BookDocument)> {
+    let manifest = match intent
+        .writes
+        .iter()
+        .find(|write| write.file == BookFile::Manifest)
+    {
+        Some(write) => {
+            let after = write.after.as_deref().ok_or(Error::CorruptJournal)?;
+            Manifest::parse(after).map_err(|_| Error::CorruptJournal)?
+        }
+        None => opened.manifest.clone(),
+    };
+    let mut markdown = Vec::with_capacity(manifest.chapters.len());
+    let mut chapters = Vec::with_capacity(manifest.chapters.len());
+    // Walk the new manifest in order: this is the order of both vectors.
+    for entry in &manifest.chapters {
+        let written = intent
+            .writes
+            .iter()
+            .find(|write| write.file == BookFile::Chapter(entry.id))
+            .and_then(|write| write.after.as_deref());
+        if let Some(text) = written {
+            markdown.push(text.to_owned());
+            chapters.push(parse_chapter(entry.id, entry.title.clone(), text));
+            continue;
+        }
+        let index = opened.chapter_index(entry.id)?;
+        let kept = opened
+            .document
+            .chapters()
+            .find(|chapter| chapter.id() == entry.id)
+            .ok_or(Error::InvalidBook)?;
+        markdown.push(opened.markdown[index].clone());
+        chapters.push(kept.clone());
+    }
+    let document = BookDocument::new(
+        chapters,
+        opened.document.placeholders().to_vec(),
+        opened.document.notes().to_vec(),
+        opened.document.darlings().to_vec(),
+    )?;
+    Ok((manifest, markdown, document))
+}
+
 impl Library {
     /// Stage, apply and clear one generalised intent for book `id`.
     ///
     /// The book lock is held for the whole call. The caller's `baseline` is
     /// verified first, so an external change refuses the operation before any
     /// file, including the intent record, is written. The intent is validated
-    /// structurally only; per-kind rules belong to its builder. It is then
-    /// staged, applied in order (manifest last) and cleared, with a fault point
+    /// structurally and by the validator of its operation kind (see
+    /// `validate_operation`), so a tampered intent is refused before anything is
+    /// written. It is then staged, applied in order (manifest last) and cleared, with a fault point
     /// after each durable step. `baseline` is refreshed from the intent's
     /// after-texts only once the record is cleared, so a failed run leaves the
     /// caller's state describing the disk it started from.
@@ -416,8 +629,7 @@ impl Library {
     /// retained and the record cleared); [`Error::CorruptJournal`] for a
     /// structurally invalid intent; other errors from staging, replay and I/O.
     /// After an error past staging, run `recover_intent`.
-    #[allow(dead_code)] // Called by the operation builders added in later M4 tasks.
-    fn apply_intent(
+    pub(in crate::storage) fn apply_intent(
         &self,
         id: Uuid,
         baseline: &mut Baseline,
@@ -427,7 +639,7 @@ impl Library {
         let book_dir = self.books.join(id.to_string());
         self.require_no_pending(id)?;
         baseline.verify(&book_dir)?;
-        intent.validate()?;
+        validate_operation(intent)?;
         intent.stage(&book_dir)?;
         fault::reach(fault::FaultPoint::IntentStaged)?;
         let outcome = replay::apply(&book_dir, intent)?;
@@ -468,6 +680,7 @@ impl Library {
         let Some(intent) = record::Intent::read(&book_dir)? else {
             return Ok(RecoveryOutcome::NothingPending);
         };
+        validate_operation(&intent)?;
         let outcome = replay::apply(&book_dir, &intent)?;
         record::Intent::clear(&book_dir)?;
         fault::reach(fault::FaultPoint::IntentCleared)?;
@@ -492,6 +705,9 @@ mod tests {
             .append_chapter(&mut book, Some("Two"), "two")
             .unwrap();
         library.append_chapter(&mut book, None, "three").unwrap();
+        // The legacy mutators above leave the baseline stale; the operations
+        // switched to the generalised journal verify it, so start from a load.
+        let book = library.load(book.manifest.book.id).unwrap();
         (root, library, book)
     }
 
@@ -575,6 +791,8 @@ mod tests {
         library
             .save_chapter(&mut book, first, "È🌱\n fine")
             .unwrap();
+        // The legacy mutators leave the baseline stale; split verifies it.
+        let mut book = library.load(id).unwrap();
         assert!(matches!(
             library.split_chapter(&mut book, first, 99),
             Err(Error::InvalidLocation)
@@ -678,6 +896,8 @@ mod tests {
         let third = book.manifest.chapters[2].id;
         library.save_chapter(&mut book, second, "È🌱").unwrap();
         library.save_chapter(&mut book, third, "\n fine").unwrap();
+        // The legacy mutators leave the baseline stale; merge verifies it.
+        let mut book = library.load(id).unwrap();
         assert!(matches!(
             library.merge_chapters(&mut book, first, third),
             Err(Error::InvalidStructuralEdit)
@@ -693,7 +913,9 @@ mod tests {
         assert_eq!(saved.manifest.chapters.len(), 2);
         assert_eq!(saved.manifest.chapters[1].id, second);
         assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Two"));
-        assert_eq!(saved.chapter_prose(second).unwrap(), "È🌱\n fine");
+        // The merged text is the left text, the virtual newline, then the right
+        // text (legacy merge concatenated the two without a separator).
+        assert_eq!(saved.chapter_prose(second).unwrap(), "È🌱\n\n fine");
         assert_eq!(saved.chapter_prose(first).unwrap(), "one");
         assert!(matches!(
             saved.chapter_prose(third),
@@ -1232,5 +1454,274 @@ mod engine_tests {
             .unwrap();
         // IntentStaged, two writes (staged and published each), IntentCleared.
         assert_eq!(fault::points(), 6);
+    }
+}
+
+/// Tests of the public operations switched to the generalised journal:
+/// `save_document`, `split_chapter`, `merge_chapters`, `save_manuscript` and the
+/// per-kind dispatch that guards staging and recovery.
+#[cfg(test)]
+mod switchover_tests {
+    use super::fault;
+    use super::merge_change::{build_split, ChapterSource, ManifestSource};
+    use super::*;
+    use crate::manuscript::{Manuscript, Position};
+    use crate::markdown::serialise_chapter;
+    use crate::storage::book_file::BookFile;
+    use crate::storage::tests::snapshot;
+    use std::time::SystemTime;
+
+    /// The three-chapter fixture book ("one", "two" titled, "three"), freshly
+    /// loaded so that its baseline describes the disk.
+    fn loaded() -> (tempfile::TempDir, Library, OpenedBook) {
+        let (root, library, book) = super::tests::fixture();
+        let book = library.load(book.manifest.book.id).unwrap();
+        (root, library, book)
+    }
+
+    fn book_dir(library: &Library, book: &OpenedBook) -> PathBuf {
+        library.books.join(book.manifest.book.id.to_string())
+    }
+
+    fn modified(path: &Path) -> SystemTime {
+        fs::metadata(path).unwrap().modified().unwrap()
+    }
+
+    fn chapter_ids(book: &OpenedBook) -> Vec<Uuid> {
+        book.manifest.chapters.iter().map(|c| c.id).collect()
+    }
+
+    #[test]
+    fn save_document_writes_only_changed_files_and_refreshes_the_baseline() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        let untouched = [
+            library.chapter_path(id, ids[0]).unwrap(),
+            library.chapter_path(id, ids[2]).unwrap(),
+            dir.join("book.toml"),
+        ];
+        let stamps: Vec<_> = untouched.iter().map(|path| modified(path)).collect();
+
+        let mut next = book.document().clone();
+        next.chapter_mut(ids[1])
+            .unwrap()
+            .replace(0..3, "due")
+            .unwrap();
+        library.save_document(&mut book, &next).unwrap();
+
+        let expected = serialise_chapter(next.chapters().nth(1).unwrap());
+        let edited = library.chapter_path(id, ids[1]).unwrap();
+        assert_eq!(fs::read_to_string(edited).unwrap(), expected);
+        let after: Vec<_> = untouched.iter().map(|path| modified(path)).collect();
+        assert_eq!(after, stamps);
+        assert!(!library.has_pending_save(id).unwrap());
+        book.baseline.verify(&dir).unwrap();
+        assert_eq!(
+            book.baseline.text(BookFile::Chapter(ids[1])),
+            Some(expected.as_str())
+        );
+        assert_eq!(book.document(), &next);
+        assert_eq!(book.chapter_prose(ids[1]).unwrap(), "due");
+
+        // The refreshed handle can save again, and an unchanged document is a no-op.
+        let same = book.document().clone();
+        library.save_document(&mut book, &same).unwrap();
+        next.chapter_mut(ids[2])
+            .unwrap()
+            .replace(0..5, "tre")
+            .unwrap();
+        library.save_document(&mut book, &next).unwrap();
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(ids[2]).unwrap(),
+            "tre"
+        );
+    }
+
+    #[test]
+    fn failed_save_leaves_the_baseline_and_the_document_unchanged() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        let old_text = book
+            .baseline
+            .text(BookFile::Chapter(ids[1]))
+            .unwrap()
+            .to_owned();
+        let old_document = book.document().clone();
+        let mut next = book.document().clone();
+        next.chapter_mut(ids[1])
+            .unwrap()
+            .replace(0..3, "due")
+            .unwrap();
+
+        // Fails right after the intent is staged: nothing has been published.
+        fault::fail_at(1);
+        let result = library.save_document(&mut book, &next);
+        assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
+        assert_eq!(book.document(), &old_document);
+        assert_eq!(
+            book.baseline.text(BookFile::Chapter(ids[1])),
+            Some(old_text.as_str())
+        );
+        book.baseline.verify(&dir).unwrap();
+        assert!(library.has_pending_save(id).unwrap());
+        assert_eq!(
+            library.recover_intent(id).unwrap(),
+            RecoveryOutcome::Replayed
+        );
+        assert_eq!(
+            library.load(id).unwrap().chapter_prose(ids[1]).unwrap(),
+            "due"
+        );
+    }
+
+    #[test]
+    fn split_in_a_plain_chapter_creates_the_second_chapter_and_conserves_text() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+
+        let new_id = library.split_chapter(&mut book, ids[0], 1).unwrap();
+
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters.len(), 4);
+        assert_eq!(saved.manifest.chapters[0].id, ids[0]);
+        assert_eq!(saved.manifest.chapters[1].id, new_id);
+        assert_eq!(saved.manifest.chapters[1].title, None);
+        assert_eq!(saved.chapter_prose(ids[0]).unwrap(), "o");
+        assert_eq!(saved.chapter_prose(new_id).unwrap(), "ne");
+        assert_eq!(saved.chapter_prose(ids[1]).unwrap(), "two");
+        book.baseline.verify(&dir).unwrap();
+        assert_eq!(book.document().chapters().count(), 4);
+
+        // The same handle keeps working without a reload.
+        let third = library.split_chapter(&mut book, new_id, 1).unwrap();
+        assert_eq!(book.manifest.chapters.len(), 5);
+        assert_eq!(book.chapter_prose(new_id).unwrap(), "n");
+        assert_eq!(book.chapter_prose(third).unwrap(), "e");
+        assert!(!library.has_pending_save(id).unwrap());
+    }
+
+    #[test]
+    fn merge_joins_with_the_virtual_newline_and_detaches_the_second_chapter() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+
+        library.merge_chapters(&mut book, ids[1], ids[2]).unwrap();
+
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest, book.manifest);
+        assert_eq!(saved.manifest.chapters.len(), 2);
+        assert_eq!(saved.manifest.chapters[1].id, ids[1]);
+        assert_eq!(saved.manifest.chapters[1].title.as_deref(), Some("Two"));
+        let merged = saved.document().chapters().nth(1).unwrap();
+        assert_eq!(merged.body().visible_text(), "two\nthree");
+        let detached = library.chapter_path(id, ids[2]).unwrap();
+        assert_eq!(regular_text(&detached).unwrap(), "three");
+        book.baseline.verify(&dir).unwrap();
+        assert_eq!(book.document().chapters().count(), 2);
+        assert_eq!(
+            book.document()
+                .chapters()
+                .nth(1)
+                .unwrap()
+                .body()
+                .visible_text(),
+            "two\nthree"
+        );
+    }
+
+    #[test]
+    fn tampered_split_intent_on_disk_is_corrupt_and_kept() {
+        let (_root, library, book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        let manifest = ManifestSource {
+            manifest: &book.manifest,
+            text: book.baseline.text(BookFile::Manifest).unwrap(),
+        };
+        let chapter = ChapterSource {
+            chapter: book.document().chapters().next().unwrap(),
+            text: book.baseline.text(BookFile::Chapter(ids[0])).unwrap(),
+        };
+        let mut intent = build_split(manifest, chapter, 1, Uuid::new_v4()).unwrap();
+        // Structurally valid, but the halves no longer conserve the text.
+        intent.writes[1].after = Some("lost".into());
+        intent.stage(&dir).unwrap();
+        let staged = fs::read(dir.join(JOURNAL_NAME)).unwrap();
+        let before = snapshot(&dir);
+
+        let result = library.recover_intent(id);
+        assert!(matches!(result, Err(Error::CorruptJournal)), "{result:?}");
+        assert_eq!(snapshot(&dir), before);
+        assert_eq!(fs::read(dir.join(JOURNAL_NAME)).unwrap(), staged);
+    }
+
+    #[test]
+    fn apply_intent_refuses_an_intent_whose_kind_does_not_match_its_writes() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        let manifest = ManifestSource {
+            manifest: &book.manifest,
+            text: book.baseline.text(BookFile::Manifest).unwrap(),
+        };
+        let chapter = ChapterSource {
+            chapter: book.document().chapters().next().unwrap(),
+            text: book.baseline.text(BookFile::Chapter(ids[0])).unwrap(),
+        };
+        let mut intent = build_split(manifest, chapter, 1, Uuid::new_v4()).unwrap();
+        intent.operation = record::OperationKind::Merge;
+        let before = snapshot(&dir);
+
+        let result = library.apply_intent(id, &mut book.baseline, &intent);
+        assert!(matches!(result, Err(Error::CorruptJournal)), "{result:?}");
+        assert_eq!(snapshot(&dir), before);
+        assert!(!library.has_pending_save(id).unwrap());
+    }
+
+    #[test]
+    fn save_manuscript_writes_only_the_edited_plain_chapter() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        let untouched = [
+            library.chapter_path(id, ids[0]).unwrap(),
+            library.chapter_path(id, ids[2]).unwrap(),
+            dir.join("book.toml"),
+        ];
+        let stamps: Vec<_> = untouched.iter().map(|path| modified(path)).collect();
+
+        let mut manuscript = Manuscript::from_book(&book).unwrap();
+        let at = |chapter, offset| Position { chapter, offset };
+        manuscript
+            .replace(at(ids[1], 1), at(ids[1], 1), "X")
+            .unwrap();
+        library.save_manuscript(&mut book, &manuscript).unwrap();
+
+        let edited = library.chapter_path(id, ids[1]).unwrap();
+        assert_eq!(fs::read_to_string(edited).unwrap(), "tXwo");
+        let after: Vec<_> = untouched.iter().map(|path| modified(path)).collect();
+        assert_eq!(after, stamps);
+        book.baseline.verify(&dir).unwrap();
+        assert!(!library.has_pending_save(id).unwrap());
+
+        // A second save on the same handle sees the refreshed state.
+        let mut again = Manuscript::from_book(&book).unwrap();
+        again.replace(at(ids[2], 0), at(ids[2], 0), "Y").unwrap();
+        library.save_manuscript(&mut book, &again).unwrap();
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.chapter_prose(ids[1]).unwrap(), "tXwo");
+        assert_eq!(saved.chapter_prose(ids[2]).unwrap(), "Ythree");
     }
 }

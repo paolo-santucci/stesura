@@ -36,7 +36,7 @@ struct VersionProbe {
 /// that builds and replays that kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum OperationKind {
+pub(in crate::storage) enum OperationKind {
     Text,
     Document,
     Append,
@@ -51,27 +51,27 @@ pub(super) enum OperationKind {
 /// absent) and the text it holds after (`None` when the write removes it).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FileWrite {
-    pub(super) file: BookFile,
+pub(in crate::storage) struct FileWrite {
+    pub(in crate::storage) file: BookFile,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) before: Option<String>,
+    pub(in crate::storage) before: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) after: Option<String>,
+    pub(in crate::storage) after: Option<String>,
 }
 
 /// A durable intent: the operation and its writes, in application order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Intent {
-    pub(super) schema_version: u32,
-    pub(super) id: Uuid,
-    pub(super) operation: OperationKind,
-    pub(super) writes: Vec<FileWrite>,
+pub(in crate::storage) struct Intent {
+    pub(in crate::storage) schema_version: u32,
+    pub(in crate::storage) id: Uuid,
+    pub(in crate::storage) operation: OperationKind,
+    pub(in crate::storage) writes: Vec<FileWrite>,
 }
 
 impl Intent {
     /// Creates an intent of the current schema version with a fresh identifier.
-    pub(super) fn new(operation: OperationKind, writes: Vec<FileWrite>) -> Self {
+    pub(in crate::storage) fn new(operation: OperationKind, writes: Vec<FileWrite>) -> Self {
         Self {
             schema_version: INTENT_SCHEMA_VERSION,
             id: Uuid::new_v4(),
@@ -90,7 +90,7 @@ impl Intent {
     /// # Errors
     ///
     /// [`Error::CorruptJournal`] for the first violated rule.
-    pub(super) fn validate(&self) -> Result<()> {
+    pub(in crate::storage) fn validate(&self) -> Result<()> {
         if self.writes.is_empty() {
             return Err(Error::CorruptJournal);
         }

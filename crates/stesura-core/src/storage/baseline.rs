@@ -25,6 +25,12 @@ impl Baseline {
         self.files.insert(file, content);
     }
 
+    /// The text recorded for `file`: `None` when the file was not recorded or
+    /// was recorded absent.
+    pub(crate) fn text(&self, file: BookFile) -> Option<&str> {
+        self.files.get(&file).and_then(|content| content.as_deref())
+    }
+
     /// Re-reads every recorded file below `book_dir` and compares it with the
     /// record. Read-only: nothing is created, locked or repaired.
     ///
@@ -45,6 +51,10 @@ impl Baseline {
                 Err(Error::InvalidBook | Error::InvalidSidecar | Error::InvalidEncoding) => {
                     return Err(Error::ExternalChange);
                 }
+                // A required file that was recorded absent (a deleted-chapter
+                // archive after a restore) is unchanged while it stays absent.
+                Err(Error::Io(error))
+                    if error.kind() == std::io::ErrorKind::NotFound && recorded.is_none() => {}
                 Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
                     return Err(Error::ExternalChange);
                 }
@@ -117,6 +127,20 @@ mod tests {
             }
         }
         files
+    }
+
+    #[test]
+    fn a_recorded_absent_archive_verifies_while_it_stays_absent() {
+        let mut f = fixture();
+        let archive = BookFile::DeletedChapter(Uuid::new_v4());
+        f.baseline.record(archive, None);
+        f.baseline.verify(f.dir.path()).unwrap();
+
+        write(f.dir.path(), archive, "archive = 1\n");
+        assert!(matches!(
+            f.baseline.verify(f.dir.path()),
+            Err(Error::ExternalChange)
+        ));
     }
 
     #[test]

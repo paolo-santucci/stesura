@@ -384,7 +384,7 @@ mod tests {
 
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
-        assert!(matches!(session.undo(), Err(Error::Conflict)));
+        assert_external_change(session.undo());
         assert!(session.requires_reopen());
         assert!(!session.can_undo());
         assert!(!session.can_redo());
@@ -851,7 +851,7 @@ mod tests {
         book = library.load(id).unwrap();
         library.save_chapter(&mut book, first, "External").unwrap();
 
-        assert!(matches!(session.undo(), Err(Error::Conflict)));
+        assert_external_change(session.undo());
         assert!(matches!(session.redo(), Err(Error::ReopenRequired)));
         assert!(matches!(
             session.replace(point, point, "New"),
@@ -916,6 +916,11 @@ mod tests {
         assert!(matches!(result, Err(Error::Conflict)), "{result:?}");
     }
 
+    /// A file changed by another handle since this session read it (FR-20).
+    fn assert_external_change<T: std::fmt::Debug>(result: Result<T>) {
+        assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
+    }
+
     #[test]
     fn mixed_structural_commands_undo_and_redo_in_order() {
         // The first pass edits a restored chapter externally between two Undo
@@ -953,7 +958,7 @@ mod tests {
                 library
                     .save_chapter(&mut external, other, "Later 漢字")
                     .unwrap();
-                assert_conflict(session.undo());
+                assert_external_change(session.undo());
                 assert!(session.requires_reopen());
                 let saved = library.load(id).unwrap();
                 assert_eq!(saved.chapter_prose(other).unwrap(), "Later 漢字");
@@ -973,7 +978,9 @@ mod tests {
             assert!(!session.redo().unwrap());
             let saved = library.load(id).unwrap();
             assert_eq!(saved.manifest, final_manifest);
-            assert_eq!(prose(&saved), ["È 🌱"]);
+            // Merging the halves of a split paragraph keeps two paragraphs:
+            // visible text is left + virtual newline + right (plan TASK-31).
+            assert_eq!(prose(&saved), ["È \n🌱"]);
         }
     }
 
@@ -1083,7 +1090,7 @@ mod tests {
         let in_memory = prose(session.book());
         let files = snapshot(root.path());
 
-        assert_conflict(session.undo());
+        assert_external_change(session.undo());
 
         assert_eq!(snapshot(root.path()), files);
         assert_eq!(session.book().manifest, manifest);
@@ -1137,10 +1144,10 @@ mod tests {
             let files = snapshot(root.path());
 
             if use_undo {
-                assert_conflict(session.undo());
+                assert_external_change(session.undo());
             } else {
                 let next = ChapterMetadataChange::rename(session.book(), first, Some("C")).unwrap();
-                assert_conflict(session.execute(StructuralCommand::Metadata(next)));
+                assert_external_change(session.execute(StructuralCommand::Metadata(next)));
             }
 
             assert!(session.requires_reopen());
@@ -1242,7 +1249,7 @@ mod tests {
         library.save(&mut external, "Clone 漢字").unwrap();
         let files = snapshot(root.path());
 
-        assert_conflict(session.replace(point, point, "Session"));
+        assert_external_change(session.replace(point, point, "Session"));
 
         assert!(session.requires_reopen());
         assert_eq!(snapshot(root.path()), files);
@@ -1259,7 +1266,7 @@ mod tests {
         first.replace(point, point, "First ").unwrap();
         let files = snapshot(root.path());
 
-        assert_conflict(second.replace(point, point, "Second "));
+        assert_external_change(second.replace(point, point, "Second "));
 
         assert!(second.requires_reopen());
         assert_eq!(snapshot(root.path()), files);
@@ -1362,12 +1369,12 @@ mod tests {
                 }
                 .unwrap_err();
 
-                let expected = if delete_chapter {
-                    matches!(&error, Error::Io(source) if source.kind() == std::io::ErrorKind::NotFound)
-                } else {
-                    matches!(error, Error::Conflict)
-                };
-                assert!(expected, "{write:?}, deleted: {delete_chapter}: {error:?}");
+                // A deleted chapter and a rewritten one both differ from the
+                // baseline, so both are an external change (FR-20, EC-34).
+                assert!(
+                    matches!(error, Error::ExternalChange),
+                    "{write:?}, deleted: {delete_chapter}: {error:?}"
+                );
                 assert!(session.requires_reopen());
                 assert!(!session.can_undo());
                 assert!(!session.can_redo());

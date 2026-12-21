@@ -13,7 +13,6 @@ mod style;
 mod window;
 
 pub(crate) use i18n::init;
-use i18n::{italian, tr};
 pub use smoke::smoke;
 pub use window::run;
 

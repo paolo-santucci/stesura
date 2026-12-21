@@ -1,5 +1,4 @@
-//! Gettext start-up binding, the language of a new book, and the inline
-//! English/Italian selection that the catalogs are replacing.
+//! Gettext start-up binding and the language of a new book.
 
 use gettextrs::LocaleCategory;
 use gtk::glib;
@@ -68,20 +67,6 @@ pub(crate) fn init() -> Result<PathBuf, I18nError> {
     Ok(directory)
 }
 
-pub(super) fn italian() -> bool {
-    glib::language_names()
-        .first()
-        .is_some_and(|language| language.starts_with("it"))
-}
-
-pub(super) fn tr(english: &'static str, italian_text: &'static str) -> &'static str {
-    if italian() {
-        italian_text
-    } else {
-        english
-    }
-}
-
 /// Turns a POSIX locale name into a BCP 47-style tag: `it_IT.UTF-8` becomes
 /// `it-IT`. The codeset and modifier are dropped. A name without a usable
 /// language (and territory, when it has a separator) gives `en`, as do `C` and
@@ -111,8 +96,6 @@ pub(crate) fn language_tag(locale_name: &str) -> String {
 
 /// The language recorded for a new book: [`language_tag`] of the first
 /// `glib::language_names` entry. No translated string is compared.
-// The library view still picks the tag itself until its strings move to gettext.
-#[allow(dead_code)]
 pub(super) fn book_language() -> String {
     glib::language_names()
         .first()

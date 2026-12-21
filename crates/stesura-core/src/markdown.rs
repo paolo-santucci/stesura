@@ -13,6 +13,9 @@ mod performance;
 mod properties;
 mod serialise;
 
+pub use parse::{parse_body, parse_chapter};
+pub use serialise::{serialise_body, serialise_chapter};
+
 pub fn encode(text: &str) -> Result<String> {
     let mut result = String::new();
     for (index, line) in text.split('\n').enumerate() {

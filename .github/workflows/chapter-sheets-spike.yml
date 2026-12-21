@@ -1,0 +1,135 @@
+name: Chapter sheets spike
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'spikes/chapter-sheets/**'
+      - 'spikes/m3-common/**'
+      - '.github/workflows/chapter-sheets-spike.yml'
+  pull_request:
+    paths:
+      - 'spikes/chapter-sheets/**'
+      - 'spikes/m3-common/**'
+      - '.github/workflows/chapter-sheets-spike.yml'
+permissions:
+  contents: read
+concurrency:
+  group: chapter-sheets-spike-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  experiment-a:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: 2
+      GDK_BACKEND: x11
+      GDK_DEBUG: no-vsync
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/chapter-sheets
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 xdotool at-spi2-core python3-gi gir1.2-atspi-2.0
+      - name: GNOME 50 floor gate
+        run: |
+          pkg-config --modversion gtk4 libadwaita-1
+          pkg-config --atleast-version=4.22 gtk4
+          pkg-config --atleast-version=1.9 libadwaita-1
+      - name: Rust toolchain
+        run: |
+          rustup show
+          rustc --version
+      - name: Committed lockfile gate
+        run: git ls-files --error-unmatch Cargo.lock
+        working-directory: .
+      - name: Domain tests
+        run: cargo test --locked --no-default-features
+      - name: GTK build and tests
+        run: cargo test --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Smoke under Xvfb
+        run: xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Static analysis
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Automated criteria, 3 runs each with the fixture seed
+        run: |
+          # No errexit: the shell starts with -e, and a criterion whose output
+          # has no evidence line (the readback) makes grep fail. Every failure
+          # is counted from the criterion's own status and checked at the end.
+          set +e -uo pipefail
+          evidence_dir="${GITHUB_WORKSPACE}/evidence"
+          mkdir -p "${evidence_dir}"
+          binary=target/release/stesura-chapter-sheets-spike
+          failures=0
+          # Exit 0 is a pass. Exit 69 means "not tested" and is a failure here,
+          # never a pass; every other non-zero code is a failed check.
+          run_criterion() {
+            local run="$1" label="$2"
+            shift 2
+            echo "run ${run}: automated, Xvfb: ${label}"
+            "$@" 2>&1 | tee -a "${evidence_dir}/raw-run${run}.log" | grep '^{"schema"' >> "${evidence_dir}/run${run}.jsonl"
+            local status="${PIPESTATUS[0]}"
+            if [ "${status}" -eq 69 ]; then
+              echo "::error::${label}: exit 69, not tested (never a pass)"
+              failures=$((failures + 1))
+            elif [ "${status}" -ne 0 ]; then
+              echo "::error::${label}: exit ${status}"
+              failures=$((failures + 1))
+            fi
+          }
+          xvfb_gtk() {
+            env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- "$@"
+          }
+          for run in 1 2 3; do
+            echo "::group::run ${run} of 3"
+            for scenario in scroll boundary empty-trailing large titles ime-dead-key; do
+              run_criterion "${run}" "check ${scenario}" xvfb_gtk cargo run --locked -- --check "${scenario}"
+            done
+            for width in 1200 800 500; do
+              run_criterion "${run}" "check resize --width ${width}" xvfb_gtk cargo run --locked -- --check resize --width "${width}"
+            done
+            for percent in 50 75 100 125 150 200; do
+              run_criterion "${run}" "check zoom --zoom ${percent}" xvfb_gtk cargo run --locked -- --check zoom --zoom "${percent}"
+            done
+            run_criterion "${run}" "latency (release)" env SKIP_BUILD=1 tools/latency_drive.sh
+            run_criterion "${run}" "a11y probe (AT-SPI, no Orca)" xvfb_gtk bash -c '
+              launcher=$(command -v at-spi-bus-launcher || echo /usr/libexec/at-spi-bus-launcher)
+              "$launcher" --launch-immediately &
+              launcher_pid=$!
+              trap "kill $launcher_pid" EXIT
+              sleep 2
+              # GDK_DEBUG=no-vsync keeps the frame clock always ready, which starves
+              # the idle callback in which GTK registers with AT-SPI.
+              env -u GDK_DEBUG GTK_A11Y=atspi python3 -I ../m3-common/atspi_readback.py --app-name stesura-chapter-sheets-spike -- "$0" --a11y-probe
+            ' "${binary}"
+            echo "::endgroup::"
+          done
+          echo "failed or not-tested invocations: ${failures}"
+          test "${failures}" -eq 0
+      - name: Verdict lint
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -q '^| Outcome | PENDING |' VERDICT.md; then
+            python3 -I ../m3-common/verdict_lint.py VERDICT.md --experiment a
+          else
+            python3 -I ../m3-common/verdict_lint.py VERDICT.md --experiment a --final
+          fi
+      - name: Python contract tests
+        run: |
+          python3 -I -B -m unittest discover -s spikes/m3-common -p 'test_*.py'
+        working-directory: .
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: chapter-sheets-evidence
+          path: evidence/
+          if-no-files-found: ignore

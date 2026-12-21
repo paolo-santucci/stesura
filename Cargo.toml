@@ -1,7 +1,7 @@
 [workspace]
 members = ["crates/stesura-core"]
 default-members = [".", "crates/stesura-core"]
-exclude = ["spikes/native-pagination"]
+exclude = ["spikes/native-pagination", "spikes/chapter-sheets", "spikes/publish-offline", "spikes/text-input-a11y"]
 
 [workspace.package]
 edition = "2021"

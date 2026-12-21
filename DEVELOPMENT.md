@@ -463,6 +463,26 @@ ADR-15 status: Proposed, owner approval pending. Approval is requested here and 
 
 Next step: the owner decides on ADR-15; M5 is blocked until approval. Meanwhile, observe CI on the exact SHA of the branch and fix the rustdoc links.
 
+## M3 checkpoint: risk experiments, verdicts pending (2026-12-21)
+
+Starting HEAD f1b3729 (`main`). The three experiments are separate Cargo projects under `spikes/`, each with its own `[workspace]` table, and are now also listed in the root `[workspace].exclude`. No file under `src/` or `crates/` and no `Cargo.lock` of the root was changed. The experiments are not committed, there is no pushed draft PR and no exact-SHA run of their workflows, so every verdict is still **PENDING** and no CI link is cited: the links stay "pending" until the owner authorizes pushing the draft PR (section 4 of AGENTS.md).
+
+Spec FR-13, FR-26, FR-27, FR-28, NFR-06. Verdict files: [chapter-sheets](../spikes/chapter-sheets/VERDICT.md), [publish-offline](../spikes/publish-offline/VERDICT.md), [text-input-a11y](../spikes/text-input-a11y/VERDICT.md); shared tooling in `spikes/m3-common/`.
+
+Outcomes, local evidence only (Xvfb, no IBus, no Orca, no Wayland; not CI-verified):
+
+- (a) chapter sheets on `GtkTextView` (MC-01): PENDING. Strategy S1 passes every automated Must criterion this host could run (A-BUILD to A-IME-AUTO, three runs each; scroll, resize, zoom, boundary, empty and trailing chapter, 150,000-word load, titles; large-document latency p95 about 20 ms against the 50 ms threshold). A-ORCA-ATSPI could not run here (AT-SPI registry unreachable, exit 69), and A-IME-MANUAL and A-ORCA-MANUAL were not performed by a person. The three canon gaps (empty chapter, drop cap, pad-top versus chapter head) are recorded under A-CANON as decisions awaiting the owner. S1 used 3 of 3 fix attempts; S2 was not needed.
+- (b) offline Typst PDF and Italian spelling in the Flatpak (MC-02): PENDING. The sandbox smoke has not run: the real run stopped at `bwrap: Can't mount proc` while flatpak-builder built the Typst module, so criteria B-OFFLINE to B-PERMISSIONS are "not tested". Recorded without a run: Typst 0.13.1 as a controlled process, spellbook 0.3.5, aarch64 untested (OQ-10).
+- (c) custom widget with preedit, surrounding text and accessible text (MC-03): PENDING. C-PREEDIT and C-SURROUNDING pass locally (3 identical runs each, scripted context and `gtk-im-context-simple`); gtk4-rs 0.11.5 provides `AccessibleTextImpl` and `IMContextImpl` without `unsafe`. C-ATEXT (AT-SPI readback) and C-MANUAL are "not tested".
+
+ADRs and plan section 8: none written. No outcome is FAIL or ALTERNATIVE, so FR-13 and FR-26 do not apply yet. Prepared text for an (a) FAIL (ADR-15 custom-widget fallback and its plan section 8 line) is in the chapter-sheets verdict; an (c) ALTERNATIVE needs an ADR approved by the owner.
+
+History, not evidence: the 2026-12-07 native-pagination run found paragraph-padding tags unfit for physical gutters. It was a different spike and is cited by none of the verdicts.
+
+Remaining gaps: push the draft PR (owner authorization) and observe the three spike workflows on the exact SHA; run the AT-SPI readback where `at-spi2-core` and `python3-gi` exist; perform the manual IBus, Orca and GNOME 50 Wayland sessions; run the Flatpak sandbox smoke; set each Outcome and run `verdict_lint.py --final`. No M3 milestone is complete until then; UAT gates unchanged at 0/6.
+
+Next step: TASK-24 (diff guard and final lint), then the owner decision on pushing the draft PR.
+
 ## Container checkpoint: AT-SPI accessibility bus (2026-12-21)
 
 Requirements: UX-09 and NFR-04 (automated accessibility checks), as an environment prerequisite only. No application code changed.
@@ -480,3 +500,17 @@ Evidence: outside the image, on Ubuntu 24.04 with GTK 4.14, the same probe and c
 Remaining gaps: this enables automated checks of names, roles, states and focus order; no such check of Stesura's own window exists yet. Orca, IME and real GNOME Wayland acceptance remain local UAT. UAT gates unchanged at 0/6.
 
 Next step: once the container and application CI are green, add an accessibility check of Stesura's main window (names, roles and keyboard focus order) under `dbus-run-session`.
+
+## M3 checkpoint: risk experiments decided from CI (2026-12-21)
+
+Supersedes the outcomes of the earlier M3 checkpoint ("verdicts pending"). Exact SHA eba5c14ec4f5b0cbf259bf55f44fc639c84d6bcd (PR #14): application, Flatpak, container and the three spike workflows passed.
+
+- (a) chapter sheets, MC-01: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423184)). A-BUILD to A-IME-AUTO three runs each, large-document latency p95 about 7.3 ms (threshold 50 ms, Xvfb), AT-SPI readback 26/26. The title heading roles were read by a local run only, because the CI driver discards the probe record.
+- (b) offline Typst PDF and Italian spelling, MC-02: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423227)). Typst 0.13.1 as a controlled process, spellbook 0.3.5 with the runtime it_IT dictionary (OQ-14). aarch64 untested (OQ-10).
+- (c) custom widget, MC-03: **PASS** ([run](https://github.com/paolo-santucci/stesura/actions/runs/50792423249)). Preedit, surrounding text and AT-SPI readback; no ADR needed.
+
+Outstanding manual work, not performed: IBus composition (A-IME-MANUAL, C-MANUAL) and Orca on GNOME Wayland (A-ORCA-MANUAL, C-MANUAL). The verdict rules let these stay "not tested"; they are not UAT evidence. UAT gates unchanged at 0/6.
+
+Gaps: owner decisions on the three canon gaps (empty chapter, drop cap, pad-top versus chapter head); the production manifest has no Typst module (phase 11); the sheet view must not keep the frame clock busy, or it may never register with AT-SPI.
+
+Next step: run the manual sessions; close the M3 short plan.

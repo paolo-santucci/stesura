@@ -1,0 +1,17 @@
+[package]
+name = "stesura-text-input-a11y-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+# Standalone project: not a member of the root workspace.
+[workspace]
+
+[features]
+default = ["gui"]
+gui = ["dep:gtk", "dep:adw"]
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_22"], optional = true }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9"], optional = true }

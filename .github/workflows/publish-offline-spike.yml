@@ -1,0 +1,83 @@
+name: Publish offline spike
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'spikes/publish-offline/**'
+      - 'spikes/m3-common/**'
+      - 'flatpak/io.github.paolo_santucci.Stesura.json'
+      - 'container/Containerfile'
+      - '.github/workflows/publish-offline-spike.yml'
+  pull_request:
+    paths:
+      - 'spikes/publish-offline/**'
+      - 'spikes/m3-common/**'
+      - 'flatpak/io.github.paolo_santucci.Stesura.json'
+      - 'container/Containerfile'
+      - '.github/workflows/publish-offline-spike.yml'
+permissions:
+  contents: read
+concurrency:
+  group: publish-offline-spike-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EVIDENCE_DIR: ${{ github.workspace }}/evidence
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contract tests
+        run: |
+          python3 -I -m unittest discover -s spikes/m3-common -p 'test_*.py'
+          python3 -I spikes/publish-offline/tests/test_probe_manifest.py
+          python3 tests/test_flatpak.py
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder poppler-utils
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
+          flatpak-builder --user --install-deps-from=flathub --install-deps-only "$RUNNER_TEMP/deps-build" spikes/publish-offline/flatpak/io.github.paolo_santucci.Stesura.PublishProbe.json
+      - name: Sandbox smoke
+        id: smoke
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          rc=0
+          bash spikes/publish-offline/tools/sandbox_smoke.sh || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - name: Smoke outcome
+        env:
+          SMOKE_RC: ${{ steps.smoke.outputs.rc }}
+        run: |
+          if [ "$SMOKE_RC" = 0 ]; then
+            exit 0
+          fi
+          if [ "$SMOKE_RC" = 20 ]; then
+            echo '::error title=Missing runtime dictionary::sandbox_smoke exit 20: no it_IT dictionary in the runtime; record it and add the checksummed dictionary module via a plan section 6 entry'
+          else
+            echo "::error title=Sandbox smoke failed::sandbox_smoke exit $SMOKE_RC"
+          fi
+          exit "$SMOKE_RC"
+      - name: Verdict lint for experiment b
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -q '^| Outcome | PENDING |' spikes/publish-offline/VERDICT.md; then
+            python3 -I spikes/m3-common/verdict_lint.py spikes/publish-offline/VERDICT.md --experiment b
+          else
+            python3 -I spikes/m3-common/verdict_lint.py spikes/publish-offline/VERDICT.md --experiment b --final
+          fi
+      - name: Make evidence readable
+        if: always()
+        run: |
+          sudo rm -rf evidence/work/build evidence/work/mutated-build evidence/work/state
+          sudo chown -R "$(id -u):$(id -g)" evidence || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: publish-offline-evidence
+          path: evidence/
+          if-no-files-found: warn

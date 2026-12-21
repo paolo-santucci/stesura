@@ -130,7 +130,7 @@ impl Library {
         // The command's own stale-state check; the disk is checked against the
         // baseline by `apply_intent`, which takes the book lock.
         if &book.manifest != expected {
-            return Err(Error::Conflict);
+            return Err(Error::ExternalChange);
         }
         let Some(intent) = metadata_intent(book, target)? else {
             return Ok(());
@@ -325,7 +325,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             rename.revert(&library, &mut book),
-            Err(Error::Conflict)
+            Err(Error::ExternalChange)
         ));
         assert_eq!(
             library.load(id).unwrap().manifest.chapters[0]
@@ -365,7 +365,7 @@ mod tests {
         let change = ChapterMetadataChange::rename(&book, first, Some("New")).unwrap();
         assert!(matches!(
             change.apply(&library, &mut other),
-            Err(Error::Conflict)
+            Err(Error::ExternalChange)
         ));
         assert_eq!(other.manifest.chapters[0].title, None);
     }

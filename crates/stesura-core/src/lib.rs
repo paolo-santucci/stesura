@@ -1,5 +1,9 @@
-//! GTK-free core of Stesura: Markdown codec, journaled storage, manuscript
-//! projection and editing session.
+//! GTK-free core of Stesura: the versioned document model, the lossless
+//! Markdown codec, journaled storage with typed recovery, the manuscript
+//! projection and the editing session.
+//!
+//! Failures are reported as [`Error`]; each public fallible item documents its
+//! variants under `# Errors`.
 
 mod document;
 pub mod editing_session;

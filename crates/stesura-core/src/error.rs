@@ -15,15 +15,12 @@ use std::{fmt, io};
 /// A check on a caller's structural request, before a journal intent exists,
 /// reports [`Error::InvalidStructuralEdit`] or [`Error::InvalidLocation`]. A
 /// check on the content of an intent reports [`Error::CorruptJournal`]. A
-/// destination or manifest that does not match the disk is an [`Error::Conflict`].
+/// file that no longer matches the caller's baseline is an
+/// [`Error::ExternalChange`].
 #[derive(Debug)]
 pub enum Error {
     /// The OS failed a filesystem operation. The source is kept.
     Io(io::Error),
-    /// Disk no longer matches the caller's `OpenedBook` baseline, or a journal
-    /// destination holds neither its recorded old nor new text. Nothing was
-    /// overwritten; a pending journal and all external text are retained.
-    Conflict,
     /// A durable intent is pending; `Library::recover_pending` must run first.
     RecoveryRequired,
     /// The session saw a storage failure and may have published part of a
@@ -35,8 +32,9 @@ pub enum Error {
     /// An offset, selection, split point, destination index or chapter ID
     /// does not exist in the book or manuscript (includes reversed selection).
     InvalidLocation,
-    /// Prose or stored Markdown cannot round-trip through the plain-prose
-    /// codec (e.g. CR, NUL, unsupported syntax). Source is never rewritten.
+    /// An edit holds a reserved character (CR, NUL or U+FFFC, and a line feed
+    /// where the model forbids one). Stored content is never refused with this
+    /// variant; the edit is rejected and nothing is written.
     UnsupportedText,
     /// A book or chapter title is empty (books only) or has control characters.
     InvalidTitle,
@@ -88,12 +86,11 @@ impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::Io(source) => return source.fmt(formatter),
-            Self::Conflict => "the book changed on disk",
             Self::RecoveryRequired => "an interrupted save must be recovered",
             Self::ReopenRequired => "the session must be reopened after a storage failure",
             Self::StaleProjection => "the projection is stale",
             Self::InvalidLocation => "the location does not exist",
-            Self::UnsupportedText => "the text is not supported Markdown prose",
+            Self::UnsupportedText => "the text holds a reserved character",
             Self::InvalidTitle => "the title is not valid",
             Self::MultiChapterUnsupported => "the book has more than one chapter",
             Self::InvalidStructuralEdit => "the structural edit is not allowed",
@@ -145,7 +142,6 @@ mod tests {
     #[test]
     fn other_errors_have_a_message_without_paths_and_no_source() {
         let errors = [
-            Error::Conflict,
             Error::RecoveryRequired,
             Error::ReopenRequired,
             Error::StaleProjection,
@@ -172,7 +168,6 @@ mod tests {
     fn kind(error: &Error) -> &'static str {
         match error {
             Error::Io(_) => "io",
-            Error::Conflict => "conflict",
             Error::RecoveryRequired => "recovery-required",
             Error::ReopenRequired => "reopen-required",
             Error::StaleProjection => "stale-projection",
@@ -215,6 +210,16 @@ mod tests {
             }
             assert!(error.source().is_none(), "{error:?}");
         }
+    }
+
+    #[test]
+    fn unsupported_text_names_reserved_characters_only() {
+        // Stored content is never "unsupported": only an edit holding a reserved
+        // character is refused with this variant (FR-06).
+        let message = Error::UnsupportedText.to_string();
+
+        assert!(message.contains("reserved character"), "{message}");
+        assert!(!message.contains("Markdown"), "{message}");
     }
 
     #[test]

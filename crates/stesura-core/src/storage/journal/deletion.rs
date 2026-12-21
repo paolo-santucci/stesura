@@ -226,7 +226,7 @@ impl ChapterDeletion {
     /// Rejects unexpected metadata or storage conflicts; propagates I/O errors.
     pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         if book.manifest != self.before {
-            return Err(Error::Conflict);
+            return Err(Error::ExternalChange);
         }
         library.delete_chapter(book, self.removed)
     }
@@ -237,7 +237,7 @@ impl ChapterDeletion {
     /// Rejects unexpected metadata, a mismatching archive or storage conflicts.
     pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         if book.manifest != self.after {
-            return Err(Error::Conflict);
+            return Err(Error::ExternalChange);
         }
         library.restore_deleted_chapter_matching(book, self.removed, Some(&self.before))
     }
@@ -405,7 +405,7 @@ impl Library {
         // Validate the archived identity, title and position against the
         // command before publishing any intent or changing the manifest.
         if expected.is_some_and(|target| target != &restoration.next) {
-            return Err(Error::Conflict);
+            return Err(Error::ExternalChange);
         }
         self.apply_intent(
             opened.manifest.book.id,

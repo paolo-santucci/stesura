@@ -321,10 +321,10 @@ fn words(files: &Files) -> BTreeSet<String> {
     let mut all = BTreeSet::new();
     for (path, bytes) in files {
         if path.starts_with("manuscript/") {
-            // Decoded, so that the escape of a space at the end of a chapter
+            // Parsed, so that the escape of a space at the end of a chapter
             // (`&#32;`) does not make a different word.
             let source = std::str::from_utf8(bytes).unwrap();
-            let text = crate::markdown::decode(source).unwrap();
+            let text = crate::markdown::parse_body(source).visible_text();
             all.extend(text.split_whitespace().map(str::to_owned));
         }
     }

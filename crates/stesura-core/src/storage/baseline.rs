@@ -41,8 +41,7 @@ impl Baseline {
     /// # Errors
     ///
     /// [`Error::ExternalChange`] for the first difference found. An OS failure
-    /// that is not "not found" is returned as [`Error::Io`]. Never
-    /// [`Error::Conflict`], which is reserved for journal destinations.
+    /// that is not "not found" is returned as [`Error::Io`].
     pub(crate) fn verify(&self, book_dir: &Path) -> Result<()> {
         for (file, recorded) in &self.files {
             match file.read_text(book_dir) {

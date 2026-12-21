@@ -67,7 +67,7 @@ fn deletion_command_rejects_altered_archive_before_restoring() {
 
     assert!(matches!(
         command.revert(&library, &mut book),
-        Err(Error::Conflict)
+        Err(Error::ExternalChange)
     ));
     assert_eq!(library.load(id).unwrap().manifest, detached);
     assert_eq!(book.manifest, detached);
@@ -86,7 +86,7 @@ fn deletion_command_rejects_stale_metadata_and_invalid_targets() {
         .unwrap();
     assert!(matches!(
         command.apply(&library, &mut book),
-        Err(Error::Conflict)
+        Err(Error::ExternalChange)
     ));
     assert_eq!(library.load(id).unwrap().manifest, book.manifest);
     assert!(matches!(
@@ -101,7 +101,7 @@ fn deletion_command_rejects_stale_metadata_and_invalid_targets() {
     ));
     assert!(matches!(
         command.apply(&library, &mut other),
-        Err(Error::Conflict)
+        Err(Error::ExternalChange)
     ));
     assert!(!library.has_pending_save(id).unwrap());
 }
@@ -218,7 +218,7 @@ fn interrupted_deletion_recovers_at_every_journal_step() {
         let record = regular_text(&reopened.deleted_path(id, removed)).unwrap();
         assert_eq!(record, archive);
         let source = regular_text(&reopened.chapter_path(id, removed).unwrap()).unwrap();
-        assert_eq!(crate::markdown::decode(&source).unwrap(), "È 🌱");
+        assert_eq!(source, "È 🌱");
     }
 }
 

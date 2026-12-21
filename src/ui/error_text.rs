@@ -21,10 +21,6 @@ pub(super) fn message(error: &Error) -> Message {
             english: "The library files could not be read or written. Check that the disk is available and not full.",
             italian: "Impossibile leggere o scrivere i file della libreria. Verifica che il disco sia disponibile e non pieno.",
         },
-        Error::Conflict => Message {
-            english: "Book changed externally. Save stopped; copy your unsaved text before leaving.",
-            italian: "Il libro è stato modificato esternamente. Salvataggio interrotto: copia il testo non salvato prima di uscire.",
-        },
         Error::RecoveryRequired => Message {
             english: "This book has an interrupted save. Recover it from the library before editing.",
             italian: "Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima di modificarlo.",
@@ -107,17 +103,12 @@ mod tests {
     use std::io;
     use stesura_core::Error;
 
-    fn expected() -> [(Error, &'static str, &'static str); 13] {
+    fn expected() -> [(Error, &'static str, &'static str); 12] {
         [
             (
                 Error::Io(io::Error::other("x")),
                 "The library files could not be read or written. Check that the disk is available and not full.",
                 "Impossibile leggere o scrivere i file della libreria. Verifica che il disco sia disponibile e non pieno.",
-            ),
-            (
-                Error::Conflict,
-                "Book changed externally. Save stopped; copy your unsaved text before leaving.",
-                "Il libro è stato modificato esternamente. Salvataggio interrotto: copia il testo non salvato prima di uscire.",
             ),
             (
                 Error::RecoveryRequired,
@@ -226,14 +217,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn conflict_advises_copying_unsaved_text() {
-        let conflict = message(&Error::Conflict);
-
-        assert!(conflict.english.contains("copy your unsaved text"));
-        assert!(conflict.italian.contains("copia il testo non salvato"));
     }
 
     #[test]

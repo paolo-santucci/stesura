@@ -109,10 +109,7 @@ fn merge_preserves_prose_identity_and_detached_source() {
         Err(Error::InvalidLocation)
     ));
     let detached = library.chapter_path(id, third).unwrap();
-    assert_eq!(
-        regular_text(&detached).unwrap(),
-        crate::markdown::encode("\n fine").unwrap()
-    );
+    assert_eq!(regular_text(&detached).unwrap(), "\n\n&#32;fine");
 }
 
 #[test]

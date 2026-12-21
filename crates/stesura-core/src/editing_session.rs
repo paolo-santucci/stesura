@@ -917,10 +917,6 @@ mod tests {
             .collect()
     }
 
-    fn assert_conflict<T: std::fmt::Debug>(result: Result<T>) {
-        assert!(matches!(result, Err(Error::Conflict)), "{result:?}");
-    }
-
     /// A file changed by another handle since this session read it (FR-20).
     fn assert_external_change<T: std::fmt::Debug>(result: Result<T>) {
         assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
@@ -1123,7 +1119,7 @@ mod tests {
         let mut session = EditingSession::open(library.clone(), other.manifest.book.id).unwrap();
         let files = snapshot(root.path());
 
-        assert_conflict(session.execute(StructuralCommand::Metadata(rename)));
+        assert_external_change(session.execute(StructuralCommand::Metadata(rename)));
 
         assert!(!session.can_undo());
         assert!(session.requires_reopen());
@@ -1193,7 +1189,7 @@ mod tests {
         fs::write(&archive, record.replace("Titolo", "Altered")).unwrap();
         let files = snapshot(root.path());
 
-        assert_conflict(session.undo());
+        assert_external_change(session.undo());
 
         assert!(session.requires_reopen());
         assert_eq!(snapshot(root.path()), files);

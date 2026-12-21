@@ -1,0 +1,12 @@
+# Sources holding author-visible strings; po/update-pot.sh extracts from these.
+data/io.github.paolo_santucci.Stesura.desktop
+data/io.github.paolo_santucci.Stesura.metainfo.xml
+src/main.rs
+src/ui/library_view.rs
+src/ui/editor_view.rs
+src/ui/window.rs
+src/ui/error_text.rs
+src/ui/library_text.rs
+src/ui/smoke.rs
+src/ui/smoke/recovery.rs
+src/ui/smoke/failure.rs

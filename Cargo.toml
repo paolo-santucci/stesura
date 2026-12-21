@@ -22,6 +22,11 @@ publish.workspace = true
 license.workspace = true
 description = "Native GNOME writing application"
 
+[features]
+default = []
+# Test-only optional feature; never enabled in a shipped build.
+fixture = ["stesura-core/fixture"]
+
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }

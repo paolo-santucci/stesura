@@ -69,6 +69,11 @@ pub enum Error {
     UnsupportedVersion,
     /// A sidecar file cannot be trusted or does not match its document.
     InvalidSidecar,
+    /// The library settings file is damaged, of an unsupported version or not
+    /// a regular file. It is left on disk.
+    InvalidRegistry,
+    /// The feature is not compiled into this build.
+    UnknownFeature,
 }
 
 /// The result of a public core operation.
@@ -104,6 +109,8 @@ impl fmt::Display for Error {
             Self::InvalidEncoding => "the stored text is not valid UTF-8",
             Self::UnsupportedVersion => "the format version is not supported",
             Self::InvalidSidecar => "the sidecar file cannot be trusted",
+            Self::InvalidRegistry => "the library settings file cannot be trusted",
+            Self::UnknownFeature => "the feature is not part of this build",
         };
         formatter.write_str(message)
     }
@@ -153,6 +160,8 @@ mod tests {
             Error::InvalidBook,
             Error::CorruptJournal,
             Error::Serialization,
+            Error::InvalidRegistry,
+            Error::UnknownFeature,
         ];
 
         for error in errors {
@@ -186,6 +195,8 @@ mod tests {
             Error::InvalidEncoding => "invalid-encoding",
             Error::UnsupportedVersion => "unsupported-version",
             Error::InvalidSidecar => "invalid-sidecar",
+            Error::InvalidRegistry => "invalid-registry",
+            Error::UnknownFeature => "unknown-feature",
         }
     }
 
@@ -199,6 +210,8 @@ mod tests {
             Error::InvalidEncoding,
             Error::UnsupportedVersion,
             Error::InvalidSidecar,
+            Error::InvalidRegistry,
+            Error::UnknownFeature,
         ];
 
         for error in errors {
@@ -210,6 +223,18 @@ mod tests {
             }
             assert!(error.source().is_none(), "{error:?}");
         }
+    }
+
+    #[test]
+    fn registry_errors_have_fixed_texts() {
+        assert_eq!(
+            Error::InvalidRegistry.to_string(),
+            "the library settings file cannot be trusted"
+        );
+        assert_eq!(
+            Error::UnknownFeature.to_string(),
+            "the feature is not part of this build"
+        );
     }
 
     #[test]

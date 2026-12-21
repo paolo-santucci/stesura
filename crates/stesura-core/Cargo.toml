@@ -6,6 +6,11 @@ publish.workspace = true
 license.workspace = true
 description = "GTK-free domain, storage and editing session of Stesura"
 
+[features]
+default = []
+# Test-only optional feature; never enabled in a shipped build.
+fixture = []
+
 [dependencies]
 serde.workspace = true
 toml.workspace = true

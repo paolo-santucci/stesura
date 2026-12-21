@@ -93,6 +93,14 @@ pub(super) fn message(error: &Error) -> Message {
             english: "A companion file of this book cannot be trusted. Nothing was changed.",
             italian: "Un file accessorio di questo libro non è affidabile. Non è stato modificato nulla.",
         },
+        Error::InvalidRegistry => Message {
+            english: "The library settings file is damaged. Stesura is using default settings and will not change the file.",
+            italian: "Il file delle impostazioni della libreria è danneggiato. Stesura usa le impostazioni predefinite e non modificherà il file.",
+        },
+        Error::UnknownFeature => Message {
+            english: "This feature is not part of this version of Stesura. Nothing was changed.",
+            italian: "Questa funzionalità non fa parte di questa versione di Stesura. Non è stato modificato nulla.",
+        },
     }
 }
 

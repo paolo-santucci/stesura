@@ -125,9 +125,7 @@ jobs:
           fi
       - name: Python contract tests
         run: |
-          python3 -I spikes/m3-common/test_verdict_lint.py
-          python3 -I spikes/m3-common/test_evidence_schema.py
-          python3 -I spikes/m3-common/test_atspi_readback.py
+          python3 -I -B -m unittest discover -s spikes/m3-common -p 'test_*.py'
         working-directory: .
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}

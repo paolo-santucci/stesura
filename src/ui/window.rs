@@ -5,8 +5,9 @@ use super::error_text::message;
 use super::feature_actions;
 use super::library_view::ShelfWidgets;
 use super::style::{install_style, margin};
-use super::{tr, APP_ID};
+use super::APP_ID;
 use adw::prelude::*;
+use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -44,7 +45,8 @@ impl Workspace {
         self.current.borrow_mut().take();
         self.editor.view.buffer().set_text("");
         self.title.set_title("Stesura");
-        self.title.set_subtitle(tr("Library", "Libreria"));
+        self.title
+            .set_subtitle(&pgettext("window subtitle", "Library"));
         self.refresh_library();
         self.stack.set_visible_child_name("library");
         self.shelf.entry.grab_focus();
@@ -56,7 +58,7 @@ pub(super) fn build_window(
     library: Library,
 ) -> (adw::ApplicationWindow, Rc<Workspace>) {
     install_style();
-    let title = adw::WindowTitle::new("Stesura", tr("Library", "Libreria"));
+    let title = adw::WindowTitle::new("Stesura", &pgettext("window subtitle", "Library"));
     let (shelf, library_page) = ShelfWidgets::build();
     let (editor, manuscript_page) = EditorWidgets::build();
     let stack = page_stack(&library_page, &manuscript_page);
@@ -221,11 +223,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 build_window(app, library);
             }
             Err(error) => {
-                let label = gtk::Label::new(Some(&format!(
-                    "{}: {}",
-                    tr("Cannot open library", "Impossibile aprire la libreria"),
-                    message(&error),
-                )));
+                let text =
+                    gettext("Cannot open library: {reason}").replace("{reason}", &message(&error));
+                let label = gtk::Label::new(Some(&text));
                 label.set_wrap(true);
                 margin(&label, 24);
                 let window = adw::ApplicationWindow::builder()

@@ -62,7 +62,10 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Automated criteria, 3 runs each with the fixture seed
         run: |
-          set -uo pipefail
+          # No errexit: the shell starts with -e, and a criterion whose output
+          # has no evidence line (the readback) makes grep fail. Every failure
+          # is counted from the criterion's own status and checked at the end.
+          set +e -uo pipefail
           evidence_dir="${GITHUB_WORKSPACE}/evidence"
           mkdir -p "${evidence_dir}"
           binary=target/release/stesura-chapter-sheets-spike

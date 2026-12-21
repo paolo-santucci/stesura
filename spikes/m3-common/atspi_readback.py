@@ -94,11 +94,17 @@ class GiAtspi:
 
     def snapshot(self):
         deadline = time.monotonic() + TEXT_LOOKUP_TIMEOUT_S
+        # What each failed look-up saw, kept while the application is alive: by
+        # the time the deadline passes it may already have exited.
+        seen = []
         while self._text is None:
             self._text = self._locate_text()
             if self._text is None:
+                view = self._describe()
+                if view not in seen:
+                    seen.append(view)
                 if time.monotonic() > deadline:
-                    raise RuntimeError("accessible text widget not found: " + self._describe())
+                    raise RuntimeError("accessible text widget not found; seen while waiting:\n" + "\n".join(seen))
                 time.sleep(0.2)
         return self._text.get_caret_offset(), self._text.get_character_count()
 

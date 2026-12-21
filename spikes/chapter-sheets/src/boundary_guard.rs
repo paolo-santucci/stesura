@@ -108,7 +108,7 @@ impl Shared {
         let index = offsets
             .partition_point(|start| *start <= at)
             .checked_sub(1)?;
-        let chapter = self.mirror.borrow().chapters().get(index)?.id;
+        let chapter = self.mirror.borrow().chapters().get(index)?.id();
         Some((
             index,
             Position {

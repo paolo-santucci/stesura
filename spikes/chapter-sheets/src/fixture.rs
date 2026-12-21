@@ -6,8 +6,30 @@
 //! view draws them as overlays outside the text buffer. The generator is a
 //! seeded xorshift64, so the crate needs no `rand` dependency.
 
-use stesura_core::manuscript::ChapterText;
+use stesura_core::manuscript::Manuscript;
+use stesura_core::markdown::parse_chapter;
 use uuid::Uuid;
+
+/// One chapter's identity and prose, as the fixture generates it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChapterText {
+    pub id: Uuid,
+    pub prose: String,
+}
+
+/// Builds the core `Manuscript` from fixture chapters through the public
+/// Markdown parser, so every experiment still reads the real projection.
+///
+/// # Errors
+/// [`stesura_core::Error::InvalidBook`] for an empty list or repeated IDs.
+pub fn manuscript(chapters: &[ChapterText]) -> stesura_core::Result<Manuscript> {
+    Manuscript::new(
+        chapters
+            .iter()
+            .map(|chapter| parse_chapter(chapter.id, None, &chapter.prose))
+            .collect(),
+    )
+}
 
 /// Number of chapters in the fixture.
 pub const CHAPTER_COUNT: usize = 100;
@@ -148,7 +170,6 @@ fn prose_of(rng: &mut XorShift64, count: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stesura_core::manuscript::Manuscript;
 
     fn words(prose: &str) -> usize {
         prose.split_whitespace().count()
@@ -176,7 +197,7 @@ mod tests {
     #[test]
     fn manuscript_accepts_the_fixture_chapters() {
         let book = book(1);
-        assert!(Manuscript::new(book.chapters).is_ok());
+        assert!(manuscript(&book.chapters).is_ok());
     }
 
     #[test]

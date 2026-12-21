@@ -73,7 +73,7 @@ jobs:
       - name: Make evidence readable
         if: always()
         run: |
-          sudo rm -rf evidence/work/build evidence/work/mutated-build
+          sudo rm -rf evidence/work/build evidence/work/mutated-build evidence/work/state
           sudo chown -R "$(id -u):$(id -g)" evidence || true
       - uses: actions/upload-artifact@v4
         if: always()

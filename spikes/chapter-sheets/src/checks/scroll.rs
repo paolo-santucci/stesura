@@ -12,8 +12,8 @@ use gtk::prelude::*;
 
 use std::time::{Duration, Instant};
 
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use stesura_chapter_sheets_spike::fixture::{self, FixtureBook};
-use stesura_core::manuscript::{ChapterText, Manuscript};
 
 use super::{
     alignment_record, finish, memory_exceeded, open_book, pump, sample_frames, summarize,
@@ -116,7 +116,7 @@ pub fn scripted(harness: &Harness, chapters: &[ChapterText], fault: Fault) -> Ve
         return samples;
     }
 
-    let starts = Manuscript::new(chapters.to_vec())
+    let starts = stesura_chapter_sheets_spike::fixture::manuscript(chapters)
         .expect("the view accepted these chapters")
         .project()
         .spans;

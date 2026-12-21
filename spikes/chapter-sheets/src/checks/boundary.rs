@@ -76,7 +76,8 @@ impl Rig {
 
 fn build_rig() -> Result<Rig, String> {
     let book = fixture::book(1);
-    let manuscript = Manuscript::new(book.chapters.clone()).map_err(|e| e.to_string())?;
+    let manuscript = stesura_chapter_sheets_spike::fixture::manuscript(&book.chapters)
+        .map_err(|e| e.to_string())?;
     let projection = manuscript.project();
     let harness =
         open(book.chapters, &book.titles, WINDOW.0, WINDOW.1).map_err(|e| e.to_string())?;
@@ -339,7 +340,8 @@ fn inexpressible_edit_is_rejected(problems: &mut Problems) -> u32 {
     let buffer = gtk::TextBuffer::new(None);
     let book = fixture::book(1);
     let chapters = book.chapters[..3].to_vec();
-    let manuscript = Manuscript::new(chapters).expect("fixture chapters are valid");
+    let manuscript = stesura_chapter_sheets_spike::fixture::manuscript(&chapters)
+        .expect("fixture chapters are valid");
     let projection = manuscript.project();
     buffer.set_text(&projection.text);
     let starts: Vec<gtk::TextMark> = projection

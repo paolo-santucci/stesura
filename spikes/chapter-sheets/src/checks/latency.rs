@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use stesura_chapter_sheets_spike::fixture;
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use stesura_chapter_sheets_spike::latency_stats::{summarise, Summary};
-use stesura_core::manuscript::ChapterText;
 
 use super::{open, pump};
 

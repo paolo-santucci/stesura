@@ -23,10 +23,10 @@ use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene};
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use stesura_chapter_sheets_spike::fixture::{self, FixtureBook};
 use stesura_chapter_sheets_spike::pixel_oracle::{self, Rgba};
 use stesura_chapter_sheets_spike::sheet_geometry::SheetRect;
-use stesura_core::manuscript::{ChapterText, Manuscript};
 
 use crate::titles::TitleOverlays;
 use crate::view::ChapterSheetView;
@@ -167,7 +167,7 @@ pub fn open_book(
 /// Whether the buffer equals `Manuscript::project().text`, and how many
 /// characters the buffer holds beyond that text (title characters, FR-08).
 pub fn buffer_state(harness: &Harness, chapters: &[ChapterText]) -> (bool, u32) {
-    let projection = Manuscript::new(chapters.to_vec())
+    let projection = stesura_chapter_sheets_spike::fixture::manuscript(chapters)
         .expect("fixture chapters were accepted by the view")
         .project();
     let buffer_chars = harness.view.buffer().char_count().max(0) as usize;

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use gtk::glib::translate::IntoGlib;
 use gtk::prelude::*;
-use stesura_core::manuscript::ChapterText;
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use uuid::Uuid;
 
 use super::latency::{

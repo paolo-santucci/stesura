@@ -8,7 +8,6 @@
 //!      here is the spike's reading (see view.rs). -->
 
 use gtk::prelude::*;
-use stesura_core::manuscript::Manuscript;
 
 use stesura_chapter_sheets_spike::fixture::{
     self, FixtureBook, EMPTY_MIDDLE_CHAPTER, EMPTY_TRAILING_CHAPTER,
@@ -114,7 +113,7 @@ pub fn evaluate_book(book: FixtureBook) -> EvidenceRecord {
         Ok(opened) => opened,
         Err(error) => return EvidenceRecord::failed("A-EMPTY-TRAILING", error),
     };
-    let projection = Manuscript::new(book.chapters.clone())
+    let projection = stesura_chapter_sheets_spike::fixture::manuscript(&book.chapters)
         .expect("fixture is a valid manuscript")
         .project();
     let mut frames = Vec::new();

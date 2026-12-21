@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use stesura_core::manuscript::ChapterText;
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use uuid::Uuid;
 
 use super::latency::{evidence_line, print_evidence};

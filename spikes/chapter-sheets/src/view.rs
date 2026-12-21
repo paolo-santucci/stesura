@@ -35,10 +35,10 @@ use std::ops::Range;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use stesura_chapter_sheets_spike::sheet_geometry::{
     pad_x, sheet_rect, LineExtent, SheetRect, Tokens,
 };
-use stesura_core::manuscript::{ChapterText, Manuscript};
 
 /// Zoom steps offered by the experiment (bible §4.4).
 pub const ZOOM_STEPS: [f64; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
@@ -211,7 +211,7 @@ impl ChapterSheetView {
     /// The core error when the chapters are not a valid manuscript; the view
     /// is left as it was.
     pub fn load(&self, chapters: Vec<ChapterText>) -> Result<(), stesura_core::Error> {
-        let projection = Manuscript::new(chapters)?.project();
+        let projection = stesura_chapter_sheets_spike::fixture::manuscript(&chapters)?.project();
         let imp = self.imp();
         let buffer = self.buffer();
         let old: Vec<gtk::TextMark> = imp.starts.take();

@@ -5,8 +5,8 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene};
 use stesura_chapter_sheets_spike::fixture;
+use stesura_chapter_sheets_spike::fixture::ChapterText;
 use stesura_chapter_sheets_spike::sheet_geometry::{sheet_rect, LineExtent, SheetRect};
-use stesura_core::manuscript::{ChapterText, Manuscript};
 use uuid::Uuid;
 
 use crate::checks::{self, Harness};
@@ -118,7 +118,7 @@ pub fn run() -> i32 {
         adw::micro_version()
     );
     let (chapters, titles) = three_chapters();
-    let projection = Manuscript::new(chapters.clone())
+    let projection = stesura_chapter_sheets_spike::fixture::manuscript(&chapters.clone())
         .expect("valid fixture")
         .project();
     let harness = match checks::open(chapters, &titles, WINDOW.0, WINDOW.1) {

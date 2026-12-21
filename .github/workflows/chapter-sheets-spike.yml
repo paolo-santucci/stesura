@@ -98,7 +98,14 @@ jobs:
               run_criterion "${run}" "check zoom --zoom ${percent}" xvfb_gtk cargo run --locked -- --check zoom --zoom "${percent}"
             done
             run_criterion "${run}" "latency (release)" env SKIP_BUILD=1 tools/latency_drive.sh
-            run_criterion "${run}" "a11y probe (AT-SPI, no Orca)" xvfb_gtk python3 -I ../m3-common/atspi_readback.py -- "${binary}" --a11y-probe
+            run_criterion "${run}" "a11y probe (AT-SPI, no Orca)" xvfb_gtk bash -c '
+              launcher=$(command -v at-spi-bus-launcher || echo /usr/libexec/at-spi-bus-launcher)
+              "$launcher" --launch-immediately &
+              launcher_pid=$!
+              trap "kill $launcher_pid" EXIT
+              sleep 2
+              GTK_A11Y=atspi python3 -I ../m3-common/atspi_readback.py --app-name stesura-chapter-sheets-spike -- "$0" --a11y-probe
+            ' "${binary}"
             echo "::endgroup::"
           done
           echo "failed or not-tested invocations: ${failures}"

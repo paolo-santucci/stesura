@@ -19,9 +19,11 @@ import json
 import subprocess
 import sys
 import threading
+import time
 
 REGISTRY_TIMEOUT_S = 10.0
 MIN_STEPS = 10
+TEXT_LOOKUP_TIMEOUT_S = 10.0
 EXIT_OK, EXIT_MISMATCH, EXIT_UNAVAILABLE = 0, 1, 69
 
 
@@ -41,14 +43,20 @@ class GiAtspi:
         gi.require_version("Atspi", "2.0")
         from gi.repository import Atspi
         Atspi.init()
+        # Registry reachability only: the application under test is started
+        # after connect(), so its text widget is located lazily in snapshot().
+        Atspi.get_desktop(0).get_child_count()
+
+    def _locate_text(self):
+        from gi.repository import Atspi
         desktop = Atspi.get_desktop(0)
         for i in range(desktop.get_child_count()):
             app = desktop.get_child_at_index(i)
             if app is not None and app.get_name() == self._app_name:
-                self._text = self._find_text(app)
-                if self._text is not None:
-                    return
-        raise RuntimeError("accessible text widget not found")
+                found = self._find_text(app)
+                if found is not None:
+                    return found
+        return None
 
     @staticmethod
     def _find_text(node):
@@ -61,6 +69,13 @@ class GiAtspi:
         return None
 
     def snapshot(self):
+        deadline = time.monotonic() + TEXT_LOOKUP_TIMEOUT_S
+        while self._text is None:
+            self._text = self._locate_text()
+            if self._text is None:
+                if time.monotonic() > deadline:
+                    raise RuntimeError("accessible text widget not found")
+                time.sleep(0.2)
         return self._text.get_caret_offset(), self._text.get_character_count()
 
 

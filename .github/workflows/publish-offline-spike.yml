@@ -40,7 +40,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder poppler-utils
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//50
+          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
+          flatpak-builder --user --install-deps-from=flathub --install-deps-only "$RUNNER_TEMP/deps-build" spikes/publish-offline/flatpak/io.github.paolo_santucci.Stesura.PublishProbe.json
       - name: Sandbox smoke
         id: smoke
         run: |

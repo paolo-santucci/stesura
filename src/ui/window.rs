@@ -2,6 +2,7 @@
 
 use super::editor_view::EditorWidgets;
 use super::error_text::message;
+use super::feature_actions;
 use super::library_view::ShelfWidgets;
 use super::style::{install_style, margin};
 use super::{tr, APP_ID};
@@ -9,8 +10,12 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use stesura_core::storage::{Library, OpenedBook};
+use stesura_core::features::{FeatureRegistry, Platform};
+use stesura_core::storage::{Library, LibraryState, OpenedBook};
 use uuid::Uuid;
+
+/// The accelerators of the shell actions, which no feature action may reuse.
+pub(super) const SHELL_ACCELERATORS: &[&str] = &["<Alt>Left"];
 
 pub(super) struct Workspace {
     pub(super) library: Library,
@@ -21,6 +26,14 @@ pub(super) struct Workspace {
     pub(super) recovery_id: Cell<Option<Uuid>>,
     pub(super) shelf: ShelfWidgets,
     pub(super) editor: EditorWidgets,
+    registry: FeatureRegistry,
+    /// The library settings as read when the window was built; defaults when
+    /// `library.toml` could not be read, and then nothing is written over it.
+    library_state: LibraryState,
+    /// Why the settings could not be read, kept for the session.
+    // Read by no surface yet: the error banner arrives with a later milestone.
+    #[allow(dead_code)]
+    library_state_error: Option<stesura_core::Error>,
 }
 
 impl Workspace {
@@ -48,6 +61,14 @@ pub(super) fn build_window(
     let (editor, manuscript_page) = EditorWidgets::build();
     let stack = page_stack(&library_page, &manuscript_page);
     let window = main_window(app, &title, &stack);
+    // A damaged settings file must not stop the books from opening.
+    let (library_state, library_state_error) = match library.library_state() {
+        Ok(library_state) => (library_state, None),
+        Err(error) => {
+            eprintln!("{}", message(&error));
+            (LibraryState::default(), Some(error))
+        }
+    };
     let state = Rc::new(Workspace {
         library,
         current: RefCell::new(None),
@@ -57,10 +78,20 @@ pub(super) fn build_window(
         recovery_id: Cell::new(None),
         shelf,
         editor,
+        registry: FeatureRegistry::compiled(),
+        library_state,
+        library_state_error,
     });
     connect_shelf(&state);
     connect_editor(&state);
     install_library_action(app, &window, &state);
+    feature_actions::register(
+        &window,
+        app,
+        &state.registry,
+        state.library_state.features(),
+        Platform::GnomeDesktop,
+    );
     let owner = state.clone();
     window.connect_close_request(move |_| {
         if owner.flush() {
@@ -171,7 +202,7 @@ fn install_library_action(
         }
     });
     window.add_action(&action);
-    app.set_accels_for_action("win.library", &["<Alt>Left"]);
+    app.set_accels_for_action("win.library", SHELL_ACCELERATORS);
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {

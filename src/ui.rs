@@ -3,6 +3,7 @@
 
 mod editor_view;
 mod error_text;
+mod feature_actions;
 mod i18n;
 mod library_text;
 mod library_view;

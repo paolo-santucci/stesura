@@ -48,8 +48,16 @@ class GiAtspi:
         Atspi.get_desktop(0).get_child_count()
 
     def _locate_text(self):
-        from gi.repository import Atspi
+        from gi.repository import Atspi, GLib
+        # connect() listed the desktop before the application existed. libatspi
+        # keeps that list and updates it from events, which need the main
+        # context iterated (this script runs no loop); drop the cache as well,
+        # so a registration it mishandled is fetched again.
+        context = GLib.MainContext.default()
+        while context.iteration(False):
+            pass
         desktop = Atspi.get_desktop(0)
+        desktop.clear_cache()
         for i in range(desktop.get_child_count()):
             app = desktop.get_child_at_index(i)
             if app is not None and app.get_name() == self._app_name:

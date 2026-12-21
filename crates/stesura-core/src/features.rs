@@ -106,6 +106,17 @@ pub struct FeatureStates {
 }
 
 impl FeatureStates {
+    /// States exactly as stored, unknown IDs included. Only the storage layer
+    /// builds them this way; other callers go through [`FeatureStates::set`].
+    pub(crate) fn from_stored(values: BTreeMap<String, bool>) -> Self {
+        Self { values }
+    }
+
+    /// Every stored flag, ordered by ID, for the storage layer to write back.
+    pub(crate) fn stored(&self) -> &BTreeMap<String, bool> {
+        &self.values
+    }
+
     /// The stored flag; false when the ID is absent.
     pub fn enabled(&self, id: &str) -> bool {
         self.values.get(id).copied().unwrap_or(false)

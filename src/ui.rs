@@ -611,42 +611,17 @@ fn recovery_smoke(
     root: &std::path::Path,
     id: Uuid,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use serde::Serialize;
     use std::fs;
-    use stesura_core::storage::Manifest;
-
-    #[derive(Serialize)]
-    struct Intent<'a> {
-        version: u32,
-        manifest: &'a Manifest,
-        chapters: Vec<Write>,
-    }
-
-    #[derive(Serialize)]
-    struct Write {
-        id: Uuid,
-        before: String,
-        after: String,
-    }
+    use stesura_core::storage::RecoveryOutcome;
 
     let book = state.library.load(id)?;
     let chapter = book.manifest.chapters[0].id;
     let directory = root.join("books").join(id.to_string());
     let chapter_path = directory.join(&book.manifest.chapters[0].file);
     let before = fs::read_to_string(&chapter_path)?;
-    // Legacy fixture: TASK-44 rewrites this smoke against the generalised journal.
     let after = "Recuperato. 🌱\n".to_owned();
     let journal = directory.join(".pending-save.toml");
-    let source = toml::to_string(&Intent {
-        version: 1,
-        manifest: &book.manifest,
-        chapters: vec![Write {
-            id: chapter,
-            before: before.clone(),
-            after: after.clone(),
-        }],
-    })?;
-    fs::write(&journal, &source)?;
+    let source = failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
 
     state.open_book(id);
     assert!(state.recovery.is_visible());
@@ -657,30 +632,25 @@ fn recovery_smoke(
     assert_eq!(fs::read_to_string(&journal)?, source);
     assert_eq!(fs::read_to_string(&chapter_path)?, before);
 
+    // A destination changed outside Stesura: nothing is applied, both versions
+    // are kept and the outcome message says so.
     state.open_book(id);
     fs::write(&chapter_path, "external")?;
     state.confirm_recovery.emit_clicked();
-    assert!(state.recovery.is_visible());
+    assert!(!state.recovery.is_visible());
     assert_eq!(fs::read_to_string(&chapter_path)?, "external");
-    assert_eq!(fs::read_to_string(&journal)?, source);
+    assert!(!state.library.has_pending_save(id)?);
     assert!(state.current.borrow().is_none());
     assert_eq!(
         state.library_status.text(),
-        format!(
-            "{}: {}",
-            tr(
-                "Recovery stopped. The recovery record is retained",
-                "Recupero interrotto. Il registro di recupero è conservato"
-            ),
-            tr(
-                "Book changed externally. Save stopped; copy your unsaved text before leaving.",
-                "Il libro è stato modificato esternamente. Salvataggio interrotto: copia il testo non salvato prima di uscire."
-            ),
-        )
+        library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 })
     );
 
-    // Restore only the synthetic fixture to exercise a recoverable intent.
+    // Restore only the synthetic fixture and stage the intent again to
+    // exercise a recoverable one.
     fs::write(&chapter_path, &before)?;
+    failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+    state.open_book(id);
     state.confirm_recovery.emit_clicked();
     assert!(!state.recovery.is_visible());
     assert!(!state.library.has_pending_save(id)?);
@@ -694,7 +664,7 @@ fn recovery_smoke(
         ),
         "Recuperato. 🌱"
     );
-    println!("Recovery UI smoke: explicit confirmation, cancel, conflict retention, successful replay and reopen");
+    println!("Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen");
     Ok(())
 }
 

@@ -41,7 +41,9 @@ jobs:
       - name: Native dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 desktop-file-utils appstream
+          # at-spi2-core: the accessibility bus dbus-run-session starts on
+          # demand, so the application smoke runs with GTK's AT-SPI tree.
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream
           pkg-config --modversion gtk4 libadwaita-1
       - name: Desktop integration tests
         run: |

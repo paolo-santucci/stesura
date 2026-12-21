@@ -2,8 +2,8 @@
 
 One image has everything needed to build, test and package Stesura on Linux:
 the Rust toolchain `rust-toolchain.toml` pins, GTK 4, libadwaita and Pango,
-Typst, the desktop and AppStream validators, Xvfb and D-Bus for headless
-runs, flatpak-builder with the GNOME 50 runtimes, and the command-line tools.
+Typst, the desktop and AppStream validators, Xvfb, D-Bus and the AT-SPI
+accessibility bus for headless runs, flatpak-builder with the GNOME 50 runtimes, and the command-line tools.
 Your personal state (git identity, GitHub login, crate cache) lives in your
 home directory, not in the image, and a bootstrap script sets it up.
 
@@ -40,6 +40,7 @@ release. Use synthetic data only.
 | Publication | Typst 0.13.1 (checksum-verified), `poppler-utils` (`pdfinfo`, `pdftotext`) |
 | Checks | `desktop-file-validate`, `appstreamcli`, `python3` for the contract tests |
 | Headless | Xvfb (`xvfb-run`), D-Bus (`dbus-run-session`), `xdotool`, `wayland-info`, DejaVu and Liberation fonts |
+| Accessibility | The AT-SPI accessibility bus (`at-spi2-core`), which a private session D-Bus starts on demand, and `pyatspi` (`python3-pyatspi`) to read GTK's accessibility tree |
 | Flatpak | `flatpak`, `flatpak-builder`, and system-wide `org.gnome.Platform//50`, `org.gnome.Sdk//50`, `org.freedesktop.Sdk.Extension.rust-stable//25.08` (read from the Flatpak manifest) |
 | Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `just`, `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
 | Seed | A crate cache for `Cargo.lock` (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
@@ -204,7 +205,7 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.22, libadwaita ≥ 1.9, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.22, libadwaita ≥ 1.9, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. A GTK 4 window run under them is read back through the accessibility bus (`pyatspi` finds its button by role and name). The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
 | `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, the workspace has exactly the `stesura` and `stesura-core` packages, `cargo test --locked -p stesura-core` (core tests) passes |
 | `--full` | Also what `application.yml` runs: `cargo test --locked --workspace`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke`), `cargo clippy --locked --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
 
@@ -246,7 +247,24 @@ desktop with SELinux still enforcing; plain Podman cannot connect to the
 session socket while SELinux is on, and privileged mode or disabled SELinux
 are not acceptable workarounds.
 
-Interactive Wayland, accessibility (Orca), portal and Flatpak sandbox
+GTK publishes its accessibility tree on the AT-SPI accessibility bus. The
+container has no session D-Bus of its own (it does not share your desktop's,
+which would expose your desktop services to the box), so run the application
+or a test under `dbus-run-session`: the private bus starts the accessibility
+bus when GTK asks for it, and `pyatspi` reads the tree from there.
+
+```sh
+xvfb-run -a dbus-run-session -- sh -c '
+    cargo run --locked -p stesura & app=$!
+    python3 my_accessibility_check.py   # pyatspi: names, roles, focus order
+    kill "$app"'
+```
+
+Without a session D-Bus GTK cannot reach the accessibility bus: it warns
+`Couldn't connect to accessibility bus` or aborts. This checks names, roles,
+states and focus order automatically; it is not Orca acceptance.
+
+Interactive Wayland, screen reader (Orca), portal and Flatpak sandbox
 acceptance require a real GNOME host or the applicable CI. Nested Flatpak
 sandboxes depend on the host's namespace policy and usually do not run in a
 rootless container. The installed Flatpak refs are there for development and
@@ -320,6 +338,7 @@ Dependabot (`.github/dependabot.yml`) opens a pull request against
 | `the checkout pins Rust X, which is not installed` | Run `stesura-bootstrap` (installs it), and pull a newer image to keep it |
 | The first build downloads every crate | Run `stesura-bootstrap`, which copies the seeded crate cache into `~/.cargo` |
 | `cargo` fails offline on a new dependency | Run `cargo fetch --locked` once with the network |
+| `AT-SPI: Couldn't connect to accessibility bus` (GTK warns or aborts) | No session D-Bus in this shell: run the program under `dbus-run-session` (see [GUI, accessibility and Flatpak](#gui-accessibility-and-flatpak)). An image without `at-spi2-core` says `org.a11y.Bus was not provided by any .service files`: pull a newer image |
 | `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status stesura`; after a new login, `airtight-box --restart stesura` |
 | `flatpak-builder` fails with bubblewrap or namespace errors | Nested sandboxes are not available in the container; use `flatpak.yml` or a real host |
 | `this shell lacked RUSTUP_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |

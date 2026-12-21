@@ -518,3 +518,33 @@ Next step: run the manual sessions; close the M3 short plan.
 ## M3 correction: probe widget crashed under Orca (2026-12-21)
 
 Requirements: FR-25, NFR-04. The owner reports all chapter-sheet Orca checks passing, and a segmentation fault starting the custom widget probe. Cause and fix are in the text-input verdict: `AccessibleTextImpl` must answer every method and never return empty attributes. The readback now requests an attribute run. Local evidence only: unit tests 14 and 6 passed, readback 13/13 (text probe) and 26/26 (chapter sheets); exact-SHA CI not run. The owner then reported all widget Orca checks OK on the fixed build (session versions not recorded). Still not performed: the IBus checks. Next step: commit the fix and confirm it in CI.
+
+## M2 checkpoint: translatable, modular shell (2026-12-21)
+
+Requirements: FR-03, FR-04, FR-05, FR-30 (milestone MC-01 to MC-03 of the spec `sp-20261220-translatable-shell`), NFR-02. Branch `feature/m2-translatable-shell`, draft PR #17 into `main`; not merged, not marked ready.
+
+What changed: `src/ui.rs` is split into modules by responsibility; the core has a GTK-free registry of optional features and a library state file; every inline English/Italian `tr()` pair moved to gettext (`gettext-rs`), with `po/` holding the template, `it.po` and `en.po`; the shell registers only the actions of offered features; the application workflow gained a feature matrix, a counted test floor, a golden smoke diff, a catalog gate, an Italian-locale smoke, a keyboard smoke and a cargo-deny audit; the Flatpak workflow proves the installed catalogs and an Italian smoke inside the sandbox.
+
+Exact-SHA CI evidence, all on pull request runs of the branch:
+
+- Gate 4, SHA cfbc1f1af43df436a20b5798283865f36f6bd7fc: Stesura application [run 50895310653](https://github.com/paolo-santucci/stesura/actions/runs/50895310653) succeeded in attempts 1 to 11 (each attempt read through the run attempts API, all `completed` and `success` on cfbc1f1); Stesura Flatpak [run 50895310679](https://github.com/paolo-santucci/stesura/actions/runs/50895310679) success; Container image [run 50895310632](https://github.com/paolo-santucci/stesura/actions/runs/50895310632) success; Publish offline spike [run 50895310607](https://github.com/paolo-santucci/stesura/actions/runs/50895310607) success.
+- Application run 50895310653, job `checks`, attempt 11, read from the log: core tests 429 passed, 0 ignored (floor in the workflow: 428); core with `fixture` 430 passed; workspace tests 429 and 22 (no optional feature) and 430 and 22 (all features); `tests/test_catalogs.py` "Ran 48 tests ... OK"; Italian smoke "Locale smoke: it, 10 strings and plural forms match"; keyboard smoke "all shell actions respond (7.2 s)", also with `--features fixture`. The keyboard smoke therefore has 11 green attempts on one SHA, above the 10 required by NFR-09 before it may become a required check; making it required is a repository setting and is not done here.
+- cargo-deny: the step `Dependency audit` of the job `checks` in the same run (cargo-deny 0.22.3, `cargo deny --locked check advisories bans licenses sources`) succeeded and printed "advisories ok, bans ok, licenses ok, sources ok". The log also shows warnings (duplicate `serde_spanned` and `toml` entries, three yanked `serde` crates) that do not fail the policy, and the expected failures of the two negative proofs (a banned `toml` and a removed MIT licence), which the step requires to be rejected. The warnings are recorded, not resolved.
+- Flatpak run 50895310679: steps "Sandbox translation catalogs" and "Sandbox Italian smoke" succeeded; the first checks `stesura.mo` for `it` and `en` under `/app/share/locale` and that `gettext` returns "I tuoi libri" with `LANGUAGE=it`. This replaced the S0 spike as the catalog proof. Only the job and step conclusions were read for this run, not the whole log.
+- Earlier gates, exact SHA each, all four workflows success: db588e6 (application [50860198290](https://github.com/paolo-santucci/stesura/actions/runs/50860198290), Flatpak [50860198392](https://github.com/paolo-santucci/stesura/actions/runs/50860198392), container [50860198343](https://github.com/paolo-santucci/stesura/actions/runs/50860198343), spike [50860198718](https://github.com/paolo-santucci/stesura/actions/runs/50860198718)); b918145 (application [50873180406](https://github.com/paolo-santucci/stesura/actions/runs/50873180406), Flatpak [50873180479](https://github.com/paolo-santucci/stesura/actions/runs/50873180479), container [50873180391](https://github.com/paolo-santucci/stesura/actions/runs/50873180391), spike [50873180515](https://github.com/paolo-santucci/stesura/actions/runs/50873180515)); 3d65c32 (application [50885029355](https://github.com/paolo-santucci/stesura/actions/runs/50885029355), Flatpak [50885029332](https://github.com/paolo-santucci/stesura/actions/runs/50885029332), container [50885029375](https://github.com/paolo-santucci/stesura/actions/runs/50885029375), spike [50885029369](https://github.com/paolo-santucci/stesura/actions/runs/50885029369)).
+- Red run, not hidden: Stesura application [run 50879740255](https://github.com/paolo-santucci/stesura/actions/runs/50879740255) on f2c88e6 failed in "Workspace tests, all features": 428 passed, 1 failed, `storage::library_state::tests::a_failed_write_keeps_the_old_file_and_the_retry_succeeds` panicked at `library_state.rs:585` on `assert!(lock_is_free(...))`. The cause was a race between the lock probe and a spawned child; the fix is test-only (3d65c32, "let the lock probe wait out a spawning child") and run 50885029355 on 3d65c32 was green. Its Flatpak, container and spike runs on f2c88e6 succeeded.
+
+Local evidence on this host is separate: no `msgfmt`, `xgettext`, `cargo-deny` or Italian locale exists here, so those results exist only as the CI runs above.
+
+Assumptions: OQ-01 to OQ-31 of the spec are accepted as written. OQ-16 (the `CLAUDE.md` text about the `gui` feature, which no longer exists) is applied to the working tree only.
+
+Remaining gaps:
+- UAT gates unchanged at 0/6. Orca, IME and real GNOME Wayland behaviour are unproven; Xvfb and the AT-SPI bus establish none of them.
+- The Features page and the shortcuts window are deferred to M6 to M8.
+- Mnemonic uniqueness per view in Italian is not checked (OQ-28).
+- R-18 is recorded, not resolved.
+- Complexity of `storage.rs` and `editing_session.rs` is unmeasured.
+- The keyboard smoke is not yet a required check (see above).
+Rollback: close PR #17; nothing is merged or released.
+
+Next step: the owner reviews PR #17 and decides on merging and on making the keyboard smoke a required check; then the next milestone of the plan in dependency order.

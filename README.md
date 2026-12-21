@@ -47,6 +47,16 @@ Development data: XDG data directory / stesura-development / library. Do not ope
 
 The smoke uses temporary synthetic data, not the development library. The GUI is not a full WYSIWYG editor yet. Its reversible plain-prose subset rejects unsupported Markdown rather than silently discarding it. The data format is not frozen. Full keyboard access, accessibility parity, user testing and Flatpak distribution are still gates.
 
+## Translations
+
+User-visible text is translated with gettext. The catalogs are in `po/`: `stesura.pot` is the template, `it.po` and `en.po` the catalogs, `LINGUAS` the list of languages and `POTFILES.in` the sources and the desktop and AppStream templates that hold translatable text. Mark a string with `gettext`, `ngettext` (plurals) or `pgettext` (context).
+
+To regenerate the template and merge it into every catalog (needs GNU gettext, `xgettext` and `msgmerge`):
+
+    sh po/update-pot.sh
+
+Then complete the new or fuzzy entries in `po/it.po` and `po/en.po`. To add a language, create its `.po` with `msginit` and list it in `po/LINGUAS`. Compiled `.mo` files are never committed: `data/install.sh` and the Flatpak build create them with `msgfmt`. `python3 tests/test_catalogs.py` checks the template, completeness and consistency of the catalogs and scans the sources for hardcoded text.
+
 ## Experimental Flatpak build
 
 The development manifest targets GNOME 50 and its Rust SDK extension provisionally. CI fetches locked Cargo sources with `sh flatpak/prepare.sh`, resolves SDK dependencies, builds with `flatpak-builder --disable-download` and runs the synthetic smoke in an isolated runner installation. The build itself uses Cargo frozen/offline mode. A successful CI run uploads a development bundle and SHA-256 checksum, not a release. Do not install for real manuscript work. SDK compatibility, portal integration and user acceptance remain unverified.

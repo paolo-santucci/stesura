@@ -363,3 +363,23 @@ CI evidence:
 Remaining gaps: Android runtime behaviour is not verified (the core is only compiled for that target). Orca, IME and real GNOME Wayland are not verified, and CI smoke has no accessibility bus; UAT gates are unchanged at 0/6. The live editor still does not use `EditingSession`. CI for the documentation commit that carries this entry is not yet observed.
 
 Next step: commit the documentation, observe the CI runs on that exact SHA, and leave PR #12 in draft until the owner authorizes a merge.
+
+## M3 checkpoint: risk experiments, verdicts pending (2026-12-21)
+
+Starting HEAD f1b3729 (`main`). The three experiments are separate Cargo projects under `spikes/`, each with its own `[workspace]` table, and are now also listed in the root `[workspace].exclude`. No file under `src/` or `crates/` and no `Cargo.lock` of the root was changed. The experiments are not committed, there is no pushed draft PR and no exact-SHA run of their workflows, so every verdict is still **PENDING** and no CI link is cited: the links stay "pending" until the owner authorizes pushing the draft PR (section 4 of AGENTS.md).
+
+Spec FR-13, FR-26, FR-27, FR-28, NFR-06. Verdict files: [chapter-sheets](../spikes/chapter-sheets/VERDICT.md), [publish-offline](../spikes/publish-offline/VERDICT.md), [text-input-a11y](../spikes/text-input-a11y/VERDICT.md); shared tooling in `spikes/m3-common/`.
+
+Outcomes, local evidence only (Xvfb, no IBus, no Orca, no Wayland; not CI-verified):
+
+- (a) chapter sheets on `GtkTextView` (MC-01): PENDING. Strategy S1 passes every automated Must criterion this host could run (A-BUILD to A-IME-AUTO, three runs each; scroll, resize, zoom, boundary, empty and trailing chapter, 150,000-word load, titles; large-document latency p95 about 20 ms against the 50 ms threshold). A-ORCA-ATSPI could not run here (AT-SPI registry unreachable, exit 69), and A-IME-MANUAL and A-ORCA-MANUAL were not performed by a person. The three canon gaps (empty chapter, drop cap, pad-top versus chapter head) are recorded under A-CANON as decisions awaiting the owner. S1 used 3 of 3 fix attempts; S2 was not needed.
+- (b) offline Typst PDF and Italian spelling in the Flatpak (MC-02): PENDING. The sandbox smoke has not run: the real run stopped at `bwrap: Can't mount proc` while flatpak-builder built the Typst module, so criteria B-OFFLINE to B-PERMISSIONS are "not tested". Recorded without a run: Typst 0.13.1 as a controlled process, spellbook 0.3.5, aarch64 untested (OQ-10).
+- (c) custom widget with preedit, surrounding text and accessible text (MC-03): PENDING. C-PREEDIT and C-SURROUNDING pass locally (3 identical runs each, scripted context and `gtk-im-context-simple`); gtk4-rs 0.11.5 provides `AccessibleTextImpl` and `IMContextImpl` without `unsafe`. C-ATEXT (AT-SPI readback) and C-MANUAL are "not tested".
+
+ADRs and plan section 8: none written. No outcome is FAIL or ALTERNATIVE, so FR-13 and FR-26 do not apply yet. Prepared text for an (a) FAIL (ADR-15 custom-widget fallback and its plan section 8 line) is in the chapter-sheets verdict; an (c) ALTERNATIVE needs an ADR approved by the owner.
+
+History, not evidence: the 2026-12-07 native-pagination run found paragraph-padding tags unfit for physical gutters. It was a different spike and is cited by none of the verdicts.
+
+Remaining gaps: push the draft PR (owner authorization) and observe the three spike workflows on the exact SHA; run the AT-SPI readback where `at-spi2-core` and `python3-gi` exist; perform the manual IBus, Orca and GNOME 50 Wayland sessions; run the Flatpak sandbox smoke; set each Outcome and run `verdict_lint.py --final`. No M3 milestone is complete until then; UAT gates unchanged at 0/6.
+
+Next step: TASK-24 (diff guard and final lint), then the owner decision on pushing the draft PR.

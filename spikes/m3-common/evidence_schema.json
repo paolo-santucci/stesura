@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stesura.m3.evidence/1",
+  "title": "EvidenceRecord (one JSON line, spec 5.2.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "experiment", "criterion", "result", "kind", "environment", "metrics", "detail"],
+  "properties": {
+    "schema": {"const": "stesura.m3.evidence/1"},
+    "experiment": {"enum": ["a", "b", "c"]},
+    "criterion": {"type": "string", "pattern": "^[ABC]-[A-Z0-9]+(-[A-Z0-9]+)*$"},
+    "result": {"enum": ["pass", "fail"]},
+    "kind": {"const": "automated"},
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rustc", "backend", "profile", "commit", "runner"],
+      "properties": {
+        "gtk": {"type": "string", "minLength": 1},
+        "adw": {"type": "string", "minLength": 1},
+        "rustc": {"type": "string", "minLength": 1},
+        "typst": {"type": "string", "minLength": 1},
+        "checker": {"type": "string", "minLength": 1},
+        "backend": {"enum": ["x11-xvfb", "flatpak-sandbox", "wayland"]},
+        "renderer": {"type": "string", "minLength": 1},
+        "profile": {"enum": ["debug", "release"]},
+        "commit": {"type": "string", "minLength": 1},
+        "runner": {"type": "string", "minLength": 1}
+      }
+    },
+    "metrics": {"type": "object"},
+    "detail": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?!.*(^|[\\s=:'\"(])/(home|tmp|root|Users|var)/)"
+    }
+  }
+}

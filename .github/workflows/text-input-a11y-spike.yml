@@ -1,0 +1,93 @@
+name: Text input and accessible text spike
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'spikes/text-input-a11y/**'
+      - 'spikes/m3-common/**'
+      - '.github/workflows/text-input-a11y-spike.yml'
+  pull_request:
+    paths:
+      - 'spikes/text-input-a11y/**'
+      - 'spikes/m3-common/**'
+      - '.github/workflows/text-input-a11y-spike.yml'
+permissions:
+  contents: read
+concurrency:
+  group: text-input-a11y-spike-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+      EVIDENCE_DIR: ${{ github.workspace }}/evidence
+      GDK_BACKEND: x11
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/text-input-a11y
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 xdotool at-spi2-core gir1.2-atspi-2.0 python3-gi
+      - name: GNOME 50 floor gate
+        run: |
+          pkg-config --modversion gtk4 libadwaita-1
+          pkg-config --atleast-version=4.22 gtk4
+          pkg-config --atleast-version=1.9 libadwaita-1
+      - name: Committed lockfile gate
+        run: git ls-files --error-unmatch spikes/text-input-a11y/Cargo.lock
+      - name: Tooling contract tests
+        working-directory: spikes/m3-common
+        run: python3 -I -m unittest discover -s . -p 'test_*.py'
+      - name: Domain tests without GTK
+        run: cargo test --locked --no-default-features
+      - name: Build and unit tests with GTK (Xvfb)
+        run: |
+          unset WAYLAND_DISPLAY
+          xvfb-run -a dbus-run-session -- cargo test --locked
+      - name: Static analysis
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Input method checks, 3 repeats (automated, Xvfb, scripted IM)
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          cargo build --locked
+          for mode in preedit surrounding dead-key; do
+            for run in 1 2 3; do
+              xvfb-run -a dbus-run-session -- cargo run --locked --quiet -- --check "$mode" | tee "$EVIDENCE_DIR/$mode-$run.jsonl"
+            done
+            cmp "$EVIDENCE_DIR/$mode-1.jsonl" "$EVIDENCE_DIR/$mode-2.jsonl"
+            cmp "$EVIDENCE_DIR/$mode-1.jsonl" "$EVIDENCE_DIR/$mode-3.jsonl"
+          done
+      - name: Accessible text readback, 3 repeats (automated, Xvfb, AT-SPI session bus)
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          for run in 1 2 3; do
+            xvfb-run -a dbus-run-session -- bash -c '
+              set -euo pipefail
+              launcher=$(command -v at-spi-bus-launcher || echo /usr/libexec/at-spi-bus-launcher)
+              "$launcher" --launch-immediately &
+              launcher_pid=$!
+              trap "kill $launcher_pid" EXIT
+              sleep 2
+              GTK_A11Y=atspi python3 -I ../m3-common/atspi_readback.py --app-name text-input-a11y-probe -- cargo run --locked --quiet -- --a11y-probe
+            ' | tee "$EVIDENCE_DIR/a11y-$run.jsonl"
+          done
+          cmp "$EVIDENCE_DIR/a11y-1.jsonl" "$EVIDENCE_DIR/a11y-2.jsonl"
+          cmp "$EVIDENCE_DIR/a11y-1.jsonl" "$EVIDENCE_DIR/a11y-3.jsonl"
+      - name: Verdict lint for experiment c
+        working-directory: ${{ github.workspace }}
+        run: python3 -I spikes/m3-common/verdict_lint.py spikes/text-input-a11y/VERDICT.md --experiment c --final
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: text-input-a11y-evidence
+          path: evidence/
+          if-no-files-found: warn

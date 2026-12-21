@@ -1,0 +1,4 @@
+{
+  "spell-correct.txt": { "flagged": [], "words_checked": 9 },
+  "spell-mixed.txt": { "flagged": ["cancelo"], "words_checked": 15 }
+}

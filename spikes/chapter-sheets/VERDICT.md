@@ -1,0 +1,63 @@
+# Verdict: experiment a
+
+<!-- Instantiated with: python3 -I spikes/m3-common/verdict_lint.py --init a. Lint: verdict_lint.py VERDICT.md --experiment a [--final] -->
+
+| Field | Value |
+|---|---|
+| Date | 2026-12-21 |
+| Experiment | a |
+| Parent criteria | Parent plan 6.1 phase 3(a), MC-01: sheets on one GtkTextView, one per chapter |
+| Commit | f1b37296be6fed8a9e33eab3144d0d2f65d0ceb7 plus the uncommitted working tree (spikes/chapter-sheets is untracked at this commit); no CI run exists yet |
+| GTK / Libadwaita | GTK 4.22.4, libadwaita 1.9.1 (host pkg-config; GNOME 50 floor 4.22 and 1.9 met); crates gtk4 0.11, libadwaita 0.9 |
+| Other versions | rustc 1.100.1 (20ddd0171 2026-11-25); Python 3 for the lint; Typst, checker and dictionary: not applicable to experiment a |
+| Backend and renderer | X11 on Xvfb 1280x1024x24 (env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a dbus-run-session), GDK_DEBUG=no-vsync, GskCairoRenderer forced by the checks; no Wayland; no accessibility bus |
+| Build profile | debug for --smoke, --check and cargo test; release for --latency (the mode refuses a debug build) |
+| Time box | Attempt budget: two drawing strategies, S1 below-text layer plus head-space tag plus title overlays, S2 the same with draw-only titles (T2); full suite once per fix attempt, at most 3 fix attempts per strategy (spec 4.3.4). Used: S1 suite run 1 (8 of 10 automated Must criteria failed), then 3 fix attempts on S1 with the suite rerun after each; S2 not built, because S1 passes every automated Must criterion that this host can run |
+| Stop rule | Any Must criterion still failing after S1 and S2; or a pass needs a change under src/ or crates/, GTK private API or unsafe. Outcome FAIL then needs the ADR and the plan section 8 line (FR-13) |
+| Stop rule hit | no |
+| Outcome | PENDING |
+
+| Criterion | FR | Kind | Result | Evidence | Notes |
+|---|---|---|---|---|---|
+| A-BUILD | FR-01 | automated | pass | local: cargo test --locked --no-default-features (26 + 4 tests ok); cargo build --release --locked (exit 0); cargo clippy --locked --all-targets -- -D warnings (exit 0); cargo fmt --check (exit 0); xvfb-run -a dbus-run-session -- cargo run --locked -- --smoke prints "chapter-sheets smoke: all checks passed" (GTK 4.22.4, libadwaita 1.9.1). Not CI-verified | Builds locked in its own workspace against gtk4 0.11 and libadwaita 0.9. Every --check scenario is wired in src/main.rs, so clippy has no dead code left |
+| A-SCROLL | FR-02 | automated | pass | local: --check scroll, 3 runs, each exit 0 and record A-SCROLL pass: max_misalignment_px 0, max_edge_jump_px 0, 5 chapters sampled (top, 51, 100 and back), peak resident memory 244 MB. Also cargo test --locked checks::tests (a 3 px draw offset and a stale-geometry fault both make the check fail). Not CI-verified | Fixture of 100 chapters, 150,000 words, debug build, cairo, Xvfb. Passing needed two changes to view.rs, see Decision |
+| A-RESIZE | FR-03 | automated | pass | local: --check resize, 3 runs, each exit 0, three A-RESIZE records (1200, 800, 500 px) all pass, misalignment 0 px, pad_x 72 / 72 / 24 px (narrow rule at 500 px). Not CI-verified | One run of the first round reported "the snapshot is empty" at 800 px before the final code; it did not recur in the 3 runs of the final code |
+| A-ZOOM | FR-04 | automated | pass | local: --check zoom, 3 runs, each exit 0, six A-ZOOM records (50, 75, 100, 125, 150, 200 percent) all pass; paragraphs rewrap at 150 and 200 percent; largest misalignment 0.5 px at 75 and 125 percent. Not CI-verified | Limit is 1 px |
+| A-BOUNDARY | FR-05 | automated | pass | local: --check boundary, 3 runs, each exit 0, record A-BOUNDARY pass: "14 scenarios, 0 failed", buffer_equals_projection true, 100 chapters; peak memory 328 MB. Not CI-verified | Includes paste with a newline across a boundary, synthetic IME commit over a boundary selection, typing in the empty and trailing chapter, and edits the core must reject. Passing needed an override of paste_clipboard, see Decision |
+| A-EMPTY-TRAILING | FR-06 | automated | pass | local: --check empty-trailing, 3 runs, each exit 0, record A-EMPTY-TRAILING pass: sheet_covers_new_line true, neighbours_clear true, 2 letters typed (empty chapter 37 and trailing chapter). Not CI-verified | desk_below_last_sheet_checked is false in the record, so the desk below the last sheet is not measured by this check |
+| A-LARGE | FR-07 | automated | pass | local: --check large, 3 runs, each exit 0, record A-LARGE pass on the 150,000-word, 100-chapter fixture, load 849 ms, peak memory 246 MB. Not CI-verified | Debug build, Xvfb |
+| A-LARGE-LATENCY | FR-07 | automated | pass | local: SKIP_BUILD=1 tools/latency_drive.sh, 3 runs on the final release build: p95 20.323 / 20.517 / 20.467 ms, p50 17.900 / 18.263 / 18.122 ms, max 23.283 / 22.558 / 22.075 ms. Not CI-verified | Threshold p95 below 50 ms. Hardware i7-11850H, 4 logical CPUs, Xvfb 1280x1024x24, GDK_DEBUG=no-vsync. The first run (before the fixes) gave p95 42 to 44 ms; the drop comes from not walking every chapter on each frame. Xvfb result, not Wayland evidence |
+| A-TITLES | FR-08 | automated | pass | local: --check titles, 3 runs, each exit 0, record A-TITLES pass: title_chars_in_buffer 0, headings 100, titles_match true, visible titles inside their sheet. Not CI-verified | Titles are overlays; the buffer holds no title character |
+| A-IME-AUTO | FR-09 | automated | pass | local: --check ime-dead-key, 3 runs in the final round plus 10 consecutive runs after the last change, all exit 0: preedit_seen true, committed_once true, separator_kept true, chapters_unchanged true. Not CI-verified | Automated, Xvfb, gtk-im-context-simple, scripted by xdotool: not IBus evidence. The harness resends the dead key (at most 3 times) only when GDK translated it to keyval 0, which is xdotool losing a spare-keycode remap and not the input method; any other keyval is judged as received |
+| A-IME-MANUAL | FR-09 | not tested | not tested | - | Path: run "stesura-chapter-sheets-spike --manual" in a real GNOME 50 Wayland session with IBus and a composing engine (for example ibus-typing-booster), compose into the sheet view across a chapter boundary. Reason: no such session was available to this run (Xvfb only, no IBus, no Wayland); no person performed it |
+| A-ORCA-ATSPI | FR-10 | not tested | not tested | - | Tried: xvfb-run -a dbus-run-session -- python3 -I spikes/m3-common/atspi_readback.py -- target/release/stesura-chapter-sheets-spike --a11y-probe, exit 69, "AT-SPI registry unreachable". The host has no at-spi-bus-launcher and no PyGObject; the only copies are inside the GNOME 50 Flatpak runtime under /var/lib/flatpak, outside this task. Never counted as pass. It runs in the workflow, which installs at-spi2-core and python3-gi. Label for that run: automated AT-SPI, Xvfb, no Orca |
+| A-ORCA-MANUAL | FR-10 | not tested | not tested | - | Path: start "stesura-chapter-sheets-spike --manual" in a real GNOME 50 Wayland session, turn Orca on and walk caret, line and chapter title (heading) reading across two chapters. Reason: no Orca session was available to this run and no person performed it; the manual part is outstanding |
+| A-CANON | FR-11 | manual | pass | performer: gnome-app-developer (agent, no human); date: 2026-12-21; session: desk review of spec 6.1 canon-gap notes and spikes/chapter-sheets/src/sheet_geometry.rs plus the A-EMPTY-TRAILING and A-TITLES runs above, no GNOME session | Recorded, not resolved by the owner. CANON GAP 1, empty chapter (bible 6.4 has no state): decision, keep the experiment geometry (head space, page.pad-top, one empty line, page.pad-bottom), which A-EMPTY-TRAILING shows holds without overlap; ask the owner to add an Empty chapter state to 6.4; no canon anchor invented. CANON GAP 2, type.dropcap.lines (3 lines): decision, no drop cap in the continuous GtkTextView view (text cannot flow around a multi-line glyph box); it stays a paginated and PDF concern, and an editor drop cap would need custom drawing, which belongs to the custom-widget fallback. CANON GAP 3, page.pad-top against type.chapter-head: decision, order is pad-top, then 4 em head above, title, 2 em below, then pad-bottom, as sheet_geometry.rs implements; owner to confirm in 4.3 and 4.4 |
+
+Evidence: automated = CI run URL + artifact + criterion line, or "local: <command>" (not CI-verified);
+manual = "performer: <name>; date: YYYY-MM-DD; session: <GNOME version, Wayland or X11, IM engine, Orca version>".
+Hardware of every local run: 11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz, 4 logical CPUs. No CI run link is cited: none exists yet (TASK-23 adds them once the workflow has run).
+
+## Decision
+
+MC-01: pending because strategy S1 now passes every automated Must criterion that this host could run (A-BUILD to A-IME-AUTO, three runs each, plus 18 + 26 unit tests with injected faults), but A-ORCA-ATSPI could not run here and the lint does not allow PASS with that Must row "not tested"; the three manual rows stay outstanding.
+
+What the three fix attempts on S1 were, in order, each followed by a suite rerun:
+
+1. view.rs, paint_desk_and_sheets: the below-text layer draws in text-buffer coordinates, whose origin sits at window (-visible.x, -visible.y), so the sheets and the desk were drawn 138 px (the top margin) too low and the window showed white above them. The layer is now translated back to window coordinates. This turned A-ZOOM, A-TITLES and A-RESIZE from "could not measure" to pass.
+2. view.rs, visible_chapters: iter_at_location(0, y) returns None at x = 0 (the left margin is not over text), so the first visible chapter was always taken as chapter 1 and every frame walked and measured chapters from 1 up to the viewport (51 at chapter 51), which also looked like 25 sheets in view and ran memory to 2 GB. It now uses line_at_y. The sheet count cap in checks/mod.rs, which only reflected that bug, is gone; the 2 GiB resident memory stop stays, and sheets outside the viewport are not painted. This fixed A-SCROLL, A-LARGE, A-EMPTY-TRAILING (peak memory 245 MB, from over 2 GB) and A-LARGE-LATENCY (p95 from 42 to 20 ms).
+3. view.rs, paste_clipboard override: GtkTextBuffer's paste handler inserts at an iterator it took before deleting the selection; the boundary guard deletes a cross-chapter selection per chapter and stops GTK's own deletion, which leaves that iterator invalid, so the text landed at offset 0 (chapter 1) and the buffer then differed from the projection for every later scenario. The view now deletes the selection first and pastes at the cursor. This fixed A-BOUNDARY (6 of 14 scenarios failed before).
+
+Changes outside the three attempts: src/main.rs now dispatches resize, zoom, empty-trailing, large and titles (with --width and --zoom), clippy -D warnings is clean; the harness window has a title and focus_window sets the X focus on it, and the dead key is resent when GDK translates it to keyval 0, which made A-IME-AUTO stable (10 of 10). A-IME-AUTO had failed in 7 of 8 runs between those steps, so it is stable only with these changes.
+
+Limits to read with the passes: debug build on Xvfb with a cairo renderer, a 100-chapter synthetic fixture, no CI run yet, no Orca, no IBus, no Wayland. A-ORCA-ATSPI needs a host with at-spi2-core and python3-gi; the exact command for it is in the Evidence cell.
+
+## Consequences
+
+No ADR and no plan section 8 line: the outcome is not FAIL, so FR-13 does not apply (S1 holds, the custom-widget fallback is not needed on this evidence).
+
+To close the verdict: run the chapter-sheets workflow, which runs the AT-SPI probe; if A-ORCA-ATSPI passes there, set Outcome to PASS and add the CI run link and artifact to every Evidence cell. If it cannot run in CI either, the owner decides whether A-ORCA-ATSPI may be recorded as not tested. If a later CI run fails a Must criterion that passes here, the remaining budget is S1 fix attempts: none (3 of 3 used), then S2; after S2 a failing Must criterion makes the outcome FAIL and the prepared text is: ADR "custom-widget fallback" at docs/decisions/ADR-15-custom-widget-fallback.md, Status Proposed, linking this verdict and the run; plan section 8 line "- 2026-12-21 — SP m3-risk-experiments — experiment (a) failed Must criteria after S1 and S2; ADR-15 proposes the custom-widget fallback — impact: Milestone 6 brief switches to custom-widget fallback" (date of the final run).
+
+## History (not evidence)
+
+2026-12-07: an earlier exploratory run (native-pagination spike, parent validation log) found paragraph-padding tags unfit for physical gutters and recommended a dedicated widget. It was a different spike and set of checks and is not cited in the Evidence column.

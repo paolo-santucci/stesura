@@ -1,0 +1,20 @@
+[package]
+name = "stesura-chapter-sheets-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Experiment (a): one sheet per chapter in a single GtkTextView"
+
+# Its own workspace: the spike builds without touching the root workspace.
+[workspace]
+
+[features]
+default = ["gui"]
+gui = ["dep:gtk", "dep:adw"]
+
+[dependencies]
+stesura-core = { path = "../../crates/stesura-core" }
+uuid = "1"
+gtk = { package = "gtk4", version = "0.11", features = ["v4_22"], optional = true }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9"], optional = true }

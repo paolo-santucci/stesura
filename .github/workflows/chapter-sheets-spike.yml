@@ -104,8 +104,18 @@ jobs:
               launcher_pid=$!
               trap "kill $launcher_pid" EXIT
               sleep 2
+              # Pin the driver and the probe to the same accessibility bus, and
+              # keep its traffic as evidence for a failed look-up.
+              AT_SPI_BUS_ADDRESS=$(gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+                --method org.a11y.Bus.GetAddress | cut -d"\"" -f2 | cut -d"$(printf "\047")" -f2)
+              export AT_SPI_BUS_ADDRESS
+              echo "a11y bus: $AT_SPI_BUS_ADDRESS"
+              xprop -root AT_SPI_BUS 2>&1 || true
+              dbus-monitor --address "$AT_SPI_BUS_ADDRESS" >"$1" 2>&1 &
+              monitor_pid=$!
+              trap "kill $launcher_pid $monitor_pid" EXIT
               GTK_A11Y=atspi python3 -I ../m3-common/atspi_readback.py --app-name stesura-chapter-sheets-spike -- "$0" --a11y-probe
-            ' "${binary}"
+            ' "${binary}" "${evidence_dir}/a11y-bus-run${run}.log"
             echo "::endgroup::"
           done
           echo "failed or not-tested invocations: ${failures}"

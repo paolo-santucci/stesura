@@ -19,10 +19,14 @@ mod fault_matrix;
 mod record;
 mod replay;
 mod retained;
+use super::baseline::Baseline;
+use super::book_file::BookFile;
 use append::AppendWrite;
 pub use deletion::ChapterDeletion;
 use deletion::{DeleteWrite, RestoreWrite};
 pub use merge_change::{ChapterMerge, ChapterSplit};
+#[allow(unused_imports)] // Consumed by the callers added in later M4 tasks.
+pub(crate) use replay::RecoveryOutcome;
 
 const JOURNAL_VERSION: u32 = 1;
 const JOURNAL_NAME: &str = ".pending-save.toml";
@@ -389,6 +393,85 @@ impl Library {
         let parent = path.parent().ok_or(Error::InvalidBook)?;
         fs::remove_file(&path)?;
         Ok(sync_directory(parent)?)
+    }
+}
+
+impl Library {
+    /// Stage, apply and clear one generalised intent for book `id`.
+    ///
+    /// The book lock is held for the whole call. The caller's `baseline` is
+    /// verified first, so an external change refuses the operation before any
+    /// file, including the intent record, is written. The intent is validated
+    /// structurally only; per-kind rules belong to its builder. It is then
+    /// staged, applied in order (manifest last) and cleared, with a fault point
+    /// after each durable step. `baseline` is refreshed from the intent's
+    /// after-texts only once the record is cleared, so a failed run leaves the
+    /// caller's state describing the disk it started from.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RecoveryRequired`] when a record is already pending;
+    /// [`Error::ExternalChange`] when the baseline no longer matches the disk,
+    /// or a destination diverged after verification (the intended texts are then
+    /// retained and the record cleared); [`Error::CorruptJournal`] for a
+    /// structurally invalid intent; other errors from staging, replay and I/O.
+    /// After an error past staging, run `recover_intent`.
+    #[allow(dead_code)] // Called by the operation builders added in later M4 tasks.
+    fn apply_intent(
+        &self,
+        id: Uuid,
+        baseline: &mut Baseline,
+        intent: &record::Intent,
+    ) -> Result<()> {
+        let _lock = self.lock_book(id)?;
+        let book_dir = self.books.join(id.to_string());
+        self.require_no_pending(id)?;
+        baseline.verify(&book_dir)?;
+        intent.validate()?;
+        intent.stage(&book_dir)?;
+        fault::reach(fault::FaultPoint::IntentStaged)?;
+        let outcome = replay::apply(&book_dir, intent)?;
+        record::Intent::clear(&book_dir)?;
+        fault::reach(fault::FaultPoint::IntentCleared)?;
+        if outcome != RecoveryOutcome::Replayed {
+            return Err(Error::ExternalChange);
+        }
+        for write in &intent.writes {
+            baseline.record(write.file, write.after.clone());
+        }
+        Ok(())
+    }
+
+    /// Finish the generalised intent pending for book `id`, if any.
+    ///
+    /// Under the book lock: refuse a manifest of another schema version, read
+    /// the intent, then roll it forward, or keep both versions when a destination
+    /// diverged, and clear the record. A diverged destination is an outcome, not
+    /// an error. The caller must reload the book afterwards.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnsupportedVersion`] for a manifest or an intent of another
+    /// schema version (the record is kept); [`Error::CorruptJournal`] for an
+    /// untrusted record (kept); the errors of replay and retention; [`Error::Io`].
+    #[allow(dead_code)] // Called by the library and GUI entry points added in later M4 tasks.
+    fn recover_intent(&self, id: Uuid) -> Result<RecoveryOutcome> {
+        let _lock = self.lock_book(id)?;
+        let book_dir = self.books.join(id.to_string());
+        // Only the version matters here: any other manifest difference is a
+        // divergence that replay classifies and keeps, not a reason to stop.
+        if let Some(source) = BookFile::Manifest.read_text(&book_dir)? {
+            if matches!(Manifest::parse(&source), Err(Error::UnsupportedVersion)) {
+                return Err(Error::UnsupportedVersion);
+            }
+        }
+        let Some(intent) = record::Intent::read(&book_dir)? else {
+            return Ok(RecoveryOutcome::NothingPending);
+        };
+        let outcome = replay::apply(&book_dir, &intent)?;
+        record::Intent::clear(&book_dir)?;
+        fault::reach(fault::FaultPoint::IntentCleared)?;
+        Ok(outcome)
     }
 }
 
@@ -941,5 +1024,213 @@ mod tests {
             .chapter_path(id, book.manifest.chapters[0].id)
             .unwrap();
         assert_eq!(fs::read_to_string(first).unwrap(), "one");
+    }
+}
+
+/// Tests of the generalised-journal orchestration (`apply_intent`,
+/// `recover_intent`) on synthetic intents.
+#[cfg(test)]
+mod engine_tests {
+    use super::fault;
+    use super::record::{FileWrite, Intent as Record, OperationKind};
+    use super::tests::fixture;
+    use super::*;
+    use crate::storage::book_file::BookFile;
+    use crate::storage::tests::snapshot;
+
+    /// The first two chapter files of the fixture book, as "one" and "two".
+    struct Scene {
+        _root: tempfile::TempDir,
+        library: Library,
+        id: Uuid,
+        dir: PathBuf,
+        files: [BookFile; 2],
+        baseline: Baseline,
+    }
+
+    fn scene() -> Scene {
+        let (root, library, book) = fixture();
+        let id = book.manifest.book.id;
+        let dir = library.books.join(id.to_string());
+        let files = [
+            BookFile::Chapter(book.manifest.chapters[0].id),
+            BookFile::Chapter(book.manifest.chapters[1].id),
+        ];
+        let mut baseline = Baseline::default();
+        for file in [BookFile::Manifest, files[0], files[1]] {
+            baseline.record(file, file.read_text(&dir).unwrap());
+        }
+        Scene {
+            _root: root,
+            library,
+            id,
+            dir,
+            files,
+            baseline,
+        }
+    }
+
+    impl Scene {
+        fn path(&self, index: usize) -> PathBuf {
+            self.dir.join(self.files[index].relative_path())
+        }
+
+        fn intent(&self) -> Record {
+            let write = |file, before: &str, after: &str| FileWrite {
+                file,
+                before: Some(before.into()),
+                after: Some(after.into()),
+            };
+            Record::new(
+                OperationKind::Text,
+                vec![
+                    write(self.files[0], "one", "È uno"),
+                    write(self.files[1], "two", "🌱 due"),
+                ],
+            )
+        }
+
+        fn text(&self, index: usize) -> String {
+            fs::read_to_string(self.path(index)).unwrap()
+        }
+
+        fn pending(&self) -> bool {
+            self.library.has_pending_save(self.id).unwrap()
+        }
+    }
+
+    #[test]
+    fn apply_intent_publishes_after_text_clears_intent_and_refreshes_baseline() {
+        let mut s = scene();
+        let intent = s.intent();
+        s.library
+            .apply_intent(s.id, &mut s.baseline, &intent)
+            .unwrap();
+        assert_eq!((s.text(0), s.text(1)), ("È uno".into(), "🌱 due".into()));
+        assert!(!s.pending());
+        // A stale baseline would report the published files as external edits.
+        s.baseline.verify(&s.dir).unwrap();
+        assert!(s.library.load(s.id).is_ok());
+    }
+
+    #[test]
+    fn apply_intent_refuses_an_external_manifest_change_and_touches_nothing() {
+        let mut s = scene();
+        let manifest = s.dir.join("book.toml");
+        let edited = format!(
+            "{}# edited outside\n",
+            fs::read_to_string(&manifest).unwrap()
+        );
+        fs::write(&manifest, edited).unwrap();
+        let before = snapshot(&s.dir);
+        let intent = s.intent();
+        let result = s.library.apply_intent(s.id, &mut s.baseline, &intent);
+        assert!(matches!(result, Err(Error::ExternalChange)));
+        assert_eq!(snapshot(&s.dir), before);
+    }
+
+    #[test]
+    fn apply_intent_refuses_a_pending_intent() {
+        let mut s = scene();
+        let intent = s.intent();
+        fault::fail_at(1);
+        assert!(s
+            .library
+            .apply_intent(s.id, &mut s.baseline, &intent)
+            .is_err());
+        assert!(s.pending());
+        let again = s.intent();
+        let result = s.library.apply_intent(s.id, &mut s.baseline, &again);
+        assert!(matches!(result, Err(Error::RecoveryRequired)));
+    }
+
+    #[test]
+    fn recover_intent_with_nothing_pending_reports_it() {
+        let s = scene();
+        let before = snapshot(&s.dir);
+        let outcome = s.library.recover_intent(s.id).unwrap();
+        assert_eq!(outcome, RecoveryOutcome::NothingPending);
+        assert_eq!(snapshot(&s.dir), before);
+    }
+
+    #[test]
+    fn interrupted_apply_is_replayed_and_leaves_the_baseline_stale() {
+        let mut s = scene();
+        let intent = s.intent();
+        // Reaches: IntentStaged, WriteStaged(0), WritePublished(0).
+        fault::fail_at(3);
+        let result = s.library.apply_intent(s.id, &mut s.baseline, &intent);
+        assert!(matches!(result, Err(Error::Io(_))));
+        assert_eq!((s.text(0), s.text(1)), ("È uno".into(), "two".into()));
+        assert!(s.pending());
+        // The caller state changes only after the intent is cleared.
+        assert!(matches!(
+            s.baseline.verify(&s.dir),
+            Err(Error::ExternalChange)
+        ));
+
+        let outcome = s.library.recover_intent(s.id).unwrap();
+        assert_eq!(outcome, RecoveryOutcome::Replayed);
+        assert_eq!((s.text(0), s.text(1)), ("È uno".into(), "🌱 due".into()));
+        assert!(!s.pending());
+        assert!(s.library.load(s.id).is_ok());
+    }
+
+    #[test]
+    fn recovery_with_an_externally_edited_destination_keeps_both_versions() {
+        let mut s = scene();
+        let intent = s.intent();
+        fault::fail_at(1);
+        assert!(s
+            .library
+            .apply_intent(s.id, &mut s.baseline, &intent)
+            .is_err());
+        fs::write(s.path(0), "edited outside").unwrap();
+
+        let outcome = s.library.recover_intent(s.id).unwrap();
+        assert_eq!(outcome, RecoveryOutcome::KeptBoth { retained: 2 });
+        assert_eq!(
+            (s.text(0), s.text(1)),
+            ("edited outside".into(), "two".into())
+        );
+        assert!(!s.pending());
+        assert_eq!(s.library.retained_copies(s.id).unwrap().len(), 2);
+        assert!(s.library.load(s.id).is_ok());
+    }
+
+    #[test]
+    fn unsupported_intent_or_manifest_version_is_refused_and_kept() {
+        let s = scene();
+        let path = s.dir.join(JOURNAL_NAME);
+        fs::write(&path, "schema_version = 3\nfuture = true\n").unwrap();
+        let result = s.library.recover_intent(s.id);
+        assert!(matches!(result, Err(Error::UnsupportedVersion)));
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "schema_version = 3\nfuture = true\n"
+        );
+
+        fs::remove_file(&path).unwrap();
+        let manifest = s.dir.join("book.toml");
+        let source = fs::read_to_string(&manifest).unwrap();
+        fs::write(
+            &manifest,
+            source.replace("schema_version = 2", "schema_version = 3"),
+        )
+        .unwrap();
+        let result = s.library.recover_intent(s.id);
+        assert!(matches!(result, Err(Error::UnsupportedVersion)));
+    }
+
+    #[test]
+    fn staging_and_clearing_reach_their_fault_points() {
+        let mut s = scene();
+        let intent = s.intent();
+        fault::fail_at(usize::MAX);
+        s.library
+            .apply_intent(s.id, &mut s.baseline, &intent)
+            .unwrap();
+        // IntentStaged, two writes (staged and published each), IntentCleared.
+        assert_eq!(fault::points(), 6);
     }
 }

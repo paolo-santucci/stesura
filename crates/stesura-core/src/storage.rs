@@ -1,9 +1,15 @@
 //! Local book storage. The UI never constructs a path from a title.
 //! Ordered multi-chapter storage. Chapter identity is independent of order and title.
 
+use crate::document::model::{AnchorId, DarlingId, NoteId, PlaceholderId};
+use crate::document::{BookDocument, Darling, DarlingOrigin, Note, NoteTarget, PlaceholderRecord};
+use crate::markdown::{parse_body, parse_chapter};
 use crate::{Error, Result};
+use baseline::Baseline;
+use book_file::BookFile;
 use manifest::SCHEMA_VERSION;
 use serde::{Deserialize, Serialize};
+use sidecar::{parse_annotations, parse_darlings_index, parse_notes_index, NoteTargetEntry};
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -27,13 +33,34 @@ pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use structural_command::StructuralCommand;
 
+/// A book as read from disk: its manifest, its parsed document and the exact
+/// text of every file the document came from.
+///
+/// `document` and `baseline` are the state at load. The legacy mutators
+/// (`save_chapter`, `append_chapter`, split, merge, deletion, metadata changes)
+/// still maintain only `manifest` and the `markdown` strings and do not refresh
+/// them; TASK-35 removes `markdown` and moves every mutator to the document.
 pub struct OpenedBook {
     pub manifest: Manifest,
     markdown: Vec<String>,
+    document: BookDocument,
+    baseline: Baseline,
 }
 
 impl OpenedBook {
+    /// The parsed book as loaded. Every file that could be read is present,
+    /// including the content the plain-prose accessors refuse.
+    #[must_use]
+    pub fn document(&self) -> &BookDocument {
+        &self.document
+    }
+
     /// Compatibility with the one-chapter UI. Never silently omit other chapters.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::MultiChapterUnsupported`] unless the book has one chapter, then
+    /// the errors of [`OpenedBook::chapter_prose`].
     pub fn prose(&self) -> Result<String> {
         if self.manifest.chapters.len() != 1 {
             return Err(Error::MultiChapterUnsupported);
@@ -41,8 +68,31 @@ impl OpenedBook {
         self.chapter_prose(self.manifest.chapters[0].id)
     }
 
+    /// The visible text of a chapter that is plain prose (AD-10).
+    ///
+    /// Reads the chapter's current `markdown` string, which the legacy mutators
+    /// keep up to date, rather than `document`, which they do not. Source the
+    /// legacy codec wrote (it escapes more punctuation than the document
+    /// serialiser) is decoded by that codec until TASK-35 moves the single
+    /// chapter save to the document; any other source is plain only when the
+    /// document parser reads it as unmarked body paragraphs.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidLocation`]: no chapter has that id.
+    /// - [`Error::ProtectedContent`]: the chapter holds a heading, list, table,
+    ///   mark, placeholder, anchor, scene break, unknown node or other content
+    ///   that a plain string cannot carry back.
     pub fn chapter_prose(&self, id: Uuid) -> Result<String> {
-        crate::markdown::decode(&self.markdown[self.chapter_index(id)?])
+        let source = &self.markdown[self.chapter_index(id)?];
+        if let Ok(prose) = crate::markdown::decode(source) {
+            return Ok(prose);
+        }
+        let body = parse_body(source);
+        if !body.is_plain_prose() {
+            return Err(Error::ProtectedContent);
+        }
+        Ok(body.visible_text())
     }
 
     fn chapter_index(&self, id: Uuid) -> Result<usize> {
@@ -52,6 +102,12 @@ impl OpenedBook {
             .position(|chapter| chapter.id == id)
             .ok_or(Error::InvalidLocation)
     }
+}
+
+// Chapter files read by `Library::load` on this thread, for the read-once test.
+#[cfg(test)]
+thread_local! {
+    static CHAPTER_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Handle to the books below one root directory.
@@ -109,23 +165,88 @@ impl Library {
         sync_directory(stage.path())?;
         fs::rename(stage.path(), self.books.join(book_id.to_string()))?;
         sync_directory(&self.books)?;
+        let mut baseline = Baseline::default();
+        baseline.record(BookFile::Manifest, Some(source));
+        baseline.record(BookFile::Chapter(chapter_id), Some(String::new()));
+        baseline.record(BookFile::Annotations, None);
+        baseline.record(BookFile::NotesIndex, None);
+        baseline.record(BookFile::DarlingsIndex, None);
+        let document = BookDocument::new(
+            vec![parse_chapter(chapter_id, None, "")],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )?;
         Ok(OpenedBook {
             manifest,
             markdown: vec![String::new()],
+            document,
+            baseline,
         })
     }
 
+    /// Reads a whole book once: the manifest, every chapter, the sidecars and
+    /// the bodies they list, parsed into a [`BookDocument`] (spec 4.3).
+    ///
+    /// Every file is read exactly once and its text is kept in the
+    /// [`Baseline`], so the document and the baseline describe the same bytes.
+    /// Chapter content never fails the load: whatever the parser does not model
+    /// is held verbatim in an unknown node. Nothing on disk is created or
+    /// changed apart from the lock file.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::RecoveryRequired`]: an intent is pending.
+    /// - [`Error::UnsupportedVersion`]: the manifest or a sidecar has another
+    ///   format version.
+    /// - [`Error::InvalidBook`]: the manifest, a chapter file or the directory
+    ///   layout is not usable.
+    /// - [`Error::InvalidSidecar`]: a sidecar is malformed, repeats an id or is
+    ///   not a regular file.
+    /// - [`Error::InvalidEncoding`]: a file is not UTF-8.
+    /// - [`Error::Io`]: an OS failure, including a missing chapter or a missing
+    ///   body that an index lists (`NotFound`).
     pub fn load(&self, id: Uuid) -> Result<OpenedBook> {
         let _lock = self.lock_book(id)?;
         self.require_no_pending(id)?;
-        let manifest = self.manifest(id)?;
-        let mut markdown = Vec::with_capacity(manifest.chapters.len());
-        for chapter in &manifest.chapters {
-            let source = regular_text(&self.chapter_path(id, chapter.id)?)?;
-            crate::markdown::decode(&source)?;
-            markdown.push(source);
+        directory(&self.books)?;
+        let book_dir = self.books.join(id.to_string());
+        directory(&book_dir)?;
+        let mut baseline = Baseline::default();
+
+        let manifest_source = BookFile::Manifest
+            .read_text(&book_dir)?
+            .ok_or(Error::InvalidBook)?;
+        let manifest = Manifest::parse(&manifest_source)?;
+        if manifest.book.id != id {
+            return Err(Error::InvalidBook);
         }
-        Ok(OpenedBook { manifest, markdown })
+        manifest.validate()?;
+        baseline.record(BookFile::Manifest, Some(manifest_source));
+
+        let mut markdown = Vec::with_capacity(manifest.chapters.len());
+        let mut chapters = Vec::with_capacity(manifest.chapters.len());
+        for chapter in &manifest.chapters {
+            let file = BookFile::Chapter(chapter.id);
+            #[cfg(test)]
+            CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
+            let source = file.read_text(&book_dir)?.ok_or(Error::InvalidBook)?;
+            chapters.push(parse_chapter(chapter.id, chapter.title.clone(), &source));
+            // The legacy mutators compare against this copy until TASK-35.
+            markdown.push(source.clone());
+            baseline.record(file, Some(source));
+        }
+
+        let placeholders = read_placeholders(&book_dir, &mut baseline)?;
+        let notes = read_notes(&book_dir, &mut baseline)?;
+        let darlings = read_darlings(&book_dir, &mut baseline)?;
+        let document = BookDocument::assemble(chapters, placeholders, notes, darlings)?;
+        Ok(OpenedBook {
+            manifest,
+            markdown,
+            document,
+            baseline,
+        })
     }
 
     /// The old single-chapter editor is fail-closed for multi-chapter books.
@@ -142,6 +263,12 @@ impl Library {
         let _lock = self.lock_book(opened.manifest.book.id)?;
         let next = crate::markdown::encode(prose)?;
         let index = opened.chapter_index(id)?;
+        // Source the legacy codec cannot read back would be overwritten by the
+        // prose string and lose its structure; refuse until the document-based
+        // save replaces this path.
+        if crate::markdown::decode(&opened.markdown[index]).is_err() {
+            return Err(Error::ProtectedContent);
+        }
         self.verify(opened)?;
         let path = self.chapter_path(opened.manifest.book.id, id)?;
         let parent = path.parent().ok_or(Error::InvalidBook)?;
@@ -206,6 +333,27 @@ impl Library {
         Ok(())
     }
 
+    /// Compares the files recorded at load with the disk (FR-19, FR-20).
+    ///
+    /// Unlike the legacy `verify`, which compares `markdown` and the manifest
+    /// and reports `Conflict`, this checks every recorded file, sidecars and
+    /// note and Darling bodies included, and reports `ExternalChange`. The legacy
+    /// mutators do not refresh the baseline, so only the document-based
+    /// mutators (TASK-35 on) may rely on it after a write.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RecoveryRequired`] when an intent is pending,
+    /// [`Error::ExternalChange`] for the first recorded file that differs, and
+    /// [`Error::Io`] for an OS failure.
+    pub(crate) fn verify_baseline(&self, opened: &OpenedBook) -> Result<()> {
+        let id = opened.manifest.book.id;
+        self.require_no_pending(id)?;
+        let book_dir = self.books.join(id.to_string());
+        directory(&book_dir)?;
+        opened.baseline.verify(&book_dir)
+    }
+
     fn commit_manifest(
         &self,
         opened: &mut OpenedBook,
@@ -247,6 +395,79 @@ impl Library {
         directory(&dir)?;
         Ok(dir.join(format!("{chapter_id}.md")))
     }
+}
+
+/// Reads `annotations.toml` if it exists and records it, or its absence, in
+/// `baseline`.
+fn read_placeholders(book_dir: &Path, baseline: &mut Baseline) -> Result<Vec<PlaceholderRecord>> {
+    let source = BookFile::Annotations.read_text(book_dir)?;
+    let mut records = Vec::new();
+    if let Some(text) = &source {
+        for entry in parse_annotations(text)? {
+            // A record the document refuses (CR or NUL in its text) cannot be
+            // written back, so the sidecar is not trustworthy.
+            let record = PlaceholderRecord::new(
+                PlaceholderId::from_uuid(entry.id),
+                entry.text,
+                entry.resolved,
+            )
+            .map_err(|_| Error::InvalidSidecar)?;
+            records.push(record);
+        }
+    }
+    baseline.record(BookFile::Annotations, source);
+    Ok(records)
+}
+
+/// Reads `notes/index.toml` and the body of every note it lists. Each file read,
+/// and the absence of the index, is recorded in `baseline`. A body no entry
+/// lists is never opened.
+fn read_notes(book_dir: &Path, baseline: &mut Baseline) -> Result<Vec<Note>> {
+    let index = BookFile::NotesIndex.read_text(book_dir)?;
+    let mut notes = Vec::new();
+    if let Some(text) = &index {
+        for entry in parse_notes_index(text)? {
+            let file = BookFile::Note(entry.id);
+            let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
+            let target = match entry.target {
+                NoteTargetEntry::Book {} => NoteTarget::Book,
+                NoteTargetEntry::Chapter { id } => NoteTarget::Chapter(id),
+                NoteTargetEntry::Anchor { id } => NoteTarget::Anchor(AnchorId::from_uuid(id)),
+            };
+            notes.push(Note {
+                id: NoteId::from_uuid(entry.id),
+                target,
+                body: parse_body(&source),
+            });
+            baseline.record(file, Some(source));
+        }
+    }
+    baseline.record(BookFile::NotesIndex, index);
+    Ok(notes)
+}
+
+/// Reads `darlings/index.toml` and the body of every Darling it lists, like
+/// [`read_notes`].
+fn read_darlings(book_dir: &Path, baseline: &mut Baseline) -> Result<Vec<Darling>> {
+    let index = BookFile::DarlingsIndex.read_text(book_dir)?;
+    let mut darlings = Vec::new();
+    if let Some(text) = &index {
+        for entry in parse_darlings_index(text)? {
+            let file = BookFile::Darling(entry.id);
+            let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
+            darlings.push(Darling {
+                id: DarlingId::from_uuid(entry.id),
+                origin: entry.origin.map(|origin| DarlingOrigin {
+                    chapter: origin.chapter,
+                    anchor: origin.anchor.map(AnchorId::from_uuid),
+                }),
+                body: parse_body(&source),
+            });
+            baseline.record(file, Some(source));
+        }
+    }
+    baseline.record(BookFile::DarlingsIndex, index);
+    Ok(darlings)
 }
 
 fn chapter_title(title: Option<&str>) -> Result<Option<String>> {
@@ -383,18 +604,27 @@ mod tests {
         assert!(listing.damaged.is_empty());
     }
 
+    /// Replaces the whole-book rejection: such a chapter now loads typed, its
+    /// prose is protected and the legacy save refuses to flatten it.
     #[test]
-    fn unknown_markdown_is_not_opened_for_writing() {
+    fn unknown_markdown_loads_but_is_not_opened_for_prose_writing() {
         let (_root, library) = library();
-        let book = library.create("Book", "en").unwrap();
-        let path = library
-            .chapter_path(book.manifest.book.id, book.manifest.chapters[0].id)
-            .unwrap();
+        let mut book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let chapter = book.manifest.chapters[0].id;
+        let path = library.chapter_path(id, chapter).unwrap();
         fs::write(&path, "*existing formatting*").unwrap();
+        let loaded = library.load(id).unwrap();
+        assert!(matches!(loaded.prose(), Err(Error::ProtectedContent)));
+
+        // The handle from `create` is stale; reload it for the legacy save.
+        book = loaded;
+        let before = snapshot(path.parent().unwrap());
         assert!(matches!(
-            library.load(book.manifest.book.id),
-            Err(Error::UnsupportedText)
+            library.save(&mut book, "flattened"),
+            Err(Error::ProtectedContent)
         ));
+        assert_eq!(snapshot(path.parent().unwrap()), before);
         assert_eq!(fs::read_to_string(path).unwrap(), "*existing formatting*");
     }
 
@@ -687,6 +917,334 @@ mod tests {
         fs::create_dir(&linked).unwrap();
         std::os::unix::fs::symlink(&target, linked.join("books")).unwrap();
         assert!(matches!(Library::open(&linked), Err(Error::InvalidBook)));
+    }
+
+    fn book_dir(library: &Library, id: Uuid) -> PathBuf {
+        library.books.join(id.to_string())
+    }
+
+    /// A book of `count` chapters: an empty first one, then chapters holding `"x"`.
+    fn book_with(library: &Library, count: usize) -> OpenedBook {
+        let mut book = library.create("Book", "en").unwrap();
+        for _ in 1..count {
+            library.append_chapter(&mut book, None, "x").unwrap();
+        }
+        book
+    }
+
+    fn put(dir: &Path, relative: &str, bytes: &[u8]) {
+        let path = dir.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    /// Loads a book that must be refused, checks the files stayed byte for byte
+    /// as they were, and returns the error.
+    fn refused(library: &Library, id: Uuid) -> Error {
+        let before = snapshot(&book_dir(library, id));
+        let error = library.load(id).err().expect("load must fail");
+        assert_eq!(snapshot(&book_dir(library, id)), before, "{error:?}");
+        error
+    }
+
+    #[test]
+    fn golden_sources_load_typed_and_serialise_back_unchanged() {
+        for source in [
+            "# Titolo",
+            "- uno\n- due",
+            "| a | b |\n|---|---|\n| 1 | 2 |",
+            "[x](https://example.org)",
+            "riga\r\nriga",
+            "*enfasi*",
+        ] {
+            let (_root, library) = library();
+            let book = library.create("Book", "en").unwrap();
+            let id = book.manifest.book.id;
+            let chapter = book.manifest.chapters[0].id;
+            put(
+                &book_dir(&library, id),
+                &chapter_file(chapter),
+                source.as_bytes(),
+            );
+
+            let loaded = library.load(id).unwrap();
+
+            let typed = loaded.document().chapters().next().unwrap();
+            assert_eq!(crate::markdown::serialise_chapter(typed), source);
+            assert!(
+                matches!(loaded.prose(), Err(Error::ProtectedContent)),
+                "{source:?}"
+            );
+            assert!(matches!(
+                loaded.chapter_prose(chapter),
+                Err(Error::ProtectedContent)
+            ));
+        }
+    }
+
+    #[test]
+    fn mixed_book_loads_with_only_the_structured_chapter_protected() {
+        let (_root, library) = library();
+        let book = book_with(&library, 3);
+        let id = book.manifest.book.id;
+        let ids: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+        let source = "# Titolo\n\n| a | b |\n|---|---|\n| 1 | 2 |";
+        put(
+            &book_dir(&library, id),
+            &chapter_file(ids[1]),
+            source.as_bytes(),
+        );
+
+        let loaded = library.load(id).unwrap();
+
+        assert_eq!(loaded.document().chapters().count(), 3);
+        assert_eq!(loaded.chapter_prose(ids[0]).unwrap(), "");
+        assert!(matches!(
+            loaded.chapter_prose(ids[1]),
+            Err(Error::ProtectedContent)
+        ));
+        assert_eq!(loaded.chapter_prose(ids[2]).unwrap(), "x");
+        let middle = loaded.document().chapters().nth(1).unwrap();
+        assert_eq!(crate::markdown::serialise_chapter(middle), source);
+    }
+
+    #[test]
+    fn non_utf8_files_are_invalid_encoding_and_change_nothing() {
+        let notes_index = |note: Uuid| {
+            format!(
+                "schema_version = 2\n[[notes]]\nid = \"{note}\"\ntarget = {{ kind = \"book\" }}\n"
+            )
+        };
+        for case in ["chapter", "note body", "sidecar"] {
+            let (_root, library) = library();
+            let book = library.create("Book", "en").unwrap();
+            let id = book.manifest.book.id;
+            let dir = book_dir(&library, id);
+            let note = Uuid::new_v4();
+            match case {
+                "chapter" => put(
+                    &dir,
+                    &chapter_file(book.manifest.chapters[0].id),
+                    &[0xff, 0xfe],
+                ),
+                "note body" => {
+                    put(&dir, "notes/index.toml", notes_index(note).as_bytes());
+                    put(&dir, &format!("notes/{note}.md"), &[0xc3, 0x28]);
+                }
+                _ => put(&dir, "annotations.toml", &[0xff]),
+            }
+            assert!(
+                matches!(refused(&library, id), Error::InvalidEncoding),
+                "{case}"
+            );
+        }
+    }
+
+    #[test]
+    fn missing_chapter_and_missing_listed_body_are_not_found() {
+        let (_root, library) = library();
+        let book = book_with(&library, 2);
+        let id = book.manifest.book.id;
+        let dir = book_dir(&library, id);
+        fs::remove_file(dir.join(chapter_file(book.manifest.chapters[1].id))).unwrap();
+        let error = refused(&library, id);
+        assert!(
+            matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
+            "{error:?}"
+        );
+
+        let (_other_root, other) = super::tests::library();
+        let book = other.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let darling = Uuid::new_v4();
+        let index = format!("schema_version = 2\n[[darlings]]\nid = \"{darling}\"\n");
+        put(
+            &book_dir(&other, id),
+            "darlings/index.toml",
+            index.as_bytes(),
+        );
+        let error = refused(&other, id);
+        assert!(
+            matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn sidecar_of_another_version_is_unsupported_and_change_nothing() {
+        for file in [
+            "annotations.toml",
+            "notes/index.toml",
+            "darlings/index.toml",
+        ] {
+            let (_root, library) = library();
+            let book = library.create("Book", "en").unwrap();
+            let id = book.manifest.book.id;
+            put(
+                &book_dir(&library, id),
+                file,
+                b"schema_version = 3\nfuture = true\n",
+            );
+            assert!(
+                matches!(refused(&library, id), Error::UnsupportedVersion),
+                "{file}"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_or_duplicate_sidecars_are_invalid_sidecar() {
+        let twice = |table: &str, entry: &str| {
+            format!("schema_version = 2\n[[{table}]]\n{entry}\n[[{table}]]\n{entry}\n")
+        };
+        let id = Uuid::new_v4();
+        let cases = [
+            ("annotations.toml", "not toml [".to_owned()),
+            ("annotations.toml", String::new()),
+            (
+                "annotations.toml",
+                twice(
+                    "placeholders",
+                    &format!("id = \"{id}\"\ntext = \"a\"\nresolved = false"),
+                ),
+            ),
+            (
+                "notes/index.toml",
+                twice(
+                    "notes",
+                    &format!("id = \"{id}\"\ntarget = {{ kind = \"book\" }}"),
+                ),
+            ),
+            (
+                "darlings/index.toml",
+                twice("darlings", &format!("id = \"{id}\"")),
+            ),
+        ];
+        for (file, text) in cases {
+            let (_root, library) = library();
+            let book = library.create("Book", "en").unwrap();
+            let book_id = book.manifest.book.id;
+            put(&book_dir(&library, book_id), file, text.as_bytes());
+            assert!(
+                matches!(refused(&library, book_id), Error::InvalidSidecar),
+                "{file}: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn pending_intent_is_recovery_required_and_change_nothing() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        put(
+            &book_dir(&library, id),
+            ".pending-save.toml",
+            b"version = 1\n",
+        );
+        assert!(matches!(refused(&library, id), Error::RecoveryRequired));
+    }
+
+    #[test]
+    fn sidecars_and_listed_bodies_load_and_unlisted_bodies_are_ignored() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let chapter = book.manifest.chapters[0].id;
+        let dir = book_dir(&library, id);
+        let (placeholder, note, darling, stray) = (
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+        );
+        put(
+            &dir,
+            "annotations.toml",
+            format!(
+                "schema_version = 2\n[[placeholders]]\nid = \"{placeholder}\"\ntext = \"da fare\"\nresolved = true\n"
+            )
+            .as_bytes(),
+        );
+        put(
+            &dir,
+            "notes/index.toml",
+            format!(
+                "schema_version = 2\n[[notes]]\nid = \"{note}\"\ntarget = {{ kind = \"chapter\", id = \"{chapter}\" }}\n"
+            )
+            .as_bytes(),
+        );
+        put(&dir, &format!("notes/{note}.md"), b"# Nota");
+        put(
+            &dir,
+            "darlings/index.toml",
+            format!("schema_version = 2\n[[darlings]]\nid = \"{darling}\"\n").as_bytes(),
+        );
+        put(&dir, &format!("darlings/{darling}.md"), "È 🌱".as_bytes());
+        put(&dir, &format!("notes/{stray}.md"), &[0xff]);
+        let before = snapshot(&dir);
+
+        let loaded = library.load(id).unwrap();
+
+        let document = loaded.document();
+        assert_eq!(document.placeholders().len(), 1);
+        assert_eq!(document.placeholders()[0].text(), "da fare");
+        assert!(document.placeholders()[0].resolved());
+        assert_eq!(document.notes().len(), 1);
+        assert_eq!(document.notes()[0].id.uuid(), note);
+        assert_eq!(
+            crate::markdown::serialise_body(&document.notes()[0].body),
+            "# Nota"
+        );
+        assert_eq!(document.darlings().len(), 1);
+        assert_eq!(document.darlings()[0].body.visible_text(), "È 🌱");
+        assert_eq!(snapshot(&dir), before);
+        library.verify_baseline(&loaded).unwrap();
+    }
+
+    #[test]
+    fn baseline_reports_external_change_to_any_recorded_file() {
+        let (_root, library) = library();
+        let book = library.create("Book", "en").unwrap();
+        let id = book.manifest.book.id;
+        let dir = book_dir(&library, id);
+        let loaded = library.load(id).unwrap();
+        library.verify_baseline(&loaded).unwrap();
+
+        // The sidecar was absent at load; creating it is a change.
+        put(&dir, "annotations.toml", b"schema_version = 2\n");
+        assert!(matches!(
+            library.verify_baseline(&loaded),
+            Err(Error::ExternalChange)
+        ));
+        fs::remove_file(dir.join("annotations.toml")).unwrap();
+        library.verify_baseline(&loaded).unwrap();
+
+        put(
+            &dir,
+            &chapter_file(loaded.manifest.chapters[0].id),
+            b"outside",
+        );
+        assert!(matches!(
+            library.verify_baseline(&loaded),
+            Err(Error::ExternalChange)
+        ));
+        put(&dir, ".pending-save.toml", b"version = 1\n");
+        assert!(matches!(
+            library.verify_baseline(&loaded),
+            Err(Error::RecoveryRequired)
+        ));
+    }
+
+    #[test]
+    fn load_reads_each_chapter_exactly_once() {
+        let (_root, library) = library();
+        let book = book_with(&library, 3);
+        CHAPTER_READS.with(|reads| reads.set(0));
+
+        library.load(book.manifest.book.id).unwrap();
+
+        assert_eq!(CHAPTER_READS.with(std::cell::Cell::get), 3);
     }
 
     #[test]

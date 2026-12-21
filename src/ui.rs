@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 mod error_text;
 mod failure_smoke;
+mod library_text;
 mod projected_action;
 mod projected_group_smoke;
 

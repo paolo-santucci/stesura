@@ -106,6 +106,9 @@ class GiAtspi:
                 if time.monotonic() > deadline:
                     raise RuntimeError("accessible text widget not found; seen while waiting:\n" + "\n".join(seen))
                 time.sleep(0.2)
+        # A screen reader also asks for text attributes, so a widget that cannot
+        # answer must fail the readback, not only the user's session.
+        self._text.get_attribute_run(0, True)
         return self._text.get_caret_offset(), self._text.get_character_count()
 
 

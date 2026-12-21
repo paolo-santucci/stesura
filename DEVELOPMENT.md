@@ -514,3 +514,7 @@ Outstanding manual work, not performed: IBus composition (A-IME-MANUAL, C-MANUAL
 Gaps: owner decisions on the three canon gaps (empty chapter, drop cap, pad-top versus chapter head); the production manifest has no Typst module (phase 11); the sheet view must not keep the frame clock busy, or it may never register with AT-SPI.
 
 Next step: run the manual sessions; close the M3 short plan.
+
+## M3 correction: probe widget crashed under Orca (2026-12-21)
+
+Requirements: FR-25, NFR-04. The owner reports all chapter-sheet Orca checks passing, and a segmentation fault starting the custom widget probe. Cause and fix are in the text-input verdict: `AccessibleTextImpl` must answer every method and never return empty attributes. The readback now requests an attribute run. Local evidence only: unit tests 14 and 6 passed, readback 13/13 (text probe) and 26/26 (chapter sheets); exact-SHA CI not run. The owner then reported all widget Orca checks OK on the fixed build (session versions not recorded). Still not performed: the IBus checks. Next step: commit the fix and confirm it in CI.

@@ -1,0 +1,282 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the stesura package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: stesura\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 19:54+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/main.rs
+msgid ""
+"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
+"REPORT-FILE]"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "Book title"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "_New book"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "Your books"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid ""
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "_Cancel"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "_Recover save"
+msgstr ""
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgid "Create your first book."
+msgstr ""
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgctxt "book row"
+msgid "{title} · Recovery required"
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "This book has an interrupted save. Review the recovery action below."
+msgstr ""
+
+#: src/ui/library_view.rs
+msgid "Recovery postponed. The book and recovery record have not been changed."
+msgstr ""
+
+#: src/ui/library_view.rs src/ui/smoke/failure.rs
+msgid "Recovery stopped. The recovery record is retained: {reason}"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgid "Retry save"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgctxt "button"
+msgid "_Library"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgid "Manuscript"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/editor_view.rs
+msgctxt "word count status"
+msgid "{count} · {state}"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgid "Saved"
+msgstr ""
+
+#: src/ui/editor_view.rs
+msgid "Unsaved changes"
+msgstr ""
+
+#: src/ui/editor_view.rs src/ui/smoke/failure.rs
+msgid "Not saved: {reason}"
+msgstr ""
+
+#: src/ui/window.rs
+msgctxt "window subtitle"
+msgid "Library"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "Cannot open library: {reason}"
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The library files could not be read or written. Check that the disk is "
+"available and not full."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This book has an interrupted save. Recover it from the library before "
+"editing."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"Editing stopped after a storage failure. Copy your unsaved text and reopen "
+"the book."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "The edit no longer matches the book and was not applied."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The edit refers to a position or chapter that does not exist and was not "
+"applied."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The text contains characters or Markdown that Stesura cannot keep unchanged. "
+"Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "Enter a nonempty title without control characters."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "The current editor only supports one chapter. The book was not changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "This chapter change is not possible. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book's files are not in a format Stesura supports. The original files "
+"were not changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The recovery record of this book cannot be read. It has been kept unchanged."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "The book data could not be prepared for saving. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid "A file of this book changed outside Stesura. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This edit would alter content that Stesura protects. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The text of this book does not form a valid document. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "Two parts of this book share the same identifier. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "This book contains text that is not valid UTF-8. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book was saved in a format version that this Stesura cannot read. "
+"Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "A companion file of this book cannot be trusted. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The library settings file is damaged. Stesura is using default settings and "
+"will not change the file."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This feature is not part of this version of Stesura. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: it was saved in a format this version of Stesura "
+"does not support. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
+"was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid "There was no interrupted save to recover. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid "The interrupted save was completed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your version of {count} file was kept next to the book."
+msgid_plural ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your versions of {count} files were kept next to the book."
+msgstr[0] ""
+msgstr[1] ""
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid "Stesura"
+msgstr ""
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr ""
+
+#: data/io.github.paolo_santucci.Stesura.desktop
+msgid "Writing;Book;Novel;Manuscript;"
+msgstr ""
+
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+msgid ""
+"Stesura is a native writing application for GNOME. This development version "
+"provides a local book library and a continuous prose editor with automatic "
+"saving."
+msgstr ""

@@ -109,6 +109,13 @@ def installed_to_finish_args(text):
             args.add(f"--env={key}={value}")
         else:
             args.add(f"unparsed:[{section}] {line}")
+    # Observed on the GitHub runner: `flatpak info --show-permissions` reports
+    # a manifest's --socket=fallback-x11 as "x11;fallback-x11". The plain x11
+    # entry is therefore not a separate grant while fallback-x11 is present;
+    # a real extra --socket=x11 is still caught by the finish-args comparison
+    # of the probe manifest in check_permissions.
+    if "--socket=fallback-x11" in args:
+        args.discard("--socket=x11")
     return args
 
 
@@ -167,6 +174,14 @@ def self_test():
         cases["equal permissions pass"] = not check_permissions(production, probe, installed)
         added = installed + "filesystems=home;\n"
         cases["added finish-arg fails"] = bool(check_permissions(production, probe, added))
+        fallback = base / "production-fallback.json"
+        fallback.write_text(json.dumps({"finish-args": ["--socket=wayland", "--socket=fallback-x11", "--share=ipc"]}))
+        cases["fallback-x11 reported as x11;fallback-x11 passes"] = not check_permissions(
+            fallback, fallback, "[Context]\nshared=ipc;\nsockets=x11;wayland;fallback-x11;\n"
+        )
+        cases["x11 without fallback-x11 fails"] = bool(
+            check_permissions(fallback, fallback, "[Context]\nshared=ipc;\nsockets=x11;wayland;\n")
+        )
         cases["network share fails"] = bool(
             check_permissions(production, probe, "[Context]\nshared=ipc;network;\nsockets=wayland;\n")
         )

@@ -50,3 +50,4 @@ they mean for Stesura.
    `docs/SPECIFICATION.md`, follow the spec and flag the conflict.
 6. **Keep pages short.** Agents read them before UX work; a page should take
    a minute to read.
+

@@ -11,7 +11,8 @@
 #   (default)   image: the pinned Rust toolchain with rustfmt and Clippy (a
 #               crate is built and run), GTK >= 4.22 and libadwaita >= 1.9
 #               (the GNOME 50 floor) with Pango (a GTK 4 program is compiled
-#               and linked), Typst (a PDF is produced and read back), the
+#               and linked), Typst (a PDF is produced and read back),
+#               Pandoc (book-format Markdown is converted), the
 #               desktop validators, Xvfb, D-Bus, the AT-SPI accessibility
 #               bus (a GTK 4 window is read back through it), the Flatpak
 #               runtimes, the crate cache seed. No repository, no network.
@@ -28,7 +29,7 @@
 
 CC_PROJECT=stesura
 CC_ENV_VARS=(RUSTUP_HOME)
-CC_EXTRA_TOOLS=(curl jq shellcheck python3 cargo rustc gcc gdb pkg-config typst pdfinfo xdotool msgfmt xgettext msgmerge desktop-file-validate appstreamcli flatpak flatpak-builder xvfb-run dbus-run-session bash)
+CC_EXTRA_TOOLS=(curl jq shellcheck python3 cargo rustc gcc gdb pkg-config typst pandoc pdfinfo xdotool msgfmt xgettext msgmerge desktop-file-validate appstreamcli flatpak flatpak-builder xvfb-run dbus-run-session bash)
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
@@ -57,6 +58,17 @@ typst_works() {
     printf '= Smoke\n\nHello from Stesura.\n' > "$CC_WORK/doc.typ" \
         && typst compile "$CC_WORK/doc.typ" "$CC_WORK/doc.pdf" \
         && pdfinfo "$CC_WORK/doc.pdf" | grep -q '^Pages: *1$'
+}
+
+# The constructs the book format takes from Pandoc's Markdown reader: a rule,
+# an identifier on an empty span, emphasis and an underlined span.
+pandoc_works() {
+    local want
+    printf '***\n\n[]{#s-1}\n\nUna *prova* [viva]{.underline}.\n' \
+        | pandoc -f markdown -t html > "$CC_WORK/doc.html" || return 1
+    for want in '<hr />' 'id="s-1"' '<em>prova</em>' '<u>viva</u>'; do
+        grep -qF "$want" "$CC_WORK/doc.html" || return 1
+    done
 }
 
 # A GTK 4 window with one button, run under Xvfb and a private session D-Bus;
@@ -151,6 +163,7 @@ cc_smoke_image() {
     done
     cc_check "cc compiles and links a GTK 4 / libadwaita program" gtk4_compiles
     cc_check "typst compiles a document and pdfinfo reads the PDF" typst_works
+    cc_check "pandoc reads the book format's Markdown constructs" pandoc_works
     # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
     cc_check "Xvfb starts a display (xvfb-run)" xvfb-run -a sh -c 'test -n "$DISPLAY"'
     # shellcheck disable=SC2016 # expanded by the inner shell, on purpose

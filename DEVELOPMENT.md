@@ -364,54 +364,195 @@ Remaining gaps: Android runtime behaviour is not verified (the core is only comp
 
 Next step: commit the documentation, observe the CI runs on that exact SHA, and leave PR #12 in draft until the owner authorizes a merge.
 
-## ADR-15 — Book format version 2: Markdown grammar, identifiers, sidecars and recovery copies (OQ-19)
+## ADR-15 — Book format: Pandoc Markdown chapters, in-text identifiers, one TOML-headed file per item (OQ-19)
 
-Status: Proposed (2026-12-20). Approval: owner, pending. M5 does not start before approval.
+Status: Approved by the owner on 2026-12-22 (first text: 2026-12-20, revised 2026-12-22).
+This closes OQ-19 and M4 MC-03. The M4 code still implements the first text: M5 starts after
+the rework listed under Consequences.
+
+Owner decisions of 2026-12-22 recorded here: Markdown stays the canonical format (Org and
+AsciiDoc rejected); TOML is the only metadata syntax; italic `*x*`, bold `**x**`, bold
+plus italic `***x***`, one spelling each; underline stays `[x]{.underline}`; no version 1
+handling; library sync between machines is expected; a Darling leaves no mark in the text;
+the amendments of `docs/reports/Novel file format evaluation.md` are accepted as listed
+under "Source of each change".
 
 Context: M4 freezes the content model before the editing session (M5) and the editor (M6)
-(risks R-04, R-13). No real writing exists yet; D-08 allows a format break without migration.
+(risks R-04, R-13). No real writing exists, so the format may change without migration
+until the 1.0 plan completes (D-08). Review of the first text found these faults:
+`*** {#s-<uuid>}` is not a rule in Pandoc or CommonMark; the first section of a chapter
+had no identity; bold was missing; shared index files collect sync conflicts; a span with
+an unknown attribute froze its text; one unknown TOML key stopped a book from opening.
 
 Decision:
-1. Format version 2 for every TOML file of a book (book.toml, annotations.toml,
-   notes/index.toml, darlings/index.toml, .deleted-*.toml, .pending-save.toml,
-   conflicts/*/record.toml). Any other version is refused before any write. Version 1 is
-   not migrated; such books are listed as damaged and left untouched.
-2. Grammar: the Pandoc-compatible subset in SP-spec M4 §5.2.2 and §5.2.3. Emphasis *x*,
-   underline [x]{.underline}, strike ~~x~~, poetry "| line", flush [x]{.flush}, scene
-   break "*** {#s-<uuid>}", placeholder []{#p-<uuid>}, anchor []{#a-<uuid>}. Paragraphs are
-   separated by a blank line; a single final newline is preserved.
-3. Canonical-or-unknown parsing: a construct is typed only when its bytes are its canonical
-   form; everything else is an unknown node holding raw bytes, so parse then serialise is
+1. Versions. Every TOML document of a book (`book.toml` and every item-file header)
+   carries `schema_version = 2`. A document with another version is refused before any
+   write. There is no version 1 handling and no migration: until the 1.0 plan completes
+   the format may change without a version bump, and development libraries are discarded.
+   Unknown keys are preserved on rewrite and reported, not refused. TOML documents are
+   read and rewritten with a format-preserving editor (`toml_edit`); the strict
+   unknown-key check is removed only together with that move.
+2. Dialect. Chapter, note, Darling and section bodies are Pandoc Markdown as read by
+   `pandoc -f markdown` (reference: Pandoc 3.15, `docs/references/pandoc/`), limited to
+   this subset. Everything Stesura writes is valid for that reader; not every valid Pandoc
+   file is editable (item 3).
+   - Paragraphs are one line each, separated by one blank line; a single final newline is
+     preserved.
+   - Italic `*x*`, bold `**x**`, bold plus italic `***x***`. Underscore emphasis
+     (`_x_`, `__x__`) is not canonical and loads as an unknown node.
+   - Underline `[x]{.underline}`, strike `~~x~~`, flush paragraph `[x]{.flush}`.
+   - Verse: one stanza is one block of consecutive `| ` lines (Pandoc line block).
+   - Section break: a line `***` alone.
+   - Section marker, note anchor and placeholder: items 5 and 6.
+3. Canonical or unknown. A construct is typed only when its bytes are its canonical form;
+   everything else is an unknown node holding its raw bytes, so parse then serialise is
    the identity on every UTF-8 source and unchanged files are never rewritten. Unknown
-   nodes cannot be split or altered by edits.
-4. Offsets: Unicode scalar positions over visible text; one U+FFFC per atomic node
-   (scene break, anchor, placeholder, unknown block); markup and chapter titles excluded;
-   one virtual newline between chapters (SP-spec M4 §5.2.4).
-5. Identifiers: chapter UUIDs in book.toml; scene, anchor and placeholder UUIDs in the
-   text; note and Darling UUIDs in their index sidecars. Files inside a book are named only
-   from a typed kind plus UUIDs (layout in SP-spec M4 §5.2.1). Note bodies are named by note
-   UUID, a deliberate difference from SPECIFICATION §14.1.
-6. Journal: one intent shape, an operation tag plus ordered file writes (before, after),
-   manifest last, used by every multi-file and manifest operation.
-7. Recovery conflicts keep both versions: when any destination holds neither the recorded
+   nodes cannot be split or altered by edits. One refinement: a bracketed span
+   `[text]{attributes}` whose attributes are not known is a typed span that keeps its
+   attribute bytes verbatim and whose inner text stays editable, so a later Stesura can
+   add an inline mark without freezing text in an older one.
+4. Offsets. Unicode scalar positions over visible text; one U+FFFC per atomic node
+   (section break, note anchor, placeholder, unknown block). A placeholder's own text is
+   not visible manuscript text. Markup, section markers and chapter titles are excluded.
+   One virtual newline between chapters.
+5. Sections. A section is the text between breaks. Its identity is a marker paragraph
+   `[]{#s-<uuid>}`, alone in its block, at the start of the section. The first section
+   of a chapter has a marker and no `***`.
+   - Stesura writes a marker for every section of a chapter that has a break, and for a
+     sole section only when something refers to it (a card note, a tag, a note target).
+   - A marker is typed only at the start of a chapter or directly after a `***`.
+     Anywhere else, or as a second marker in the same section, it is an unknown block.
+   - A bare `***` is a normal boundary. Its section gets an identifier at the next edit
+     of that chapter, never on opening.
+   - A section with a marker and no other block is an empty section (a card with no prose
+     yet).
+   - Duplicate identifier: both boundaries stay; the first keeps the identifier, the other
+     gets a new one and a copy of the section data at the first edit, with a notice. This
+     waits while a sync conflict copy of that chapter exists.
+   - Section data whose marker is missing is kept and listed, never deleted.
+   - Sections have no title, as in NEO. Where one is listed or searched (Outline, Go to,
+     UX-17) it is shown by its card note or, without one, by its first line. Screenplay
+     scenes keep their headings.
+6. Identifiers and inline items. Chapter UUIDs live in `book.toml`. Section, note-anchor
+   and placeholder UUIDs live in the text. Note and Darling UUIDs are their file names.
+   - Note anchor: `[]{#a-<uuid>}`.
+   - Placeholder: `[reminder text]{#p-<uuid> .placeholder}`. The reminder is stored
+     inline, is one paragraph at most, and is escaped like prose. Resolving a placeholder
+     removes the span (undoable). There is no `annotations.toml`.
+   - A Darling leaves no mark in the text. Its header stores its origin: chapter, section
+     and nearby words. Restore is a best-effort match on that origin (owner decision,
+     accepted against NOT-05's "stable references").
+   - Owner reading of DAT-03: a placeholder's reminder is text the author typed and may
+     live in the chapter; ghost notes, highlights, computed values and caches may not.
+7. Layout: one file per item. Shared index files are dropped and `outline.toml` is not
+   introduced. File names are a typed kind plus UUIDs only and never contain a title.
+
+   ```
+   books/<book-uuid>/
+     book.toml                        title, chapter titles and order
+     manuscript/<chapter-uuid>.md     chapter body, no header
+     sections/<section-uuid>.md       header: section data; body: the card note
+     notes/<note-uuid>.md             header: target and order; body: the note
+     darlings/<darling-uuid>.md       header: origin; body: the cut text
+     loose/<section-uuid>.md          header: kind, order; body: the parked prose
+     loose/<chapter-uuid>.md          the same for a chapter, with its title in the header
+     .deleted-<chapter-uuid>.toml     deletion record
+     conflicts/<intent-uuid>/         retained copies and their record (item 9)
+   ```
+
+   - An item file starts with a TOML header between two `+++` lines, then a blank line,
+     then a body in the dialect of item 2.
+   - A section file exists only for a section that has something to store. Its identifier
+     is the file name and is not repeated inside.
+   - A note targets the book, a chapter, a section or an anchor. Lists are ordered by a
+     stored value in each header, since no index holds the order.
+   - Loose cards (OUT-07): parking a section moves its prose from the chapter to
+     `loose/<section-uuid>.md` with `kind = "section"`; the identifier does not change, so
+     its file in `sections/` stays as it is. The marker is not repeated in the body.
+     Placing it again writes the prose and its marker into a chapter and removes the loose
+     file. Each direction is one journaled operation. A card with no prose is a loose file
+     with an empty body and its note in `sections/`. A parked chapter has
+     `kind = "chapter"` and keeps its section markers in the body. Word counts and exports
+     ignore `loose/`. A deleted loose card becomes a Darling (MOD-06). When sync leaves an
+     identifier both in a chapter and in `loose/`, both are shown and neither is deleted.
+     This ADR fixes the format only; the loose card feature belongs to its own milestone.
+   - A new kind of item (for example characters) is a new folder of item files; this ADR
+     adds none.
+   - Deliberate differences from SPECIFICATION §14.1: no index files; note bodies named by
+     note UUID; `sections/`, `loose/` and `conflicts/` are new.
+8. Journal: one intent shape, an operation tag plus ordered file writes (before, after),
+   manifest last, used by every multi-file and manifest operation. The file kinds it names
+   follow item 7.
+9. Recovery conflicts keep both versions: when any destination holds neither the recorded
    old nor new bytes, recovery keeps every on-disk file, writes Stesura's intended bytes to
-   conflicts/<intent-uuid>/ with a record, clears the intent and reports "kept both".
+   `conflicts/<intent-uuid>/` with a record, clears the intent and reports "kept both".
    The core never deletes a retained copy. This differs from STO-05's adjacent conflict
    chapter, which needs the reconcile UI of M5/M6; it is the data-safe minimum.
-8. API breaks accepted under D-08: Library::list returns a listing with damaged entries;
-   recover_pending returns a typed outcome; Error::Conflict becomes ExternalChange;
-   UnsupportedText is narrowed; markdown::encode/decode and ChapterText are removed.
+10. API breaks accepted under D-08: `Library::list` returns a listing with damaged entries;
+    `recover_pending` returns a typed outcome; `Error::Conflict` becomes `ExternalChange`;
+    `UnsupportedText` is narrowed; `markdown::encode`/`decode` and `ChapterText` are
+    removed; the sidecar index types are replaced by item files; the placeholder record
+    moves into the document model.
 
-Alternatives considered: in-text IDs via HTML comments (rejected: hidden HTML, §14.2);
-scene IDs by ordinal in a sidecar (rejected: an external insertion silently re-associates
-identities, DAT-04); raw source spans on every node (rejected: heavier clones, two
-equalities); per-sidecar version numbers (rejected: one number is simpler to reason about);
-"recovery overwrites" or "recovery blocks" (rejected: loses words or leaves a dead end).
+Open points: none. The owner settled the last two on 2026-12-22: no section titles (item 5)
+and loose cards in `loose/` (item 7).
 
-Consequences: hand-wrapped paragraphs, CRLF files, a bare "***" and headings load as
-read-only unknown blocks until a later, explicit conversion exists. The single-chapter
-GTK path refuses chapters that are not plain prose with a message. Development libraries
-written before M4 become read-only damaged entries.
+Recorded for later work (not part of this decision):
+- Tolerant loading for synced folders (STO-11): open incomplete books with a notice, never
+  treat an empty or missing file as deleted, list sync conflict copies.
+- Keep the recovery journal, the lock and caches outside the synced folder.
+- Run every sample file of the format through real Pandoc in the tests; this needs Pandoc
+  in the development container image.
+- Open a newer book read-only instead of refusing it, and an optional `requires` list in
+  `book.toml`; both before the first real use, not now.
+- Merge by identifier from a proven common ancestor; until then both versions are kept.
+- Add a `README.txt` to each book folder. The reader's description of the format is
+  `docs/FILE-FORMAT.md`; it changes in the same commit as this ADR or the codec.
+
+Alternatives considered: Org (rejected: emphasis next to `’`, `«`, `»` and `—` is not
+recognised, no general escape for prose); AsciiDoc (rejected: no released specification,
+would replace the canonical format and the M4 codec); `_x_` for italic (rejected: it
+cannot mark part of a word, so a second spelling would be needed); section identity on
+the break, `*** {#s-<uuid>}` (rejected: not a rule in Pandoc, first section without
+identity); a fenced div per section (rejected: a lost fence changes the structure);
+section identity by position in a sidecar (rejected: sync and external edits re-associate
+identities, DAT-04); shared index files (rejected: unrelated additions on two machines
+conflict); YAML front matter (rejected: a second metadata syntax, no Rust editor as mature
+as `toml_edit`; accepted cost: another Markdown tool shows the `+++` header of a note or
+Darling as text); a title in file names (rejected: AGENTS.md section 3, stale after a
+retitle); `==x==` or `<u>` for underline (rejected: wrong meaning in Pandoc, or HTML in
+the source); in-text identifiers as HTML comments (rejected: hidden HTML, §14.2); an
+anchor per Darling (rejected: permanent marks in the prose).
+
+Consequences:
+- Rework of the M4 code: the inline scanner (bold, `***x***`, generic span), the block
+  rules (section marker, bare `***`, verse stanzas), the document model (bold mark,
+  section identity, placeholder text), the sidecar module (item files with TOML headers,
+  `toml_edit`), the journal file kinds, and the golden, property and EC-10 tests.
+- Hand-wrapped paragraphs, CRLF files and headings still load as read-only unknown blocks
+  until an explicit conversion exists. A bare `***` is no longer one of them.
+- A plain Pandoc export shows an empty paragraph for each section marker and prints
+  placeholder text; Stesura's own exporters remove both.
+- A placeholder reminder cannot contain a line break, and editing it rewrites the chapter
+  file.
+- Listing notes or Darlings scans a folder.
+- `docs/SPECIFICATION.md` §14.1 and §14.2, the SP-spec M4 grammar and
+  `docs/references/pandoc.md` are updated in the same commits as the code.
+- The M4 code merged as 208dcf8 implements the first text, not this one.
+
+Verified by hand on 2026-12-22 with `pandoc -f markdown -t html` 3.15: italic beside `«`,
+`»`, `’` and `—`, inside a word and in `Dell’*«altro»*che`; bold; bold plus italic;
+underline; strike; the flush span; a two-line verse stanza; the marker paragraph, with and
+without a preceding `***`; the inline placeholder. The first text's `*** {#s-…}` came out as
+literal text. Not yet verified: an automated test of these samples, and sync behaviour,
+which comes from documentation and a simulation; no sync tool was run.
+
+Source of each change (report amendment, then where it is here): 1 section marker and
+named reader, items 2 and 5 with rules for a misplaced marker; 2 bold, item 2; 3 one file
+per item, item 7 with TOML headers instead of YAML; 4 inline placeholder text, item 6;
+5 unknown attributes editable, item 3; 6 versions and unknown keys, item 1 keeps unknown
+keys and the rest is later work; 7 verse as consecutive lines, item 2; 8, 9, 10 and 12,
+later work; 11 merge by identifier, deferred.
 
 ## M4 checkpoint: versioned book format and lossless round trip (2026-12-21)
 
@@ -459,7 +600,7 @@ Complexity disclosure: no complexity tool is available on this host (scc, tokei,
 
 Remaining gaps: exact-SHA CI for the branch is not observed; the workspace gates, `--smoke`, Flatpak and the accessibility, IME and GNOME Wayland checks are unverified; UAT gates are unchanged at 0/6; the live editor still does not use `EditingSession`; the 18 rustdoc warnings above.
 
-ADR-15 status: Proposed, owner approval pending. Approval is requested here and is not assumed.
+ADR-15 status: Proposed, owner approval pending. Approval is requested here and is not assumed. (Update 2026-12-22: the owner approved a revised ADR-15; this checkpoint describes code written for the first text.)
 
 Next step: the owner decides on ADR-15; M5 is blocked until approval. Meanwhile, observe CI on the exact SHA of the branch and fix the rustdoc links.
 
@@ -548,3 +689,16 @@ Remaining gaps:
 Rollback: close PR #17; nothing is merged or released.
 
 Next step: the owner reviews PR #17 and decides on merging and on making the keyboard smoke a required check; then the next milestone of the plan in dependency order.
+
+## Container checkpoint: Pandoc (2026-12-22)
+
+Purpose: ADR-15 names `pandoc -f markdown` as the reference reader of the book format, so the development image needs that reader to check samples.
+
+Changes:
+- `container/Containerfile`: Pandoc 3.15, the release copied in `docs/references/pandoc/`, from the upstream static binary, pinned and checksum-verified. It adds about 176 MB uncompressed.
+- `container/smoke-test.sh`: `pandoc` is a required tool, and an image-level check converts a sample with a rule, an identifier on an empty span, emphasis and underline.
+- `CONTAINER.md`, `README.md`, `docs/references/pandoc.md`: updated to match.
+
+Evidence: locally, the release archive matched the pinned checksum, its binary ran and the new check function passed with it; `shellcheck -x` against the pinned `container/common` commit and `bash -n` were run. The image itself has not been built: there is no container engine on this host, and the `Container image` workflow has not run on this change.
+
+Next step: the `Container image` workflow green on a pull request, then a test that runs the format samples through Pandoc.

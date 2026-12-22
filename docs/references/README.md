@@ -11,6 +11,7 @@ they mean for Stesura.
 |---|---|---|---|
 | [gnome-hig.md](gnome-hig.md) | GNOME Human Interface Guidelines | open, license undeclared: notes + local fetch | Any UI. The HIG is the golden standard. |
 | [neo.md](neo.md) | NEO's own documentation | MIT, copied in full in [`neo/`](neo/) | Parity with NEO, step comparisons (NAT-10). |
+| [pandoc.md](pandoc.md) | Pandoc User's Guide 3.15 | GPL-2.0-or-later, copied in full in [`pandoc/`](pandoc/) | The book's Markdown grammar and escapes (ADR-15), exports. |
 | [raskin-humane-interface.md](raskin-humane-interface.md) | Raskin, *The Humane Interface* (2000) | copyrighted: notes | Dialogs, confirmations, modes, undo (NAT-01…03). |
 | [csikszentmihalyi-flow.md](csikszentmihalyi-flow.md) | Csikszentmihalyi, *Flow* (1990) | copyrighted: notes | Responsiveness, interruptions, goals and sprints (NAT-08). |
 | [calm-technology.md](calm-technology.md) | Weiser & Brown (1995); Case (2015) | copyrighted: notes | Status bar, save and sync state, notifications (NAT-01). |
@@ -27,6 +28,7 @@ they mean for Stesura.
 - **A panel, preference or optional feature:** nielsen-progressive-disclosure, gnome-hig (Utility panes), neo.
 - **Status, saving, sync, word counts, goals:** calm-technology, csikszentmihalyi-flow.
 - **A mode (focus, full screen, Vim, sprint):** raskin, gnome-hig (Keyboard).
+- **The Markdown grammar, an escape or a Markdown export:** pandoc.
 - **Changing the steps of a benchmark task (BEN-xx):** klm-goms, neo.
 
 ## Rules for this wiki

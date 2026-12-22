@@ -1,5 +1,5 @@
-//! Wire format of the three sidecar index files (spec §5.2.5): `annotations.toml`,
-//! `notes/index.toml` and `darlings/index.toml`.
+//! Wire format of the two sidecar index files (spec §5.2.5): `notes/index.toml`
+//! and `darlings/index.toml`.
 //!
 //! This module owns only the TOML text. It maps each file to plain entries that
 //! carry stable identifiers as [`Uuid`]s, the same convention `book_file` uses;
@@ -22,15 +22,6 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use uuid::Uuid;
-
-/// One placeholder record of `annotations.toml`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PlaceholderEntry {
-    pub(crate) id: Uuid,
-    pub(crate) text: String,
-    pub(crate) resolved: bool,
-}
 
 /// What a note of `notes/index.toml` is attached to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,14 +68,6 @@ struct VersionProbe {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct AnnotationsFile {
-    schema_version: u32,
-    #[serde(default)]
-    placeholders: Vec<PlaceholderEntry>,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct NotesIndexFile {
     schema_version: u32,
     #[serde(default)]
@@ -126,33 +109,6 @@ fn require_unique(ids: impl Iterator<Item = Uuid>) -> Result<()> {
     } else {
         Err(Error::InvalidSidecar)
     }
-}
-
-/// Parses the text of `annotations.toml`.
-///
-/// # Errors
-///
-/// `UnsupportedVersion` or `InvalidSidecar` as for [`parse_versioned`], and
-/// `InvalidSidecar` for a duplicate placeholder id.
-pub(crate) fn parse_annotations(source: &str) -> Result<Vec<PlaceholderEntry>> {
-    let file: AnnotationsFile = parse_versioned(source)?;
-    require_unique(file.placeholders.iter().map(|entry| entry.id))?;
-    Ok(file.placeholders)
-}
-
-/// Renders `annotations.toml`, refusing duplicate ids so the file read back
-/// is always valid.
-///
-/// # Errors
-///
-/// `InvalidSidecar` for a duplicate id; `Serialization` if TOML output fails.
-pub(crate) fn serialize_annotations(entries: &[PlaceholderEntry]) -> Result<String> {
-    require_unique(entries.iter().map(|entry| entry.id))?;
-    let file = AnnotationsFile {
-        schema_version: SCHEMA_VERSION,
-        placeholders: entries.to_vec(),
-    };
-    toml::to_string(&file).map_err(|_| Error::Serialization)
 }
 
 /// Parses the text of `notes/index.toml`.
@@ -218,21 +174,6 @@ mod tests {
         Uuid::new_v4()
     }
 
-    fn placeholders() -> Vec<PlaceholderEntry> {
-        vec![
-            PlaceholderEntry {
-                id: id(),
-                text: "a\tb \u{e8}\u{1F600} \"q\" \\".into(),
-                resolved: true,
-            },
-            PlaceholderEntry {
-                id: id(),
-                text: String::new(),
-                resolved: false,
-            },
-        ]
-    }
-
     fn notes() -> Vec<NoteEntry> {
         vec![
             NoteEntry {
@@ -276,11 +217,6 @@ mod tests {
 
     #[test]
     fn each_schema_round_trips_its_records() {
-        let p = placeholders();
-        assert_eq!(
-            parse_annotations(&serialize_annotations(&p).unwrap()).unwrap(),
-            p
-        );
         let n = notes();
         assert_eq!(
             parse_notes_index(&serialize_notes_index(&n).unwrap()).unwrap(),
@@ -295,9 +231,6 @@ mod tests {
 
     #[test]
     fn serialised_files_start_with_version_two() {
-        assert!(serialize_annotations(&placeholders())
-            .unwrap()
-            .contains("schema_version = 2"));
         assert!(serialize_notes_index(&notes())
             .unwrap()
             .contains("schema_version = 2"));
@@ -308,9 +241,6 @@ mod tests {
 
     #[test]
     fn empty_lists_are_valid_and_a_bare_version_is_an_empty_list() {
-        assert!(parse_annotations(&serialize_annotations(&[]).unwrap())
-            .unwrap()
-            .is_empty());
         assert!(parse_notes_index("schema_version = 2\n")
             .unwrap()
             .is_empty());
@@ -321,11 +251,7 @@ mod tests {
 
     #[test]
     fn other_versions_are_unsupported_even_with_unknown_fields() {
-        let source = "schema_version = 3\nfuture = \"x\"\n[[placeholders]]\nwhat = 1\n";
-        assert!(matches!(
-            parse_annotations(source),
-            Err(Error::UnsupportedVersion)
-        ));
+        let source = "schema_version = 3\nfuture = \"x\"\n[[notes]]\nwhat = 1\n";
         assert!(matches!(
             parse_notes_index(source),
             Err(Error::UnsupportedVersion)
@@ -383,29 +309,10 @@ mod tests {
 
     #[test]
     fn duplicate_ids_in_every_schema_are_invalid_sidecar() {
-        let p = PlaceholderEntry {
-            id: id(),
-            text: "x".into(),
-            resolved: false,
-        };
         let d = DarlingEntry {
             id: id(),
             origin: None,
         };
-        let twice_p = format!(
-            "schema_version = 2\n[[placeholders]]\nid = \"{0}\"\ntext = \"x\"\nresolved = false\n\
-             [[placeholders]]\nid = \"{0}\"\ntext = \"y\"\nresolved = true\n",
-            p.id
-        );
-        assert!(matches!(
-            parse_annotations(&twice_p),
-            Err(Error::InvalidSidecar)
-        ));
-
-        assert!(matches!(
-            serialize_annotations(&[p.clone(), p]),
-            Err(Error::InvalidSidecar)
-        ));
         assert!(matches!(
             serialize_darlings_index(&[d, d]),
             Err(Error::InvalidSidecar)
@@ -443,7 +350,6 @@ mod tests {
         let secret = "/home/author/secret-manuscript";
         let source = format!("schema_version = 2\nunknown = \"{secret}\"\n");
         for error in [
-            parse_annotations(&source).unwrap_err(),
             parse_notes_index(&source).unwrap_err(),
             parse_darlings_index(&source).unwrap_err(),
             parse_notes_index(&format!("schema_version = 3\nx = \"{secret}\"\n")).unwrap_err(),
@@ -463,10 +369,11 @@ mod tests {
         let symlinked = BookFile::NotesIndex.read_text(book);
         assert!(matches!(symlinked, Err(Error::InvalidSidecar)));
 
-        fs::write(book.join("annotations.toml"), "").unwrap();
-        let text = BookFile::Annotations.read_text(book).unwrap().unwrap();
+        fs::create_dir(book.join("darlings")).unwrap();
+        fs::write(book.join("darlings/index.toml"), "").unwrap();
+        let text = BookFile::DarlingsIndex.read_text(book).unwrap().unwrap();
         assert!(matches!(
-            parse_annotations(&text),
+            parse_darlings_index(&text),
             Err(Error::InvalidSidecar)
         ));
     }

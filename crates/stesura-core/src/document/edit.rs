@@ -4,38 +4,71 @@
 //! An edit never works on the tree in place. The blocks it touches are flattened
 //! into one `Item` per scalar (an unknown inline is one item as wide as its raw
 //! text), the splice is applied to those items, and the result is rebuilt into
-//! inlines with the marks trimmed to non-space content, empty marks dropped
-//! and adjacent equal marks merged. Blocks the range does not reach are copied
+//! inlines with the marks trimmed to non-space content and empty marks dropped.
+//! A stanza is flattened the same way, its lines joined by one unmarked line-feed
+//! item, and is cut back into lines when it is rebuilt.
+//! Two sibling nodes of one mark that an edit brings together are not merged
+//! (no normalisation yet, OQ-29): the model refuses the result. Blocks the range does not reach are copied
 //! unchanged. The model's own constructors validate the outcome before it replaces
 //! the old value, so a refused edit leaves the document equal to its previous value.
 
 use super::model::{
     AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
-    PlaceholderId, UnknownInline,
+    PlaceholderId, SectionMark, SpanAttributes, UnknownInline, Verse,
 };
 use crate::markdown::canonical_block;
 use crate::{Error, Result};
 use std::ops::Range;
+use std::rc::Rc;
 
 /// What one item of a flattened paragraph is.
 #[derive(Debug, Clone)]
 enum Atom {
     /// One typed scalar.
     Char(char),
-    /// An atomic placeholder (one U+FFFC).
-    Placeholder(PlaceholderId),
+    /// An atomic placeholder (one U+FFFC); its reminder travels with it.
+    Placeholder {
+        id: PlaceholderId,
+        reminder: Box<str>,
+    },
     /// An atomic anchor (one U+FFFC).
     Anchor(AnchorId),
     /// An unknown inline, as wide as its raw text.
     Unknown(UnknownInline),
 }
 
-/// One leaf of a flattened paragraph with the marks enclosing it, outermost first.
-/// The marks of one item are pairwise different because the model forbids a mark
-/// nested in itself.
+/// What encloses an item: a mark, or a span with its attribute bytes.
+///
+/// The attributes are shared (`Rc`) because every item of a span carries them and
+/// the flattened paragraph holds one item per scalar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Wrapper {
+    Mark(Mark),
+    Span(Rc<SpanAttributes>),
+}
+
+/// A mark or span enclosing an item, with the identity of the node it came from.
+///
+/// Two items in the same run share a wrapper only when they share the node: the
+/// rebuild keeps distinct nodes apart, so an edit that brings two sibling nodes
+/// of one mark together leaves them adjacent and the model refuses it (OQ-29).
+/// Inserted text copies the enclosing wrappers of the character before it, so it
+/// joins that character's node and a span keeps its attributes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Enclosing {
+    wrapper: Wrapper,
+    /// The address of the source `Marked` or `Span` node. It is only compared,
+    /// never dereferenced, and the document is borrowed for the whole edit, so no
+    /// two live nodes share one.
+    node: usize,
+}
+
+/// One leaf of a flattened paragraph with the marks and spans enclosing it,
+/// outermost first. A mark or a span is never nested in itself, because the model
+/// forbids it.
 #[derive(Debug, Clone)]
 struct Item {
-    marks: Vec<Mark>,
+    marks: Vec<Enclosing>,
     atom: Atom,
 }
 
@@ -44,14 +77,14 @@ impl Item {
     fn len(&self) -> usize {
         match &self.atom {
             Atom::Unknown(unknown) => unknown.raw().chars().count(),
-            Atom::Char(_) | Atom::Placeholder(_) | Atom::Anchor(_) => 1,
+            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) => 1,
         }
     }
 
     fn first_char(&self) -> Option<char> {
         match &self.atom {
             Atom::Char(c) => Some(*c),
-            Atom::Placeholder(_) | Atom::Anchor(_) => Some('\u{FFFC}'),
+            Atom::Placeholder { .. } | Atom::Anchor(_) => Some('\u{FFFC}'),
             Atom::Unknown(unknown) => unknown.raw().chars().next(),
         }
     }
@@ -59,7 +92,7 @@ impl Item {
     fn last_char(&self) -> Option<char> {
         match &self.atom {
             Atom::Unknown(unknown) => unknown.raw().chars().next_back(),
-            Atom::Char(_) | Atom::Placeholder(_) | Atom::Anchor(_) => self.first_char(),
+            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) => self.first_char(),
         }
     }
 
@@ -68,11 +101,33 @@ impl Item {
     }
 }
 
+/// The kind of text block a run of items came from, and goes back to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BlockKind {
+    Paragraph(ParagraphStyle),
+    /// A stanza: its items hold one `Atom::Char('\n')` between two lines.
+    Verse,
+}
+
+impl BlockKind {
+    /// The kind of an empty residue and of a block with no ancestry.
+    const BODY: Self = Self::Paragraph(ParagraphStyle::Body);
+}
+
+/// The item between two lines of a stanza. It carries no mark, so a mark never
+/// spans a line.
+fn line_feed() -> Item {
+    Item {
+        marks: Vec::new(),
+        atom: Atom::Char('\n'),
+    }
+}
+
 /// What remains of a block on one side of a cut.
 enum Edge {
-    /// Paragraph content. The style is `None` for the residue of an atomic block
-    /// whose U+FFFC was removed: nothing of it survives, not even a style.
-    Items(Option<ParagraphStyle>, Vec<Item>),
+    /// Text content. The kind is `None` for the residue of an atomic block
+    /// whose U+FFFC was removed: nothing of it survives, not even a kind.
+    Items(Option<BlockKind>, Vec<Item>),
     /// An atomic block kept whole.
     Atomic(Block),
 }
@@ -88,12 +143,17 @@ impl ChapterDocument {
     /// Replaces the visible-text range with plain text.
     ///
     /// A `\n` in the replacement splits the paragraph; the new paragraphs keep
-    /// the style of the one that was split. Inserted text takes the marks of the
+    /// the style of the one that was split. Inside a stanza it splits the line
+    /// instead, and removing the line feed between two lines joins them; the
+    /// first block of the range decides the kind of the result, so a range that
+    /// starts in a stanza keeps one stanza. Inserted text takes the marks of the
     /// character immediately before the range in the same paragraph, and none when
     /// that is the paragraph start or is not typed text, so insertion at the edge of
-    /// an unknown inline never extends it. The result is normalised: marks are
-    /// trimmed to non-space content, empty marks are removed and adjacent equal
-    /// marks are merged, so a valid edit never produces an invalid document. If the
+    /// an unknown inline never extends it. The result is normalised only in part:
+    /// marks are trimmed to non-space content and empty marks are removed. Adjacent
+    /// marks of one kind are not merged, and an edit that would leave two of them,
+    /// or an emphasis around nothing but strong, is refused (OQ-29), so a successful
+    /// edit never produces an invalid document or one the parser reads differently. If the
     /// edit leaves an empty body paragraph last, the final line ending becomes
     /// [`LineEnding::None`], the only ending the model accepts there.
     ///
@@ -106,10 +166,13 @@ impl ChapterDocument {
     /// - [`Error::InvalidLocation`]: the range is reversed or ends past the text.
     /// - [`Error::UnsupportedText`]: the replacement holds `\r`, NUL or U+FFFC.
     /// - [`Error::ProtectedContent`]: the range starts or ends inside an unknown inline,
-    ///   covers an unknown inline or unknown block whole, or removes a block
+    ///   covers an unknown inline or unknown block whole, would leave two adjacent
+    ///   marked runs of one mark or an emphasis whose only child is strong, or removes a block
     ///   separator next to an atomic block without covering that block (including
-    ///   text that would have to join an atomic block). A range covering a scene
-    ///   break, anchor or placeholder whole removes it.
+    ///   text that would have to join an atomic block). A range covering a section
+    ///   break, anchor or placeholder whole removes it. A stanza line would be left
+    ///   empty or starting with a space or tab, a paragraph would have to take lines
+    ///   of a stanza, or a stanza would have to join an atomic block.
     pub fn replace(&mut self, range: Range<usize>, replacement: &str) -> Result<usize> {
         if range.start > range.end {
             return Err(Error::InvalidLocation);
@@ -142,7 +205,7 @@ impl ChapterDocument {
         next.extend(assemble(left, replacement, right, first == last)?);
         next.extend_from_slice(&blocks[last + 1..]);
         let ending = valid_ending(&next, self.body().ending());
-        let body = Body::new(next, ending)?;
+        let body = Body::new(self.body().first_section(), next, ending)?;
         *self = ChapterDocument::new(self.id(), self.title().map(str::to_owned), body);
         Ok(range.start + replacement.chars().count())
     }
@@ -159,12 +222,14 @@ impl ChapterDocument {
     /// # Errors
     ///
     /// - [`Error::InvalidLocation`]: `offset` is past the end of the text.
-    /// - [`Error::ProtectedContent`]: the offset is inside an unknown inline, or on an
-    ///   atomic block other than at offset 0 or the end.
+    /// - [`Error::ProtectedContent`]: the offset is inside an unknown inline, on an
+    ///   atomic block other than at offset 0 or the end, or at a line boundary of a
+    ///   stanza (a half would end or start with an empty line). A half that would be
+    ///   an empty stanza is an empty body paragraph.
     pub fn split(&self, offset: usize) -> Result<(Body, Body)> {
         let blocks = self.body().blocks();
         let (index, rel) = locate_block(blocks, offset)?;
-        let atomic = !matches!(blocks[index], Block::Paragraph(_));
+        let atomic = !matches!(blocks[index], Block::Paragraph(_) | Block::Verse(_));
         if atomic && offset != 0 && offset != self.body().offsets().len() {
             return Err(Error::ProtectedContent);
         }
@@ -175,8 +240,8 @@ impl ChapterDocument {
         after.extend_from_slice(&blocks[index + 1..]);
         let ending = valid_ending(&after, self.body().ending());
         Ok((
-            Body::new(before, LineEnding::None)?,
-            Body::new(after, ending)?,
+            Body::new(self.body().first_section(), before, LineEnding::None)?,
+            Body::new(SectionMark::Unmarked, after, ending)?,
         ))
     }
 }
@@ -185,12 +250,14 @@ impl Body {
     /// Joins two chapter bodies: the blocks of `left` followed by those of `right`.
     ///
     /// The visible text is `left`'s, one `\n`, then `right`'s. The merged body
-    /// takes the line ending of `right`; the ending of `left` is dropped because the
-    /// separator replaces it.
+    /// takes the first section of `left` and the line ending of `right`; the ending
+    /// of `left` is dropped because the separator replaces it. The mark of the first
+    /// section of `right` is not carried yet: the section-aware merge (MR-20) is a
+    /// later step, and this join is exact only for a `right` that is unmarked.
     ///
     /// # Panics
     ///
-    /// Panics if the two bodies share a scene, anchor or placeholder identifier.
+    /// Panics if the two bodies share an anchor or placeholder identifier.
     /// Chapters of one book never do (the book constructors and the loader
     /// guarantee it), so a caller that passes two of them cannot trigger this.
     #[must_use]
@@ -201,7 +268,7 @@ impl Body {
             .chain(right.blocks())
             .cloned()
             .collect();
-        Body::new(blocks, right.ending())
+        Body::new(left.first_section(), blocks, right.ending())
             .expect("bodies of different chapters of one book share no identifier")
     }
 }
@@ -223,7 +290,16 @@ fn locate_block(blocks: &[Block], offset: usize) -> Result<(usize, usize)> {
 fn block_len(block: &Block) -> usize {
     match block {
         Block::Paragraph(paragraph) => inline_len(paragraph.content()),
-        Block::SceneBreak(_) | Block::Unknown(_) => 1,
+        // The lines, and one line feed between two of them.
+        Block::Verse(verse) => {
+            verse
+                .lines()
+                .iter()
+                .map(|line| inline_len(line))
+                .sum::<usize>()
+                + verse.lines().len().saturating_sub(1)
+        }
+        Block::SectionBreak(_) | Block::Unknown(_) => 1,
     }
 }
 
@@ -232,8 +308,8 @@ fn inline_len(content: &[Inline]) -> usize {
         .iter()
         .map(|inline| match inline {
             Inline::Text(text) => text.chars().count(),
-            Inline::Marked(_, children) => inline_len(children),
-            Inline::Placeholder(_) | Inline::Anchor(_) => 1,
+            Inline::Marked(_, children) | Inline::Span(_, children) => inline_len(children),
+            Inline::Placeholder { .. } | Inline::Anchor(_) => 1,
             Inline::Unknown(unknown) => unknown.raw().chars().count(),
         })
         .sum()
@@ -244,19 +320,25 @@ fn contains_unknown(block: &Block) -> bool {
     fn inlines_contain_unknown(content: &[Inline]) -> bool {
         content.iter().any(|inline| match inline {
             Inline::Unknown(_) => true,
-            Inline::Marked(_, children) => inlines_contain_unknown(children),
-            Inline::Text(_) | Inline::Placeholder(_) | Inline::Anchor(_) => false,
+            Inline::Marked(_, children) | Inline::Span(_, children) => {
+                inlines_contain_unknown(children)
+            }
+            Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) => false,
         })
     }
     match block {
         Block::Paragraph(paragraph) => inlines_contain_unknown(paragraph.content()),
+        Block::Verse(verse) => verse
+            .lines()
+            .iter()
+            .any(|line| inlines_contain_unknown(line)),
         Block::Unknown(_) => true,
-        Block::SceneBreak(_) => false,
+        Block::SectionBreak(_) => false,
     }
 }
 
 /// Appends the leaves of a sibling list in document order, each with its marks.
-fn flatten(content: &[Inline], marks: &mut Vec<Mark>, items: &mut Vec<Item>) {
+fn flatten(content: &[Inline], marks: &mut Vec<Enclosing>, items: &mut Vec<Item>) {
     for inline in content {
         let atom = match inline {
             Inline::Text(text) => {
@@ -267,12 +349,27 @@ fn flatten(content: &[Inline], marks: &mut Vec<Mark>, items: &mut Vec<Item>) {
                 continue;
             }
             Inline::Marked(mark, children) => {
-                marks.push(*mark);
+                marks.push(Enclosing {
+                    wrapper: Wrapper::Mark(*mark),
+                    node: std::ptr::from_ref(inline).addr(),
+                });
                 flatten(children, marks, items);
                 marks.pop();
                 continue;
             }
-            Inline::Placeholder(id) => Atom::Placeholder(*id),
+            Inline::Span(attributes, children) => {
+                marks.push(Enclosing {
+                    wrapper: Wrapper::Span(Rc::new(attributes.clone())),
+                    node: std::ptr::from_ref(inline).addr(),
+                });
+                flatten(children, marks, items);
+                marks.pop();
+                continue;
+            }
+            Inline::Placeholder { id, reminder } => Atom::Placeholder {
+                id: *id,
+                reminder: reminder.clone(),
+            },
             Inline::Anchor(id) => Atom::Anchor(*id),
             Inline::Unknown(unknown) => Atom::Unknown(unknown.clone()),
         };
@@ -315,10 +412,23 @@ fn split_items(mut items: Vec<Item>, at: usize) -> Result<(Vec<Item>, Vec<Item>)
 /// [`Error::ProtectedContent`]: a cut falls inside an unknown inline, or the gap
 /// covers an unknown inline or an unknown block whole.
 fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, Edge)> {
-    let paragraph = match block {
-        Block::Paragraph(paragraph) => paragraph,
+    let mut items = Vec::new();
+    let kind = match block {
+        Block::Paragraph(paragraph) => {
+            flatten(paragraph.content(), &mut Vec::new(), &mut items);
+            BlockKind::Paragraph(paragraph.style())
+        }
+        Block::Verse(verse) => {
+            for (index, line) in verse.lines().iter().enumerate() {
+                if index > 0 {
+                    items.push(line_feed());
+                }
+                flatten(line, &mut Vec::new(), &mut items);
+            }
+            BlockKind::Verse
+        }
         Block::Unknown(_) if from == 0 && to == 1 => return Err(Error::ProtectedContent),
-        Block::SceneBreak(_) | Block::Unknown(_) => {
+        Block::SectionBreak(_) | Block::Unknown(_) => {
             // An atomic block is one scalar wide: the gap is empty at either end, or
             // it is the block itself.
             return Ok(match (from, to) {
@@ -328,19 +438,17 @@ fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, Edge)> {
             });
         }
     };
-    let mut items = Vec::new();
-    flatten(paragraph.content(), &mut Vec::new(), &mut items);
     let (prefix, rest) = split_items(items, from)?;
     let (removed, suffix) = split_items(rest, to - from)?;
     if removed.iter().any(Item::is_unknown) {
         return Err(Error::ProtectedContent);
     }
-    let style = Some(paragraph.style());
-    Ok((Edge::Items(style, prefix), Edge::Items(style, suffix)))
+    let kind = Some(kind);
+    Ok((Edge::Items(kind, prefix), Edge::Items(kind, suffix)))
 }
 
 /// Typed items for plain text, all carrying the same marks.
-fn typed(text: &str, marks: &[Mark]) -> Vec<Item> {
+fn typed(text: &str, marks: &[Enclosing]) -> Vec<Item> {
     text.chars()
         .map(|c| Item {
             marks: marks.to_vec(),
@@ -357,11 +465,20 @@ fn typed(text: &str, marks: &[Mark]) -> Vec<Item> {
 /// [`Error::ProtectedContent`]: text would have to join an atomic block, or a block
 /// separator next to an atomic block would be removed without covering the block.
 fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Result<Vec<Block>> {
+    // The first block decides the kind of the result: a stanza on the left keeps
+    // everything that follows in one stanza, and the line feeds of the replacement
+    // become line breaks of that stanza instead of block separators.
+    let left = match left {
+        Edge::Items(Some(BlockKind::Verse), items) => {
+            return assemble_in_stanza(items, replacement, right).map(|block| vec![block]);
+        }
+        other => other,
+    };
     let pieces: Vec<&str> = replacement.split('\n').collect();
     let last = pieces.len() - 1;
-    let (left_style, marks) = match &left {
-        Edge::Items(style, items) => (
-            style.unwrap_or(ParagraphStyle::Body),
+    let (left_kind, marks) = match &left {
+        Edge::Items(kind, items) => (
+            kind.unwrap_or(BlockKind::BODY),
             // Only an immediately preceding typed character lends its marks.
             items
                 .last()
@@ -369,16 +486,16 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
                 .map(|item| item.marks.clone())
                 .unwrap_or_default(),
         ),
-        Edge::Atomic(_) => (ParagraphStyle::Body, Vec::new()),
+        Edge::Atomic(_) => (BlockKind::BODY, Vec::new()),
     };
     if last == 0 {
         let piece = pieces[0];
         return match (left, right) {
-            (Edge::Items(own_style, mut items), Edge::Items(right_style, tail)) => {
+            (Edge::Items(own_kind, mut items), Edge::Items(right_kind, tail)) => {
                 items.extend(typed(piece, &marks));
                 items.extend(tail);
-                let style = own_style.or(right_style).unwrap_or(ParagraphStyle::Body);
-                Ok(vec![paragraph_block(style, items)?])
+                let kind = own_kind.or(right_kind).unwrap_or(BlockKind::BODY);
+                Ok(vec![kind_block(kind, items)?])
             }
             // The U+FFFC of an atomic block was removed together with one
             // neighbouring separator: the other atomic block stays alone.
@@ -401,28 +518,57 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
         Edge::Atomic(_) => return Err(Error::ProtectedContent),
         Edge::Items(_, mut items) => {
             items.extend(typed(pieces[0], &marks));
-            blocks.push(paragraph_block(left_style, items)?);
+            blocks.push(kind_block(left_kind, items)?);
         }
     }
     for piece in &pieces[1..last] {
-        blocks.push(paragraph_block(left_style, typed(piece, &[]))?);
+        blocks.push(kind_block(left_kind, typed(piece, &[]))?);
     }
     match right {
         Edge::Atomic(block) if pieces[last].is_empty() => blocks.push(block),
         Edge::Atomic(_) => return Err(Error::ProtectedContent),
-        Edge::Items(right_style, tail) => {
-            // A tail that survives from another block keeps that block's style.
-            let style = if same_block {
-                left_style
+        Edge::Items(right_kind, tail) => {
+            // A tail that survives from another block keeps that block's kind.
+            let kind = if same_block {
+                left_kind
             } else {
-                right_style.unwrap_or(left_style)
+                right_kind.unwrap_or(left_kind)
             };
             let mut items = typed(pieces[last], &[]);
             items.extend(tail);
-            blocks.push(paragraph_block(style, items)?);
+            blocks.push(kind_block(kind, items)?);
         }
     }
     Ok(blocks)
+}
+
+/// Joins what remains of a stanza, the replacement and the right side into one
+/// stanza block. A line feed of the replacement starts a new line; only the first
+/// piece takes the marks of the character before the range.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the right side is an atomic block, or a line would
+/// be empty or would start with a space or tab.
+fn assemble_in_stanza(mut items: Vec<Item>, replacement: &str, right: Edge) -> Result<Block> {
+    let marks = items
+        .last()
+        .filter(|item| matches!(item.atom, Atom::Char(_)))
+        .map(|item| item.marks.clone())
+        .unwrap_or_default();
+    for (index, piece) in replacement.split('\n').enumerate() {
+        if index == 0 {
+            items.extend(typed(piece, &marks));
+        } else {
+            items.push(line_feed());
+            items.extend(typed(piece, &[]));
+        }
+    }
+    match right {
+        Edge::Items(_, tail) => items.extend(tail),
+        Edge::Atomic(_) => return Err(Error::ProtectedContent),
+    }
+    verse_block(items)
 }
 
 /// Turns the surviving side of a split into a block: an atomic block as it is,
@@ -430,7 +576,24 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
 fn edge_into_block(edge: Edge) -> Result<Block> {
     match edge {
         Edge::Atomic(block) => Ok(block),
-        Edge::Items(style, items) => paragraph_block(style.unwrap_or(ParagraphStyle::Body), items),
+        // A stanza has no empty form: what is left of one when nothing remains is
+        // an empty body paragraph.
+        Edge::Items(Some(BlockKind::Verse), items) if items.is_empty() => {
+            paragraph_block(ParagraphStyle::Body, items)
+        }
+        Edge::Items(kind, items) => kind_block(kind.unwrap_or(BlockKind::BODY), items),
+    }
+}
+
+/// Builds the block of a kind from items.
+///
+/// # Errors
+///
+/// See [paragraph_block] and [verse_block].
+fn kind_block(kind: BlockKind, items: Vec<Item>) -> Result<Block> {
+    match kind {
+        BlockKind::Paragraph(style) => paragraph_block(style, items),
+        BlockKind::Verse => verse_block(items),
     }
 }
 
@@ -440,10 +603,52 @@ fn edge_into_block(edge: Edge) -> Result<Block> {
 ///
 /// # Errors
 ///
-/// [`Error::ProtectedContent`]: the block has no canonical spelling of the same width.
+/// [`Error::ProtectedContent`]: the block has no canonical spelling of the same width,
+/// or the items hold a line feed (a paragraph cannot take lines of a stanza).
 fn paragraph_block(style: ParagraphStyle, items: Vec<Item>) -> Result<Block> {
-    let paragraph = Paragraph::new(style, build_inlines(items, 0))?;
+    if items
+        .iter()
+        .any(|item| matches!(item.atom, Atom::Char('\n')))
+    {
+        return Err(Error::ProtectedContent);
+    }
+    let paragraph = match Paragraph::new(style, build_inlines(items, 0)) {
+        Ok(paragraph) => paragraph,
+        // The items come from a valid document and checked text, so the only
+        // way the rebuild is invalid is a shape the model has no spelling for.
+        Err(Error::InvalidDocument) => return Err(Error::ProtectedContent),
+        Err(error) => return Err(error),
+    };
     canonical_block(Block::Paragraph(paragraph))
+}
+
+/// Builds a stanza block from items, cutting them into lines at every line-feed
+/// item. The block is passed through the codec like a paragraph (see
+/// [canonical_block]).
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: a line is empty or starts with a space or tab, or
+/// the block has no canonical spelling of the same width.
+fn verse_block(items: Vec<Item>) -> Result<Block> {
+    let mut lines = Vec::new();
+    let mut line_items = Vec::new();
+    for item in items {
+        if matches!(item.atom, Atom::Char('\n')) {
+            lines.push(build_inlines(std::mem::take(&mut line_items), 0));
+        } else {
+            line_items.push(item);
+        }
+    }
+    lines.push(build_inlines(line_items, 0));
+    let verse = match Verse::new(lines) {
+        Ok(verse) => verse,
+        // The items come from a valid document and checked text, so the only
+        // way the rebuild is invalid is a line the model has no spelling for.
+        Err(Error::InvalidDocument) => return Err(Error::ProtectedContent),
+        Err(error) => return Err(error),
+    };
+    canonical_block(Block::Verse(verse))
 }
 
 /// The line ending the model accepts: a final empty body paragraph forbids
@@ -473,13 +678,18 @@ fn trim_mark_edges(items: &mut [Item], depth: usize) -> bool {
     let mut changed = false;
     let mut start = 0;
     while start < items.len() {
-        let Some(mark) = items[start].marks.get(depth).copied() else {
+        let Some(mark) = items[start].marks.get(depth).cloned() else {
             start += 1;
             continue;
         };
         let mut end = start + 1;
         while end < items.len() && items[end].marks.get(depth) == Some(&mark) {
             end += 1;
+        }
+        // A span may start or end with a space: only marks are trimmed.
+        if matches!(mark.wrapper, Wrapper::Span(_)) {
+            start = end;
+            continue;
         }
         let run = &items[start..end];
         let leading = run
@@ -501,20 +711,21 @@ fn trim_mark_edges(items: &mut [Item], depth: usize) -> bool {
 }
 
 /// Rebuilds the inline tree of items whose marks agree down to `depth`. Consecutive
-/// items sharing the mark at `depth` form one `Marked` node (which merges
-/// adjacent equal marks); consecutive typed scalars form one `Text`.
+/// items sharing the mark node at `depth` form one `Marked` node; items of two
+/// nodes of one mark stay two nodes, which the model then refuses. Consecutive
+/// typed scalars form one `Text`.
 fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
     while trim_mark_edges(&mut items, depth) {}
     let mut inlines = Vec::new();
     let mut text = String::new();
     let mut rest = items.into_iter().peekable();
     while let Some(item) = rest.next() {
-        let Some(mark) = item.marks.get(depth).copied() else {
+        let Some(mark) = item.marks.get(depth).cloned() else {
             match item.atom {
                 Atom::Char(c) => text.push(c),
-                Atom::Placeholder(id) => {
+                Atom::Placeholder { id, reminder } => {
                     flush_text(&mut text, &mut inlines);
-                    inlines.push(Inline::Placeholder(id));
+                    inlines.push(Inline::Placeholder { id, reminder });
                 }
                 Atom::Anchor(id) => {
                     flush_text(&mut text, &mut inlines);
@@ -532,7 +743,11 @@ fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
         while let Some(next) = rest.next_if(|next| next.marks.get(depth) == Some(&mark)) {
             run.push(next);
         }
-        inlines.push(Inline::Marked(mark, build_inlines(run, depth + 1)));
+        let children = build_inlines(run, depth + 1);
+        inlines.push(match mark.wrapper {
+            Wrapper::Mark(mark) => Inline::Marked(mark, children),
+            Wrapper::Span(attributes) => Inline::Span(SpanAttributes::clone(&attributes), children),
+        });
     }
     flush_text(&mut text, &mut inlines);
     inlines
@@ -547,12 +762,12 @@ fn flush_text(text: &mut String, inlines: &mut Vec<Inline>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::markdown::{parse_chapter, serialise_chapter};
+    use crate::markdown::{parse_chapter, serialise_body, serialise_chapter};
     use uuid::Uuid;
 
-    const SCENE: &str = "*** {#s-00000000-0000-4000-8000-000000000001}";
+    const SCENE: &str = "***";
     const ANCHOR: &str = "[]{#a-00000000-0000-4000-8000-000000000002}";
-    const PLACEHOLDER: &str = "[]{#p-00000000-0000-4000-8000-000000000003}";
+    const PLACEHOLDER: &str = "[note]{#p-00000000-0000-4000-8000-000000000003 .placeholder}";
 
     fn chapter(source: &str) -> ChapterDocument {
         parse_chapter(Uuid::new_v4(), Some("Title".to_owned()), source)
@@ -622,6 +837,107 @@ mod tests {
         assert_eq!(markdown(&applied("", 0..0, "x")), "x");
     }
 
+    fn stanza_lines(chapter: &ChapterDocument, block: usize) -> Vec<Vec<Inline>> {
+        match &chapter.body().blocks()[block] {
+            Block::Verse(verse) => verse.lines().to_vec(),
+            other => panic!("not a stanza: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn text_typed_in_a_stanza_line_keeps_a_canonical_stanza() {
+        let doc = applied("| ab\n| cd", 1..1, "X");
+        assert_eq!(markdown(&doc), "| aXb\n| cd");
+        assert_eq!(stanza_lines(&doc, 0).len(), 2);
+        assert_eq!(markdown(&applied("| ab\n| cd", 3..4, "")), "| ab\n| d");
+        assert_eq!(markdown(&applied("| ab\n| cd", 5..5, "!")), "| ab\n| cd!");
+        assert_eq!(
+            markdown(&applied("| *ab*\n| cd", 1..1, "X")),
+            "| *aXb*\n| cd"
+        );
+    }
+
+    #[test]
+    fn a_line_feed_inside_a_stanza_line_splits_the_line_and_removing_it_joins() {
+        let split = applied("| ab\n| cd", 1..1, "\n");
+        assert_eq!(markdown(&split), "| a\n| b\n| cd");
+        assert_eq!(stanza_lines(&split, 0).len(), 3);
+        let joined = applied("| a\n| b\n| cd", 1..2, "");
+        assert_eq!(markdown(&joined), "| ab\n| cd");
+        let marked = applied("| *ab*\n| cd", 1..1, "\n");
+        assert_eq!(markdown(&marked), "| *a*\n| *b*\n| cd");
+    }
+
+    #[test]
+    fn an_edit_that_leaves_an_empty_or_space_led_stanza_line_is_protected() {
+        for (source, from, to, replacement) in [
+            ("| a\n| b", 0, 1, ""),
+            ("| a\n| b", 2, 3, ""),
+            ("| a", 0, 1, ""),
+            ("| ab\n| c", 0, 1, " "),
+            ("| ab\n| c", 0, 0, " "),
+            ("| ab\n| c", 2, 2, "\n"),
+            ("| ab\n| c", 3, 3, "\n"),
+            ("| ab\n| c", 1, 1, "\n\n"),
+        ] {
+            let error = refused(source, range(from, to), replacement);
+            assert!(
+                matches!(error, Error::ProtectedContent),
+                "{source:?} {from}..{to} {replacement:?}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn joining_blocks_at_a_stanza_follows_the_kind_of_the_first_block() {
+        let stanza_first = applied("| a\n| b\n\nlast", 3..4, "");
+        assert_eq!(markdown(&stanza_first), "| a\n| blast");
+        let error = refused("first\n\n| a\n| b", 5..6, "");
+        assert!(matches!(error, Error::ProtectedContent), "{error:?}");
+        let one_line_tail = applied("first\n\n| a\n| b", 5..8, "");
+        assert_eq!(markdown(&one_line_tail), "firstb");
+    }
+
+    #[test]
+    fn a_stanza_survives_a_range_over_the_blocks_around_it() {
+        let doc = applied("one\n\n| a\n| b\n\ntwo", 1..2, "");
+        assert_eq!(markdown(&doc), "oe\n\n| a\n| b\n\ntwo");
+        let doc = applied("one\n\n| a\n| b\n\ntwo", 2..9, "X\nY");
+        assert_eq!(markdown(&doc), "onX\n\nYwo");
+    }
+
+    #[test]
+    fn a_range_that_cuts_into_an_unknown_inline_of_a_stanza_is_protected() {
+        let error = refused("| a _xy_ b\n| c", 3..4, "");
+        assert!(matches!(error, Error::ProtectedContent), "{error:?}");
+    }
+
+    #[test]
+    fn splitting_inside_a_stanza_keeps_it_a_stanza_on_both_sides() {
+        let doc = chapter("| ab\n| cd");
+        let (left, right) = doc.split(1).expect("split inside a line");
+        assert_eq!(serialise_body(&left), "| a");
+        assert_eq!(serialise_body(&right), "| b\n| cd");
+        let (left, right) = doc.split(5).expect("split at the end");
+        assert_eq!(serialise_body(&left), "| ab\n| cd");
+        assert_eq!(right.visible_text(), "");
+        let (left, right) = doc.split(0).expect("split at the start");
+        assert_eq!(left.visible_text(), "");
+        assert_eq!(serialise_body(&right), "| ab\n| cd");
+    }
+
+    #[test]
+    fn splitting_at_a_line_boundary_of_a_stanza_is_protected() {
+        let doc = chapter("| ab\n| cd");
+        for offset in [2, 3] {
+            let error = doc.split(offset).expect_err("an empty line would remain");
+            assert!(
+                matches!(error, Error::ProtectedContent),
+                "{offset}: {error:?}"
+            );
+        }
+    }
+
     #[test]
     fn an_empty_edit_changes_nothing_and_returns_the_offset() {
         let mut doc = chapter("abc");
@@ -632,8 +948,6 @@ mod tests {
 
     #[test]
     fn a_newline_splits_the_paragraph_and_new_paragraphs_keep_the_style() {
-        let poetry = applied("| ab", 1..1, "\n");
-        assert_eq!(markdown(&poetry), "| a\n\n| b");
         let flush = applied("[abc]{.flush}", 1..2, "x\ny\nz");
         assert_eq!(
             markdown(&flush),
@@ -646,10 +960,10 @@ mod tests {
 
     #[test]
     fn a_range_across_paragraphs_joins_them_with_the_first_style() {
-        let doc = applied("| ab\n\ncd\n\nef", 1..7, "");
-        assert_eq!(markdown(&doc), "| af");
-        let tail = applied("| ab\n\ncd", 1..4, "X\nY");
-        assert_eq!(markdown(&tail), "| aX\n\nYd");
+        let doc = applied("[ab]{.flush}\n\ncd\n\nef", 1..7, "");
+        assert_eq!(markdown(&doc), "[af]{.flush}");
+        let tail = applied("[ab]{.flush}\n\ncd", 1..4, "X\nY");
+        assert_eq!(markdown(&tail), "[aX]{.flush}\n\nYd");
         assert_eq!(tail.body().visible_text(), "aX\nYd");
     }
 
@@ -663,6 +977,47 @@ mod tests {
             markdown(&applied("*[ab]{.underline}*", 1..1, "X")),
             "*[aXb]{.underline}*"
         );
+    }
+
+    #[test]
+    fn an_edit_inside_a_span_keeps_its_attribute_bytes() {
+        let source = "a [Ciao]{.nuovo #r k=\"due parole\"} b";
+        let attributes = ".nuovo #r k=\"due parole\"";
+        // Visible text: "a Ciao b". Insert, delete and replace inside the span.
+        assert_eq!(
+            markdown(&applied(source, 4..4, "X")),
+            format!("a [CiXao]{{{attributes}}} b")
+        );
+        assert_eq!(
+            markdown(&applied(source, 2..3, "")),
+            format!("a [iao]{{{attributes}}} b")
+        );
+        assert_eq!(
+            markdown(&applied(source, 3..5, "OO")),
+            format!("a [COOo]{{{attributes}}} b")
+        );
+        // Text typed at the end of the span joins it; at its start it does not.
+        assert_eq!(
+            markdown(&applied(source, 6..6, "!")),
+            format!("a [Ciao!]{{{attributes}}} b")
+        );
+        assert_eq!(
+            markdown(&applied(source, 2..2, "!")),
+            format!("a !{}", &source[2..])
+        );
+    }
+
+    #[test]
+    fn removing_the_whole_text_of_a_span_removes_the_span() {
+        assert_eq!(markdown(&applied("a [Ciao]{.x} b", 2..6, "")), "a  b");
+        let doc = applied("[ab]{.x} [cd]{.x}", 1..4, "");
+        assert_eq!(markdown(&doc), "[a]{.x}[d]{.x}");
+    }
+
+    #[test]
+    fn a_split_inside_a_span_keeps_the_attributes_on_both_sides() {
+        let doc = applied("[abcd]{.x}", 2..2, "\n");
+        assert_eq!(markdown(&doc), "[ab]{.x}\n\n[cd]{.x}");
     }
 
     #[test]
@@ -690,13 +1045,13 @@ mod tests {
 
     #[test]
     fn insertion_at_the_boundary_of_an_unknown_inline_does_not_extend_it() {
-        let before = applied("a**x**b", 1..1, "Q");
-        let after = applied("a**x**b", 6..6, "Q");
+        let before = applied("a__x__b", 1..1, "Q");
+        let after = applied("a__x__b", 6..6, "Q");
         for (doc, text_before, text_after) in [(before, "aQ", "b"), (after, "a", "Qb")] {
             let inlines = content(&doc, 0);
             assert_eq!(inlines.len(), 3, "{inlines:?}");
             assert_eq!(inlines[0], Inline::Text(text_before.to_owned()));
-            assert!(matches!(&inlines[1], Inline::Unknown(u) if u.raw() == "**x**"));
+            assert!(matches!(&inlines[1], Inline::Unknown(u) if u.raw() == "__x__"));
             assert_eq!(inlines[2], Inline::Text(text_after.to_owned()));
         }
     }
@@ -704,24 +1059,24 @@ mod tests {
     #[test]
     fn a_range_that_touches_an_unknown_inline_inside_is_protected() {
         let cases = [
-            ("a**x**b", range(0, 3), "ends inside"),
-            ("a**x**b", range(3, 7), "starts inside"),
-            ("a**x**b", range(1, 6), "covers whole"),
-            ("a**x**b", range(0, 7), "covers whole with neighbours"),
-            ("a**x**b", range(3, 3), "insertion inside"),
-            ("a**x**b", range(2, 5), "inside only"),
+            ("a__x__b", range(0, 3), "ends inside"),
+            ("a__x__b", range(3, 7), "starts inside"),
+            ("a__x__b", range(1, 6), "covers whole"),
+            ("a__x__b", range(0, 7), "covers whole with neighbours"),
+            ("a__x__b", range(3, 3), "insertion inside"),
+            ("a__x__b", range(2, 5), "inside only"),
         ];
         for (source, span, name) in cases {
             let error = refused(source, span, "Z");
             assert!(matches!(error, Error::ProtectedContent), "{name}");
         }
-        let error = refused("a**x**b", range(1, 6), "");
+        let error = refused("a__x__b", range(1, 6), "");
         assert!(matches!(error, Error::ProtectedContent));
     }
 
     #[test]
     fn a_range_that_covers_an_anchor_and_ends_inside_an_unknown_inline_is_protected() {
-        let source = format!("{ANCHOR}**x**");
+        let source = format!("{ANCHOR}__x__");
         let error = refused(&source, 0..3, "");
         assert!(matches!(error, Error::ProtectedContent));
     }
@@ -765,7 +1120,7 @@ mod tests {
             doc.body()
                 .blocks()
                 .iter()
-                .all(|block| !matches!(block, Block::SceneBreak(_)))
+                .all(|block| !matches!(block, Block::SectionBreak(_)))
         };
         let bare = applied(&source, 2..3, "");
         assert_eq!(markdown(&bare), "a\n\n\n\nb");
@@ -778,6 +1133,26 @@ mod tests {
         }
         let replaced = applied(&source, 2..3, "x");
         assert_eq!(markdown(&replaced), "a\n\nx\n\nb");
+    }
+
+    #[test]
+    fn markers_take_no_offset_and_survive_edits() {
+        let (first, second) = (
+            "[]{#s-00000000-0000-4000-8000-000000000001}",
+            "[]{#s-00000000-0000-4000-8000-000000000002}",
+        );
+        let source = format!("{first}\n\na\n\n***\n\n{second}\n\nb");
+        assert_eq!(chapter(&source).body().visible_text(), "a\n\u{FFFC}\nb");
+        let at_start = applied(&source, 0..0, "x");
+        assert_eq!(
+            markdown(&at_start),
+            format!("{first}\n\nxa\n\n***\n\n{second}\n\nb")
+        );
+        let at_end = applied(&source, 5..5, "!");
+        assert_eq!(
+            markdown(&at_end),
+            format!("{first}\n\na\n\n***\n\n{second}\n\nb!")
+        );
     }
 
     #[test]
@@ -809,6 +1184,35 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_beside_a_placeholder_keeps_its_identifier_and_reminder() {
+        let source = format!("a{PLACEHOLDER}b");
+        let doc = applied(&source, 0..1, "Z");
+        let expected = Inline::Placeholder {
+            id: PlaceholderId::from_uuid(
+                Uuid::parse_str("00000000-0000-4000-8000-000000000003").unwrap(),
+            ),
+            reminder: "note".into(),
+        };
+        assert_eq!(
+            content(&doc, 0),
+            vec![
+                Inline::Text("Z".to_owned()),
+                expected.clone(),
+                Inline::Text("b".to_owned())
+            ]
+        );
+        let doc = applied(&source, 2..3, "Y");
+        assert_eq!(
+            content(&doc, 0),
+            vec![
+                Inline::Text("a".to_owned()),
+                expected,
+                Inline::Text("Y".to_owned())
+            ]
+        );
+    }
+
+    #[test]
     fn marks_are_trimmed_to_non_space_content() {
         let text = |value: &str| Inline::Text(value.to_owned());
         let emphasis = |value: &str| Inline::Marked(Mark::Emphasis, vec![text(value)]);
@@ -836,10 +1240,34 @@ mod tests {
     }
 
     #[test]
-    fn adjacent_equal_marks_are_merged() {
-        let doc = applied("*ab* *cd*", 2..3, "");
-        assert_eq!(markdown(&doc), "*abcd*");
+    fn an_edit_that_would_leave_adjacent_equal_marks_is_refused() {
+        // OQ-29: no normalisation in this milestone, so the siblings are not merged.
+        for (source, span) in [
+            ("*ab* *cd*", range(2, 3)),
+            ("**a** x **b**", range(1, 4)),
+            ("[a]{.underline} ~~x~~ [b]{.underline}", range(1, 4)),
+        ] {
+            let error = refused(source, span, "");
+            assert!(
+                matches!(error, Error::ProtectedContent),
+                "{source}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn editing_inside_one_bold_run_keeps_it_one_run() {
+        let doc = applied("**ab**", 1..1, "X");
+        assert_eq!(markdown(&doc), "**aXb**");
         assert_eq!(content(&doc, 0).len(), 1);
+    }
+
+    #[test]
+    fn an_edit_that_leaves_emphasis_around_only_strong_is_refused() {
+        let error = refused("***a** b*", range(1, 3), "");
+        assert!(matches!(error, Error::ProtectedContent), "{error:?}");
+        let doc = applied("***a* b**", 1..3, "");
+        assert_eq!(markdown(&doc), "***a***");
     }
 
     #[test]
@@ -905,7 +1333,7 @@ mod tests {
 
     #[test]
     fn a_split_inside_an_unknown_inline_or_on_an_atomic_block_is_protected() {
-        let unknown = chapter("a**x**b");
+        let unknown = chapter("a__x__b");
         for offset in 2..=5 {
             assert!(
                 matches!(unknown.split(offset), Err(Error::ProtectedContent)),

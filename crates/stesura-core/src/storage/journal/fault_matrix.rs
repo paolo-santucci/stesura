@@ -23,9 +23,10 @@
 use super::fault;
 use super::record::Intent as Record;
 use super::*;
-use crate::document::model::PlaceholderId;
-use crate::document::PlaceholderRecord;
+use crate::document::model::NoteId;
+use crate::document::{Note, NoteTarget};
 use crate::manuscript::{Manuscript, Position};
+use crate::markdown::parse_body;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::symlink;
 
@@ -42,8 +43,8 @@ const PROSE: [&str; 3] = [
 /// Identity given to the chapter that append and split create, so that every
 /// run of an operation produces the same bytes.
 const NEW_CHAPTER: Uuid = Uuid::from_u128(0x6a0f_3b5e_9c1d_4e7a_8b2c_5d4e_3f10_a9b8);
-/// Identity of the placeholder record the document save adds.
-const PLACEHOLDER: Uuid = Uuid::from_u128(0x1d2c_3b4a_5968_4776_8554_6342_3120_0f1e);
+/// Identity of the note the document save adds.
+const NOTE: Uuid = Uuid::from_u128(0x1d2c_3b4a_5968_4776_8554_6342_3120_0f1e);
 
 /// Identities of the fixture book and of its chapters, in manifest order.
 #[derive(Clone, Copy)]
@@ -91,13 +92,12 @@ fn save_document(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<(
         .unwrap()
         .replace(0..3, "Due")
         .unwrap();
-    let record = PlaceholderRecord::new(
-        PlaceholderId::from_uuid(PLACEHOLDER),
-        "da fare — ✓".to_owned(),
-        false,
-    )
-    .unwrap();
-    next.set_placeholders(vec![record]).unwrap();
+    let note = Note {
+        id: NoteId::from_uuid(NOTE),
+        target: NoteTarget::Book,
+        body: parse_body("da fare — ✓"),
+    };
+    next.set_notes(vec![note]).unwrap();
     library.save_document(book, &next)
 }
 
@@ -148,7 +148,7 @@ const OPERATIONS: [Operation; 9] = [
     },
     Operation {
         name: "document",
-        declared_reach: 6,
+        declared_reach: 8,
         conserves_words: false,
         setup: nothing,
         run: save_document,
@@ -453,10 +453,10 @@ fn every_operation_recovers_at_every_journal_step() {
 
 #[test]
 fn declared_reach_is_one_per_stage_two_per_write_and_one_per_clear() {
-    // text: 2 chapters; document: chapter and annotations; append: chapter and
+    // text: 2 chapters; document: chapter, note and notes index; append: chapter and
     // manifest; split: 2 chapters and manifest; merge: chapter and manifest;
     // delete and restore: archive and manifest; rename and reorder: manifest.
-    let writes = [2, 2, 2, 3, 2, 2, 2, 1, 1];
+    let writes = [2, 3, 2, 3, 2, 2, 2, 1, 1];
     let derived: Vec<usize> = writes.iter().map(|writes| 1 + 2 * writes + 1).collect();
 
     let declared: Vec<usize> = OPERATIONS.iter().map(|op| op.declared_reach).collect();

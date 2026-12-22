@@ -73,12 +73,40 @@ as read by `pandoc -f markdown`. The reference version is 3.15, copied in
 | Paragraph without indent (flush) | `[text]{.flush}` around the whole paragraph |
 | Verse | One stanza is a group of consecutive lines, each starting with `\| ` |
 | Section break | `***` alone |
-| Section marker | `[]{#s-<uuid>}` alone, at the start of a section |
+| Section marker | `[]{#s-<uuid>}` alone in its block, first in the chapter or directly after a `***` |
 | Point a note refers to | `[]{#a-<uuid>}` |
 | Placeholder | `[reminder]{#p-<uuid> .placeholder}` |
 
+The reminder of a placeholder is plain text on one line, with no bold, italic or other
+markup, and it may be empty (`[]{#p-<uuid> .placeholder}`). Characters that Markdown
+reads as markup are escaped with a backslash, as in the prose of the chapter. The
+reminder is not part of the chapter text: the placeholder counts as one position. A
+placeholder with an uppercase UUID, with another attribute, or whose reminder holds
+markup or spans several lines is kept byte for byte as text Stesura does not
+understand.
+
+A stanza is a group of consecutive lines, each `| ` followed by text. Each line holds
+the same marks as a paragraph, and the lines of a stanza are separated by one line
+feed, which counts as one position of the chapter text. A stanza is read only when
+every line has text that is not empty and does not start with a space or a tab. A
+bare `|`, a `| ` with nothing after it, a line that starts with two spaces or a tab
+after the bar, and a block that mixes a bar line with another line are kept byte for
+byte as text Stesura does not understand (Pandoc reads a bare `|` as an empty line
+of a line block; Stesura does not write one). In the editor, a line feed typed inside
+a line splits it into two lines of the same stanza, and removing the line feed joins
+them. An edit that would leave an empty line or a line that starts with a space or
+a tab is refused.
+
 Each element has exactly one spelling. For example, `_text_` is valid Markdown
-for italic, but Stesura does not write it.
+for italic, but Stesura does not write it. `_text_` and `__text__` are read as
+text Stesura does not understand and are kept byte for byte.
+
+Bold and italic nest in either order, as Pandoc reads them: `**a *b***`,
+`*a **b***`, `***a* b**` and `***a** b*`. `***text***` is one thing, bold around
+italic. Four or more stars in a row, a star next to a space (`* a*`) and an
+unclosed `**` are not marks, so they are kept as they are. An edit that would
+put two bold runs, or two italic runs, side by side, or italic around nothing but
+bold, is refused rather than rewritten.
 
 ### Sections
 
@@ -86,22 +114,63 @@ A section is the text between two `***` breaks. Sections have no title. The
 marker names the section that starts there, so the first section of a chapter has
 a marker but no `***` before it. A chapter without breaks usually has no marker.
 
-A plain `***` that you type in another editor is a normal break. Stesura adds the
-missing marker the next time it edits that chapter.
+The marker is a block of its own, separated by blank lines like any other block. It
+is read as a marker only in two places: as the first block of the chapter, or as
+the block right after a `***`. A second marker in the same section, a marker between
+two paragraphs, a marker with an uppercase or malformed UUID and the older
+spelling `*** {#s-<uuid>}` are text Stesura does not understand and are kept byte
+for byte. A marker takes no place in the text: only the `***` counts, as one
+position.
+
+A section may be empty. A chapter that is only a marker, a chapter that ends in a
+`***` (with or without the marker after it) and two `***` in a row are all kept
+exactly as written.
+
+A plain `***` that you type in another editor is a normal break. Opening a chapter
+never adds a marker to it. Stesura adds the missing markers the next time it edits
+that chapter.
 
 ### Literal characters
 
 A character that would be read as formatting is written with a backslash before
-it: `\*`, `\_`, `\[`, `\]`, `\<`, `\\` and the backtick always; others, such as
-`#`, `>` or `1.`, only where they would start a Markdown block. Typographic
-characters (`«»`, `“”`, `’`, `—`) are written as themselves.
+it: `\*`, `\_`, `\[`, `\]`, `\<`, `\\` and the backtick always. Others are
+escaped only where Pandoc 3.15 would read them as markup:
+
+- `~`, `^` and `$` when a character other than a space follows (subscript
+  `~x~`, superscript `^x^`, inline note `^[x]`, math `$x$`), and `~` or `+` next
+  to the same character;
+- `@` before a letter, a digit, `_` or `{`, unless a letter or digit comes before
+  it (a citation `@name`; `a@b.c` stays as it is);
+- `&` before a letter or `#`;
+- `#`, `>`, `-`, `+`, `=`, `|`, `:` and `%` as the first character of a paragraph (a
+  heading, a quote, a list, a line block, a title block, a rule such as `---`,
+  `___` or `***`, and the `+++` fence of an item file);
+- the `.` or `)` that ends a list marker at the start of a paragraph (`1.`, `a)`,
+  `(i)`, `(@)`), when a space or the end of the paragraph follows;
+- a space at either end of a paragraph, written `&#32;`, and every tab, written `&#9;`.
+
+Typographic characters (`«»`, `“”`, `’`, `—`) and the plain quote, apostrophe,
+`--` and `...` are written as themselves: Pandoc's smart typography changes
+their glyphs, not their meaning. The table is `RULES` in
+`crates/stesura-core/src/markdown/escape.rs`; the oracle test holds one sample
+for every character of every row.
 
 ### Anything else
 
 Markdown that Stesura does not support, such as headings, lists, tables, links,
 images, or a paragraph wrapped over several lines, is kept byte for byte and shown
 read-only. It is never rewritten or removed. A span with attributes Stesura does
-not know, `[text]{.something}`, keeps them, and its text stays editable.
+not know, `[text]{.something}`, keeps them byte for byte, and its text stays
+editable; bold, italic, underline, strike-through, anchors and placeholders may
+sit inside it.
+
+The attributes of such a span are a list of at most 256 bytes. The tokens are
+separated by one space. A token is `.class`, `#id` or `key=value`, where the value
+is bare or in double quotes (no double quote, backslash, brace or line feed
+inside). Anything else is kept as text Stesura does not understand: a list with
+a token starting `#s-`, `#a-` or `#p-`, with `.placeholder`, or with `.underline`
+or `.flush` next to other tokens, and a span inside another span, at any depth.
+Pandoc reads these as spans, but Stesura does not edit them.
 
 ## Items: sections, notes, Darlings, loose cards
 

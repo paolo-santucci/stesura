@@ -429,6 +429,8 @@ La porta era aperta.[^fn-1]
 [^fn-1]: Nota dell'autore destinata alla pubblicazione.
 ```
 
+Sezioni nel capitolo (grammatica del formato ADR-15, descritta in `docs/FILE-FORMAT.md`): la riga `***` da sola è un'interruzione di sezione tipizzata e occupa una posizione nel testo visibile. L'identità di una sezione è il marcatore `[]{#s-<uuid>}`, un blocco a sé, tipizzato solo come primo blocco del capitolo o subito dopo un `***`; altrove, come secondo marcatore della stessa sezione, con UUID maiuscolo o malformato, o nella vecchia forma `*** {#s-<uuid>}`, è un blocco sconosciuto conservato byte per byte. Il marcatore non occupa posizioni nel testo visibile. Un `***` senza marcatore si apre senza identificatore, che riceve solo alla prima modifica del capitolo. Un capitolo solo marcatore, un `***` finale e due `***` consecutivi sono sezioni vuote e fanno round trip byte per byte.
+
 Il titolo del capitolo è canonico nel manifest, non duplicato obbligatoriamente nel corpo Markdown. In esportazione può essere emesso come heading. Nessun nome di file dipende dall'ordine o dal titolo.
 
 La struttura su disco non deve determinare la struttura dell’interazione: l’adapter editor espone una vista logica continua dell’intero manoscritto, proiettando le operazioni sui file e sugli ID appropriati. Un singolo buffer oppure una composizione di buffer sono ipotesi tecniche, non requisiti; la scelta deve superare SP-01 e DOC-01.

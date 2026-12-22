@@ -9,23 +9,38 @@
 use super::escape::{escape_text, Position};
 use crate::document::model::{
     Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
+    PlaceholderId, SectionId, SectionMark, Verse,
 };
 
-/// Serialises a body: blocks joined by `"\n\n"`, then one `"\n"` only for
-/// [`LineEnding::Newline`].
+/// Serialises a body as a list of segments joined by `"\n\n"`, then one `"\n"` only
+/// for [`LineEnding::Newline`].
+///
+/// The segments are: the marker `[]{#s-<uuid>}` of a marked first section; then
+/// for each block its source, where a break is `***` followed, when the section it
+/// opens is marked, by one more segment, the marker of that section.
 ///
 /// Infallible: the model's constructors already refuse every state that could
-/// not be written back.
+/// not be written back. The spellings are the ones of FILE-FORMAT.md.
 pub fn serialise_body(body: &Body) -> String {
     let mut out = String::new();
-    for (index, block) in body.blocks().iter().enumerate() {
-        if index > 0 {
+    // Whether a segment is already written, so the next one needs a separator.
+    let mut written = false;
+    if let SectionMark::Marked(id) = body.first_section() {
+        write_marker(&mut out, id);
+        written = true;
+    }
+    for block in body.blocks() {
+        if written {
             out.push_str("\n\n");
         }
+        written = true;
         match block {
             Block::Paragraph(paragraph) => write_paragraph(&mut out, paragraph),
-            Block::SceneBreak(id) => {
-                out.push_str(&format!("*** {{#s-{}}}", id.uuid().hyphenated()))
+            Block::Verse(verse) => write_verse(&mut out, verse),
+            Block::SectionBreak(SectionMark::Unmarked) => out.push_str("***"),
+            Block::SectionBreak(SectionMark::Marked(id)) => {
+                out.push_str("***\n\n");
+                write_marker(&mut out, *id);
             }
             Block::Unknown(unknown) => out.push_str(unknown.raw()),
         }
@@ -34,6 +49,11 @@ pub fn serialise_body(body: &Body) -> String {
         out.push('\n');
     }
     out
+}
+
+/// Appends the marker of a section: `[]{#s-<uuid>}`.
+fn write_marker(out: &mut String, id: SectionId) {
+    out.push_str(&format!("[]{{#s-{}}}", id.uuid().hyphenated()));
 }
 
 /// Serialises the body of a chapter. The title mirrors the manifest and is not
@@ -48,16 +68,24 @@ fn write_paragraph(out: &mut String, paragraph: &Paragraph) {
     let content = paragraph.content();
     match paragraph.style() {
         ParagraphStyle::Body => write_content(out, content),
-        ParagraphStyle::Poetry if content.is_empty() => out.push('|'),
-        ParagraphStyle::Poetry => {
-            out.push_str("| ");
-            write_content(out, content);
-        }
         ParagraphStyle::Flush => {
             out.push('[');
             write_content(out, content);
             out.push_str("]{.flush}");
         }
+    }
+}
+
+/// Appends a stanza: one `| ` line per model line, joined by `"\n"`. Each line
+/// is written as the content of a paragraph that begins after the bar and space, so
+/// a line escapes its text exactly as the first line of a paragraph does.
+fn write_verse(out: &mut String, verse: &Verse) {
+    for (index, line) in verse.lines().iter().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        out.push_str("| ");
+        write_content(out, line);
     }
 }
 
@@ -95,6 +123,7 @@ fn write_inlines(out: &mut String, content: &[Inline], content_start: usize, aft
             Inline::Marked(mark, children) => {
                 let (open, close) = match mark {
                     Mark::Emphasis => ("*", "*"),
+                    Mark::Strong => ("**", "**"),
                     Mark::Underline => ("[", "]{.underline}"),
                     Mark::Strike => ("~~", "~~"),
                 };
@@ -102,8 +131,15 @@ fn write_inlines(out: &mut String, content: &[Inline], content_start: usize, aft
                 write_inlines(out, children, content_start, close.chars().next());
                 out.push_str(close);
             }
-            Inline::Placeholder(id) => {
-                out.push_str(&format!("[]{{#p-{}}}", id.uuid().hyphenated()))
+            Inline::Span(attributes, children) => {
+                out.push('[');
+                write_inlines(out, children, content_start, Some(']'));
+                out.push_str("]{");
+                out.push_str(attributes.as_str());
+                out.push('}');
+            }
+            Inline::Placeholder { id, reminder } => {
+                out.push_str(&placeholder_source(*id, reminder))
             }
             Inline::Anchor(id) => out.push_str(&format!("[]{{#a-{}}}", id.uuid().hyphenated())),
             Inline::Unknown(unknown) => out.push_str(unknown.raw()),
@@ -111,15 +147,35 @@ fn write_inlines(out: &mut String, content: &[Inline], content_start: usize, aft
     }
 }
 
+/// The canonical source of a placeholder: `[reminder]{#p-<uuid> .placeholder}`.
+///
+/// The reminder sits between the brackets, so a bracket is its neighbour on both
+/// sides and it never begins or ends the paragraph; it is spelled by the one
+/// escape table, like prose. Also the bytes an unknown inline keeps when a
+/// repeated placeholder identifier is demoted.
+pub(crate) fn placeholder_source(id: PlaceholderId, reminder: &str) -> String {
+    let position = Position {
+        starts_paragraph: false,
+        ends_paragraph: false,
+        previous: Some('['),
+        next: Some(']'),
+    };
+    format!(
+        "[{}]{{#p-{} .placeholder}}",
+        escape_text(reminder, position),
+        id.uuid().hyphenated()
+    )
+}
+
 /// The first source character of a non-text inline, the one a preceding run abuts.
 /// A text run is never followed by another, so `Text` has no answer here.
 fn opening_char(inline: &Inline) -> Option<char> {
     match inline {
         Inline::Text(_) => None,
-        Inline::Marked(Mark::Emphasis, _) => Some('*'),
-        Inline::Marked(Mark::Underline, _) => Some('['),
+        Inline::Marked(Mark::Emphasis | Mark::Strong, _) => Some('*'),
+        Inline::Marked(Mark::Underline, _) | Inline::Span(..) => Some('['),
         Inline::Marked(Mark::Strike, _) => Some('~'),
-        Inline::Placeholder(_) | Inline::Anchor(_) => Some('['),
+        Inline::Placeholder { .. } | Inline::Anchor(_) => Some('['),
         Inline::Unknown(unknown) => unknown.raw().chars().next(),
     }
 }
@@ -128,7 +184,8 @@ fn opening_char(inline: &Inline) -> Option<char> {
 mod tests {
     use super::*;
     use crate::document::model::{
-        AnchorId, LineEnding, Mark, Paragraph, PlaceholderId, SceneId, UnknownBlock, UnknownInline,
+        AnchorId, LineEnding, Mark, Paragraph, PlaceholderId, SectionId, SectionMark, UnknownBlock,
+        UnknownInline,
     };
     use uuid::Uuid;
 
@@ -151,7 +208,7 @@ mod tests {
     }
 
     fn body(blocks: Vec<Block>, ending: LineEnding) -> Body {
-        Body::new(blocks, ending).unwrap()
+        Body::new(SectionMark::Unmarked, blocks, ending).unwrap()
     }
 
     fn one(style: ParagraphStyle, content: Vec<Inline>) -> String {
@@ -167,11 +224,35 @@ mod tests {
             marked(Mark::Underline, "un"),
             text(" "),
             marked(Mark::Strike, "st"),
-            Inline::Placeholder(PlaceholderId::from_uuid(id())),
+            Inline::Placeholder {
+                id: PlaceholderId::from_uuid(id()),
+                reminder: "note".into(),
+            },
             Inline::Anchor(AnchorId::from_uuid(id())),
         ];
-        let expected = format!("plain *em* [un]{{.underline}} ~~st~~[]{{#p-{ID}}}[]{{#a-{ID}}}");
+        let expected = format!(
+            "plain *em* [un]{{.underline}} ~~st~~[note]{{#p-{ID} .placeholder}}[]{{#a-{ID}}}"
+        );
         assert_eq!(one(ParagraphStyle::Body, content), expected);
+    }
+
+    #[test]
+    fn a_placeholder_reminder_is_escaped_like_prose_and_may_be_empty() {
+        let placeholder = |reminder: &str| Inline::Placeholder {
+            id: PlaceholderId::from_uuid(id()),
+            reminder: reminder.into(),
+        };
+        assert_eq!(
+            one(
+                ParagraphStyle::Body,
+                vec![placeholder("a*b[c]\\\u{60}d\u{ab}\u{bb}")]
+            ),
+            format!("[a\\*b\\[c\\]\\\\\\\u{60}d\u{ab}\u{bb}]{{#p-{ID} .placeholder}}")
+        );
+        assert_eq!(
+            one(ParagraphStyle::Body, vec![placeholder("")]),
+            format!("[]{{#p-{ID} .placeholder}}")
+        );
     }
 
     #[test]
@@ -184,18 +265,49 @@ mod tests {
     }
 
     #[test]
+    fn strong_and_its_nestings_have_one_spelling_each() {
+        let strong = |children: Vec<Inline>| Inline::Marked(Mark::Strong, children);
+        let emphasis = |children: Vec<Inline>| Inline::Marked(Mark::Emphasis, children);
+        let rows = [
+            (vec![strong(vec![text("a")])], "**a**"),
+            (vec![strong(vec![emphasis(vec![text("x")])])], "***x***"),
+            (
+                vec![strong(vec![text("a "), emphasis(vec![text("b")])])],
+                "**a *b***",
+            ),
+            (
+                vec![emphasis(vec![text("a "), strong(vec![text("b")])])],
+                "*a **b***",
+            ),
+            (
+                vec![strong(vec![emphasis(vec![text("a")]), text(" b")])],
+                "***a* b**",
+            ),
+            (
+                vec![emphasis(vec![strong(vec![text("a")]), text(" b")])],
+                "***a** b*",
+            ),
+        ];
+        for (content, expected) in rows {
+            assert_eq!(one(ParagraphStyle::Body, content), expected);
+        }
+    }
+
+    #[test]
     fn every_block_kind_has_its_canonical_spelling() {
         let blocks = vec![
             paragraph(ParagraphStyle::Body, vec![text("body")]),
-            Block::SceneBreak(SceneId::from_uuid(id())),
-            paragraph(ParagraphStyle::Poetry, vec![text("verse")]),
-            paragraph(ParagraphStyle::Poetry, vec![]),
+            Block::SectionBreak(SectionMark::Marked(SectionId::from_uuid(id()))),
+            Block::Verse(Verse::new(vec![vec![text("verse")]]).unwrap()),
+            Block::Verse(
+                Verse::new(vec![vec![text("one")], vec![marked(Mark::Strong, "two")]]).unwrap(),
+            ),
             paragraph(ParagraphStyle::Flush, vec![text("flush")]),
             paragraph(ParagraphStyle::Flush, vec![marked(Mark::Emphasis, "e")]),
             paragraph(ParagraphStyle::Body, vec![]),
         ];
         let expected = format!(
-            "body\n\n*** {{#s-{ID}}}\n\n| verse\n\n|\n\n[flush]{{.flush}}\n\n[*e*]{{.flush}}\n\n"
+            "body\n\n***\n\n[]{{#s-{ID}}}\n\n| verse\n\n| one\n| **two**\n\n[flush]{{.flush}}\n\n[*e*]{{.flush}}\n\n"
         );
         let serialised = serialise_body(&body(blocks, LineEnding::None));
         assert_eq!(serialised, expected);

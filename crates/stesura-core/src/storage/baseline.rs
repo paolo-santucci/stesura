@@ -86,19 +86,19 @@ mod tests {
         fs::write(path, text).unwrap();
     }
 
-    /// A book with a manifest, one chapter and an annotations sidecar; the
+    /// A book with a manifest, one chapter and a Darlings index; the
     /// notes index stays absent. The baseline records all four.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().unwrap();
         let chapter = BookFile::Chapter(Uuid::new_v4());
         write(dir.path(), BookFile::Manifest, "manifest = 1\n");
         write(dir.path(), chapter, CHAPTER_TEXT);
-        write(dir.path(), BookFile::Annotations, "annotations = 1\n");
+        write(dir.path(), BookFile::DarlingsIndex, "darlings = 1\n");
         let mut baseline = Baseline::default();
         for file in [
             BookFile::Manifest,
             chapter,
-            BookFile::Annotations,
+            BookFile::DarlingsIndex,
             BookFile::NotesIndex,
         ] {
             baseline.record(file, file.read_text(dir.path()).unwrap());
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn external_edit_of_each_recorded_file_is_external_change() {
-        for file in [BookFile::Manifest, BookFile::Annotations] {
+        for file in [BookFile::Manifest, BookFile::DarlingsIndex] {
             let f = fixture();
             write(f.dir.path(), file, "edited outside\n");
             assert!(matches!(
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn deleted_sidecar_is_external_change() {
         let f = fixture();
-        fs::remove_file(f.dir.path().join(BookFile::Annotations.relative_path())).unwrap();
+        fs::remove_file(f.dir.path().join(BookFile::DarlingsIndex.relative_path())).unwrap();
         assert!(matches!(
             f.baseline.verify(f.dir.path()),
             Err(Error::ExternalChange)

@@ -78,6 +78,18 @@ jobs:
           rustc --version
       - name: Committed lockfile gate
         run: git ls-files --error-unmatch Cargo.lock
+      - name: Pandoc
+        shell: bash
+        env:
+          PANDOC_VERSION: '3.15'
+          PANDOC_SHA256: b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/pandoc.tar.gz" \
+            "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz"
+          echo "${PANDOC_SHA256}  $RUNNER_TEMP/pandoc.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc
+          pandoc --version
       - name: Core tests (counted)
         shell: bash
         run: |
@@ -88,6 +100,17 @@ jobs:
           echo "stesura-core tests ignored: $ignored"
           test "$passed" -ge 428
           test "$ignored" -eq 0
+      - name: Pandoc oracle ran
+        shell: bash
+        run: |
+          cargo test --locked -p stesura-core --no-default-features markdown::pandoc_oracle -- --nocapture 2>&1 | tee oracle-tests.log
+          if grep -q 'conformance check not performed' oracle-tests.log; then
+            echo "the Pandoc oracle skipped its conformance check"
+            exit 1
+          fi
+          oracle_passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' oracle-tests.log)
+          echo "pandoc oracle tests passed: $oracle_passed"
+          test "$oracle_passed" -ge 1
       - name: Core with fixture
         run: cargo test --locked -p stesura-core --features fixture
       - name: Feature graph

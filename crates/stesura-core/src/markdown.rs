@@ -6,9 +6,13 @@
 //! then serialising reproduces the source. This is not a general CommonMark
 //! parser, and it never rewrites source it does not understand.
 
+pub(crate) mod attributes;
 mod canonical;
+pub(crate) mod demote;
 mod escape;
 mod inline;
+#[cfg(test)]
+mod pandoc_oracle;
 mod parse;
 #[cfg(test)]
 mod performance;

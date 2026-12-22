@@ -301,7 +301,7 @@ mod tests {
         corrupt(&Intent::new(
             OperationKind::Text,
             vec![FileWrite {
-                file: BookFile::Annotations,
+                file: BookFile::NotesIndex,
                 before: None,
                 after: None,
             }],

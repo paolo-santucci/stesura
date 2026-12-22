@@ -3,7 +3,7 @@
 //! These tests drive the public storage API over golden book directories kept
 //! in `tests/golden/books/`: one single-chapter book per modelled element and per
 //! preserved foreign syntax (the same bytes as `tests/golden/chapters/`), a
-//! four-chapter `full_book` with an annotations sidecar and three notes, and a
+//! four-chapter `full_book` with three notes, and a
 //! `darling_book` with one Darling. Every book is copied into a fresh temporary
 //! library, so no test reads or writes outside its own directory. All text is
 //! synthetic.
@@ -369,7 +369,7 @@ fn an_edited_manifest_blocks_every_mutation() {
 #[test]
 fn an_edited_sidecar_blocks_every_mutation() {
     assert_every_mutation_refuses(|dir, _| {
-        let path = dir.join("annotations.toml");
+        let path = dir.join("notes/index.toml");
         let mut text = fs::read_to_string(&path).unwrap();
         text.push_str("# modificato fuori\n");
         fs::write(path, text).unwrap();
@@ -387,7 +387,7 @@ fn a_sidecar_created_where_none_existed_blocks_every_mutation() {
 #[test]
 fn a_deleted_sidecar_blocks_every_mutation() {
     assert_every_mutation_refuses(|dir, _| {
-        fs::remove_file(dir.join("annotations.toml")).unwrap();
+        fs::remove_file(dir.join("notes/index.toml")).unwrap();
     });
 }
 
@@ -781,4 +781,68 @@ fn a_retained_copy_is_still_readable_after_later_saves() {
 
     let first = library.library.read_retained(book.id, &copies[0]).unwrap();
     assert_eq!(first, INTENDED_FIRST);
+}
+
+// ---------------------------------------------------------------------------
+// First-text vocabulary removal (M4 rework, ADR-15)
+// ---------------------------------------------------------------------------
+
+/// Name of the file the first text of the format kept placeholders in. Built at
+/// run time so that this test does not itself contain the removed vocabulary.
+fn first_text_sidecar_name() -> String {
+    ["annotations", ".toml"].concat()
+}
+
+#[test]
+fn a_stray_first_text_sidecar_is_never_read_or_written() {
+    let library = TempLibrary::new();
+    let book = library.install("body_paragraphs");
+    let stray = book.dir.join(first_text_sidecar_name());
+    let bytes: &[u8] = b"not toml [\xff\n";
+    fs::write(&stray, bytes).unwrap();
+    let mut opened = library.library.load(book.id).unwrap();
+    let chapter = opened.manifest.chapters[0].id;
+
+    // Changing the stray file after the load must not count as an external change.
+    fs::write(&stray, b"changed behind the back\n").unwrap();
+    let outside: &[u8] = b"changed behind the back\n";
+    library
+        .library
+        .save_chapter(&mut opened, chapter, "nuovo testo")
+        .unwrap();
+
+    assert_eq!(fs::read(&stray).unwrap(), outside);
+    let reloaded = library.library.load(book.id).unwrap();
+    assert_eq!(reloaded.chapter_prose(chapter).unwrap(), "nuovo testo");
+    assert_eq!(fs::read(&stray).unwrap(), outside);
+}
+
+#[test]
+fn no_first_text_vocabulary() {
+    let removed = [
+        ["Placeholder", "Record"].concat(),
+        first_text_sidecar_name(),
+        ["BookFile::", "Annotations"].concat(),
+        ["re", "solved"].concat(),
+    ];
+    let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut hits = Vec::new();
+    // Every source file below src is searched once for each removed name.
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let source = fs::read_to_string(&path).unwrap();
+            for name in &removed {
+                if source.contains(name.as_str()) {
+                    hits.push(format!("{} in {}", name, path.display()));
+                }
+            }
+        }
+    }
+    hits.sort();
+    assert!(hits.is_empty(), "{hits:#?}");
 }

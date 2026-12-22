@@ -38,7 +38,6 @@ pub(in crate::storage) fn build_append_intent(
     chapters.push(chapter.clone());
     BookDocument::new(
         chapters,
-        opened.document.placeholders().to_vec(),
         opened.document.notes().to_vec(),
         opened.document.darlings().to_vec(),
     )?;
@@ -124,7 +123,7 @@ mod typed_append_tests {
     use super::super::tests::fixture;
     use super::*;
     use crate::document::model::{
-        Block, Body, Inline, LineEnding, Paragraph, ParagraphStyle, SceneId,
+        Block, Body, Inline, LineEnding, Paragraph, ParagraphStyle, SectionId, SectionMark,
     };
 
     fn loaded() -> (tempfile::TempDir, Library, OpenedBook) {
@@ -136,7 +135,12 @@ mod typed_append_tests {
     fn new_chapter(id: Uuid, title: Option<&str>, text: &str) -> ChapterDocument {
         let paragraph =
             Paragraph::new(ParagraphStyle::Body, vec![Inline::Text(text.to_owned())]).unwrap();
-        let body = Body::new(vec![Block::Paragraph(paragraph)], LineEnding::Newline).unwrap();
+        let body = Body::new(
+            SectionMark::Unmarked,
+            vec![Block::Paragraph(paragraph)],
+            LineEnding::Newline,
+        )
+        .unwrap();
         ChapterDocument::new(id, title.map(str::to_owned), body)
     }
 
@@ -236,17 +240,27 @@ mod typed_append_tests {
             build_append_intent(&opened, &untidy),
             Err(Error::InvalidTitle)
         ));
-        let scene = SceneId::new();
+        let scene = SectionId::new();
         let first = ChapterDocument::new(
             known,
             None,
-            Body::new(vec![Block::SceneBreak(scene)], LineEnding::None).unwrap(),
+            Body::new(
+                SectionMark::Unmarked,
+                vec![Block::SectionBreak(SectionMark::Marked(scene))],
+                LineEnding::None,
+            )
+            .unwrap(),
         );
         *opened.document.chapter_mut(known).unwrap() = first;
         let repeated = ChapterDocument::new(
             Uuid::new_v4(),
             None,
-            Body::new(vec![Block::SceneBreak(scene)], LineEnding::None).unwrap(),
+            Body::new(
+                SectionMark::Unmarked,
+                vec![Block::SectionBreak(SectionMark::Marked(scene))],
+                LineEnding::None,
+            )
+            .unwrap(),
         );
         assert!(matches!(
             build_append_intent(&opened, &repeated),

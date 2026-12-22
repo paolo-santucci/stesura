@@ -4,7 +4,7 @@
 //! the parent module. [`OffsetIndex`] keeps prefix sums per block and per
 //! leaf, so mapping an offset to a [`Locus`] and back is logarithmic.
 
-use super::model::{Block, Body, Inline, ParagraphStyle};
+use super::model::{Block, Body, Inline, ParagraphStyle, SectionMark};
 use crate::{Error, Result};
 
 /// A position inside a body, named by tree coordinates instead of an offset.
@@ -15,8 +15,9 @@ use crate::{Error, Result};
 pub struct Locus {
     /// Index of the block in the body.
     pub block: usize,
-    /// Inline indices from the paragraph root down to the leaf. Empty for an
-    /// atomic block (scene break, unknown block) and for an empty paragraph.
+    /// Inline indices from the paragraph root down to the leaf; in a stanza the
+    /// first index is the line, then the inline indices inside that line. Empty
+    /// for an atomic block (section break, unknown block) and for an empty paragraph.
     pub path: Vec<usize>,
     /// Scalar offset inside the leaf, from 0 up to and including its length.
     /// An atomic leaf has length 1, so its end is 1.
@@ -50,9 +51,11 @@ pub struct OffsetIndex {
 }
 
 impl Body {
-    /// The text a reader sees: blocks joined by one `\n`. `Marked` adds
-    /// nothing; placeholders, anchors, scene breaks and unknown blocks add one
-    /// U+FFFC each; an unknown inline adds its raw text. The line ending adds nothing.
+    /// The text a reader sees: blocks joined by one `\n`, and the lines of a stanza
+    /// joined by one `\n` too. `Marked` adds
+    /// nothing; placeholders, anchors, section breaks and unknown blocks add one
+    /// U+FFFC each; an unknown inline adds its raw text. A section marker, the first
+    /// section's or a break's, adds no character, and neither does the line ending.
     #[must_use]
     pub fn visible_text(&self) -> String {
         let mut text = String::new();
@@ -62,7 +65,15 @@ impl Body {
             }
             match block {
                 Block::Paragraph(paragraph) => push_inlines(paragraph.content(), &mut text),
-                Block::SceneBreak(_) | Block::Unknown(_) => text.push('\u{FFFC}'),
+                Block::Verse(verse) => {
+                    for (line_index, line) in verse.lines().iter().enumerate() {
+                        if line_index > 0 {
+                            text.push('\n');
+                        }
+                        push_inlines(line, &mut text);
+                    }
+                }
+                Block::SectionBreak(_) | Block::Unknown(_) => text.push('\u{FFFC}'),
             }
         }
         text
@@ -80,7 +91,16 @@ impl Body {
                 Block::Paragraph(paragraph) => {
                     collect_leaves(paragraph.content(), &mut Vec::new(), &mut len, &mut leaves);
                 }
-                Block::SceneBreak(_) | Block::Unknown(_) => {
+                Block::Verse(verse) => {
+                    for (line_index, line) in verse.lines().iter().enumerate() {
+                        if line_index > 0 {
+                            // The line feed between two lines is one scalar of the block.
+                            len += 1;
+                        }
+                        collect_leaves(line, &mut vec![line_index], &mut len, &mut leaves);
+                    }
+                }
+                Block::SectionBreak(_) | Block::Unknown(_) => {
                     leaves.push(Leaf {
                         path: Vec::new(),
                         start: 0,
@@ -93,14 +113,19 @@ impl Body {
             // The separator newline after the block belongs to it (see `locate`).
             start += len + 1;
         }
-        let total = start - 1;
+        // A body of a marked first section may hold no block: its text is empty.
+        let total = start.saturating_sub(1);
         OffsetIndex { blocks, len: total }
     }
 
     /// Whether the body is only body-style paragraphs of unmarked text, the shape
-    /// the pre-M4 prose projection could represent.
+    /// the pre-M4 prose projection could represent. A marked first section makes
+    /// it false, as does any section break.
     #[must_use]
     pub fn is_plain_prose(&self) -> bool {
+        if self.first_section() != SectionMark::Unmarked {
+            return false;
+        }
         self.blocks().iter().all(|block| match block {
             Block::Paragraph(paragraph) => {
                 paragraph.style() == ParagraphStyle::Body
@@ -109,7 +134,7 @@ impl Body {
                         .iter()
                         .all(|inline| matches!(inline, Inline::Text(_)))
             }
-            Block::SceneBreak(_) | Block::Unknown(_) => false,
+            Block::Verse(_) | Block::SectionBreak(_) | Block::Unknown(_) => false,
         })
     }
 }
@@ -119,8 +144,8 @@ fn push_inlines(content: &[Inline], text: &mut String) {
     for inline in content {
         match inline {
             Inline::Text(value) => text.push_str(value),
-            Inline::Marked(_, children) => push_inlines(children, text),
-            Inline::Placeholder(_) | Inline::Anchor(_) => text.push('\u{FFFC}'),
+            Inline::Marked(_, children) | Inline::Span(_, children) => push_inlines(children, text),
+            Inline::Placeholder { .. } | Inline::Anchor(_) => text.push('\u{FFFC}'),
             Inline::Unknown(unknown) => text.push_str(unknown.raw()),
         }
     }
@@ -137,12 +162,12 @@ fn collect_leaves(
     for (index, inline) in content.iter().enumerate() {
         path.push(index);
         let len = match inline {
-            Inline::Marked(_, children) => {
+            Inline::Marked(_, children) | Inline::Span(_, children) => {
                 collect_leaves(children, path, cursor, leaves);
                 None
             }
             Inline::Text(value) => Some(value.chars().count()),
-            Inline::Placeholder(_) | Inline::Anchor(_) => Some(1),
+            Inline::Placeholder { .. } | Inline::Anchor(_) => Some(1),
             Inline::Unknown(unknown) => Some(unknown.raw().chars().count()),
         };
         if let Some(len) = len {
@@ -180,7 +205,14 @@ impl OffsetIndex {
         }
         // Blocks start in ascending order and the first starts at 0, so the last
         // block starting at or before the offset is the one that holds it.
-        let block = self.blocks.partition_point(|span| span.start <= offset) - 1;
+        // A body without a block holds no position at all.
+        let Some(block) = self
+            .blocks
+            .partition_point(|span| span.start <= offset)
+            .checked_sub(1)
+        else {
+            return Err(Error::InvalidLocation);
+        };
         let span = &self.blocks[block];
         let relative = offset - span.start;
         // The first leaf ending at or after the offset is the earlier leaf of a boundary.
@@ -234,7 +266,7 @@ impl OffsetIndex {
 mod tests {
     use super::super::model::{
         AnchorId, Block, Body, Inline, LineEnding, Mark, Paragraph, ParagraphStyle, PlaceholderId,
-        SceneId, UnknownBlock, UnknownInline,
+        SectionId, SectionMark, SpanAttributes, UnknownBlock, UnknownInline, Verse,
     };
     use super::Locus;
     use crate::Error;
@@ -249,7 +281,7 @@ mod tests {
         Inline::Text(value.to_owned())
     }
 
-    /// Emphasis, anchor, placeholder, unknown inline, scene break, unknown block
+    /// Emphasis, anchor, placeholder, unknown inline, section break, unknown block
     /// and an empty paragraph, in one body of 22 scalar values.
     fn rich_body() -> Body {
         let first = paragraph(vec![
@@ -258,14 +290,18 @@ mod tests {
                 Mark::Emphasis,
                 vec![text("cd"), Inline::Anchor(AnchorId::new())],
             ),
-            Inline::Placeholder(PlaceholderId::new()),
+            Inline::Placeholder {
+                id: PlaceholderId::new(),
+                reminder: "note".into(),
+            },
             Inline::Unknown(UnknownInline::new("**x**".to_owned())),
             text("é🌱"),
         ]);
         Body::new(
+            SectionMark::Unmarked,
             vec![
                 first,
-                Block::SceneBreak(SceneId::new()),
+                Block::SectionBreak(SectionMark::Marked(SectionId::new())),
                 Block::Unknown(UnknownBlock::new("> quote".to_owned())),
                 paragraph(vec![]),
                 paragraph(vec![text("end")]),
@@ -286,7 +322,47 @@ mod tests {
                 })
             })
             .collect();
-        Body::new(blocks, LineEnding::None).unwrap()
+        Body::new(SectionMark::Unmarked, blocks, LineEnding::None).unwrap()
+    }
+
+    #[test]
+    fn a_placeholder_is_one_scalar_whatever_its_reminder() {
+        let placeholder = Inline::Placeholder {
+            id: PlaceholderId::new(),
+            reminder: "long reminder \u{e8}\u{1F600}".into(),
+        };
+        let body = Body::new(
+            SectionMark::Unmarked,
+            vec![paragraph(vec![text("x"), placeholder, text("y")])],
+            LineEnding::None,
+        )
+        .unwrap();
+        assert_eq!(body.visible_text(), format!("x{FFFC}y"));
+        assert_eq!(body.offsets().len(), 3);
+    }
+
+    #[test]
+    fn a_span_is_transparent_to_offsets_like_a_mark() {
+        let attributes = SpanAttributes::new(".x".to_owned()).unwrap();
+        let span = Inline::Span(
+            attributes,
+            vec![text("bc"), Inline::Marked(Mark::Strike, vec![text("d")])],
+        );
+        let body = Body::new(
+            SectionMark::Unmarked,
+            vec![paragraph(vec![text("a"), span, text("e")])],
+            LineEnding::None,
+        )
+        .unwrap();
+        assert_eq!(body.visible_text(), "abcde");
+        let index = body.offsets();
+        assert_eq!(index.len(), 5);
+        assert_eq!(index.locate(2).unwrap(), locus(0, &[1, 0], 1));
+        assert_eq!(index.locate(4).unwrap(), locus(0, &[1, 1, 0], 1));
+        for offset in 0..=5 {
+            let found = index.locate(offset).unwrap();
+            assert_eq!(index.offset_of(&found).unwrap(), offset);
+        }
     }
 
     fn locus(block: usize, path: &[usize], inner: usize) -> Locus {
@@ -306,8 +382,8 @@ mod tests {
     #[test]
     fn title_free_line_ending_adds_nothing() {
         let blocks = || vec![paragraph(vec![text("a")])];
-        let none = Body::new(blocks(), LineEnding::None).unwrap();
-        let newline = Body::new(blocks(), LineEnding::Newline).unwrap();
+        let none = Body::new(SectionMark::Unmarked, blocks(), LineEnding::None).unwrap();
+        let newline = Body::new(SectionMark::Unmarked, blocks(), LineEnding::Newline).unwrap();
         assert_eq!(none.visible_text(), "a");
         assert_eq!(newline.visible_text(), "a");
         assert_eq!(newline.offsets().len(), 1);
@@ -393,28 +469,115 @@ mod tests {
         }
     }
 
+    /// A paragraph, then a stanza of two lines, the second one with a mark.
+    fn stanza_body() -> Body {
+        let stanza = Verse::new(vec![
+            vec![text("ab")],
+            vec![Inline::Marked(Mark::Emphasis, vec![text("cd")]), text("e")],
+        ])
+        .unwrap();
+        Body::new(
+            SectionMark::Unmarked,
+            vec![paragraph(vec![text("x")]), Block::Verse(stanza)],
+            LineEnding::None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_lines_of_a_stanza_are_joined_by_one_line_feed() {
+        let body = stanza_body();
+        assert_eq!(body.visible_text(), "x\nab\ncde");
+        assert_eq!(body.offsets().len(), 8);
+    }
+
+    #[test]
+    fn a_stanza_locates_its_leaves_by_line_and_inline_and_every_offset_round_trips() {
+        let index = stanza_body().offsets();
+        let expected = [
+            (2, locus(1, &[0, 0], 0)),
+            (4, locus(1, &[0, 0], 2)),
+            (5, locus(1, &[1, 0, 0], 0)),
+            (7, locus(1, &[1, 0, 0], 2)),
+            (8, locus(1, &[1, 1], 1)),
+        ];
+        for (offset, position) in expected {
+            assert_eq!(index.locate(offset).unwrap(), position, "offset {offset}");
+        }
+        for offset in 0..=index.len() {
+            let position = index.locate(offset).unwrap();
+            assert_eq!(index.offset_of(&position).unwrap(), offset, "{position:?}");
+        }
+        assert!(matches!(
+            index.offset_of(&locus(1, &[2, 0], 0)),
+            Err(Error::InvalidLocation)
+        ));
+    }
+
     #[test]
     fn plain_prose_is_only_body_paragraphs_of_unmarked_text() {
         assert!(plain_body("one\n\ntwo").is_plain_prose());
-        let poetry = Paragraph::new(ParagraphStyle::Poetry, vec![text("a")]).unwrap();
+        let verse = Verse::new(vec![vec![text("a")]]).unwrap();
         let flush = Paragraph::new(ParagraphStyle::Flush, vec![text("a")]).unwrap();
         let marked = vec![Inline::Marked(Mark::Strike, vec![text("a")])];
         let not_plain = [
-            vec![Block::Paragraph(poetry)],
+            vec![Block::Verse(verse)],
             vec![Block::Paragraph(flush)],
             vec![paragraph(marked)],
             vec![paragraph(vec![Inline::Anchor(AnchorId::new())])],
-            vec![paragraph(vec![Inline::Placeholder(PlaceholderId::new())])],
+            vec![paragraph(vec![Inline::Placeholder {
+                id: PlaceholderId::new(),
+                reminder: Box::default(),
+            }])],
             vec![paragraph(vec![Inline::Unknown(UnknownInline::new(
                 "x".to_owned(),
             ))])],
-            vec![Block::SceneBreak(SceneId::new())],
+            vec![Block::SectionBreak(SectionMark::Marked(SectionId::new()))],
             vec![Block::Unknown(UnknownBlock::new("> q".to_owned()))],
         ];
         for blocks in not_plain {
-            let body = Body::new(blocks, LineEnding::None).unwrap();
+            let body = Body::new(SectionMark::Unmarked, blocks, LineEnding::None).unwrap();
             assert!(!body.is_plain_prose(), "{:?}", body.blocks());
         }
+    }
+
+    #[test]
+    fn a_marked_first_section_is_not_plain_prose_and_adds_no_offset() {
+        let unmarked = plain_body("one\n\ntwo");
+        let blocks = unmarked.blocks().to_vec();
+        let marked = Body::new(
+            SectionMark::Marked(SectionId::new()),
+            blocks,
+            LineEnding::None,
+        )
+        .unwrap();
+        assert!(!marked.is_plain_prose());
+        assert_eq!(marked.visible_text(), unmarked.visible_text());
+        assert_eq!(marked.offsets().len(), unmarked.offsets().len());
+        assert_eq!(
+            marked.offsets().locate(5).unwrap(),
+            unmarked.offsets().locate(5).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_break_counts_one_replacement_character_and_a_marker_none() {
+        let blocks = vec![
+            paragraph(vec![text("ab")]),
+            Block::SectionBreak(SectionMark::Unmarked),
+            paragraph(vec![text("cd")]),
+        ];
+        let body = Body::new(SectionMark::Unmarked, blocks, LineEnding::None).unwrap();
+        assert_eq!(body.visible_text(), "ab\n\u{FFFC}\ncd");
+        assert_eq!(body.offsets().len(), 7);
+        assert!(!body.is_plain_prose());
+        let empty = Body::new(
+            SectionMark::Marked(SectionId::new()),
+            vec![],
+            LineEnding::None,
+        )
+        .unwrap();
+        assert_eq!(empty.offsets().len(), 0);
     }
 
     #[test]

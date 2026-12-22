@@ -564,7 +564,7 @@ mod tests {
         );
 
         let unknown = RetainedCopy {
-            file: BookFile::Annotations,
+            file: BookFile::NotesIndex,
             ..known
         };
         assert!(matches!(

@@ -32,8 +32,6 @@ pub(crate) enum BookFile {
     Chapter(Uuid),
     /// `.deleted-<id>.toml`, the retained record of a deleted chapter.
     DeletedChapter(Uuid),
-    /// `annotations.toml`.
-    Annotations,
     /// `notes/index.toml`.
     NotesIndex,
     /// `notes/<id>.md`.
@@ -52,7 +50,6 @@ enum Tagged {
     Manifest,
     Chapter { id: Uuid },
     DeletedChapter { id: Uuid },
-    Annotations,
     NotesIndex,
     Note { id: Uuid },
     DarlingsIndex,
@@ -65,7 +62,6 @@ impl From<Tagged> for BookFile {
             Tagged::Manifest => Self::Manifest,
             Tagged::Chapter { id } => Self::Chapter(id),
             Tagged::DeletedChapter { id } => Self::DeletedChapter(id),
-            Tagged::Annotations => Self::Annotations,
             Tagged::NotesIndex => Self::NotesIndex,
             Tagged::Note { id } => Self::Note(id),
             Tagged::DarlingsIndex => Self::DarlingsIndex,
@@ -80,7 +76,6 @@ impl From<BookFile> for Tagged {
             BookFile::Manifest => Self::Manifest,
             BookFile::Chapter(id) => Self::Chapter { id },
             BookFile::DeletedChapter(id) => Self::DeletedChapter { id },
-            BookFile::Annotations => Self::Annotations,
             BookFile::NotesIndex => Self::NotesIndex,
             BookFile::Note(id) => Self::Note { id },
             BookFile::DarlingsIndex => Self::DarlingsIndex,
@@ -105,7 +100,6 @@ impl BookFile {
             Self::Manifest => PathBuf::from("book.toml"),
             Self::Chapter(id) => Path::new("manuscript").join(format!("{}.md", id.hyphenated())),
             Self::DeletedChapter(id) => PathBuf::from(format!(".deleted-{}.toml", id.hyphenated())),
-            Self::Annotations => PathBuf::from("annotations.toml"),
             Self::NotesIndex => Path::new("notes").join("index.toml"),
             Self::Note(id) => Path::new("notes").join(format!("{}.md", id.hyphenated())),
             Self::DarlingsIndex => Path::new("darlings").join("index.toml"),
@@ -115,10 +109,7 @@ impl BookFile {
 
     /// Whether the file is a sidecar or index, whose absence means "no records".
     fn is_sidecar(&self) -> bool {
-        matches!(
-            self,
-            Self::Annotations | Self::NotesIndex | Self::DarlingsIndex
-        )
+        matches!(self, Self::NotesIndex | Self::DarlingsIndex)
     }
 
     /// Reads the file below `book_dir` as UTF-8 text, never following a symlink.
@@ -195,7 +186,6 @@ mod tests {
             BookFile::Manifest => "book.toml".into(),
             BookFile::Chapter(id) => format!("manuscript/{id}.md"),
             BookFile::DeletedChapter(id) => format!(".deleted-{id}.toml"),
-            BookFile::Annotations => "annotations.toml".into(),
             BookFile::NotesIndex => "notes/index.toml".into(),
             BookFile::Note(id) => format!("notes/{id}.md"),
             BookFile::DarlingsIndex => "darlings/index.toml".into(),
@@ -203,12 +193,11 @@ mod tests {
         }
     }
 
-    fn every_variant(id: Uuid) -> [BookFile; 8] {
+    fn every_variant(id: Uuid) -> [BookFile; 7] {
         [
             BookFile::Manifest,
             BookFile::Chapter(id),
             BookFile::DeletedChapter(id),
-            BookFile::Annotations,
             BookFile::NotesIndex,
             BookFile::Note(id),
             BookFile::DarlingsIndex,
@@ -225,10 +214,9 @@ mod tests {
 
     #[test]
     fn random_ids_never_escape_the_fixed_literals() {
-        const LITERALS: [&str; 7] = [
+        const LITERALS: [&str; 6] = [
             "book.toml",
             "manuscript",
-            "annotations.toml",
             "notes",
             "index.toml",
             "darlings",
@@ -368,19 +356,16 @@ mod tests {
         let dir = book_dir();
         let root = dir.path();
         let note = id();
-        for file in [
-            BookFile::Annotations,
-            BookFile::NotesIndex,
-            BookFile::DarlingsIndex,
-        ] {
+        for file in [BookFile::NotesIndex, BookFile::DarlingsIndex] {
             // Absent file, and absent parent directory: no records.
             assert_eq!(file.read_text(root).unwrap(), None);
         }
         fs::create_dir(root.join("notes")).unwrap();
+        fs::create_dir(root.join("darlings")).unwrap();
         assert_eq!(BookFile::NotesIndex.read_text(root).unwrap(), None);
         io_not_found(BookFile::Note(note).read_text(root), root);
 
-        for file in [BookFile::Annotations, BookFile::NotesIndex] {
+        for file in [BookFile::NotesIndex, BookFile::DarlingsIndex] {
             let path = root.join(file.relative_path());
             let target = root.join("target");
             fs::write(&target, "").unwrap();

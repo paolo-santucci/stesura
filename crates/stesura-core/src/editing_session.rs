@@ -279,6 +279,7 @@ impl EditingSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::model::{Block, Inline};
     use crate::storage::{ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit};
     use std::collections::BTreeMap;
     use std::fs;
@@ -1043,6 +1044,70 @@ mod tests {
         let saved = library.load(id).unwrap();
         assert_eq!(chapter_ids(&saved), ids);
         assert_eq!(prose(&saved), edited);
+    }
+
+    const PLACEHOLDER_ID: &str = "0b9f3a4e-6c1d-4a52-9d7e-3f8a1c2b4d5e";
+
+    /// Replaces the bytes of the only chapter of a fresh book, so that a session
+    /// opened afterwards reads `source` from disk. Returns the book id, the chapter
+    /// id and the chapter file.
+    fn book_with_source(source: &str) -> (tempfile::TempDir, Library, Uuid, Uuid, PathBuf) {
+        let (root, library, start) = book_with(&["seed"]);
+        let book = start.manifest.book.id;
+        let chapter = start.manifest.chapters[0].id;
+        let file = root
+            .path()
+            .join("books")
+            .join(book.to_string())
+            .join("manuscript")
+            .join(format!("{chapter}.md"));
+        fs::write(&file, source).unwrap();
+        (root, library, book, chapter, file)
+    }
+
+    #[test]
+    fn resolving_a_placeholder_is_a_replace_over_its_one_scalar_and_undo_restores_the_bytes() {
+        let original = format!("x[long reminder]{{#p-{PLACEHOLDER_ID} .placeholder}}y");
+        let (_root, library, book, chapter, file) = book_with_source(&original);
+        let mut session = EditingSession::open(library, book).unwrap();
+        let at = |offset| Position { chapter, offset };
+
+        session.replace(at(1), at(2), "").unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "xy");
+
+        assert!(session.undo().unwrap());
+        assert_eq!(fs::read_to_string(&file).unwrap(), original);
+
+        assert!(session.redo().unwrap());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "xy");
+    }
+
+    #[test]
+    fn a_note_anchor_keeps_its_identifier_across_edit_save_and_reload() {
+        let original = format!("a[]{{#a-{PLACEHOLDER_ID}}}b");
+        let (_root, library, book, chapter, file) = book_with_source(&original);
+        let mut session = EditingSession::open(library.clone(), book).unwrap();
+        let at = |offset| Position { chapter, offset };
+
+        session.replace(at(0), at(0), "Z").unwrap();
+        session.replace(at(3), at(3), "Z").unwrap();
+        let edited = format!("Za[]{{#a-{PLACEHOLDER_ID}}}Zb");
+        assert_eq!(fs::read_to_string(&file).unwrap(), edited);
+
+        let reloaded = library.load(book).unwrap();
+        let body = reloaded.document().chapters().next().unwrap().body();
+        let [Block::Paragraph(paragraph)] = body.blocks() else {
+            panic!("expected one paragraph, got {:?}", body.blocks());
+        };
+        let anchors: Vec<Uuid> = paragraph
+            .content()
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Anchor(id) => Some(id.uuid()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(anchors, [Uuid::parse_str(PLACEHOLDER_ID).unwrap()]);
     }
 
     #[test]

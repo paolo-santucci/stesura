@@ -413,5 +413,58 @@ class FlatpakWorkflowTests(unittest.TestCase):
         )
 
 
+class PandocOracleWorkflowTests(unittest.TestCase):
+    """The checks job installs the pinned Pandoc the container pins and guards the oracle."""
+
+    GUARD_PHRASE = "conformance check not performed"
+
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/application.yml").read_text()
+        self.containerfile = (ROOT / "container/Containerfile").read_text()
+        job = re.search(r"(?ms)^  checks:\n(.*?)(?=^  \w[\w-]*:\n|\Z)", self.workflow)
+        self.assertIsNotNone(job, "application.yml has no checks job")
+        self.steps = workflow_steps(job.group(1))
+        self.job = job.group(1)
+
+    def step_index(self, name):
+        for index, step in enumerate(self.steps):
+            if step.startswith(f"name: {name}\n"):
+                return index
+        self.fail(f"checks has no step named {name!r}")
+
+    def containerfile_arg(self, name):
+        found = re.search(rf"(?m)^ARG {name}=(\S+)$", self.containerfile)
+        self.assertIsNotNone(found, f"Containerfile has no ARG {name}")
+        return found.group(1)
+
+    def test_install_step_uses_the_container_version_and_checksum(self):
+        step = self.steps[self.step_index("Pandoc")]
+        version = self.containerfile_arg("PANDOC_VERSION")
+        self.assertEqual(version, "3.15")
+        self.assertIn(f"PANDOC_VERSION: '{version}'", step)
+        self.assertIn("pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz", step)
+        self.assertIn(self.containerfile_arg("PANDOC_SHA256"), step)
+        self.assertIn("sha256sum -c", step)
+        self.assertIn("pandoc --version", step)
+
+    def test_install_step_precedes_the_counted_core_tests(self):
+        self.assertLess(self.step_index("Pandoc"), self.step_index("Core tests (counted)"))
+
+    def test_checks_job_never_sets_ci(self):
+        self.assertIsNone(re.search(r"(?m)^\s*CI\s*:", self.job))
+        self.assertNotIn("unset CI", self.job)
+
+    def test_oracle_guard_runs_after_the_counted_core_tests(self):
+        guard = self.step_index("Pandoc oracle ran")
+        self.assertLess(self.step_index("Core tests (counted)"), guard)
+        step = self.steps[guard]
+        self.assertIn(
+            "cargo test --locked -p stesura-core --no-default-features markdown::pandoc_oracle -- --nocapture",
+            step,
+        )
+        self.assertIn(f"grep -q '{self.GUARD_PHRASE}'", step)
+        self.assertIn("-ge 1", step)
+
+
 if __name__ == "__main__":
     unittest.main()

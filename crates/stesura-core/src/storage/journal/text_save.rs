@@ -10,8 +10,7 @@ use crate::document::BookDocument;
 use crate::manuscript::Manuscript;
 use crate::markdown::{serialise_body, serialise_chapter};
 use crate::storage::sidecar::{
-    serialize_annotations, serialize_darlings_index, serialize_notes_index, DarlingEntry,
-    DarlingOriginEntry, NoteEntry, PlaceholderEntry,
+    serialize_darlings_index, serialize_notes_index, DarlingEntry, DarlingOriginEntry, NoteEntry,
 };
 
 impl Library {
@@ -103,7 +102,6 @@ pub(super) fn build_document_intent(
     // checked together; this copy exists only for the check.
     BookDocument::new(
         next.chapters().cloned().collect(),
-        next.placeholders().to_vec(),
         next.notes().to_vec(),
         next.darlings().to_vec(),
     )?;
@@ -137,19 +135,6 @@ fn changed_write(opened: &OpenedBook, file: BookFile, after: Option<String>) -> 
 fn sidecar_writes(opened: &OpenedBook, next: &BookDocument) -> Result<Vec<FileWrite>> {
     let baseline = &opened.document;
     let mut writes = Vec::new();
-    if baseline.placeholders() != next.placeholders() {
-        let entries: Vec<PlaceholderEntry> = next
-            .placeholders()
-            .iter()
-            .map(|record| PlaceholderEntry {
-                id: record.id().uuid(),
-                text: record.text().to_owned(),
-                resolved: record.resolved(),
-            })
-            .collect();
-        let after = Some(serialize_annotations(&entries)?);
-        writes.extend(changed_write(opened, BookFile::Annotations, after));
-    }
     if baseline.notes() != next.notes() {
         for note in next.notes() {
             let unchanged = baseline.notes().iter().any(|old| old == note);
@@ -227,7 +212,6 @@ pub(super) fn validate(intent: &Record) -> Result<()> {
         };
         let parsed = match write.file {
             BookFile::Chapter(_) if write.before.is_some() => Ok(()),
-            BookFile::Annotations if sidecars_allowed => parse_annotations(after).map(drop),
             BookFile::NotesIndex if sidecars_allowed => parse_notes_index(after).map(drop),
             BookFile::DarlingsIndex if sidecars_allowed => parse_darlings_index(after).map(drop),
             BookFile::Note(_) | BookFile::Darling(_) if sidecars_allowed => Ok(()),
@@ -337,11 +321,10 @@ mod tests {
 mod document_intent_tests {
     use super::super::tests::fixture;
     use super::*;
-    use crate::document::model::PlaceholderId;
     use crate::document::model::{
-        Block, Body, ChapterDocument, Inline, LineEnding, Paragraph, ParagraphStyle, SceneId,
+        Block, Body, ChapterDocument, Inline, LineEnding, Paragraph, ParagraphStyle, SectionId,
+        SectionMark,
     };
-    use crate::document::PlaceholderRecord;
     use crate::markdown::serialise_chapter;
 
     /// A book of three chapters read back through `load`, so its document and
@@ -353,7 +336,7 @@ mod document_intent_tests {
     }
 
     fn chapter_with(id: Uuid, title: Option<&str>, blocks: Vec<Block>) -> ChapterDocument {
-        let body = Body::new(blocks, LineEnding::None).unwrap();
+        let body = Body::new(SectionMark::Unmarked, blocks, LineEnding::None).unwrap();
         ChapterDocument::new(id, title.map(str::to_owned), body)
     }
 
@@ -390,11 +373,10 @@ mod document_intent_tests {
         let (root, library, book) = fixture();
         let id = book.manifest.book.id;
         // A valid sidecar that is not in canonical form must survive untouched.
+        let notes_dir = root.path().join("books").join(id.to_string()).join("notes");
+        fs::create_dir(&notes_dir).unwrap();
         fs::write(
-            root.path()
-                .join("books")
-                .join(id.to_string())
-                .join("annotations.toml"),
+            notes_dir.join("index.toml"),
             "# kept as written\nschema_version = 2\n",
         )
         .unwrap();
@@ -414,16 +396,26 @@ mod document_intent_tests {
         let id = opened.manifest.chapters[2].id;
         let mut next = opened.document().clone();
         *next.chapter_mut(id).unwrap() = chapter_with(id, None, prose("tre"));
-        let record =
-            PlaceholderRecord::new(PlaceholderId::new(), "da fare".to_owned(), false).unwrap();
-        next.set_placeholders(vec![record]).unwrap();
+        let note = Note {
+            id: NoteId::new(),
+            target: NoteTarget::Book,
+            body: parse_body("da fare"),
+        };
+        next.set_notes(vec![note.clone()]).unwrap();
         let intent = build_document_intent(&opened, &next).unwrap().unwrap();
         assert_eq!(intent.operation, OperationKind::Document);
         let files: Vec<BookFile> = intent.writes.iter().map(|write| write.file).collect();
-        assert_eq!(files, [BookFile::Chapter(id), BookFile::Annotations]);
-        let annotations = &intent.writes[1];
-        assert_eq!(annotations.before, None);
-        assert!(annotations.after.as_deref().unwrap().contains("da fare"));
+        assert_eq!(
+            files,
+            [
+                BookFile::Chapter(id),
+                BookFile::Note(note.id.uuid()),
+                BookFile::NotesIndex
+            ]
+        );
+        let body = &intent.writes[1];
+        assert_eq!(body.before, None);
+        assert_eq!(body.after.as_deref(), Some("da fare"));
         validate(&intent).unwrap();
         intent.validate().unwrap();
     }
@@ -431,11 +423,15 @@ mod document_intent_tests {
     #[test]
     fn duplicate_identifier_across_chapters_is_refused() {
         let (_root, _library, opened) = loaded();
-        let scene = SceneId::new();
+        let scene = SectionId::new();
         let mut next = opened.document().clone();
         for index in [0, 1] {
             let id = opened.manifest.chapters[index].id;
-            *next.chapter_mut(id).unwrap() = chapter_with(id, None, vec![Block::SceneBreak(scene)]);
+            *next.chapter_mut(id).unwrap() = chapter_with(
+                id,
+                None,
+                vec![Block::SectionBreak(SectionMark::Marked(scene))],
+            );
         }
         assert!(matches!(
             build_document_intent(&opened, &next),
@@ -448,14 +444,13 @@ mod document_intent_tests {
         let (_root, _library, opened) = loaded();
         let mut chapters: Vec<ChapterDocument> = opened.document().chapters().cloned().collect();
         chapters.reverse();
-        let next = BookDocument::new(chapters, Vec::new(), Vec::new(), Vec::new()).unwrap();
+        let next = BookDocument::new(chapters, Vec::new(), Vec::new()).unwrap();
         assert!(matches!(
             build_document_intent(&opened, &next),
             Err(Error::InvalidStructuralEdit)
         ));
         let shorter = BookDocument::new(
             vec![opened.document().chapters().next().unwrap().clone()],
-            Vec::new(),
             Vec::new(),
             Vec::new(),
         )
@@ -484,10 +479,10 @@ mod document_intent_tests {
         let mut manifest = good.clone();
         manifest.writes[0].file = BookFile::Manifest;
         let mut sidecar_in_text = good.clone();
-        sidecar_in_text.writes[0].file = BookFile::Annotations;
+        sidecar_in_text.writes[0].file = BookFile::NotesIndex;
         let mut bad_sidecar = good.clone();
         bad_sidecar.operation = OperationKind::Document;
-        bad_sidecar.writes[0].file = BookFile::Annotations;
+        bad_sidecar.writes[0].file = BookFile::NotesIndex;
         bad_sidecar.writes[0].after = Some("not = [valid".to_owned());
         for tampered in [
             wrong_kind,

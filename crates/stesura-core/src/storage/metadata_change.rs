@@ -156,7 +156,6 @@ impl Library {
         }
         let document = BookDocument::new(
             chapters,
-            book.document.placeholders().to_vec(),
             book.document.notes().to_vec(),
             book.document.darlings().to_vec(),
         )?;

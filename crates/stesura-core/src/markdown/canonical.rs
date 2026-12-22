@@ -6,7 +6,7 @@
 //! asks the codec itself, so no second copy of the grammar exists in the editor.
 
 use super::{parse_body, serialise_body};
-use crate::document::model::{Block, Body, LineEnding};
+use crate::document::model::{Block, Body, LineEnding, SectionMark};
 use crate::{Error, Result};
 
 /// Returns `block` as the parser reads its own serialisation.
@@ -22,10 +22,10 @@ use crate::{Error, Result};
 /// # Errors
 ///
 /// [`Error::ProtectedContent`]: the source would be read as a block of another
-/// shape or width (an unknown inline that spells a scene break or an
+/// shape or width (an unknown inline that spells a section break or an
 /// unknown block, for example), so the edit has no canonical result and is refused.
 pub(crate) fn canonical_block(block: Block) -> Result<Block> {
-    let alone = Body::new(vec![block], LineEnding::None)?;
+    let alone = Body::new(SectionMark::Unmarked, vec![block], LineEnding::None)?;
     let reparsed = parse_body(&serialise_body(&alone));
     if reparsed == alone {
         return Ok(alone.into_single_block());
@@ -33,6 +33,10 @@ pub(crate) fn canonical_block(block: Block) -> Result<Block> {
     let [parsed] = reparsed.blocks() else {
         return Err(Error::ProtectedContent);
     };
+    // A break comes from an explicit break, never from text that spells one.
+    if matches!(parsed, Block::SectionBreak(_)) {
+        return Err(Error::ProtectedContent);
+    }
     if reparsed.visible_text() != alone.visible_text() {
         return Err(Error::ProtectedContent);
     }
@@ -42,7 +46,7 @@ pub(crate) fn canonical_block(block: Block) -> Result<Block> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::model::{Inline, Paragraph, ParagraphStyle, UnknownInline};
+    use crate::document::model::{Inline, Mark, Paragraph, ParagraphStyle, UnknownInline, Verse};
 
     fn paragraph(content: Vec<Inline>) -> Block {
         Block::Paragraph(Paragraph::new(ParagraphStyle::Body, content).unwrap())
@@ -65,6 +69,42 @@ mod tests {
             canonical_block(block).unwrap(),
             paragraph(vec![unknown("~~0")])
         );
+    }
+
+    #[test]
+    fn an_unknown_inline_that_spells_a_section_break_or_marker_is_refused() {
+        for raw in ["***", "[]{#s-0b9f3a4e-6c1d-4a52-9d7e-3f8a1c2b4d5e}"] {
+            let block = paragraph(vec![unknown(raw)]);
+            assert!(
+                matches!(canonical_block(block), Err(Error::ProtectedContent)),
+                "{raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stanza_is_canonical_and_a_stanza_line_is_read_as_a_line() {
+        let stanza = |lines: Vec<Vec<Inline>>| Block::Verse(Verse::new(lines).unwrap());
+        let block = stanza(vec![
+            vec![Inline::Text("a".to_owned())],
+            vec![Inline::Marked(
+                Mark::Strong,
+                vec![Inline::Text("b".to_owned())],
+            )],
+        ]);
+        assert_eq!(canonical_block(block.clone()).unwrap(), block);
+        let merged = stanza(vec![vec![unknown("~~"), Inline::Text("0".to_owned())]]);
+        assert_eq!(
+            canonical_block(merged).unwrap(),
+            stanza(vec![vec![unknown("~~0")]])
+        );
+    }
+
+    #[test]
+    fn a_marked_section_break_is_canonical() {
+        let id = crate::document::model::SectionId::new();
+        let block = Block::SectionBreak(SectionMark::Marked(id));
+        assert_eq!(canonical_block(block.clone()).unwrap(), block);
     }
 
     #[test]

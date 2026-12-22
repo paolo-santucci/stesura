@@ -318,7 +318,6 @@ pub(in crate::storage) fn state_after(
     }
     let document = BookDocument::new(
         chapters,
-        opened.document.placeholders().to_vec(),
         opened.document.notes().to_vec(),
         opened.document.darlings().to_vec(),
     )?;

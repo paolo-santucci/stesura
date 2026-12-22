@@ -155,12 +155,32 @@ def path_filter(workflow, event):
     return re.findall(r"- '([^']*)'", block[1]) if block else []
 
 
+def pull_request_filter(workflow):
+    """The pattern the `changes` job greps the pull request diff with, or None."""
+    found = re.search(r"git diff --name-only [^\n]*\| grep -Eq '([^']*)'", workflow)
+    return found[1] if found else None
+
+
 def path_filter_violations(workflow):
     found = []
-    for event in ("push", "pull_request"):
-        paths = path_filter(workflow, event)
-        found += [f"{event} paths lack {p}" for p in REQUIRED_PATHS if p not in paths]
-        found += [f"{event} paths include {p}" for p in FORBIDDEN_PATHS if p in paths]
+    paths = path_filter(workflow, "push")
+    found += [f"push paths lack {p}" for p in REQUIRED_PATHS if p not in paths]
+    found += [f"push paths include {p}" for p in FORBIDDEN_PATHS if p in paths]
+    # A required check must always report, so pull_request has no path filter:
+    # the `changes` job skips `checks`, and a skipped job satisfies the check.
+    if path_filter(workflow, "pull_request"):
+        found.append("pull_request has a path filter, a required check would never report")
+    pattern = pull_request_filter(workflow)
+    if pattern is None:
+        return found + ["pull_request: the changes job does not filter the diff"]
+    found += [
+        f"pull_request filter lacks {p}"
+        for p in REQUIRED_PATHS
+        if p.removesuffix("**").replace(".", r"\.") not in pattern
+    ]
+    found += [f"pull_request filter includes {p}" for p in FORBIDDEN_PATHS if p in pattern]
+    if "needs: changes" not in workflow or "needs.changes.outputs.application == 'true'" not in workflow:
+        found.append("checks does not depend on the changes job")
     return found
 
 
@@ -285,10 +305,18 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("push paths lack po/**", found)
 
     def test_pull_request_filter_without_po_is_rejected(self):
-        head, tail = self.workflow.split("  pull_request:\n")
-        tail = tail.replace("      - 'po/**'\n", "")
-        found = workflow_violations(f"{head}  pull_request:\n{tail}")
-        self.assertEqual(found, ["pull_request paths lack po/**"])
+        found = self.violations_after("|po/|", "|")
+        self.assertIn("pull_request filter lacks po/**", found)
+
+    def test_pull_request_path_filter_is_rejected(self):
+        found = self.violations_after(
+            "  pull_request:\n", "  pull_request:\n    paths:\n      - 'src/**'\n"
+        )
+        self.assertIn("pull_request has a path filter, a required check would never report", found)
+
+    def test_checks_without_the_changes_gate_is_rejected(self):
+        found = self.violations_after("    needs: changes\n", "")
+        self.assertIn("checks does not depend on the changes job", found)
 
     def test_docs_path_filter_is_rejected(self):
         found = self.violations_after(

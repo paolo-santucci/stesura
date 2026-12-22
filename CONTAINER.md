@@ -2,7 +2,7 @@
 
 One image has everything needed to build, test and package Stesura on Linux:
 the Rust toolchain `rust-toolchain.toml` pins, GTK 4, libadwaita and Pango,
-Typst, the desktop and AppStream validators, Xvfb, D-Bus and the AT-SPI
+Typst, Pandoc, the desktop and AppStream validators, Xvfb, D-Bus and the AT-SPI
 accessibility bus for headless runs, flatpak-builder with the GNOME 50 runtimes, and the command-line tools.
 Your personal state (git identity, GitHub login, crate cache) lives in your
 home directory, not in the image, and a bootstrap script sets it up.
@@ -39,6 +39,7 @@ release. Use synthetic data only.
 | GNOME | GTK 4 (≥ 4.22) and libadwaita (≥ 1.9), the GNOME 50 floor, Pango development files, `gdb` |
 | Translation | `gettext` (`msgfmt`, `xgettext`, `msgmerge`) for the catalogs |
 | Publication | Typst 0.13.1 (checksum-verified), `poppler-utils` (`pdfinfo`, `pdftotext`) |
+| Book format | Pandoc 3.15 (checksum-verified), the version of the manual in `docs/references/pandoc/`, to check Markdown samples |
 | Checks | `desktop-file-validate`, `appstreamcli`, `python3` for the contract tests |
 | Headless | Xvfb (`xvfb-run`), D-Bus (`dbus-run-session`), `xdotool`, `wayland-info`, DejaVu and Liberation fonts |
 | Accessibility | The AT-SPI accessibility bus (`at-spi2-core`), which a private session D-Bus starts on demand, and `pyatspi` (`python3-pyatspi`) to read GTK's accessibility tree |
@@ -206,7 +207,7 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pdfinfo`, `xdotool`, `msgfmt`, `xgettext`, `msgmerge`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.22, libadwaita ≥ 1.9, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Xvfb and a private D-Bus start. A GTK 4 window run under them is read back through the accessibility bus (`pyatspi` finds its button by role and name). The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `cargo`, `rustc`, `gcc`, `gdb`, `pkg-config`, `typst`, `pandoc`, `pdfinfo`, `xdotool`, `msgfmt`, `xgettext`, `msgmerge`, `desktop-file-validate`, `appstreamcli`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain, rustfmt and Clippy are installed, `cargo` builds and runs a crate offline. GTK ≥ 4.22, libadwaita ≥ 1.9, Pango and PangoCairo are found and `cc` compiles and links a libadwaita program. Typst compiles a document and `pdfinfo` reads the PDF. Pandoc converts a sample with a rule, an identifier, emphasis and underline. Xvfb and a private D-Bus start. A GTK 4 window run under them is read back through the accessibility bus (`pyatspi` finds its button by role and name). The three Flatpak refs are installed. The crate seed and its copy in your home. Host: display, GPU render node, session bus (warnings when missing) |
 | `--project` | Also: the checkout is readable by git and writable, its pinned toolchain is installed (and matches the image), `Cargo.lock` is committed and resolves offline, `tests/test_packaging.py` and `tests/test_flatpak.py` pass, the desktop file and the AppStream metadata validate, the workspace has exactly the `stesura` and `stesura-core` packages, `cargo test --locked -p stesura-core` (core tests) passes |
 | `--full` | Also what `application.yml` runs: `cargo test --locked --workspace`, the headless smoke run (`xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke`), `cargo clippy --locked --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check` |
 
@@ -288,6 +289,7 @@ in the commands above. Build arguments:
 | Argument | Default |
 | --- | --- |
 | `TYPST_VERSION` / `TYPST_SHA256` | `0.13.1` and its checksum |
+| `PANDOC_VERSION` / `PANDOC_SHA256` | `3.15` and its checksum; keep the version equal to `docs/references/pandoc/SOURCE.md` |
 
 The Rust channel comes from `rust-toolchain.toml` and the Flatpak refs from
 the manifest, so the image follows the repository. Only `Cargo.toml`,

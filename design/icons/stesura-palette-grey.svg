@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
 <title>Stesura (GNOME palette fallback): an open book rising from a typewriter</title>
+<g transform="translate(64 116) scale(1.16) translate(-64 -116)">
 <defs><linearGradient id="roller" x1="0" y1="56" x2="0" y2="72" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5e5c64"/><stop offset=".45" stop-color="#241f31"/><stop offset="1" stop-color="#000000"/></linearGradient><linearGradient id="pageL" x1="34" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f6f5f4"/><stop offset="1" stop-color="#deddda"/></linearGradient><linearGradient id="pageR" x1="94" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f6f5f4"/><stop offset="1" stop-color="#deddda"/></linearGradient></defs>
 <g id="roller"><rect x="24" y="58" width="80" height="12" rx="6" fill="url(#roller)"/><rect x="16" y="56" width="10" height="16" rx="5" fill="url(#roller)"/><rect x="102" y="56" width="10" height="16" rx="5" fill="url(#roller)"/></g>
 <g id="book">
@@ -38,4 +39,5 @@
 <ellipse cx="76" cy="98" rx="4" ry="3.2" fill="#241f31"/><ellipse cx="76" cy="96" rx="4" ry="3.2" fill="#3d3846"/>
 <ellipse cx="88" cy="98" rx="4" ry="3.2" fill="#a51d2d"/><ellipse cx="88" cy="96" rx="4" ry="3.2" fill="#e01b24"/>
 <rect x="34" y="103" width="60" height="5" rx="2.5" fill="#241f31"/><rect x="34" y="102" width="60" height="4" rx="2" fill="#3d3846"/></g>
+</g>
 </svg>

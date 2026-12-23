@@ -18,6 +18,8 @@
 
 mod apply;
 
+pub(crate) use apply::{apply, ApplyRequest};
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;

@@ -56,7 +56,7 @@ const PARAGRAPH_TAGS: [&str; 5] = [INDENT_NONE, INDENT, FLUSH, POETRY, SCENE_BRE
 /// The registry and the buffer disagree, or the report does not fit them. The
 /// caller reads the projection again (`verify_full`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct RenderMismatch;
+pub(crate) struct RenderMismatch;
 
 /// Where the separator of a written chapter goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,20 +95,20 @@ enum WriteOp {
 
 /// What one call of [`apply`] needs besides the buffer, the guard and the
 /// registry.
-pub(super) struct ApplyRequest<'a> {
+pub(crate) struct ApplyRequest<'a> {
     /// The manuscript after the edit; the registry follows it.
-    pub(super) after: &'a Manuscript,
+    pub(crate) after: &'a Manuscript,
     /// The report of the edit.
-    pub(super) report: &'a ChangeReport,
+    pub(crate) report: &'a ChangeReport,
     /// The layout of every chapter the edit wrote (text changed, inserted or
     /// moved) and of every chapter whose title changed.
-    pub(super) layouts: &'a [ChapterLayout],
+    pub(crate) layouts: &'a [ChapterLayout],
     /// Where the caret goes afterwards, if the edit names one.
-    pub(super) caret: Option<Position>,
+    pub(crate) caret: Option<Position>,
     /// The place to scroll into view afterwards.
-    pub(super) reveal: Option<Place>,
+    pub(crate) reveal: Option<Place>,
     /// The view to scroll; `None` skips the scroll.
-    pub(super) view: Option<&'a gtk::TextView>,
+    pub(crate) view: Option<&'a gtk::TextView>,
 }
 
 /// Scalars of the chapters in front of chapter number `index`, separators
@@ -306,7 +306,7 @@ fn gtk_offset(offset: usize) -> Result<i32, RenderMismatch> {
 /// [`RenderMismatch`] when the registry and the buffer disagree before or
 /// after the writes, or the report does not fit the registry. Before the
 /// first write nothing is changed; after it the caller must run `verify_full`.
-pub(super) fn apply(
+pub(crate) fn apply(
     buffer: &gtk::TextBuffer,
     guard: &Cell<bool>,
     registry: &RefCell<ChapterRegistry>,

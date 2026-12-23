@@ -35,7 +35,7 @@ mod scene_commands;
 mod span_map;
 mod structure;
 mod user_action;
-pub use boundary::{BoundaryKey, BoundaryRefusal};
+pub use boundary::{BoundaryKey, BoundaryOutcome, BoundaryRefusal};
 pub use change_report::{ChangeReport, ChapterChange, HistoryStep, Place};
 pub use clock::{Clock, SystemClock};
 pub use failure::{FlushState, SessionError, StorageFailure};

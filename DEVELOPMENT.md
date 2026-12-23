@@ -1366,7 +1366,7 @@ The end-of-book figure is a failure of the assumed threshold in a single run of 
 | keyboard smoke under `xvfb-run -a dbus-run-session` | passed 2 of 2 on the final tree, 16.6 s and 18.2 s (budget 60 s) |
 | `--smoke`, stdout against `tests/golden/smoke-en.txt` | **FAILS locally on the final tree** (see the environment finding). Earlier the same day, before the host state changed, the plain run passed 8 of 8 and matched the golden file; with the fixture feature 7 of 8, then 5 of 12 |
 | Italian smoke | NOT RUN (no it_IT locale on the host) |
-| CI on the exact SHA | NOT YET OBSERVED, pending |
+| CI on the exact SHA | Observed on the pull request (see "CI evidence" below): the first push failed, two defects were fixed, and **the last code commit `f65a07d` passed `Stesura application` and `Stesura Flatpak`** |
 
 ### Findings
 
@@ -1386,6 +1386,22 @@ The first push (`fb9afba`) failed `Stesura application` and `Stesura Flatpak`. B
 2. **Unit tests, SIGSEGV in "Workspace tests, no optional feature"** (the second run, on `5b47b30`; the step had passed on the first run): two unit tests, `buffer_render::tests::fill_and_retag_on_a_real_buffer` and `buffer_render::apply::tests::the_buffer_and_the_registry_follow_text_and_structural_reports`, each called `gtk::init()` on its own test thread. GTK may be initialised on one thread only. Reproduced on the host: with a display (Xvfb or the Wayland socket of the host) and `--test-threads=1`, the second test panics with "Attempted to initialize GTK from two different threads" in 100 of 100 runs of the whole binary pinned to two cores; the CI crash without a display is the same double initialisation, observed there as signal 11. Fixed by one test (`the_gtk_halves_run_on_one_thread`) that initialises GTK once and calls both bodies; the two former tests are plain functions. After the fix, 120 runs passed in five conditions (Xvfb with one thread, Xvfb on two cores, no display on two cores, no display with one thread, the host Wayland environment on two cores). This is why the root test count is 308, not 309.
 3. **Italian smoke, dialog buttons** (the third run, on `8141a14`, after the two fixes above): `save_failure.rs` pressed the close-guard buttons by their English labels, "Cancel" and "Close without saving", and the Italian run could not find "Cancel" because the button reads "Annulla". The smoke now asks the dialog for the label of the response (`response_label("cancel")`, `response_label("discard")`) and presses that button, so one scenario serves both languages and no catalog entry changes. Checked on the host with a locale generated without privileges (`localedef` into a private directory) and `.mo` files from `msgfmt`: with the scenarios of the continuous editor skipped by a temporary local edit that is not in any commit (the host state stops them earlier), the Italian smoke passed 3 of 3 through the save-failure scenarios and "Locale smoke: it, 9 strings and plural forms match", and the English smoke passed 3 of 3. That is evidence for the changed scenario, not for the whole Italian smoke on the host.
 
+### CI evidence (observed on pull request #26)
+
+| Commit | Workflow | Result | Note |
+| --- | --- | --- | --- |
+| `fb9afba` | Stesura application | failure | Italian smoke: `"altrove" in "Libro modificato altrove"` (defect 1); standard, fixture and release smokes passed |
+| `fb9afba` | Stesura Flatpak | failure | Sandbox Italian smoke, same assertion |
+| `5b47b30` | Stesura application | failure | "Workspace tests, no optional feature": signal 11 (defect 2) |
+| `5b47b30` | Stesura Flatpak | failure | Sandbox Italian smoke |
+| `8141a14` | Stesura application | failure | Italian smoke: the dialog has no "Cancel" button (defect 3); the unit tests passed |
+| `8141a14` | Stesura Flatpak | failure | Sandbox Italian smoke |
+| `f65a07d` | Stesura application | **success** | all steps, including the Italian smoke, both keyboard smokes, the synthetic long book, the translation template and the dependency audit |
+| `f65a07d` | Stesura Flatpak | **success** | offline build, sandbox smoke, catalogs, Italian smoke, bundle and artifact upload |
+| `f65a07d` | Container image, Publish offline spike | success | |
+
+The three failures were three different defects, each found by a gate that the development host could not run, and each fixed without changing a gate. The smoke diff against the golden file passed in CI on `f65a07d`; the instability seen on the development host did not appear there. Owner check 1 is still not performed.
+
 ### Not done although the spec asks
 
 - FR-13: the registry should own the sheet rectangle; the view computes it.
@@ -1400,7 +1416,7 @@ The first push (`fb9afba`) failed `Stesura application` and `Stesura Flatpak`. B
 
 - **MC-03 owner check 1 was NOT performed.** The owner does it with `docs/testing/owner-check-1.md` on the install in `docs/testing/install-test-build.md`. Every result field of that checklist is empty.
 - No Orca result, no IBus composition result and no GNOME Wayland result exists for this editor; the Xvfb smokes prove structure and timing only. The Orca statement of the 2026-12-22 canon checkpoint concerns the spikes, not this editor.
-- No CI result is recorded as passed: the exact-SHA runs were not yet observed when this was written. TASK-53 adds them only after observing them.
+- CI results are recorded below under "CI evidence", each from a run observed with `gh run watch` or `gh run view` on the exact SHA. The Flatpak and the application smokes passed on `f65a07d`; owner check 1, Orca, IBus and Wayland remain not performed.
 - The Flatpak build was not run (it runs only as CI). The UAT gates stay at 0 of 6. Latency figures above are development-host figures, not owner hardware.
 
 ### Assumptions and owner decisions open
@@ -1414,5 +1430,5 @@ The first push (`fb9afba`) failed `Stesura application` and `Stesura Flatpak`. B
 ### Next step
 
 1. TASK-52: push the branch and open the draft pull request, with the owner's authorization.
-2. TASK-53: observe the exact-SHA CI runs (application, Flatpak) in one bounded watch and record the result here, red or green; do not infer it.
+2. CI: observed, see "CI evidence". A documentation-only commit that follows `f65a07d` does not run `application.yml` (path filter): that workflow is "not run" on it, not green; the result that counts is the one on `f65a07d`, whose code is identical.
 3. The owner runs owner check 1 with `docs/testing/owner-check-1.md` and decides the open items above, first the intermittent smoke and the "Keep my text" label.

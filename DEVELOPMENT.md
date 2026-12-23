@@ -1201,3 +1201,71 @@ Test accounting (NFR-07). The baseline is `cargo test --locked -p stesura-core -
 | `testing::tests::random_string_respects_bound_and_alphabet` | kept |  |
 | `testing::tests::same_seed_same_first_1000_values` | kept |  |
 | `testing::tests::zero_seed_does_not_stick` | kept |  |
+
+## M5 checkpoint: EditingSession on the new history, change reports, off-thread flush (2026-12-23)
+
+Requirement IDs: FR-01 to FR-30 of the M5 spec (`docs/specs/sp-20261223-m5-editing-session-m3-canon-decisions-spec.md`), with NFR-01 to NFR-03, NFR-06, NFR-07, NFR-09 and NFR-10 and the measurement criterion MC-03. FR-31 to FR-33 (canon decisions) belong to the documentation branch `docs/m3-canon-decisions` and are not part of this checkpoint. Worktree `/home/stesura-dev/stesura-m5`, branch `feature/m5-editing-session`. Nothing is pushed by this checkpoint.
+
+Candidate SHA (`git rev-parse HEAD` at evidence time, clean working tree before this file was appended): **80f090dbedd5ed87b0c0a7886e3217eb6d52aba2**.
+
+Changes by module (all in `crates/stesura-core`, which stays GTK-free):
+
+- `editing_session/history.rs`: the single chronological 50-action Undo/Redo history for text and structure, sharing chapter allocations between states.
+- `editing_session/flush_worker.rs`: the off-thread flush worker; at most one job in flight, edits during a flush only mark the session dirty and one further flush follows; the `Send` assertions for `OpenedBook`, `Manuscript` and `Library` live beside `FlushJob` and `FlushReply`.
+- `editing_session/flush_schedule.rs`, `clock.rs`: the 800 ms debounce and the injected clock (`SystemClock`, test-only `ManualClock`).
+- `editing_session/failure.rs`: failure classification without poisoning the session (NothingWritten, ExternalChange, RecoveryRequired, PartiallyPublished, Unrecoverable); `retry_recovery` is the only call that touches the disk after an unrecoverable failure.
+- `editing_session/reconcile.rs`: the plan and sequencing of `KeepMine` and `ReloadAndReapply`, with the session text retained as a copy on conflict.
+- `editing_session/change_report.rs`, `boundary.rs`, `grouping.rs`, `structure.rs`, `projected_group.rs`: change reports returned to the caller, the chapter-boundary rule, grouping of typed edits, structural commands in the session, and the `ProjectedGroup` adjustments.
+- `editing_session.rs`: the facade, with the capabilities placed in the owning submodules as `impl EditingSession` blocks.
+- `document/edit.rs`, `manuscript.rs`, `storage.rs`, `storage/journal.rs`, `error.rs`: the small supporting changes; no `Error` variant was added or removed. `src/ui/smoke/projected_group.rs` follows the new signatures.
+- Tests: the `editing_session/tests/` files (recording, flush, structural, failure, reconcile, measure) and the shared book fixtures (`testing::book_fixture`: NFR_01 is 100 chapters and 150,000 words, NFR_02 is 100 chapters and 200,000 words).
+
+Assumptions used ([ASSUMED] in the plan, no owner decision yet):
+
+- OQ-M5-24: the MC-03 measurements are ordinary tests, not `#[ignore]` tests as M5D-16 says, because the counted CI step requires ignored == 0. Their correctness assertions always run; the timing and memory thresholds apply only with `STESURA_MEASURE=1` in a release build with one test thread. No wall-clock assertion runs in CI. This deviation needs owner or architect confirmation.
+- OQ-M5-13: an Undo that leaves an orphan section file (MR-12) stays documented and is not fixed.
+- OQ-M5-26: after `KeepMine` the book reloads and `manuscript()` shows the disk text; the session text lives in the retained copy.
+- OQ-M5-29: a section heading inside a cross-chapter deletion is titled and marked together; the titled chapter wins.
+- OQ-M5-31: `Display` of `StorageFailure` states the outcome with no path and no manuscript text.
+- OQ-M5-33: the counted core test floor is raised only (never lowered).
+- Placement deviations logged in section 6 of the plan: the production `assert_send` block was created early in `send_assertions.rs` and moved into `flush_worker.rs`; the manual test clock lives in `clock.rs` under cfg(test); module and test-file stubs were created in Wave 1; capability code sits in the owning submodules instead of the facade.
+
+MC-03 evidence (measured while writing this checkpoint, on the SHA above; the numbers were not recorded by an earlier task, so they are measured again here):
+
+- Hardware: 11th Gen Intel Core i7-11850H @ 2.50 GHz, 4 logical CPUs visible, 30 GiB RAM, Linux x86_64.
+- Toolchain: rustc 1.100.1 (20ddd0171 2026-11-25), cargo 1.100.1, pinned by `rust-toolchain.toml`.
+- Build flags: `--release` (default release profile, no `-C target-cpu=native`), `--locked`.
+- Command: `STESURA_MEASURE=1 cargo test --locked -p stesura-core --release editing_session::tests::measure -- --test-threads=1 --nocapture`. Result: exit 0, 6 passed, 0 failed, 0 ignored, 13.34 s.
+
+| Measurement | Fixture | Observed | Budget |
+| --- | --- | --- | --- |
+| Recording latency, 1,000 typed edits spread over 100 chapters (NFR-01) | NFR_01, 150,000 words | p50 57.407 us, p95 61.775 us, max 89.701 us | p95 below 10 ms |
+| Recording latency while a flush holds the book (NFR-01) | NFR_01 | p50 55.307 us, p95 59.725 us, max 73.351 us | p95 below 10 ms |
+| `replace_projected` with the full projection comparison, 100 edits (M5D-17) | NFR_01 | p50 373.033 us, p95 388.077 us, max 748.554 us | reported, not optimised |
+| Resident growth of 50 groups (NFR-03) | NFR_02, 200,000 words | 0 KiB (VmRSS delta) | provisional ceiling 65,536 KiB |
+
+Caveats: the budget is met by a wide margin on this one machine and one run; it is not a statistical study. The resident delta is read from `VmRSS` in `/proc/self/status` and comes out as 0 KiB, so it shows the history did not measurably grow the resident set (each group shares the untouched chapter allocations and the edited chapter is small), but it does not give a useful memory figure: the provisional 64 MiB ceiling cannot be tightened from this number, and the allocation sharing is established by the always-on test `fifty_groups_keep_at_most_one_live_chapter_version_per_group_and_share_the_rest`, not by the resident figure. The flush cost is covered by the always-on test that one edit in one chapter writes exactly that chapter file (NFR-06), not by a timing.
+
+Local gate results (observed in this checkpoint task on the SHA above, from `/home/stesura-dev/stesura-m5`):
+
+| Gate | Result |
+| --- | --- |
+| `cargo test --locked -p stesura-core` | exit 0, 872 passed in the library, 1 passed in the doctests (873 counted), 0 failed, 0 ignored |
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo tree --locked -p stesura-core`, matches for gtk, gio or glib | 0 |
+| `git diff main --stat -- Cargo.lock` | empty (no new package, NFR-07) |
+
+New test floor: **873** in the `test "$passed" -ge N` step of `.github/workflows/application.yml` and in `CORE_TEST_FLOOR` of `tests/test_packaging.py` (raised from 690), committed in 80f090d. The remaining AGENTS.md section 5 gates (the workspace with `--no-default-features` and `--all-features`, the Python contract tests, the xvfb smoke with the golden diff, the keyboard smoke, cargo-deny) were not re-run for this checkpoint; their results are not claimed here.
+
+State of the evidence: implemented (code and tests in the commits above); locally observed (the table above); CI-verified: **pending**. The exact-SHA CI runs have not been observed yet and no CI result is claimed. Nothing here establishes UAT or release readiness; the UAT gates stay separate.
+
+Known gaps:
+
+- OQ-M5-27: the outcome of an external writer adding a chapter, or changing order or titles in `book.toml`, while the session is dirty is not specified; the tests accept `ExternalChange` or `Unrecoverable`, require no panic and no lost prose, and the exact outcome needs an architect decision.
+- OQ-M5-28: change reports reach views only as return values; forwarding them to every view is Milestone 6.
+- The GTK editor (`ui/editor_view.rs`) is still not connected to `EditingSession`; it keeps its single-chapter text view with native undo.
+- MR-12: the orphan section file left by an Undo is still documented, not fixed.
+- OQ-M5-24 is awaiting confirmation (see the assumptions).
+
+Next step: observe the exact-SHA CI on the pushed branch and replace "pending" with the observed result, then Milestone 6 (connect the editor to `EditingSession` and define the forwarding of change reports).

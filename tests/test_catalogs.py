@@ -368,8 +368,9 @@ def split_arguments(tokens, opening):
     end = closing(tokens, opening)
     arguments, current, index = [], [], opening + 1
     while index < end:
-        stop = closing(tokens, index) if tokens[index].value in OPENING else index
-        if tokens[index].value == ",":
+        punctuation = tokens[index].kind == "punct"
+        stop = closing(tokens, index) if punctuation and tokens[index].value in OPENING else index
+        if punctuation and tokens[index].value == ",":
             arguments.append(current)
             current = []
         else:
@@ -730,6 +731,10 @@ class ScanProofs(FixtureCase):
 
     def test_translated_source_passes(self):
         self.assertEqual(self.scan(CLEAN_SOURCE), [])
+
+    def test_comma_string_literal_is_not_an_argument_separator(self):
+        # A "," msgid (the thousands separator) is one literal, not the comma between arguments.
+        self.assertEqual(self.scan('fn f() { pgettext("thousands separator", ","); }'), [])
 
     def test_excluded_modules_are_not_scanned(self):
         self.put("src/ui/view.rs", "")

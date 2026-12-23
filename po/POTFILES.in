@@ -7,6 +7,16 @@ src/ui/editor_view.rs
 src/ui/window.rs
 src/ui/error_text.rs
 src/ui/library_text.rs
+src/ui/accelerators.rs
+src/ui/book_pane.rs
+src/ui/close_guard.rs
+src/ui/corner_status.rs
+src/ui/failure_text.rs
+src/ui/go_to.rs
+src/ui/library_dir.rs
+src/ui/margin_pane.rs
+src/ui/save_banner.rs
+src/ui/shortcuts_dialog.rs
 src/ui/smoke.rs
 src/ui/smoke/recovery.rs
 src/ui/smoke/failure.rs

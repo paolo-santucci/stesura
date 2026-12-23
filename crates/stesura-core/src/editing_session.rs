@@ -39,6 +39,7 @@ pub use boundary::{BoundaryKey, BoundaryRefusal};
 pub use change_report::{ChangeReport, ChapterChange, HistoryStep, Place};
 pub use clock::{Clock, SystemClock};
 pub use failure::{FlushState, SessionError, StorageFailure};
+pub use formatting::{BlockLook, FormatRequest};
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
 pub use span_map::{SpanMap, SpanStep};

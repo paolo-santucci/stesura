@@ -263,7 +263,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     }
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
-         .page-surface text {{\n  color: {ink};\n}}\n\
+         .page-surface text {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n  padding: {top}px {x}px {bottom}px;\n{edge}}}\n\
          .page-surface .page-muted {{\n  color: {muted};\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
@@ -595,7 +595,11 @@ mod tests {
                 continue;
             }
             let text = fs::read_to_string(&path).expect("source file is readable");
-            let found = colour_literals(&text);
+            // Production code only: test modules legitimately spell the needles out, and the
+            // GTK/PageTheme accessors `.rgba()` and `foreground_rgba()` are not colour literals.
+            let production = text.split("#[cfg(test)]").next().unwrap_or("");
+            let without_accessors = production.replace(".rgba(", "").replace("_rgba(", "");
+            let found = colour_literals(&without_accessors);
             if !found.is_empty() {
                 offenders.push(format!("{}: {found:?}", path.display()));
             }

@@ -1,0 +1,95 @@
+schema-version: 2
+last-updated: "2026-12-23T22:49:56.505Z"
+active-plan: null
+last-plan: "/home/stesura-dev/stesura/docs/plans/archive/sp-20261223-m6-continuous-editor-plan.md"
+
+# Owned by the short-plan skill. update-status preserves verbatim.
+short-plan:
+  feature: null
+  slug: null
+  auto: false
+  request-type: null      # bug-fix | feature
+  workflow: null          # quick | canonical
+  parent:                 # null fields when standalone
+    spec: null            # LP-spec path
+    plan: null            # LP-plan path
+    milestone: null       # milestone number
+    frs: null             # comma-separated FR IDs from LP milestone brief
+  paths:
+    spec: null
+    plan: null
+    assess-dir: null
+  phases:
+    brainstorm: pending   # pending | done | skipped
+    assess: pending
+    triage: pending
+    spec: pending
+    plan: pending
+    build: pending
+  approvals:
+    spec: null            # null | approved | "<rejection note>"
+    plan: null
+  rejection-note: null
+  build-progress:
+    current-wave: null
+    waves-completed: []
+
+# Owned by the long-plan skill. update-status preserves verbatim.
+long-plan:
+  feature: "Plan Stesura from the current code to 1.0 (docs/SPECIFICATION.md v0.5, docs/canon/ui-design-bible.md, docs/canon/product-vision.md; implemented state in DEVELOPMENT.md). Detail up to the first user test; only outline the optional feature modules, import/export and release after it. First user test keeps the bar in docs/IMPLEMENTATION.md (single and facing pages, Outline Cards, Italian spellcheck, basic PDF export). Foundations first: split the GTK-free core into its own crate, add translation catalogs and the feature registry. Continuous editor built on GtkTextView over the multi-chapter edit session; each chapter on its own sheet (space before its first paragraph, sheet edges drawn behind), editing, selection and scrolling uninterrupted across chapters; an early experiment validates the drawing under scroll and resize, falling back to a custom widget. Custom paginated widget (from spikes/native-pagination) comes later for single and facing pages. One Undo history per book, shared by all views, discarded on close. On-disk format may change without migration (no real writing exists). Short owner hands-on checks on real GNOME after the continuous editor and after the page views. No dates; milestones ordered by dependency and risk with acceptance gates."
+  slug: "stesura-1-0"
+  auto: false
+  request-type: feature
+  paths:
+    spec: "/home/stesura-dev/stesura/docs/specs/lp-20261217-stesura-1-0-spec.md"
+    plan: "/home/stesura-dev/stesura/docs/plans/lp-20261217-stesura-1-0-plan.md"
+    assess-dir: "/home/stesura-dev/stesura/docs/specs/lp-20261217-stesura-1-0-assessment"
+  phases:
+    brainstorm: done
+    assess: done
+    spec: done
+    plan: done
+  approvals:
+    spec: approved
+
+# Pending-consolidation: archived plans whose ## Spec Impact section
+# carries unconsolidated canon deltas. Populated by the short-plan and
+# long-plan orchestrators at plan archive time (Phase 1 of the KB
+# consolidation workflow). update-status preserves this array VERBATIM —
+# it never adds, removes, or modifies entries.
+# Item schema: {plan-id: <archived-filename-stem>, archived-date: YYYY-MM-DD, has-spec-impact: true|false}
+# Drained by the Phase 2 finalize-plan skill (not yet built).
+pending-consolidation: []
+
+# Content sections (owned by update-status).
+recently-completed:
+  - {date: 2026-12-23, summary: "M6 continuous editor built on EditingSession and published as draft PR #26; application and Flatpak CI green on a0eaf11 after three CI-found defects were fixed (Italian smoke twice, GTK double init in unit tests)"}
+  - {date: 2026-12-23, summary: "Closed short plan sp-20261223-m6-continuous-editor; spec and plan archived (not committed), no Spec Impact; owner check 1 (MC-03) not performed"}
+  - {date: 2026-12-23, summary: "Recorded the owner verdicts of the M3 experiments in draft PR #25 (docs only, not merged)"}
+  - {date: 2026-12-23, summary: "Merged PR #24 (M5 editing session) as 22d4aa8; PR #23 (M3 canon decisions) and PR #22 (M4 rework to ADR-15) merged earlier"}
+
+in-progress:
+  - title: "M6 continuous editor, draft PR #26"
+    state: "Built; application and Flatpak CI green on a0eaf11. Owner check 1 not performed, LP Milestone 6 stays [~]."
+    touched: [DEVELOPMENT.md, src/ui/, crates/stesura-core/src/editing_session/, docs/testing/owner-check-1.md]
+    next-step: "Owner runs docs/testing/owner-check-1.md on GNOME Wayland, then decides the merge"
+    blocker: "Owner check 1 (Orca, IBus, Wayland)"
+  - title: "M3 experiment verdicts, draft PR #25"
+    state: "Docs only, not merged."
+    touched: [DEVELOPMENT.md]
+    next-step: "Owner merges when satisfied"
+    blocker: null
+
+next-steps:
+  - "After owner check 1 passes: flip LP Milestone 6 to [x] and run M7 with /short-plan-step"
+  - "Owner decisions: input-to-render p95 at book end 50.752 ms vs assumed 50 ms (one run, dev host); 'Keep my text' label (OQ-M5-26); about 93 [ASSUMED] OQ-M6 items; OQ-M5-24, OQ-M5-27, OQ-27"
+  - "Spec gaps left by M6: FR-13 registry owns sheet rect, FR-18 and FR-27 zoom scaling of gaps and indents, FR-29 rename popover anchor, FR-50 partly, FR-20 wrapped title"
+  - "Commit the uncommitted orchestration files in the main checkout (STATUS.yaml, archived plans and specs, docs/_close-log.jsonl); it sits on docs/book-file-format, already merged"
+  - "M3 leftovers not performed: IBus checks (A-IME-MANUAL, C-MANUAL), AT-SPI readback; recreate the dev container for the AT-SPI bus"
+  - "After merges: remove worktrees stesura-m6 and stesura-m3verdict; delete local branch docs/book-file-format and retired feature/application"
+
+known-issues:
+  - {severity: warning, description: "On main the live editor is still the single-chapter one until PR #26 is merged", impact: high, workaround: null}
+  - {severity: warning, description: "Orca, IME and Wayland acceptance unverified for the M6 editor, UAT 0/6", impact: medium, workaround: null}
+  - {severity: warning, description: "The GTK smoke became unstable on the dev host late on 2026-12-23 with no code change (cause not found); CI did not show it", impact: low, workaround: "Judge the smoke by the exact-SHA CI run"}
+  - {severity: warning, description: "GTK does not register with AT-SPI while GDK_DEBUG=no-vsync keeps the frame clock busy", impact: low, workaround: "Unset GDK_DEBUG for accessibility readback"}

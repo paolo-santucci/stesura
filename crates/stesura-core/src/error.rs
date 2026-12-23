@@ -24,7 +24,12 @@ pub enum Error {
     /// A durable intent is pending; `Library::recover_pending` must run first.
     RecoveryRequired,
     /// The session saw a storage failure and may have published part of a
-    /// write. Every further edit, undo or redo returns this until reopened.
+    /// write; every further edit, undo or redo returned this until reopened.
+    ///
+    /// `EditingSession` no longer produces it: a storage failure is reported as
+    /// a `StorageFailure` and the session keeps accepting edits (M5D-12). The
+    /// variant stays only so that callers that still match it keep compiling;
+    /// removing it is left to the milestone that changes the GTK shell.
     ReopenRequired,
     /// The caller's projection or projected group no longer matches the
     /// session, or the group was invalidated by an earlier rejected edit.

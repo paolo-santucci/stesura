@@ -9,10 +9,9 @@
 //! re-baselined silently. What the result means for the session (clear the
 //! history, adopt the returned book and manuscript) is the caller's decision.
 
-// Not yet read by the session; the failure handling task wires it in.
-#![allow(dead_code)]
-
-use super::failure::StorageFailure;
+use super::failure::{FlushState, StorageFailure};
+use super::history::History;
+use super::{BookSlot, EditingSession};
 use crate::manuscript::Manuscript;
 use crate::markdown::serialise_chapter;
 use crate::storage::{Library, OpenedBook, RetainedCopy};
@@ -21,7 +20,7 @@ use uuid::Uuid;
 
 /// The user's choice after an external change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Reconcile {
+pub enum Reconcile {
     /// Keep the session text in the conflicts area and continue from the disk.
     KeepMine,
     /// Load the disk again and put the session text back where only the
@@ -32,16 +31,16 @@ pub(super) enum Reconcile {
 /// A chapter changed both by the session and on disk: the book holds the disk
 /// text and `retained` holds the session text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ChapterConflict {
+pub struct ChapterConflict {
     /// The chapter, which may no longer exist on disk (EC-39).
-    pub(super) chapter: Uuid,
+    pub chapter: Uuid,
     /// The copy of the session text, readable with [`Library::read_retained`].
-    pub(super) retained: RetainedCopy,
+    pub retained: RetainedCopy,
 }
 
 /// What a reconciliation kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Reconciled {
+pub enum Reconciled {
     /// Every chapter the session changed was retained; the manuscript is the
     /// disk text.
     KeptMine {
@@ -185,6 +184,84 @@ fn reload_and_reapply(
         manuscript: merged,
         outcome: Reconciled::Reapplied { conflicts },
     })
+}
+
+/// The session side of the choice after an external change (FR-26, M5D-09).
+impl EditingSession {
+    /// Applies the author's choice after an external change. Only in
+    /// `Failed(ExternalChange)`; in any other state it returns `Ok(None)` and
+    /// touches nothing.
+    ///
+    /// `KeepMine` keeps the session text in the conflicts area and continues
+    /// from the disk. `ReloadAndReapply` continues from the disk with the
+    /// session's own changes put back where the disk did not change them; a
+    /// chapter changed on both sides keeps the disk text and its session text is
+    /// retained, so no text is dropped. Neither overwrites a file changed
+    /// outside Stesura or re-baselines silently.
+    ///
+    /// On success the session adopts the reloaded book and manuscript, the
+    /// history is cleared (its actions describe text that no longer exists) and
+    /// the state is `Clean`, or `Dirty` when reapplied text still has to be
+    /// written. A job still in flight is waited for first.
+    ///
+    /// # Errors
+    /// The classified [`StorageFailure`] of the retention or the reload:
+    /// `ExternalChange` when a retained path holds other bytes (the author may
+    /// choose again), `Unrecoverable` for a damaged book, journal or conflicts
+    /// area, and `NothingWritten` otherwise. The prose, the history and the
+    /// state are then unchanged.
+    pub fn reconcile(
+        &mut self,
+        choice: Reconcile,
+    ) -> std::result::Result<Option<Reconciled>, StorageFailure> {
+        if self.worker.in_flight.is_some() {
+            match self.worker.wait_reply() {
+                Ok(reply) => self.receive_reply(reply),
+                Err(failure) => self.lose_book(failure),
+            }
+        }
+        if !matches!(
+            self.state,
+            FlushState::Failed(StorageFailure::ExternalChange)
+        ) {
+            return Ok(None);
+        }
+        let BookSlot::Home(opened) = &self.book else {
+            return Err(StorageFailure::Unrecoverable {
+                cause: std::sync::Arc::new(Error::InvalidBook),
+            });
+        };
+        let Reconciliation {
+            book,
+            manuscript,
+            outcome,
+        } = reconcile(&self.library, opened, &self.live, choice)?;
+        // The book on disk is the new baseline; what the session holds beyond
+        // it still has to be written.
+        let persisted =
+            Manuscript::from_book(&book).map_err(|error| StorageFailure::Unrecoverable {
+                cause: std::sync::Arc::new(error),
+            })?;
+        let in_step = manuscript == persisted;
+        self.manifest = book.manifest.clone();
+        self.book = BookSlot::Home(Box::new(book));
+        self.live = manuscript;
+        self.history = History::default();
+        self.deletion_run = None;
+        let live = &self.live;
+        self.identify
+            .retain(|chapter| live.chapters().iter().any(|c| c.id() == *chapter));
+        self.schedule.clear();
+        self.schedule.resume();
+        if in_step {
+            self.identify.clear();
+            self.state = FlushState::Clean;
+        } else {
+            self.schedule.note_edit(self.clock.now());
+            self.state = FlushState::Dirty;
+        }
+        Ok(Some(outcome))
+    }
 }
 
 #[cfg(test)]

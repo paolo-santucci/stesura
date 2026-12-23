@@ -36,6 +36,7 @@ pub use change_report::{ChangeReport, ChapterChange, HistoryStep, Place};
 pub use clock::{Clock, SystemClock};
 pub use failure::{FlushState, SessionError, StorageFailure};
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
+pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
 pub use structure::{CompositeStep, StructuralRequest};
 
 use flush_schedule::FlushSchedule;

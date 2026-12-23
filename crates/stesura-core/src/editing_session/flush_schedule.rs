@@ -6,9 +6,6 @@
 //! 5000 ms bound is inclusive (OQ-M5-32). After a failed flush a retry is due
 //! 800 ms later and again 800 ms after each further failure (M5D-08).
 
-// Not yet read by the session; TASK-23 wires it in.
-#![allow(dead_code)]
-
 use std::time::{Duration, Instant};
 
 /// Quiet period after the last edit before a flush is due.

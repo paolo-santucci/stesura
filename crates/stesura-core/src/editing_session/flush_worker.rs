@@ -210,8 +210,18 @@ impl FlushWorker {
     ///
     /// # Errors
     /// The panic payload of the worker thread, if it panicked.
-    #[cfg_attr(not(test), allow(dead_code))] // Called by close (TASK-24).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn shutdown(mut self) -> thread::Result<()> {
+        self.stop()
+    }
+
+    /// Ends the loop, waits for a running job and joins the thread, keeping
+    /// the handle. A second call, and the drop that follows, find nothing left
+    /// to join, so a worker panic is reported once, to the caller of the first.
+    ///
+    /// # Errors
+    /// The panic payload of the worker thread, if it panicked.
+    pub(super) fn stop(&mut self) -> thread::Result<()> {
         // Dropping the sender ends the worker loop after the job in flight.
         self.jobs = None;
         match self.thread.take() {
@@ -353,7 +363,11 @@ impl EditingSession {
             }
         }
         let idle = self.worker.in_flight.is_none();
-        let due = matches!(self.state, FlushState::Dirty) && self.schedule.is_due(self.clock.now());
+        // A failed flush retries on the schedule's retry deadline; after an
+        // external change or an unrecoverable failure the schedule is
+        // suspended and has no deadline (M5D-08).
+        let flushable = matches!(self.state, FlushState::Dirty | FlushState::Failed(_));
+        let due = flushable && self.schedule.is_due(self.clock.now());
         if idle && due && matches!(self.book, BookSlot::Home(_)) {
             self.start_flush();
         }
@@ -361,15 +375,17 @@ impl EditingSession {
     }
 
     /// When the host must call [`poll`](Self::poll) next: the instant the
-    /// debounce policy makes a flush due, or a short interval while a job is in
-    /// flight, so its reply is collected. `None` when the text is clean or a
-    /// failed flush is waiting for the caller.
+    /// debounce policy makes a flush due (after a retryable failure, the retry
+    /// instant), or a short interval while a job is in flight, so its reply is
+    /// collected. `None` when the text is clean or a failure waits for the
+    /// author: after an external change or an unrecoverable failure there is no
+    /// automatic retry (M5D-08).
     #[must_use]
     pub fn next_flush_deadline(&self) -> Option<Instant> {
         if self.worker.in_flight.is_some() {
             return self.clock.now().checked_add(REPLY_POLL_INTERVAL);
         }
-        if !matches!(self.state, FlushState::Dirty) {
+        if !matches!(self.state, FlushState::Dirty | FlushState::Failed(_)) {
             return None;
         }
         self.schedule.due_at()
@@ -427,7 +443,7 @@ impl EditingSession {
             other => {
                 self.book = other;
                 if !matches!(self.state, FlushState::Failed(_)) {
-                    self.state = FlushState::Failed(book_unavailable());
+                    self.fail(book_unavailable());
                 }
                 return;
             }
@@ -449,7 +465,7 @@ impl EditingSession {
         if let Err(failure) = self.worker.submit(job) {
             // The job, and the book in it, is gone with the worker.
             self.book = BookSlot::Lost;
-            self.state = FlushState::Failed(failure);
+            self.fail(failure);
             return;
         }
         self.worker.in_flight = Some(generation);
@@ -458,23 +474,23 @@ impl EditingSession {
     }
 
     /// The worker is gone: the book it held is lost.
-    fn lose_book(&mut self, failure: StorageFailure) {
+    pub(super) fn lose_book(&mut self, failure: StorageFailure) {
         self.worker.in_flight = None;
         self.book = BookSlot::Lost;
-        self.state = FlushState::Failed(failure);
+        self.fail(failure);
     }
 
     /// Takes the book back from a reply and, on success, folds the identifiers
     /// of the saved chapters into the live text and every history state
     /// (FR-22). On failure the book comes home and the prose stays as it is
     /// (FR-24); the retry policy is not decided here.
-    fn receive_reply(&mut self, reply: FlushReply) {
+    pub(super) fn receive_reply(&mut self, reply: FlushReply) {
         let expected = self.worker.in_flight.take();
         if expected != Some(reply.generation) {
             // Another flush than the one this session waits for: its book and
             // text cannot be trusted, so nothing of it is applied.
             self.book = BookSlot::Lost;
-            self.state = FlushState::Failed(StorageFailure::Unrecoverable {
+            self.fail(StorageFailure::Unrecoverable {
                 cause: Arc::new(Error::Io(io::Error::other(
                     "the flush reply is of another generation",
                 ))),
@@ -495,16 +511,12 @@ impl EditingSession {
                 }
                 None => self.book = BookSlot::Lost,
             }
-            // The text is still ahead of the disk.
-            if !self.schedule.is_dirty() {
-                self.schedule.note_edit(self.clock.now());
-            }
-            self.state = FlushState::Failed(failure);
+            self.fail(failure);
             return;
         }
         let Some(book) = book else {
             self.book = BookSlot::Lost;
-            self.state = FlushState::Failed(book_unavailable());
+            self.fail(book_unavailable());
             return;
         };
         // The write is durable: if the book cannot be read back as a
@@ -514,7 +526,7 @@ impl EditingSession {
         let persisted = match persisted {
             Ok(persisted) => persisted,
             Err(error) => {
-                self.state = FlushState::Failed(StorageFailure::Unrecoverable {
+                self.fail(StorageFailure::Unrecoverable {
                     cause: Arc::new(error),
                 });
                 return;
@@ -540,6 +552,8 @@ impl EditingSession {
             self.history.fold_back(sent, saved);
             self.live.replace_shared(sent, saved);
         }
+        // A durable flush ends any suspension: the cause is gone (FR-28).
+        self.schedule.resume();
         self.state = if self.schedule.is_dirty() {
             FlushState::Dirty
         } else {

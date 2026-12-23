@@ -30,7 +30,7 @@ pub(super) fn message(error: &Error) -> String {
         Error::DuplicateIdentifier => gettext("Two parts of this book share the same identifier. Nothing was changed."),
         Error::InvalidEncoding => gettext("This book contains text that is not valid UTF-8. Nothing was changed."),
         Error::UnsupportedVersion => gettext("This book was saved in a format version that this Stesura cannot read. Nothing was changed."),
-        Error::InvalidSidecar => gettext("A companion file of this book cannot be trusted. Nothing was changed."),
+        Error::InvalidItem => gettext("A note, Darling or section file of this book is damaged. It was kept unchanged and nothing was changed."),
         Error::InvalidRegistry => gettext("The library settings file is damaged. Stesura is using default settings and will not change the file."),
         Error::UnknownFeature => gettext("This feature is not part of this version of Stesura. Nothing was changed."),
     }
@@ -44,7 +44,7 @@ mod tests {
     use stesura_core::Error;
 
     const IO_TEXT: &str = "SEGRETO-7f3a /home/x/book.toml 0f8fad5b-d9cb-469f-a165-70867728950e";
-    const NOTHING_CHANGED: &str = "Nothing was changed.";
+    const NOTHING_CHANGED: &str = "nothing was changed.";
 
     /// The messages of the seven document format errors of M4.
     fn document_format_errors() -> [Error; 7] {
@@ -55,7 +55,7 @@ mod tests {
             Error::DuplicateIdentifier,
             Error::InvalidEncoding,
             Error::UnsupportedVersion,
-            Error::InvalidSidecar,
+            Error::InvalidItem,
         ]
     }
 
@@ -101,7 +101,10 @@ mod tests {
     #[test]
     fn document_format_errors_state_that_nothing_was_changed() {
         for error in document_format_errors() {
-            assert!(message(&error).contains(NOTHING_CHANGED), "{error:?}");
+            assert!(
+                message(&error).to_lowercase().contains(NOTHING_CHANGED),
+                "{error:?}"
+            );
         }
     }
 

@@ -1,58 +1,17 @@
-//! Stored record types of a document: placeholders, notes and darlings.
+//! Stored record types of a document: notes, darlings and section data.
 //!
-//! A record is stored apart from the text it belongs to (placeholders in
-//! `annotations.toml`, notes and darlings in their own files). Constructors check
-//! only the record itself. They never look at chapter text, so a record whose
+//! A record is stored apart from the text it belongs to (one file per item, in
+//! its own folder). A placeholder is not a record: it lives in the text as an
+//! inline. The types here never look at chapter text, so a record whose
 //! identifier occurs in no text is accepted unchanged; reconciling records with
-//! the text is a later concern (M7).
+//! the text is a later concern (M7), except that a section note with no marker is
+//! reported as an orphan by `BookDocument::section_issues` (FR-37).
+//!
+//! Every item body is read with `parse_item_body`: it holds no typed anchor,
+//! placeholder or section marker (MR-07).
 
-use super::model::{AnchorId, Body, DarlingId, NoteId, PlaceholderId};
-use crate::{Error, Result};
+use super::model::{AnchorId, Body, DarlingId, NoteId, SectionId};
 use uuid::Uuid;
-
-/// The stored side of a placeholder inline: its label text and resolved flag.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlaceholderRecord {
-    id: PlaceholderId,
-    text: String,
-    resolved: bool,
-}
-
-impl PlaceholderRecord {
-    /// Builds a record, taking ownership of `text` only on success.
-    ///
-    /// Tabs, newlines and any other Unicode are kept as given. The record does
-    /// not have to match any placeholder in the text.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::UnsupportedText`]: `text` contains `'\r'` or NUL, which the
-    ///   storage format cannot round-trip.
-    pub fn new(id: PlaceholderId, text: String, resolved: bool) -> Result<Self> {
-        if text.contains(['\r', '\0']) {
-            return Err(Error::UnsupportedText);
-        }
-        Ok(Self { id, text, resolved })
-    }
-
-    /// The identifier of the placeholder this record describes.
-    #[must_use]
-    pub fn id(&self) -> PlaceholderId {
-        self.id
-    }
-
-    /// The placeholder's label text.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// Whether the author marked the placeholder as resolved.
-    #[must_use]
-    pub fn resolved(&self) -> bool {
-        self.resolved
-    }
-}
 
 /// What a note is attached to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +20,8 @@ pub enum NoteTarget {
     Book,
     /// One chapter, by its UUID.
     Chapter(Uuid),
+    /// One section, by its identifier. The section need not exist in the text.
+    Section(SectionId),
     /// One anchor inside a chapter's text.
     Anchor(AnchorId),
 }
@@ -72,17 +33,23 @@ pub struct Note {
     pub id: NoteId,
     /// What the note is attached to.
     pub target: NoteTarget,
+    /// Position in the list of notes: notes are listed by `(order, id)` (FR-32).
+    pub order: i64,
     /// The note's content.
     pub body: Body,
 }
 
-/// Where a darling was set aside from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where a darling was set aside from (FR-33). It marks nothing in the chapter.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DarlingOrigin {
     /// The chapter the passage came from.
     pub chapter: Uuid,
-    /// The anchor it was attached to, if any.
-    pub anchor: Option<AnchorId>,
+    /// The section it came from, if the chapter had a marked one there.
+    pub section: Option<SectionId>,
+    /// The words just before the passage; empty when none were kept.
+    pub before: String,
+    /// The words just after the passage; empty when none were kept.
+    pub after: String,
 }
 
 /// A passage the author set aside (a "darling") and where it came from.
@@ -92,36 +59,41 @@ pub struct Darling {
     pub id: DarlingId,
     /// Where it came from; `None` when the origin is unknown.
     pub origin: Option<DarlingOrigin>,
+    /// Position in the list of Darlings: listed by `(order, id)`.
+    pub order: i64,
     /// The set-aside content.
     pub body: Body,
+}
+
+/// The data stored for one section of a chapter (FR-31).
+///
+/// The identifier is the file name of `sections/<uuid>.md` and is never repeated
+/// inside the file. Whether the text still holds the marker is not checked here:
+/// a card whose marker is gone is an orphan, kept and reported (FR-37).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SectionNote {
+    /// The section this data belongs to.
+    pub id: SectionId,
+    /// The section's card note.
+    pub card: Body,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::model::{Block, Inline, LineEnding, Paragraph, ParagraphStyle};
+    use crate::document::model::{
+        Block, Inline, LineEnding, Paragraph, ParagraphStyle, SectionMark,
+    };
 
     fn body(text: &str) -> Body {
         let paragraph =
             Paragraph::new(ParagraphStyle::Body, vec![Inline::Text(text.to_owned())]).unwrap();
-        Body::new(vec![Block::Paragraph(paragraph)], LineEnding::None).unwrap()
-    }
-
-    #[test]
-    fn placeholder_accepts_tab_and_unicode() {
-        let id = PlaceholderId::new();
-        let record = PlaceholderRecord::new(id, "a\tb \u{e8}\u{1F600}".to_owned(), true).unwrap();
-        assert_eq!(record.id(), id);
-        assert_eq!(record.text(), "a\tb \u{e8}\u{1F600}");
-        assert!(record.resolved());
-    }
-
-    #[test]
-    fn placeholder_refuses_cr_and_nul() {
-        for text in ["a\rb", "a\0b"] {
-            let result = PlaceholderRecord::new(PlaceholderId::new(), text.to_owned(), false);
-            assert!(matches!(result, Err(Error::UnsupportedText)), "{text:?}");
-        }
+        Body::new(
+            SectionMark::Unmarked,
+            vec![Block::Paragraph(paragraph)],
+            LineEnding::None,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -129,11 +101,13 @@ mod tests {
         let note = Note {
             id: NoteId::new(),
             target: NoteTarget::Book,
+            order: 0,
             body: body("n"),
         };
         let darling = Darling {
             id: DarlingId::new(),
             origin: None,
+            order: 0,
             body: body("d"),
         };
         let _: &Body = &note.body;
@@ -143,30 +117,42 @@ mod tests {
     }
 
     #[test]
-    fn note_target_covers_book_chapter_anchor() {
+    fn note_target_covers_book_chapter_section_anchor() {
         let chapter = Uuid::new_v4();
+        let section = SectionId::new();
         let anchor = AnchorId::new();
         let targets = [
             NoteTarget::Book,
             NoteTarget::Chapter(chapter),
+            NoteTarget::Section(section),
             NoteTarget::Anchor(anchor),
         ];
         assert_eq!(targets[1], NoteTarget::Chapter(chapter));
-        assert_eq!(targets[2], NoteTarget::Anchor(anchor));
+        assert_eq!(targets[2], NoteTarget::Section(section));
+        assert_eq!(targets[3], NoteTarget::Anchor(anchor));
         assert_ne!(targets[0], targets[1]);
-        let origin = DarlingOrigin {
-            chapter,
-            anchor: Some(anchor),
-        };
-        assert_eq!(origin.anchor, Some(anchor));
     }
 
     #[test]
-    fn record_with_id_absent_from_any_text_is_accepted_unchanged() {
-        let id = PlaceholderId::new();
-        let record = PlaceholderRecord::new(id, String::new(), false).unwrap();
-        assert_eq!(record.id(), id);
-        assert_eq!(record.text(), "");
-        assert!(!record.resolved());
+    fn darling_origin_holds_chapter_section_and_nearby_words() {
+        let origin = DarlingOrigin {
+            chapter: Uuid::new_v4(),
+            section: Some(SectionId::new()),
+            before: "the words before".to_owned(),
+            after: String::new(),
+        };
+        assert_eq!(origin.clone(), origin);
+        assert!(origin.after.is_empty());
+    }
+
+    #[test]
+    fn section_note_is_an_identifier_and_a_card_body() {
+        let id = SectionId::new();
+        let section = SectionNote {
+            id,
+            card: body("card"),
+        };
+        assert_eq!(section.id, id);
+        assert_eq!(section.card, body("card"));
     }
 }

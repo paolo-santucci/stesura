@@ -4,11 +4,12 @@ A Stesura book is a folder of plain-text files. The prose is Markdown and the
 information about it is TOML, so you can read, search, back up and convert a
 book without Stesura.
 
-> **Status: approved design, not yet implemented.** This page describes format
-> version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md)) on
-> 2026-12-22. The current development code still writes an earlier draft of it.
-> Until Stesura 1.0 the format can change without notice or migration: do not
-> keep real manuscripts in it. If this page and ADR-15 disagree, ADR-15 decides.
+> **Status: implemented in the development code, CI not yet observed.** This page
+> describes format version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md))
+> on 2026-12-22. The code on the ADR-15 rework branch reads and writes it and passes
+> its local gates (see the M4 rework checkpoint in `DEVELOPMENT.md`); exact-SHA CI
+> is pending. Until Stesura 1.0 the format can change without notice or migration:
+> do not keep real manuscripts in it. If this page and ADR-15 disagree, ADR-15 decides.
 
 ## A book folder
 
@@ -28,11 +29,53 @@ books/<book-uuid>/
   or reordering chapters changes `book.toml`, not the file names.
 - **One file per item** keeps conflicts small when a tool such as Syncthing
   copies the library between computers.
+- **`loose/` is part of the format but not yet written.** No operation creates a
+  loose card yet (it belongs to its own milestone); Stesura reads no file there.
 
 You may also see `.deleted-<chapter-uuid>.toml` (the record of a deleted
 chapter), `conflicts/` (versions kept after an interrupted save met an outside
 change) and hidden working files such as `.pending-save.toml` and
 `.write-lock`. Leave those to Stesura.
+
+### The save record
+
+Before a save that touches more than one file, Stesura writes
+`.pending-save.toml`: the operation (`text`, `document`, `append`, `split`,
+`merge`, `delete`, `restore` or `metadata`) and an ordered list of whole-file
+writes, each with the text the file must hold before and after. A file is named
+by its kind (`manifest`, `chapter`, `deleted-chapter`, `section`, `note` or
+`darling`) and its identifier, and its place in the book folder follows from
+those two alone; a record never carries a path. `book.toml` is written last.
+Replaying the record any number of times leaves the same files. A record that
+names another kind, an identifier that is not a lowercase UUID, a repeated file
+or a field Stesura does not know is refused as corrupt and kept as it is, and
+the book stays closed until it is dealt with. Read and edit the book only when
+no `.pending-save.toml` is present.
+
+### What recovery does with a divergence
+
+Recovery compares each file the record names with the text it recorded. A file
+that holds the old text is finished; one that already holds the new text is
+left alone. Anything else counts as changed outside Stesura: other text, bytes
+that are not UTF-8, a symlink (the file itself or the folder it sits in), a
+folder, a named pipe or any other kind of file. Stesura never reads or writes
+through such an entry.
+
+When one file has changed, or changes while recovery is writing, recovery stops
+writing. Every file stays exactly as it is on disk. The text Stesura meant to
+write, from the first file that was not finished onward, goes to
+`conflicts/<intent-uuid>/` under the same relative path, and
+`conflicts/<intent-uuid>/record.toml` is written last; then the record is
+cleared and the book opens with both versions available. A copy is never
+replaced: identical bytes already there are reused, and Stesura never deletes
+one.
+
+One exception: when the change is to a file the record meant to remove, the file
+stays and nothing is kept for that removal, because there are no new bytes to
+keep. If `conflicts` is itself a symlink or an ordinary file, recovery
+refuses, writes nothing and leaves `.pending-save.toml` in place, so the book
+stays closed until `conflicts` is fixed. Leftover `.tmp*` files from an
+interrupted write are ignored and never removed.
 
 ## Chapters
 
@@ -73,12 +116,40 @@ as read by `pandoc -f markdown`. The reference version is 3.15, copied in
 | Paragraph without indent (flush) | `[text]{.flush}` around the whole paragraph |
 | Verse | One stanza is a group of consecutive lines, each starting with `\| ` |
 | Section break | `***` alone |
-| Section marker | `[]{#s-<uuid>}` alone, at the start of a section |
+| Section marker | `[]{#s-<uuid>}` alone in its block, first in the chapter or directly after a `***` |
 | Point a note refers to | `[]{#a-<uuid>}` |
 | Placeholder | `[reminder]{#p-<uuid> .placeholder}` |
 
+The reminder of a placeholder is plain text on one line, with no bold, italic or other
+markup, and it may be empty (`[]{#p-<uuid> .placeholder}`). Characters that Markdown
+reads as markup are escaped with a backslash, as in the prose of the chapter. The
+reminder is not part of the chapter text: the placeholder counts as one position. A
+placeholder with an uppercase UUID, with another attribute, or whose reminder holds
+markup or spans several lines is kept byte for byte as text Stesura does not
+understand.
+
+A stanza is a group of consecutive lines, each `| ` followed by text. Each line holds
+the same marks as a paragraph, and the lines of a stanza are separated by one line
+feed, which counts as one position of the chapter text. A stanza is read only when
+every line has text that is not empty and does not start with a space or a tab. A
+bare `|`, a `| ` with nothing after it, a line that starts with two spaces or a tab
+after the bar, and a block that mixes a bar line with another line are kept byte for
+byte as text Stesura does not understand (Pandoc reads a bare `|` as an empty line
+of a line block; Stesura does not write one). In the editor, a line feed typed inside
+a line splits it into two lines of the same stanza, and removing the line feed joins
+them. An edit that would leave an empty line or a line that starts with a space or
+a tab is refused.
+
 Each element has exactly one spelling. For example, `_text_` is valid Markdown
-for italic, but Stesura does not write it.
+for italic, but Stesura does not write it. `_text_` and `__text__` are read as
+text Stesura does not understand and are kept byte for byte.
+
+Bold and italic nest in either order, as Pandoc reads them: `**a *b***`,
+`*a **b***`, `***a* b**` and `***a** b*`. `***text***` is one thing, bold around
+italic. Four or more stars in a row, a star next to a space (`* a*`) and an
+unclosed `**` are not marks, so they are kept as they are. An edit that would
+put two bold runs, or two italic runs, side by side, or italic around nothing but
+bold, is refused rather than rewritten.
 
 ### Sections
 
@@ -86,22 +157,63 @@ A section is the text between two `***` breaks. Sections have no title. The
 marker names the section that starts there, so the first section of a chapter has
 a marker but no `***` before it. A chapter without breaks usually has no marker.
 
-A plain `***` that you type in another editor is a normal break. Stesura adds the
-missing marker the next time it edits that chapter.
+The marker is a block of its own, separated by blank lines like any other block. It
+is read as a marker only in two places: as the first block of the chapter, or as
+the block right after a `***`. A second marker in the same section, a marker between
+two paragraphs, a marker with an uppercase or malformed UUID and the older
+spelling `*** {#s-<uuid>}` are text Stesura does not understand and are kept byte
+for byte. A marker takes no place in the text: only the `***` counts, as one
+position.
+
+A section may be empty. A chapter that is only a marker, a chapter that ends in a
+`***` (with or without the marker after it) and two `***` in a row are all kept
+exactly as written.
+
+A plain `***` that you type in another editor is a normal break. Opening a chapter
+never adds a marker to it. Stesura adds the missing markers the next time it edits
+that chapter.
 
 ### Literal characters
 
 A character that would be read as formatting is written with a backslash before
-it: `\*`, `\_`, `\[`, `\]`, `\<`, `\\` and the backtick always; others, such as
-`#`, `>` or `1.`, only where they would start a Markdown block. Typographic
-characters (`«»`, `“”`, `’`, `—`) are written as themselves.
+it: `\*`, `\_`, `\[`, `\]`, `\<`, `\\` and the backtick always. Others are
+escaped only where Pandoc 3.15 would read them as markup:
+
+- `~`, `^` and `$` when a character other than a space follows (subscript
+  `~x~`, superscript `^x^`, inline note `^[x]`, math `$x$`), and `~` or `+` next
+  to the same character;
+- `@` before a letter, a digit, `_` or `{`, unless a letter or digit comes before
+  it (a citation `@name`; `a@b.c` stays as it is);
+- `&` before a letter or `#`;
+- `#`, `>`, `-`, `+`, `=`, `|`, `:` and `%` as the first character of a paragraph (a
+  heading, a quote, a list, a line block, a title block, a rule such as `---`,
+  `___` or `***`, and the `+++` fence of an item file);
+- the `.` or `)` that ends a list marker at the start of a paragraph (`1.`, `a)`,
+  `(i)`, `(@)`), when a space or the end of the paragraph follows;
+- a space at either end of a paragraph, written `&#32;`, and every tab, written `&#9;`.
+
+Typographic characters (`«»`, `“”`, `’`, `—`) and the plain quote, apostrophe,
+`--` and `...` are written as themselves: Pandoc's smart typography changes
+their glyphs, not their meaning. The table is `RULES` in
+`crates/stesura-core/src/markdown/escape.rs`; the oracle test holds one sample
+for every character of every row.
 
 ### Anything else
 
 Markdown that Stesura does not support, such as headings, lists, tables, links,
 images, or a paragraph wrapped over several lines, is kept byte for byte and shown
 read-only. It is never rewritten or removed. A span with attributes Stesura does
-not know, `[text]{.something}`, keeps them, and its text stays editable.
+not know, `[text]{.something}`, keeps them byte for byte, and its text stays
+editable; bold, italic, underline, strike-through, anchors and placeholders may
+sit inside it.
+
+The attributes of such a span are a list of at most 256 bytes. The tokens are
+separated by one space. A token is `.class`, `#id` or `key=value`, where the value
+is bare or in double quotes (no double quote, backslash, brace or line feed
+inside). Anything else is kept as text Stesura does not understand: a list with
+a token starting `#s-`, `#a-` or `#p-`, with `.placeholder`, or with `.underline`
+or `.flush` next to other tokens, and a span inside another span, at any depth.
+Pandoc reads these as spans, but Stesura does not edit them.
 
 ## Items: sections, notes, Darlings, loose cards
 
@@ -131,13 +243,40 @@ Elisa trova il biglietto e capisce di essere seguita.
 - A parked section keeps its identifier, so its file in `sections/` stays valid.
   Loose cards do not count as words and are not exported.
 - A Darling leaves no mark in the chapter it came from.
-- Apart from `schema_version` and `kind`, the exact header keys are settled when
-  each feature is implemented. The `tags` key above is an example.
+- A section file has only `schema_version` for now; its identifier is the file
+  name and is never repeated inside (a header with an `id` key is damaged). The
+  `tags` key above is an example of data a later feature may add.
+- A note header has `order` (an integer) and `target`, an inline table:
+  `{ kind = "book" }`, or `{ kind = "chapter" | "section" | "anchor", id = "<uuid>" }`.
+  Notes are listed by `order`, and notes with the same `order` by identifier.
+  A target that points at something that no longer exists is kept.
+- A Darling header has `order` and, when known, an `[origin]` table with
+  `chapter`, `section` and the words just `before` and `after` the passage.
+- Every identifier in a header is lowercase and hyphenated, like a file name.
+  Keys that Stesura does not know are kept when it rewrites the file, and are
+  counted in the load report (the count only, never the key).
+- A file that cannot be read as an item (not a regular file, not UTF-8, no
+  header, a header that is not valid or describes another kind of file, or a
+  `schema_version` other than 2) is reported and left exactly as it is: Stesura
+  never rewrites or deletes it, and the book still opens. Names that are not a
+  lowercase `<uuid>.md` (an uppercase UUID, a title, `index.toml`, an editor's
+  temporary file) are not items and are ignored.
+- A folder that does not exist is the same as an empty one: nothing is deleted
+  because it is missing. A folder that is a link or a file is reported, not read,
+  and Stesura does not write into it.
+- There is no index of notes, Darlings or sections: each is one file, and nothing
+  lists them. Stesura creates, rewrites and removes these files as steps of a
+  saved change, the same way as chapters (a change that is interrupted is
+  finished or kept apart the next time the book is opened). The first file written
+  into a missing folder creates the folder. A change that would write to a file
+  that cannot be read as an item, or into a folder that is a link or a file, is
+  refused and nothing is written. A leftover `index.toml` is not read, rewritten
+  or deleted.
 
 ## `book.toml`
 
 It holds the book's title and settings, then one `[[chapters]]` entry per chapter
-**in reading order**, each with its identifier, kind, title and file. This is
+**in reading order**, each with its identifier, kind, file and, when it has one, title. This is
 the only place that records chapter titles and order.
 
 Every TOML document in a book has `schema_version = 2`. Stesura refuses to write

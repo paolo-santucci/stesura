@@ -10,10 +10,117 @@
 
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
+
+/// Parses the file-name form of an identifier: lowercase, hyphenated, 36
+/// characters, and nothing else.
+///
+/// `Uuid`'s own parser also accepts the simple, braced and URN forms and
+/// uppercase digits. A path built from such a value would differ from the name
+/// on disk, and one built from raw text could leave the book, so an identifier
+/// that enters from outside (an intent read from disk, a folder entry) is
+/// accepted only in the one form the layout writes (FR-29, FR-45, EC-44).
+pub(crate) fn parse_canonical_uuid(text: &str) -> Option<Uuid> {
+    let id = Uuid::try_parse(text).ok()?;
+    (id.hyphenated().to_string() == text).then_some(id)
+}
+
+/// Serde adapter for the identifiers of [`Tagged`]: written hyphenated, read
+/// only in the canonical form. The error carries no part of the text.
+mod canonical_id {
+    use super::parse_canonical_uuid;
+    use serde::de::Error as _;
+    use serde::{Deserialize, Deserializer, Serializer};
+    use uuid::Uuid;
+
+    pub(super) fn serialize<S: Serializer>(id: &Uuid, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&id.hyphenated())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Uuid, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        parse_canonical_uuid(&text)
+            .ok_or_else(|| D::Error::custom("identifier is not lowercase and hyphenated"))
+    }
+}
+
+/// A folder of a book whose set of entry names the baseline records (MR-11).
+///
+/// A folder is the unit of change detection for files the book does not name
+/// in advance: a file another tool adds, removes or renames there is an
+/// external change even when no recorded file differs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum BookDir {
+    /// `manuscript/`.
+    Manuscript,
+    /// `sections/`.
+    Sections,
+    /// `notes/`.
+    Notes,
+    /// `darlings/`.
+    Darlings,
+}
+
+impl BookDir {
+    /// Every folder the baseline tracks.
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Manuscript,
+        Self::Sections,
+        Self::Notes,
+        Self::Darlings,
+    ];
+
+    /// Path of the folder relative to its book directory.
+    pub(crate) fn relative_path(self) -> PathBuf {
+        PathBuf::from(match self {
+            Self::Manuscript => "manuscript",
+            Self::Sections => "sections",
+            Self::Notes => "notes",
+            Self::Darlings => "darlings",
+        })
+    }
+
+    /// The names of the entries of the folder below `book_dir`, sorted.
+    ///
+    /// Only names are read, never content, and every kind of entry counts: a
+    /// file, a directory or a symlink another tool leaves there is a change.
+    /// Names that start with `.tmp` are the orphans of an interrupted staging
+    /// step and belong to no version of the book, so they are skipped (FR-57,
+    /// EC-48). An absent folder is the empty set, so a folder that was never
+    /// created, or that sync removed while empty, is not a change (FR-39,
+    /// EC-05, EC-06).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidBook`] when the folder is a symlink or any non-directory;
+    /// [`Error::Io`] for an OS failure other than "not found". No error text
+    /// carries a path.
+    pub(crate) fn read_names(self, book_dir: &Path) -> Result<BTreeSet<OsString>> {
+        let path = book_dir.join(self.relative_path());
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_dir() => {}
+            Ok(_) => return Err(Error::InvalidBook),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+            Err(error) => return Err(error.into()),
+        }
+        let mut names = BTreeSet::new();
+        for entry in fs::read_dir(&path)? {
+            let name = entry?.file_name();
+            if !name.as_encoded_bytes().starts_with(b".tmp") {
+                names.insert(name);
+            }
+        }
+        Ok(names)
+    }
+}
 
 /// A file that belongs to a book, named by kind and identifier.
 ///
@@ -21,8 +128,15 @@ use uuid::Uuid;
 /// is to pick a variant. Serialised (journal intents, retained-copy records) as
 /// a table with a `kind` and, where the file has one, an `id`.
 ///
-/// `Note` and `Darling` carry a plain `Uuid` until the document model's
-/// `NoteId` and `DarlingId` exist; swapping the field type is the only change.
+/// `Section`, `Note` and `Darling` carry a plain `Uuid` until the document
+/// model's typed identifiers replace it; swapping the field type is the only
+/// change. The identifier of every variant is a `Uuid`, never text, so a path
+/// is built only from a kind and a validated identifier; text enters through
+/// [`parse_canonical_uuid`].
+///
+/// Every note, Darling and section is a file of its own. There is no variant for
+/// an index of them: a file that is not named here is no part of the format and
+/// is neither read nor written (FR-35).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(from = "Tagged", into = "Tagged")]
 pub(crate) enum BookFile {
@@ -32,14 +146,10 @@ pub(crate) enum BookFile {
     Chapter(Uuid),
     /// `.deleted-<id>.toml`, the retained record of a deleted chapter.
     DeletedChapter(Uuid),
-    /// `annotations.toml`.
-    Annotations,
-    /// `notes/index.toml`.
-    NotesIndex,
+    /// `sections/<id>.md`.
+    Section(Uuid),
     /// `notes/<id>.md`.
     Note(Uuid),
-    /// `darlings/index.toml`.
-    DarlingsIndex,
     /// `darlings/<id>.md`.
     Darling(Uuid),
 }
@@ -50,13 +160,26 @@ pub(crate) enum BookFile {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 enum Tagged {
     Manifest,
-    Chapter { id: Uuid },
-    DeletedChapter { id: Uuid },
-    Annotations,
-    NotesIndex,
-    Note { id: Uuid },
-    DarlingsIndex,
-    Darling { id: Uuid },
+    Chapter {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
+    DeletedChapter {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
+    Section {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
+    Note {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
+    Darling {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
 }
 
 impl From<Tagged> for BookFile {
@@ -65,10 +188,8 @@ impl From<Tagged> for BookFile {
             Tagged::Manifest => Self::Manifest,
             Tagged::Chapter { id } => Self::Chapter(id),
             Tagged::DeletedChapter { id } => Self::DeletedChapter(id),
-            Tagged::Annotations => Self::Annotations,
-            Tagged::NotesIndex => Self::NotesIndex,
+            Tagged::Section { id } => Self::Section(id),
             Tagged::Note { id } => Self::Note(id),
-            Tagged::DarlingsIndex => Self::DarlingsIndex,
             Tagged::Darling { id } => Self::Darling(id),
         }
     }
@@ -80,13 +201,16 @@ impl From<BookFile> for Tagged {
             BookFile::Manifest => Self::Manifest,
             BookFile::Chapter(id) => Self::Chapter { id },
             BookFile::DeletedChapter(id) => Self::DeletedChapter { id },
-            BookFile::Annotations => Self::Annotations,
-            BookFile::NotesIndex => Self::NotesIndex,
+            BookFile::Section(id) => Self::Section { id },
             BookFile::Note(id) => Self::Note { id },
-            BookFile::DarlingsIndex => Self::DarlingsIndex,
             BookFile::Darling(id) => Self::Darling { id },
         }
     }
+}
+
+/// File name of an item or chapter body: the hyphenated identifier and `.md`.
+fn item_name(id: &Uuid) -> String {
+    format!("{}.md", id.hyphenated())
 }
 
 /// The manifest of a listed book could not be read as text. The listing reports
@@ -103,62 +227,56 @@ impl BookFile {
     pub(crate) fn relative_path(&self) -> PathBuf {
         match self {
             Self::Manifest => PathBuf::from("book.toml"),
-            Self::Chapter(id) => Path::new("manuscript").join(format!("{}.md", id.hyphenated())),
+            Self::Chapter(id) => BookDir::Manuscript.relative_path().join(item_name(id)),
             Self::DeletedChapter(id) => PathBuf::from(format!(".deleted-{}.toml", id.hyphenated())),
-            Self::Annotations => PathBuf::from("annotations.toml"),
-            Self::NotesIndex => Path::new("notes").join("index.toml"),
-            Self::Note(id) => Path::new("notes").join(format!("{}.md", id.hyphenated())),
-            Self::DarlingsIndex => Path::new("darlings").join("index.toml"),
-            Self::Darling(id) => Path::new("darlings").join(format!("{}.md", id.hyphenated())),
+            Self::Section(id) => BookDir::Sections.relative_path().join(item_name(id)),
+            Self::Note(id) => BookDir::Notes.relative_path().join(item_name(id)),
+            Self::Darling(id) => BookDir::Darlings.relative_path().join(item_name(id)),
         }
     }
 
-    /// Whether the file is a sidecar or index, whose absence means "no records".
-    fn is_sidecar(&self) -> bool {
-        matches!(
-            self,
-            Self::Annotations | Self::NotesIndex | Self::DarlingsIndex
-        )
+    /// The folder whose name set guards this file, or `None` for a file that
+    /// sits directly in the book directory.
+    pub(crate) fn directory(&self) -> Option<BookDir> {
+        match self {
+            Self::Manifest | Self::DeletedChapter(_) => None,
+            Self::Chapter(_) => Some(BookDir::Manuscript),
+            Self::Section(_) => Some(BookDir::Sections),
+            Self::Note(_) => Some(BookDir::Notes),
+            Self::Darling(_) => Some(BookDir::Darlings),
+        }
     }
 
     /// Reads the file below `book_dir` as UTF-8 text, never following a symlink.
     ///
-    /// Returns `Ok(None)` only for an absent sidecar or index (a missing
-    /// `notes/` or `darlings/` directory counts as absent). Every other file
-    /// must exist. A symlinked or non-regular file, or a symlinked parent
-    /// directory, is `InvalidSidecar` for a sidecar and `InvalidBook` for the
-    /// manifest and for chapter and body files.
+    /// Every file must exist: an absent file, or an absent parent folder, is
+    /// `Io` with `NotFound`, so that a caller never reads a missing item file
+    /// or folder as an empty one (FR-39). A symlinked or non-regular file, or a
+    /// symlinked parent folder, is `InvalidBook`.
+    ///
+    /// The result is always `Some` on success. The `Option` is kept for the
+    /// callers that predate the removal of the index files, which were the only
+    /// files whose absence was a valid answer.
     ///
     /// # Errors
     ///
-    /// `Io` (with `NotFound` for an absent required file, or any OS failure),
-    /// `InvalidBook`, `InvalidSidecar` and `InvalidEncoding` as above. No error
-    /// text carries a path. Version and TOML failures are the parser's concern
-    /// and are not detected here.
+    /// `Io` (with `NotFound` for an absent file, or any OS failure),
+    /// `InvalidBook` and `InvalidEncoding` as above. No error text carries a
+    /// path. Version and TOML failures are the parser's concern and are not
+    /// detected here.
     pub(crate) fn read_text(&self, book_dir: &Path) -> Result<Option<String>> {
-        let not_regular = if self.is_sidecar() {
-            Error::InvalidSidecar
-        } else {
-            Error::InvalidBook
-        };
         let relative = self.relative_path();
         if let Some(parent) = relative.parent().filter(|p| !p.as_os_str().is_empty()) {
             match fs::symlink_metadata(book_dir.join(parent)) {
                 Ok(metadata) if metadata.file_type().is_dir() => {}
-                Ok(_) => return Err(not_regular),
-                Err(error) if error.kind() == io::ErrorKind::NotFound && self.is_sidecar() => {
-                    return Ok(None);
-                }
+                Ok(_) => return Err(Error::InvalidBook),
                 Err(error) => return Err(error.into()),
             }
         }
         let path = book_dir.join(relative);
         match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.file_type().is_file() => {}
-            Ok(_) => return Err(not_regular),
-            Err(error) if error.kind() == io::ErrorKind::NotFound && self.is_sidecar() => {
-                return Ok(None);
-            }
+            Ok(_) => return Err(Error::InvalidBook),
             Err(error) => return Err(error.into()),
         }
         let bytes = fs::read(&path)?;
@@ -195,23 +313,19 @@ mod tests {
             BookFile::Manifest => "book.toml".into(),
             BookFile::Chapter(id) => format!("manuscript/{id}.md"),
             BookFile::DeletedChapter(id) => format!(".deleted-{id}.toml"),
-            BookFile::Annotations => "annotations.toml".into(),
-            BookFile::NotesIndex => "notes/index.toml".into(),
+            BookFile::Section(id) => format!("sections/{id}.md"),
             BookFile::Note(id) => format!("notes/{id}.md"),
-            BookFile::DarlingsIndex => "darlings/index.toml".into(),
             BookFile::Darling(id) => format!("darlings/{id}.md"),
         }
     }
 
-    fn every_variant(id: Uuid) -> [BookFile; 8] {
+    fn every_variant(id: Uuid) -> [BookFile; 6] {
         [
             BookFile::Manifest,
             BookFile::Chapter(id),
             BookFile::DeletedChapter(id),
-            BookFile::Annotations,
-            BookFile::NotesIndex,
+            BookFile::Section(id),
             BookFile::Note(id),
-            BookFile::DarlingsIndex,
             BookFile::Darling(id),
         ]
     }
@@ -225,12 +339,11 @@ mod tests {
 
     #[test]
     fn random_ids_never_escape_the_fixed_literals() {
-        const LITERALS: [&str; 7] = [
+        const LITERALS: [&str; 6] = [
             "book.toml",
             "manuscript",
-            "annotations.toml",
+            "sections",
             "notes",
-            "index.toml",
             "darlings",
             "",
         ];
@@ -274,6 +387,201 @@ mod tests {
             assert_eq!(back, wrapper);
         }
         assert!(toml::from_str::<Wrapper>("[file]\nkind = \"../etc\"").is_err());
+    }
+
+    #[test]
+    fn item_kinds_build_their_paths_from_a_valid_uuid_only() {
+        let id = id();
+        assert_eq!(
+            BookFile::Section(id).relative_path(),
+            PathBuf::from(format!("sections/{id}.md"))
+        );
+        assert_eq!(
+            BookFile::Note(id).relative_path(),
+            PathBuf::from(format!("notes/{id}.md"))
+        );
+        assert_eq!(
+            BookFile::Darling(id).relative_path(),
+            PathBuf::from(format!("darlings/{id}.md"))
+        );
+    }
+
+    #[test]
+    fn canonical_uuid_text_is_lowercase_hyphenated_and_nothing_else() {
+        let id = id();
+        assert_eq!(parse_canonical_uuid(&id.to_string()), Some(id));
+        let upper = id.to_string().to_uppercase();
+        let hostile = [
+            "../x",
+            "../../etc/passwd",
+            "a/b",
+            "a\\b",
+            "",
+            "index",
+            &upper,
+            &id.simple().to_string(),
+            &id.urn().to_string(),
+            &id.braced().to_string(),
+            &format!("{id}.md"),
+            &format!("{id}\0"),
+            &id.to_string()[1..],
+            &format!("{id}0"),
+        ];
+        for text in hostile {
+            assert_eq!(parse_canonical_uuid(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_hostile_id_in_a_serialised_file_is_refused_at_construction() {
+        #[derive(Serialize, Deserialize, Debug)]
+        struct Wrapper {
+            #[allow(dead_code)]
+            file: BookFile,
+        }
+        let id = id();
+        for kind in ["chapter", "deleted-chapter", "section", "note", "darling"] {
+            let ok = format!("[file]\nkind = \"{kind}\"\nid = \"{id}\"\n");
+            assert!(toml::from_str::<Wrapper>(&ok).is_ok(), "{ok}");
+            for bad in [
+                "../x",
+                "a/b",
+                &id.to_string().to_uppercase(),
+                &id.simple().to_string(),
+            ] {
+                let text = format!("[file]\nkind = \"{kind}\"\nid = \"{bad}\"\n");
+                assert!(toml::from_str::<Wrapper>(&text).is_err(), "{text}");
+            }
+        }
+        for kind in [
+            "loose",
+            "annotations",
+            "outline",
+            "notes-index",
+            "darlings-index",
+        ] {
+            let text = format!("[file]\nkind = \"{kind}\"\n");
+            assert!(toml::from_str::<Wrapper>(&text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn each_file_belongs_to_the_folder_whose_name_set_guards_it() {
+        let id = id();
+        assert_eq!(BookFile::Manifest.directory(), None);
+        assert_eq!(BookFile::DeletedChapter(id).directory(), None);
+        assert_eq!(BookFile::Chapter(id).directory(), Some(BookDir::Manuscript));
+        assert_eq!(BookFile::Section(id).directory(), Some(BookDir::Sections));
+        assert_eq!(BookFile::Note(id).directory(), Some(BookDir::Notes));
+        assert_eq!(BookFile::Darling(id).directory(), Some(BookDir::Darlings));
+        for file in every_variant(id) {
+            if let Some(dir) = file.directory() {
+                assert_eq!(
+                    file.relative_path().parent(),
+                    Some(dir.relative_path().as_path()),
+                    "{file:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn folder_names_are_the_layout_literals() {
+        let names: Vec<_> = BookDir::ALL.iter().map(|d| d.relative_path()).collect();
+        assert_eq!(
+            names,
+            ["manuscript", "sections", "notes", "darlings"].map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    fn folder_name_set_is_sorted_complete_and_skips_temporary_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        // An absent folder is the empty set.
+        assert!(BookDir::Notes.read_names(root).unwrap().is_empty());
+
+        let folder = root.join("notes");
+        fs::create_dir(&folder).unwrap();
+        assert!(BookDir::Notes.read_names(root).unwrap().is_empty());
+        for name in ["b.md", "A.md", "index.toml", "my note.md"] {
+            fs::write(folder.join(name), "x").unwrap();
+        }
+        fs::create_dir(folder.join("sub")).unwrap();
+        symlink(root.join("elsewhere"), folder.join("dangling")).unwrap();
+        // Orphan staging leftovers of every file type are not entries (EC-48).
+        fs::write(folder.join(".tmpFile"), "x").unwrap();
+        fs::create_dir(folder.join(".tmpDir")).unwrap();
+        symlink(root.join("elsewhere"), folder.join(".tmpLink")).unwrap();
+
+        let names: Vec<_> = BookDir::Notes
+            .read_names(root)
+            .unwrap()
+            .into_iter()
+            .map(|n| n.into_string().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "A.md",
+                "b.md",
+                "dangling",
+                "index.toml",
+                "my note.md",
+                "sub"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_folder_that_is_not_a_real_directory_has_no_name_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join("notes"), "file").unwrap();
+        assert!(matches!(
+            BookDir::Notes.read_names(root),
+            Err(Error::InvalidBook)
+        ));
+        let outside = tempfile::tempdir().unwrap();
+        symlink(outside.path(), root.join("darlings")).unwrap();
+        assert!(matches!(
+            BookDir::Darlings.read_names(root),
+            Err(Error::InvalidBook)
+        ));
+    }
+
+    /// Every `.rs` file below `dir`, with its text.
+    fn sources(dir: &Path, found: &mut Vec<(PathBuf, String)>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = fs::read_to_string(&path).unwrap();
+                found.push((path, text));
+            }
+        }
+    }
+
+    #[test]
+    fn no_code_names_the_foreign_folder_or_a_kind_for_it() {
+        // The needles are built at run time so this file does not match itself.
+        let needles = [["Lo", "ose"].concat(), ["lo", "ose/"].concat()];
+        let mut found = Vec::new();
+        sources(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        assert!(
+            found.len() > 20,
+            "the source walk found {} files",
+            found.len()
+        );
+        for (path, text) in found {
+            for needle in &needles {
+                assert!(!text.contains(needle.as_str()), "{path:?} names {needle}");
+            }
+        }
     }
 
     fn book_dir() -> tempfile::TempDir {
@@ -364,58 +672,45 @@ mod tests {
     }
 
     #[test]
-    fn sidecar_cells_of_the_mapping_table() {
+    fn item_file_cells_of_the_mapping_table() {
         let dir = book_dir();
         let root = dir.path();
         let note = id();
-        for file in [
-            BookFile::Annotations,
-            BookFile::NotesIndex,
-            BookFile::DarlingsIndex,
-        ] {
-            // Absent file, and absent parent directory: no records.
-            assert_eq!(file.read_text(root).unwrap(), None);
-        }
+        // An absent file, and an absent folder, are `NotFound`: never "no items".
+        io_not_found(BookFile::Note(note).read_text(root), root);
         fs::create_dir(root.join("notes")).unwrap();
-        assert_eq!(BookFile::NotesIndex.read_text(root).unwrap(), None);
         io_not_found(BookFile::Note(note).read_text(root), root);
 
-        for file in [BookFile::Annotations, BookFile::NotesIndex] {
-            let path = root.join(file.relative_path());
-            let target = root.join("target");
-            fs::write(&target, "").unwrap();
-            symlink(&target, &path).unwrap();
-            let error = file.read_text(root).unwrap_err();
-            assert!(matches!(error, Error::InvalidSidecar), "{error:?}");
-            assert_path_free(&error, root);
-            fs::remove_file(&path).unwrap();
+        let path = root.join(BookFile::Note(note).relative_path());
+        let target = root.join("target");
+        fs::write(&target, "").unwrap();
+        symlink(&target, &path).unwrap();
+        let error = BookFile::Note(note).read_text(root).unwrap_err();
+        assert!(matches!(error, Error::InvalidBook), "{error:?}");
+        assert_path_free(&error, root);
+        fs::remove_file(&path).unwrap();
 
-            fs::create_dir(&path).unwrap();
-            assert!(matches!(
-                file.read_text(root).unwrap_err(),
-                Error::InvalidSidecar
-            ));
-            fs::remove_dir(&path).unwrap();
+        fs::write(&path, [0xc3, 0x28]).unwrap();
+        assert!(matches!(
+            BookFile::Note(note).read_text(root).unwrap_err(),
+            Error::InvalidEncoding
+        ));
 
-            fs::write(&path, [0xc3, 0x28]).unwrap();
-            assert!(matches!(
-                file.read_text(root).unwrap_err(),
-                Error::InvalidEncoding
-            ));
-
-            fs::write(&path, "records").unwrap();
-            assert_eq!(file.read_text(root).unwrap().as_deref(), Some("records"));
-        }
+        fs::write(&path, "records").unwrap();
+        assert_eq!(
+            BookFile::Note(note).read_text(root).unwrap().as_deref(),
+            Some("records")
+        );
     }
 
     #[test]
-    fn symlinked_sidecar_directory_is_invalid_sidecar() {
+    fn symlinked_item_folder_is_invalid_book() {
         let dir = book_dir();
         let outside = tempfile::tempdir().unwrap();
         symlink(outside.path(), dir.path().join("darlings")).unwrap();
         assert!(matches!(
-            BookFile::DarlingsIndex.read_text(dir.path()).unwrap_err(),
-            Error::InvalidSidecar
+            BookFile::Darling(id()).read_text(dir.path()).unwrap_err(),
+            Error::InvalidBook
         ));
     }
 

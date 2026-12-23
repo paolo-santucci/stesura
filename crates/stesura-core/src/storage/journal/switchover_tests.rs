@@ -260,3 +260,68 @@ fn save_manuscript_writes_only_the_edited_plain_chapter() {
     assert_eq!(saved.chapter_prose(ids[1]).unwrap(), "tXwo");
     assert_eq!(saved.chapter_prose(ids[2]).unwrap(), "Ythree");
 }
+
+#[test]
+fn an_item_added_after_loading_blocks_a_text_save_before_any_write() {
+    for folder in ["sections", "notes", "darlings"] {
+        let (_root, library, mut book) = loaded();
+        let ids = chapter_ids(&book);
+        let dir = book_dir(&library, &book);
+        fs::create_dir(dir.join(folder)).unwrap();
+        fs::write(
+            dir.join(folder).join(format!("{}.md", Uuid::new_v4())),
+            "sync",
+        )
+        .unwrap();
+        let before = snapshot(&dir);
+
+        let mut next = book.document().clone();
+        next.chapter_mut(ids[1])
+            .unwrap()
+            .replace(0..3, "due")
+            .unwrap();
+        let error = library.save_document(&mut book, &next).unwrap_err();
+
+        assert!(
+            matches!(error, Error::ExternalChange),
+            "{folder}: {error:?}"
+        );
+        assert_eq!(snapshot(&dir), before, "{folder}");
+    }
+}
+
+#[test]
+fn a_foreign_folder_in_a_book_is_never_read_modified_or_deleted() {
+    let (_root, library, book) = loaded();
+    let id = book.manifest.book.id;
+    let ids = chapter_ids(&book);
+    let dir = book_dir(&library, &book);
+    let foreign = dir.join(["lo", "ose"].concat());
+    fs::create_dir(&foreign).unwrap();
+    fs::write(foreign.join("sentinel.md"), "keep \u{1f331}").unwrap();
+    fs::write(foreign.join("not-utf8.bin"), [0xff, 0xfe]).unwrap();
+    let before = snapshot(&foreign);
+    // The snapshot helper follows links, so the dangling one is checked apart.
+    std::os::unix::fs::symlink("missing-target", foreign.join("link")).unwrap();
+
+    // Load, text save, split, merge, append and delete all leave it alone.
+    let mut book = library.load(id).unwrap();
+    let mut next = book.document().clone();
+    next.chapter_mut(ids[1])
+        .unwrap()
+        .replace(0..3, "due")
+        .unwrap();
+    library.save_document(&mut book, &next).unwrap();
+    let new_id = library.split_chapter(&mut book, ids[0], 1).unwrap();
+    library.merge_chapters(&mut book, ids[0], new_id).unwrap();
+    library.append_chapter(&mut book, None, "four").unwrap();
+    let book = library.load(id).unwrap();
+    assert!(book.manifest.chapters.len() >= 4);
+
+    assert_eq!(
+        fs::read_link(foreign.join("link")).unwrap(),
+        PathBuf::from("missing-target")
+    );
+    fs::remove_file(foreign.join("link")).unwrap();
+    assert_eq!(snapshot(&foreign), before);
+}

@@ -4,6 +4,7 @@ mod failure;
 pub(super) mod keyboard;
 mod locale_check;
 mod projected_group;
+#[cfg(feature = "fixture")]
 mod recovery;
 
 use super::window::build_window;
@@ -13,6 +14,7 @@ use gtk::gio;
 pub use keyboard::run as keyboard_smoke;
 pub(crate) use locale_check::run as check_italian_locale;
 use projected_group as projected_group_smoke;
+#[cfg(feature = "fixture")]
 use recovery::recovery_smoke;
 use stesura_core::storage::Library;
 
@@ -48,6 +50,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     state.shelf();
     failure_smoke::run(&app)?;
+    #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
     projected_group_smoke::run(&state.library)?;
     window.close();

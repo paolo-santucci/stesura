@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:54+0000\n"
+"POT-Creation-Date: 2026-12-23 00:52+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -223,8 +223,12 @@ msgstr ""
 "Nothing was changed."
 
 #: src/ui/error_text.rs
-msgid "A companion file of this book cannot be trusted. Nothing was changed."
-msgstr "A companion file of this book cannot be trusted. Nothing was changed."
+msgid ""
+"A note, Darling or section file of this book is damaged. It was kept "
+"unchanged and nothing was changed."
+msgstr ""
+"A note, Darling or section file of this book is damaged. It was kept "
+"unchanged and nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""

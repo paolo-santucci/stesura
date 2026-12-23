@@ -111,7 +111,7 @@ pub(in crate::storage) fn metadata_intent(
         .baseline
         .text(BookFile::Manifest)
         .ok_or(Error::InvalidBook)?;
-    let after = toml::to_string_pretty(after).map_err(|_| Error::Serialization)?;
+    let after = after.render(before, &[])?;
     let write = FileWrite {
         file: BookFile::Manifest,
         before: Some(before.to_owned()),
@@ -138,16 +138,13 @@ impl Library {
         // Follow the target chapter order and titles but retain each chapter's
         // saved body by stable ID. Built before the write so that nothing can
         // fail once the manifest is published.
-        let mut markdown = Vec::with_capacity(target.chapters.len());
         let mut chapters = Vec::with_capacity(target.chapters.len());
         for entry in &target.chapters {
-            let index = book.chapter_index(entry.id)?;
             let kept = book
                 .document
                 .chapters()
                 .find(|chapter| chapter.id() == entry.id)
                 .ok_or(Error::InvalidBook)?;
-            markdown.push(book.markdown[index].clone());
             chapters.push(ChapterDocument::new(
                 entry.id,
                 entry.title.clone(),
@@ -156,13 +153,12 @@ impl Library {
         }
         let document = BookDocument::new(
             chapters,
-            book.document.placeholders().to_vec(),
             book.document.notes().to_vec(),
             book.document.darlings().to_vec(),
+            book.document.sections().to_vec(),
         )?;
         self.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
         book.manifest = target.clone();
-        book.markdown = markdown;
         book.document = document;
         Ok(())
     }

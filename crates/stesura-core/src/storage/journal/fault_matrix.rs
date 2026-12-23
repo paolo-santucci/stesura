@@ -21,11 +21,12 @@
 //! the owning journal module, not a reason to relax the matrix.
 
 use super::fault;
-use super::record::Intent as Record;
+use super::record::{Intent as Record, OperationKind};
 use super::*;
-use crate::document::model::PlaceholderId;
-use crate::document::PlaceholderRecord;
+use crate::document::model::{DarlingId, NoteId, SectionId};
+use crate::document::{BookDocument, Darling, DarlingOrigin, Note, NoteTarget, SectionNote};
 use crate::manuscript::{Manuscript, Position};
+use crate::markdown::{parse_body, parse_item_body};
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::symlink;
 
@@ -42,8 +43,12 @@ const PROSE: [&str; 3] = [
 /// Identity given to the chapter that append and split create, so that every
 /// run of an operation produces the same bytes.
 const NEW_CHAPTER: Uuid = Uuid::from_u128(0x6a0f_3b5e_9c1d_4e7a_8b2c_5d4e_3f10_a9b8);
-/// Identity of the placeholder record the document save adds.
-const PLACEHOLDER: Uuid = Uuid::from_u128(0x1d2c_3b4a_5968_4776_8554_6342_3120_0f1e);
+/// Identity of the note the document save adds.
+const NOTE: Uuid = Uuid::from_u128(0x1d2c_3b4a_5968_4776_8554_6342_3120_0f1e);
+
+/// Identities of the Darling and of the section note the item rows use.
+const DARLING: Uuid = Uuid::from_u128(0x2e3d_4c5b_6a79_4887_9665_7453_4231_1020);
+const SECTION: Uuid = Uuid::from_u128(0x3f4e_5d6c_7b8a_4998_a776_8564_5342_2131);
 
 /// Identities of the fixture book and of its chapters, in manifest order.
 #[derive(Clone, Copy)]
@@ -55,10 +60,12 @@ struct Ids {
 /// One journalled operation and the number of fault points it must reach.
 struct Operation {
     name: &'static str,
-    /// Reach count an uninterrupted run must show: `IntentStaged`, a staging and
-    /// a publication per write (the manifest counts as a write), and
-    /// `IntentCleared`. Derived from the writes of the operation, not measured.
-    declared_reach: usize,
+    /// The journal operation the row exercises.
+    kind: OperationKind,
+    /// Files the operation writes, creates or removes (the manifest counts as
+    /// one). The reach count an uninterrupted run must show is derived from it
+    /// by `fault::declared_reach`, not measured.
+    writes: usize,
     /// Whether the operation keeps every word of the book on disk.
     conserves_words: bool,
     /// Brings the saved book to the state the operation starts from.
@@ -91,13 +98,13 @@ fn save_document(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<(
         .unwrap()
         .replace(0..3, "Due")
         .unwrap();
-    let record = PlaceholderRecord::new(
-        PlaceholderId::from_uuid(PLACEHOLDER),
-        "da fare — ✓".to_owned(),
-        false,
-    )
-    .unwrap();
-    next.set_placeholders(vec![record]).unwrap();
+    let note = Note {
+        id: NoteId::from_uuid(NOTE),
+        target: NoteTarget::Book,
+        order: 0,
+        body: parse_body("da fare — ✓"),
+    };
+    next.set_notes(vec![note]).unwrap();
     library.save_document(book, &next)
 }
 
@@ -109,7 +116,7 @@ fn append(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
     let intent = build_append_intent(book, &chapter)?;
     let next = state_after(book, &intent)?;
     library.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
-    (book.manifest, book.markdown, book.document) = next;
+    (book.manifest, book.document) = next;
     Ok(())
 }
 
@@ -138,69 +145,266 @@ fn reorder(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<()> {
     library.move_chapter(book, ids.chapters[2], 0)
 }
 
-const OPERATIONS: [Operation; 9] = [
+/// Saves the document the operation starts from, with `edit` applied.
+fn save_edited(
+    library: &Library,
+    book: &mut OpenedBook,
+    edit: impl FnOnce(&mut BookDocument),
+) -> Result<()> {
+    let mut next = book.document().clone();
+    edit(&mut next);
+    library.save_document(book, &next)
+}
+
+fn note_record(text: &str) -> Note {
+    Note {
+        id: NoteId::from_uuid(NOTE),
+        target: NoteTarget::Book,
+        order: 0,
+        body: parse_item_body(text),
+    }
+}
+
+fn darling_record(ids: Ids, text: &str) -> Darling {
+    Darling {
+        id: DarlingId::from_uuid(DARLING),
+        origin: Some(DarlingOrigin {
+            chapter: ids.chapters[0],
+            section: None,
+            before: "città".to_owned(),
+            after: "di notte".to_owned(),
+        }),
+        order: 0,
+        body: parse_item_body(text),
+    }
+}
+
+fn section_record(text: &str) -> SectionNote {
+    SectionNote {
+        id: SectionId::from_uuid(SECTION),
+        card: parse_item_body(text),
+    }
+}
+
+fn seed_note(library: &Library, book: &mut OpenedBook, _ids: Ids) {
+    save_edited(library, book, |next| {
+        next.set_notes(vec![note_record("da fare — ✓")]).unwrap();
+    })
+    .unwrap();
+}
+
+fn seed_darling(library: &Library, book: &mut OpenedBook, ids: Ids) {
+    save_edited(library, book, |next| {
+        next.set_darlings(vec![darling_record(ids, "tagliata — 🌿")])
+            .unwrap();
+    })
+    .unwrap();
+}
+
+fn seed_section(library: &Library, book: &mut OpenedBook, _ids: Ids) {
+    save_edited(library, book, |next| {
+        next.set_sections(vec![section_record("scheda — 京")])
+            .unwrap();
+    })
+    .unwrap();
+}
+
+fn note_create(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_notes(vec![note_record("da fare — ✓")]).unwrap();
+    })
+}
+
+fn note_rewrite(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_notes(vec![note_record("rifatta — ñ")]).unwrap();
+    })
+}
+
+fn note_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| next.set_notes(Vec::new()).unwrap())
+}
+
+fn darling_create(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_darlings(vec![darling_record(ids, "tagliata — 🌿")])
+            .unwrap();
+    })
+}
+
+fn darling_rewrite(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_darlings(vec![darling_record(ids, "riscritta — ß")])
+            .unwrap();
+    })
+}
+
+fn darling_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| next.set_darlings(Vec::new()).unwrap())
+}
+
+fn section_create(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_sections(vec![section_record("scheda — 京")])
+            .unwrap();
+    })
+}
+
+fn section_rewrite(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_sections(vec![section_record("scheda nuova — é")])
+            .unwrap();
+    })
+}
+
+fn section_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| next.set_sections(Vec::new()).unwrap())
+}
+
+const OPERATIONS: [Operation; 18] = [
     Operation {
         name: "text",
-        declared_reach: 6,
+        kind: OperationKind::Text,
+        writes: 2,
         conserves_words: false,
         setup: nothing,
         run: save_text,
     },
     Operation {
         name: "document",
-        declared_reach: 6,
+        kind: OperationKind::Document,
+        writes: 2,
         conserves_words: false,
         setup: nothing,
         run: save_document,
     },
     Operation {
         name: "append",
-        declared_reach: 6,
+        kind: OperationKind::Append,
+        writes: 2,
         conserves_words: true,
         setup: nothing,
         run: append,
     },
     Operation {
         name: "split",
-        declared_reach: 8,
+        kind: OperationKind::Split,
+        writes: 3,
         conserves_words: true,
         setup: nothing,
         run: split,
     },
     Operation {
         name: "merge",
-        declared_reach: 6,
+        kind: OperationKind::Merge,
+        writes: 2,
         conserves_words: true,
         setup: nothing,
         run: merge,
     },
     Operation {
         name: "delete",
-        declared_reach: 6,
+        kind: OperationKind::Delete,
+        writes: 2,
         conserves_words: true,
         setup: nothing,
         run: delete,
     },
     Operation {
         name: "restore",
-        declared_reach: 6,
+        kind: OperationKind::Restore,
+        writes: 2,
         conserves_words: true,
         setup: delete_second_chapter,
         run: restore,
     },
     Operation {
         name: "rename",
-        declared_reach: 4,
+        kind: OperationKind::Metadata,
+        writes: 1,
         conserves_words: true,
         setup: nothing,
         run: rename,
     },
     Operation {
         name: "reorder",
-        declared_reach: 4,
+        kind: OperationKind::Metadata,
+        writes: 1,
         conserves_words: true,
         setup: nothing,
         run: reorder,
+    },
+    Operation {
+        name: "note_create",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: nothing,
+        run: note_create,
+    },
+    Operation {
+        name: "note_rewrite",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_note,
+        run: note_rewrite,
+    },
+    Operation {
+        name: "note_remove",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_note,
+        run: note_remove,
+    },
+    Operation {
+        name: "darling_create",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: nothing,
+        run: darling_create,
+    },
+    Operation {
+        name: "darling_rewrite",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_darling,
+        run: darling_rewrite,
+    },
+    Operation {
+        name: "darling_remove",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_darling,
+        run: darling_remove,
+    },
+    Operation {
+        name: "section_create",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: nothing,
+        run: section_create,
+    },
+    Operation {
+        name: "section_rewrite",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_section,
+        run: section_rewrite,
+    },
+    Operation {
+        name: "section_remove",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_section,
+        run: section_remove,
     },
 ];
 
@@ -411,14 +615,15 @@ fn outcome_after_fault(k: usize, reach: usize) -> RecoveryOutcome {
 }
 
 /// Interrupts every operation at every fault point it reaches and recovers.
-/// Returns the number of (operation, step) pairs executed.
-fn run_first_fault_matrix() -> usize {
-    let mut pairs = 0;
+/// Returns the (operation, step) pairs executed.
+fn run_first_fault_matrix() -> BTreeSet<(&'static str, usize)> {
+    let mut pairs = BTreeSet::new();
     for operation in &OPERATIONS {
         let template = Template::build(operation);
         let reference = Reference::of(operation, &template);
         assert_eq!(
-            reference.reach, operation.declared_reach,
+            reference.reach,
+            fault::declared_reach(operation.writes),
             "{}: reach count",
             operation.name
         );
@@ -436,7 +641,10 @@ fn run_first_fault_matrix() -> usize {
             let outcome = library.recover_pending(scene.ids.book).unwrap();
             assert_eq!(outcome, outcome_after_fault(k, reference.reach), "{label}");
             assert_matches_reference(operation, &library, &scene, &reference, &label);
-            pairs += 1;
+            let again = library.recover_pending(scene.ids.book).unwrap();
+            assert_eq!(again, RecoveryOutcome::NothingPending, "{label}: second");
+            assert_eq!(book_files(&scene.book_dir()), reference.files, "{label}");
+            pairs.insert((operation.name, k));
         }
     }
     pairs
@@ -444,24 +652,90 @@ fn run_first_fault_matrix() -> usize {
 
 #[test]
 fn every_operation_recovers_at_every_journal_step() {
-    let declared: usize = OPERATIONS.iter().map(|op| op.declared_reach).sum();
+    let declared: usize = OPERATIONS
+        .iter()
+        .map(|op| fault::declared_reach(op.writes))
+        .sum();
 
     let executed = run_first_fault_matrix();
 
-    assert_eq!(executed, declared);
+    assert_eq!(executed.len(), declared);
+}
+
+/// Every journal operation kind. The exhaustive `match` makes a new
+/// `OperationKind` variant a compile error here until it is listed, so it
+/// cannot join the journal without a decision about its matrix rows.
+fn every_operation_kind() -> [OperationKind; 8] {
+    let all = [
+        OperationKind::Text,
+        OperationKind::Document,
+        OperationKind::Append,
+        OperationKind::Split,
+        OperationKind::Merge,
+        OperationKind::Delete,
+        OperationKind::Restore,
+        OperationKind::Metadata,
+    ];
+    for kind in all {
+        match kind {
+            OperationKind::Text
+            | OperationKind::Document
+            | OperationKind::Append
+            | OperationKind::Split
+            | OperationKind::Merge
+            | OperationKind::Delete
+            | OperationKind::Restore
+            | OperationKind::Metadata => {}
+        }
+    }
+    all
+}
+
+/// The (operation, step) pairs the matrix must cover: for every row, steps 1 to
+/// the reach count derived from its write count.
+fn expected_pairs() -> BTreeSet<(&'static str, usize)> {
+    let mut pairs = BTreeSet::new();
+    for operation in &OPERATIONS {
+        for k in 1..=fault::declared_reach(operation.writes) {
+            pairs.insert((operation.name, k));
+        }
+    }
+    pairs
 }
 
 #[test]
-fn declared_reach_is_one_per_stage_two_per_write_and_one_per_clear() {
-    // text: 2 chapters; document: chapter and annotations; append: chapter and
-    // manifest; split: 2 chapters and manifest; merge: chapter and manifest;
-    // delete and restore: archive and manifest; rename and reorder: manifest.
-    let writes = [2, 2, 2, 3, 2, 2, 2, 1, 1];
-    let derived: Vec<usize> = writes.iter().map(|writes| 1 + 2 * writes + 1).collect();
+fn matrix_covers_exactly_the_expected_operation_step_pairs() {
+    let executed = run_first_fault_matrix();
 
-    let declared: Vec<usize> = OPERATIONS.iter().map(|op| op.declared_reach).collect();
+    assert_eq!(executed, expected_pairs());
+}
 
-    assert_eq!(declared, derived);
+#[test]
+fn every_journal_operation_kind_has_at_least_one_row() {
+    for kind in every_operation_kind() {
+        assert!(
+            OPERATIONS.iter().any(|operation| operation.kind == kind),
+            "{kind:?} has no row in the matrix"
+        );
+    }
+}
+
+#[test]
+fn every_item_kind_has_a_create_a_rewrite_and_a_remove_row() {
+    for item in ["note", "darling", "section"] {
+        for verb in ["create", "rewrite", "remove"] {
+            let name = format!("{item}_{verb}");
+            let rows = OPERATIONS.iter().filter(|op| op.name == name).count();
+            assert_eq!(rows, 1, "{name}: expected exactly one row");
+        }
+    }
+}
+
+#[test]
+fn row_names_are_unique() {
+    let names: BTreeSet<_> = OPERATIONS.iter().map(|operation| operation.name).collect();
+
+    assert_eq!(names.len(), OPERATIONS.len());
 }
 
 #[test]
@@ -514,6 +788,8 @@ fn edit_outside(path: &Path) -> Vec<u8> {
         b"\nedited outside\n"
     };
     bytes.extend_from_slice(suffix);
+    // An item folder is created on demand and may be gone after a removal.
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, &bytes).unwrap();
     bytes
 }

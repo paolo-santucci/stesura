@@ -6,13 +6,14 @@
 //! re-parse) cannot be represented. Unknown nodes hold raw source and are built
 //! only by the parser.
 
+use crate::markdown::attributes::{classify, AttributeKind};
 use crate::{Error, Result};
 use std::collections::HashSet;
 use uuid::Uuid;
 
 /// Defines a stable-identifier newtype over a [`Uuid`]. One definition keeps the
 /// five identifier kinds identical while the type system keeps them apart: the
-/// same UUID may be a scene and an anchor, but never be passed as the other.
+/// same UUID may be a section and an anchor, but never be passed as the other.
 macro_rules! identifier {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
@@ -48,8 +49,8 @@ macro_rules! identifier {
 }
 
 identifier!(
-    /// Identity of a scene break, stable across edits.
-    SceneId
+    /// Identity of a section of a chapter, stable across edits.
+    SectionId
 );
 identifier!(
     /// Identity of an anchor inline, stable across edits.
@@ -77,13 +78,12 @@ pub enum LineEnding {
     Newline,
 }
 
-/// Layout style of a paragraph (FR-01).
+/// Layout style of a paragraph (FR-01). Verse is not a paragraph style: a stanza
+/// is a [`Block::Verse`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParagraphStyle {
     /// Ordinary body prose.
     Body,
-    /// Verse: line structure is kept.
-    Poetry,
     /// Prose without first-line indent.
     Flush,
 }
@@ -93,10 +93,38 @@ pub enum ParagraphStyle {
 pub enum Mark {
     /// Emphasis (italic).
     Emphasis,
+    /// Strong emphasis (bold).
+    Strong,
     /// Underline.
     Underline,
     /// Strike-through.
     Strike,
+}
+
+/// The attribute list of a generic span: the bytes between `{` and `}` of
+/// `[text]{attributes}`, kept verbatim (FR-18, MR-04).
+///
+/// A value exists only for a list the grammar of MR-04 accepts and that holds no
+/// token the model reserves, so it can never spell an underline, a flush
+/// paragraph, an anchor, a placeholder or a section marker. The model never
+/// edits it: an edit changes the text inside a span and leaves these bytes alone.
+/// The bytes sit in a `Box<str>`, two words instead of three, because every
+/// `Inline` is as large as its largest variant (see `markdown::performance`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpanAttributes(Box<str>);
+
+impl SpanAttributes {
+    /// Wraps an attribute list, or returns `None` when it is not a generic list
+    /// (malformed, longer than 256 bytes, or holding a reserved token).
+    pub(crate) fn new(raw: String) -> Option<Self> {
+        (classify(&raw) == AttributeKind::Generic).then(|| Self(raw.into_boxed_str()))
+    }
+
+    /// The exact bytes between the braces.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// Raw source of an inline construct the model does not understand.
@@ -150,12 +178,37 @@ pub enum Inline {
     Text(String),
     /// A run of content carrying a [`Mark`].
     Marked(Mark, Vec<Inline>),
-    /// An atomic placeholder; one U+FFFC in the visible text.
-    Placeholder(PlaceholderId),
+    /// A bracketed span with attributes the model does not interpret. Its text
+    /// stays editable; the attribute bytes are never touched. It holds text,
+    /// marks, anchors and placeholders, and no other span at any depth.
+    Span(SpanAttributes, Vec<Inline>),
+    /// An atomic placeholder; one U+FFFC in the visible text. The `reminder` is
+    /// the author's note to self, plain text with no marks: it may be empty, it
+    /// is not part of the visible text, and it holds none of `'\n'`, `'\r'`,
+    /// NUL or U+FFFC. Resolving a placeholder is an edit over its one U+FFFC.
+    Placeholder {
+        /// The identifier, unique among the placeholders of a body.
+        id: PlaceholderId,
+        /// The reminder text.
+        reminder: Box<str>,
+    },
     /// An atomic anchor; one U+FFFC in the visible text.
     Anchor(AnchorId),
     /// Source the model does not understand; read-only.
     Unknown(UnknownInline),
+}
+
+/// Whether a section carries an identity of its own.
+///
+/// An identity is data on the section, never a node of the body: a section
+/// without one is `Unmarked` and is given an identity only when the author
+/// first needs one (FR-09).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SectionMark {
+    /// A bare section: no identifier is stored.
+    Unmarked,
+    /// A section that carries this identifier.
+    Marked(SectionId),
 }
 
 /// A top-level node of a body.
@@ -163,8 +216,11 @@ pub enum Inline {
 pub enum Block {
     /// A paragraph of inline content.
     Paragraph(Paragraph),
-    /// An atomic scene break; one U+FFFC in the visible text.
-    SceneBreak(SceneId),
+    /// A stanza: one or more lines of inline content (FR-04).
+    Verse(Verse),
+    /// An atomic section break, which opens the next section and carries its
+    /// mark; one U+FFFC in the visible text.
+    SectionBreak(SectionMark),
     /// A block the model does not understand; atomic, one U+FFFC.
     Unknown(UnknownBlock),
 }
@@ -181,13 +237,16 @@ impl Paragraph {
     ///
     /// # Errors
     ///
-    /// - [`Error::UnsupportedText`]: a `Text` holds `'\n'`, `'\r'`, NUL or U+FFFC.
+    /// - [`Error::UnsupportedText`]: a `Text` or a placeholder reminder holds `'\n'`,
+    ///   `'\r'`, NUL or U+FFFC.
     /// - [`Error::InvalidDocument`]: an empty `Text`, adjacent `Text` siblings, an
     ///   empty `Marked`, a `Marked` whose visible text starts or ends with a space
-    ///   or tab, the same `Mark` nested inside itself, or two adjacent `Marked`
-    ///   siblings with the same `Mark`.
+    ///   or tab, the same `Mark` nested inside itself, two adjacent `Marked`
+    ///   siblings with the same `Mark`, an `Emphasis` whose only child is a
+    ///   `Strong` (`***x***` has one model, `Strong` around `Emphasis`), an empty
+    ///   `Span`, or a `Span` inside a `Span` at any depth.
     pub fn new(style: ParagraphStyle, content: Vec<Inline>) -> Result<Self> {
-        validate_inlines(&content, &mut Vec::new())?;
+        validate_inlines(&content, &mut Vec::new(), false)?;
         Ok(Self { style, content })
     }
 
@@ -204,9 +263,58 @@ impl Paragraph {
     }
 }
 
+/// One stanza of verse: consecutive lines, each of inline content (FR-04).
+///
+/// The visible text of a stanza is its lines joined by one `'\n'`, so the line
+/// feed inside a stanza is a character of the text, unlike the separator between
+/// two blocks. A line is never empty and never starts with a space or tab: the
+/// source of such a line (`|`, `| `, `|  x`) is not the canonical spelling of a
+/// typed line, so the parser keeps it as an unknown block (MR-03).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verse {
+    lines: Vec<Vec<Inline>>,
+}
+
+impl Verse {
+    /// Builds a stanza, taking ownership of `lines` only on success. Each line
+    /// is checked like the content of a [`Paragraph`].
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidDocument`]: no line, an empty line, a line whose visible
+    ///   text starts with a space or tab, or any shape a paragraph refuses (see
+    ///   [`Paragraph::new`]).
+    /// - [`Error::UnsupportedText`]: a `Text` or a placeholder reminder of a line
+    ///   holds `'\n'`, `'\r'`, NUL or U+FFFC.
+    pub fn new(lines: Vec<Vec<Inline>>) -> Result<Self> {
+        if lines.is_empty() {
+            return Err(Error::InvalidDocument);
+        }
+        for line in &lines {
+            validate_inlines(line, &mut Vec::new(), false)?;
+            // A line has a first visible character exactly when it is not empty:
+            // a mark or a span is never empty.
+            let Some(first) = line.iter().find_map(first_visible_char) else {
+                return Err(Error::InvalidDocument);
+            };
+            if first == ' ' || first == '\t' {
+                return Err(Error::InvalidDocument);
+            }
+        }
+        Ok(Self { lines })
+    }
+
+    /// The lines in order; at least one, none empty.
+    #[must_use]
+    pub fn lines(&self) -> &[Vec<Inline>] {
+        &self.lines
+    }
+}
+
 /// Checks one sibling list. `ancestors` holds the marks enclosing the list, so a
-/// mark nested in itself is found at any depth.
-fn validate_inlines(content: &[Inline], ancestors: &mut Vec<Mark>) -> Result<()> {
+/// mark nested in itself is found at any depth; `in_span` tells whether a span
+/// encloses it, so a span nested in a span is found at any depth too.
+fn validate_inlines(content: &[Inline], ancestors: &mut Vec<Mark>, in_span: bool) -> Result<()> {
     let mut previous: Option<&Inline> = None;
     for inline in content {
         match (previous, inline) {
@@ -219,9 +327,18 @@ fn validate_inlines(content: &[Inline], ancestors: &mut Vec<Mark>) -> Result<()>
         match inline {
             Inline::Text(text) => validate_text(text)?,
             Inline::Marked(mark, children) => {
-                validate_marked(*mark, children, ancestors)?;
+                validate_marked(*mark, children, ancestors, in_span)?;
             }
-            Inline::Placeholder(_) | Inline::Anchor(_) | Inline::Unknown(_) => {}
+            Inline::Span(_, children) => {
+                // An empty span has no text to keep it alive through an edit, and
+                // a span in a span has no spelling the parser would read back.
+                if children.is_empty() || in_span {
+                    return Err(Error::InvalidDocument);
+                }
+                validate_inlines(children, ancestors, true)?;
+            }
+            Inline::Placeholder { reminder, .. } => validate_reminder(reminder)?,
+            Inline::Anchor(_) | Inline::Unknown(_) => {}
         }
         previous = Some(inline);
     }
@@ -238,8 +355,27 @@ fn validate_text(text: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_marked(mark: Mark, children: &[Inline], ancestors: &mut Vec<Mark>) -> Result<()> {
+/// A reminder may be empty; it holds no character that would end its source line
+/// or that the visible text reserves.
+fn validate_reminder(reminder: &str) -> Result<()> {
+    if reminder.contains(['\n', '\r', '\0', '\u{FFFC}']) {
+        return Err(Error::UnsupportedText);
+    }
+    Ok(())
+}
+
+fn validate_marked(
+    mark: Mark,
+    children: &[Inline],
+    ancestors: &mut Vec<Mark>,
+    in_span: bool,
+) -> Result<()> {
     if children.is_empty() || ancestors.contains(&mark) {
+        return Err(Error::InvalidDocument);
+    }
+    // `*` + `**x**` + `*` is spelled `***x***`, which reads back as `Strong` around
+    // `Emphasis`, so the other nesting order of a lone child has no source of its own.
+    if mark == Mark::Emphasis && matches!(children, [Inline::Marked(Mark::Strong, _)]) {
         return Err(Error::InvalidDocument);
     }
     let first = children.iter().find_map(first_visible_char);
@@ -248,7 +384,7 @@ fn validate_marked(mark: Mark, children: &[Inline], ancestors: &mut Vec<Mark>) -
         return Err(Error::InvalidDocument);
     }
     ancestors.push(mark);
-    let nested = validate_inlines(children, ancestors);
+    let nested = validate_inlines(children, ancestors, in_span);
     ancestors.pop();
     nested
 }
@@ -257,8 +393,10 @@ fn validate_marked(mark: Mark, children: &[Inline], ancestors: &mut Vec<Mark>) -
 fn first_visible_char(inline: &Inline) -> Option<char> {
     match inline {
         Inline::Text(text) => text.chars().next(),
-        Inline::Marked(_, children) => children.iter().find_map(first_visible_char),
-        Inline::Placeholder(_) | Inline::Anchor(_) => Some('\u{FFFC}'),
+        Inline::Marked(_, children) | Inline::Span(_, children) => {
+            children.iter().find_map(first_visible_char)
+        }
+        Inline::Placeholder { .. } | Inline::Anchor(_) => Some('\u{FFFC}'),
         Inline::Unknown(unknown) => unknown.raw().chars().next(),
     }
 }
@@ -267,15 +405,21 @@ fn first_visible_char(inline: &Inline) -> Option<char> {
 fn last_visible_char(inline: &Inline) -> Option<char> {
     match inline {
         Inline::Text(text) => text.chars().next_back(),
-        Inline::Marked(_, children) => children.iter().rev().find_map(last_visible_char),
-        Inline::Placeholder(_) | Inline::Anchor(_) => Some('\u{FFFC}'),
+        Inline::Marked(_, children) | Inline::Span(_, children) => {
+            children.iter().rev().find_map(last_visible_char)
+        }
+        Inline::Placeholder { .. } | Inline::Anchor(_) => Some('\u{FFFC}'),
         Inline::Unknown(unknown) => unknown.raw().chars().next_back(),
     }
 }
 
-/// The blocks of one chapter: at least one block and a line ending.
+/// The blocks of one chapter, the mark of its first section and a line ending.
+///
+/// A body holds at least one block unless its first section is marked: a chapter
+/// that is only a marker has no block (MR-06).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Body {
+    first_section: SectionMark,
     blocks: Vec<Block>,
     ending: LineEnding,
 }
@@ -285,25 +429,31 @@ impl Body {
     ///
     /// # Errors
     ///
-    /// - [`Error::InvalidDocument`]: no block, or `LineEnding::Newline` after a
-    ///   final empty body paragraph (that state would serialise like a different one).
-    /// - [`Error::DuplicateIdentifier`]: a `SceneId`, `AnchorId` or
-    ///   `PlaceholderId` occurs twice. The three kinds are independent: one UUID
-    ///   may be used once as each.
-    pub fn new(blocks: Vec<Block>, ending: LineEnding) -> Result<Self> {
-        let Some(last) = blocks.last() else {
+    /// - [`Error::InvalidDocument`]: no block while `first_section` is
+    ///   `Unmarked`, or `LineEnding::Newline` after a final empty body paragraph
+    ///   (that state would serialise like a different one).
+    /// - [`Error::DuplicateIdentifier`]: an `AnchorId` or `PlaceholderId` occurs
+    ///   twice. The kinds are independent: one UUID may be used once as each. A
+    ///   [`SectionId`] may repeat inside a body (FR-11): the model stores what the
+    ///   file says and the load report names the repeat.
+    pub fn new(first_section: SectionMark, blocks: Vec<Block>, ending: LineEnding) -> Result<Self> {
+        if blocks.is_empty() && first_section == SectionMark::Unmarked {
             return Err(Error::InvalidDocument);
-        };
+        }
         let ends_in_empty_body_paragraph = matches!(
-            last,
-            Block::Paragraph(paragraph)
+            blocks.last(),
+            Some(Block::Paragraph(paragraph))
                 if paragraph.style == ParagraphStyle::Body && paragraph.content.is_empty()
         );
         if ending == LineEnding::Newline && ends_in_empty_body_paragraph {
             return Err(Error::InvalidDocument);
         }
         check_identifiers_unique(&blocks)?;
-        Ok(Self { blocks, ending })
+        Ok(Self {
+            first_section,
+            blocks,
+            ending,
+        })
     }
 
     /// The only block of a body that holds exactly one.
@@ -317,10 +467,26 @@ impl Body {
         blocks.remove(0)
     }
 
-    /// The blocks in document order; never empty.
+    /// The blocks in document order; empty only when the first section is marked.
     #[must_use]
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
+    }
+
+    /// The mark of the section that opens the chapter, before any break.
+    #[must_use]
+    pub fn first_section(&self) -> SectionMark {
+        self.first_section
+    }
+
+    /// The mark of every section in reading order: the first section, then one
+    /// per [`Block::SectionBreak`]. The count is one more than the number of breaks.
+    pub fn sections(&self) -> impl Iterator<Item = SectionMark> + '_ {
+        let breaks = self.blocks.iter().filter_map(|block| match block {
+            Block::SectionBreak(mark) => Some(*mark),
+            Block::Paragraph(_) | Block::Verse(_) | Block::Unknown(_) => None,
+        });
+        std::iter::once(self.first_section).chain(breaks)
     }
 
     /// Whether a final newline follows the last block.
@@ -330,10 +496,10 @@ impl Body {
     }
 }
 
-/// Identifiers seen so far, one set per kind.
+/// Identifiers seen so far, one set per kind. Sections are not tracked: a
+/// section identifier may repeat inside a body.
 #[derive(Default)]
 struct SeenIdentifiers {
-    scenes: HashSet<SceneId>,
     anchors: HashSet<AnchorId>,
     placeholders: HashSet<PlaceholderId>,
 }
@@ -342,13 +508,15 @@ fn check_identifiers_unique(blocks: &[Block]) -> Result<()> {
     let mut seen = SeenIdentifiers::default();
     for block in blocks {
         match block {
-            Block::SceneBreak(id) if !seen.scenes.insert(*id) => {
-                return Err(Error::DuplicateIdentifier)
-            }
             Block::Paragraph(paragraph) => {
                 record_inline_identifiers(&paragraph.content, &mut seen)?
             }
-            Block::SceneBreak(_) | Block::Unknown(_) => {}
+            Block::Verse(verse) => {
+                for line in &verse.lines {
+                    record_inline_identifiers(line, &mut seen)?;
+                }
+            }
+            Block::SectionBreak(_) | Block::Unknown(_) => {}
         }
     }
     Ok(())
@@ -360,11 +528,16 @@ fn record_inline_identifiers(content: &[Inline], seen: &mut SeenIdentifiers) -> 
             Inline::Anchor(id) if !seen.anchors.insert(*id) => {
                 return Err(Error::DuplicateIdentifier)
             }
-            Inline::Placeholder(id) if !seen.placeholders.insert(*id) => {
+            Inline::Placeholder { id, .. } if !seen.placeholders.insert(*id) => {
                 return Err(Error::DuplicateIdentifier)
             }
-            Inline::Marked(_, children) => record_inline_identifiers(children, seen)?,
-            Inline::Text(_) | Inline::Anchor(_) | Inline::Placeholder(_) | Inline::Unknown(_) => {}
+            Inline::Marked(_, children) | Inline::Span(_, children) => {
+                record_inline_identifiers(children, seen)?
+            }
+            Inline::Text(_)
+            | Inline::Anchor(_)
+            | Inline::Placeholder { .. }
+            | Inline::Unknown(_) => {}
         }
     }
     Ok(())
@@ -414,8 +587,208 @@ mod tests {
         Inline::Text(value.to_owned())
     }
 
+    fn span(list: &str, children: Vec<Inline>) -> Inline {
+        Inline::Span(
+            SpanAttributes::new(list.to_owned()).expect("a generic list"),
+            children,
+        )
+    }
+
+    #[test]
+    fn span_attributes_take_only_a_generic_list() {
+        let uuid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+        let kept = SpanAttributes::new(".a #b k=\"c d\"".to_owned()).expect("generic");
+        assert_eq!(kept.as_str(), ".a #b k=\"c d\"");
+        for list in [
+            "".to_owned(),
+            ".underline".to_owned(),
+            ".flush".to_owned(),
+            ".a .underline".to_owned(),
+            format!("#a-{uuid}"),
+            format!("#p-{uuid}"),
+            format!("#s-{uuid}"),
+            ".placeholder".to_owned(),
+            "k=\"v}\"".to_owned(),
+            ".a  .b".to_owned(),
+            format!(".{}", "a".repeat(256)),
+        ] {
+            assert!(SpanAttributes::new(list.clone()).is_none(), "{list:?}");
+        }
+    }
+
+    #[test]
+    fn a_span_inside_a_span_at_any_depth_is_invalid() {
+        let inner = || span(".b", vec![text("x")]);
+        let cases = [
+            ("direct", vec![span(".a", vec![inner()])]),
+            (
+                "through a mark",
+                vec![span(
+                    ".a",
+                    vec![Inline::Marked(Mark::Emphasis, vec![inner()])],
+                )],
+            ),
+            (
+                "deep",
+                vec![span(
+                    ".a",
+                    vec![
+                        text("t"),
+                        Inline::Marked(
+                            Mark::Strike,
+                            vec![Inline::Marked(Mark::Emphasis, vec![inner()])],
+                        ),
+                    ],
+                )],
+            ),
+            ("empty span", vec![span(".a", vec![])]),
+        ];
+        for (name, content) in cases {
+            let error = error_of(content);
+            assert!(
+                matches!(error, Some(Error::InvalidDocument)),
+                "{name}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn spans_and_marks_nest_each_other_and_a_span_may_hold_edge_spaces() {
+        let content = vec![
+            span(
+                ".a",
+                vec![
+                    text(" x "),
+                    Inline::Marked(Mark::Strong, vec![text("y")]),
+                    Inline::Anchor(AnchorId::new()),
+                ],
+            ),
+            span(".a", vec![text("z")]),
+            Inline::Marked(Mark::Emphasis, vec![span(".b", vec![text("w")])]),
+        ];
+        let paragraph = body_paragraph(content.clone()).expect("valid");
+        assert_eq!(paragraph.content(), content.as_slice());
+        let spaced = vec![Inline::Marked(
+            Mark::Emphasis,
+            vec![span(".b", vec![text(" w")])],
+        )];
+        assert!(matches!(error_of(spaced), Some(Error::InvalidDocument)));
+    }
+
+    #[test]
+    fn a_duplicate_anchor_inside_a_span_is_found() {
+        let anchor = AnchorId::new();
+        let content = vec![
+            Inline::Anchor(anchor),
+            span(".a", vec![Inline::Anchor(anchor)]),
+        ];
+        let paragraph = body_paragraph(content).expect("valid paragraph");
+        let error = Body::new(
+            SectionMark::Unmarked,
+            vec![Block::Paragraph(paragraph)],
+            LineEnding::None,
+        )
+        .err();
+        assert!(
+            matches!(error, Some(Error::DuplicateIdentifier)),
+            "{error:?}"
+        );
+    }
+
     fn body_paragraph(content: Vec<Inline>) -> Result<Paragraph> {
         Paragraph::new(ParagraphStyle::Body, content)
+    }
+
+    fn line(value: &str) -> Vec<Inline> {
+        vec![text(value)]
+    }
+
+    #[test]
+    fn a_verse_keeps_its_lines_in_order_and_each_line_may_carry_marks() {
+        let lines = vec![
+            line("a"),
+            vec![
+                Inline::Marked(Mark::Emphasis, vec![text("b")]),
+                text(" c"),
+                Inline::Anchor(AnchorId::new()),
+            ],
+        ];
+        let verse = Verse::new(lines.clone()).expect("valid stanza");
+        assert_eq!(verse.lines(), lines.as_slice());
+        assert!(Verse::new(vec![line("only line")]).is_ok());
+    }
+
+    #[test]
+    fn a_verse_refuses_no_line_an_empty_line_and_a_space_led_line() {
+        let cases = [
+            ("no line", vec![]),
+            ("one empty line", vec![vec![]]),
+            ("empty second line", vec![line("a"), vec![]]),
+            ("space-led", vec![line(" a")]),
+            ("tab-led", vec![line("a"), line("\ta")]),
+            (
+                "space-led inside a span",
+                vec![vec![span(".a", vec![text(" x")])]],
+            ),
+            ("adjacent text", vec![vec![text("a"), text("b")]]),
+        ];
+        for (name, lines) in cases {
+            let error = Verse::new(lines).err();
+            assert!(
+                matches!(error, Some(Error::InvalidDocument)),
+                "{name}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_verse_line_with_a_reserved_character_is_unsupported_text() {
+        for reserved in ["a\rb", "a\0b", "a\u{FFFC}b"] {
+            let error = Verse::new(vec![line("ok"), line(reserved)]).err();
+            assert!(
+                matches!(error, Some(Error::UnsupportedText)),
+                "{reserved:?}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_identifier_repeated_across_verse_lines_is_a_duplicate() {
+        let anchor = AnchorId::new();
+        let stanza = Verse::new(vec![
+            vec![Inline::Anchor(anchor)],
+            vec![text("x"), Inline::Anchor(anchor)],
+        ])
+        .expect("each line is valid alone");
+        let error = Body::new(
+            SectionMark::Unmarked,
+            vec![Block::Verse(stanza)],
+            LineEnding::None,
+        )
+        .err();
+        assert!(
+            matches!(error, Some(Error::DuplicateIdentifier)),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn a_verse_block_ends_a_body_with_a_newline_and_sections_ignore_it() {
+        let stanza = Block::Verse(Verse::new(vec![line("a"), line("b")]).unwrap());
+        let body = Body::new(
+            SectionMark::Unmarked,
+            vec![stanza, Block::SectionBreak(SectionMark::Unmarked)],
+            LineEnding::Newline,
+        )
+        .expect("valid");
+        assert_eq!(body.sections().count(), 2);
+    }
+
+    fn empty_placeholder(id: PlaceholderId) -> Inline {
+        Inline::Placeholder {
+            id,
+            reminder: Box::default(),
+        }
     }
 
     fn error_of(content: Vec<Inline>) -> Option<Error> {
@@ -468,6 +841,27 @@ mod tests {
             ("same mark nested", vec![nested_same]),
             ("same mark nested at depth", vec![deep_same]),
             (
+                "emphasis whose only child is strong",
+                vec![Inline::Marked(
+                    Mark::Emphasis,
+                    vec![Inline::Marked(Mark::Strong, vec![text("a b")])],
+                )],
+            ),
+            (
+                "strong nested in strong",
+                vec![Inline::Marked(
+                    Mark::Strong,
+                    vec![Inline::Marked(Mark::Strong, vec![text("a")])],
+                )],
+            ),
+            (
+                "adjacent strong",
+                vec![
+                    Inline::Marked(Mark::Strong, vec![text("a")]),
+                    Inline::Marked(Mark::Strong, vec![text("b")]),
+                ],
+            ),
+            (
                 "adjacent same mark",
                 vec![
                     Inline::Marked(Mark::Strike, vec![text("a")]),
@@ -490,7 +884,7 @@ mod tests {
             text("a"),
             Inline::Marked(
                 Mark::Emphasis,
-                vec![text("b c"), Inline::Placeholder(PlaceholderId::new())],
+                vec![text("b c"), empty_placeholder(PlaceholderId::new())],
             ),
             Inline::Marked(Mark::Strike, vec![text("d")]),
             Inline::Marked(
@@ -500,11 +894,7 @@ mod tests {
             Inline::Unknown(UnknownInline::new("**x**".to_owned())),
             Inline::Anchor(AnchorId::new()),
         ];
-        for style in [
-            ParagraphStyle::Body,
-            ParagraphStyle::Poetry,
-            ParagraphStyle::Flush,
-        ] {
+        for style in [ParagraphStyle::Body, ParagraphStyle::Flush] {
             let paragraph = Paragraph::new(style, content.clone()).expect("valid paragraph");
             assert_eq!(paragraph.style(), style);
             assert_eq!(paragraph.content(), content.as_slice());
@@ -513,45 +903,86 @@ mod tests {
     }
 
     #[test]
+    fn a_placeholder_reminder_may_be_empty_but_never_holds_a_reserved_character() {
+        let with = |reminder: &str| {
+            body_paragraph(vec![Inline::Placeholder {
+                id: PlaceholderId::new(),
+                reminder: reminder.into(),
+            }])
+        };
+        assert!(with("").is_ok());
+        assert!(with("a *b* [c] \\ \u{e8}\u{1F600} \u{ab}\u{bb}").is_ok());
+        for reminder in ["a\nb", "a\rb", "a\0b", "a\u{FFFC}b"] {
+            let error = with(reminder).err();
+            assert!(
+                matches!(error, Some(Error::UnsupportedText)),
+                "{reminder:?}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn strong_and_emphasis_nest_each_other_except_as_an_only_child() {
+        let strong = |children: Vec<Inline>| Inline::Marked(Mark::Strong, children);
+        let emphasis = |children: Vec<Inline>| Inline::Marked(Mark::Emphasis, children);
+        let shapes = [
+            vec![strong(vec![emphasis(vec![text("x")])])],
+            vec![strong(vec![text("a "), emphasis(vec![text("b")])])],
+            vec![emphasis(vec![text("a "), strong(vec![text("b")])])],
+            vec![strong(vec![emphasis(vec![text("a")]), text(" b")])],
+            vec![emphasis(vec![strong(vec![text("a")]), text(" b")])],
+        ];
+        for content in shapes {
+            assert!(body_paragraph(content.clone()).is_ok(), "{content:?}");
+        }
+    }
+
+    #[test]
     fn body_requires_a_block_and_a_stable_ending() {
         assert!(matches!(
-            Body::new(vec![], LineEnding::None),
+            Body::new(SectionMark::Unmarked, vec![], LineEnding::None),
             Err(Error::InvalidDocument)
         ));
         let empty = Block::Paragraph(body_paragraph(vec![]).unwrap());
         assert!(matches!(
-            Body::new(vec![empty.clone()], LineEnding::Newline),
+            Body::new(
+                SectionMark::Unmarked,
+                vec![empty.clone()],
+                LineEnding::Newline
+            ),
             Err(Error::InvalidDocument)
         ));
-        assert!(Body::new(vec![empty], LineEnding::None).is_ok());
-        let empty_poetry =
-            Block::Paragraph(Paragraph::new(ParagraphStyle::Poetry, vec![]).unwrap());
-        assert!(Body::new(vec![empty_poetry], LineEnding::Newline).is_ok());
+        assert!(Body::new(SectionMark::Unmarked, vec![empty], LineEnding::None).is_ok());
+        let empty_flush = Block::Paragraph(Paragraph::new(ParagraphStyle::Flush, vec![]).unwrap());
+        assert!(Body::new(
+            SectionMark::Unmarked,
+            vec![empty_flush],
+            LineEnding::Newline
+        )
+        .is_ok());
         let filled = Block::Paragraph(body_paragraph(vec![text("a")]).unwrap());
-        let body = Body::new(vec![filled], LineEnding::Newline).unwrap();
+        let body = Body::new(SectionMark::Unmarked, vec![filled], LineEnding::Newline).unwrap();
         assert_eq!(body.ending(), LineEnding::Newline);
         assert_eq!(body.blocks().len(), 1);
     }
 
     #[test]
     fn repeated_identifiers_are_duplicates_but_kinds_are_independent() {
-        let scene = SceneId::new();
         let anchor = AnchorId::new();
         let placeholder = PlaceholderId::new();
         let with = |content: Vec<Inline>| Block::Paragraph(body_paragraph(content).unwrap());
         let duplicates = [
-            vec![Block::SceneBreak(scene), Block::SceneBreak(scene)],
             vec![
                 with(vec![Inline::Anchor(anchor)]),
                 with(vec![Inline::Anchor(anchor)]),
             ],
             vec![with(vec![
-                Inline::Placeholder(placeholder),
-                Inline::Marked(Mark::Emphasis, vec![Inline::Placeholder(placeholder)]),
+                empty_placeholder(placeholder),
+                Inline::Marked(Mark::Emphasis, vec![empty_placeholder(placeholder)]),
             ])],
         ];
         for blocks in duplicates {
-            let error = Body::new(blocks, LineEnding::None).err();
+            let error = Body::new(SectionMark::Unmarked, blocks, LineEnding::None).err();
             assert!(
                 matches!(error, Some(Error::DuplicateIdentifier)),
                 "{error:?}"
@@ -559,18 +990,76 @@ mod tests {
         }
         let shared = Uuid::new_v4();
         let blocks = vec![
-            Block::SceneBreak(SceneId::from_uuid(shared)),
+            Block::SectionBreak(SectionMark::Marked(SectionId::from_uuid(shared))),
             with(vec![
                 Inline::Anchor(AnchorId::from_uuid(shared)),
-                Inline::Placeholder(PlaceholderId::from_uuid(shared)),
+                empty_placeholder(PlaceholderId::from_uuid(shared)),
             ]),
         ];
-        assert!(Body::new(blocks, LineEnding::None).is_ok());
+        assert!(Body::new(SectionMark::Unmarked, blocks, LineEnding::None).is_ok());
+    }
+
+    #[test]
+    fn a_body_without_a_block_needs_a_marked_first_section() {
+        assert!(matches!(
+            Body::new(SectionMark::Unmarked, vec![], LineEnding::None),
+            Err(Error::InvalidDocument)
+        ));
+        let id = SectionId::new();
+        let body = Body::new(SectionMark::Marked(id), vec![], LineEnding::None).unwrap();
+        assert_eq!(body.first_section(), SectionMark::Marked(id));
+        assert!(body.blocks().is_empty());
+        assert_eq!(body.visible_text(), "");
+    }
+
+    #[test]
+    fn a_section_identifier_may_repeat_in_a_body_unlike_an_anchor() {
+        let id = SectionId::new();
+        let blocks = vec![
+            Block::SectionBreak(SectionMark::Marked(id)),
+            Block::SectionBreak(SectionMark::Marked(id)),
+        ];
+        assert!(Body::new(SectionMark::Marked(id), blocks, LineEnding::None).is_ok());
+        let anchor = AnchorId::new();
+        let with = |content: Vec<Inline>| Block::Paragraph(body_paragraph(content).unwrap());
+        let twice = vec![
+            with(vec![Inline::Anchor(anchor)]),
+            with(vec![Inline::Anchor(anchor)]),
+        ];
+        assert!(matches!(
+            Body::new(SectionMark::Unmarked, twice, LineEnding::None),
+            Err(Error::DuplicateIdentifier)
+        ));
+    }
+
+    #[test]
+    fn sections_yield_the_first_section_then_one_per_break_in_order() {
+        let (first, second) = (SectionId::new(), SectionId::new());
+        let blocks = vec![
+            Block::Paragraph(body_paragraph(vec![text("a")]).unwrap()),
+            Block::SectionBreak(SectionMark::Unmarked),
+            Block::SectionBreak(SectionMark::Marked(second)),
+        ];
+        let body = Body::new(SectionMark::Marked(first), blocks, LineEnding::None).unwrap();
+        let sections: Vec<SectionMark> = body.sections().collect();
+        assert_eq!(
+            sections,
+            [
+                SectionMark::Marked(first),
+                SectionMark::Unmarked,
+                SectionMark::Marked(second)
+            ]
+        );
     }
 
     #[test]
     fn chapter_document_exposes_its_parts() {
-        let body = Body::new(vec![Block::SceneBreak(SceneId::new())], LineEnding::None).unwrap();
+        let body = Body::new(
+            SectionMark::Unmarked,
+            vec![Block::SectionBreak(SectionMark::Marked(SectionId::new()))],
+            LineEnding::None,
+        )
+        .unwrap();
         let id = Uuid::new_v4();
         let chapter = ChapterDocument::new(id, Some("One".to_owned()), body.clone());
         assert_eq!(chapter.id(), id);
@@ -587,11 +1076,11 @@ mod tests {
 
     #[test]
     fn identifiers_are_distinct_round_trip_and_collectable() {
-        let ids: Vec<SceneId> = (0..1000).map(|_| SceneId::new()).collect();
+        let ids: Vec<SectionId> = (0..1000).map(|_| SectionId::new()).collect();
         assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 1000);
         assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), 1000);
         let uuid = Uuid::new_v4();
-        assert_eq!(SceneId::from_uuid(uuid).uuid(), uuid);
+        assert_eq!(SectionId::from_uuid(uuid).uuid(), uuid);
         assert_eq!(AnchorId::from_uuid(uuid).uuid(), uuid);
         assert_eq!(PlaceholderId::from_uuid(uuid).uuid(), uuid);
         assert_eq!(NoteId::from_uuid(uuid).uuid(), uuid);

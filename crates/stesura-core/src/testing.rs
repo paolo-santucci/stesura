@@ -36,7 +36,10 @@ impl XorShift64 {
 
 /// Characters that stress a Markdown codec: line endings, NUL, the object
 /// replacement character, a combining mark, an astral emoji, whitespace,
-/// Markdown and HTML-significant punctuation, and plain letters/digits.
+/// Markdown, Pandoc and HTML-significant punctuation (including the attribute
+/// braces, the item-file fence `+`, and the characters Pandoc reads as
+/// subscript, superscript, math, citation and title block), and plain
+/// letters/digits.
 pub(crate) const HOSTILE_ALPHABET: &[char] = &[
     '\r',
     '\n',
@@ -58,6 +61,15 @@ pub(crate) const HOSTILE_ALPHABET: &[char] = &[
     '<',
     '>',
     '`',
+    '{',
+    '}',
+    '+',
+    '.',
+    '-',
+    '^',
+    '$',
+    '@',
+    '%',
     'a',
     'Z',
     '0',
@@ -163,6 +175,15 @@ mod tests {
             '&',
             '|',
             '#',
+            '{',
+            '}',
+            '+',
+            '.',
+            '-',
+            '^',
+            '$',
+            '@',
+            '%',
         ] {
             assert!(distinct.contains(&required), "missing {required:?}");
         }

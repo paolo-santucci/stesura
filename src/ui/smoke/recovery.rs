@@ -1,14 +1,14 @@
 //! Smoke of the in-place recovery prompt.
 
-use super::failure as failure_smoke;
 use crate::ui::library_text;
 use crate::ui::window::Workspace;
 use adw::prelude::*;
 use std::rc::Rc;
 use uuid::Uuid;
 
-/// Synthetic on-disk fixture uses the actual versioned journal wire format.
-/// No test-only recovery bypass is exposed by the storage API.
+/// The interrupted save is staged by the core `fixture` helper, so the journal is
+/// the one the real builder writes (FR-65, MR-21); this module only exists in a
+/// `fixture` build.
 pub(super) fn recovery_smoke(
     state: &Rc<Workspace>,
     root: &std::path::Path,
@@ -22,9 +22,10 @@ pub(super) fn recovery_smoke(
     let directory = root.join("books").join(id.to_string());
     let chapter_path = directory.join(&book.manifest.chapters[0].file);
     let before = fs::read_to_string(&chapter_path)?;
-    let after = "Recuperato. 🌱\n".to_owned();
+    let after = "Recuperato. 🌱";
     let journal = directory.join(".pending-save.toml");
-    let source = failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+    stesura_core::storage::stage_pending_text_save(&state.library, &book, chapter, after)?;
+    let source = fs::read_to_string(&journal)?;
 
     state.open_book(id);
     assert!(state.shelf.recovery.is_visible());
@@ -52,7 +53,8 @@ pub(super) fn recovery_smoke(
     // Restore only the synthetic fixture and stage the intent again to
     // exercise a recoverable one.
     fs::write(&chapter_path, &before)?;
-    failure_smoke::write_text_intent(&directory, chapter, &before, &after)?;
+    let book = state.library.load(id)?;
+    stesura_core::storage::stage_pending_text_save(&state.library, &book, chapter, after)?;
     state.open_book(id);
     state.shelf.confirm_recovery.emit_clicked();
     assert!(!state.shelf.recovery.is_visible());

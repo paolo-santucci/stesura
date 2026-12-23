@@ -70,6 +70,61 @@ fn chapter_source(rng: &mut XorShift64) -> String {
     source
 }
 
+/// The source text of one chapter of the rich fixture: the same words, with one
+/// of every node kind spread through the chapter in its canonical spelling. The
+/// chapter opens with a section marker; every fifth paragraph is followed by a
+/// stanza and every seventh by a break with its marker. `serial` makes every
+/// anchor, placeholder and marker identifier unique in the book.
+fn rich_chapter_source(rng: &mut XorShift64, serial: &mut u128) -> String {
+    let mut next_uuid = || {
+        *serial += 1;
+        Uuid::from_u128(*serial).hyphenated().to_string()
+    };
+    let mut source = format!("[]{{#s-{}}}\n\n", next_uuid());
+    let mut paragraph = 0;
+    for word_index in 0..WORDS_PER_CHAPTER {
+        let at_paragraph_start = word_index % WORDS_PER_PARAGRAPH == 0;
+        if at_paragraph_start && word_index != 0 {
+            source.push_str("\n\n");
+            paragraph += 1;
+            if paragraph % 5 == 1 {
+                source.push_str("| the river walked\n| over the roof\n\n");
+            }
+            if paragraph % 7 == 3 {
+                source.push_str(&format!("***\n\n[]{{#s-{}}}\n\n", next_uuid()));
+            }
+        } else if word_index != 0 {
+            source.push(' ');
+        }
+        // A digit-dot word would read as a list marker at the start of a block.
+        let drawn = VOCABULARY[rng.below(VOCABULARY.len())];
+        let word = if drawn == "1." { "one" } else { drawn };
+        match word_index % 310 {
+            _ if word_index % 60 == 59 => source.push_str(&format!("*{word}*")),
+            _ if word_index % 90 == 44 => source.push_str(&format!("**{word}**")),
+            _ if word_index % 130 == 64 => source.push_str(&format!("~~{word}~~")),
+            _ if word_index % 170 == 84 => source.push_str(&format!("[{word}]{{.underline}}")),
+            _ if word_index % 210 == 104 => source.push_str(&format!("[{word}]{{.dialogue}}")),
+            _ if word_index % 250 == 124 => {
+                source.push_str(&format!("{word} []{{#a-{}}}", next_uuid()))
+            }
+            154 => source.push_str(&format!("[{word}]{{#p-{} .placeholder}}", next_uuid())),
+            _ => source.push_str(word),
+        }
+    }
+    source.push('\n');
+    source
+}
+
+/// The rich fixture as Markdown sources, in book order.
+fn rich_fixture_sources() -> Vec<String> {
+    let mut rng = XorShift64::new(FIXTURE_SEED);
+    let mut serial = 0;
+    (0..CHAPTERS)
+        .map(|_| rich_chapter_source(&mut rng, &mut serial))
+        .collect()
+}
+
 /// The fixture as Markdown sources, in book order.
 fn fixture_sources() -> Vec<String> {
     let mut rng = XorShift64::new(FIXTURE_SEED);
@@ -111,8 +166,12 @@ fn inline_size(inline: &Inline) -> usize {
     match inline {
         Inline::Text(text) => own + text.len(),
         Inline::Marked(_, children) => own + children.iter().map(inline_size).sum::<usize>(),
+        Inline::Span(attributes, children) => {
+            own + attributes.as_str().len() + children.iter().map(inline_size).sum::<usize>()
+        }
         Inline::Unknown(unknown) => own + unknown.raw().len(),
-        Inline::Placeholder(_) | Inline::Anchor(_) => own,
+        Inline::Placeholder { reminder, .. } => own + reminder.len(),
+        Inline::Anchor(_) => own,
     }
 }
 
@@ -125,8 +184,15 @@ fn chapter_size(chapter: &ChapterDocument) -> usize {
             Block::Paragraph(paragraph) => {
                 size += paragraph.content().iter().map(inline_size).sum::<usize>();
             }
+            Block::Verse(verse) => {
+                size += verse
+                    .lines()
+                    .iter()
+                    .flat_map(|line| line.iter().map(inline_size))
+                    .sum::<usize>();
+            }
             Block::Unknown(unknown) => size += unknown.raw().len(),
-            Block::SceneBreak(_) => {}
+            Block::SectionBreak(_) => {}
         }
     }
     size
@@ -183,6 +249,75 @@ fn parse_serialise_150k_words_under_500ms() {
     let (best, output) = time_round_trip(&sources, runs);
     println!(
         "parse+serialise 150k words: {best:?} (best of {runs}, debug_assertions={})",
+        cfg!(debug_assertions)
+    );
+    assert_eq!(output, sources);
+    if !cfg!(debug_assertions) {
+        assert!(best < TIME_BOUND, "{best:?} exceeds {TIME_BOUND:?}");
+    }
+}
+
+/// Counts the nodes of every kind the fixture holds, unknown nodes included.
+fn count_unknown_nodes(chapter: &ChapterDocument) -> usize {
+    fn in_inlines(content: &[Inline]) -> usize {
+        content
+            .iter()
+            .map(|inline| match inline {
+                Inline::Unknown(_) => 1,
+                Inline::Marked(_, children) | Inline::Span(_, children) => in_inlines(children),
+                Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) => 0,
+            })
+            .sum()
+    }
+    chapter
+        .body()
+        .blocks()
+        .iter()
+        .map(|block| match block {
+            Block::Unknown(_) => 1,
+            Block::Paragraph(paragraph) => in_inlines(paragraph.content()),
+            Block::Verse(verse) => verse.lines().iter().map(|line| in_inlines(line)).sum(),
+            Block::SectionBreak(_) => 0,
+        })
+        .sum()
+}
+
+#[test]
+fn rich_fixture_holds_every_node_kind_and_no_unknown_node() {
+    let sources = rich_fixture_sources();
+    let book = parse_book(&sources);
+    let joined = sources.concat();
+    for spelling in [
+        "**",
+        "~~",
+        "{.underline}",
+        "{.dialogue}",
+        "{#a-",
+        ".placeholder}",
+        "\n| ",
+        "\n***\n",
+    ] {
+        assert!(
+            joined.contains(spelling),
+            "the fixture never holds {spelling:?}"
+        );
+    }
+    assert!(sources.iter().all(|source| source.starts_with("[]{#s-")));
+    assert_eq!(book.chapters().map(count_unknown_nodes).sum::<usize>(), 0);
+}
+
+#[test]
+fn rich_fixture_round_trips_byte_for_byte_within_500ms_in_release() {
+    let sources = rich_fixture_sources();
+    let runs = if cfg!(debug_assertions) {
+        1
+    } else {
+        RELEASE_RUNS
+    };
+    let (best, output) = time_round_trip(&sources, runs);
+    println!(
+        "rich parse+serialise {} words: {best:?} (best of {runs}, debug_assertions={})",
+        word_count(&sources),
         cfg!(debug_assertions)
     );
     assert_eq!(output, sources);

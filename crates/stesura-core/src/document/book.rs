@@ -1,104 +1,167 @@
 //! The book as a whole: every chapter plus the stored records, with identifiers
-//! kept unique across all of them (FR-03, FR-04).
+//! kept unique where the format needs it (FR-03, FR-04, MR-07).
 //!
 //! Chapters are held as `Arc<ChapterDocument>`, so cloning a [`BookDocument`] or
 //! editing one chapter leaves every other chapter shared. In-text identifiers
-//! (scene, anchor, placeholder) are unique per kind across all chapters, note
-//! bodies and Darling bodies; record identifiers (`NoteId`, `DarlingId` and
-//! placeholder record ids) are unique per kind. One UUID may still be used once
-//! as each in-text kind.
+//! (section, anchor, placeholder) are unique per kind across the chapters. The
+//! one exception is a section identifier that a stored book already repeats
+//! (FR-11): the text save checks the book it writes with
+//! [`BookDocument::new_with_section_repeats`], because the file says so, the
+//! load report names it and the save reassigns it (FR-12) or defers it (FR-13).
+//! Notes, Darlings and section notes are items: an item owns no identifier of
+//! the text, so its body holds no typed anchor, placeholder or section marker
+//! (it was read with `parse_item_body`) and it joins no uniqueness check.
+//! Record identifiers (`NoteId`, `DarlingId` and the `SectionId` of a
+//! [`SectionNote`]) are unique per kind. One UUID may still be used once as each
+//! in-text kind.
+//!
+//! Notes and Darlings are kept and listed by `(order, id)`, so the listing is the
+//! same on every call whatever order the parts were given in (FR-32).
 //!
 //! Two entry paths exist. [`BookDocument::new`] is the programmatic one and
 //! refuses a duplicate. [`BookDocument::assemble`] is the loader's: stored text
 //! may already contain a duplicate, which must survive byte for byte, so the
 //! later occurrence becomes an unknown node instead of an error.
 
-use super::model::{
-    AnchorId, Block, Body, ChapterDocument, Inline, Paragraph, PlaceholderId, SceneId,
-    UnknownBlock, UnknownInline,
-};
-use super::records::{Darling, Note, PlaceholderRecord};
+use super::model::{Block, Body, ChapterDocument, Inline, SectionId, SectionMark};
+use super::records::{Darling, Note, SectionNote};
+use crate::markdown::demote::{demote_body, InTextId, Seen};
 use crate::{Error, Result};
 use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// An in-text identifier together with its kind. The kinds are independent
-/// namespaces, so the same UUID as a scene and as an anchor is not a clash.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum InTextId {
-    Scene(SceneId),
-    Anchor(AnchorId),
-    Placeholder(PlaceholderId),
+/// A section identifier that occurs again after its first holder.
+///
+/// Duplicates are derived from the text, never stored (MR-06): model equality
+/// stays semantic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DuplicateSection {
+    /// The repeated identifier.
+    pub id: SectionId,
+    /// The chapter that holds the later section.
+    pub chapter: Uuid,
+    /// Which section of that chapter: `0` is the one that opens the chapter,
+    /// `n` the one after its n-th break.
+    pub boundary: usize,
 }
 
-/// All chapters, placeholder records, notes and Darlings of one book.
+/// What the section identifiers of a book report about themselves.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SectionIssues {
+    /// The later holders of every repeated identifier, in manuscript order. The
+    /// first holder keeps the identifier and is not listed (FR-11).
+    pub duplicates: Vec<DuplicateSection>,
+    /// The section notes whose marker is in no chapter, in stored order. They
+    /// are kept and never deleted (FR-37).
+    pub orphans: Vec<SectionId>,
+}
+
+/// All chapters, notes, Darlings and section notes of one book.
 ///
 /// The chapter list is never empty and chapter ids are distinct. Reconciling
 /// records with the text they describe is not enforced here (M7).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookDocument {
     chapters: Vec<Arc<ChapterDocument>>,
-    placeholders: Vec<PlaceholderRecord>,
+    /// Sorted by `(order, id)`.
     notes: Vec<Note>,
+    /// Sorted by `(order, id)`.
     darlings: Vec<Darling>,
+    sections: Vec<SectionNote>,
 }
 
 impl BookDocument {
     /// Builds a book from parts, taking ownership of them only on success.
     ///
-    /// Reading order, used by [`BookDocument::assemble`] too, is the chapters in
-    /// the given order, then note bodies, then Darling bodies.
+    /// Notes and Darlings are stored sorted by `(order, id)`; section notes keep
+    /// the given order.
     ///
     /// # Errors
     ///
     /// - [`Error::InvalidBook`]: no chapter, or a chapter id occurs twice.
-    /// - [`Error::DuplicateIdentifier`]: a [`PlaceholderId`] record, `NoteId` or
-    ///   `DarlingId` occurs twice, or an in-text scene, anchor or placeholder
-    ///   identifier occurs twice anywhere in the chapters, note bodies and
-    ///   Darling bodies.
+    /// - [`Error::DuplicateIdentifier`]: a `NoteId`, `DarlingId` or section note
+    ///   id occurs twice, or an in-text section, anchor or placeholder
+    ///   identifier occurs twice across the chapters.
+    /// - [`Error::InvalidDocument`]: an item body holds a typed anchor,
+    ///   placeholder or marked section.
     pub fn new(
         chapters: Vec<ChapterDocument>,
-        placeholders: Vec<PlaceholderRecord>,
         notes: Vec<Note>,
         darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
+    ) -> Result<Self> {
+        Self::checked(chapters, notes, darlings, sections, false)
+    }
+
+    /// Like [`BookDocument::new`], except that a section identifier may occur
+    /// more than once across the chapters. Only the text save uses it, to check
+    /// a book whose stored text already repeats one (FR-11): the repeat is
+    /// reported at load and reassigned or deferred by the save, never refused.
+    /// Anchors, placeholders and records stay unique.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`BookDocument::new`] other than a repeated section.
+    pub(crate) fn new_with_section_repeats(
+        chapters: Vec<ChapterDocument>,
+        notes: Vec<Note>,
+        darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
+    ) -> Result<Self> {
+        Self::checked(chapters, notes, darlings, sections, true)
+    }
+
+    fn checked(
+        chapters: Vec<ChapterDocument>,
+        mut notes: Vec<Note>,
+        mut darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
+        section_repeats: bool,
     ) -> Result<Self> {
         check_chapter_ids(&chapters)?;
+        check_record_ids(&notes, &darlings, &sections, Error::DuplicateIdentifier)?;
         let chapters: Vec<Arc<ChapterDocument>> = chapters.into_iter().map(Arc::new).collect();
-        check_record_ids(&placeholders, &notes, &darlings, Error::DuplicateIdentifier)?;
-        check_in_text_ids(&chapters, &notes, &darlings)?;
+        check_in_text_ids(&chapters, section_repeats)?;
+        check_item_bodies(&notes, &darlings, &sections)?;
+        notes.sort_by_key(|note| (note.order, note.id));
+        darlings.sort_by_key(|darling| (darling.order, darling.id));
         Ok(Self {
             chapters,
-            placeholders,
             notes,
             darlings,
+            sections,
         })
     }
 
     /// Builds a book from stored parts for the loader. Never fails on the
     /// content of the text: a duplicate in-text identifier is demoted.
     ///
-    /// The first occurrence in reading order (chapters in manifest order, then
-    /// note bodies in index order, then Darling bodies in index order) stays
+    /// The first occurrence in reading order (chapters in manifest order) stays
     /// typed. Each later occurrence of the same kind and UUID becomes an
     /// `Unknown` node holding its canonical source spelling, so serialising the
-    /// book reproduces the stored bytes.
+    /// book reproduces the stored bytes. Item bodies are not walked: the loader
+    /// reads them with `parse_item_body`, which leaves nothing to demote.
     ///
     /// # Errors
     ///
     /// - [`Error::InvalidBook`]: no chapter, or a chapter id occurs twice.
-    /// - [`Error::InvalidSidecar`]: a placeholder record, note or Darling
-    ///   identifier occurs twice. Record duplicates are not demoted.
+    /// - [`Error::InvalidItem`]: a note, Darling or section note identifier
+    ///   occurs twice. Record duplicates are not demoted.
+    /// - [`Error::InvalidDocument`]: an item body holds a typed identifier, which
+    ///   means the caller did not read it as an item (a programming error, not
+    ///   stored text).
     pub(crate) fn assemble(
         chapters: Vec<ChapterDocument>,
-        placeholders: Vec<PlaceholderRecord>,
-        notes: Vec<Note>,
-        darlings: Vec<Darling>,
+        mut notes: Vec<Note>,
+        mut darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
     ) -> Result<Self> {
         check_chapter_ids(&chapters)?;
-        check_record_ids(&placeholders, &notes, &darlings, Error::InvalidSidecar)?;
-        let mut seen = HashSet::new();
+        check_record_ids(&notes, &darlings, &sections, Error::InvalidItem)?;
+        check_item_bodies(&notes, &darlings, &sections)?;
+        let mut seen = Seen::new();
         let mut assembled_chapters = Vec::with_capacity(chapters.len());
         for chapter in chapters {
             match demote_body(chapter.body(), &mut seen)? {
@@ -113,25 +176,13 @@ impl BookDocument {
                 None => assembled_chapters.push(Arc::new(chapter)),
             }
         }
-        let mut assembled_notes = Vec::with_capacity(notes.len());
-        for mut note in notes {
-            if let Some(body) = demote_body(&note.body, &mut seen)? {
-                note.body = body;
-            }
-            assembled_notes.push(note);
-        }
-        let mut assembled_darlings = Vec::with_capacity(darlings.len());
-        for mut darling in darlings {
-            if let Some(body) = demote_body(&darling.body, &mut seen)? {
-                darling.body = body;
-            }
-            assembled_darlings.push(darling);
-        }
+        notes.sort_by_key(|note| (note.order, note.id));
+        darlings.sort_by_key(|darling| (darling.order, darling.id));
         Ok(Self {
             chapters: assembled_chapters,
-            placeholders,
-            notes: assembled_notes,
-            darlings: assembled_darlings,
+            notes,
+            darlings,
+            sections,
         })
     }
 
@@ -148,6 +199,56 @@ impl BookDocument {
         &self.chapters
     }
 
+    /// What the section identifiers report, derived on each call.
+    ///
+    /// Chapters are walked in book order and the sections of each in reading
+    /// order. The first holder of an identifier keeps it; every later holder is
+    /// listed in `duplicates`, whether it is in the same chapter or a later one
+    /// (FR-11). A section note whose identifier no chapter marks is listed in
+    /// `orphans` (FR-37). Note and Darling bodies are not walked (MR-07).
+    #[must_use]
+    #[allow(dead_code)] // Read by the load report added in a later M4 task.
+    pub fn section_issues(&self) -> SectionIssues {
+        let mut marked: HashSet<SectionId> = HashSet::new();
+        let mut duplicates = Vec::new();
+        for chapter in &self.chapters {
+            for (boundary, mark) in chapter.body().sections().enumerate() {
+                if let SectionMark::Marked(id) = mark {
+                    if !marked.insert(id) {
+                        duplicates.push(DuplicateSection {
+                            id,
+                            chapter: chapter.id(),
+                            boundary,
+                        });
+                    }
+                }
+            }
+        }
+        // `marked` now holds every identifier some chapter marks.
+        let orphans = self
+            .sections
+            .iter()
+            .map(|section| section.id)
+            .filter(|id| !marked.contains(id))
+            .collect();
+        SectionIssues {
+            duplicates,
+            orphans,
+        }
+    }
+
+    /// A book of chapters only that keeps a repeated section identifier typed,
+    /// as the loader will (FR-11). Tests use it until `assemble` does.
+    #[cfg(test)]
+    pub(crate) fn from_chapters_keeping_duplicates(chapters: Vec<ChapterDocument>) -> Self {
+        Self {
+            chapters: chapters.into_iter().map(Arc::new).collect(),
+            notes: Vec::new(),
+            darlings: Vec::new(),
+            sections: Vec::new(),
+        }
+    }
+
     /// Mutable access to one chapter, or `None` when no chapter has that id.
     ///
     /// Copy on write: the chapter is cloned only if its `Arc` is shared (with
@@ -161,61 +262,70 @@ impl BookDocument {
         Some(Arc::make_mut(chapter))
     }
 
-    /// The placeholder records in stored order.
-    #[must_use]
-    pub fn placeholders(&self) -> &[PlaceholderRecord] {
-        &self.placeholders
-    }
-
-    /// The notes in stored order.
+    /// The notes, listed by `(order, id)`.
     #[must_use]
     pub fn notes(&self) -> &[Note] {
         &self.notes
     }
 
-    /// The Darlings in stored order.
+    /// The Darlings, listed by `(order, id)`.
     #[must_use]
     pub fn darlings(&self) -> &[Darling] {
         &self.darlings
     }
 
-    /// Replaces the placeholder records.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::DuplicateIdentifier`]: a record id occurs twice. The book is
-    ///   left unchanged.
-    pub fn set_placeholders(&mut self, placeholders: Vec<PlaceholderRecord>) -> Result<()> {
-        check_distinct(placeholders.iter().map(PlaceholderRecord::id))?;
-        self.placeholders = placeholders;
-        Ok(())
+    /// The section notes in stored order.
+    #[must_use]
+    #[allow(dead_code)] // Read by the item read and write paths of a later M4 task.
+    pub fn sections(&self) -> &[SectionNote] {
+        &self.sections
     }
 
-    /// Replaces the notes.
+    /// Replaces the notes; they are then listed by `(order, id)`.
     ///
     /// # Errors
     ///
-    /// - [`Error::DuplicateIdentifier`]: a `NoteId` occurs twice, or an in-text
-    ///   identifier in a note body clashes with another body of the book. The
-    ///   book is left unchanged.
-    pub fn set_notes(&mut self, notes: Vec<Note>) -> Result<()> {
+    /// - [`Error::DuplicateIdentifier`]: a `NoteId` occurs twice.
+    /// - [`Error::InvalidDocument`]: a note body holds a typed identifier.
+    ///
+    /// The book is left unchanged on error.
+    pub fn set_notes(&mut self, mut notes: Vec<Note>) -> Result<()> {
         check_distinct(notes.iter().map(|note| note.id))?;
-        check_in_text_ids(&self.chapters, &notes, &self.darlings)?;
+        check_item_bodies(&notes, &[], &[])?;
+        notes.sort_by_key(|note| (note.order, note.id));
         self.notes = notes;
         Ok(())
     }
 
-    /// Replaces the Darlings.
+    /// Replaces the Darlings; they are then listed by `(order, id)`.
     ///
     /// # Errors
     ///
-    /// - [`Error::DuplicateIdentifier`]: a `DarlingId` occurs twice, or an in-text
-    ///   identifier in a Darling body clashes with another body of the book.
-    ///   The book is left unchanged.
-    pub fn set_darlings(&mut self, darlings: Vec<Darling>) -> Result<()> {
+    /// - [`Error::DuplicateIdentifier`]: a `DarlingId` occurs twice.
+    /// - [`Error::InvalidDocument`]: a Darling body holds a typed identifier.
+    ///
+    /// The book is left unchanged on error.
+    pub fn set_darlings(&mut self, mut darlings: Vec<Darling>) -> Result<()> {
         check_distinct(darlings.iter().map(|darling| darling.id))?;
-        check_in_text_ids(&self.chapters, &self.notes, &darlings)?;
+        check_item_bodies(&[], &darlings, &[])?;
+        darlings.sort_by_key(|darling| (darling.order, darling.id));
         self.darlings = darlings;
+        Ok(())
+    }
+
+    /// Replaces the section notes, keeping the given order.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::DuplicateIdentifier`]: a section note id occurs twice.
+    /// - [`Error::InvalidDocument`]: a card body holds a typed identifier.
+    ///
+    /// The book is left unchanged on error.
+    #[allow(dead_code)] // Called by the item write path of a later M4 task.
+    pub fn set_sections(&mut self, sections: Vec<SectionNote>) -> Result<()> {
+        check_distinct(sections.iter().map(|section| section.id))?;
+        check_item_bodies(&[], &[], &sections)?;
+        self.sections = sections;
         Ok(())
     }
 }
@@ -232,14 +342,14 @@ fn check_chapter_ids(chapters: &[ChapterDocument]) -> Result<()> {
 
 /// Checks that ids of each record kind are distinct, reporting `failure`.
 fn check_record_ids(
-    placeholders: &[PlaceholderRecord],
     notes: &[Note],
     darlings: &[Darling],
+    sections: &[SectionNote],
     failure: Error,
 ) -> Result<()> {
-    let distinct = check_distinct(placeholders.iter().map(PlaceholderRecord::id)).is_ok()
-        && check_distinct(notes.iter().map(|note| note.id)).is_ok()
-        && check_distinct(darlings.iter().map(|darling| darling.id)).is_ok();
+    let distinct = check_distinct(notes.iter().map(|note| note.id)).is_ok()
+        && check_distinct(darlings.iter().map(|darling| darling.id)).is_ok()
+        && check_distinct(sections.iter().map(|section| section.id)).is_ok();
     if !distinct {
         return Err(failure);
     }
@@ -257,34 +367,37 @@ fn check_distinct<T: Hash + Eq>(ids: impl Iterator<Item = T>) -> Result<()> {
     Ok(())
 }
 
-/// Checks that no in-text identifier repeats across all chapters, note bodies
-/// and Darling bodies.
-fn check_in_text_ids(
-    chapters: &[Arc<ChapterDocument>],
-    notes: &[Note],
-    darlings: &[Darling],
-) -> Result<()> {
+/// Checks that no in-text identifier repeats across the chapters. Item bodies
+/// own no identifier and are not part of this check (MR-07).
+fn check_in_text_ids(chapters: &[Arc<ChapterDocument>], section_repeats: bool) -> Result<()> {
     let mut seen = HashSet::new();
-    let bodies = chapters
-        .iter()
-        .map(|chapter| chapter.body())
-        .chain(notes.iter().map(|note| &note.body))
-        .chain(darlings.iter().map(|darling| &darling.body));
-    for body in bodies {
-        for block in body.blocks() {
-            insert_block_ids(block, &mut seen)?;
+    for chapter in chapters {
+        for block in chapter.body().blocks() {
+            insert_block_ids(block, &mut seen, section_repeats)?;
         }
     }
     Ok(())
 }
 
-fn insert_block_ids(block: &Block, seen: &mut HashSet<InTextId>) -> Result<()> {
+fn insert_block_ids(
+    block: &Block,
+    seen: &mut HashSet<InTextId>,
+    section_repeats: bool,
+) -> Result<()> {
     match block {
-        Block::SceneBreak(id) if !seen.insert(InTextId::Scene(*id)) => {
+        Block::SectionBreak(SectionMark::Marked(id))
+            if !section_repeats && !seen.insert(InTextId::Section(*id)) =>
+        {
             Err(Error::DuplicateIdentifier)
         }
         Block::Paragraph(paragraph) => insert_inline_ids(paragraph.content(), seen),
-        Block::SceneBreak(_) | Block::Unknown(_) => Ok(()),
+        Block::Verse(verse) => {
+            for line in verse.lines() {
+                insert_inline_ids(line, seen)?;
+            }
+            Ok(())
+        }
+        Block::SectionBreak(_) | Block::Unknown(_) => Ok(()),
     }
 }
 
@@ -294,105 +407,81 @@ fn insert_inline_ids(content: &[Inline], seen: &mut HashSet<InTextId>) -> Result
             Inline::Anchor(id) if !seen.insert(InTextId::Anchor(*id)) => {
                 return Err(Error::DuplicateIdentifier)
             }
-            Inline::Placeholder(id) if !seen.insert(InTextId::Placeholder(*id)) => {
+            Inline::Placeholder { id, .. } if !seen.insert(InTextId::Placeholder(*id)) => {
                 return Err(Error::DuplicateIdentifier)
             }
-            Inline::Marked(_, children) => insert_inline_ids(children, seen)?,
-            Inline::Text(_) | Inline::Anchor(_) | Inline::Placeholder(_) | Inline::Unknown(_) => {}
+            Inline::Marked(_, children) | Inline::Span(_, children) => {
+                insert_inline_ids(children, seen)?
+            }
+            Inline::Text(_)
+            | Inline::Anchor(_)
+            | Inline::Placeholder { .. }
+            | Inline::Unknown(_) => {}
         }
     }
     Ok(())
 }
 
-/// Records the identifiers of `body` in reading order in `seen` and returns a
-/// rebuilt body where every identifier already in `seen` is an unknown node,
-/// or `None` when the body had no duplicate (so it is not cloned).
-fn demote_body(body: &Body, seen: &mut HashSet<InTextId>) -> Result<Option<Body>> {
-    let mut rebuilt: Option<Vec<Block>> = None;
-    for (index, block) in body.blocks().iter().enumerate() {
-        let replacement = demote_block(block, seen)?;
-        match (replacement, rebuilt.as_mut()) {
-            (Some(new), Some(blocks)) => blocks.push(new),
-            (Some(new), None) => {
-                let mut blocks = body.blocks()[..index].to_vec();
-                blocks.push(new);
-                rebuilt = Some(blocks);
-            }
-            (None, Some(blocks)) => blocks.push(block.clone()),
-            (None, None) => {}
+/// Checks that no item body holds a typed anchor, placeholder or marked section.
+///
+/// # Errors
+///
+/// [`Error::InvalidDocument`] for the first body that does.
+fn check_item_bodies(notes: &[Note], darlings: &[Darling], sections: &[SectionNote]) -> Result<()> {
+    let bodies = notes
+        .iter()
+        .map(|note| &note.body)
+        .chain(darlings.iter().map(|darling| &darling.body))
+        .chain(sections.iter().map(|section| &section.card));
+    for body in bodies {
+        if body_holds_typed_identifier(body) {
+            return Err(Error::InvalidDocument);
         }
     }
-    rebuilt
-        .map(|blocks| Body::new(blocks, body.ending()))
-        .transpose()
+    Ok(())
 }
 
-/// The replacement for `block` when it, or an inline inside it, is a duplicate.
-fn demote_block(block: &Block, seen: &mut HashSet<InTextId>) -> Result<Option<Block>> {
-    match block {
-        // Spelling of serialise.rs for a scene break; a test pins it to the original bytes.
-        Block::SceneBreak(id) if !seen.insert(InTextId::Scene(*id)) => Ok(Some(Block::Unknown(
-            UnknownBlock::new(format!("*** {{#s-{}}}", id.uuid().hyphenated())),
-        ))),
-        Block::Paragraph(paragraph) => match demote_inlines(paragraph.content(), seen) {
-            Some(content) => Ok(Some(Block::Paragraph(Paragraph::new(
-                paragraph.style(),
-                content,
-            )?))),
-            None => Ok(None),
-        },
-        Block::SceneBreak(_) | Block::Unknown(_) => Ok(None),
+/// Whether `body` has a marked section or a typed anchor or placeholder anywhere.
+fn body_holds_typed_identifier(body: &Body) -> bool {
+    if matches!(body.first_section(), SectionMark::Marked(_)) {
+        return true;
     }
+    body.blocks().iter().any(|block| match block {
+        Block::SectionBreak(mark) => matches!(mark, SectionMark::Marked(_)),
+        Block::Paragraph(paragraph) => inlines_hold_typed_identifier(paragraph.content()),
+        Block::Verse(verse) => verse
+            .lines()
+            .iter()
+            .any(|line| inlines_hold_typed_identifier(line)),
+        Block::Unknown(_) => false,
+    })
 }
 
-/// Like [`demote_body`] for one sibling list: `None` when nothing changed.
-fn demote_inlines(content: &[Inline], seen: &mut HashSet<InTextId>) -> Option<Vec<Inline>> {
-    let mut rebuilt: Option<Vec<Inline>> = None;
-    for (index, inline) in content.iter().enumerate() {
-        // Spellings of serialise.rs for an anchor and a placeholder.
-        let replacement = match inline {
-            Inline::Anchor(id) if !seen.insert(InTextId::Anchor(*id)) => Some(Inline::Unknown(
-                UnknownInline::new(format!("[]{{#a-{}}}", id.uuid().hyphenated())),
-            )),
-            Inline::Placeholder(id) if !seen.insert(InTextId::Placeholder(*id)) => {
-                Some(Inline::Unknown(UnknownInline::new(format!(
-                    "[]{{#p-{}}}",
-                    id.uuid().hyphenated()
-                ))))
-            }
-            Inline::Marked(mark, children) => {
-                demote_inlines(children, seen).map(|children| Inline::Marked(*mark, children))
-            }
-            Inline::Text(_) | Inline::Anchor(_) | Inline::Placeholder(_) | Inline::Unknown(_) => {
-                None
-            }
-        };
-        match (replacement, rebuilt.as_mut()) {
-            (Some(new), Some(inlines)) => inlines.push(new),
-            (Some(new), None) => {
-                let mut inlines = content[..index].to_vec();
-                inlines.push(new);
-                rebuilt = Some(inlines);
-            }
-            (None, Some(inlines)) => inlines.push(inline.clone()),
-            (None, None) => {}
+fn inlines_hold_typed_identifier(content: &[Inline]) -> bool {
+    content.iter().any(|inline| match inline {
+        Inline::Anchor(_) | Inline::Placeholder { .. } => true,
+        Inline::Marked(_, children) | Inline::Span(_, children) => {
+            inlines_hold_typed_identifier(children)
         }
-    }
-    rebuilt
+        Inline::Text(_) | Inline::Unknown(_) => false,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::model::{DarlingId, LineEnding, Mark, NoteId, ParagraphStyle};
-    use crate::document::records::{DarlingOrigin, NoteTarget};
+    use crate::document::model::{
+        AnchorId, Body, DarlingId, LineEnding, Mark, NoteId, Paragraph, ParagraphStyle,
+        PlaceholderId, SectionId, SectionMark, UnknownBlock, UnknownInline,
+    };
+    use crate::document::records::{DarlingOrigin, NoteTarget, SectionNote};
 
     fn paragraph(content: Vec<Inline>) -> Block {
         Block::Paragraph(Paragraph::new(ParagraphStyle::Body, content).unwrap())
     }
 
     fn body(blocks: Vec<Block>) -> Body {
-        Body::new(blocks, LineEnding::None).unwrap()
+        Body::new(SectionMark::Unmarked, blocks, LineEnding::None).unwrap()
     }
 
     fn text(value: &str) -> Inline {
@@ -403,246 +492,488 @@ mod tests {
         ChapterDocument::new(Uuid::new_v4(), None, body(blocks))
     }
 
-    fn note(blocks: Vec<Block>) -> Note {
-        Note {
-            id: NoteId::new(),
-            target: NoteTarget::Book,
-            body: body(blocks),
-        }
-    }
-
-    fn darling(blocks: Vec<Block>) -> Darling {
-        Darling {
-            id: DarlingId::new(),
-            origin: None::<DarlingOrigin>,
-            body: body(blocks),
-        }
-    }
-
-    fn record(id: PlaceholderId) -> PlaceholderRecord {
-        PlaceholderRecord::new(id, "label".to_owned(), false).unwrap()
+    fn plain() -> Vec<Block> {
+        vec![paragraph(vec![text("plain")])]
     }
 
     fn with_anchor(id: AnchorId) -> Vec<Block> {
         vec![paragraph(vec![text("a"), Inline::Anchor(id)])]
     }
 
+    fn with_placeholder(id: PlaceholderId) -> Vec<Block> {
+        vec![paragraph(vec![Inline::Placeholder {
+            id,
+            reminder: Box::default(),
+        }])]
+    }
+
+    fn marked_chapter(id: SectionId) -> ChapterDocument {
+        chapter(vec![Block::SectionBreak(SectionMark::Marked(id))])
+    }
+
+    fn note(order: i64) -> Note {
+        Note {
+            id: NoteId::new(),
+            target: NoteTarget::Book,
+            order,
+            body: body(plain()),
+        }
+    }
+
+    fn darling(order: i64) -> Darling {
+        Darling {
+            id: DarlingId::new(),
+            origin: None::<DarlingOrigin>,
+            order,
+            body: body(plain()),
+        }
+    }
+
+    fn card(id: SectionId) -> SectionNote {
+        SectionNote {
+            id,
+            card: body(plain()),
+        }
+    }
+
     fn build(
         chapters: Vec<ChapterDocument>,
         notes: Vec<Note>,
         darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
     ) -> Result<BookDocument> {
-        BookDocument::new(chapters, vec![], notes, darlings)
+        BookDocument::new(chapters, notes, darlings, sections)
     }
 
     fn anchor_spelling(id: AnchorId) -> String {
         format!("[]{{#a-{}}}", id.uuid().hyphenated())
     }
 
+    /// One body per way an item body can hold a typed identifier.
+    fn typed_item_bodies() -> Vec<(&'static str, Body)> {
+        let anchor = AnchorId::new();
+        let nested = Inline::Marked(Mark::Emphasis, vec![Inline::Anchor(anchor)]);
+        vec![
+            ("anchor", body(with_anchor(anchor))),
+            ("placeholder", body(with_placeholder(PlaceholderId::new()))),
+            ("nested anchor", body(vec![paragraph(vec![nested])])),
+            (
+                "marked break",
+                body(vec![Block::SectionBreak(SectionMark::Marked(
+                    SectionId::new(),
+                ))]),
+            ),
+            (
+                "marked first section",
+                Body::new(
+                    SectionMark::Marked(SectionId::new()),
+                    vec![],
+                    LineEnding::None,
+                )
+                .unwrap(),
+            ),
+        ]
+    }
+
+    #[test]
+    fn section_issues_lists_only_the_later_holder_of_a_duplicate() {
+        let shared = SectionId::new();
+        let first = ChapterDocument::new(
+            Uuid::new_v4(),
+            None,
+            Body::new(SectionMark::Marked(shared), vec![], LineEnding::None).unwrap(),
+        );
+        let second = ChapterDocument::new(
+            Uuid::new_v4(),
+            None,
+            Body::new(SectionMark::Marked(shared), vec![], LineEnding::None).unwrap(),
+        );
+        let later = second.id();
+        let book = BookDocument::from_chapters_keeping_duplicates(vec![first, second]);
+        assert_eq!(
+            book.section_issues().duplicates,
+            vec![DuplicateSection {
+                id: shared,
+                chapter: later,
+                boundary: 0
+            }]
+        );
+    }
+
+    #[test]
+    fn section_issues_reports_the_boundary_index_inside_a_chapter() {
+        let shared = SectionId::new();
+        let blocks = vec![
+            Block::SectionBreak(SectionMark::Unmarked),
+            Block::SectionBreak(SectionMark::Marked(shared)),
+        ];
+        let only = ChapterDocument::new(
+            Uuid::new_v4(),
+            None,
+            Body::new(SectionMark::Marked(shared), blocks, LineEnding::None).unwrap(),
+        );
+        let id = only.id();
+        let book = BookDocument::from_chapters_keeping_duplicates(vec![only]);
+        assert_eq!(
+            book.section_issues().duplicates,
+            vec![DuplicateSection {
+                id: shared,
+                chapter: id,
+                boundary: 2
+            }]
+        );
+    }
+
+    #[test]
+    fn section_issues_is_empty_for_a_book_without_markers() {
+        let book = build(
+            vec![chapter(plain())],
+            vec![note(0)],
+            vec![darling(0)],
+            vec![],
+        )
+        .unwrap();
+        assert_eq!(book.section_issues(), SectionIssues::default());
+    }
+
+    #[test]
+    fn section_issues_lists_a_section_note_without_a_marker_as_an_orphan() {
+        let (opening, after_break, lost) = (SectionId::new(), SectionId::new(), SectionId::new());
+        let first = ChapterDocument::new(
+            Uuid::new_v4(),
+            None,
+            Body::new(SectionMark::Marked(opening), vec![], LineEnding::None).unwrap(),
+        );
+        let second = marked_chapter(after_break);
+        let book = build(
+            vec![first, second],
+            vec![],
+            vec![],
+            vec![card(opening), card(lost), card(after_break)],
+        )
+        .unwrap();
+        let issues = book.section_issues();
+        assert_eq!(issues.orphans, vec![lost]);
+        assert!(issues.duplicates.is_empty());
+    }
+
+    #[test]
+    fn section_issues_ignores_what_item_bodies_repeat() {
+        let spelling = format!("*** {{#s-{}}}", SectionId::new().uuid().hyphenated());
+        let item = || {
+            body(vec![
+                Block::Unknown(UnknownBlock::new(spelling.clone())),
+                paragraph(vec![Inline::Unknown(UnknownInline::new(anchor_spelling(
+                    AnchorId::new(),
+                )))]),
+            ])
+        };
+        let mut first = note(0);
+        first.body = item();
+        let mut second = note(1);
+        second.body = item();
+        let cards = SectionNote {
+            id: SectionId::new(),
+            card: item(),
+        };
+        let orphan = cards.id;
+        let book = build(
+            vec![chapter(plain())],
+            vec![first, second],
+            vec![],
+            vec![cards],
+        )
+        .unwrap();
+        let issues = book.section_issues();
+        assert!(issues.duplicates.is_empty());
+        assert_eq!(issues.orphans, vec![orphan]);
+    }
+
     #[test]
     fn new_needs_a_chapter_and_distinct_chapter_ids() {
         assert!(matches!(
-            build(vec![], vec![], vec![]),
+            build(vec![], vec![], vec![], vec![]),
             Err(Error::InvalidBook)
         ));
         let id = Uuid::new_v4();
-        let twin =
-            |id| ChapterDocument::new(id, None, body(vec![Block::SceneBreak(SceneId::new())]));
-        let result = build(vec![twin(id), twin(id)], vec![], vec![]);
+        let twin = |id| ChapterDocument::new(id, None, body(plain()));
+        let result = build(vec![twin(id), twin(id)], vec![], vec![], vec![]);
         assert!(matches!(result, Err(Error::InvalidBook)));
     }
 
     #[test]
-    fn new_accepts_distinct_parts_and_exposes_them() {
-        let (one, two) = (
-            chapter(vec![Block::SceneBreak(SceneId::new())]),
-            chapter(vec![Block::SceneBreak(SceneId::new())]),
-        );
+    fn new_accepts_four_distinct_parts_and_exposes_them() {
+        let (one, two) = (chapter(plain()), chapter(plain()));
         let ids = [one.id(), two.id()];
-        let record = record(PlaceholderId::new());
-        let note = note(with_anchor(AnchorId::new()));
-        let darling = darling(with_anchor(AnchorId::new()));
-        let book = BookDocument::new(
+        let (note, darling, section) = (note(0), darling(0), card(SectionId::new()));
+        let book = build(
             vec![one, two],
-            vec![record.clone()],
             vec![note.clone()],
             vec![darling.clone()],
+            vec![section.clone()],
         )
         .unwrap();
         assert_eq!(
             book.chapters().map(ChapterDocument::id).collect::<Vec<_>>(),
             ids
         );
-        assert_eq!(book.placeholders(), [record]);
         assert_eq!(book.notes(), [note]);
         assert_eq!(book.darlings(), [darling]);
+        assert_eq!(book.sections(), [section]);
     }
 
     #[test]
-    fn new_refuses_an_in_text_identifier_repeated_anywhere() {
-        let anchor = AnchorId::new();
-        let placeholder = PlaceholderId::new();
-        let scene = SceneId::new();
-        let with_placeholder = || vec![paragraph(vec![Inline::Placeholder(placeholder)])];
+    fn new_refuses_an_in_text_identifier_repeated_across_chapters() {
+        let (anchor, placeholder) = (AnchorId::new(), PlaceholderId::new());
         let cases = [
             (
-                "two chapters",
-                build(
-                    vec![chapter(with_anchor(anchor)), chapter(with_anchor(anchor))],
-                    vec![],
-                    vec![],
-                ),
+                "anchor",
+                vec![chapter(with_anchor(anchor)), chapter(with_anchor(anchor))],
             ),
             (
-                "chapter and note",
-                build(
-                    vec![chapter(with_placeholder())],
-                    vec![note(with_placeholder())],
-                    vec![],
-                ),
-            ),
-            (
-                "note and Darling",
-                build(
-                    vec![chapter(vec![Block::SceneBreak(SceneId::new())])],
-                    vec![note(vec![Block::SceneBreak(scene)])],
-                    vec![darling(vec![Block::SceneBreak(scene)])],
-                ),
+                "placeholder",
+                vec![
+                    chapter(with_placeholder(placeholder)),
+                    chapter(with_placeholder(placeholder)),
+                ],
             ),
         ];
-        for (name, result) in cases {
+        for (name, chapters) in cases {
+            let result = build(chapters, vec![], vec![], vec![]);
             assert!(matches!(result, Err(Error::DuplicateIdentifier)), "{name}");
+        }
+    }
+
+    #[test]
+    fn only_the_save_check_accepts_a_repeated_section_identifier() {
+        let section = SectionId::new();
+        let anchor = AnchorId::new();
+        let repeated = |blocks: fn(SectionId) -> Vec<Block>| {
+            vec![chapter(blocks(section)), chapter(blocks(section))]
+        };
+        let breaks = |id| vec![Block::SectionBreak(SectionMark::Marked(id))];
+        assert!(matches!(
+            build(repeated(breaks), vec![], vec![], vec![]),
+            Err(Error::DuplicateIdentifier)
+        ));
+        let kept = BookDocument::new_with_section_repeats(repeated(breaks), vec![], vec![], vec![]);
+        assert!(kept.is_ok());
+        let anchors = BookDocument::new_with_section_repeats(
+            vec![chapter(with_anchor(anchor)), chapter(with_anchor(anchor))],
+            vec![],
+            vec![],
+            vec![],
+        );
+        assert!(matches!(anchors, Err(Error::DuplicateIdentifier)));
+    }
+
+    #[test]
+    fn new_refuses_an_item_body_that_holds_a_typed_identifier() {
+        for (name, item) in typed_item_bodies() {
+            let mut in_note = note(0);
+            in_note.body = item.clone();
+            let mut in_darling = darling(0);
+            in_darling.body = item.clone();
+            let in_section = SectionNote {
+                id: SectionId::new(),
+                card: item,
+            };
+            let results = [
+                build(vec![chapter(plain())], vec![in_note], vec![], vec![]),
+                build(vec![chapter(plain())], vec![], vec![in_darling], vec![]),
+                build(vec![chapter(plain())], vec![], vec![], vec![in_section]),
+            ];
+            for result in results {
+                assert!(matches!(result, Err(Error::InvalidDocument)), "{name}");
+            }
         }
     }
 
     #[test]
     fn new_refuses_repeated_record_identifiers() {
-        let note_id = NoteId::new();
-        let darling_id = DarlingId::new();
-        let placeholder = PlaceholderId::new();
-        let one = || chapter(vec![Block::SceneBreak(SceneId::new())]);
-        let mut first = note(vec![Block::SceneBreak(SceneId::new())]);
-        first.id = note_id;
-        let mut second = note(vec![Block::SceneBreak(SceneId::new())]);
-        second.id = note_id;
-        let notes = BookDocument::new(vec![one()], vec![], vec![first, second], vec![]);
-        let mut d1 = darling(vec![Block::SceneBreak(SceneId::new())]);
-        d1.id = darling_id;
-        let mut d2 = darling(vec![Block::SceneBreak(SceneId::new())]);
-        d2.id = darling_id;
-        let darlings = BookDocument::new(vec![one()], vec![], vec![], vec![d1, d2]);
-        let records = BookDocument::new(
-            vec![one()],
-            vec![record(placeholder), record(placeholder)],
-            vec![],
-            vec![],
-        );
-        for (name, result) in [("note", notes), ("darling", darlings), ("record", records)] {
+        let (note_id, darling_id, section_id) = (NoteId::new(), DarlingId::new(), SectionId::new());
+        let (mut n1, mut n2) = (note(0), note(1));
+        (n1.id, n2.id) = (note_id, note_id);
+        let (mut d1, mut d2) = (darling(0), darling(1));
+        (d1.id, d2.id) = (darling_id, darling_id);
+        let results = [
+            (
+                "note",
+                build(vec![chapter(plain())], vec![n1, n2], vec![], vec![]),
+            ),
+            (
+                "darling",
+                build(vec![chapter(plain())], vec![], vec![d1, d2], vec![]),
+            ),
+            (
+                "section note",
+                build(
+                    vec![chapter(plain())],
+                    vec![],
+                    vec![],
+                    vec![card(section_id), card(section_id)],
+                ),
+            ),
+        ];
+        for (name, result) in results {
             assert!(matches!(result, Err(Error::DuplicateIdentifier)), "{name}");
         }
     }
 
     #[test]
-    fn one_uuid_may_serve_once_as_each_kind() {
+    fn one_uuid_may_serve_once_as_each_in_text_kind() {
         let shared = Uuid::new_v4();
         let blocks = vec![
-            Block::SceneBreak(SceneId::from_uuid(shared)),
+            Block::SectionBreak(SectionMark::Marked(SectionId::from_uuid(shared))),
             paragraph(vec![
                 Inline::Anchor(AnchorId::from_uuid(shared)),
-                Inline::Placeholder(PlaceholderId::from_uuid(shared)),
+                Inline::Placeholder {
+                    id: PlaceholderId::from_uuid(shared),
+                    reminder: Box::default(),
+                },
             ]),
         ];
-        assert!(build(vec![chapter(blocks)], vec![], vec![]).is_ok());
+        assert!(build(vec![chapter(blocks)], vec![], vec![], vec![]).is_ok());
+    }
+
+    #[test]
+    fn notes_and_darlings_are_listed_by_order_then_id_on_every_call() {
+        let ids: Vec<Uuid> = (1..=4u128).map(Uuid::from_u128).collect();
+        let note_with = |order: i64, uuid: Uuid| Note {
+            id: NoteId::from_uuid(uuid),
+            ..note(order)
+        };
+        let darling_with = |order: i64, uuid: Uuid| Darling {
+            id: DarlingId::from_uuid(uuid),
+            ..darling(order)
+        };
+        // Stored out of order, with a tie and a negative order.
+        let notes = vec![
+            note_with(5, ids[3]),
+            note_with(5, ids[1]),
+            note_with(-2, ids[2]),
+            note_with(5, ids[0]),
+        ];
+        let darlings = vec![
+            darling_with(1, ids[2]),
+            darling_with(1, ids[0]),
+            darling_with(0, ids[3]),
+        ];
+        let book = build(vec![chapter(plain())], notes, darlings, vec![]).unwrap();
+        let listed: Vec<Uuid> = book.notes().iter().map(|n| n.id.uuid()).collect();
+        assert_eq!(listed, [ids[2], ids[0], ids[1], ids[3]]);
+        let listed: Vec<Uuid> = book.darlings().iter().map(|d| d.id.uuid()).collect();
+        assert_eq!(listed, [ids[3], ids[0], ids[2]]);
+        assert_eq!(book.notes(), book.clone().notes());
+        assert_eq!(book.darlings(), book.clone().darlings());
     }
 
     #[test]
     fn set_methods_refuse_duplicates_and_leave_the_book_unchanged() {
-        let anchor = AnchorId::new();
         let mut book = build(
-            vec![chapter(with_anchor(anchor))],
-            vec![note(vec![Block::SceneBreak(SceneId::new())])],
-            vec![darling(vec![Block::SceneBreak(SceneId::new())])],
+            vec![chapter(plain())],
+            vec![note(0)],
+            vec![darling(0)],
+            vec![card(SectionId::new())],
         )
         .unwrap();
         let before = book.clone();
-        let placeholder = PlaceholderId::new();
-        let duplicate_records =
-            book.set_placeholders(vec![record(placeholder), record(placeholder)]);
-        let clash_note = book.set_notes(vec![note(with_anchor(anchor))]);
-        let repeated = note(vec![Block::SceneBreak(SceneId::new())]);
-        let repeated_notes = book.set_notes(vec![repeated.clone(), repeated]);
-        let clash_darling = book.set_darlings(vec![darling(with_anchor(anchor))]);
-        let repeated = darling(vec![Block::SceneBreak(SceneId::new())]);
-        let repeated_darlings = book.set_darlings(vec![repeated.clone(), repeated]);
-        for result in [
-            duplicate_records,
-            clash_note,
-            repeated_notes,
-            clash_darling,
-            repeated_darlings,
-        ] {
+        let (repeated_note, repeated_darling) = (note(0), darling(0));
+        let repeated_section = card(SectionId::new());
+        let results = [
+            book.set_notes(vec![repeated_note.clone(), repeated_note]),
+            book.set_darlings(vec![repeated_darling.clone(), repeated_darling]),
+            book.set_sections(vec![repeated_section.clone(), repeated_section]),
+        ];
+        for result in results {
             assert!(matches!(result, Err(Error::DuplicateIdentifier)));
         }
         assert_eq!(book, before);
     }
 
     #[test]
-    fn set_methods_replace_the_records_when_valid() {
-        let mut book = build(vec![chapter(with_anchor(AnchorId::new()))], vec![], vec![]).unwrap();
-        let records = vec![record(PlaceholderId::new())];
-        let notes = vec![note(with_anchor(AnchorId::new()))];
-        let darlings = vec![darling(with_anchor(AnchorId::new()))];
-        book.set_placeholders(records.clone()).unwrap();
-        book.set_notes(notes.clone()).unwrap();
-        book.set_darlings(darlings.clone()).unwrap();
-        assert_eq!(book.placeholders(), records);
-        assert_eq!(book.notes(), notes);
-        assert_eq!(book.darlings(), darlings);
+    fn set_methods_refuse_a_typed_identifier_in_an_item_body() {
+        let mut book = build(vec![chapter(plain())], vec![], vec![], vec![]).unwrap();
+        let before = book.clone();
+        let (_, item) = typed_item_bodies().remove(0);
+        let mut typed_note = note(0);
+        typed_note.body = item.clone();
+        let mut typed_darling = darling(0);
+        typed_darling.body = item.clone();
+        let typed_section = SectionNote {
+            id: SectionId::new(),
+            card: item,
+        };
+        let results = [
+            book.set_notes(vec![typed_note]),
+            book.set_darlings(vec![typed_darling]),
+            book.set_sections(vec![typed_section]),
+        ];
+        for result in results {
+            assert!(matches!(result, Err(Error::InvalidDocument)));
+        }
+        assert_eq!(book, before);
     }
 
     #[test]
-    fn assemble_demotes_later_duplicates_in_reading_order() {
-        let (anchor, placeholder, scene) = (AnchorId::new(), PlaceholderId::new(), SceneId::new());
-        let first = chapter(vec![
-            paragraph(vec![
-                Inline::Anchor(anchor),
-                text("x"),
-                Inline::Marked(Mark::Emphasis, vec![Inline::Placeholder(placeholder)]),
-            ]),
-            Block::SceneBreak(scene),
-        ]);
+    fn set_methods_replace_the_records_when_valid() {
+        let mut book = build(vec![chapter(plain())], vec![], vec![], vec![]).unwrap();
+        let (notes, darlings, sections) = (
+            vec![note(0)],
+            vec![darling(0)],
+            vec![card(SectionId::new())],
+        );
+        book.set_notes(notes.clone()).unwrap();
+        book.set_darlings(darlings.clone()).unwrap();
+        book.set_sections(sections.clone()).unwrap();
+        assert_eq!(book.notes(), notes);
+        assert_eq!(book.darlings(), darlings);
+        assert_eq!(book.sections(), sections);
+    }
+
+    #[test]
+    fn assemble_demotes_later_duplicates_across_chapters_only() {
+        let (anchor, placeholder) = (AnchorId::new(), PlaceholderId::new());
+        let first = chapter(vec![paragraph(vec![
+            Inline::Anchor(anchor),
+            text("x"),
+            Inline::Marked(
+                Mark::Emphasis,
+                vec![Inline::Placeholder {
+                    id: placeholder,
+                    reminder: Box::default(),
+                }],
+            ),
+        ])]);
         let second = chapter(vec![
-            Block::SceneBreak(scene),
             paragraph(vec![Inline::Marked(
                 Mark::Strike,
-                vec![Inline::Placeholder(placeholder)],
+                vec![Inline::Placeholder {
+                    id: placeholder,
+                    reminder: Box::default(),
+                }],
             )]),
             paragraph(vec![Inline::Anchor(anchor), text("y")]),
         ]);
+        let (note, darling) = (note(0), darling(0));
         let book = BookDocument::assemble(
             vec![first.clone(), second],
+            vec![note.clone()],
+            vec![darling.clone()],
             vec![],
-            vec![note(with_anchor(anchor))],
-            vec![darling(with_anchor(anchor))],
         )
         .unwrap();
 
         let chapters: Vec<&ChapterDocument> = book.chapters().collect();
         assert_eq!(chapters[0], &first, "first occurrences stay typed");
-
-        let scene_raw = format!("*** {{#s-{}}}", scene.uuid().hyphenated());
-        let placeholder_raw = format!("[]{{#p-{}}}", placeholder.uuid().hyphenated());
+        let placeholder_raw = format!("[]{{#p-{} .placeholder}}", placeholder.uuid().hyphenated());
         let second_blocks = chapters[1].body().blocks();
-        let Block::Paragraph(marked) = &second_blocks[1] else {
+        let Block::Paragraph(marked) = &second_blocks[0] else {
             panic!("paragraph expected");
         };
-        let Block::Paragraph(anchored) = &second_blocks[2] else {
+        let Block::Paragraph(anchored) = &second_blocks[1] else {
             panic!("paragraph expected");
         };
-        assert_eq!(
-            second_blocks[0],
-            Block::Unknown(UnknownBlock::new(scene_raw))
-        );
         assert_eq!(
             marked.content(),
             [Inline::Marked(
@@ -651,20 +982,16 @@ mod tests {
             )]
         );
         let spelled = Inline::Unknown(UnknownInline::new(anchor_spelling(anchor)));
-        assert_eq!(anchored.content(), [spelled.clone(), text("y")]);
-        for body in [&book.notes()[0].body, &book.darlings()[0].body] {
-            let Block::Paragraph(demoted) = &body.blocks()[0] else {
-                panic!("paragraph expected");
-            };
-            assert_eq!(demoted.content(), [text("a"), spelled.clone()]);
-        }
-        assert!(check_in_text_ids(&book.chapters, book.notes(), book.darlings()).is_ok());
+        assert_eq!(anchored.content(), [spelled, text("y")]);
+        assert_eq!(book.notes(), [note]);
+        assert_eq!(book.darlings(), [darling]);
+        assert!(check_in_text_ids(&book.chapters, false).is_ok());
     }
 
     #[test]
     fn assemble_leaves_a_book_without_duplicates_unchanged() {
         let one = chapter(with_anchor(AnchorId::new()));
-        let two = chapter(vec![Block::SceneBreak(SceneId::new())]);
+        let two = chapter(plain());
         let expected = [one.clone(), two.clone()];
         let book = BookDocument::assemble(vec![one, two], vec![], vec![], vec![]).unwrap();
         assert!(book.chapters().zip(expected.iter()).all(|(a, b)| a == b));
@@ -672,33 +999,26 @@ mod tests {
 
     #[test]
     fn assemble_refuses_bad_chapters_and_duplicate_records() {
-        let one = || chapter(vec![Block::SceneBreak(SceneId::new())]);
         let none = BookDocument::assemble(vec![], vec![], vec![], vec![]);
         assert!(matches!(none, Err(Error::InvalidBook)));
-        let placeholder = PlaceholderId::new();
-        let records = BookDocument::assemble(
-            vec![one()],
-            vec![record(placeholder), record(placeholder)],
-            vec![],
-            vec![],
-        );
-        assert!(matches!(records, Err(Error::InvalidSidecar)));
-        let repeated = note(vec![Block::SceneBreak(SceneId::new())]);
-        let notes = BookDocument::assemble(
-            vec![one()],
-            vec![],
-            vec![repeated.clone(), repeated],
-            vec![],
-        );
-        assert!(matches!(notes, Err(Error::InvalidSidecar)));
-        let repeated = darling(vec![Block::SceneBreak(SceneId::new())]);
-        let darlings = BookDocument::assemble(
-            vec![one()],
-            vec![],
-            vec![],
-            vec![repeated.clone(), repeated],
-        );
-        assert!(matches!(darlings, Err(Error::InvalidSidecar)));
+        let (n, d, s) = (note(0), darling(0), card(SectionId::new()));
+        let results = [
+            BookDocument::assemble(vec![chapter(plain())], vec![n.clone(), n], vec![], vec![]),
+            BookDocument::assemble(vec![chapter(plain())], vec![], vec![d.clone(), d], vec![]),
+            BookDocument::assemble(vec![chapter(plain())], vec![], vec![], vec![s.clone(), s]),
+        ];
+        for result in results {
+            assert!(matches!(result, Err(Error::InvalidItem)));
+        }
+    }
+
+    #[test]
+    fn assemble_refuses_an_item_body_that_was_not_read_as_an_item() {
+        let (_, item) = typed_item_bodies().remove(0);
+        let mut typed = note(0);
+        typed.body = item;
+        let result = BookDocument::assemble(vec![chapter(plain())], vec![typed], vec![], vec![]);
+        assert!(matches!(result, Err(Error::InvalidDocument)));
     }
 
     #[test]
@@ -709,7 +1029,7 @@ mod tests {
             chapter(with_anchor(AnchorId::new())),
         );
         let target = two.id();
-        let mut book = build(vec![one, two, three], vec![], vec![]).unwrap();
+        let mut book = build(vec![one, two, three], vec![], vec![], vec![]).unwrap();
         let baseline = book.clone();
         let edited = book.chapter_mut(target).expect("known chapter");
         *edited = ChapterDocument::new(target, Some("Renamed".to_owned()), edited.body().clone());

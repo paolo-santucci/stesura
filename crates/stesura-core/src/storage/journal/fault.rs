@@ -12,7 +12,6 @@
 use std::io;
 
 /// A point reached right after the named durable effect has happened.
-#[allow(dead_code)] // Constructed by the journal call sites added in later M4 tasks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FaultPoint {
     IntentStaged,
@@ -59,12 +58,20 @@ pub(crate) fn points() -> usize {
     PLAN.get().reached
 }
 
+/// The number of fault points an uninterrupted run of an operation with
+/// `writes` file writes reaches: one for the staged intent, two per write (its
+/// staging and its publication; a create, a rewrite and a remove each count
+/// once) and one for the cleared intent. The manifest counts as a write.
+#[cfg(test)]
+pub(crate) const fn declared_reach(writes: usize) -> usize {
+    1 + 2 * writes + 1
+}
+
 /// Reports that `_point`'s effect has happened.
 ///
 /// # Errors
 /// In tests, the armed k-th reach returns an injected `io::Error` and disarms
 /// the plan. Outside tests this never fails.
-#[allow(dead_code)] // Called by the journal call sites added in later M4 tasks.
 pub(crate) fn reach(_point: FaultPoint) -> io::Result<()> {
     #[cfg(test)]
     {
@@ -110,6 +117,13 @@ mod tests {
         reach(FaultPoint::IntentStaged).unwrap();
         assert!(reach(FaultPoint::RetainedRecorded).is_err());
         assert_eq!(points(), 2);
+    }
+
+    #[test]
+    fn declared_reach_is_one_stage_two_per_write_and_one_clear() {
+        assert_eq!(declared_reach(0), 2);
+        assert_eq!(declared_reach(1), 4);
+        assert_eq!(declared_reach(3), 8);
     }
 
     #[test]

@@ -5,11 +5,15 @@
 use crate::ui::library_text;
 use crate::ui::window::{build_window, Workspace};
 use adw::prelude::*;
-use gettextrs::{gettext, pgettext};
+use gettextrs::gettext;
+#[cfg(feature = "fixture")]
+use gettextrs::pgettext;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
-use stesura_core::storage::{DamageReason, Library, RecoveryOutcome};
+#[cfg(feature = "fixture")]
+use stesura_core::storage::RecoveryOutcome;
+use stesura_core::storage::{DamageReason, Library};
 use uuid::Uuid;
 
 pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Error>> {
@@ -192,21 +196,24 @@ pub(super) fn write_text_intent(
     Ok(source)
 }
 
-/// Creates a book with one chapter and a valid pending text intent on it.
-/// Returns the book ID, the chapter path and its text before the save.
+/// Creates a book with one chapter and a pending text save on it, staged by the
+/// core `fixture` helper (FR-65, MR-21). Returns the book ID, the chapter path
+/// and its text before the save.
+#[cfg(feature = "fixture")]
 fn pending_book(
     library: &Library,
     root: &Path,
     title: &str,
     after: &str,
 ) -> Result<(Uuid, std::path::PathBuf, String), Box<dyn std::error::Error>> {
-    let book = library.create(title, "it-IT")?;
-    let id = book.manifest.book.id;
-    let directory = book_directory(root, id);
-    let chapter = directory.join(&book.manifest.chapters[0].file);
-    let before = fs::read_to_string(&chapter)?;
-    write_text_intent(&directory, book.manifest.chapters[0].id, &before, after)?;
-    Ok((id, chapter, before))
+    let created = library.create(title, "it-IT")?;
+    let id = created.manifest.book.id;
+    let chapter = created.manifest.chapters[0].clone();
+    let path = book_directory(root, id).join(&chapter.file);
+    let before = fs::read_to_string(&path)?;
+    let book = library.load(id)?;
+    stesura_core::storage::stage_pending_text_save(library, &book, chapter.id, after)?;
+    Ok((id, path, before))
 }
 
 /// What one row of the library list is, read back from the widget tree.
@@ -247,16 +254,15 @@ pub(super) fn lists_damaged_and_recoverable_books(
     let (window, state) = build_window(app, library.clone());
 
     library.create("Healthy", "it-IT")?;
+    #[cfg(feature = "fixture")]
     let (pending, chapter, before) =
-        pending_book(&library, root.path(), "Pending", "Recuperato. 🌱\n")?;
+        pending_book(&library, root.path(), "Pending", "Recuperato. 🌱")?;
 
     let old = library.create("Old format", "it-IT")?.manifest.book.id;
     let old_manifest = book_directory(root.path(), old).join("book.toml");
-    let source = fs::read_to_string(&old_manifest)?;
-    fs::write(
-        &old_manifest,
-        source.replacen("schema_version = 2", "schema_version = 1", 1),
-    )?;
+    // A manifest of a version this build does not read: the version gate runs
+    // before anything else is parsed.
+    fs::write(&old_manifest, "schema_version = 1\n")?;
 
     let corrupt = library.create("Corrupt", "it-IT")?.manifest.book.id;
     let corrupt_manifest = book_directory(root.path(), corrupt).join("book.toml");
@@ -276,14 +282,16 @@ pub(super) fn lists_damaged_and_recoverable_books(
         }
     };
     // Books first (sorted by title), then damaged directories (sorted by ID).
-    let expected = [
-        Row::Button("Healthy".to_owned()),
-        Row::Button(
-            pgettext("book row", "{title} · Recovery required").replace("{title}", "Pending"),
-        ),
-        Row::Label(library_text::damage_text(first, reason(first))),
-        Row::Label(library_text::damage_text(second, reason(second))),
-    ];
+    let mut expected = vec![Row::Button("Healthy".to_owned())];
+    #[cfg(feature = "fixture")]
+    expected.push(Row::Button(
+        pgettext("book row", "{title} · Recovery required").replace("{title}", "Pending"),
+    ));
+    expected.push(Row::Label(library_text::damage_text(first, reason(first))));
+    expected.push(Row::Label(library_text::damage_text(
+        second,
+        reason(second),
+    )));
     assert_eq!(rows(&state), expected);
     // Damaged books do not turn the library into the empty one.
     assert_status(&state, "");
@@ -323,38 +331,42 @@ pub(super) fn lists_damaged_and_recoverable_books(
     assert_not_entered(&state);
     assert_eq!(fs::read_to_string(&corrupt_manifest)?, "SEGRETO-7f3a = [");
 
-    // The recoverable button starts the prompt; confirming replays the intent
-    // and the outcome message replaces the prompt text.
-    state.open_book(pending);
-    assert!(state.shelf.recovery.is_visible());
-    state.shelf.confirm_recovery.emit_clicked();
-    assert!(!state.shelf.recovery.is_visible());
-    assert_status(
-        &state,
-        &library_text::recovery_text(RecoveryOutcome::Replayed),
-    );
-    assert_eq!(fs::read_to_string(&chapter)?, "Recuperato. 🌱\n");
-    assert_ne!(fs::read_to_string(&chapter)?, before);
-    assert_eq!(
-        rows(&state)[..2],
-        [
-            Row::Button("Healthy".to_owned()),
-            Row::Button("Pending".to_owned())
-        ]
-    );
+    // Needs a staged pending intent, so only the `fixture` build runs it.
+    #[cfg(feature = "fixture")]
+    {
+        // The recoverable button starts the prompt; confirming replays the intent
+        // and the outcome message replaces the prompt text.
+        state.open_book(pending);
+        assert!(state.shelf.recovery.is_visible());
+        state.shelf.confirm_recovery.emit_clicked();
+        assert!(!state.shelf.recovery.is_visible());
+        assert_status(
+            &state,
+            &library_text::recovery_text(RecoveryOutcome::Replayed),
+        );
+        assert_eq!(fs::read_to_string(&chapter)?, "Recuperato. 🌱");
+        assert_ne!(fs::read_to_string(&chapter)?, before);
+        assert_eq!(
+            rows(&state)[..2],
+            [
+                Row::Button("Healthy".to_owned()),
+                Row::Button("Pending".to_owned())
+            ]
+        );
 
-    // A diverged destination keeps both versions and says so.
-    let (diverged, chapter, _) = pending_book(&library, root.path(), "Diverged", "Mio testo.\n")?;
-    fs::write(&chapter, "external")?;
-    state.open_book(diverged);
-    state.shelf.confirm_recovery.emit_clicked();
-    assert_status(
-        &state,
-        &library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 }),
-    );
-    assert_eq!(fs::read_to_string(&chapter)?, "external");
-    assert!(!library.has_pending_save(diverged)?);
-    assert_not_entered(&state);
+        // A diverged destination keeps both versions and says so.
+        let (diverged, chapter, _) = pending_book(&library, root.path(), "Diverged", "Mio testo.")?;
+        fs::write(&chapter, "external")?;
+        state.open_book(diverged);
+        state.shelf.confirm_recovery.emit_clicked();
+        assert_status(
+            &state,
+            &library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 }),
+        );
+        assert_eq!(fs::read_to_string(&chapter)?, "external");
+        assert!(!library.has_pending_save(diverged)?);
+        assert_not_entered(&state);
+    }
     window.close();
     Ok(())
 }

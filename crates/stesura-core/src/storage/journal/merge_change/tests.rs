@@ -533,3 +533,239 @@ fn built_intents_apply_and_load_back() {
         .visible_text();
     assert_eq!(text, "È \n🌱");
 }
+
+// ---- Section-aware split and merge (MR-20, EC-32) ----
+
+use crate::document::model::{Block, SectionId, SectionMark};
+
+/// The first-text spelling of the marker of section number `n`.
+fn marker(n: u128) -> String {
+    format!("[]{{#s-{}}}", Uuid::from_u128(n).hyphenated())
+}
+
+fn section(n: u128) -> SectionMark {
+    SectionMark::Marked(SectionId::from_uuid(Uuid::from_u128(n)))
+}
+
+fn has_break(text: &str) -> bool {
+    parse_body(text)
+        .blocks()
+        .iter()
+        .any(|block| matches!(block, Block::SectionBreak(_)))
+}
+
+#[test]
+fn split_inside_a_section_with_no_later_break_leaves_the_new_chapter_unmarked() {
+    let source = format!("{}\n\nab\n\ncd", marker(1));
+    let book = Loaded::new([&source, "two", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let new_id = Uuid::new_v4();
+    let intent = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    let left = parse_body(&after_of(&intent, BookFile::Chapter(first)));
+    let right = parse_body(&after_of(&intent, BookFile::Chapter(new_id)));
+    assert_eq!(left.first_section(), section(1));
+    assert_eq!(right.first_section(), SectionMark::Unmarked);
+    assert_eq!(right.visible_text(), "cd");
+    validate_split(&intent).unwrap();
+}
+
+#[test]
+fn split_inside_a_section_with_a_later_break_marks_the_new_chapter_freshly() {
+    let source = format!("ab\n\ncd\n\n***\n\n{}\n\nef", marker(2));
+    let book = Loaded::new([&source, "two", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let new_id = Uuid::new_v4();
+    let intent = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    let left = after_of(&intent, BookFile::Chapter(first));
+    let right_text = after_of(&intent, BookFile::Chapter(new_id));
+    let right = parse_body(&right_text);
+    assert_eq!(parse_body(&left).first_section(), SectionMark::Unmarked);
+    assert_eq!(
+        right.first_section(),
+        SectionMark::Marked(SectionId::from_uuid(new_id))
+    );
+    assert_eq!(right.visible_text(), "cd\n\u{FFFC}\nef");
+    // The break after the cut keeps its own mark.
+    assert!(right.sections().any(|mark| mark == section(2)));
+    assert_eq!(serialise_body(&right), right_text);
+    validate_split(&intent).unwrap();
+    // Rebuilding with the same new id gives the same bytes, which redo needs.
+    let again = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    assert_eq!(after_of(&again, BookFile::Chapter(new_id)), right_text);
+}
+
+#[test]
+fn split_exactly_at_a_break_moves_its_mark_to_the_new_chapter_and_drops_the_break() {
+    let source = format!("ab\n\n***\n\n{}\n\ncd", marker(7));
+    let book = Loaded::new([&source, "two", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let new_id = Uuid::new_v4();
+    let intent = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    let left = after_of(&intent, BookFile::Chapter(first));
+    let right_text = after_of(&intent, BookFile::Chapter(new_id));
+    let right = parse_body(&right_text);
+    assert_eq!(left, "ab");
+    assert_eq!(right.first_section(), section(7));
+    assert_eq!(right_text, format!("{}\n\ncd", marker(7)));
+    assert!(!has_break(&left) && !has_break(&right_text));
+    validate_split(&intent).unwrap();
+}
+
+#[test]
+fn split_at_an_unmarked_break_or_at_the_edge_chapters_stays_well_formed() {
+    // An unmarked break gives an unmarked new chapter; a break with nothing after
+    // it gives a chapter that is only its marker, or an empty one.
+    let book = Loaded::new([
+        "ab\n\n***\n\ncd",
+        "ab\n\n***",
+        "***\n\n[]{#s-00000000-0000-0000-0000-00000000000a}\n\ncd",
+    ]);
+    let new_id = Uuid::new_v4();
+    let unmarked = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    let right = parse_body(&after_of(&unmarked, BookFile::Chapter(new_id)));
+    assert_eq!(
+        (right.first_section(), right.visible_text()),
+        (SectionMark::Unmarked, "cd".into())
+    );
+    validate_split(&unmarked).unwrap();
+
+    let trailing = build_split(book.manifest(), book.chapter(1), 3, new_id).unwrap();
+    let right = parse_body(&after_of(&trailing, BookFile::Chapter(new_id)));
+    assert_eq!(right.visible_text(), "");
+    validate_split(&trailing).unwrap();
+
+    let leading = build_split(book.manifest(), book.chapter(2), 0, new_id).unwrap();
+    let first = book.manifest.chapters[2].id;
+    assert_eq!(visible(&after_of(&leading, BookFile::Chapter(first))), "");
+    let right = parse_body(&after_of(&leading, BookFile::Chapter(new_id)));
+    assert_eq!(right.first_section(), section(10));
+    assert_eq!(right.visible_text(), "cd");
+    validate_split(&leading).unwrap();
+}
+
+#[test]
+fn merge_with_a_marked_second_chapter_inserts_its_mark_as_a_break_at_the_join() {
+    let second = format!("{}\n\ncd", marker(3));
+    let book = Loaded::new(["ab", &second, "three"]);
+    let first = book.manifest.chapters[0].id;
+    let intent = build_merge(book.manifest(), book.chapter(0), &book.chapters[1].0).unwrap();
+    let merged = after_of(&intent, BookFile::Chapter(first));
+    assert_eq!(visible(&merged), "ab\n\u{FFFC}\ncd");
+    assert_eq!(merged, format!("ab\n\n***\n\n{}\n\ncd", marker(3)));
+    let sections: Vec<SectionMark> = parse_body(&merged).sections().collect();
+    assert_eq!(sections, vec![SectionMark::Unmarked, section(3)]);
+    validate_merge(&intent).unwrap();
+}
+
+#[test]
+fn merge_with_an_unmarked_second_chapter_inserts_no_break() {
+    let book = Loaded::new(["ab", "cd", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let intent = build_merge(book.manifest(), book.chapter(0), &book.chapters[1].0).unwrap();
+    let merged = after_of(&intent, BookFile::Chapter(first));
+    assert_eq!(visible(&merged), "ab\ncd");
+    assert!(!has_break(&merged));
+}
+
+#[test]
+fn merging_a_chapter_that_is_only_a_marker_keeps_the_mark_as_a_trailing_break() {
+    let only_marker = marker(4);
+    let book = Loaded::new(["ab", &only_marker, "three"]);
+    let first = book.manifest.chapters[0].id;
+    let intent = build_merge(book.manifest(), book.chapter(0), &book.chapters[1].0).unwrap();
+    let merged = after_of(&intent, BookFile::Chapter(first));
+    assert_eq!(visible(&merged), "ab\n\u{FFFC}");
+    assert_eq!(parse_body(&merged).sections().last(), Some(section(4)));
+    validate_merge(&intent).unwrap();
+}
+
+/// Applies a command's two directions on a loaded book and returns the bytes of
+/// the chapter files of `ids` after each step.
+fn chapter_bytes(book: &Loaded, ids: &[Uuid]) -> Vec<Option<String>> {
+    let dir = book.dir();
+    ids.iter()
+        .map(|id| BookFile::Chapter(*id).read_text(&dir).unwrap())
+        .collect()
+}
+
+#[test]
+fn split_at_a_break_then_merge_restores_the_exact_bytes() {
+    let source = format!("ab\n\n***\n\n{}\n\ncd", marker(7));
+    let book = Loaded::new([&source, "two", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let mut opened = book.library.load(book.id).unwrap();
+    let split = ChapterSplit::prepare(&opened, first, 3).unwrap();
+    let new_id = split.inserted_id();
+    split.apply(&book.library, &mut opened).unwrap();
+    assert_eq!(opened.chapter_prose(first).unwrap(), "ab");
+    let merge = ChapterMerge::prepare(&opened, first, new_id).unwrap();
+    merge.apply(&book.library, &mut opened).unwrap();
+    assert_eq!(chapter_bytes(&book, &[first]), vec![Some(source.clone())]);
+    // Undoing the merge brings the split halves back byte for byte.
+    merge.revert(&book.library, &mut opened).unwrap();
+    assert_eq!(
+        chapter_bytes(&book, &[first, new_id]),
+        vec![Some("ab".to_owned()), Some(format!("{}\n\ncd", marker(7)))]
+    );
+    split.revert(&book.library, &mut opened).unwrap();
+    assert_eq!(chapter_bytes(&book, &[first]), vec![Some(source)]);
+}
+
+#[test]
+fn split_inside_a_section_then_merge_adds_one_break_only_when_the_new_chapter_is_marked() {
+    let source = format!("ab\n\ncd\n\n***\n\n{}\n\nef", marker(2));
+    let book = Loaded::new([&source, "two", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let mut opened = book.library.load(book.id).unwrap();
+    let original_visible = visible(&source);
+    let split = ChapterSplit::prepare(&opened, first, 3).unwrap();
+    let new_id = split.inserted_id();
+    split.apply(&book.library, &mut opened).unwrap();
+    let right_after_split = chapter_bytes(&book, &[new_id]);
+    let merge = ChapterMerge::prepare(&opened, first, new_id).unwrap();
+    merge.apply(&book.library, &mut opened).unwrap();
+    let merged = chapter_bytes(&book, &[first]).remove(0).unwrap();
+    // The text is the original plus the one break the marked second half brings.
+    let breaks = |text: &str| text.chars().filter(|c| *c == '\u{FFFC}').count();
+    assert_eq!(breaks(&visible(&merged)), breaks(&original_visible) + 1);
+    // The left half ends in the empty paragraph a cut at a paragraph start leaves.
+    assert_eq!(visible(&merged), "ab\n\n\u{FFFC}\ncd\n\u{FFFC}\nef");
+    merge.revert(&book.library, &mut opened).unwrap();
+    assert_eq!(chapter_bytes(&book, &[new_id]), right_after_split);
+    split.revert(&book.library, &mut opened).unwrap();
+    assert_eq!(chapter_bytes(&book, &[first]), vec![Some(source.clone())]);
+    // Redo rebuilds the same fresh mark.
+    split.apply(&book.library, &mut opened).unwrap();
+    assert_eq!(chapter_bytes(&book, &[new_id]), right_after_split);
+}
+
+#[test]
+fn merge_of_marked_chapters_reverts_to_the_stored_bytes() {
+    let (left, right) = (
+        format!("{}\n\nab", marker(5)),
+        format!("{}\n\ncd", marker(6)),
+    );
+    let book = Loaded::new([&left, &right, "three"]);
+    let (first, second) = (book.manifest.chapters[0].id, book.manifest.chapters[1].id);
+    let mut opened = book.library.load(book.id).unwrap();
+    let merge = ChapterMerge::prepare(&opened, first, second).unwrap();
+    merge.apply(&book.library, &mut opened).unwrap();
+    let merged = chapter_bytes(&book, &[first]).remove(0).unwrap();
+    let sections: Vec<SectionMark> = parse_body(&merged).sections().collect();
+    assert_eq!(sections, vec![section(5), section(6)]);
+    merge.revert(&book.library, &mut opened).unwrap();
+    assert_eq!(
+        chapter_bytes(&book, &[first, second]),
+        vec![Some(left), Some(right)]
+    );
+}
+
+#[test]
+fn marker_free_chapters_split_and_merge_as_before() {
+    let book = Loaded::new(["ab\n\ncd", "ef", "three"]);
+    let first = book.manifest.chapters[0].id;
+    let new_id = Uuid::new_v4();
+    let intent = build_split(book.manifest(), book.chapter(0), 3, new_id).unwrap();
+    assert_eq!(after_of(&intent, BookFile::Chapter(first)), "ab\n\n");
+    assert_eq!(after_of(&intent, BookFile::Chapter(new_id)), "cd");
+}

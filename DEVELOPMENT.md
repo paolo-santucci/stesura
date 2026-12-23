@@ -367,8 +367,10 @@ Next step: commit the documentation, observe the CI runs on that exact SHA, and 
 ## ADR-15 — Book format: Pandoc Markdown chapters, in-text identifiers, one TOML-headed file per item (OQ-19)
 
 Status: Approved by the owner on 2026-12-22 (first text: 2026-12-20, revised 2026-12-22).
-This closes OQ-19 and M4 MC-03. The M4 code still implements the first text: M5 starts after
-the rework listed under Consequences.
+This closes OQ-19 and M4 MC-03. The code on the rework branch `feature/m4-rework-adr15`
+implements this revised text and passes its local gates (see the M4 rework checkpoint); the
+code of the first M4 checkpoint implemented the first text. Exact-SHA CI of the rework is
+PENDING, and M5 starts after it.
 
 Owner decisions of 2026-12-22 recorded here: Markdown stays the canonical format (Org and
 AsciiDoc rejected); TOML is the only metadata syntax; italic `*x*`, bold `**x**`, bold
@@ -702,3 +704,500 @@ Changes:
 Evidence: locally, the release archive matched the pinned checksum, its binary ran and the new check function passed with it; `shellcheck -x` against the pinned `container/common` commit and `bash -n` were run. The image itself has not been built: there is no container engine on this host, and the `Container image` workflow has not run on this change.
 
 Next step: the `Container image` workflow green on a pull request, then a test that runs the format samples through Pandoc.
+
+## M4 rework checkpoint: ADR-15 grammar, layout and journal (2026-12-23)
+
+Requirement IDs: FR-01 to FR-67 and NFR-01 to NFR-13 of the rework spec (`docs/specs/sp-20261222-m4-adr15-rework-spec.md`), closing here FR-62, FR-63, FR-67, NFR-07, NFR-13 with OQ-28 to OQ-36. Built on ADR-15 as revised and approved on 2026-12-22. Worktree `/home/stesura-dev/stesura-m4rework`, branch `feature/m4-rework-adr15`, created from `origin/main` at 467ab0a. Nothing is pushed: 0 pushes, 0 pull requests, 0 workflow dispatches (NFR-13).
+
+Candidate SHA (output of `git rev-parse HEAD` at evidence time): **fa316b4455c35daa188ddf2947e888f92c8bfa5a**. The evidence below was gathered on that commit plus two uncommitted files that belong to the checkpoint commit (TASK-36): `.github/workflows/application.yml` (the counted core floor raised from 428 to 690) and `tests/test_packaging.py` (the matching contract floor and a test that compares the floor with a recorded count). The documents edited by this checkpoint change no source file. The gates are re-run at the final SHA by TASK-36; this entry does not claim them for it.
+
+Changes (3 group commits, each building the workspace; see the plan's section 6 for the deviation from the finer commit list of spec 4.0):
+
+- 3fd0b85 `feat(core): rework the chapter codec and document model for ADR-15` (FR-01 to FR-25 and FR-58 to FR-61): Pandoc Markdown dialect (bold, stanza, `[x]{.flush}`, typed bare `***`, in-text section marker `[]{#s-<uuid>}`, attribute scanner, demotion, canonical-shape refusals with `ProtectedContent`), the Pandoc oracle test, the MC-01 laws and the regenerated goldens.
+- 9edbf49 `feat(core): rework the book storage layout and manifest for ADR-15` (FR-26 to FR-43, FR-61 for books, FR-64): one TOML-headed file per item (`sections/`, `notes/`, `darlings/`), no index files, `toml_edit` documents that keep unknown keys, load report, damage-tolerant listing, baselines over the item folders.
+- fa316b4 `feat(core): gate the journal and recovery on the ADR-15 formats` (FR-44 to FR-57 and FR-65): strict journal records for the new file kinds, keep-both recovery of every diverged destination, item operations in the fault matrix, the `fixture` feature helper and the shell smoke for it.
+- Documents (FR-67), in the same commits as the contracts they describe: `docs/FILE-FORMAT.md`, `docs/SPECIFICATION.md` (14.1, 14.2, STO-02), `docs/references/pandoc.md`, ADR-15 status. In this checkpoint they were re-read against the code and corrected where they still described the first text: the status banner of FILE-FORMAT.md (it said "not yet implemented"), the 14.1 layout tree and its `schema_version` (the tree still listed `notes/book.md`, `outline.toml`, `annotations.toml`, `darlings/index.toml`; `schema_version` was 1), the 14.2 dialect paragraph, the `loose/` note, the optional chapter title in `book.toml`, the CI step of pandoc.md and the ADR-15 status line.
+
+Local evidence (Linux x86_64, rustc 1.100.1 and cargo 1.100.1 pinned by rust-toolchain.toml, Pandoc 3.15, GTK 4.22.4, libadwaita 1.9.1; all commands from the worktree root, all with `--locked`):
+
+| Gate | Result |
+| --- | --- |
+| `cargo test --locked -p stesura-core` | exit 0, 690 passed, 0 failed, 0 ignored |
+| `cargo test --locked -p stesura-core -- markdown::properties storage::journal::fault_matrix` | exit 0, 29 passed (21 properties, 8 fault matrix) |
+| `cargo test --locked -p stesura-core --release markdown::properties` | exit 0, 21 passed, 1.41 s (NFR-02 budget 60 s) |
+| `CI=1 cargo test --locked -p stesura-core -- markdown::pandoc_oracle` | exit 0, 31 passed, with a real Pandoc 3.15 |
+| `cargo test --locked -p stesura-core --all-features` | exit 0, 694 passed |
+| `cargo test --locked --workspace --no-default-features` | exit 0, 22 (application) + 690 (core) passed |
+| `cargo test --locked --workspace --all-features` | exit 0, 22 + 694 passed |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `git diff --exit-code Cargo.lock` | exit 0 |
+| `cargo doc --locked --no-deps -p stesura-core` | exit 0, 18 warnings (the same 18 "links to private item" warnings as the first M4 entry; the bound of the spec is 18, not fixed here) |
+| `xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke` | exit 0, stdout equals `tests/golden/smoke-en.txt` |
+| same with `--features fixture` | exit 0, stdout equals `tests/golden/smoke-en-fixture.txt` |
+| `xvfb-run -a dbus-run-session -- python3 -I tests/keyboard_smoke.py` (default build) | exit 0 |
+| `python3 -I tests/test_packaging.py` (with `SCRATCH` holding the count 690), `test_flatpak.py`, `test_features.py`, `test_catalogs.py` | OK: 36, 6, 9 and 48 tests |
+| Italian smoke, `desktop-file-validate`, `appstreamcli`, `cargo deny`, Flatpak build | not run for this entry |
+
+The core test list has 690 tests by default and 694 with `--all-features`; the union of both is 695. The CI counted floor (default features off) is 690 and equals the measured count, so it has no headroom: a test removed later fails the gate on purpose. By prefix (default list): document 115, editing_session 37, error 7, features 7, manuscript 11, markdown 133, storage 195, storage::journal 179, testing 6. Goldens: 25 books, 33 chapter files. Xvfb does not establish accessibility or real GNOME Wayland behaviour.
+
+MC-01 (FR-62): the property laws, the exhaustive short-string law over the hostile alphabet, the generator non-vacuity check and the golden round trips are the `markdown::properties` tests above, executed on the candidate SHA. Defect proof (OQ-34), a manual scratch run, not an automated test. Scratch copy of `git archive fa316b4`, one edit in `crates/stesura-core/src/markdown/serialise.rs`: `Mark::Strong => ("**", "**"),` changed to `Mark::Strong => ("", ""),`. Command: `cargo test --locked -p stesura-core markdown::properties` (separate target directory). Result: `test result: FAILED. 13 passed; 8 failed`; failing tests: `every_golden_round_trips_byte_for_byte_in_both_grammars`, `law_1_parse_of_serialise_is_identity_for_generated_bodies`, `law_1_parse_item_body_of_serialise_is_identity_for_generated_item_bodies`, `law_2_serialise_of_parse_is_identity_for_mutated_goldens`, `law_2_serialise_of_parse_is_identity_for_token_strings`, `edits_fail_without_change_or_round_trip_with_the_expected_text`, `modelled_goldens_parse_without_unknown_nodes_and_serialise_to_the_same_bytes`, `every_short_string_is_refused_or_preserved_in_every_text_context` (panics at `properties.rs` lines 728, 747, 1040 and 1100). Base SHA fa316b4455c35daa188ddf2947e888f92c8bfa5a. The worktree was not touched.
+
+MC-02 (FR-63): the fault matrix has 18 operation rows (every journal operation kind, plus create, rewrite and remove for each of notes, Darlings and sections) and 88 (operation, step) pairs, each interrupted and recovered, with a second fault during recovery and orphan temporary files. Defect proof (OQ-34), manual scratch run on a second scratch copy of the same SHA, one edit in `storage/journal/fault_matrix.rs` inside `run_first_fault_matrix`: `if operation.name == "section_remove" && k == 2 { continue; }` inserted at the top of the step loop (one pair removed). Command: `cargo test --locked -p stesura-core storage::journal::fault_matrix`. Result: `test result: FAILED. 6 passed; 2 failed`: `matrix_covers_exactly_the_expected_operation_step_pairs` (the executed set lacks `("section_remove", 2)`; 87 pairs against 88) and `every_operation_recovers_at_every_journal_step` (`left: 87, right: 88`, `fault_matrix.rs:665`). Base SHA fa316b4455c35daa188ddf2947e888f92c8bfa5a. The worktree was not touched.
+
+Measurements (NFR-05, OQ-36; `cargo test --locked -p stesura-core --release markdown::performance -- --nocapture`; release profile, no extra flags, no `target-cpu`; Intel Core i7-11850H 2.50 GHz, 4 logical CPUs as reported by nproc, Linux x86_64; synthetic fixture of 100 chapters and 150,000 words; one run on a possibly shared host; CI does not assert the time, the test asserts it only without debug assertions):
+
+- Parse plus serialise: 65.8 ms best of 3, bound 500 ms (met). Rich fixture holding every node kind (153,800 words): 71.2 ms.
+- Retained size: pre-M4 String baseline 870,374 B; document model 1,266,570 B (1.455x); model plus one clone 1,267,466 B (1.456x); bound 1.5x (met, margin about 3%; the first M4 text measured 1.376x).
+- After an edit of one chapter, 99 of 100 chapter allocations are shared.
+
+Complexity disclosure (NFR-06): no complexity tool is available on this host (scc, tokei, lizard and rust-code-analysis-cli are absent), so the limit of 500 per file of AGENTS.md section 2.6 is unmeasured. Largest files by line count: `editing_session.rs` 1,690, `markdown/pandoc_oracle.rs` 1,408, `document/edit.rs` 1,383, `storage/journal/text_save.rs` 1,259, `markdown/inline.rs` 1,258, `markdown/properties.rs` 1,188; a large share is test code, which does not establish compliance. `storage.rs` has 541 lines (bound 1,333).
+
+Decisions (spec section 8, plan section 6): OQ-28 a CRLF-fenced, unfenced or empty item file is `MissingHeader`, an opening fence without a closing one is `InvalidHeader`, bytes untouched. OQ-29 an edit that would leave adjacent same-mark siblings, or a shape the parser would not read back, is refused with `ProtectedContent`; normalisation is deferred to M5. OQ-30 the end-to-end proof of FR-59 and NFR-04 stays PENDING (below). OQ-31 a diverged removal retains nothing and leaves the file, an explicit exception to FR-51 recorded in FILE-FORMAT.md. OQ-32 the sync-conflict prefix `<chapter-uuid>.sync-conflict-` is a documented guess; other names do not defer reassignment; revisit with STO-11. OQ-33 the workflow never sets or unsets `CI` (contract test) and a guard step fails when the log shows "conformance check not performed". OQ-34 the two defect proofs above are manual scratch runs; the matrix completeness check and the generator non-vacuity check are automated. OQ-35 no script ties source changes to document changes; FR-67 is checked by diff review in each commit and, here, by reading the documents against the code. OQ-36 NFR-05 is asserted only by the local release run.
+
+Undo limit (MR-12, for M5): the history unit stays `Manuscript`. Item writes, including the section-file copy made when an edit gives a section an identifier (MR-08), are not undone: Undo restores the chapter bytes, and a section file copied by an edit and left without its marker is an orphan, kept and listed, never deleted. Redo writes the persisted after bytes with the same identifiers (EC-29). Tests: `editing_session::section_identity_tests`.
+
+PENDING (not passed; none of these has been observed):
+
+- Exact-SHA CI of the push and pull-request runs for the candidate SHA and for the final checkpoint SHA: PENDING until the owner authorizes the push (NFR-13, AGENTS.md section 4). A path-filtered workflow that does not run is not green.
+- The Flatpak workflow dispatch (`flatpak.yml`, build, sandbox smoke, bundle): PENDING, same authorization. The Flatpak is never built on this host.
+- OQ-30 end-to-end: the Pandoc install step on the runner (pinned archive and SHA-256), the CI log showing the oracle test executed on Pandoc 3.15, and the counted floor of 690 on CI: PENDING. Locally only the static pin and workflow contract tests (`tests/test_packaging.py`), the environment-check tests and a real Pandoc 3.15 run exist.
+- Accessibility with Orca, IME and GNOME Wayland checks, UAT gates (still 0/6) and any release criterion: not evidenced and not claimed.
+
+Remaining gaps and observations: the 18 rustdoc warnings are unchanged; `Body::is_plain_prose` is false for an italic-only paragraph (the editor save gate refuses it), while spec section 7 expected true: recorded, not changed here; the live editor still does not use `EditingSession`; the `loose/` folder is specified but nothing writes it; the Italian smoke and `cargo deny` were not run here.
+
+Test accounting (NFR-07). The baseline is `cargo test --locked -p stesura-core -- --list` at 467ab0a: 429 tests with default features and 430 with `--all-features` (two fixture-only tests, one default-only test), 431 distinct names in the union. Each is listed once. Method: same name and an identical test body, ignoring whitespace, is **kept** (334); same name with a changed body, or a changed name with a named replacement, is **retargeted** (84: 59 by the same name and 25 renamed, moved or inverted by decision); no replacement of the same subject is **deleted** with its reason (13). Whether a retargeted assertion is equal or stronger was checked by a count of assertion macros (not lower for 56 of the 59 same-name tests) and by hand for the three below it; the rest of the same-name tests were not reviewed one by one, so that part is a mechanical check, not a proof. The 22 application tests of the shell are unchanged by name.
+
+| Baseline test | Action | Replacement or reason |
+| --- | --- | --- |
+| `document::book::tests::assemble_demotes_later_duplicates_in_reading_order` | retargeted (renamed) | `assemble_demotes_later_duplicates_across_chapters_only`; demotion applies to in-text identifiers across chapters, a repeated section id is left to the save check (FR-12) |
+| `document::book::tests::assemble_leaves_a_book_without_duplicates_unchanged` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::book::tests::assemble_refuses_bad_chapters_and_duplicate_records` | retargeted | assertion count 8 to 4 by macro count; the three duplicate-record cases are one loop over three inputs and `InvalidItem` replaces `InvalidSidecar`; the empty-book case is unchanged; reviewed by hand |
+| `document::book::tests::chapter_mut_copies_only_the_edited_chapter` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::book::tests::new_accepts_distinct_parts_and_exposes_them` | retargeted (renamed) | `new_accepts_four_distinct_parts_and_exposes_them` |
+| `document::book::tests::new_needs_a_chapter_and_distinct_chapter_ids` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::book::tests::new_refuses_an_in_text_identifier_repeated_anywhere` | retargeted (renamed) | `new_refuses_an_in_text_identifier_repeated_across_chapters` plus `only_the_save_check_accepts_a_repeated_section_identifier` |
+| `document::book::tests::new_refuses_repeated_record_identifiers` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::book::tests::one_uuid_may_serve_once_as_each_kind` | retargeted (renamed) | `one_uuid_may_serve_once_as_each_in_text_kind` |
+| `document::book::tests::set_methods_refuse_duplicates_and_leave_the_book_unchanged` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::book::tests::set_methods_replace_the_records_when_valid` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::a_newline_splits_the_paragraph_and_new_paragraphs_keep_the_style` | retargeted | the `| ab` poetry case moved to `a_line_feed_inside_a_stanza_line_splits_the_line_and_removing_it_joins` (stronger: joins and marks); the other two cases are unchanged; reviewed by hand |
+| `document::edit::tests::a_range_across_paragraphs_joins_them_with_the_first_style` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::a_range_that_covers_an_anchor_and_ends_inside_an_unknown_inline_is_protected` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::a_range_that_touches_an_unknown_inline_inside_is_protected` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::a_scene_break_survives_edits_next_to_it` | kept |  |
+| `document::edit::tests::a_split_at_the_ends_gives_an_empty_half` | kept |  |
+| `document::edit::tests::a_split_conserves_the_text_and_the_style_of_the_cut_paragraph` | kept |  |
+| `document::edit::tests::a_split_inside_an_unknown_inline_or_on_an_atomic_block_is_protected` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::a_tab_is_kept_as_text_and_serialised_as_a_character_reference` | kept |  |
+| `document::edit::tests::adjacent_equal_marks_are_merged` | retargeted (inverted, OQ-29) | `an_edit_that_would_leave_adjacent_equal_marks_is_refused`: refusal with `ProtectedContent` replaces merging |
+| `document::edit::tests::an_edit_that_ends_a_final_line_in_an_empty_paragraph_drops_the_newline_ending` | kept |  |
+| `document::edit::tests::an_emptied_mark_is_removed` | kept |  |
+| `document::edit::tests::an_empty_edit_changes_nothing_and_returns_the_offset` | kept |  |
+| `document::edit::tests::an_unknown_block_is_protected_whole_or_in_part` | kept |  |
+| `document::edit::tests::covering_a_scene_break_removes_exactly_it` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::covering_an_anchor_or_a_placeholder_whole_removes_it` | kept |  |
+| `document::edit::tests::insert_delete_and_replace_inside_a_paragraph` | kept |  |
+| `document::edit::tests::inserted_text_takes_the_marks_of_the_preceding_character` | kept |  |
+| `document::edit::tests::insertion_at_the_boundary_of_an_unknown_inline_does_not_extend_it` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::edit::tests::marks_are_trimmed_to_non_space_content` | kept |  |
+| `document::edit::tests::merging_takes_the_right_ending_and_conserves_the_visible_text` | kept |  |
+| `document::edit::tests::only_the_separator_next_to_a_scene_break_is_protected` | kept |  |
+| `document::edit::tests::ranges_count_unicode_scalars_not_graphemes` | kept |  |
+| `document::edit::tests::reserved_characters_in_the_replacement_are_unsupported_text` | kept |  |
+| `document::edit::tests::reversed_and_past_the_end_ranges_are_invalid_locations` | kept |  |
+| `document::edit::tests::splitting_then_merging_restores_the_text_with_one_separator` | kept |  |
+| `document::model::tests::ambiguous_inline_shapes_are_invalid` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::model::tests::body_requires_a_block_and_a_stable_ending` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::model::tests::chapter_document_exposes_its_parts` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::model::tests::identifiers_are_distinct_round_trip_and_collectable` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::model::tests::repeated_identifiers_are_duplicates_but_kinds_are_independent` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::model::tests::reserved_characters_in_text_are_unsupported` | kept |  |
+| `document::model::tests::unknown_nodes_keep_their_raw_source` | kept |  |
+| `document::model::tests::valid_shapes_and_every_style_are_accepted` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::offsets::tests::boundary_between_leaves_belongs_to_the_earlier_leaf` | kept |  |
+| `document::offsets::tests::len_matches_the_scalar_count_and_every_offset_round_trips` | kept |  |
+| `document::offsets::tests::locate_past_the_end_is_invalid` | kept |  |
+| `document::offsets::tests::newline_after_a_block_belongs_to_that_block` | kept |  |
+| `document::offsets::tests::offset_of_rejects_loci_that_name_no_leaf` | kept |  |
+| `document::offsets::tests::plain_prose_is_only_body_paragraphs_of_unmarked_text` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::offsets::tests::plain_prose_visible_text_equals_the_manuscript_fixture_prose` | kept |  |
+| `document::offsets::tests::title_free_line_ending_adds_nothing` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::offsets::tests::visible_text_follows_the_offset_semantics` | kept |  |
+| `document::records::tests::note_and_darling_bodies_are_body_values` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `document::records::tests::note_target_covers_book_chapter_anchor` | retargeted (renamed) | `note_target_covers_book_chapter_section_anchor`: section target added |
+| `document::records::tests::placeholder_accepts_tab_and_unicode` | retargeted (moved) | `document::model::tests::a_placeholder_reminder_may_be_empty_but_never_holds_a_reserved_character`; the reminder is a typed inline, not a record field |
+| `document::records::tests::placeholder_refuses_cr_and_nul` | retargeted (moved) | same replacement as above |
+| `document::records::tests::record_with_id_absent_from_any_text_is_accepted_unchanged` | deleted | the rule belonged to the id-bearing sidecar records removed by ADR-15; a note target that points at something that no longer exists is kept as written (FILE-FORMAT) and is covered by the item tests in `storage::items` |
+| `editing_session::tests::a_failed_write_is_typed_and_requires_reopen` | kept |  |
+| `editing_session::tests::a_new_session_has_nothing_to_replay_and_writes_nothing` | kept |  |
+| `editing_session::tests::change_through_a_clone_conflicts_with_the_live_session` | kept |  |
+| `editing_session::tests::cloned_library_saves_after_the_session_is_dropped` | kept |  |
+| `editing_session::tests::command_prepared_for_another_book_is_rejected` | kept |  |
+| `editing_session::tests::cross_chapter_replace_undo_redo_preserves_ids_and_unicode` | kept |  |
+| `editing_session::tests::deletion_undo_redo_restores_chapter_and_rejects_tampered_archive` | kept |  |
+| `editing_session::tests::discarded_or_invalid_staged_group_preserves_redo` | kept |  |
+| `editing_session::tests::edit_across_a_chapter_holding_an_unknown_block_is_protected_and_writes_nothing` | kept |  |
+| `editing_session::tests::empty_and_net_noop_batches_preserve_redo` | kept |  |
+| `editing_session::tests::failed_inverse_changes_nothing_and_requires_reopen` | kept |  |
+| `editing_session::tests::history_availability_tracks_branching_and_storage_failure` | kept |  |
+| `editing_session::tests::invalid_and_noop_text_edits_add_no_history` | kept |  |
+| `editing_session::tests::invalid_projected_batch_preserves_prose_and_redo` | kept |  |
+| `editing_session::tests::mixed_history_retains_exactly_the_latest_fifty_actions` | kept |  |
+| `editing_session::tests::mixed_structural_commands_undo_and_redo_in_order` | kept |  |
+| `editing_session::tests::noops_preserve_redo_and_new_text_discards_structural_redo` | kept |  |
+| `editing_session::tests::out_of_band_structure_change_blocks_execute_and_undo` | kept |  |
+| `editing_session::tests::projected_batch_is_one_durable_history_action` | kept |  |
+| `editing_session::tests::projected_edit_maps_unicode_and_preserves_chapter_identity` | kept |  |
+| `editing_session::tests::requests_refused_before_a_write_keep_the_session_and_the_files` | kept |  |
+| `editing_session::tests::second_of_two_independently_opened_libraries_conflicts` | kept |  |
+| `editing_session::tests::session_edits_and_replays_after_its_creator_handle_is_dropped` | kept |  |
+| `editing_session::tests::staged_group_previews_without_writing_and_commits_one_action` | kept |  |
+| `editing_session::tests::staged_group_rejects_another_book_and_changed_prose` | kept |  |
+| `editing_session::tests::staged_group_rejects_reordered_identical_chapters` | kept |  |
+| `editing_session::tests::stale_projection_with_identical_text_cannot_edit_reordered_chapters` | kept |  |
+| `editing_session::tests::storage_conflict_blocks_further_history_until_reopen` | kept |  |
+| `editing_session::tests::text_and_structure_share_one_chronological_history` | kept |  |
+| `editing_session::tests::text_edit_after_structural_undo_shares_the_single_history` | kept |  |
+| `error::tests::errors_can_cross_threads_and_be_boxed` | kept |  |
+| `error::tests::io_errors_convert_and_keep_their_source` | kept |  |
+| `error::tests::new_variants_are_fieldless_and_path_free` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `error::tests::other_errors_have_a_message_without_paths_and_no_source` | kept |  |
+| `error::tests::registry_errors_have_fixed_texts` | kept |  |
+| `error::tests::unsupported_text_names_reserved_characters_only` | kept |  |
+| `features::tests::a_build_without_optional_features_registers_nothing` | kept |  |
+| `features::tests::a_platform_the_feature_does_not_name_is_offered_nothing` | kept |  |
+| `features::tests::action_definition_faults_name_the_action` | kept |  |
+| `features::tests::an_unknown_feature_cannot_be_set_and_states_stay` | kept |  |
+| `features::tests::feature_definition_faults_name_the_feature` | kept |  |
+| `features::tests::fixture_actions_are_offered_only_when_enabled` | kept |  |
+| `features::tests::ids_are_short_lowercase_names` | kept |  |
+| `features::tests::only_exact_ids_are_found` | kept |  |
+| `features::tests::the_fixture_build_registers_the_fixture_only` | kept |  |
+| `manuscript::tests::an_edit_across_the_virtual_newline_cannot_remove_it` | kept |  |
+| `manuscript::tests::changed_chapters_are_exactly_the_chapters_that_are_not_shared` | kept |  |
+| `manuscript::tests::cross_chapter_edit_preserves_identity_and_reports_only_changed_files` | kept |  |
+| `manuscript::tests::from_book_shares_the_chapters_of_the_book_without_parsing_them` | kept |  |
+| `manuscript::tests::insertion_at_end_of_chapter_does_not_move_next_chapter` | kept |  |
+| `manuscript::tests::invalid_edits_do_not_mutate_any_chapter` | kept |  |
+| `manuscript::tests::make_mut_copies_only_the_edited_chapters_and_leaves_the_baseline_intact` | kept |  |
+| `manuscript::tests::projection_maps_all_unicode_offsets_including_empty_chapters` | kept |  |
+| `manuscript::tests::replace_across_a_middle_chapter_with_an_unknown_block_is_protected` | kept |  |
+| `manuscript::tests::storage_projection_round_trip_keeps_titles_and_source_separate` | kept |  |
+| `manuscript::tests::unknown_chapters_bad_id_lists_and_structural_diffs_are_typed` | kept |  |
+| `markdown::canonical::tests::a_canonical_block_is_returned_unchanged` | kept |  |
+| `markdown::canonical::tests::an_unknown_inline_that_would_read_as_another_block_is_refused` | kept |  |
+| `markdown::canonical::tests::text_after_an_unmatched_opener_merges_into_the_unknown_inline` | kept |  |
+| `markdown::escape::tests::canonicality_of_fixed_spellings` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::escape::tests::escape_text_follows_every_row_of_the_table` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::escape::tests::every_escape_text_output_is_canonical_and_decodes_back` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::escape::tests::parser_and_serialiser_read_the_same_table` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::escape::tests::reserved_characters_are_never_escapable` | kept |  |
+| `markdown::inline::tests::a_mark_never_nests_in_itself` | kept |  |
+| `markdown::inline::tests::canonical_constructs_become_typed_nodes` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::inline::tests::deep_and_repetitive_input_is_handled_in_linear_stack` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::inline::tests::foreign_and_malformed_constructs_are_exactly_one_unknown_inline` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::inline::tests::hostile_alphabet_never_fails_and_round_trips` | kept |  |
+| `markdown::inline::tests::non_canonical_spellings_are_kept_as_unknown_bytes` | kept |  |
+| `markdown::inline::tests::table_inputs_round_trip_and_stay_valid` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::parse::tests::bar_without_content_after_space_is_not_canonical_poetry` | kept |  |
+| `markdown::parse::tests::bar_without_space_is_not_poetry` | kept |  |
+| `markdown::parse::tests::canonical_scene_break_is_typed` | retargeted (inverted) | `a_bare_break_loads_without_an_identifier_and_saves_untouched`: bare `***` is now the typed break |
+| `markdown::parse::tests::crlf_source_is_one_unknown_block` | kept |  |
+| `markdown::parse::tests::empty_source_is_one_empty_body_paragraph` | kept |  |
+| `markdown::parse::tests::every_short_string_over_a_hostile_alphabet_round_trips` | kept |  |
+| `markdown::parse::tests::every_unmodelled_block_start_is_an_unknown_block` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::parse::tests::final_newline_is_recorded_only_when_it_is_not_a_separator` | kept |  |
+| `markdown::parse::tests::flush_span_followed_by_text_is_a_body_paragraph` | kept |  |
+| `markdown::parse::tests::flush_spans_the_whole_segment` | kept |  |
+| `markdown::parse::tests::multi_line_segment_beats_the_scene_break_rule` | kept |  |
+| `markdown::parse::tests::multi_line_segment_is_one_unknown_block` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::parse::tests::near_misses_of_block_starts_stay_paragraphs` | kept |  |
+| `markdown::parse::tests::non_canonical_scene_breaks_are_unknown_blocks` | retargeted (inverted) | `misplaced_or_non_canonical_markers_are_unknown_blocks`: `*** {#s-...}` is now the unknown form |
+| `markdown::parse::tests::one_uuid_may_be_a_scene_an_anchor_and_a_placeholder` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::parse::tests::parse_chapter_keeps_identity_and_title` | kept |  |
+| `markdown::parse::tests::plain_text_is_a_body_paragraph` | kept |  |
+| `markdown::parse::tests::poetry_takes_the_text_after_bar_and_space` | retargeted (inverted) | `bar_without_content_after_space_is_not_canonical_poetry` and `bar_without_space_is_not_poetry`; stanza blocks per MR-03 |
+| `markdown::parse::tests::repeated_identifiers_keep_the_first_occurrence_typed` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::parse::tests::reserved_characters_never_reach_a_typed_text` | kept |  |
+| `markdown::performance::clone_memory_at_most_1_5x_string_baseline` | kept |  |
+| `markdown::performance::edit_one_chapter_shares_99_of_100_arcs` | kept |  |
+| `markdown::performance::fixture_has_100_chapters_and_150k_words` | kept |  |
+| `markdown::performance::parse_serialise_150k_words_under_500ms` | kept |  |
+| `markdown::performance::unchanged_chapters_cause_zero_reencodes` | kept |  |
+| `markdown::properties::crlf_golden_really_holds_carriage_returns` | kept |  |
+| `markdown::properties::edits_fail_without_change_or_round_trip_with_the_expected_text` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::properties::every_golden_file_is_listed_once_and_each_modelled_kind_has_one` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::properties::every_short_string_is_refused_or_preserved_in_every_text_context` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::properties::foreign_goldens_are_kept_byte_for_byte_in_unknown_nodes` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::properties::law_1_parse_of_serialise_is_identity_for_generated_bodies` | retargeted | the body now calls `check_law_1`, which holds the same assertions (shared with the item-body law); reviewed by hand |
+| `markdown::properties::law_2_serialise_of_parse_is_identity_for_every_string_up_to_four_scalars` | kept |  |
+| `markdown::properties::law_2_serialise_of_parse_is_identity_for_mutated_goldens` | kept |  |
+| `markdown::properties::law_2_serialise_of_parse_is_identity_for_random_hostile_strings` | kept |  |
+| `markdown::properties::law_2_serialise_of_parse_is_identity_for_token_strings` | kept |  |
+| `markdown::properties::modelled_goldens_parse_without_unknown_nodes_and_serialise_to_the_same_bytes` | kept |  |
+| `markdown::properties::seed_is_fixed` | kept |  |
+| `markdown::serialise::tests::empty_body_paragraph_serialises_to_nothing` | kept |  |
+| `markdown::serialise::tests::every_block_kind_has_its_canonical_spelling` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::serialise::tests::every_inline_kind_has_its_canonical_spelling` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `markdown::serialise::tests::final_newline_follows_only_the_newline_ending` | kept |  |
+| `markdown::serialise::tests::nested_marks_nest_their_delimiters` | kept |  |
+| `markdown::serialise::tests::serialise_chapter_ignores_the_title` | kept |  |
+| `markdown::serialise::tests::text_runs_follow_the_escape_table_and_paragraph_edges` | kept |  |
+| `markdown::serialise::tests::unknown_nodes_emit_their_raw_bytes` | kept |  |
+| `storage::acceptance::a_deleted_chapter_file_blocks_every_mutation` | kept |  |
+| `storage::acceptance::a_deleted_sidecar_blocks_every_mutation` | retargeted (renamed) | `a_deleted_item_file_blocks_every_mutation` |
+| `storage::acceptance::a_recovered_book_is_listed_as_openable` | kept |  |
+| `storage::acceptance::a_retained_copy_is_still_readable_after_later_saves` | kept |  |
+| `storage::acceptance::a_second_handle_on_a_saved_book_is_refused_by_every_mutation` | kept |  |
+| `storage::acceptance::a_sidecar_created_where_none_existed_blocks_every_mutation` | retargeted (renamed) | `a_foreign_file_added_to_an_item_folder_blocks_every_mutation` |
+| `storage::acceptance::an_edit_in_chapter_two_changes_only_that_chapter_file` | kept |  |
+| `storage::acceptance::an_edited_chapter_blocks_every_mutation` | kept |  |
+| `storage::acceptance::an_edited_manifest_blocks_every_mutation` | kept |  |
+| `storage::acceptance::an_edited_sidecar_blocks_every_mutation` | retargeted (renamed) | `an_edited_item_file_blocks_every_mutation` |
+| `storage::acceptance::diverged_recovery_clears_the_intent` | kept |  |
+| `storage::acceptance::diverged_recovery_keeps_every_file_on_disk_as_it_was` | kept |  |
+| `storage::acceptance::diverged_recovery_writes_the_intended_bytes_under_conflicts_of_the_intent` | kept |  |
+| `storage::acceptance::every_golden_book_loads` | kept |  |
+| `storage::acceptance::later_saves_listing_and_loading_never_touch_retained_copies` | kept |  |
+| `storage::acceptance::legacy_save_refuses_an_outside_change_and_writes_nothing` | kept |  |
+| `storage::acceptance::listing_names_each_damaged_book_with_its_reason` | kept |  |
+| `storage::acceptance::listing_reports_the_healthy_and_the_recoverable_book_with_their_state` | kept |  |
+| `storage::acceptance::listing_writes_nothing` | kept |  |
+| `storage::acceptance::non_plain_element_books_refuse_prose_as_protected_content` | kept |  |
+| `storage::acceptance::plain_element_books_expose_their_prose` | kept |  |
+| `storage::acceptance::read_retained_returns_the_intended_text_of_each_copy` | kept |  |
+| `storage::acceptance::recovery_started_from_the_listing_finishes_the_write_and_the_book_opens` | kept |  |
+| `storage::acceptance::retained_copies_are_listed_in_write_order_with_their_reason` | kept |  |
+| `storage::acceptance::saving_the_loaded_document_unchanged_leaves_every_file_identical` | kept |  |
+| `storage::acceptance::saving_the_loaded_document_unchanged_stages_no_intent` | kept |  |
+| `storage::acceptance::the_edit_in_chapter_two_is_what_a_reload_reads` | kept |  |
+| `storage::acceptance::the_handle_that_saved_first_stays_usable` | kept |  |
+| `storage::baseline::tests::a_recorded_absent_archive_verifies_while_it_stays_absent` | kept |  |
+| `storage::baseline::tests::created_sidecar_is_external_change` | retargeted (renamed) | `created_item_is_external_change` |
+| `storage::baseline::tests::deleted_chapter_is_external_change` | kept |  |
+| `storage::baseline::tests::deleted_sidecar_is_external_change` | retargeted (renamed) | `deleted_item_is_external_change` |
+| `storage::baseline::tests::external_edit_of_each_recorded_file_is_external_change` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::baseline::tests::one_byte_difference_is_external_change` | kept |  |
+| `storage::baseline::tests::replaced_by_non_utf8_or_symlink_is_external_change` | kept |  |
+| `storage::baseline::tests::unchanged_book_verifies_and_absent_sidecar_stays_absent` | retargeted (renamed) | `unchanged_book_verifies_and_an_absent_item_stays_absent` |
+| `storage::baseline::tests::verify_does_not_modify_the_directory` | kept |  |
+| `storage::book_file::tests::each_variant_has_its_exact_relative_path` | kept |  |
+| `storage::book_file::tests::listing_column_reports_every_manifest_failure_as_unreadable` | kept |  |
+| `storage::book_file::tests::random_ids_never_escape_the_fixed_literals` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::book_file::tests::required_file_cells_of_the_mapping_table` | kept |  |
+| `storage::book_file::tests::serde_tagging_round_trips_every_variant` | kept |  |
+| `storage::book_file::tests::sidecar_cells_of_the_mapping_table` | deleted | the kind-to-path table lost its sidecar kinds; the new table is covered by `each_file_belongs_to_the_folder_whose_name_set_guards_it` and by the kind-parsing test in `storage::book_file::tests`, which refuses the removed kinds (FR-45) |
+| `storage::book_file::tests::symlinked_parent_directory_is_not_followed` | kept |  |
+| `storage::book_file::tests::symlinked_sidecar_directory_is_invalid_sidecar` | retargeted (renamed) | `symlinked_item_folder_is_invalid_book` |
+| `storage::journal::append::typed_append_tests::append_recovery_preserves_a_conflicting_destination` | kept |  |
+| `storage::journal::append::typed_append_tests::append_refuses_a_known_id_an_untidy_title_and_a_repeated_scene` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::append::typed_append_tests::append_writes_the_new_chapter_then_the_manifest_last` | kept |  |
+| `storage::journal::append::typed_append_tests::interrupted_append_recovers_after_each_durable_checkpoint` | kept |  |
+| `storage::journal::append::typed_append_tests::validator_rejects_tampered_append_intents` | kept |  |
+| `storage::journal::deletion::tests::archive_differing_from_the_intent_is_corrupt` | kept |  |
+| `storage::journal::deletion::tests::archive_of_another_version_is_unsupported` | kept |  |
+| `storage::journal::deletion::tests::builders_write_the_archive_then_the_manifest_and_never_a_chapter` | kept |  |
+| `storage::journal::deletion::tests::delete_and_restore_reach_every_journal_fault_point` | kept |  |
+| `storage::journal::deletion::tests::delete_then_restore_round_trips_manifest_order_and_chapter_bytes` | kept |  |
+| `storage::journal::deletion::tests::deletion_command_rejects_altered_archive_before_restoring` | kept |  |
+| `storage::journal::deletion::tests::deletion_command_rejects_stale_metadata_and_invalid_targets` | kept |  |
+| `storage::journal::deletion::tests::deletion_command_reverses_without_losing_later_prose` | kept |  |
+| `storage::journal::deletion::tests::deletion_preserves_metadata_prose_and_other_ids` | kept |  |
+| `storage::journal::deletion::tests::deletion_recovery_keeps_both_versions_of_a_diverged_archive` | kept |  |
+| `storage::journal::deletion::tests::deletion_recovery_never_rewrites_an_externally_edited_chapter_file` | kept |  |
+| `storage::journal::deletion::tests::external_manifest_change_refuses_delete_and_restore_without_writing` | kept |  |
+| `storage::journal::deletion::tests::interrupted_deletion_recovers_at_every_journal_step` | kept |  |
+| `storage::journal::deletion::tests::interrupted_restoration_recovers_at_every_journal_step` | kept |  |
+| `storage::journal::deletion::tests::restoration_preserves_identity_title_prose_and_later_edits` | kept |  |
+| `storage::journal::deletion::tests::restoration_recovery_keeps_both_versions_of_a_diverged_archive` | kept |  |
+| `storage::journal::deletion::tests::restoration_recovery_never_rewrites_an_externally_edited_chapter_file` | kept |  |
+| `storage::journal::engine_tests::apply_intent_publishes_after_text_clears_intent_and_refreshes_baseline` | kept |  |
+| `storage::journal::engine_tests::apply_intent_refuses_a_pending_intent` | kept |  |
+| `storage::journal::engine_tests::apply_intent_refuses_an_external_manifest_change_and_touches_nothing` | kept |  |
+| `storage::journal::engine_tests::interrupted_apply_is_replayed_and_leaves_the_baseline_stale` | kept |  |
+| `storage::journal::engine_tests::recover_pending_reports_each_outcome` | kept |  |
+| `storage::journal::engine_tests::recover_pending_with_nothing_pending_reports_it` | kept |  |
+| `storage::journal::engine_tests::recovery_with_an_externally_edited_destination_keeps_both_versions` | kept |  |
+| `storage::journal::engine_tests::staging_and_clearing_reach_their_fault_points` | kept |  |
+| `storage::journal::engine_tests::unsupported_intent_or_manifest_version_is_refused_and_kept` | kept |  |
+| `storage::journal::fault::tests::fail_at_k_fails_exactly_the_kth_reach` | kept |  |
+| `storage::journal::fault::tests::plan_is_thread_local` | kept |  |
+| `storage::journal::fault::tests::points_counts_reaches_of_last_run` | kept |  |
+| `storage::journal::fault::tests::unarmed_reach_always_ok` | kept |  |
+| `storage::journal::fault_matrix::declared_reach_is_one_per_stage_two_per_write_and_one_per_clear` | retargeted (moved) | `storage::journal::fault::tests::declared_reach_is_one_stage_two_per_write_and_one_clear`; the matrix also asserts the reach per row |
+| `storage::journal::fault_matrix::destination_edited_outside_keeps_both_versions_at_every_pending_step` | kept |  |
+| `storage::journal::fault_matrix::every_operation_recovers_at_every_journal_step` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::fault_matrix::orphan_tmp_entries_never_damage_block_or_vanish_at_any_step` | kept |  |
+| `storage::journal::fault_matrix::second_fault_during_recovery_still_converges_to_the_uninterrupted_state` | kept |  |
+| `storage::journal::lock::tests::lock_excludes_second_handle` | kept |  |
+| `storage::journal::lock::tests::lock_is_released_on_drop` | kept |  |
+| `storage::journal::merge_change::tests::built_intents_apply_and_load_back` | kept |  |
+| `storage::journal::merge_change::tests::changed_archive_or_stale_book_is_rejected_before_staging` | kept |  |
+| `storage::journal::merge_change::tests::divergent_prose_is_rejected_without_staging_or_losing_edits` | kept |  |
+| `storage::journal::merge_change::tests::merge_external_change_is_never_overwritten` | kept |  |
+| `storage::journal::merge_change::tests::merge_joins_with_the_virtual_newline_and_takes_the_right_ending` | kept |  |
+| `storage::journal::merge_change::tests::merge_refuses_a_titled_nonadjacent_or_unknown_second_chapter` | kept |  |
+| `storage::journal::merge_change::tests::merge_undo_redo_restores_identity_and_preserves_unrelated_edits` | kept |  |
+| `storage::journal::merge_change::tests::merge_validator_refuses_tampered_intents` | kept |  |
+| `storage::journal::merge_change::tests::split_at_the_edges_gives_an_empty_half` | kept |  |
+| `storage::journal::merge_change::tests::split_boundary_and_book_identity_are_checked` | kept |  |
+| `storage::journal::merge_change::tests::split_external_change_keeps_both_versions` | kept |  |
+| `storage::journal::merge_change::tests::split_in_the_middle_conserves_text_and_inserts_after_the_chapter` | kept |  |
+| `storage::journal::merge_change::tests::split_inside_protected_content_builds_no_intent` | kept |  |
+| `storage::journal::merge_change::tests::split_undo_redo_preserves_uuid_unicode_and_unrelated_edits` | kept |  |
+| `storage::journal::merge_change::tests::split_undo_rejects_later_prose_and_redo_rejects_changed_archive` | kept |  |
+| `storage::journal::merge_change::tests::split_validator_refuses_tampered_intents` | kept |  |
+| `storage::journal::merge_change::tests::undo_restores_the_exact_bytes_of_every_participating_file` | kept |  |
+| `storage::journal::record::tests::clear_removes_and_directory_has_no_intent` | kept |  |
+| `storage::journal::record::tests::empty_write_list_is_corrupt` | kept |  |
+| `storage::journal::record::tests::equal_before_and_after_is_corrupt` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::record::tests::invalid_after_manifest_is_corrupt` | kept |  |
+| `storage::journal::record::tests::manifest_write_not_last_is_corrupt` | kept |  |
+| `storage::journal::record::tests::other_schema_version_is_unsupported_even_with_unknown_fields` | kept |  |
+| `storage::journal::record::tests::read_rejects_an_invalid_record_on_disk` | kept |  |
+| `storage::journal::record::tests::stage_refuses_a_structurally_invalid_intent` | kept |  |
+| `storage::journal::record::tests::stage_twice_is_refused_and_first_is_intact` | kept |  |
+| `storage::journal::record::tests::symlink_or_directory_at_the_intent_path_is_corrupt` | kept |  |
+| `storage::journal::record::tests::three_write_intent_round_trips_through_disk` | kept |  |
+| `storage::journal::record::tests::two_writes_to_one_file_are_corrupt` | kept |  |
+| `storage::journal::record::tests::version_two_with_unknown_field_is_corrupt` | kept |  |
+| `storage::journal::record::tests::write_removing_a_chapter_is_corrupt` | kept |  |
+| `storage::journal::replay::tests::already_applied_intent_writes_nothing` | kept |  |
+| `storage::journal::replay::tests::classify_covers_every_relation` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::replay::tests::deleted_destination_is_recreated` | kept |  |
+| `storage::journal::replay::tests::directory_destination_is_an_invalid_book` | retargeted (inverted) | `directory_destination_is_kept_both`: keep-both replaces the aborting error (FR-51 to FR-53) |
+| `storage::journal::replay::tests::diverged_chapter_keeps_both_versions_and_applies_nothing` | kept |  |
+| `storage::journal::replay::tests::interruption_at_every_reach_converges_to_the_uninterrupted_state` | kept |  |
+| `storage::journal::replay::tests::pending_intent_is_replayed_and_replay_is_idempotent` | kept |  |
+| `storage::journal::replay::tests::reach_count_is_two_per_chapter_plus_two_for_the_manifest` | kept |  |
+| `storage::journal::retained::tests::book_without_conflicts_has_no_copies` | kept |  |
+| `storage::journal::retained::tests::copies_are_ordered_by_intent_then_write_order_and_half_written_is_skipped` | kept |  |
+| `storage::journal::retained::tests::copy_path_mirrors_the_book_file_path` | kept |  |
+| `storage::journal::retained::tests::different_bytes_are_an_external_change_and_stay_untouched` | kept |  |
+| `storage::journal::retained::tests::failure_after_the_record_is_rerun_safely` | kept |  |
+| `storage::journal::retained::tests::identical_second_write_is_reused` | kept |  |
+| `storage::journal::retained::tests::malformed_and_other_version_records_are_typed` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::retained::tests::no_storage_code_removes_or_renames_a_retained_path` | kept |  |
+| `storage::journal::retained::tests::read_retained_returns_exact_bytes_and_typed_failures` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::retained::tests::record_is_written_last_and_a_rerun_finishes` | kept |  |
+| `storage::journal::retained::tests::symlinked_conflicts_directory_is_refused` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::switchover_tests::apply_intent_refuses_an_intent_whose_kind_does_not_match_its_writes` | kept |  |
+| `storage::journal::switchover_tests::failed_save_leaves_the_baseline_and_the_document_unchanged` | kept |  |
+| `storage::journal::switchover_tests::merge_joins_with_the_virtual_newline_and_detaches_the_second_chapter` | kept |  |
+| `storage::journal::switchover_tests::save_document_writes_only_changed_files_and_refreshes_the_baseline` | kept |  |
+| `storage::journal::switchover_tests::save_manuscript_writes_only_the_edited_plain_chapter` | kept |  |
+| `storage::journal::switchover_tests::split_in_a_plain_chapter_creates_the_second_chapter_and_conserves_text` | kept |  |
+| `storage::journal::switchover_tests::tampered_split_intent_on_disk_is_corrupt_and_kept` | kept |  |
+| `storage::journal::tests::intent_published_after_the_pending_check_requires_recovery` | kept |  |
+| `storage::journal::tests::malformed_journal_is_preserved_without_writes` | kept |  |
+| `storage::journal::tests::merge_preserves_prose_identity_and_detached_source` | kept |  |
+| `storage::journal::tests::ordinary_save_and_structural_operations_refuse_pending_intent` | kept |  |
+| `storage::journal::tests::refused_structural_requests_report_their_cause_and_write_nothing` | kept |  |
+| `storage::journal::tests::split_preserves_identity_order_and_unicode` | kept |  |
+| `storage::journal::tests::untrusted_intent_content_is_corrupt_and_nothing_is_written` | kept |  |
+| `storage::journal::tests::untrusted_records_and_lock_are_corrupt_and_left_unchanged` | kept |  |
+| `storage::journal::text_save::document_intent_tests::changed_chapter_order_is_an_invalid_structural_edit` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::text_save::document_intent_tests::changed_sidecar_joins_the_intent_and_unchanged_ones_are_omitted` | retargeted (moved) | `storage::journal::item_writes_tests` item create, rewrite and remove intents |
+| `storage::journal::text_save::document_intent_tests::duplicate_identifier_across_chapters_is_refused` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::text_save::document_intent_tests::edit_confined_to_one_chapter_writes_only_that_chapter` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::text_save::document_intent_tests::unchanged_document_and_equal_reparse_produce_no_intent` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::text_save::document_intent_tests::validator_rejects_tampered_intents` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::journal::text_save::tests::divergence_keeps_both_versions_before_replacing_other_destinations` | kept |  |
+| `storage::journal::text_save::tests::interrupted_batch_recovers_after_each_durable_write` | kept |  |
+| `storage::journal::text_save::tests::successful_batch_persists_only_changed_chapters` | kept |  |
+| `storage::library_state::tests::a_failed_write_keeps_the_old_file_and_the_retry_succeeds` | kept |  |
+| `storage::library_state::tests::a_fifo_is_refused_without_being_opened` | kept |  |
+| `storage::library_state::tests::a_file_damaged_after_the_read_is_refused_and_left_as_it_was` | kept |  |
+| `storage::library_state::tests::a_held_lock_is_not_reported_free` | kept |  |
+| `storage::library_state::tests::a_lock_entry_that_is_not_a_regular_file_is_refused_before_writing` | kept |  |
+| `storage::library_state::tests::a_save_waits_for_the_library_lock` | kept |  |
+| `storage::library_state::tests::a_stray_temporary_file_is_ignored` | kept |  |
+| `storage::library_state::tests::a_symlink_or_directory_is_refused` | kept |  |
+| `storage::library_state::tests::an_external_change_is_kept_and_a_re_read_allows_the_save` | kept |  |
+| `storage::library_state::tests::an_interruption_after_any_step_leaves_a_complete_file` | kept |  |
+| `storage::library_state::tests::concurrent_saves_from_one_baseline_never_lose_an_update` | kept |  |
+| `storage::library_state::tests::damaged_content_is_refused_and_left_as_it_was` | kept |  |
+| `storage::library_state::tests::listing_ignores_the_library_level_files` | kept |  |
+| `storage::library_state::tests::missing_file_is_the_default_and_nothing_is_created` | kept |  |
+| `storage::library_state::tests::the_file_is_read_below_the_root_as_it_was_given` | kept |  |
+| `storage::library_state::tests::the_first_save_creates_the_file_and_an_unchanged_save_keeps_its_bytes` | kept |  |
+| `storage::library_state::tests::the_library_lock_and_a_book_lock_are_independent` | kept |  |
+| `storage::library_state::tests::unknown_ids_are_kept_sorted_and_comments_are_dropped` | kept |  |
+| `storage::library_state::tests::valid_files_are_read_with_every_stored_id` | kept |  |
+| `storage::listing::tests::a_library_of_only_damaged_books_lists_only_damage` | kept |  |
+| `storage::listing::tests::book_directory_that_is_not_a_real_directory_is_unreadable` | kept |  |
+| `storage::listing::tests::books_sort_by_lowercase_title_then_id_and_damage_by_id` | kept |  |
+| `storage::listing::tests::empty_library_lists_two_empty_vectors` | kept |  |
+| `storage::listing::tests::entries_that_are_not_canonical_uuid_directories_are_ignored` | kept |  |
+| `storage::listing::tests::intent_that_is_not_a_regular_file_is_untrusted` | kept |  |
+| `storage::listing::tests::invalid_manifest_in_every_form` | kept |  |
+| `storage::listing::tests::listing_takes_no_lock_and_modifies_nothing` | kept |  |
+| `storage::listing::tests::manifest_damage_takes_precedence_over_an_untrusted_intent` | kept |  |
+| `storage::listing::tests::missing_or_misplaced_books_directory_fails_the_call` | kept |  |
+| `storage::listing::tests::one_damaged_book_does_not_hide_the_others` | kept |  |
+| `storage::listing::tests::other_schema_versions_are_unsupported` | kept |  |
+| `storage::listing::tests::regular_intent_is_recovery_pending_and_agrees_with_the_journal` | kept |  |
+| `storage::listing::tests::unreadable_manifest_in_every_form` | kept |  |
+| `storage::manifest::tests::format_and_kind_accept_only_their_one_value` | kept |  |
+| `storage::manifest::tests::load_and_validate_agree` | kept |  |
+| `storage::manifest::tests::probe_missing_negative_string_float_is_invalid_book` | kept |  |
+| `storage::manifest::tests::probe_version_1_and_3_with_unknown_fields_is_unsupported` | kept |  |
+| `storage::manifest::tests::probe_version_2_with_unknown_field_is_invalid_book` | retargeted (inverted) | `probe_version_2_with_unknown_field_loads`: unknown keys are kept and counted (ADR-15 item 1) |
+| `storage::manifest::tests::validate_accepts_created_book` | kept |  |
+| `storage::manifest::tests::validate_rejects_duplicate_chapter_ids` | kept |  |
+| `storage::manifest::tests::validate_rejects_empty_chapter_list` | kept |  |
+| `storage::manifest::tests::validate_rejects_file_not_derived_from_id` | kept |  |
+| `storage::metadata_change::tests::change_is_bound_to_book_and_validated_before_application` | kept |  |
+| `storage::metadata_change::tests::invalid_title_builds_no_intent` | kept |  |
+| `storage::metadata_change::tests::manifest_naming_other_chapters_or_books_is_an_invalid_structural_edit` | kept |  |
+| `storage::metadata_change::tests::rename_and_move_can_be_reversed_without_losing_later_prose` | kept |  |
+| `storage::metadata_change::tests::rename_builds_one_manifest_write_with_the_new_title` | kept |  |
+| `storage::metadata_change::tests::reorder_builds_one_manifest_write_with_the_new_order` | kept |  |
+| `storage::metadata_change::tests::stale_metadata_and_external_prose_are_not_overwritten` | kept |  |
+| `storage::metadata_change::tests::unchanged_manifest_builds_no_intent` | kept |  |
+| `storage::sidecar::tests::duplicate_ids_in_every_schema_are_invalid_sidecar` | deleted | module `storage::sidecar` removed with the index files (FR-35); behaviour moved to item files, see ledger |
+| `storage::sidecar::tests::each_schema_round_trips_its_records` | deleted | same: `storage::item_file` and `storage::items` round trips |
+| `storage::sidecar::tests::empty_lists_are_valid_and_a_bare_version_is_an_empty_list` | deleted | same: an absent or empty folder is the empty set (`storage::baseline`, `storage::items`) |
+| `storage::sidecar::tests::errors_carry_no_path_or_source_text` | deleted | same: `error::tests::every_display_text_is_free_of_paths_and_parser_text` |
+| `storage::sidecar::tests::malformed_darling_origin_is_invalid_sidecar` | deleted | same: damaged-item cases in `storage::item_headers` |
+| `storage::sidecar::tests::other_versions_are_unsupported_even_with_unknown_fields` | deleted | same: a header of another `schema_version` is a reported damaged item (`storage::item_headers`, `storage::load_report`) |
+| `storage::sidecar::tests::serialised_files_start_with_version_two` | deleted | same: item headers carry `schema_version = 2` (`storage::item_file`) |
+| `storage::sidecar::tests::symlinked_and_zero_byte_index_files_are_invalid_sidecar` | deleted | same: symlinked and 0-byte item files (`storage::item_file`, `storage::items`) |
+| `storage::sidecar::tests::untrustworthy_text_is_invalid_sidecar` | deleted | same: item bodies are read as chapter bodies (`markdown::parse`) |
+| `storage::tests::append_and_metadata_changes_keep_the_handle_usable` | kept |  |
+| `storage::tests::baseline_reports_external_change_to_any_recorded_file` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `storage::tests::broken_manifest_is_invalid_and_its_text_is_not_reported` | kept |  |
+| `storage::tests::chapter_save_does_not_rewrite_other_chapters_or_manifest` | kept |  |
+| `storage::tests::chapters_reopen_in_order_and_keep_ids_and_file_names` | kept |  |
+| `storage::tests::create_save_reopen_and_identical_save` | kept |  |
+| `storage::tests::created_book_has_schema_version_2` | kept |  |
+| `storage::tests::detected_external_change_is_not_overwritten` | kept |  |
+| `storage::tests::equal_prose_writes_nothing_and_changed_prose_writes_only_that_chapter` | kept |  |
+| `storage::tests::external_change_in_another_chapter_blocks_mutations` | kept |  |
+| `storage::tests::external_edit_then_title_change_is_an_external_change` | kept |  |
+| `storage::tests::golden_sources_load_typed_and_serialise_back_unchanged` | kept |  |
+| `storage::tests::heading_chapter_loads_is_saved_unchanged_and_refuses_prose_writing` | kept |  |
+| `storage::tests::load_reads_each_chapter_exactly_once` | kept |  |
+| `storage::tests::load_refuses_version_1_without_modifying_files` | kept |  |
+| `storage::tests::malformed_or_duplicate_sidecars_are_invalid_sidecar` | deleted | no index to be malformed; damaged items are reported, never refused (`storage::load_report`) |
+| `storage::tests::missing_chapter_and_duplicate_manifest_id_are_rejected` | kept |  |
+| `storage::tests::missing_chapter_and_missing_listed_body_are_not_found` | retargeted (renamed) | `a_missing_chapter_is_not_found_and_changes_nothing`; a missing listed body no longer exists as a case (there is no index) |
+| `storage::tests::mixed_book_loads_with_only_the_structured_chapter_protected` | kept |  |
+| `storage::tests::non_utf8_files_are_invalid_encoding_and_change_nothing` | retargeted (renamed) | `a_non_utf8_chapter_is_invalid_encoding_and_changes_nothing`; a non-UTF-8 item is a damaged item (`storage::item_headers`) |
+| `storage::tests::pending_intent_is_recovery_required_and_change_nothing` | kept |  |
+| `storage::tests::refused_saves_report_their_cause_and_write_nothing` | kept |  |
+| `storage::tests::rejected_titles_create_nothing` | kept |  |
+| `storage::tests::root_that_is_not_a_directory_is_refused` | kept |  |
+| `storage::tests::sidecar_of_another_version_is_unsupported_and_change_nothing` | deleted | a header of another version is a reported damaged item, not an error that blocks the book (`storage::load_report`) |
+| `storage::tests::sidecars_and_listed_bodies_load_and_unlisted_bodies_are_ignored` | retargeted (renamed) | `item_files_load_and_other_names_in_the_folders_are_ignored` |
+| `storage::tests::symlink_chapter_is_rejected` | kept |  |
+| `storage::tests::title_is_never_used_as_path` | kept |  |
+| `storage::tests::unreadable_books_are_classified_and_left_unchanged` | kept |  |
+| `storage::tests::version_2_book_loads_without_rewriting_any_byte` | kept |  |
+| `testing::tests::alphabet_has_at_least_20_distinct_chars_and_required_members` | retargeted | same name, body changed for the ADR-15 grammar, layout or journal; assertion-macro count not lower |
+| `testing::tests::enumerator_yields_sum_n_pow_k_strings_without_duplicates` | kept |  |
+| `testing::tests::mutations_change_length_by_expected_amount` | kept |  |
+| `testing::tests::random_string_respects_bound_and_alphabet` | kept |  |
+| `testing::tests::same_seed_same_first_1000_values` | kept |  |
+| `testing::tests::zero_seed_does_not_stick` | kept |  |

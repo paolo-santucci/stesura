@@ -23,14 +23,14 @@ enum Action {
 impl Action {
     fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
-            Self::Text { after, .. } => library.save_manuscript(book, after),
+            Self::Text { after, .. } => library.restore_manuscript(book, after),
             Self::Structure(command) => command.apply(library, book),
         }
     }
 
     fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
         match self {
-            Self::Text { before, .. } => library.save_manuscript(book, before),
+            Self::Text { before, .. } => library.restore_manuscript(book, before),
             Self::Structure(command) => command.revert(library, book),
         }
     }
@@ -181,12 +181,26 @@ impl EditingSession {
         Ok(caret)
     }
 
+    /// Saves the edit and records it, with `before` as the state to restore on
+    /// Undo and, as the state to restore on Redo, the manuscript the save left
+    /// in the book. The save may have given identifiers to sections (FR-09,
+    /// FR-12), so `after` as the caller built it is not what is on disk;
+    /// recording the refreshed book makes Redo write the same identifiers
+    /// (MR-08, EC-29). Undo and Redo do not assign again, and a section file the
+    /// edit copied is outside the history (MR-12).
     fn persist_text(&mut self, before: Manuscript, after: Manuscript) -> Result<()> {
         if before != after {
             self.library
                 .save_manuscript(&mut self.book, &after)
                 .inspect_err(|_| self.failed = true)?;
-            self.record(Action::Text { before, after });
+            // The write is already durable: if the book cannot be read back as a
+            // manuscript, the session no longer matches the disk.
+            let persisted =
+                Manuscript::from_book(&self.book).inspect_err(|_| self.failed = true)?;
+            self.record(Action::Text {
+                before,
+                after: persisted,
+            });
         }
         Ok(())
     }
@@ -279,6 +293,7 @@ impl EditingSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::model::{Block, Inline};
     use crate::storage::{ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit};
     use std::collections::BTreeMap;
     use std::fs;
@@ -1045,6 +1060,70 @@ mod tests {
         assert_eq!(prose(&saved), edited);
     }
 
+    const PLACEHOLDER_ID: &str = "0b9f3a4e-6c1d-4a52-9d7e-3f8a1c2b4d5e";
+
+    /// Replaces the bytes of the only chapter of a fresh book, so that a session
+    /// opened afterwards reads `source` from disk. Returns the book id, the chapter
+    /// id and the chapter file.
+    fn book_with_source(source: &str) -> (tempfile::TempDir, Library, Uuid, Uuid, PathBuf) {
+        let (root, library, start) = book_with(&["seed"]);
+        let book = start.manifest.book.id;
+        let chapter = start.manifest.chapters[0].id;
+        let file = root
+            .path()
+            .join("books")
+            .join(book.to_string())
+            .join("manuscript")
+            .join(format!("{chapter}.md"));
+        fs::write(&file, source).unwrap();
+        (root, library, book, chapter, file)
+    }
+
+    #[test]
+    fn resolving_a_placeholder_is_a_replace_over_its_one_scalar_and_undo_restores_the_bytes() {
+        let original = format!("x[long reminder]{{#p-{PLACEHOLDER_ID} .placeholder}}y");
+        let (_root, library, book, chapter, file) = book_with_source(&original);
+        let mut session = EditingSession::open(library, book).unwrap();
+        let at = |offset| Position { chapter, offset };
+
+        session.replace(at(1), at(2), "").unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "xy");
+
+        assert!(session.undo().unwrap());
+        assert_eq!(fs::read_to_string(&file).unwrap(), original);
+
+        assert!(session.redo().unwrap());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "xy");
+    }
+
+    #[test]
+    fn a_note_anchor_keeps_its_identifier_across_edit_save_and_reload() {
+        let original = format!("a[]{{#a-{PLACEHOLDER_ID}}}b");
+        let (_root, library, book, chapter, file) = book_with_source(&original);
+        let mut session = EditingSession::open(library.clone(), book).unwrap();
+        let at = |offset| Position { chapter, offset };
+
+        session.replace(at(0), at(0), "Z").unwrap();
+        session.replace(at(3), at(3), "Z").unwrap();
+        let edited = format!("Za[]{{#a-{PLACEHOLDER_ID}}}Zb");
+        assert_eq!(fs::read_to_string(&file).unwrap(), edited);
+
+        let reloaded = library.load(book).unwrap();
+        let body = reloaded.document().chapters().next().unwrap().body();
+        let [Block::Paragraph(paragraph)] = body.blocks() else {
+            panic!("expected one paragraph, got {:?}", body.blocks());
+        };
+        let anchors: Vec<Uuid> = paragraph
+            .content()
+            .iter()
+            .filter_map(|inline| match inline {
+                Inline::Anchor(id) => Some(id.uuid()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(anchors, [Uuid::parse_str(PLACEHOLDER_ID).unwrap()]);
+    }
+
     #[test]
     fn invalid_and_noop_text_edits_add_no_history() {
         let (_root, library, start) = book_with(&["È 🌱", "漢字"]);
@@ -1429,5 +1508,183 @@ mod tests {
         assert!(!session.can_undo());
         assert!(!session.can_redo());
         assert_eq!(snapshot(root.path()), files);
+    }
+}
+
+#[cfg(test)]
+mod section_identity_tests {
+    use super::*;
+    use crate::document::model::{SectionId, SectionMark};
+    use crate::markdown::parse_body;
+    use std::fs;
+    use std::path::PathBuf;
+
+    const BARE: &str = "a\n\n***\n\nb";
+    const CARD: &str = "+++\nschema_version = 2\n+++\n\ncard";
+
+    struct Fixture {
+        root: tempfile::TempDir,
+        library: Library,
+        id: Uuid,
+        chapters: Vec<Uuid>,
+    }
+
+    impl Fixture {
+        /// A book with one chapter file per entry of `texts`, not yet opened.
+        fn with(texts: &[&str]) -> Self {
+            let root = tempfile::tempdir().unwrap();
+            let library = Library::open(root.path()).unwrap();
+            let mut book = library.create("Book", "en").unwrap();
+            for _ in 1..texts.len() {
+                library.append_chapter(&mut book, None, "x").unwrap();
+            }
+            let chapters: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+            let this = Self {
+                root,
+                library,
+                id: book.manifest.book.id,
+                chapters,
+            };
+            for (index, text) in texts.iter().enumerate() {
+                fs::write(this.chapter_path(index), text).unwrap();
+            }
+            this
+        }
+
+        fn dir(&self) -> PathBuf {
+            self.root.path().join("books").join(self.id.to_string())
+        }
+
+        fn chapter_path(&self, index: usize) -> PathBuf {
+            self.dir()
+                .join(format!("manuscript/{}.md", self.chapters[index]))
+        }
+
+        fn text(&self, index: usize) -> String {
+            fs::read_to_string(self.chapter_path(index)).unwrap()
+        }
+
+        fn session(&self) -> EditingSession {
+            EditingSession::open(self.library.clone(), self.id).unwrap()
+        }
+
+        fn start(&self, index: usize) -> Position {
+            Position {
+                chapter: self.chapters[index],
+                offset: 0,
+            }
+        }
+    }
+
+    fn marked(text: &str) -> usize {
+        parse_body(text)
+            .sections()
+            .filter(|mark| matches!(mark, SectionMark::Marked(_)))
+            .count()
+    }
+
+    #[test]
+    fn undo_writes_the_bare_bytes_and_redo_the_same_identifiers() {
+        let fixture = Fixture::with(&[BARE]);
+        let mut session = fixture.session();
+        let start = fixture.start(0);
+
+        session.replace(start, start, "X").unwrap();
+        let identified = fixture.text(0);
+        assert_eq!(marked(&identified), 2);
+
+        for _ in 0..2 {
+            assert!(session.undo().unwrap());
+            assert_eq!(
+                fixture.text(0),
+                BARE,
+                "Undo writes the bytes before the edit"
+            );
+            assert!(session.redo().unwrap());
+            assert_eq!(
+                fixture.text(0),
+                identified,
+                "Redo writes the same identifiers"
+            );
+        }
+        assert!(!session.requires_reopen());
+    }
+
+    #[test]
+    fn a_refusal_by_the_document_layer_leaves_the_session_active() {
+        let fixture = Fixture::with(&[BARE]);
+        let mut session = fixture.session();
+        let start = fixture.start(0);
+
+        assert!(session.replace(start, start, "a\rb").is_err());
+
+        assert!(!session.requires_reopen());
+        assert!(!session.can_undo());
+        session.replace(start, start, "X").unwrap();
+        assert!(session.can_undo());
+    }
+
+    #[test]
+    fn a_change_behind_the_session_invalidates_it() {
+        let fixture = Fixture::with(&[BARE]);
+        let mut session = fixture.session();
+        let start = fixture.start(0);
+        fs::write(fixture.chapter_path(0), "other").unwrap();
+
+        let result = session.replace(start, start, "X");
+
+        assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
+        assert!(session.requires_reopen());
+    }
+
+    #[test]
+    fn redo_after_an_external_change_fails_and_requires_reopening() {
+        let fixture = Fixture::with(&[BARE]);
+        let mut session = fixture.session();
+        let start = fixture.start(0);
+        session.replace(start, start, "X").unwrap();
+        session.undo().unwrap();
+        fs::write(fixture.chapter_path(0), "other").unwrap();
+
+        let result = session.redo();
+
+        assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
+        assert!(session.requires_reopen());
+    }
+
+    #[test]
+    fn a_section_file_copied_by_an_edit_is_an_orphan_after_undo() {
+        let shared = SectionId::new();
+        let marker = format!("[]{{#s-{}}}", shared.uuid().hyphenated());
+        let fixture = Fixture::with(&[&format!("{marker}\n\none"), &format!("{marker}\n\ntwo")]);
+        let card = format!("sections/{}.md", shared.uuid());
+        fs::create_dir_all(fixture.dir().join("sections")).unwrap();
+        fs::write(fixture.dir().join(&card), CARD).unwrap();
+        let mut session = fixture.session();
+        let start = fixture.start(1);
+
+        session.replace(start, start, "X").unwrap();
+        let [reassignment] = *session.book().section_reassignments() else {
+            panic!("one reassignment expected");
+        };
+        let copy = format!("sections/{}.md", reassignment.to);
+        assert_eq!(fs::read_to_string(fixture.dir().join(&copy)).unwrap(), CARD);
+
+        session.undo().unwrap();
+
+        assert_eq!(fixture.text(1), format!("{marker}\n\ntwo"));
+        assert_eq!(fs::read_to_string(fixture.dir().join(&copy)).unwrap(), CARD);
+        let reopened = fixture.library.load(fixture.id).unwrap();
+        assert_eq!(reopened.load_report().orphan_sections, [reassignment.to]);
+        assert_eq!(reopened.load_report().duplicate_sections.len(), 1);
+        session.redo().unwrap();
+        assert_eq!(marked(&fixture.text(1)), 1);
+        assert!(fixture
+            .library
+            .load(fixture.id)
+            .unwrap()
+            .load_report()
+            .orphan_sections
+            .is_empty());
     }
 }

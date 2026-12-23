@@ -140,7 +140,7 @@ class PackagingTests(unittest.TestCase):
 APT_PACKAGES = ("gettext", "xdotool", "locales")
 REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**")
 FORBIDDEN_PATHS = ("docs/**", "**.md")
-CORE_TEST_FLOOR = 402
+CORE_TEST_FLOOR = 690
 AUDIT_COMMAND = "cargo deny --locked check advisories bans licenses sources"
 WORKSPACE_TESTS = tuple(
     f"cargo test --locked --workspace {flag}"
@@ -236,6 +236,13 @@ ITALIAN_SMOKE = (
     "LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- "
     "cargo run --locked -p stesura -- --smoke --expect-locale it"
 )
+GOLDEN_DIFFS = {
+    "application smoke": ("smoke-en", "cargo run --locked -p stesura -- --smoke"),
+    "fixture application smoke": (
+        "smoke-en-fixture",
+        "cargo run --locked -p stesura --features fixture -- --smoke",
+    ),
+}
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
 KEYBOARD_BUILD = "cargo build --locked -p stesura"
 SANDBOX_ITALIAN_SMOKE = (
@@ -260,8 +267,22 @@ def gate_violations(workflow, name, commands):
     return found
 
 
+def golden_violations(workflow):
+    """Each application smoke writes its stdout and diffs it with its committed golden file."""
+    found = []
+    for name, (golden, run) in GOLDEN_DIFFS.items():
+        output = f'"$RUNNER_TEMP/{golden}.txt"'
+        smoke = f"xvfb-run -a dbus-run-session -- sh -c '{run} > {output}'"
+        commands = [smoke, f"diff -u tests/golden/{golden}.txt {output}"]
+        found += gate_violations(workflow, name, commands)
+        if not (ROOT / "tests/golden" / f"{golden}.txt").is_file():
+            found.append(f"{name}: tests/golden/{golden}.txt does not exist")
+    return found
+
+
 def smoke_violations(workflow):
     found = [
+        *golden_violations(workflow),
         *gate_violations(workflow, "catalogs", [CATALOG_COMMAND]),
         *gate_violations(workflow, "italian smoke", [LOCALE_CHECK, CATALOG_BUILD, ITALIAN_SMOKE]),
     ]
@@ -300,6 +321,16 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_committed_workflow_meets_the_contract(self):
         self.assertEqual(workflow_violations(self.workflow), [])
 
+    def test_core_test_floor_covers_the_measured_count(self):
+        """SCRATCH/core-count.txt holds the passed count of the last counted run."""
+        scratch = os.environ.get("SCRATCH")
+        recorded = pathlib.Path(scratch, "core-count.txt") if scratch else None
+        if recorded is None or not recorded.is_file():
+            self.skipTest("no measured core test count recorded in $SCRATCH/core-count.txt")
+        floor = re.search(r'(?m)^\s*test "\$passed" -ge (\d+)$', self.workflow)
+        self.assertIsNotNone(floor, "core tests have no counted floor")
+        self.assertGreaterEqual(int(floor[1]), int(recorded.read_text().strip()))
+
     def test_push_filter_without_po_is_rejected(self):
         found = self.violations_after("      - 'po/**'\n", "")
         self.assertIn("push paths lack po/**", found)
@@ -331,7 +362,7 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_lowered_core_test_floor_is_rejected(self):
         floor = re.search(r'"\$passed" -ge \d+', self.workflow)[0]
         found = self.violations_after(floor, '"$passed" -ge 67')
-        self.assertIn("core test floor 67 is below 402", found)
+        self.assertIn("core test floor 67 is below 690", found)
 
     def test_non_blocking_dependency_audit_is_rejected(self):
         name = "      - name: Dependency audit\n"
@@ -391,6 +422,21 @@ class ApplicationWorkflowTests(unittest.TestCase):
         found = self.violations_after(f"{KEYBOARD_SMOKE} --features fixture", "true")
         self.assertIn("fixture keyboard smoke: no step runs", found)
 
+    def test_missing_fixture_application_smoke_is_rejected(self):
+        found = self.violations_after("--features fixture -- --smoke", "-- --smoke")
+        self.assertIn("fixture application smoke: lacks xvfb-run", found)
+
+    def test_fixture_application_smoke_diffing_the_wrong_golden_is_rejected(self):
+        found = self.violations_after(
+            "diff -u tests/golden/smoke-en-fixture.txt", "diff -u tests/golden/smoke-en.txt"
+        )
+        self.assertIn("fixture application smoke: no step runs", found)
+
+    def test_non_blocking_fixture_application_smoke_is_rejected(self):
+        name = "      - name: Application smoke, fixture feature\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("fixture application smoke: may be skipped or ignored", found)
+
     def test_non_blocking_keyboard_smoke_is_rejected(self):
         name = "      - name: Keyboard smoke\n"
         found = self.violations_after(name, name + "        continue-on-error: true\n")
@@ -411,6 +457,59 @@ class FlatpakWorkflowTests(unittest.TestCase):
         self.assertNotEqual(
             gate_violations(mutated, "sandbox", [SANDBOX_ITALIAN_SMOKE]), []
         )
+
+
+class PandocOracleWorkflowTests(unittest.TestCase):
+    """The checks job installs the pinned Pandoc the container pins and guards the oracle."""
+
+    GUARD_PHRASE = "conformance check not performed"
+
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/application.yml").read_text()
+        self.containerfile = (ROOT / "container/Containerfile").read_text()
+        job = re.search(r"(?ms)^  checks:\n(.*?)(?=^  \w[\w-]*:\n|\Z)", self.workflow)
+        self.assertIsNotNone(job, "application.yml has no checks job")
+        self.steps = workflow_steps(job.group(1))
+        self.job = job.group(1)
+
+    def step_index(self, name):
+        for index, step in enumerate(self.steps):
+            if step.startswith(f"name: {name}\n"):
+                return index
+        self.fail(f"checks has no step named {name!r}")
+
+    def containerfile_arg(self, name):
+        found = re.search(rf"(?m)^ARG {name}=(\S+)$", self.containerfile)
+        self.assertIsNotNone(found, f"Containerfile has no ARG {name}")
+        return found.group(1)
+
+    def test_install_step_uses_the_container_version_and_checksum(self):
+        step = self.steps[self.step_index("Pandoc")]
+        version = self.containerfile_arg("PANDOC_VERSION")
+        self.assertEqual(version, "3.15")
+        self.assertIn(f"PANDOC_VERSION: '{version}'", step)
+        self.assertIn("pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz", step)
+        self.assertIn(self.containerfile_arg("PANDOC_SHA256"), step)
+        self.assertIn("sha256sum -c", step)
+        self.assertIn("pandoc --version", step)
+
+    def test_install_step_precedes_the_counted_core_tests(self):
+        self.assertLess(self.step_index("Pandoc"), self.step_index("Core tests (counted)"))
+
+    def test_checks_job_never_sets_ci(self):
+        self.assertIsNone(re.search(r"(?m)^\s*CI\s*:", self.job))
+        self.assertNotIn("unset CI", self.job)
+
+    def test_oracle_guard_runs_after_the_counted_core_tests(self):
+        guard = self.step_index("Pandoc oracle ran")
+        self.assertLess(self.step_index("Core tests (counted)"), guard)
+        step = self.steps[guard]
+        self.assertIn(
+            "cargo test --locked -p stesura-core --no-default-features markdown::pandoc_oracle -- --nocapture",
+            step,
+        )
+        self.assertIn(f"grep -q '{self.GUARD_PHRASE}'", step)
+        self.assertIn("-ge 1", step)
 
 
 if __name__ == "__main__":

@@ -5,18 +5,22 @@
 //! text: preparing a merge or a split reads the chapter texts of the baseline,
 //! and they are only right once every earlier edit is durable. The functions of
 //! this module therefore run after a flush barrier that the caller supplies.
-//! Nothing here takes a lock, starts a thread or records history; the
-//! `impl EditingSession` that owns those concerns calls into this module.
+//! [`prepare`] and [`run_composite`] take no lock, start no thread and record no
+//! history. The `impl EditingSession` at the end of the file owns those
+//! concerns: it closes the open group, runs the barrier, calls them and records
+//! one history entry.
 
-use super::failure::{FlushState, StorageFailure};
+use super::change_report::{ChangeReport, HistoryStep};
+use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
-use super::{BookSlot, EditingSession};
-use crate::manuscript::{Manuscript, Position};
+use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
+use crate::manuscript::{ChapterChange, Manuscript, Position};
 use crate::storage::{
     ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, OpenedBook,
     StructuralCommand,
 };
 use crate::{Error, Result};
+use std::collections::HashSet;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -56,13 +60,29 @@ pub enum CompositeStep {
 /// A step that took effect, with what is needed to revert it. The caller turns
 /// these into one history entry.
 pub(super) enum AppliedStep {
-    /// A text step: the manuscript before and after it.
+    /// A text step: the manuscript before and after it, and the chapters it
+    /// changed.
     Text {
         before: Manuscript,
         after: Manuscript,
+        changes: Vec<ChapterChange>,
     },
     /// A structural step that changed the manifest.
     Structure(Box<StructuralCommand>),
+}
+
+/// Why a composite did not complete. Every variant is reported after the
+/// applied steps were reverted, except [`CompositeFailure::Compensation`].
+#[derive(Debug)]
+pub(super) enum CompositeFailure {
+    /// A step was invalid. Nothing was written for it.
+    Rejected(Error),
+    /// The barrier flush, a structural write or the rebuild of the text from
+    /// the book failed. The disk state is for the caller to classify.
+    Write(Error),
+    /// Reverting the applied steps failed; the steps not yet reverted stay
+    /// applied.
+    Compensation(Error),
 }
 
 /// Prepare `request` against `book`, which the caller has made durable first.
@@ -111,34 +131,42 @@ struct Composite<'a, B> {
 }
 
 impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
-    fn run(&mut self, step: &CompositeStep) -> Result<()> {
+    fn run(&mut self, step: &CompositeStep) -> std::result::Result<(), CompositeFailure> {
         match step {
             CompositeStep::Text { start, end, text } => {
                 let mut after = self.live.clone();
-                after.replace(*start, *end, text)?;
+                let outcome = after
+                    .replace(*start, *end, text)
+                    .map_err(CompositeFailure::Rejected)?;
                 if after == *self.live {
                     return Ok(());
                 }
                 let before = std::mem::replace(self.live, after.clone());
-                self.applied.push(AppliedStep::Text { before, after });
+                self.applied.push(AppliedStep::Text {
+                    before,
+                    after,
+                    changes: outcome.changes,
+                });
                 self.unflushed = true;
             }
             CompositeStep::Structure(request) => {
                 // Preparing reads the baseline, so earlier text must be on disk.
                 if self.unflushed {
-                    (self.barrier)(self.book, self.live)?;
+                    (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
                     self.unflushed = false;
                 }
-                let command = prepare(request, self.book)?;
+                let command = prepare(request, self.book).map_err(CompositeFailure::Rejected)?;
                 let manifest = self.book.manifest.clone();
-                command.apply(self.library, self.book)?;
+                command
+                    .apply(self.library, self.book)
+                    .map_err(CompositeFailure::Write)?;
                 if manifest == self.book.manifest {
                     return Ok(());
                 }
                 // Recorded before the rebuild below, so a failure there still
                 // reverts the command that is already durable.
                 self.applied.push(AppliedStep::Structure(Box::new(command)));
-                *self.live = Manuscript::from_book(self.book)?;
+                *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
             }
         }
         Ok(())
@@ -179,16 +207,18 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
 /// list or one that changed nothing (EC-08).
 ///
 /// # Errors
-/// The error of the failing step, after compensation. If compensation itself
-/// fails, its error is returned instead, and the steps not yet reverted stay
-/// applied; the caller must treat the session as needing a flush or a reopen.
+/// [`CompositeFailure::Rejected`] or [`CompositeFailure::Write`] with the
+/// error of the failing step, after compensation. If compensation itself
+/// fails, [`CompositeFailure::Compensation`] is returned instead, and the
+/// steps not yet reverted stay applied; the caller must treat the session as
+/// needing a flush or a reopen.
 pub(super) fn run_composite(
     library: &Library,
     book: &mut OpenedBook,
     live: &mut Manuscript,
     steps: &[CompositeStep],
     barrier: impl FnMut(&mut OpenedBook, &Manuscript) -> Result<()>,
-) -> Result<Option<Vec<AppliedStep>>> {
+) -> std::result::Result<Option<Vec<AppliedStep>>, CompositeFailure> {
     if steps.is_empty() {
         return Ok(None);
     }
@@ -201,9 +231,9 @@ pub(super) fn run_composite(
         barrier,
     };
     for step in steps {
-        if let Err(error) = run.run(step) {
-            run.compensate()?;
-            return Err(error);
+        if let Err(failure) = run.run(step) {
+            run.compensate().map_err(CompositeFailure::Compensation)?;
+            return Err(failure);
         }
     }
     if run.applied.is_empty() {
@@ -212,29 +242,176 @@ pub(super) fn run_composite(
     Ok(Some(run.applied))
 }
 
-/// The legacy structural entry point: a prepared command, not yet a
-/// [`StructuralRequest`]. It keeps its signature until the request-based call
-/// replaces it.
+/// The chapters of `live` whose text is not the book's: the ones an edit of
+/// this session produced, so the next flush gives them section identity.
+fn edited_chapters(live: &Manuscript, book: &OpenedBook) -> Result<HashSet<Uuid>> {
+    let baseline = Manuscript::from_book(book)?;
+    let edited = live.changed_chapters(&baseline)?;
+    Ok(edited.into_iter().map(|chapter| chapter.id()).collect())
+}
+
+/// The caret before and after `request`, from the book and the live text as
+/// they were before the command ran. Undo puts the caret where it was before; Redo and the returned
+/// step put it where the request leaves the reader: at the new chapter after a
+/// split, at the join after a merge, at the chapter that takes the place of a
+/// deleted one.
+///
+/// # Errors
+/// [`Error::InvalidLocation`] when the request names a chapter the book does
+/// not hold, [`Error::InvalidStructuralEdit`] when `command` is not the one
+/// prepared from `request`.
+fn request_carets(
+    request: &StructuralRequest,
+    command: &StructuralCommand,
+    book: &OpenedBook,
+    live: &Manuscript,
+) -> Result<(Position, Position)> {
+    let start_of = |chapter| Position { chapter, offset: 0 };
+    match request {
+        StructuralRequest::Rename { chapter, .. } | StructuralRequest::Reorder { chapter, .. } => {
+            Ok((start_of(*chapter), start_of(*chapter)))
+        }
+        StructuralRequest::Delete { chapter } => {
+            let chapters = &book.manifest.chapters;
+            let index = chapters
+                .iter()
+                .position(|candidate| candidate.id == *chapter)
+                .ok_or(Error::InvalidLocation)?;
+            let following = chapters.get(index + 1);
+            let previous = index.checked_sub(1).and_then(|before| chapters.get(before));
+            let successor = following.or(previous).ok_or(Error::InvalidLocation)?;
+            Ok((start_of(*chapter), start_of(successor.id)))
+        }
+        StructuralRequest::Split { chapter, offset } => {
+            let StructuralCommand::Split(split) = command else {
+                return Err(Error::InvalidStructuralEdit);
+            };
+            let before = Position {
+                chapter: *chapter,
+                offset: *offset,
+            };
+            Ok((before, start_of(split.inserted_id())))
+        }
+        StructuralRequest::Merge { retained, removed } => {
+            // The end of the retained chapter, read from the projection because
+            // a chapter with an anchor or a placeholder has no plain prose.
+            let projection = live.project();
+            let span = projection
+                .spans
+                .iter()
+                .find(|span| span.chapter == *retained)
+                .ok_or(Error::InvalidLocation)?;
+            let after = Position {
+                chapter: *retained,
+                offset: span.characters.len(),
+            };
+            Ok((start_of(*removed), after))
+        }
+    }
+}
+
+/// The caret before and after a composite. Undo returns to the start of the
+/// first step when it is a text step, Redo to the end of the last one;
+/// otherwise the first chapter of the book as it was and as it is.
+fn composite_carets(
+    steps: &[CompositeStep],
+    first_chapter_before: Uuid,
+    after: &Manuscript,
+) -> (Position, Position) {
+    let before = match steps.first() {
+        Some(CompositeStep::Text { start, .. }) => *start,
+        _ => Position {
+            chapter: first_chapter_before,
+            offset: 0,
+        },
+    };
+    let after = match steps.last() {
+        Some(CompositeStep::Text { start, text, .. }) => Position {
+            chapter: start.chapter,
+            offset: start.offset + text.chars().count(),
+        },
+        _ => Position {
+            chapter: after.chapters()[0].id(),
+            offset: 0,
+        },
+    };
+    (before, after)
+}
+
+/// The failure of a session whose book is not at home, which a barrier that
+/// succeeded should have left there.
+fn book_not_home() -> SessionError {
+    SessionError::Storage(StorageFailure::Unrecoverable {
+        cause: Arc::new(Error::InvalidBook),
+    })
+}
+
+/// Structural requests and composites. Each one closes the open group, makes
+/// every earlier edit durable and only then reads the book (M5D-11).
 impl EditingSession {
-    /// Persist a structural command and record it only if metadata changes.
-    /// The open group is closed and earlier edits are made durable first
-    /// (FR-05, M5D-11), so the command is prepared against the book as the
-    /// text left it.
+    /// Prepare `request` against the durable book, apply it and record it as
+    /// one history entry (FR-05, M5D-11), then rebuild the live text from the
+    /// book. The returned step carries the caret the request leaves and a
+    /// report with `structure_changed` set.
+    ///
+    /// Returns `None` when the request changes nothing: no entry is recorded and
+    /// a pending redo stays available.
     ///
     /// # Errors
-    /// The error of the command, or of the barrier flush when an earlier edit
-    /// cannot be written. Nothing is recorded then, and the session stays
-    /// usable (FR-24).
-    pub fn execute(&mut self, command: StructuralCommand) -> Result<bool> {
+    /// [`SessionError::Rejected`] with [`Error::InvalidLocation`],
+    /// [`Error::InvalidTitle`], [`Error::InvalidStructuralEdit`] (including the
+    /// delete of the last chapter, a non-adjacent merge or a merge that would
+    /// absorb a titled chapter), [`Error::ProtectedContent`] or
+    /// [`Error::DuplicateIdentifier`]; nothing changed.
+    /// [`SessionError::Storage`] when the barrier flush or the write fails.
+    /// Memory and history are then as before the call, except after a write that
+    /// left an intent pending: the text is read back from the book, and the
+    /// failure says so.
+    pub fn execute(
+        &mut self,
+        request: StructuralRequest,
+    ) -> std::result::Result<Option<HistoryStep>, SessionError> {
         self.close_group();
-        self.flush_and_wait().map_err(barrier_error)?;
+        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.apply_request(&request)
+    }
+
+    /// The part of [`EditingSession::execute`] that runs after the barrier,
+    /// shared with the join of two chapters.
+    ///
+    /// # Errors
+    /// As [`EditingSession::execute`], without the barrier.
+    pub(super) fn apply_request(
+        &mut self,
+        request: &StructuralRequest,
+    ) -> std::result::Result<Option<HistoryStep>, SessionError> {
         let BookSlot::Home(book) = &mut self.book else {
-            return Err(Error::InvalidBook);
+            return Err(book_not_home());
         };
-        let before = book.manifest.clone();
-        command.apply(&self.library, book)?;
-        if before == book.manifest {
-            return Ok(false);
+        let command = prepare(request, book).map_err(SessionError::Rejected)?;
+        let (caret_before, caret_after) =
+            request_carets(request, &command, book, &self.live).map_err(SessionError::Rejected)?;
+        let manifest_before = book.manifest.clone();
+        if let Err(error) = command.apply(&self.library, book) {
+            let rebuilt = Manuscript::from_book(book);
+            let manifest = book.manifest.clone();
+            let failure = classify_failure(&self.library, manifest.book.id, error);
+            // An external change or a write that never started leaves the text
+            // as it was. Otherwise the disk moved: follow it, as Undo does.
+            let disk_moved = !matches!(
+                failure,
+                StorageFailure::ExternalChange | StorageFailure::NothingWritten { .. }
+            );
+            if disk_moved {
+                if let Ok(live) = rebuilt {
+                    self.live = live;
+                    self.manifest = manifest;
+                }
+            }
+            return Err(SessionError::Storage(failure));
+        }
+        if manifest_before == book.manifest {
+            return Ok(None);
         }
         let rebuilt = Manuscript::from_book(book);
         self.manifest = book.manifest.clone();
@@ -243,39 +420,131 @@ impl EditingSession {
         match rebuilt {
             Ok(live) => self.live = live,
             Err(error) => {
-                self.state = FlushState::Failed(StorageFailure::Unrecoverable {
+                let failure = StorageFailure::Unrecoverable {
                     cause: Arc::new(error),
-                });
-                return Err(Error::InvalidBook);
+                };
+                self.state = FlushState::Failed(failure.clone());
+                return Err(SessionError::Storage(failure));
             }
         }
-        let caret = Position {
-            chapter: self.live.chapters()[0].id(),
-            offset: 0,
-        };
         let at = self.clock.now().saturating_duration_since(self.origin);
         self.history.record_group(
             vec![Step::Structure(Box::new(command))],
-            caret,
-            caret,
+            caret_before,
+            caret_after,
             Vec::new(),
             at,
         );
-        Ok(true)
+        let report = ChangeReport {
+            chapters: Vec::new(),
+            structure_changed: true,
+        };
+        Ok(Some(step_of(caret_after, report.place(), report)))
     }
-}
 
-/// The crate error that stands for a failed barrier flush in the legacy
-/// signature of [`EditingSession::execute`].
-fn barrier_error(failure: StorageFailure) -> Error {
-    match failure {
-        StorageFailure::ExternalChange => Error::ExternalChange,
-        StorageFailure::PartiallyPublished { .. } | StorageFailure::RecoveryRequired { .. } => {
-            Error::RecoveryRequired
+    /// Run `steps` in order as one history entry and one Undo step (FR-07).
+    ///
+    /// The open group is closed and every earlier edit is made durable first. A
+    /// structural step is preceded by a flush of the text steps before it
+    /// (M5D-13). If a step fails, the applied steps are reverted and written
+    /// back, so the text, the history and the files are as before the call
+    /// (FR-08). An empty list returns `None` at once, with no barrier and
+    /// without closing the group (EC-08); so does a list that changes nothing.
+    ///
+    /// A composite that ends in text steps leaves that text in memory and the
+    /// session dirty, like any recorded edit.
+    ///
+    /// # Errors
+    /// [`SessionError::Rejected`] with the error of an invalid step.
+    /// [`SessionError::Storage`] when the barrier or a write fails; the steps
+    /// were reverted first. If reverting fails too, the text is restored in
+    /// memory and the session is dirty, so the next flush writes it.
+    pub fn run_composite(
+        &mut self,
+        steps: Vec<CompositeStep>,
+    ) -> std::result::Result<Option<HistoryStep>, SessionError> {
+        if steps.is_empty() {
+            return Ok(None);
         }
-        StorageFailure::NothingWritten { .. } | StorageFailure::Unrecoverable { .. } => {
-            Error::Io(std::io::Error::other(failure.to_string()))
+        self.close_group();
+        self.flush_and_wait().map_err(SessionError::Storage)?;
+        let BookSlot::Home(book) = &mut self.book else {
+            return Err(book_not_home());
+        };
+        let first_chapter_before = self.live.chapters()[0].id();
+        let mut working = self.live.clone();
+        let library = &self.library;
+        let outcome = run_composite(library, book, &mut working, &steps, |book, live| {
+            let identify = edited_chapters(live, book)?;
+            library.flush_manuscript(book, live, &identify)
+        });
+        let applied = match outcome {
+            Ok(Some(applied)) => applied,
+            Ok(None) => return Ok(None),
+            Err(CompositeFailure::Rejected(error)) => return Err(SessionError::Rejected(error)),
+            Err(CompositeFailure::Write(error)) => {
+                let failure = classify_failure(library, book.manifest.book.id, error);
+                return Err(SessionError::Storage(failure));
+            }
+            Err(CompositeFailure::Compensation(error)) => {
+                let failure = classify_failure(library, book.manifest.book.id, error);
+                // The text is back in memory; the disk may still hold part of
+                // the composite. Mark what differs so the next flush writes it.
+                match edited_chapters(&working, book) {
+                    Ok(differing) => {
+                        self.manifest = book.manifest.clone();
+                        self.live = working;
+                        self.identify.extend(differing);
+                        self.mark_dirty();
+                    }
+                    Err(_) => self.state = FlushState::Failed(failure.clone()),
+                }
+                return Err(SessionError::Storage(failure));
+            }
+        };
+        let unwritten = match edited_chapters(&working, book) {
+            Ok(unwritten) => unwritten,
+            Err(error) => {
+                let failure = StorageFailure::Unrecoverable {
+                    cause: Arc::new(error),
+                };
+                self.state = FlushState::Failed(failure.clone());
+                return Err(SessionError::Storage(failure));
+            }
+        };
+        self.manifest = book.manifest.clone();
+        let (caret_before, caret_after) = composite_carets(&steps, first_chapter_before, &working);
+        // One entry holds every applied step; the forward changes are the text
+        // steps' changes, in order.
+        let mut recorded = Vec::with_capacity(applied.len());
+        let mut changes = Vec::new();
+        for step in applied {
+            match step {
+                AppliedStep::Text {
+                    before,
+                    after,
+                    changes: step_changes,
+                } => {
+                    changes.extend(step_changes);
+                    recorded.push(Step::Text { before, after });
+                }
+                AppliedStep::Structure(command) => recorded.push(Step::Structure(command)),
+            }
         }
+        let report = ChangeReport {
+            chapters: changes.clone(),
+            structure_changed: has_structure(&recorded),
+        };
+        self.live = working;
+        let unwritten_text = !unwritten.is_empty();
+        self.identify.extend(unwritten);
+        let at = self.clock.now().saturating_duration_since(self.origin);
+        self.history
+            .record_group(recorded, caret_before, caret_after, changes, at);
+        if unwritten_text {
+            self.mark_dirty();
+        }
+        Ok(Some(step_of(caret_after, report.place(), report)))
     }
 }
 
@@ -448,7 +717,7 @@ mod tests {
         .unwrap();
         assert_eq!(calls, 1);
         assert_eq!(applied.len(), 2);
-        let AppliedStep::Text { before, after } = &applied[0] else {
+        let AppliedStep::Text { before, after, .. } = &applied[0] else {
             panic!("the first applied step is the text edit");
         };
         assert_ne!(before, after);
@@ -486,7 +755,10 @@ mod tests {
             calls += 1;
             library.save_manuscript(book, text)
         });
-        assert!(matches!(outcome, Err(Error::InvalidLocation)));
+        assert!(matches!(
+            outcome,
+            Err(CompositeFailure::Rejected(Error::InvalidLocation))
+        ));
         assert_eq!(calls, 1);
         assert_eq!(live, original);
         assert_eq!(live, Manuscript::from_book(&f.book).unwrap());
@@ -545,7 +817,10 @@ mod tests {
         let outcome = run_composite(&f.library, &mut f.book, &mut live, &steps, |_, _| {
             Err(Error::ExternalChange)
         });
-        assert!(matches!(outcome, Err(Error::ExternalChange)));
+        assert!(matches!(
+            outcome,
+            Err(CompositeFailure::Write(Error::ExternalChange))
+        ));
         assert_eq!(live, original);
     }
 }

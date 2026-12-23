@@ -31,12 +31,8 @@
 //! assert_send::<std::rc::Rc<()>>();
 //! ```
 
-// Not yet read by the session; TASK-21 and TASK-23 wire it in.
-#![allow(dead_code)]
-
 use super::failure::{FlushState, StorageFailure};
 use super::{BookSlot, EditingSession};
-use crate::document::model::ChapterDocument;
 use crate::manuscript::Manuscript;
 use crate::storage::{Library, OpenedBook, RecoveryOutcome};
 use crate::Error;
@@ -45,7 +41,12 @@ use std::io;
 use std::sync::mpsc::{self, Receiver, RecvError, SyncSender, TryRecvError, TrySendError};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 use uuid::Uuid;
+
+/// While a job is in flight the host is asked to poll again after this long,
+/// because the worker has no way to wake the host when it answers (M5D-02).
+const REPLY_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 const fn assert_send<T: Send>() {}
 
@@ -130,6 +131,14 @@ pub(super) struct FlushWorker {
     jobs: Option<SyncSender<FlushJob>>,
     replies: Receiver<FlushReply>,
     thread: Option<JoinHandle<()>>,
+    /// The generation of the job that holds the book, if one does. At most
+    /// one job is in flight and none is queued (FR-18).
+    pub(super) in_flight: Option<u64>,
+    /// The generation of the latest job started; the next job adds one.
+    pub(super) last_generation: u64,
+    /// Hooks given to the next job the session starts (tests only).
+    #[cfg(test)]
+    pub(super) next_hooks: FlushHooks,
 }
 
 impl FlushWorker {
@@ -147,6 +156,10 @@ impl FlushWorker {
             jobs: Some(job_sender),
             replies: reply_receiver,
             thread: Some(thread),
+            in_flight: None,
+            last_generation: 0,
+            #[cfg(test)]
+            next_hooks: FlushHooks::default(),
         })
     }
 
@@ -197,6 +210,7 @@ impl FlushWorker {
     ///
     /// # Errors
     /// The panic payload of the worker thread, if it panicked.
+    #[cfg_attr(not(test), allow(dead_code))] // Called by close (TASK-24).
     pub(super) fn shutdown(mut self) -> thread::Result<()> {
         // Dropping the sender ends the worker loop after the job in flight.
         self.jobs = None;
@@ -321,12 +335,50 @@ fn settle_failure(
     (Some(fresh), failure.mark_recovered())
 }
 
-/// The interim flush: it runs on the session thread, with no worker use yet.
-/// The off-thread flush replaces this block (M5D-01, M5D-02).
+/// The session side of the flush: the debounce pump, the barrier and the
+/// fold-back of a reply (M5D-01, M5D-02, M5D-06).
 impl EditingSession {
-    /// Make every earlier edit durable, then return (FR-20). It does not close
-    /// the open group. A clean session returns at once without touching the
-    /// disk.
+    /// Drains a finished reply, folds it back and starts a flush that is due.
+    /// It never blocks: a job still running is left alone (FR-17). The failure
+    /// of a flush is reported in the returned state, not as an error.
+    ///
+    /// Only one job is ever out, so edits made meanwhile mark the text dirty
+    /// and one further flush follows with the latest text (FR-18).
+    pub fn poll(&mut self) -> &FlushState {
+        if self.worker.in_flight.is_some() {
+            match self.worker.try_reply() {
+                Ok(Some(reply)) => self.receive_reply(reply),
+                Ok(None) => {}
+                Err(failure) => self.lose_book(failure),
+            }
+        }
+        let idle = self.worker.in_flight.is_none();
+        let due = matches!(self.state, FlushState::Dirty) && self.schedule.is_due(self.clock.now());
+        if idle && due && matches!(self.book, BookSlot::Home(_)) {
+            self.start_flush();
+        }
+        &self.state
+    }
+
+    /// When the host must call [`poll`](Self::poll) next: the instant the
+    /// debounce policy makes a flush due, or a short interval while a job is in
+    /// flight, so its reply is collected. `None` when the text is clean or a
+    /// failed flush is waiting for the caller.
+    #[must_use]
+    pub fn next_flush_deadline(&self) -> Option<Instant> {
+        if self.worker.in_flight.is_some() {
+            return self.clock.now().checked_add(REPLY_POLL_INTERVAL);
+        }
+        if !matches!(self.state, FlushState::Dirty) {
+            return None;
+        }
+        self.schedule.due_at()
+    }
+
+    /// Make every earlier edit durable, then return (FR-20). It blocks on the
+    /// job in flight, if any, and then flushes the edits made meanwhile. It does
+    /// not close the open group. A clean session returns at once without
+    /// touching the disk or the worker.
     ///
     /// Only chapters whose text came from a recorded edit are given section
     /// identity (M5D-06). After the write, every chapter of the live text and
@@ -339,29 +391,103 @@ impl EditingSession {
     /// [`FlushState::Failed`] with the same value. The prose and the history are
     /// untouched (FR-24).
     pub fn flush_and_wait(&mut self) -> Result<(), StorageFailure> {
-        if matches!(self.state, FlushState::Clean) {
-            return Ok(());
+        if self.worker.in_flight.is_some() {
+            match self.worker.wait_reply() {
+                Ok(reply) => self.receive_reply(reply),
+                Err(failure) => self.lose_book(failure),
+            }
+            if let FlushState::Failed(failure) = &self.state {
+                return Err(failure.clone());
+            }
         }
-        // No job is ever submitted here, so the worker is idle. A stopped
-        // worker is reported now, not when the off-thread flush first needs it.
-        if let Err(failure) = self.worker.try_reply() {
-            self.state = FlushState::Failed(failure.clone());
-            return Err(failure);
+        // Dirty: a job for the edits made while the last one ran. Failed: an
+        // explicit retry. Each round ends in Clean or Failed, because nothing
+        // can record an edit while this call holds the session.
+        while !matches!(self.state, FlushState::Clean) {
+            self.start_flush();
+            if self.worker.in_flight.is_some() {
+                match self.worker.wait_reply() {
+                    Ok(reply) => self.receive_reply(reply),
+                    Err(failure) => self.lose_book(failure),
+                }
+            }
+            if let FlushState::Failed(failure) = &self.state {
+                return Err(failure.clone());
+            }
         }
-        let mut book = match std::mem::replace(&mut self.book, BookSlot::Away) {
+        Ok(())
+    }
+
+    /// Moves the book and a snapshot of the live text to the worker. If the
+    /// book is not at home or the worker is gone, no job runs and the state
+    /// becomes [`FlushState::Failed`].
+    fn start_flush(&mut self) {
+        let book = match std::mem::replace(&mut self.book, BookSlot::Away) {
             BookSlot::Home(book) => *book,
             other => {
                 self.book = other;
-                return Err(StorageFailure::Unrecoverable {
-                    cause: Arc::new(Error::InvalidBook),
-                });
+                if !matches!(self.state, FlushState::Failed(_)) {
+                    self.state = FlushState::Failed(book_unavailable());
+                }
+                return;
             }
         };
-        if let Err(error) = self
-            .library
-            .flush_manuscript(&mut book, &self.live, &self.identify)
-        {
-            let (book, failure) = settle_failure(&self.library, book, error);
+        self.worker.last_generation += 1;
+        let generation = self.worker.last_generation;
+        let job = FlushJob::new(
+            generation,
+            self.library.clone(),
+            book,
+            self.live.clone(),
+            self.identify.clone(),
+        );
+        #[cfg(test)]
+        let job = FlushJob {
+            hooks: std::mem::take(&mut self.worker.next_hooks),
+            ..job
+        };
+        if let Err(failure) = self.worker.submit(job) {
+            // The job, and the book in it, is gone with the worker.
+            self.book = BookSlot::Lost;
+            self.state = FlushState::Failed(failure);
+            return;
+        }
+        self.worker.in_flight = Some(generation);
+        // Edits from here on open a new first-unflushed window (FR-18).
+        self.schedule.clear();
+    }
+
+    /// The worker is gone: the book it held is lost.
+    fn lose_book(&mut self, failure: StorageFailure) {
+        self.worker.in_flight = None;
+        self.book = BookSlot::Lost;
+        self.state = FlushState::Failed(failure);
+    }
+
+    /// Takes the book back from a reply and, on success, folds the identifiers
+    /// of the saved chapters into the live text and every history state
+    /// (FR-22). On failure the book comes home and the prose stays as it is
+    /// (FR-24); the retry policy is not decided here.
+    fn receive_reply(&mut self, reply: FlushReply) {
+        let expected = self.worker.in_flight.take();
+        if expected != Some(reply.generation) {
+            // Another flush than the one this session waits for: its book and
+            // text cannot be trusted, so nothing of it is applied.
+            self.book = BookSlot::Lost;
+            self.state = FlushState::Failed(StorageFailure::Unrecoverable {
+                cause: Arc::new(Error::Io(io::Error::other(
+                    "the flush reply is of another generation",
+                ))),
+            });
+            return;
+        }
+        let FlushReply {
+            book,
+            snapshot,
+            result,
+            ..
+        } = reply;
+        if let Err(failure) = result {
             match book {
                 Some(book) => {
                     self.manifest = book.manifest.clone();
@@ -369,9 +495,18 @@ impl EditingSession {
                 }
                 None => self.book = BookSlot::Lost,
             }
-            self.state = FlushState::Failed(failure.clone());
-            return Err(failure);
+            // The text is still ahead of the disk.
+            if !self.schedule.is_dirty() {
+                self.schedule.note_edit(self.clock.now());
+            }
+            self.state = FlushState::Failed(failure);
+            return;
         }
+        let Some(book) = book else {
+            self.book = BookSlot::Lost;
+            self.state = FlushState::Failed(book_unavailable());
+            return;
+        };
         // The write is durable: if the book cannot be read back as a
         // manuscript, the session no longer matches the disk.
         let persisted = Manuscript::from_book(&book);
@@ -379,30 +514,44 @@ impl EditingSession {
         let persisted = match persisted {
             Ok(persisted) => persisted,
             Err(error) => {
-                let failure = StorageFailure::Unrecoverable {
+                self.state = FlushState::Failed(StorageFailure::Unrecoverable {
                     cause: Arc::new(error),
-                };
-                self.state = FlushState::Failed(failure.clone());
-                return Err(failure);
+                });
+                return;
             }
         };
-        // Pairs of (allocation the live text holds, chapter the save left).
-        let replaced: Vec<(Arc<ChapterDocument>, Arc<ChapterDocument>)> = self
-            .live
+        // The chapters nobody edited since the snapshot are written: their
+        // identity is settled. A chapter edited meanwhile is another
+        // allocation and keeps its place in `identify` (EC-44).
+        let written: HashSet<Uuid> = snapshot
             .chapters()
             .iter()
-            .zip(persisted.chapters())
-            .filter(|(mine, saved)| !Arc::ptr_eq(mine, saved))
-            .map(|(mine, saved)| (Arc::clone(mine), Arc::clone(saved)))
+            .zip(self.live.chapters())
+            .filter(|(sent, live)| Arc::ptr_eq(sent, live))
+            .map(|(sent, _)| sent.id())
             .collect();
-        for (from, to) in &replaced {
-            self.history.fold_back(from, to);
-            self.live.replace_shared(from, to);
+        self.identify.retain(|chapter| !written.contains(chapter));
+        // Pairs (allocation sent, chapter the save left): every history state
+        // is folded, the live text only where it is still the sent allocation.
+        for (sent, saved) in snapshot.chapters().iter().zip(persisted.chapters()) {
+            if Arc::ptr_eq(sent, saved) {
+                continue;
+            }
+            self.history.fold_back(sent, saved);
+            self.live.replace_shared(sent, saved);
         }
-        self.identify.clear();
-        self.schedule.clear();
-        self.state = FlushState::Clean;
-        Ok(())
+        self.state = if self.schedule.is_dirty() {
+            FlushState::Dirty
+        } else {
+            FlushState::Clean
+        };
+    }
+}
+
+/// The failure when no book is at home to flush.
+fn book_unavailable() -> StorageFailure {
+    StorageFailure::Unrecoverable {
+        cause: Arc::new(Error::InvalidBook),
     }
 }
 

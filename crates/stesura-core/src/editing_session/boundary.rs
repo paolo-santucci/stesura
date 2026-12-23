@@ -10,11 +10,11 @@
 //! Callers decide whether to ask: typing over exactly a separator (EC-26) never
 //! asks for a key, and a range that holds text next to the separator (EC-25) has
 //! none because it is not exactly the separator.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "first caller is the merge path of a later task")
-)]
 
+use super::change_report::HistoryStep;
+use super::failure::SessionError;
+use super::structure::StructuralRequest;
+use super::EditingSession;
 use crate::document::model::SectionMark;
 use crate::manuscript::{Manuscript, Position};
 use crate::storage::Manifest;
@@ -37,6 +37,60 @@ pub enum BoundaryRefusal {
     TitledChapter,
     /// The chapter that would be absorbed opens with a marked section.
     MarkedSection,
+}
+
+/// What joining two chapters across a separator did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum BoundaryOutcome {
+    /// The chapters were merged as one history entry.
+    Joined(HistoryStep),
+    /// The merge is not allowed; nothing changed.
+    Refused(BoundaryRefusal),
+}
+
+impl EditingSession {
+    /// Merge the chapter after the separator of `key` into the one before it,
+    /// as one history entry with the caret at the join (FR-11), or say why it
+    /// is not allowed (FR-12). The open group is closed first.
+    ///
+    /// The title and the opening section of the absorbed chapter are read from
+    /// the manifest and the live text, so a refusal costs no flush and changes
+    /// nothing. Otherwise every earlier edit is made durable, and the merge
+    /// runs like [`EditingSession::execute`] with a merge request.
+    ///
+    /// # Errors
+    /// [`SessionError::Rejected`] with [`Error::InvalidLocation`] when the two
+    /// chapters are not adjacent in this order (EC-27), or with
+    /// [`Error::DuplicateIdentifier`] or [`Error::ProtectedContent`] when
+    /// `Body::merged` cannot join the bodies (EC-23). [`SessionError::Storage`]
+    /// when the barrier or the merge write fails; memory and history are then as
+    /// before the call.
+    pub fn join_at_boundary(
+        &mut self,
+        key: BoundaryKey,
+    ) -> std::result::Result<BoundaryOutcome, SessionError> {
+        self.close_group();
+        let reason = refusal(&self.manifest, &self.live, key).map_err(SessionError::Rejected)?;
+        if let Some(reason) = reason {
+            return Ok(BoundaryOutcome::Refused(reason));
+        }
+        self.flush_and_wait().map_err(SessionError::Storage)?;
+        // The flush can give the absorbed chapter's first section an identity,
+        // which makes it a marked section.
+        let reason = refusal(&self.manifest, &self.live, key).map_err(SessionError::Rejected)?;
+        if let Some(reason) = reason {
+            return Ok(BoundaryOutcome::Refused(reason));
+        }
+        let request = StructuralRequest::Merge {
+            retained: key.retained,
+            removed: key.removed,
+        };
+        match self.apply_request(&request)? {
+            Some(step) => Ok(BoundaryOutcome::Joined(step)),
+            // A merge of two chapters always removes one from the manifest.
+            None => Err(SessionError::Rejected(Error::InvalidStructuralEdit)),
+        }
+    }
 }
 
 /// The key of the separator that `start..end` selects, when it selects exactly

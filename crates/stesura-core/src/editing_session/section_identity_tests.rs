@@ -1,9 +1,11 @@
 use super::tests::{durable, edit, redo, typed, undo};
 use super::*;
 use crate::document::model::{SectionId, SectionMark};
+use crate::editing_session::clock::ManualClock;
 use crate::markdown::parse_body;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
 const BARE: &str = "a\n\n***\n\nb";
 const CARD: &str = "+++\nschema_version = 2\n+++\n\ncard";
@@ -195,4 +197,45 @@ fn a_section_file_copied_by_an_edit_is_an_orphan_after_undo() {
         .load_report()
         .orphan_sections
         .is_empty());
+}
+
+#[test]
+fn a_chapter_edited_before_the_reply_is_not_folded_back_and_is_identified_at_the_next_flush() {
+    let fixture = Fixture::with(&[BARE]);
+    let clock = Arc::new(ManualClock::new());
+    let mut session =
+        EditingSession::open_with_clock(fixture.library.clone(), fixture.id, clock.clone())
+            .unwrap();
+    let start = fixture.start(0);
+    let (open, gate) = std::sync::mpsc::channel();
+    session.worker.next_hooks.gate = Some(gate);
+    edit(&mut session, start, start, "X");
+    clock.advance(Duration::from_millis(800));
+    session.poll();
+    assert_eq!(session.worker.in_flight, Some(1));
+
+    // The same chapter is edited while the job holds the book (EC-44).
+    edit(&mut session, start, start, "Y");
+    open.send(()).unwrap();
+    while session.worker.in_flight.is_some() {
+        session.poll();
+        std::thread::yield_now();
+    }
+
+    let first = fixture.text(0);
+    assert_eq!(marked(&first), 2, "the snapshot got its identifiers");
+    assert!(session.identify.contains(&fixture.chapters[0]));
+    assert!(matches!(session.flush_state(), FlushState::Dirty));
+    session.flush_and_wait().unwrap();
+    let second = fixture.text(0);
+    assert!(second.contains("YXa"), "{second}");
+    assert_eq!(marked(&second), 2);
+    assert!(session.identify.is_empty());
+    let reopened = fixture.library.load(fixture.id).unwrap();
+    assert!(reopened.load_report().orphan_sections.is_empty());
+    // Undo and Redo still write what the second flush persisted.
+    assert!(undo(&mut session));
+    assert!(redo(&mut session));
+    session.flush_and_wait().unwrap();
+    assert_eq!(fixture.text(0), second);
 }

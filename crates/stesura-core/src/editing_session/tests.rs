@@ -1,8 +1,5 @@
 use super::*;
 use crate::document::model::{Block, Inline};
-use crate::storage::{
-    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, StructuralCommand,
-};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,6 +34,14 @@ fn caret_of(outcome: EditOutcome) -> Option<Position> {
         EditOutcome::Unchanged => None,
         EditOutcome::BoundaryKey(key) => panic!("unexpected boundary key {key:?}"),
     }
+}
+
+/// Runs a structural request that must change the book and returns its step.
+pub(super) fn run(session: &mut EditingSession, request: StructuralRequest) -> HistoryStep {
+    session
+        .execute(request)
+        .unwrap()
+        .expect("the request changes the book")
 }
 
 /// Undo, true when something was reverted.
@@ -94,9 +99,14 @@ fn text_and_structure_share_one_chronological_history() {
         offset: 3,
     };
     edit(&mut session, point, point, " fine");
-    let split = ChapterSplit::prepare(durable(&mut session), first, 2).unwrap();
-    let suffix = split.inserted_id();
-    assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Split {
+            chapter: first,
+            offset: 2,
+        },
+    );
+    let suffix = session.manifest().chapters[1].id;
     let point = Position {
         chapter: suffix,
         offset: 1,
@@ -138,10 +148,13 @@ fn noops_preserve_redo_and_new_text_discards_structural_redo() {
     let id = book.manifest.book.id;
     let first = book.manifest.chapters[0].id;
     let mut session = EditingSession::open(library.clone(), id).unwrap();
-    let rename = ChapterMetadataChange::rename(durable(&mut session), first, Some("A")).unwrap();
-    assert!(session
-        .execute(StructuralCommand::Metadata(rename))
-        .unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Rename {
+            chapter: first,
+            title: Some("A".to_owned()),
+        },
+    );
     assert!(undo(&mut session));
 
     let point = Position {
@@ -156,8 +169,11 @@ fn noops_preserve_redo_and_new_text_discards_structural_redo() {
         session.replace(typed(point, point, "")).unwrap(),
         EditOutcome::Unchanged
     );
-    let noop = ChapterMetadataChange::rename(durable(&mut session), first, None).unwrap();
-    assert!(!session.execute(StructuralCommand::Metadata(noop)).unwrap());
+    let noop = StructuralRequest::Rename {
+        chapter: first,
+        title: None,
+    };
+    assert!(session.execute(noop).unwrap().is_none());
     assert!(redo(&mut session));
     assert!(undo(&mut session));
     edit(&mut session, point, point, "New");
@@ -228,18 +244,21 @@ fn mixed_history_retains_exactly_the_latest_fifty_actions() {
     let first = book.manifest.chapters[0].id;
     let mut session = EditingSession::open(library.clone(), id).unwrap();
 
-    let initial =
-        ChapterMetadataChange::rename(durable(&mut session), first, Some("Initial")).unwrap();
-    assert!(session
-        .execute(StructuralCommand::Metadata(initial))
-        .unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Rename {
+            chapter: first,
+            title: Some("Initial".to_owned()),
+        },
+    );
     for offset in 0..25 {
-        let title = format!("Chapter {offset}");
-        let rename =
-            ChapterMetadataChange::rename(durable(&mut session), first, Some(&title)).unwrap();
-        assert!(session
-            .execute(StructuralCommand::Metadata(rename))
-            .unwrap());
+        run(
+            &mut session,
+            StructuralRequest::Rename {
+                chapter: first,
+                title: Some(format!("Chapter {offset}")),
+            },
+        );
         let point = Position {
             chapter: first,
             offset,
@@ -319,10 +338,13 @@ fn stale_projection_with_identical_text_cannot_edit_reordered_chapters() {
     let second = library.append_chapter(&mut book, None, "same").unwrap();
     let mut session = EditingSession::open(library.clone(), id).unwrap();
     let stale = session.manuscript().project();
-    let reorder = ChapterMetadataChange::reorder(durable(&mut session), second, 0).unwrap();
-    assert!(session
-        .execute(StructuralCommand::Metadata(reorder))
-        .unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Reorder {
+            chapter: second,
+            destination: 0,
+        },
+    );
     let current = session.manuscript().project();
     assert_eq!(stale.text, current.text);
     assert!(matches!(
@@ -630,10 +652,13 @@ fn staged_group_rejects_reordered_identical_chapters() {
             replacement: "X",
         })
         .unwrap();
-    let reorder = ChapterMetadataChange::reorder(durable(&mut session), second, 0).unwrap();
-    assert!(session
-        .execute(StructuralCommand::Metadata(reorder))
-        .unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Reorder {
+            chapter: second,
+            destination: 0,
+        },
+    );
     assert!(matches!(
         session.commit_projected_group(group, EditSource::Typing),
         Err(Error::StaleProjection)
@@ -768,11 +793,6 @@ fn prose(book: &OpenedBook) -> Vec<String> {
         .collect()
 }
 
-/// A file changed by another handle since this session read it (FR-20).
-fn assert_external_change<T: std::fmt::Debug>(result: Result<T>) {
-    assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
-}
-
 #[test]
 fn mixed_structural_commands_undo_and_redo_in_order() {
     // The first pass edits a restored chapter externally between two Undo
@@ -784,24 +804,36 @@ fn mixed_structural_commands_undo_and_redo_in_order() {
         let other = start.manifest.chapters[1].id;
         let mut session = EditingSession::open(library.clone(), id).unwrap();
 
-        let split = ChapterSplit::prepare(durable(&mut session), first, 2).unwrap();
-        let suffix = split.inserted_id();
-        assert!(session.execute(StructuralCommand::Split(split)).unwrap());
-        let merge = ChapterMerge::prepare(durable(&mut session), first, suffix).unwrap();
-        assert!(session.execute(StructuralCommand::Merge(merge)).unwrap());
-        let rename =
-            ChapterMetadataChange::rename(durable(&mut session), first, Some("Title")).unwrap();
-        assert!(session
-            .execute(StructuralCommand::Metadata(rename))
-            .unwrap());
-        let movement = ChapterMetadataChange::reorder(durable(&mut session), other, 0).unwrap();
-        assert!(session
-            .execute(StructuralCommand::Metadata(movement))
-            .unwrap());
-        let deletion = ChapterDeletion::prepare(durable(&mut session), other).unwrap();
-        assert!(session
-            .execute(StructuralCommand::Delete(deletion))
-            .unwrap());
+        run(
+            &mut session,
+            StructuralRequest::Split {
+                chapter: first,
+                offset: 2,
+            },
+        );
+        let suffix = session.manifest().chapters[1].id;
+        run(
+            &mut session,
+            StructuralRequest::Merge {
+                retained: first,
+                removed: suffix,
+            },
+        );
+        run(
+            &mut session,
+            StructuralRequest::Rename {
+                chapter: first,
+                title: Some("Title".to_owned()),
+            },
+        );
+        run(
+            &mut session,
+            StructuralRequest::Reorder {
+                chapter: other,
+                destination: 0,
+            },
+        );
+        run(&mut session, StructuralRequest::Delete { chapter: other });
         let final_manifest = session.manifest().clone();
 
         assert!(undo(&mut session));
@@ -845,8 +877,13 @@ fn text_edit_after_structural_undo_shares_the_single_history() {
     let first = start.manifest.chapters[0].id;
     let mut session = EditingSession::open(library.clone(), id).unwrap();
 
-    let split = ChapterSplit::prepare(durable(&mut session), first, 2).unwrap();
-    assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Split {
+            chapter: first,
+            offset: 2,
+        },
+    );
     assert!(undo(&mut session));
     let point = Position {
         chapter: first,
@@ -855,8 +892,13 @@ fn text_edit_after_structural_undo_shares_the_single_history() {
     edit(&mut session, point, point, "A ");
     assert!(!redo(&mut session));
 
-    let split = ChapterSplit::prepare(durable(&mut session), first, 4).unwrap();
-    assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Split {
+            chapter: first,
+            offset: 4,
+        },
+    );
     assert_eq!(prose(durable(&mut session)), ["A È ", "🌱", "漢字"]);
 
     assert!(undo(&mut session));
@@ -1007,9 +1049,14 @@ fn failed_inverse_changes_nothing_and_requires_reopen() {
     let id = start.manifest.book.id;
     let first = start.manifest.chapters[0].id;
     let mut session = EditingSession::open(library.clone(), id).unwrap();
-    let split = ChapterSplit::prepare(durable(&mut session), first, 2).unwrap();
-    let suffix = split.inserted_id();
-    assert!(session.execute(StructuralCommand::Split(split)).unwrap());
+    run(
+        &mut session,
+        StructuralRequest::Split {
+            chapter: first,
+            offset: 2,
+        },
+    );
+    let suffix = session.manifest().chapters[1].id;
     let mut external = library.load(id).unwrap();
     library
         .save_chapter(&mut external, suffix, "Later")
@@ -1037,15 +1084,21 @@ fn failed_inverse_changes_nothing_and_requires_reopen() {
 }
 
 #[test]
-fn command_prepared_for_another_book_is_rejected() {
+fn request_naming_a_chapter_of_another_book_is_rejected() {
     let (root, library, book) = book_with(&["È 🌱", "漢字"]);
     let other = library.create("Other", "en").unwrap();
     let first = book.manifest.chapters[0].id;
-    let rename = ChapterMetadataChange::rename(&book, first, Some("A")).unwrap();
     let mut session = EditingSession::open(library.clone(), other.manifest.book.id).unwrap();
     let files = snapshot(root.path());
 
-    assert_external_change(session.execute(StructuralCommand::Metadata(rename)));
+    let result = session.execute(StructuralRequest::Rename {
+        chapter: first,
+        title: Some("A".to_owned()),
+    });
+    assert!(
+        matches!(result, Err(SessionError::Rejected(Error::InvalidLocation))),
+        "{result:?}"
+    );
 
     assert!(!session.can_undo());
     assert!(!session.requires_reopen());
@@ -1060,11 +1113,13 @@ fn out_of_band_structure_change_blocks_execute_and_undo() {
         let id = start.manifest.book.id;
         let first = start.manifest.chapters[0].id;
         let mut session = EditingSession::open(library.clone(), id).unwrap();
-        let rename =
-            ChapterMetadataChange::rename(durable(&mut session), first, Some("A")).unwrap();
-        assert!(session
-            .execute(StructuralCommand::Metadata(rename))
-            .unwrap());
+        run(
+            &mut session,
+            StructuralRequest::Rename {
+                chapter: first,
+                title: Some("A".to_owned()),
+            },
+        );
         let mut external = library.load(id).unwrap();
         library
             .set_chapter_title(&mut external, first, Some("B"))
@@ -1074,9 +1129,10 @@ fn out_of_band_structure_change_blocks_execute_and_undo() {
         if use_undo {
             assert_storage_external(session.undo());
         } else {
-            let next =
-                ChapterMetadataChange::rename(durable(&mut session), first, Some("C")).unwrap();
-            assert_external_change(session.execute(StructuralCommand::Metadata(next)));
+            assert_storage_external(session.execute(StructuralRequest::Rename {
+                chapter: first,
+                title: Some("C".to_owned()),
+            }));
         }
 
         assert!(!session.requires_reopen());
@@ -1095,10 +1151,7 @@ fn deletion_undo_redo_restores_chapter_and_rejects_tampered_archive() {
         .set_chapter_title(&mut book, middle, Some("Titolo"))
         .unwrap();
     let mut session = EditingSession::open(library.clone(), id).unwrap();
-    let deletion = ChapterDeletion::prepare(durable(&mut session), middle).unwrap();
-    assert!(session
-        .execute(StructuralCommand::Delete(deletion))
-        .unwrap());
+    run(&mut session, StructuralRequest::Delete { chapter: middle });
     let detached = session.manifest().clone();
 
     assert!(undo(&mut session));
@@ -1328,12 +1381,16 @@ fn a_failed_write_is_typed_and_requires_reopen() {
                     session.flush_and_wait().unwrap_err()
                 }
                 Write::Execute => {
-                    let rename =
-                        ChapterMetadataChange::rename(book_of(&session), first, Some("A")).unwrap();
                     let error = session
-                        .execute(StructuralCommand::Metadata(rename))
+                        .execute(StructuralRequest::Rename {
+                            chapter: first,
+                            title: Some("A".to_owned()),
+                        })
                         .unwrap_err();
-                    assert!(matches!(error, Error::ExternalChange), "{error:?}");
+                    assert!(
+                        matches!(error, SessionError::Storage(StorageFailure::ExternalChange)),
+                        "{error:?}"
+                    );
                     match session.flush_state() {
                         FlushState::Failed(failure) => failure.clone(),
                         state => panic!("expected a failed state, got {state:?}"),

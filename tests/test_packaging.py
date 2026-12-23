@@ -140,7 +140,7 @@ class PackagingTests(unittest.TestCase):
 APT_PACKAGES = ("gettext", "xdotool", "locales")
 REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**")
 FORBIDDEN_PATHS = ("docs/**", "**.md")
-CORE_TEST_FLOOR = 402
+CORE_TEST_FLOOR = 690
 AUDIT_COMMAND = "cargo deny --locked check advisories bans licenses sources"
 WORKSPACE_TESTS = tuple(
     f"cargo test --locked --workspace {flag}"
@@ -321,6 +321,16 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_committed_workflow_meets_the_contract(self):
         self.assertEqual(workflow_violations(self.workflow), [])
 
+    def test_core_test_floor_covers_the_measured_count(self):
+        """SCRATCH/core-count.txt holds the passed count of the last counted run."""
+        scratch = os.environ.get("SCRATCH")
+        recorded = pathlib.Path(scratch, "core-count.txt") if scratch else None
+        if recorded is None or not recorded.is_file():
+            self.skipTest("no measured core test count recorded in $SCRATCH/core-count.txt")
+        floor = re.search(r'(?m)^\s*test "\$passed" -ge (\d+)$', self.workflow)
+        self.assertIsNotNone(floor, "core tests have no counted floor")
+        self.assertGreaterEqual(int(floor[1]), int(recorded.read_text().strip()))
+
     def test_push_filter_without_po_is_rejected(self):
         found = self.violations_after("      - 'po/**'\n", "")
         self.assertIn("push paths lack po/**", found)
@@ -352,7 +362,7 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_lowered_core_test_floor_is_rejected(self):
         floor = re.search(r'"\$passed" -ge \d+', self.workflow)[0]
         found = self.violations_after(floor, '"$passed" -ge 67')
-        self.assertIn("core test floor 67 is below 402", found)
+        self.assertIn("core test floor 67 is below 690", found)
 
     def test_non_blocking_dependency_audit_is_rejected(self):
         name = "      - name: Dependency audit\n"

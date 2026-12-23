@@ -91,6 +91,14 @@ compares the output with the same notation rendered from the model.
   Roman letters without validating them); `1.2`; and a `%` that does not begin the
   body (the table escapes every paragraph-initial `%`: it does not know which
   paragraph is first).
+- **CI step (OQ-30, OQ-33).** The `checks` job installs Pandoc 3.15 from the release
+  archive, verified against a pinned SHA-256, before the counted core tests. A later
+  step runs `markdown::pandoc_oracle` and fails if the log shows
+  `conformance check not performed`, because FR-60 lets the oracle pass silently
+  when Pandoc is missing and `CI` is unset. The workflow never sets or unsets
+  `CI` (a contract test checks it). The end-to-end run of this step on GitHub is
+  PENDING until the owner authorizes a push; locally the oracle ran against a real
+  Pandoc 3.15 (31 oracle tests).
 - **Process layout (OQ-19).** Each golden runs in its own Pandoc process. The
   generated corpus runs in batches of 100 paragraphs. Document-start rules
   (a leading `%`, `---`) run as single samples.

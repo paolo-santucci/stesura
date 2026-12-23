@@ -386,21 +386,19 @@ library/
   books/<book-uuid>/
     book.toml               # titolo, autore, lingua, capitoli ordinati, opzioni export
     manuscript/<chapter-uuid>.md
-    notes/book.md
-    notes/<chapter-uuid>.md
-    outline.toml            # note/ID delle sezioni e loose cards
-    annotations.toml        # anchor e testo dei placeholder
-    darlings/<uuid>.md
-    darlings/index.toml
+    sections/<section-uuid>.md   # tag e nota-scheda della sezione (ADR-15)
+    notes/<note-uuid>.md         # intestazione TOML tra due righe +++, poi il corpo
+    darlings/<darling-uuid>.md
+    loose/<uuid>.md              # sezioni o capitoli parcheggiati: formato fissato, funzione futura
     assets/                 # copertine e immagini, con metadati aperti
     history/<snapshot-id>/
   backups/
 ```
 
-Sceneggiature (decisione 15/12): un file `.fountain` canonico per sceneggiatura, eccezione approvata alla persistenza Markdown perché Fountain è lo standard aperto in testo semplice leggibile da altri strumenti. Il serializzatore scrive sempre la sintassi forzata (`.`, `@`, `!`, `>` e simili) per ogni elemento la cui inferenza Fountain sarebbe ambigua, così una modifica esterna non cambia il tipo degli elementi. ID delle scene, note, placeholder e ancore stanno in un sidecar TOML (`script.toml`), come per i romanzi. Fountain non ha un elemento Shot: la convenzione di rappresentazione è da definire in SP-02 e deve restare leggibile da altri strumenti. Un conflitto di sincronizzazione riguarda l’intero file della sceneggiatura.
+Sceneggiature (decisione 15/12): un file `.fountain` canonico per sceneggiatura, eccezione approvata alla persistenza Markdown perché Fountain è lo standard aperto in testo semplice leggibile da altri strumenti. Il serializzatore scrive sempre la sintassi forzata (`.`, `@`, `!`, `>` e simili) per ogni elemento la cui inferenza Fountain sarebbe ambigua, così una modifica esterna non cambia il tipo degli elementi. ID delle scene, note, placeholder e ancore stanno in un sidecar TOML (`script.toml`); i romanzi non usano più sidecar (ADR-15) e la sceneggiatura resta fuori da quella decisione. Fountain non ha un elemento Shot: la convenzione di rappresentazione è da definire in SP-02 e deve restare leggibile da altri strumenti. Un conflitto di sincronizzazione riguarda l’intero file della sceneggiatura.
 
 ```toml
-schema_version = 1
+schema_version = 2
 [book]
 id = "9ef45496-3a4b-4ce8-829a-d178a5899201"
 title = "Il giardino delle ombre"
@@ -439,7 +437,7 @@ La struttura su disco non deve determinare la struttura dell’interazione: l’
 
 ### 14.2 Dialetto e modello
 
-CommonMark come base; estensioni documentate per footnotes, strike, underline, poetry/flush, allineamento, LitRPG (fenced block), page break e screenplay elements. I caratteri tipografici sono Unicode reale. Le estensioni dovranno usare una grammatica limitata e leggibile (ad es. direttive/fenced blocks e metadati sidecar), non HTML nascosto. Un paragrafo visuale semplice resta un paragrafo Markdown semplice. Elenchi, tabelle, link, immagini e intestazioni nel testo dei capitoli non sono supportati, come in NEO (decisione 15/12): l’editor non li crea; testo incollato o trascinato li appiattisce come NEO (voci di elenco e celle diventano paragrafi, i link conservano solo il testo visibile, le immagini sono rimosse); se un file li contiene già, vengono preservati intatti e mostrati in sola lettura, mai scartati. L’incolla di elenchi nell’Outline resta regolato da OUT-09. Il parser e serializzatore devono preservare anche contenuto sconosciuto o rifiutare modifiche non lossless in modo esplicito, senza scartarlo. Sintassi esatta da congelare dopo SP-01/SP-02.
+CommonMark come base; estensioni documentate per footnotes, strike, underline, poetry/flush, allineamento, LitRPG (fenced block), page break e screenplay elements. I caratteri tipografici sono Unicode reale. Le estensioni dovranno usare una grammatica limitata e leggibile (ad es. direttive/fenced blocks e metadati sidecar), non HTML nascosto. Un paragrafo visuale semplice resta un paragrafo Markdown semplice. Elenchi, tabelle, link, immagini e intestazioni nel testo dei capitoli non sono supportati, come in NEO (decisione 15/12): l’editor non li crea; testo incollato o trascinato li appiattisce come NEO (voci di elenco e celle diventano paragrafi, i link conservano solo il testo visibile, le immagini sono rimosse); se un file li contiene già, vengono preservati intatti e mostrati in sola lettura, mai scartati. L’incolla di elenchi nell’Outline resta regolato da OUT-09. Il parser e serializzatore devono preservare anche contenuto sconosciuto o rifiutare modifiche non lossless in modo esplicito, senza scartarlo. La sintassi dei capitoli è fissata dall'ADR-15 (approvato il 2026-12-22) ed è descritta in `docs/FILE-FORMAT.md`: un sottoinsieme del Markdown di Pandoc letto da `pandoc -f markdown` (riferimento: Pandoc 3.15). Ogni elemento ha una sola grafia: corsivo `*x*`, grassetto `**x**`, grassetto e corsivo `***x***`, sottolineato `[x]{.underline}`, barrato `~~x~~`, paragrafo senza rientro `[x]{.flush}`, strofa di righe che iniziano con `| `, interruzione `***`, marcatore di sezione `[]{#s-<uuid>}`, ancora `[]{#a-<uuid>}`, placeholder `[promemoria]{#p-<uuid> .placeholder}`. Ogni altra costruzione, anche valida in Pandoc, è un nodo sconosciuto conservato byte per byte; una modifica che produrrebbe una forma non canonica è rifiutata, mai riscritta. I caratteri che Pandoc leggerebbe come markup sono preceduti da barra rovesciata secondo una tabella unica (`RULES` in `crates/stesura-core/src/markdown/escape.rs`), verificata da un test che esegue Pandoc. Sintassi di sceneggiature e altri elementi (allineamento, LitRPG, page break) resta da congelare dopo SP-01/SP-02.
 
 | ID | Requisito | Verifica |
 |---|---|---|

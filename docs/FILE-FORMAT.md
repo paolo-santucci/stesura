@@ -4,11 +4,12 @@ A Stesura book is a folder of plain-text files. The prose is Markdown and the
 information about it is TOML, so you can read, search, back up and convert a
 book without Stesura.
 
-> **Status: approved design, not yet implemented.** This page describes format
-> version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md)) on
-> 2026-12-22. The current development code still writes an earlier draft of it.
-> Until Stesura 1.0 the format can change without notice or migration: do not
-> keep real manuscripts in it. If this page and ADR-15 disagree, ADR-15 decides.
+> **Status: implemented in the development code, CI not yet observed.** This page
+> describes format version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md))
+> on 2026-12-22. The code on the ADR-15 rework branch reads and writes it and passes
+> its local gates (see the M4 rework checkpoint in `DEVELOPMENT.md`); exact-SHA CI
+> is pending. Until Stesura 1.0 the format can change without notice or migration:
+> do not keep real manuscripts in it. If this page and ADR-15 disagree, ADR-15 decides.
 
 ## A book folder
 
@@ -28,6 +29,8 @@ books/<book-uuid>/
   or reordering chapters changes `book.toml`, not the file names.
 - **One file per item** keeps conflicts small when a tool such as Syncthing
   copies the library between computers.
+- **`loose/` is part of the format but not yet written.** No operation creates a
+  loose card yet (it belongs to its own milestone); Stesura reads no file there.
 
 You may also see `.deleted-<chapter-uuid>.toml` (the record of a deleted
 chapter), `conflicts/` (versions kept after an interrupted save met an outside
@@ -273,7 +276,7 @@ Elisa trova il biglietto e capisce di essere seguita.
 ## `book.toml`
 
 It holds the book's title and settings, then one `[[chapters]]` entry per chapter
-**in reading order**, each with its identifier, kind, title and file. This is
+**in reading order**, each with its identifier, kind, file and, when it has one, title. This is
 the only place that records chapter titles and order.
 
 Every TOML document in a book has `schema_version = 2`. Stesura refuses to write

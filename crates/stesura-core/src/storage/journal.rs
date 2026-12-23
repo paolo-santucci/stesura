@@ -19,7 +19,7 @@ mod text_flush;
 mod text_save;
 mod unsaved;
 
-mod fault;
+pub(in crate::storage) mod fault;
 #[cfg(test)]
 mod fault_matrix;
 pub(in crate::storage) mod record;

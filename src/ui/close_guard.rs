@@ -1,4 +1,3 @@
-#![allow(dead_code)] // Wired by the window task of M6.
 //! Close and library-return guard.
 //!
 //! After [`FlushPump::wait_clean`](super::flush_pump::FlushPump::wait_clean)

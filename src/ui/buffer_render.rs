@@ -14,8 +14,6 @@
 //! page stylesheet through the classes `page-ornament`, `page-muted`,
 //! `page-kept-block` and `page-placeholder`; this file holds no colour literal.
 
-#![allow(dead_code)] // M6-TEMP: wired by book_editor (TASK-33).
-
 mod apply;
 
 pub(crate) use apply::{apply, ApplyRequest};
@@ -103,6 +101,7 @@ pub(super) struct BookPlan {
 
 impl BookPlan {
     /// Book offsets of every child anchor, in order.
+    #[cfg(test)]
     #[must_use]
     pub(super) fn anchor_offsets(&self) -> Vec<usize> {
         let mut offsets = Vec::new();

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:22+0000\n"
+"POT-Creation-Date: 2026-12-23 18:19+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -11,14 +11,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
-#: src/main.rs
-msgid ""
-"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
-"REPORT-FILE]"
-msgstr ""
-"Uso: stesura [--smoke [--expect-locale it] | --keyboard-smoke CARTELLA-"
-"LIBRERIA FILE-RAPPORTO]"
 
 #: src/ui/library_view.rs
 msgid "Book title"
@@ -73,42 +65,9 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recupero interrotto. Il registro di recupero è conservato: {reason}"
 
-#: src/ui/editor_view.rs
-msgid "Retry save"
-msgstr "Riprova salvataggio"
-
-#: src/ui/editor_view.rs
-msgctxt "button"
-msgid "_Library"
-msgstr "_Libreria"
-
-#: src/ui/editor_view.rs
-msgid "Manuscript"
-msgstr "Manoscritto"
-
-#: src/ui/editor_view.rs src/ui/book_pane.rs src/ui/corner_status.rs
-#: src/ui/margin_pane.rs
-msgid "{count} word"
-msgid_plural "{count} words"
-msgstr[0] "{count} parola"
-msgstr[1] "{count} parole"
-
-#: src/ui/editor_view.rs
-msgctxt "word count status"
-msgid "{count} · {state}"
-msgstr "{count} · {state}"
-
-#: src/ui/editor_view.rs
-msgid "Saved"
-msgstr "Salvato"
-
-#: src/ui/editor_view.rs
-msgid "Unsaved changes"
-msgstr "Modifiche da salvare"
-
-#: src/ui/editor_view.rs src/ui/smoke/failure.rs
-msgid "Not saved: {reason}"
-msgstr "Non salvato: {reason}"
+#: src/ui/window.rs src/ui/accelerators.rs
+msgid "Back to the library"
+msgstr ""
 
 #: src/ui/window.rs
 msgctxt "window subtitle"
@@ -198,7 +157,7 @@ msgstr ""
 "Impossibile preparare i dati del libro per il salvataggio. Non è stato "
 "modificato nulla."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "A file of this book changed outside Stesura. Nothing was changed."
 msgstr ""
 "Un file di questo libro è stato modificato fuori da Stesura. Non è stato "
@@ -317,7 +276,7 @@ msgstr[1] ""
 "non è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/chapter_actions.rs
 msgid "Undo"
 msgstr ""
 
@@ -353,7 +312,7 @@ msgstr ""
 msgid "Body paragraph"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/rename_popover.rs
 msgid "Rename chapter"
 msgstr ""
 
@@ -425,12 +384,14 @@ msgstr ""
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/ui/accelerators.rs
-msgid "Back to the library"
-msgstr ""
+#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} parola"
+msgstr[1] "{count} parole"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
-#: src/ui/margin_pane.rs
+#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
 msgid "Untitled chapter"
 msgstr ""
 
@@ -741,7 +702,7 @@ msgstr ""
 msgid "Editing"
 msgstr ""
 
-#: src/ui/shortcuts_dialog.rs
+#: src/ui/shortcuts_dialog.rs src/ui/project_window.rs
 msgid "Format"
 msgstr ""
 
@@ -751,6 +712,46 @@ msgstr ""
 
 #: src/ui/shortcuts_dialog.rs
 msgid "View"
+msgstr ""
+
+#: src/ui/book_editor.rs
+msgid "The page was refreshed to match your text."
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Kept as in the file"
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Read-only"
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Placeholder"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter deleted"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Book pane"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Margin pane"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Chapter"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Main menu"
+msgstr ""
+
+#: src/ui/rename_popover.rs
+msgid "Chapter title"
 msgstr ""
 
 #: data/io.github.paolo_santucci.Stesura.desktop
@@ -776,3 +777,33 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgid ""
+#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
+#~ "DIR REPORT-FILE]"
+#~ msgstr ""
+#~ "Uso: stesura [--smoke [--expect-locale it] | --keyboard-smoke CARTELLA-"
+#~ "LIBRERIA FILE-RAPPORTO]"
+
+#~ msgid "Retry save"
+#~ msgstr "Riprova salvataggio"
+
+#~ msgctxt "button"
+#~ msgid "_Library"
+#~ msgstr "_Libreria"
+
+#~ msgid "Manuscript"
+#~ msgstr "Manoscritto"
+
+#~ msgctxt "word count status"
+#~ msgid "{count} · {state}"
+#~ msgstr "{count} · {state}"
+
+#~ msgid "Saved"
+#~ msgstr "Salvato"
+
+#~ msgid "Unsaved changes"
+#~ msgstr "Modifiche da salvare"
+
+#~ msgid "Not saved: {reason}"
+#~ msgstr "Non salvato: {reason}"

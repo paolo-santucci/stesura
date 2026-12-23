@@ -11,8 +11,6 @@
 //! size in pixels (`type.body.size`, 17 px by default) is an input of
 //! [`TagMetrics`], supplied by the caller from the font setting.
 
-#![allow(dead_code)] // Wired by buffer_render (M6 wave 4).
-
 use gtk::glib::translate::IntoGlib;
 use gtk::pango;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};

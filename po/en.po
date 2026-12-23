@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:22+0000\n"
+"POT-Creation-Date: 2026-12-23 18:19+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -11,14 +11,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
-#: src/main.rs
-msgid ""
-"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
-"REPORT-FILE]"
-msgstr ""
-"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
-"REPORT-FILE]"
 
 #: src/ui/library_view.rs
 msgid "Book title"
@@ -70,42 +62,9 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recovery stopped. The recovery record is retained: {reason}"
 
-#: src/ui/editor_view.rs
-msgid "Retry save"
-msgstr "Retry save"
-
-#: src/ui/editor_view.rs
-msgctxt "button"
-msgid "_Library"
-msgstr "_Library"
-
-#: src/ui/editor_view.rs
-msgid "Manuscript"
-msgstr "Manuscript"
-
-#: src/ui/editor_view.rs src/ui/book_pane.rs src/ui/corner_status.rs
-#: src/ui/margin_pane.rs
-msgid "{count} word"
-msgid_plural "{count} words"
-msgstr[0] "{count} word"
-msgstr[1] "{count} words"
-
-#: src/ui/editor_view.rs
-msgctxt "word count status"
-msgid "{count} · {state}"
-msgstr "{count} · {state}"
-
-#: src/ui/editor_view.rs
-msgid "Saved"
-msgstr "Saved"
-
-#: src/ui/editor_view.rs
-msgid "Unsaved changes"
-msgstr "Unsaved changes"
-
-#: src/ui/editor_view.rs src/ui/smoke/failure.rs
-msgid "Not saved: {reason}"
-msgstr "Not saved: {reason}"
+#: src/ui/window.rs src/ui/accelerators.rs
+msgid "Back to the library"
+msgstr ""
 
 #: src/ui/window.rs
 msgctxt "window subtitle"
@@ -191,7 +150,7 @@ msgstr ""
 msgid "The book data could not be prepared for saving. Nothing was changed."
 msgstr "The book data could not be prepared for saving. Nothing was changed."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "A file of this book changed outside Stesura. Nothing was changed."
 msgstr "A file of this book changed outside Stesura. Nothing was changed."
 
@@ -295,7 +254,7 @@ msgstr[1] ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/chapter_actions.rs
 msgid "Undo"
 msgstr ""
 
@@ -331,7 +290,7 @@ msgstr ""
 msgid "Body paragraph"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/rename_popover.rs
 msgid "Rename chapter"
 msgstr ""
 
@@ -403,12 +362,14 @@ msgstr ""
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/ui/accelerators.rs
-msgid "Back to the library"
-msgstr ""
+#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} word"
+msgstr[1] "{count} words"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
-#: src/ui/margin_pane.rs
+#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
 msgid "Untitled chapter"
 msgstr ""
 
@@ -715,7 +676,7 @@ msgstr ""
 msgid "Editing"
 msgstr ""
 
-#: src/ui/shortcuts_dialog.rs
+#: src/ui/shortcuts_dialog.rs src/ui/project_window.rs
 msgid "Format"
 msgstr ""
 
@@ -725,6 +686,46 @@ msgstr ""
 
 #: src/ui/shortcuts_dialog.rs
 msgid "View"
+msgstr ""
+
+#: src/ui/book_editor.rs
+msgid "The page was refreshed to match your text."
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Kept as in the file"
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Read-only"
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Placeholder"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter deleted"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Book pane"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Margin pane"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Chapter"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Main menu"
+msgstr ""
+
+#: src/ui/rename_popover.rs
+msgid "Chapter title"
 msgstr ""
 
 #: data/io.github.paolo_santucci.Stesura.desktop
@@ -750,3 +751,33 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgid ""
+#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
+#~ "DIR REPORT-FILE]"
+#~ msgstr ""
+#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
+#~ "DIR REPORT-FILE]"
+
+#~ msgid "Retry save"
+#~ msgstr "Retry save"
+
+#~ msgctxt "button"
+#~ msgid "_Library"
+#~ msgstr "_Library"
+
+#~ msgid "Manuscript"
+#~ msgstr "Manuscript"
+
+#~ msgctxt "word count status"
+#~ msgid "{count} · {state}"
+#~ msgstr "{count} · {state}"
+
+#~ msgid "Saved"
+#~ msgstr "Saved"
+
+#~ msgid "Unsaved changes"
+#~ msgstr "Unsaved changes"
+
+#~ msgid "Not saved: {reason}"
+#~ msgstr "Not saved: {reason}"

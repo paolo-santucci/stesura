@@ -28,7 +28,6 @@
 //! toast is dismissed by the next change of the session: any other chapter
 //! command and any change of the buffer, so its Undo always reverts the
 //! delete and never later typing.
-#![allow(dead_code)] // M6-TEMP: the window installs the actions (TASK-39).
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -37,16 +36,14 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
 use stesura_core::editing_session::{
-    BoundaryKey, BoundaryRefusal, EditingSession, SessionError, StructuralRequest,
+    BoundaryKey, BoundaryOutcome, BoundaryRefusal, EditingSession, HistoryStep, SessionError,
+    StructuralRequest,
 };
-use stesura_core::manuscript::{ChapterLayout, Position};
-use stesura_core::Result;
+use stesura_core::manuscript::Position;
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
-use super::buffer_render::{self, RenderTarget};
-use super::chapter_registry::{ChapterRegistry, ChapterTally};
-use super::error_text;
+use super::edit_actions::StepRenderer;
 use super::failure_text;
 use super::rename_popover::RenamePopover;
 
@@ -100,8 +97,9 @@ pub(super) enum Resolved {
 /// What running a [`Resolved`] did.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Performed {
-    /// One history step was recorded; the caret goes here.
-    Done { caret: Position },
+    /// One history step was recorded; its report is what the page must follow
+    /// and its caret is where the caret goes.
+    Done { step: HistoryStep },
     /// The request changed nothing; no history entry exists for it.
     Unchanged,
     /// A merge the core refuses for this reason; nothing changed.
@@ -207,11 +205,9 @@ pub(super) fn sensitivity(situation: &Situation) -> Sensitivity {
 /// Runs `resolved` on `session`: the session closes the open Undo group, flushes
 /// and waits (its barrier), applies the command and records one history entry.
 ///
-/// A merge goes through `join_at_boundary`. Its outcome type is not exported
-/// by the core, so the result is read from the manifest instead: fewer chapters
-/// means the join happened, the same number means it was refused, for the
-/// title when the absorbed chapter has one and for its marked section
-/// otherwise (the core has no other reason).
+/// A merge goes through `join_at_boundary`, whose [`BoundaryOutcome`] says
+/// whether the chapters were joined or why the core refused (a title, or a
+/// marked section), with nothing changed.
 ///
 /// # Errors
 /// The [`SessionError`] of the session call: `Rejected` with nothing changed, or
@@ -222,45 +218,14 @@ pub(super) fn perform(
 ) -> std::result::Result<Performed, SessionError> {
     match resolved {
         Resolved::Structural(request) => match session.execute(request)? {
-            Some(step) => Ok(Performed::Done { caret: step.caret }),
+            Some(step) => Ok(Performed::Done { step }),
             None => Ok(Performed::Unchanged),
         },
-        Resolved::Join(key) => {
-            let count = session.manifest().chapters.len();
-            let retained_len = session.manuscript().chapter_len(key.retained).ok();
-            let titled = session
-                .manifest()
-                .chapters
-                .iter()
-                .any(|chapter| chapter.id == key.removed && chapter.title.is_some());
-            session.join_at_boundary(key)?;
-            if session.manifest().chapters.len() < count {
-                let offset = retained_len
-                    .ok_or(SessionError::Rejected(stesura_core::Error::InvalidLocation))?;
-                return Ok(Performed::Done {
-                    caret: Position {
-                        chapter: key.retained,
-                        offset,
-                    },
-                });
-            }
-            Ok(Performed::Refused(if titled {
-                BoundaryRefusal::TitledChapter
-            } else {
-                BoundaryRefusal::MarkedSection
-            }))
-        }
+        Resolved::Join(key) => match session.join_at_boundary(key)? {
+            BoundaryOutcome::Joined(step) => Ok(Performed::Done { step }),
+            BoundaryOutcome::Refused(reason) => Ok(Performed::Refused(reason)),
+        },
     }
-}
-
-/// The chapters of `session`, laid out in book order.
-fn chapter_layouts(session: &EditingSession) -> Result<Vec<ChapterLayout>> {
-    let manuscript = session.manuscript();
-    let mut layouts = Vec::with_capacity(manuscript.chapters().len());
-    for chapter in manuscript.chapters() {
-        layouts.push(manuscript.chapter_layout(chapter.id())?);
-    }
-    Ok(layouts)
 }
 
 impl Situation {
@@ -306,6 +271,8 @@ pub(super) struct ChapterActions {
     editor: Weak<BookEditor>,
     /// Shows a toast in the window's overlay.
     show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// Writes the step of a command into the page.
+    render: StepRenderer,
     pending: RefCell<Option<PendingToast>>,
     /// The chapter the rename popover is open for.
     renaming: Cell<Option<Uuid>>,
@@ -318,11 +285,14 @@ impl ChapterActions {
     /// `win.<name>`) and keeps their sensitivity in step with the caret.
     ///
     /// Accelerators are not set here: `accelerators.rs` owns the table.
-    /// `show_toast` presents a toast in the window's `AdwToastOverlay`.
+    /// `show_toast` presents a toast in the window's `AdwToastOverlay`. `render`
+    /// writes the step a command returns into the page
+    /// ([`step_render::render`](super::step_render::render)).
     pub(super) fn install(
         map: &impl IsA<gio::ActionMap>,
         editor: &Rc<BookEditor>,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
+        render: StepRenderer,
     ) -> Rc<Self> {
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
             let popover = RenamePopover::new(editor.view(), {
@@ -368,6 +338,7 @@ impl ChapterActions {
             Self {
                 editor: Rc::downgrade(editor),
                 show_toast,
+                render,
                 pending: RefCell::new(None),
                 renaming: Cell::new(None),
                 popover,
@@ -436,10 +407,10 @@ impl ChapterActions {
             Ok(Performed::Refused(reason)) => {
                 (editor.page().toast)(&failure_text::boundary_refusal(&reason));
             }
-            Ok(Performed::Done { caret }) => {
+            Ok(Performed::Done { step }) => {
                 // A rename leaves the text as it is; the chrome follows the manifest.
                 if !matches!(command, ChapterCommand::Rename { .. }) {
-                    Self::redraw(&editor, caret);
+                    self.show_step(&editor, &step);
                 }
                 editor.pump().rearm();
                 editor.refresh_chrome();
@@ -475,7 +446,7 @@ impl ChapterActions {
         };
         match result {
             Ok(Some(step)) => {
-                Self::redraw(&editor, step.caret);
+                self.show_step(&editor, &step);
                 editor.pump().rearm();
                 editor.refresh_chrome();
                 editor.verify_full();
@@ -498,51 +469,12 @@ impl ChapterActions {
         editor.pump().rearm();
     }
 
-    /// Writes the session's text into the buffer again and puts the caret at
-    /// `caret`.
-    ///
-    /// M6-TEMP: the diff path of M6D-09 (`buffer_render::apply`) is private to
-    /// `buffer_render`, so a structural result refills the page. `BookEditor` does the
-    /// same on a mismatch; this repeats its steps because its `fill` is private.
-    fn redraw(editor: &BookEditor, caret: Position) {
-        let layouts = {
-            let session = editor.session().borrow();
-            chapter_layouts(&session)
-        };
-        let layouts = match layouts {
-            Ok(layouts) => layouts,
-            Err(error) => {
-                (editor.page().toast)(&error_text::message(&error));
-                return;
-            }
-        };
-        let buffer = editor.view().buffer();
-        let stale: Vec<gtk::TextMark> = {
-            let registry = editor.registry().borrow();
-            let mut marks = Vec::new();
-            for (chapter, _) in registry.tally().spans().chapters() {
-                marks.extend(registry.view(chapter).map(|view| view.start.clone()));
-            }
-            marks
-        };
-        for mark in &stale {
-            buffer.delete_mark(mark);
-        }
-        let tally = ChapterTally::from_manuscript(editor.session().borrow().manuscript());
-        *editor.registry().borrow_mut() = ChapterRegistry::new(tally);
-        let target = RenderTarget {
-            view: editor.view().upcast_ref::<gtk::TextView>(),
-            applying: editor.applying(),
-            registry: editor.registry(),
-        };
-        buffer_render::fill(&target, &layouts);
-        editor.view().buffer_applied();
-
-        let offset = editor.registry().borrow().tally().spans().offset(caret);
-        if let Ok(offset) = offset {
-            let at = buffer.iter_at_offset(i32::try_from(offset).unwrap_or(i32::MAX));
-            buffer.place_cursor(&at);
-            editor.view().scroll_mark_onscreen(&buffer.get_insert());
+    /// Writes `step` into the page through the renderer. A renderer that finds the
+    /// registry and the buffer apart returns `false`, and the page is then
+    /// refilled from the session by `verify_full`.
+    fn show_step(&self, editor: &Rc<BookEditor>, step: &HistoryStep) {
+        if !(self.render)(step) {
+            editor.verify_full();
         }
     }
 
@@ -777,13 +709,14 @@ mod tests {
         assert_eq!(chapters.len(), 4);
         assert_eq!(text(&rig), "alfa\nxyz\nw\ngamma");
         let new = chapters[2];
+        let Performed::Done { step } = performed else {
+            panic!("a split is one history step");
+        };
         assert_eq!(
-            performed,
-            Performed::Done {
-                caret: Position {
-                    chapter: new,
-                    offset: 0
-                }
+            step.caret,
+            Position {
+                chapter: new,
+                offset: 0
             }
         );
         assert!(rig.session.manifest().chapters[2].title.is_none());
@@ -808,13 +741,14 @@ mod tests {
         assert_eq!(order(&rig), [rig.ids[0]]);
         // The merged chapter holds both texts as two paragraphs.
         assert_eq!(text(&rig), "alfa\nxyzw");
+        let Performed::Done { step } = performed else {
+            panic!("a merge of an untitled chapter is one history step");
+        };
         assert_eq!(
-            performed,
-            Performed::Done {
-                caret: Position {
-                    chapter: rig.ids[0],
-                    offset: 4
-                }
+            step.caret,
+            Position {
+                chapter: rig.ids[0],
+                offset: 4
             }
         );
         assert_one_undo(&mut rig, &before_order, &before_text);
@@ -937,94 +871,5 @@ mod tests {
         for name in ["move-chapter-up", "move-chapter-down"] {
             assert_eq!(in_table(name).unwrap().scope, Scope::BookPane);
         }
-    }
-    use crate::ui::book_editor::Page;
-    use crate::ui::book_pane::{BookPane, Callbacks};
-    use crate::ui::chapter_heads::ChapterHeads;
-    use crate::ui::format_tags::{build_tag_table, TagMetrics};
-    use crate::ui::manuscript_view::ManuscriptView;
-    use crate::ui::margin_pane::MarginPane;
-    use crate::ui::page_theme::PageTheme;
-    use crate::ui::project_window::ProjectPage;
-    use crate::ui::save_banner::SaveBanner;
-
-    /// The GTK half in one test function; GTK may be initialised on one thread
-    /// only, so it is ignored in the shared run and runs alone:
-    /// `xvfb-run -a dbus-run-session -- cargo test --locked -p stesura ui::chapter_actions -- --ignored`.
-    /// A host without a display skips it.
-    #[test]
-    #[ignore = "initialises GTK on its own thread; run alone under xvfb-run with --ignored"]
-    fn delete_shows_a_toast_whose_undo_restores_and_typing_dismisses_it() {
-        if adw::init().is_err() {
-            eprintln!("no display: the GTK half of the chapter actions test is skipped");
-            return;
-        }
-        let root = tempfile::tempdir().unwrap();
-        let library = Library::open(root.path()).unwrap();
-        let mut book = library.create("Book", "it-IT").unwrap();
-        let first = book.manifest.chapters[0].id;
-        library.save_chapter(&mut book, first, "uno").unwrap();
-        library.append_chapter(&mut book, None, "due").unwrap();
-        let id = book.manifest.book.id;
-
-        let theme = PageTheme::paper();
-        let view = ManuscriptView::new();
-        let table = build_tag_table(&theme, TagMetrics::new(17.0, 1.0));
-        view.set_buffer(Some(&gtk::TextBuffer::new(Some(&table))));
-        let banner = SaveBanner::new(|_| {});
-        let book_pane = BookPane::new(Callbacks {
-            on_activate: Box::new(|_| {}),
-            on_move: Box::new(|_, _| {}),
-            on_new_chapter: Box::new(|| {}),
-        });
-        let margin_pane = MarginPane::new();
-        let project = ProjectPage::new("Book", &book_pane, &margin_pane, &banner, &view);
-        let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
-        let page = Page {
-            project,
-            view,
-            book_pane,
-            margin_pane,
-            banner,
-            toast: Rc::new(|_| {}),
-        };
-        let editor = BookEditor::open(library, id, page, heads).expect("the book opens");
-
-        let group = gio::SimpleActionGroup::new();
-        let presented = Rc::new(Cell::new(0));
-        let counter = presented.clone();
-        let actions = ChapterActions::install(
-            &group,
-            &editor,
-            Rc::new(move |_| counter.set(counter.get() + 1)),
-        );
-        let enabled = |name: &str| group.lookup_action(name).unwrap().is_enabled();
-        // The caret starts in chapter 1 of 2: no move up, no merge.
-        assert!(!enabled("move-chapter-up") && enabled("move-chapter-down"));
-        assert!(!enabled("merge-previous") && enabled("delete-chapter"));
-
-        // Delete chapter 1: the text follows, the toast waits, one entry exists.
-        actions.run(ChapterCommand::Delete);
-        let projection = editor.session().borrow().manuscript().project().text;
-        assert_eq!(projection, "due");
-        let buffer = editor.view().buffer();
-        let shown = |b: &gtk::TextBuffer| b.slice(&b.start_iter(), &b.end_iter(), true).to_string();
-        assert_eq!(shown(&buffer), "due");
-        assert_eq!(presented.get(), 1);
-        assert!(actions.has_undo_toast());
-        assert!(!enabled("delete-chapter"), "the only chapter left");
-
-        // The toast's Undo restores the chapter and ends the toast.
-        actions.undo_delete();
-        assert_eq!(shown(&buffer), "uno\ndue");
-        assert!(!actions.has_undo_toast());
-        assert!(editor.verify_full());
-
-        // Typing after a delete dismisses the toast, so Undo cannot revert it.
-        actions.run(ChapterCommand::Delete);
-        assert!(actions.has_undo_toast());
-        let mut at = buffer.end_iter();
-        buffer.insert(&mut at, "!");
-        assert!(!actions.has_undo_toast());
     }
 }

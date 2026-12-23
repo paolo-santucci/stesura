@@ -1,4 +1,5 @@
 //! The library shelf: rows, book creation and opening, and save recovery.
+//! Opening a book hands its id to [`enter_book`](super::book_lifecycle).
 
 use super::error_text::message;
 use super::smoke::keyboard::{report, Line, Status};
@@ -178,13 +179,14 @@ impl Workspace {
         }
     }
 
-    pub(super) fn create_book(&self) {
+    pub(super) fn create_book(self: &Rc<Self>) {
         self.clear_recovery();
         let language = i18n::book_language();
         match self.library.create(&self.shelf.entry.text(), &language) {
             Ok(book) => {
                 self.shelf.entry.set_text("");
-                if let Err(error) = self.enter_book(book) {
+                // The session reads the new book again from disk; the interface keeps its id.
+                if let Err(error) = self.enter_book(book.manifest.book.id) {
                     self.shelf.status.set_text(&message(&error));
                 }
             }
@@ -192,7 +194,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn open_book(&self, id: Uuid) {
+    pub(super) fn open_book(self: &Rc<Self>, id: Uuid) {
         self.clear_recovery();
         match self.library.has_pending_save(id) {
             Ok(true) => {
@@ -211,9 +213,8 @@ impl Workspace {
                 return;
             }
         }
-        match self.library.load(id).and_then(|book| self.enter_book(book)) {
-            Ok(()) => {}
-            Err(error) => self.shelf.status.set_text(&message(&error)),
+        if let Err(error) = self.enter_book(id) {
+            self.shelf.status.set_text(&message(&error));
         }
     }
 

@@ -180,7 +180,7 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         &state.shelf.create,
         &state.shelf.cancel_recovery,
         &state.shelf.confirm_recovery,
-        &state.editor.back,
+        &state.back,
     ];
     // The buttons reached by a mnemonic report that they ran.
     for button in buttons {

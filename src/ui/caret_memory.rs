@@ -7,7 +7,6 @@
 //! GTK; [`capture`] and [`restore`] are the thin widget calls around it.
 //! [`CaretMemory`] keeps one snapshot per book id for the library return
 //! within a single run; nothing is persisted.
-#![allow(dead_code)] // Wired by later M6 tasks.
 
 use gtk::prelude::*;
 use std::cell::RefCell;

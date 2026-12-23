@@ -51,6 +51,7 @@ use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
+use super::smoke::keyboard::{report, Line, Status};
 
 /// How the buffer and the projection disagree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -360,6 +361,16 @@ impl BookEditor {
         self.refresh_chrome();
     }
 
+    /// Shows the session's text again, after a call that replaced it as a whole
+    /// (a reconciliation with a file that changed outside Stesura), and
+    /// redraws the chrome. A layout that cannot be read is told as a toast.
+    pub(super) fn reload(&self) {
+        if let Err(error) = self.refill() {
+            (self.page.toast)(&error_text::message(&error));
+        }
+        self.refresh_chrome();
+    }
+
     /// Compares the whole buffer with the session's projection (M6D-10).
     ///
     /// Returns `true` when they were equal. On a mismatch the buffer is
@@ -480,6 +491,14 @@ impl BookEditor {
         self.page.project.set_status(&text);
         self.page.banner.show_state(&flush);
         let previous = self.announced.replace(state);
+        if previous != state {
+            // The keyboard smoke reads the save state from this report.
+            report(Line::Status(match state {
+                SaveState::Saved => Status::Saved,
+                SaveState::Saving => Status::Unsaved,
+                SaveState::NotSaved => Status::NotSaved,
+            }));
+        }
         if let Some(message) = super::corner_status::announcement(previous, state) {
             self.page.project.announce(&message);
         }
@@ -588,11 +607,6 @@ fn chapter_layouts(session: &EditingSession) -> Result<Vec<ChapterLayout>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::book_pane::{BookPane, Callbacks};
-    use crate::ui::format_tags::{build_tag_table, TagMetrics};
-    use crate::ui::page_theme::PageTheme;
-    use stesura_core::editing_session::{EditOutcome, EditSource, TextEdit};
-    use stesura_core::manuscript::Position;
 
     #[test]
     fn stats_start_at_zero_and_count_each_event_once() {
@@ -705,168 +719,5 @@ mod tests {
         assert!(!production.contains("Mutex"));
         assert!(!production.contains("-> Ref<"));
         assert!(!production.contains("-> RefMut<"));
-    }
-
-    struct Harness {
-        page: Page,
-        heads: ChapterHeads,
-        toasts: Rc<Cell<usize>>,
-    }
-
-    fn harness() -> Harness {
-        let theme = PageTheme::paper();
-        let view = ManuscriptView::new();
-        let table = build_tag_table(&theme, TagMetrics::new(17.0, 1.0));
-        view.set_buffer(Some(&gtk::TextBuffer::new(Some(&table))));
-        let banner = SaveBanner::new(|_| {});
-        let book_pane = BookPane::new(Callbacks {
-            on_activate: Box::new(|_| {}),
-            on_move: Box::new(|_, _| {}),
-            on_new_chapter: Box::new(|| {}),
-        });
-        let margin_pane = MarginPane::new();
-        let project = ProjectPage::new("Book", &book_pane, &margin_pane, &banner, &view);
-        let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
-        let toasts = Rc::new(Cell::new(0));
-        let counter = toasts.clone();
-        let page = Page {
-            project,
-            view,
-            book_pane,
-            margin_pane,
-            banner,
-            toast: Rc::new(move |_| counter.set(counter.get() + 1)),
-        };
-        Harness {
-            page,
-            heads,
-            toasts,
-        }
-    }
-
-    struct Fixture {
-        _root: tempfile::TempDir,
-        library: Library,
-        id: Uuid,
-        chapters: Vec<Uuid>,
-    }
-
-    fn three_chapter_library() -> Fixture {
-        let root = tempfile::tempdir().unwrap();
-        let library = Library::open(root.path()).unwrap();
-        let mut book = library.create("Book", "it-IT").unwrap();
-        let first = book.manifest.chapters[0].id;
-        library
-            .save_chapter(&mut book, first, "uno due tre")
-            .unwrap();
-        library.append_chapter(&mut book, None, "").unwrap();
-        library
-            .append_chapter(&mut book, None, "quattro \u{1F331}")
-            .unwrap();
-        Fixture {
-            chapters: book.manifest.chapters.iter().map(|c| c.id).collect(),
-            id: book.manifest.book.id,
-            library,
-            _root: root,
-        }
-    }
-
-    fn buffer_text(editor: &BookEditor) -> String {
-        let buffer = editor.view().buffer();
-        buffer
-            .slice(&buffer.start_iter(), &buffer.end_iter(), true)
-            .to_string()
-    }
-
-    /// The GTK half in one test function. GTK may be initialised on one thread
-    /// only, and the two GTK tests of `buffer_render` panic when this thread got
-    /// there first, so it is ignored in the shared test run and runs alone:
-    /// `xvfb-run -a dbus-run-session -- cargo test --locked -p stesura
-    /// ui::book_editor -- --ignored`. A host without a display skips it.
-    #[test]
-    #[ignore = "initialises GTK on its own thread; run alone under xvfb-run with --ignored"]
-    fn the_editor_opens_verifies_recovers_and_closes() {
-        if adw::init().is_err() {
-            eprintln!("no display: the GTK half of the book editor test is skipped");
-            return;
-        }
-
-        // S1: open three chapters; session, registry and buffer agree.
-        let fixture = three_chapter_library();
-        let rig = harness();
-        let toasts = rig.toasts.clone();
-        let editor = BookEditor::open(fixture.library.clone(), fixture.id, rig.page, rig.heads)
-            .expect("the book opens");
-        assert_eq!(editor.id, fixture.id);
-        let projection = editor.session().borrow().manuscript().project().text;
-        assert_eq!(buffer_text(&editor), projection);
-        assert!(editor.verify_full());
-        assert_eq!(editor.stats().snapshot().full_compares, 1);
-        assert_eq!(editor.stats().snapshot().refills, 0);
-        assert_eq!(toasts.get(), 0);
-        assert!(!editor.applying().get());
-
-        // A buffer that drifts from the session is refilled, with a toast.
-        let buffer = editor.view().buffer();
-        let mut at = buffer.start_iter();
-        buffer.insert(&mut at, "drift");
-        assert!(!editor.verify_full());
-        assert_eq!(buffer_text(&editor), projection);
-        assert_eq!(editor.stats().snapshot().refills, 1);
-        assert_eq!(toasts.get(), 1);
-        assert!(editor.verify_full(), "the refilled buffer is consistent");
-
-        // A clean editor closes.
-        let Ok(()) = editor.close() else {
-            panic!("a clean editor must close");
-        };
-
-        // A failing flush blocks the close and leaves the editor usable.
-        let fixture = three_chapter_library();
-        let rig = harness();
-        let editor = BookEditor::open(fixture.library.clone(), fixture.id, rig.page, rig.heads)
-            .expect("the book opens");
-        let at = Position {
-            chapter: fixture.chapters[1],
-            offset: 0,
-        };
-        let outcome = editor
-            .session()
-            .borrow_mut()
-            .replace(TextEdit {
-                start: at,
-                end: at,
-                text: "nuovo",
-                source: EditSource::Typing,
-            })
-            .expect("the edit applies");
-        assert!(matches!(outcome, EditOutcome::Applied { .. }));
-        // The file changes under the session: the next flush is an external change.
-        let mut other = fixture.library.load(fixture.id).unwrap();
-        fixture
-            .library
-            .save_chapter(&mut other, fixture.chapters[0], "altrove")
-            .unwrap();
-
-        let Err(blocked) = editor.close() else {
-            panic!("a failing flush must block the close");
-        };
-        assert!(matches!(blocked.failure, StorageFailure::ExternalChange));
-        let editor = blocked.editor;
-        assert!(editor
-            .session()
-            .borrow()
-            .manuscript()
-            .project()
-            .text
-            .contains("nuovo"));
-        // The closing compare found the buffer behind the session and refilled it.
-        assert_eq!(editor.stats().snapshot().refills, 1);
-        assert!(buffer_text(&editor).contains("nuovo"));
-        assert!(editor.verify_full());
-        assert_eq!(
-            buffer_text(&editor),
-            editor.session().borrow().manuscript().project().text
-        );
     }
 }

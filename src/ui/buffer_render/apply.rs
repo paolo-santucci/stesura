@@ -14,7 +14,6 @@
 //! buffer is never refilled here. When the registry and the buffer disagree
 //! the function returns [`RenderMismatch`] and the caller runs `verify_full`,
 //! which refills.
-#![allow(dead_code)] // Wired by the book editor (TASK-33).
 
 use super::super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::super::format_tags::{

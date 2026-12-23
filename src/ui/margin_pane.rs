@@ -2,7 +2,6 @@
 //!
 //! The pane holds no control for a feature that does not exist yet (FR-47).
 //! It takes plain values and reads no other module's widgets.
-#![allow(dead_code)] // The window wires the pane in a later M6 task.
 
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;

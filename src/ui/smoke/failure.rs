@@ -21,7 +21,6 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     let (window, state) = build_window(app, Library::open(root.path())?);
     assert_status(&state, &gettext("Create your first book."));
     rejects_blank_title(&state);
-    keeps_text_on_external_change(&state, root.path())?;
     reports_missing_chapter_file(&state, root.path())?;
     reports_corrupt_journal(&state, root.path())?;
     window.close();
@@ -52,44 +51,6 @@ fn rejects_blank_title(state: &Rc<Workspace>) {
     assert_eq!(state.shelf.entry.text(), "   ");
     assert_not_entered(state);
     state.shelf.entry.set_text("");
-}
-
-fn keeps_text_on_external_change(
-    state: &Rc<Workspace>,
-    root: &Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let book = state.library.create("Conflict", "it-IT")?;
-    let id = book.manifest.book.id;
-    let chapter = book_directory(root, id).join(&book.manifest.chapters[0].file);
-    state.open_book(id);
-    let baseline = fs::read(&chapter)?;
-    fs::write(&chapter, "external")?;
-    let buffer = state.editor.view.buffer();
-    buffer.set_text("Non salvato. 🌱");
-
-    let expected = gettext("Not saved: {reason}").replace(
-        "{reason}",
-        &gettext("A file of this book changed outside Stesura. Nothing was changed."),
-    );
-    let assert_protected = || -> std::io::Result<()> {
-        assert_eq!(state.editor.status.text(), expected);
-        assert!(state.editor.retry.is_visible());
-        assert_eq!(
-            buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
-            "Non salvato. 🌱"
-        );
-        assert_eq!(fs::read_to_string(&chapter)?, "external");
-        Ok(())
-    };
-    assert!(!state.flush());
-    assert_protected()?;
-    state.editor.retry.emit_clicked();
-    assert_protected()?;
-
-    fs::write(&chapter, baseline)?;
-    assert!(state.flush());
-    state.shelf();
-    Ok(())
 }
 
 fn reports_missing_chapter_file(

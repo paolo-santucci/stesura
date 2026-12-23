@@ -10,11 +10,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-// Wired into `main.rs` by the launch task; unused until then.
-#[allow(dead_code)]
 /// What the command line asks the binary to do.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum LaunchOptions {
+pub(crate) enum LaunchOptions {
     /// `stesura`: run on the default development library.
     Default,
     /// `stesura --library-dir DIR`: run on a new library created at the directory.
@@ -28,12 +26,10 @@ pub(super) enum LaunchOptions {
     MeasureEditor { fixture: PathBuf, report: PathBuf },
 }
 
-// Wired into `main.rs` by the launch task; unused until then.
-#[allow(dead_code)]
 /// Why a command line was rejected. Every variant means: print the usage text
 /// and exit with status 1, with nothing touched.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum UsageError {
+pub(crate) enum UsageError {
     /// An unknown option, a missing or surplus argument.
     Unknown,
     /// The path to create is not absolute.
@@ -56,9 +52,7 @@ pub(super) enum UsageError {
 /// a path that is not acceptable as a new directory or file (see
 /// [`require_new_directory`] and [`require_absent`]). Nothing is created,
 /// written or removed on any path, error or not.
-// Wired into `main.rs` by the launch task; unused until then.
-#[allow(dead_code)]
-pub(super) fn parse<S: AsRef<str>>(args: &[S]) -> Result<LaunchOptions, UsageError> {
+pub(crate) fn parse<S: AsRef<str>>(args: &[S]) -> Result<LaunchOptions, UsageError> {
     let rest: Vec<&str> = args.iter().skip(1).map(AsRef::as_ref).collect();
     match rest.as_slice() {
         [] => Ok(LaunchOptions::Default),
@@ -131,9 +125,7 @@ fn require_absent(path: &Path) -> Result<(), UsageError> {
 /// The usage text printed (on stderr, exit status 1) for any [`UsageError`].
 /// It lists every option of spec 5.1.10; `--measure-editor` only appears in a
 /// build with the test-only `fixture` feature.
-// Wired into `main.rs` by the launch task; unused until then.
-#[allow(dead_code)]
-pub(super) fn usage() -> String {
+pub(crate) fn usage() -> String {
     #[cfg(not(feature = "fixture"))]
     let text = gettext(
         "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR REPORT]",

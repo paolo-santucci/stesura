@@ -1,0 +1,122 @@
+//! What one open book installs on the window.
+//!
+//! [`BookEditor`] owns the session and the page; the modules that act on it
+//! each ask to be connected: the edit bridge on the buffer, the Enter
+//! controller on the page, and the edit, chapter and navigation actions on the
+//! window. [`BookShell::install`] does that once per opened book and
+//! [`BookShell::uninstall`] takes the actions and accelerators away again, so the
+//! next book starts from a window that holds nothing of the last.
+//!
+//! The accelerators of the shortcut table are application accelerators and are
+//! set once for the window by [`install_accelerators`]; only the navigation
+//! actions clear and set their own per book.
+
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::gio;
+
+use super::accelerators::{Scope, Section, SHORTCUTS};
+use super::book_editor::BookEditor;
+use super::caret_memory::CaretMemory;
+use super::chapter_actions::ChapterActions;
+use super::edit_actions::{EditActions, StepRenderer};
+use super::edit_bridge;
+use super::enter_controller::{self, EnterController};
+use super::navigation_actions::{Chrome, NavigationActions};
+use super::step_render;
+
+/// The installed actions and controllers of one open book.
+///
+/// The values are held here because the closures of the actions only hold them
+/// weakly; dropping the shell with the editor frees both.
+pub(super) struct BookShell {
+    edit_actions: Rc<EditActions>,
+    chapter_actions: Rc<ChapterActions>,
+    navigation: Rc<NavigationActions>,
+    // The bridge is kept alive by the buffer's handlers and the controller by the
+    // view; the handles are kept so that the owner of the shell is visible.
+    _enter: EnterController,
+}
+
+impl BookShell {
+    /// Connects the book's page and installs its actions on `window`.
+    ///
+    /// * `memory`: the caret memory of the whole run, shared by every book.
+    /// * `show_toast`: presents a toast in the window's overlay.
+    pub(super) fn install(
+        editor: &Rc<BookEditor>,
+        window: &adw::ApplicationWindow,
+        app: &adw::Application,
+        memory: Rc<CaretMemory>,
+        show_toast: Rc<dyn Fn(&adw::Toast)>,
+    ) -> Self {
+        // The renderer holds the editor weakly: the actions it is given are
+        // owned by the shell, which the editor never owns.
+        let weak = Rc::downgrade(editor);
+        let render: StepRenderer = Rc::new(move |step| {
+            weak.upgrade()
+                .is_some_and(|editor| step_render::render(&editor, step))
+        });
+
+        edit_bridge::connect(editor, &editor.view().buffer());
+        let enter = enter_controller::connect(editor, render.clone());
+        let edit_actions = EditActions::install(editor, window, render.clone());
+        let chapter_actions = ChapterActions::install(window, editor, show_toast, render);
+        let project = &editor.page().project;
+        let chrome = Chrome {
+            header: project.header().clone().upcast(),
+            corner_status: project.corner_status().clone().upcast(),
+        };
+        let navigation = NavigationActions::new(editor, chrome, memory);
+        navigation.install(window, app);
+        fill_menu(project.format_section(), Section::Format);
+        fill_menu(project.chapter_section(), Section::Chapters);
+
+        Self {
+            edit_actions,
+            chapter_actions,
+            navigation,
+            _enter: enter,
+        }
+    }
+
+    /// Removes the actions and the accelerators of the navigation module from
+    /// `window`, so that nothing of this book stays installed.
+    pub(super) fn uninstall(&self, window: &adw::ApplicationWindow, app: &adw::Application) {
+        self.edit_actions.uninstall(window);
+        self.chapter_actions.uninstall(window);
+        self.navigation.uninstall(window, app);
+    }
+
+    /// The chapter actions, which the BOOK pane dispatches to.
+    pub(super) fn chapter_actions(&self) -> &Rc<ChapterActions> {
+        &self.chapter_actions
+    }
+
+    /// The navigation actions: pane jumps and the caret memory of the library return.
+    pub(super) fn navigation(&self) -> &Rc<NavigationActions> {
+        &self.navigation
+    }
+}
+
+/// Sets the application accelerators of every window action of the table.
+///
+/// Entries scoped to the BOOK pane are left out: the pane handles those keys
+/// itself, and an application accelerator would take them from the page.
+pub(super) fn install_accelerators(app: &adw::Application) {
+    for entry in SHORTCUTS
+        .iter()
+        .filter(|entry| entry.scope != Scope::BookPane)
+    {
+        app.set_accels_for_action(entry.action, entry.accelerators);
+    }
+}
+
+/// Appends the entries of `section` to `menu`, labelled from the shortcut table.
+fn fill_menu(menu: &gio::Menu, section: Section) {
+    // Walks the table once, keeping the entries of one section in table order.
+    for entry in SHORTCUTS.iter().filter(|entry| entry.section == section) {
+        menu.append(Some(&(entry.label)()), Some(entry.action));
+    }
+}

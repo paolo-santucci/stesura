@@ -13,7 +13,6 @@
 
 // The window wires the banner in a later task; until then only the tests and
 // the smoke use it.
-#![allow(dead_code)]
 
 use super::failure_text;
 use adw::prelude::*;

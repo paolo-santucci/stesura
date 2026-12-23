@@ -7,7 +7,6 @@
 //! with the error wording under the entry. Esc closes it without a call.
 //! Returning the caret after the popover closes is the caller's job, through
 //! `connect_closed` on [`RenamePopover::popover`].
-#![allow(dead_code)] // The chapter actions wire it with win.rename-chapter (F2).
 
 use super::error_text;
 use gettextrs::gettext;

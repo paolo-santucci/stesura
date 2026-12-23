@@ -9,7 +9,6 @@
 
 // The window composition arrives in a later M6 task; until then only the tests
 // call this module.
-#![allow(dead_code)]
 
 use gettextrs::{gettext, ngettext, pgettext};
 use stesura_core::editing_session::FlushState;

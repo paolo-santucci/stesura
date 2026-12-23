@@ -804,7 +804,7 @@ impl NavigationActions {
 
     /// Puts the caret at the first character of `chapter` and scrolls it into view.
     /// The text is not touched, so no history entry and no flush follow.
-    fn jump_to_chapter(&self, chapter: Uuid) {
+    pub(super) fn jump_to_chapter(&self, chapter: Uuid) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };

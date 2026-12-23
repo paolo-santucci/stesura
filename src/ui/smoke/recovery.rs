@@ -61,14 +61,18 @@ pub(super) fn recovery_smoke(
     assert!(!state.library.has_pending_save(id)?);
     assert_eq!(fs::read_to_string(&chapter_path)?, after);
     state.open_book(id);
+    let editor = state
+        .current
+        .borrow()
+        .clone()
+        .expect("the recovered book opens");
+    let buffer = editor.view().buffer();
     assert_eq!(
-        state.editor.view.buffer().text(
-            &state.editor.view.buffer().start_iter(),
-            &state.editor.view.buffer().end_iter(),
-            true
-        ),
+        buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
         "Recuperato. 🌱"
     );
+    drop(editor);
+    super::return_to_library(state);
     println!("Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen");
     Ok(())
 }

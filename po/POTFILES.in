@@ -3,7 +3,6 @@ data/io.github.paolo_santucci.Stesura.desktop
 data/io.github.paolo_santucci.Stesura.metainfo.xml
 src/main.rs
 src/ui/library_view.rs
-src/ui/editor_view.rs
 src/ui/window.rs
 src/ui/error_text.rs
 src/ui/library_text.rs
@@ -20,3 +19,10 @@ src/ui/shortcuts_dialog.rs
 src/ui/smoke.rs
 src/ui/smoke/recovery.rs
 src/ui/smoke/failure.rs
+src/ui/book_editor.rs
+src/ui/buffer_render.rs
+src/ui/chapter_actions.rs
+src/ui/chapter_heads.rs
+src/ui/project_window.rs
+src/ui/rename_popover.rs
+src/ui/smoke/locale_check.rs

@@ -1,7 +1,6 @@
 mod ui;
 
-use gettextrs::gettext;
-use std::path::Path;
+use ui::LaunchOptions;
 
 fn main() -> std::process::ExitCode {
     // Must stay first: init calls setlocale, which is unsound once threads exist.
@@ -9,22 +8,27 @@ fn main() -> std::process::ExitCode {
     if let Err(error) = &binding {
         eprintln!("{error}");
     }
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let result = match args.as_slice() {
-        [] => ui::run(),
-        [flag] if flag == "--smoke" => ui::smoke(),
-        [smoke, flag, language]
-            if smoke == "--smoke" && flag == "--expect-locale" && language == "it" =>
-        {
-            ui::smoke().and_then(|()| ui::check_italian_locale(binding))
+    // A command line that is not accepted gets the usage text, and nothing is
+    // created, read or written (FR-73).
+    let args: Vec<String> = std::env::args().collect();
+    let Ok(options) = ui::parse_launch(&args) else {
+        eprintln!("{}", ui::usage_text());
+        return std::process::ExitCode::FAILURE;
+    };
+    let result = match options {
+        LaunchOptions::Default => ui::run(None),
+        LaunchOptions::LibraryDir(directory) => ui::run(Some(directory)),
+        LaunchOptions::Smoke {
+            expect_italian: false,
+        } => ui::smoke(),
+        LaunchOptions::Smoke {
+            expect_italian: true,
+        } => ui::smoke().and_then(|()| ui::check_italian_locale(binding)),
+        LaunchOptions::KeyboardSmoke { library, report } => ui::keyboard_smoke(&library, &report),
+        #[cfg(feature = "fixture")]
+        LaunchOptions::MeasureEditor { fixture, report } => {
+            return ui::measure_editor(&fixture, &report);
         }
-        // An existing library directory gets the usage text and is not touched.
-        [flag, library, report]
-            if flag == "--keyboard-smoke" && Path::new(library).symlink_metadata().is_err() =>
-        {
-            ui::keyboard_smoke(Path::new(library), Path::new(report))
-        }
-        _ => Err(gettext("Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR REPORT-FILE]").into()),
     };
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,

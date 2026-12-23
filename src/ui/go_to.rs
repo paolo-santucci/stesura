@@ -3,7 +3,6 @@
 //! The popover takes chapters as plain `(Uuid, String)` values and reports the
 //! chosen id through a callback; it reads no other module. Wiring the
 //! `win.go-to` action is done by the window.
-#![allow(dead_code)] // The window wires it in the Go to action task (TASK-37).
 
 use gettextrs::gettext;
 use gtk::glib;

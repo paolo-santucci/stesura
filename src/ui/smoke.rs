@@ -1,24 +1,44 @@
 //! The `--smoke` run of the binary on a synthetic library.
 
 mod continuous_editor;
+mod editor_modules;
 mod failure;
 pub(super) mod keyboard;
 mod locale_check;
-mod projected_group;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
 
-use super::window::build_window;
+use super::window::{build_window, Workspace};
 use adw::prelude::*;
 use failure as failure_smoke;
-use gtk::gio;
+use gtk::{gio, glib};
 pub use keyboard::run as keyboard_smoke;
 pub(crate) use locale_check::run as check_italian_locale;
-use projected_group as projected_group_smoke;
 #[cfg(feature = "fixture")]
 use recovery::recovery_smoke;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
 use stesura_core::storage::Library;
+
+/// How long a smoke waits for a book to close before it fails.
+const CLOSE_WAIT: Duration = Duration::from_secs(10);
+
+/// Returns to the library and runs the main loop until the open book has
+/// closed, which waits for its text to be durable.
+///
+/// # Panics
+/// When the book is still open after [`CLOSE_WAIT`].
+pub(super) fn return_to_library(state: &Rc<Workspace>) {
+    state.return_to_library();
+    let context = glib::MainContext::default();
+    let started = Instant::now();
+    while state.current.borrow().is_some() {
+        assert!(started.elapsed() < CLOSE_WAIT, "the book did not close");
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
 
 pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     adw::init()?;
@@ -35,26 +55,32 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
         state.stack.visible_child_name().as_deref(),
         Some("manuscript")
     );
-    let id = state.current.borrow().as_ref().unwrap().manifest.book.id;
-    let buffer = state.editor.view.buffer();
+    let editor = state.current.borrow().clone().unwrap();
+    let id = editor.id;
     let prose = "Elisa arrivò.\n«Sono qui». 🌱";
-    buffer.begin_user_action();
-    buffer.insert_at_cursor(prose);
-    buffer.end_user_action();
-    assert!(state.flush());
-    state.shelf();
+    let buffer = editor.view().buffer();
+    let mut at = buffer.end_iter();
+    assert!(buffer.insert_interactive(&mut at, prose, true));
+    drop(editor);
+    return_to_library(&state);
     assert_eq!(state.stack.visible_child_name().as_deref(), Some("library"));
-    state.open_book(id);
-    assert_eq!(
-        buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
-        prose
-    );
+    // The book opens again, and again: opening does not depend on the first time.
+    for _ in 0..2 {
+        state.open_book(id);
+        let editor = state.current.borrow().clone().unwrap();
+        let buffer = editor.view().buffer();
+        assert_eq!(
+            buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
+            prose
+        );
+        drop(editor);
+        return_to_library(&state);
+    }
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
-    state.shelf();
     failure_smoke::run(&app)?;
     #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
-    projected_group_smoke::run(&state.library)?;
+    editor_modules::run_all();
     continuous_editor::run_all();
     save_failure::run_all();
     window.close();

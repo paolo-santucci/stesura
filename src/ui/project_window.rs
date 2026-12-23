@@ -152,6 +152,7 @@ pub(super) struct ProjectPage {
     book_split: adw::OverlaySplitView,
     margin_split: adw::OverlaySplitView,
     scroller: gtk::ScrolledWindow,
+    header: adw::HeaderBar,
     left: Corner,
     right: Corner,
     /// True while `breakpoint.compact` applies.
@@ -271,6 +272,7 @@ impl ProjectPage {
             book_split,
             margin_split,
             scroller,
+            header,
             left,
             right,
             compact: Rc::new(Cell::new(false)),
@@ -361,6 +363,17 @@ impl ProjectPage {
     /// The page scroller, for the code that reads or moves the viewport.
     pub(super) fn scroller(&self) -> &gtk::ScrolledWindow {
         &self.scroller
+    }
+
+    /// The header bar, for the window composition: it packs the Back to Library
+    /// button at the start and hands the bar to the dimmed periphery.
+    pub(super) fn header(&self) -> &adw::HeaderBar {
+        &self.header
+    }
+
+    /// The corner status label of the desk, the widget F6 can land on.
+    pub(super) fn corner_status(&self) -> &gtk::Label {
+        &self.right.desk
     }
 
     /// The Format section of the primary menu, filled by the action modules.

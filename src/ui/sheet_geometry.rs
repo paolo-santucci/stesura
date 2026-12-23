@@ -16,8 +16,6 @@
 //!
 //! This module holds no GTK type and does no drawing.
 
-#![allow(dead_code)] // The drawing code that consumes it arrives with a later M6 task.
-
 /// Smallest and largest zoom factor (bible 4.4: 50 % to 200 %).
 pub const ZOOM_RANGE: (f64, f64) = (0.5, 2.0);
 

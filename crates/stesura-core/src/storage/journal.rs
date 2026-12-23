@@ -220,7 +220,7 @@ impl Library {
         &self,
         opened: &mut OpenedBook,
         next: &BookDocument,
-        identity: text_save::SectionIdentity,
+        identity: text_save::SectionIdentity<'_>,
     ) -> Result<()> {
         let Some(save) = text_save::build_document_intent(opened, next, identity)? else {
             return Ok(());

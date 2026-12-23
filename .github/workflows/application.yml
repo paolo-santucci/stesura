@@ -98,7 +98,7 @@ jobs:
           ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' core-tests.log)
           echo "stesura-core tests passed: $passed"
           echo "stesura-core tests ignored: $ignored"
-          test "$passed" -ge 690
+          test "$passed" -ge 873
           test "$ignored" -eq 0
       - name: Pandoc oracle ran
         shell: bash

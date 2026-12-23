@@ -438,9 +438,7 @@ fn no_automatic_retry_over_ten_minutes_of_injected_clock() {
             fs::write(directory.join(".pending-save.toml"), "SEGRETO-7f3a = [").unwrap();
         } else {
             let mut other = library.load(id).unwrap();
-            library
-                .save_chapter(&mut other, chapter, "altrove")
-                .unwrap();
+            library.save_chapter(&mut other, chapter, "xqzext").unwrap();
         }
         session.request_flush();
         let started = Instant::now();
@@ -620,7 +618,7 @@ fn external_change_banner(rig: &Rig, typed: &str, on_disk: &str) -> Rc<BookEdito
     let editor = rig.editor();
     let focus = focused(&rig.window);
     type_at_end(&editor, "abc");
-    change_outside(rig, 0, "altrove");
+    change_outside(rig, 0, "xqzext");
     editor.pump().request_flush();
     wait_until("the banner", || banner_revealed(&editor));
     assert_eq!(
@@ -637,8 +635,8 @@ fn external_change_banner(rig: &Rig, typed: &str, on_disk: &str) -> Rc<BookEdito
     ));
     assert_eq!(focused(&rig.window), focus, "the banner takes no focus");
     let root = rig.root.path().to_string_lossy().into_owned();
-    assert_clean_words(&[&read_banner(&editor).title], &[&root, "abc", "altrove"]);
-    check_details(rig, &[&root, "abc", "altrove"]);
+    assert_clean_words(&[&read_banner(&editor).title], &[&root, "abc", "xqzext"]);
+    check_details(rig, &[&root, "abc", "xqzext"]);
     assert_eq!(buffer_text(&editor), typed);
     // Nothing starts by itself, and asking for a flush does not retry.
     assert_no_automatic_retry(&editor, &rig.chapter_file(0));
@@ -675,19 +673,19 @@ fn some_file_holds(rig: &Rig, text: &str) -> bool {
 /// page shows the file, and the next flush writes what is typed from then on.
 fn external_change_keep_my_text() {
     let rig = Rig::new(&["uno"]);
-    let editor = external_change_banner(&rig, "unoabc", "altrove");
+    let editor = external_change_banner(&rig, "unoabc", "xqzext");
     press(&editor, "keep-mine");
     wait_until("the banner to go", || {
         !banner_revealed(&editor) && matches!(flush_state(&editor), FlushState::Clean)
     });
-    assert_eq!(rig.disk_text(), "altrove");
-    assert_eq!(session_text(&editor), "altrove");
-    assert_eq!(buffer_text(&editor), "altrove");
+    assert_eq!(rig.disk_text(), "xqzext");
+    assert_eq!(session_text(&editor), "xqzext");
+    assert_eq!(buffer_text(&editor), "xqzext");
     assert!(some_file_holds(&rig, "unoabc"), "the text is retained");
     type_at_end(&editor, "def");
     editor.pump().request_flush();
     wait_until("the next flush", || {
-        matches!(flush_state(&editor), FlushState::Clean) && rig.disk_text() == "altrovedef"
+        matches!(flush_state(&editor), FlushState::Clean) && rig.disk_text() == "xqzextdef"
     });
     assert!(!banner_revealed(&editor));
     drop(editor);
@@ -698,14 +696,14 @@ fn external_change_keep_my_text() {
 /// a chapter that only this session changed put back on top, and writes it.
 fn external_change_reload_and_reapply() {
     let rig = Rig::new(&["uno", "due"]);
-    let editor = external_change_banner(&rig, "uno\ndueabc", "altrove\ndue");
+    let editor = external_change_banner(&rig, "uno\ndueabc", "xqzext\ndue");
     press(&editor, "reload-and-reapply");
     wait_until("the text to be written", || {
         !banner_revealed(&editor) && matches!(flush_state(&editor), FlushState::Clean)
     });
-    assert_eq!(session_text(&editor), "altrove\ndueabc");
-    assert_eq!(buffer_text(&editor), "altrove\ndueabc");
-    assert_eq!(rig.disk_text(), "altrove\ndueabc");
+    assert_eq!(session_text(&editor), "xqzext\ndueabc");
+    assert_eq!(buffer_text(&editor), "xqzext\ndueabc");
+    assert_eq!(rig.disk_text(), "xqzext\ndueabc");
     drop(editor);
     rig.finish();
 }

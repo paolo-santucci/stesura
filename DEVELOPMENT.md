@@ -1201,3 +1201,18 @@ Test accounting (NFR-07). The baseline is `cargo test --locked -p stesura-core -
 | `testing::tests::random_string_respects_bound_and_alphabet` | kept |  |
 | `testing::tests::same_seed_same_first_1000_values` | kept |  |
 | `testing::tests::zero_seed_does_not_stick` | kept |  |
+
+## Canon checkpoint: three M3 decisions and the Orca statement (2026-12-22)
+
+Requirements: FR-34, FR-35, FR-36 of the M5 canon-decisions spec (design canon only). No application code changed. Source: owner decision of 2026-12-22, on the three canon gaps left open by the M3 risk experiments.
+
+Decisions, recorded in `docs/canon/ui-design-bible.md` (section 6.4 manuscript page, section 10 open points, point 5):
+- Empty chapter: the chapter head (`type.chapter-head`), then `page.pad-top`, one empty line and `page.pad-bottom`. The caret sits on the empty line.
+- Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up.
+- Drop cap: deferred to the paginated widget. The continuous editor does not draw it; the bible carries a CANON GAP marker for it.
+
+Orca: the owner states that Orca was tested locally for the spikes. No date and no further detail were given, and this is not Orca acceptance of the production editor.
+
+IBus composition and AT-SPI readback were not performed. UAT gates remain at 0 of 6. No CI or UAT result is claimed here.
+
+Next step: apply the empty-chapter and top-spacing rules where the editor draws the sheet; the drop cap waits for the paginated widget.

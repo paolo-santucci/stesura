@@ -442,7 +442,6 @@ fn write_ops(
                                 start: mark,
                                 head: gtk::Label::new(layout.title.as_deref()),
                                 title: layout.title.clone(),
-                                sheet: None,
                             },
                         ));
                     }
@@ -952,7 +951,6 @@ mod tests {
                     start: mark,
                     head: gtk::Label::new(None),
                     title: None,
-                    sheet: None,
                 },
             );
         }

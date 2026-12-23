@@ -15,6 +15,7 @@ use gtk::glib::translate::IntoGlib;
 use gtk::pango;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
 
+use super::chapter_heads::head_reserve;
 use super::page_theme::{clamp_zoom, PageTheme};
 
 /// Tag of a body paragraph that opens a chapter or a scene: no indent.
@@ -144,10 +145,12 @@ impl TagMetrics {
         SCENE_BREAK_SPACE_EM * self.em()
     }
 
-    /// Space above the first paragraph of a chapter: the sheet's top and
-    /// bottom padding, which the text layout reserves between two sheets.
+    /// Space above the first paragraph of a chapter after the first: the
+    /// bottom padding of the sheet before, and the top padding and the chapter
+    /// head space of this one, which the text layout reserves between two
+    /// sheets. The sheet geometry reaches exactly this far (FR-18).
     pub(super) fn chapter_gap_px(self, theme: &PageTheme) -> f64 {
-        f64::from(theme.pad_top + theme.pad_bottom) * self.zoom
+        (f64::from(theme.pad_top + theme.pad_bottom) + head_reserve(self.body_px)) * self.zoom
     }
 }
 
@@ -368,13 +371,14 @@ mod tests {
     }
 
     #[test]
-    fn chapter_gap_comes_from_the_page_theme_paddings() {
+    fn chapter_gap_is_the_paddings_plus_the_head_space() {
         let theme = PageTheme::paper();
         let metrics = TagMetrics::new(17.0, 1.0);
-        let expected = f64::from(theme.pad_top + theme.pad_bottom);
-        assert_eq!(metrics.chapter_gap_px(&theme), expected);
+        // 70 + 90 pad, then 4 em + a 1.6 em head line + 2 em at 17 px.
+        let expected = 289.2;
+        assert!((metrics.chapter_gap_px(&theme) - expected).abs() < 1e-9);
         let zoomed = TagMetrics::new(17.0, 2.0);
-        assert_eq!(zoomed.chapter_gap_px(&theme), expected * 2.0);
+        assert!((zoomed.chapter_gap_px(&theme) - expected * 2.0).abs() < 1e-9);
     }
 
     #[test]

@@ -20,12 +20,9 @@ use super::chapter_heads::ChapterHeads;
 use super::format_tags::{build_tag_table, TagMetrics};
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
-use super::page_theme::PageTheme;
+use super::page_theme::{PageTheme, BODY_SIZE_PX};
 use super::project_window::ProjectPage;
 use super::save_banner::{BannerAction, SaveBanner};
-
-/// `type.body.size` of the page tokens (bible 4.3), in pixels at zoom 1.
-const BODY_SIZE_PX: f64 = 17.0;
 
 /// Builds the page widgets of one book, ready for `BookEditor::open`.
 ///

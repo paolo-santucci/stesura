@@ -5,9 +5,6 @@
 //! realise it belongs to the window composition; the shortcuts dialog is built
 //! from this same table, so a listed shortcut is a bound shortcut.
 
-// Consumers arrive with the window and controller tasks of this milestone.
-#![allow(dead_code)]
-
 use gettextrs::gettext;
 
 /// Where an accelerator is caught, which decides what it may clash with.
@@ -15,8 +12,6 @@ use gettextrs::gettext;
 pub(super) enum Scope {
     /// An application accelerator on the window.
     Window,
-    /// Caught in the capture phase of the page, before the text view.
-    PageCapture,
     /// Active only while the BOOK pane has focus; the page keeps its own meaning.
     BookPane,
     /// Window accelerator that also wins over the text view on the page.
@@ -92,33 +87,6 @@ const TEXT_VIEW_BINDINGS: &[&str] = &[
     "<Primary>Page_Down",
     "<Primary>Delete",
     "<Primary>BackSpace",
-];
-
-/// Every accelerator of the table, which no feature action may reuse. Kept
-/// equal to the table by a test, because a constant cannot be derived from it.
-pub(super) const SHELL_ACCELERATORS: &[&str] = &[
-    "<Primary>z",
-    "<Primary><Shift>z",
-    "<Primary>b",
-    "<Primary>i",
-    "<Primary>u",
-    "F2",
-    "<Primary><Shift>n",
-    "<Primary><Shift>Up",
-    "<Primary><Shift>Down",
-    "F9",
-    "<Shift>F9",
-    "F6",
-    "<Shift>F6",
-    "<Primary>Page_Up",
-    "<Primary>Page_Down",
-    "<Primary>l",
-    "<Primary>plus",
-    "<Primary>equal",
-    "<Primary>minus",
-    "<Primary>0",
-    "<Primary>question",
-    "<Alt>Left",
 ];
 
 /// The table of spec 5.1.11. The order is the order of the shortcuts dialog.
@@ -553,7 +521,6 @@ mod tests {
     #[test]
     fn the_library_action_keeps_alt_left() {
         assert_eq!(entry_of("win.library").accelerators, ["<Alt>Left"]);
-        assert!(SHELL_ACCELERATORS.contains(&"<Alt>Left"));
     }
 
     #[test]
@@ -570,19 +537,6 @@ mod tests {
                 "{action}"
             );
         }
-    }
-
-    #[test]
-    fn shell_accelerators_are_exactly_the_accelerators_of_the_table() {
-        let mut from_table: Vec<&str> = SHORTCUTS
-            .iter()
-            .flat_map(|entry| entry.accelerators.iter().copied())
-            .collect();
-        let mut declared = SHELL_ACCELERATORS.to_vec();
-        from_table.sort_unstable();
-        declared.sort_unstable();
-
-        assert_eq!(declared, from_table);
     }
 
     #[test]

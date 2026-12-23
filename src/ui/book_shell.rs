@@ -16,7 +16,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::gio;
 
-use super::accelerators::{Scope, Section, SHORTCUTS};
+use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
 use super::chapter_actions::ChapterActions;
@@ -105,6 +105,13 @@ impl BookShell {
 /// Entries scoped to the BOOK pane are left out: the pane handles those keys
 /// itself, and an application accelerator would take them from the page.
 pub(super) fn install_accelerators(app: &adw::Application) {
+    // FR-59: a clash or a duplicate in the table is a programming error, found
+    // by every debug run and by the table's own test.
+    debug_assert_eq!(
+        validate(SHORTCUTS),
+        Ok(()),
+        "the shortcut table is inconsistent"
+    );
     for entry in SHORTCUTS
         .iter()
         .filter(|entry| entry.scope != Scope::BookPane)

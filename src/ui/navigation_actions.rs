@@ -6,7 +6,6 @@
 //! zoom ladder ([zoom_in], [zoom_out]), the excursion slot ([ExcursionSlot]),
 //! the key classifier ([key_effect]) and the injected-clock periphery
 //! ([Periphery]). The widget layer ([NavigationActions]) only applies them.
-#![allow(dead_code)] // Wired by the window composition task of M6.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -20,7 +19,7 @@ use uuid::Uuid;
 use super::accelerators::{Scope, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
-use super::chrome_dimming::{ChromeDimming, DimPolicy, DimTarget, Look};
+use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::GoToPopover;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog;
@@ -253,7 +252,7 @@ const OWN_ACTIONS: [&str; 11] = [
 ];
 
 /// An action name and what it does.
-type Handler = (&'static str, fn(&NavigationActions));
+type Handler = (&'static str, fn(&Rc<NavigationActions>));
 
 /// The 11 actions, kept so their sensitivity can follow the caret and the zoom.
 struct Actions {
@@ -365,11 +364,11 @@ impl NavigationActions {
             ("previous-region", |this| this.move_region(false)),
             ("previous-chapter", |this| this.jump(Direction::Previous)),
             ("next-chapter", |this| this.jump(Direction::Next)),
-            ("go-to", NavigationActions::open_go_to),
+            ("go-to", |this| this.open_go_to()),
             ("zoom-in", |this| this.change_zoom(zoom_in)),
             ("zoom-out", |this| this.change_zoom(zoom_out)),
             ("zoom-reset", |this| this.change_zoom(|_| ZOOM_DEFAULT)),
-            ("show-shortcuts", NavigationActions::show_shortcuts),
+            ("show-shortcuts", |this| this.show_shortcuts()),
         ];
         let mut all = Vec::with_capacity(handlers.len());
         for (name, handler) in handlers {
@@ -616,7 +615,9 @@ impl NavigationActions {
         ))
     }
 
-    /// The widgets that dim, with their targets; the banner is never in it.
+    /// The widgets of the periphery: the ones that dim and, for focus, the
+    /// ones that count as chrome. The save banner is never in it, so it is
+    /// never dimmed (FR-55).
     fn chrome_widgets(&self) -> Vec<gtk::Widget> {
         let mut widgets = vec![
             self.chrome.header.clone(),
@@ -627,22 +628,6 @@ impl NavigationActions {
             widgets.push(editor.page().margin_pane.widget().clone());
         }
         widgets
-    }
-
-    fn dimmed_widgets(&self) -> Vec<gtk::Widget> {
-        let mut targets = vec![
-            (DimTarget::HeaderBar, self.chrome.header.clone()),
-            (DimTarget::CornerStatus, self.chrome.corner_status.clone()),
-        ];
-        if let Some(editor) = self.editor.upgrade() {
-            targets.push((DimTarget::Panes, editor.page().book_pane.widget().clone()));
-            targets.push((DimTarget::Panes, editor.page().margin_pane.widget().clone()));
-        }
-        targets
-            .into_iter()
-            .filter(|(target, _)| target.dims())
-            .map(|(_, widget)| widget)
-            .collect()
     }
 
     fn feed_key(&self, keyval: gdk::Key, state: gdk::ModifierType) {
@@ -675,7 +660,7 @@ impl NavigationActions {
         if let Some(running) = self.fade.take() {
             running.skip();
         }
-        let widgets = self.dimmed_widgets();
+        let widgets = self.chrome_widgets();
         if look.fade.is_zero() {
             for widget in &widgets {
                 widget.set_opacity(look.opacity);
@@ -869,10 +854,14 @@ impl NavigationActions {
         self.restore_chrome();
     }
 
-    /// Ctrl+question (FR-58): the shortcuts dialog, built from the table.
-    fn show_shortcuts(&self) {
+    /// Ctrl+question (FR-58): the shortcuts dialog, built from the table. The
+    /// dialog is an excursion: the caret and scroll return when it closes (FR-50).
+    fn show_shortcuts(self: &Rc<Self>) {
         match shortcuts_dialog::build(SHORTCUTS) {
-            Ok(dialog) => dialog.present(self.window().as_ref()),
+            Ok(dialog) => {
+                self.watch_dialog(dialog.upcast_ref());
+                dialog.present(self.window().as_ref());
+            }
             // The table is checked by its tests; a fault here is a build error.
             Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),
         }

@@ -33,6 +33,7 @@ use crate::ui::accelerators::{Scope, SHORTCUTS};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::chapter_actions::ChapterCommand;
 use crate::ui::format_tags::BOLD;
+use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::window::{build_window, Workspace};
 
 const LINE_OPEN: &str = "Continuous editor: open three chapters, buffer equals projection";
@@ -364,6 +365,13 @@ fn pane_rows(editor: &BookEditor) -> usize {
         rows += 1;
     }
     usize::try_from(rows).expect("a row count")
+}
+
+/// Runs the layout of `widget` now. The overlays of a text view are allocated
+/// by its layout, and Xvfb without a window manager can stop the frame clock, so
+/// a check that reads where a head is allocated cannot wait for a frame.
+fn lay_out_now(widget: &impl IsA<gtk::Widget>) {
+    widget.allocate(widget.width(), widget.height(), -1, None);
 }
 
 /// The chapter-head labels of the view, in widget order.
@@ -1029,14 +1037,18 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     });
     settle();
     let view = editor.view().clone();
-
     // Non-overlap is asserted at 100 % only. At another zoom the chapter gap of
     // the buffer's tags keeps its 100 % size while the sheets' reach scales, so
     // neighbouring sheets overlap (zoom above 100 %) or leave a gap (below):
     // finding 3 of the report. The other invariants hold at every zoom.
     let check_sheets = |label: &str, no_overlap: bool| {
         run_loop_for(Duration::from_millis(100));
-        let rects = view.sheet_rects();
+        // Every chapter is measured, whatever the window holds: each sheet is
+        // taller by the chapter head space (FR-22), so the 760 px window shows
+        // only three of the four.
+        let rects: Vec<(usize, SheetRect)> = (0..4)
+            .map(|index| (index, view.sheet_rect_of(index).expect("a sheet")))
+            .collect();
         assert_eq!(rects.len(), 4, "{label}: every chapter is on screen");
         for (index, rect) in &rects {
             let (first, last) = view.chapter_extents(*index).expect("extents");
@@ -1076,11 +1088,27 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
         .find(|label| label.label() == "Uno")
         .expect("the titled head");
     let head_offset = |sheet_top: f64| {
+        lay_out_now(&view);
         let bounds = head.compute_bounds(&view).expect("a placed head");
         f64::from(bounds.y()) - sheet_top
     };
     let distance_at_one = head_offset(at_one[0].1.top);
     assert!(distance_at_one > 0.0, "the head is inside its sheet");
+    // FR-20, FR-22: the head lies in the column of its sheet and ends above the
+    // first line of the chapter (the first line is at the top margin, with the
+    // view scrolled to the top).
+    lay_out_now(&view);
+    let placed = head.compute_bounds(&view).expect("a placed head");
+    let sheet = at_one[0].1;
+    assert!(
+        f64::from(placed.x()) >= sheet.x
+            && f64::from(placed.x() + placed.width()) <= sheet.x + sheet.width,
+        "the head lies inside the column of its sheet"
+    );
+    assert!(
+        placed.y() + placed.height() <= view.top_margin() as f32,
+        "the head ends above the first line"
+    );
     let zoom_to = |target: f64| {
         act(&rig.window, "zoom-reset");
         while (view.zoom() - target).abs() > 1e-6 {
@@ -1111,6 +1139,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     // the sheets still do not overlap. The head does not push the text down
     // (the head space is fixed, so a wrapped head covers the first lines): that
     // is finding 5 of the report, and it is not asserted here.
+    lay_out_now(&view);
     let one_line = head.compute_bounds(&view).expect("a placed head").height();
     actions.dispatch(ChapterCommand::Rename {
         chapter: ids[0],
@@ -1122,11 +1151,19 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
                 .collect(),
         ),
     });
+    // The rename runs from an idle callback and the head label follows it: wait for the
+    // new title instead of reading the heads at once.
+    wait_until("the long title on its head", || {
+        head_labels(&editor)
+            .iter()
+            .any(|label| label.label().starts_with("Il lungo"))
+    });
     check_sheets("a 200-character title", true);
     let wrapped = head_labels(&editor)
         .into_iter()
         .find(|label| label.label().starts_with("Il lungo"))
         .expect("the long head");
+    lay_out_now(&view);
     assert!(
         wrapped
             .compute_bounds(&view)
@@ -1217,9 +1254,17 @@ fn chrome_panes_and_caret_return(app: &adw::Application) {
     // The panes open and close, and the focus order skips a closed one.
     let book = page.book_pane.widget().clone();
     run_loop_for(Duration::from_millis(100));
-    let shown = |widget: &gtk::Widget| widget.is_mapped();
+    // The state that F9 sets is the split view's own flag, which changes at once. The
+    // mapped state of the pane follows the opening animation, and that needs frames: an
+    // Xvfb without a window manager can stall the frame clock for whole runs.
+    let shown = |widget: &gtk::Widget| {
+        widget
+            .ancestor(adw::OverlaySplitView::static_type())
+            .and_downcast::<adw::OverlaySplitView>()
+            .is_some_and(|split| split.shows_sidebar())
+    };
     let was_open = shown(&book);
-    // The split view animates, so each toggle waits for the pane to follow.
+    // Each toggle is waited for, because the action runs from the main loop.
     act(&rig.window, "toggle-book-pane");
     wait_until("F9 to toggle the BOOK pane", || shown(&book) != was_open);
     act(&rig.window, "toggle-book-pane");
@@ -1238,23 +1283,26 @@ fn chrome_panes_and_caret_return(app: &adw::Application) {
 
     // The layout follows the width: docked at 1000, overlaid below 720, the
     // corner status in the subtitle below 600.
+    // A resize reaches the breakpoints through layout, which needs frames: wait for the
+    // observed layout instead of sleeping a fixed time.
     rig.window.set_default_size(1000, 700);
-    run_loop_for(Duration::from_millis(300));
-    let wide = page.project.observed();
-    assert!(!wide.book_collapsed && !wide.status_in_subtitle);
+    wait_until("the wide layout", || {
+        let wide = page.project.observed();
+        !wide.book_collapsed && !wide.status_in_subtitle
+    });
     rig.window.set_default_size(680, 700);
-    run_loop_for(Duration::from_millis(300));
-    let narrow = page.project.observed();
-    assert!(
-        narrow.book_collapsed,
-        "below 720 sp the panes overlay the page"
-    );
-    assert!(!narrow.status_in_subtitle);
+    wait_until("below 720 sp the panes overlay the page", || {
+        page.project.observed().book_collapsed
+    });
+    assert!(!page.project.observed().status_in_subtitle);
     rig.window.set_default_size(560, 700);
-    run_loop_for(Duration::from_millis(300));
-    assert!(page.project.observed().status_in_subtitle, "below 600 sp");
+    wait_until("below 600 sp the status moves to the subtitle", || {
+        page.project.observed().status_in_subtitle
+    });
     rig.window.set_default_size(1000, 700);
-    run_loop_for(Duration::from_millis(300));
+    wait_until("the wide layout again", || {
+        !page.project.observed().book_collapsed
+    });
     assert_agree(&editor, "resize");
 
     // The caret returns after the library: leave in chapter 2 and open again.

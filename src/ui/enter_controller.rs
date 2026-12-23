@@ -30,7 +30,6 @@
 //! The session and the registry are borrowed for one statement at a time; a
 //! borrow never lives across a buffer write or a renderer call, because those
 //! emit signals that re-enter the edit bridge.
-#![allow(dead_code)] // Wired into the project window by the integration task (TASK-39).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

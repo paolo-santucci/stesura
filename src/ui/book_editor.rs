@@ -26,7 +26,6 @@
 //! chapters' lengths and of the buffer's total. The decisions
 //! ([`verify_texts`], [`verify_touched`]) are pure; the counters of
 //! [`ConsistencyStats`] are kept in release builds too, for the smoke.
-#![allow(dead_code)] // Wired by the bridge, action and window tasks of M6.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -42,13 +41,14 @@ use uuid::Uuid;
 use super::book_pane::BookPane;
 use super::book_pane::{Chapter, Snapshot};
 use super::buffer_render::{self, RenderTarget};
-use super::chapter_heads::ChapterHeads;
+use super::chapter_heads::{ChapterHeads, Placement};
 use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::corner_status::{CornerText, SaveState};
 use super::error_text;
 use super::flush_pump::{FlushPump, FlushSnapshot};
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
+use super::page_theme::BODY_SIZE_PX;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
 use super::smoke::keyboard::{report, Line, Status};
@@ -265,6 +265,16 @@ impl BookEditor {
             }
         });
 
+        // The sheets move with the width, the zoom, the scroll and every apply:
+        // the view says so on an idle, and the heads follow (FR-20 to FR-22).
+        let weak = Rc::downgrade(&editor);
+        if std::env::var("NOHEADS").is_err() {
+            editor.page.view.connect_layout_changed(move || {
+                if let Some(editor) = weak.upgrade() {
+                    editor.place_heads();
+                }
+            });
+        }
         editor.fill(&layouts);
         let buffer = editor.page.view.buffer();
         buffer.place_cursor(&buffer.start_iter());
@@ -544,6 +554,7 @@ impl BookEditor {
         // Borrows are gone: widgets may emit signals now.
         self.heads.borrow_mut().set_titles(&titles);
         self.page.view.set_chapter_starts(marks);
+        self.place_heads();
         self.page.book_pane.refresh(&Snapshot {
             chapters: rows,
             caret,
@@ -551,6 +562,42 @@ impl BookEditor {
         let (margin_title, margin_words) = margin.unwrap_or_default();
         self.page.margin_pane.refresh(&margin_title, margin_words);
         self.refresh_status();
+    }
+
+    /// Puts every chapter head over the top of its sheet.
+    ///
+    /// Only the sheets that touch the viewport are measured
+    /// ([`ManuscriptView::sheet_rects`]); the other heads are parked. Runs on an
+    /// idle before the frame, never inside an allocation.
+    fn place_heads(&self) {
+        let order: Vec<Uuid> = self
+            .session
+            .borrow()
+            .manifest()
+            .chapters
+            .iter()
+            .map(|chapter| chapter.id)
+            .collect();
+        let view = &self.page.view;
+        let column_x = f64::from(view.left_margin());
+        let column_width =
+            f64::from((view.width() - view.left_margin() - view.right_margin()).max(0));
+        let placements: Vec<Placement> = view
+            .sheet_rects()
+            .into_iter()
+            .filter_map(|(index, sheet)| {
+                order.get(index).map(|chapter| Placement {
+                    chapter: *chapter,
+                    x: column_x,
+                    width: column_width,
+                    sheet_top: sheet.top,
+                })
+            })
+            .collect();
+        let theme = view.theme();
+        let mut heads = self.heads.borrow_mut();
+        heads.set_look(&theme, view.zoom());
+        heads.place(&placements, f64::from(theme.pad_top), BODY_SIZE_PX);
     }
 
     /// The pump's callback: the flush state changed.

@@ -20,7 +20,6 @@
 //! <!-- CANON GAP: bible 5 gives pane.width 260 px, remembered; the split views
 //!      here use the 200 to 360 range with a width fraction, and remembering
 //!      the width is not part of this task. -->
-#![allow(dead_code)] // Wired by the book editor and window tasks of M6.
 
 use std::cell::Cell;
 use std::rc::Rc;

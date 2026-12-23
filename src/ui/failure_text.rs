@@ -6,15 +6,9 @@
 //! wildcard arm, so adding a variant to a core type breaks this build until its
 //! words exist (M6D-24). No GTK types are used, so the tests need no display.
 
-// The banner and the dialogs of the continuous editor arrive in later tasks;
-// until then only the tests call these functions.
-#![allow(dead_code)]
-
 use super::error_text;
 use gettextrs::{gettext, ngettext, pgettext};
-use stesura_core::editing_session::{
-    BoundaryRefusal, FlushState, Reconciled, SessionError, StorageFailure,
-};
+use stesura_core::editing_session::{BoundaryRefusal, Reconciled, SessionError, StorageFailure};
 use stesura_core::Error;
 
 /// The one-sentence outcome of a failed flush.
@@ -59,17 +53,6 @@ pub(super) fn banner_title(failure: &StorageFailure) -> String {
     }
 }
 
-/// The label of the banner button that answers the failure.
-pub(super) fn banner_action_label(failure: &StorageFailure) -> String {
-    match failure {
-        StorageFailure::ExternalChange => pgettext("save banner action", "Choose What to Keep"),
-        StorageFailure::NothingWritten { .. } => pgettext("save banner action", "Try Again"),
-        StorageFailure::PartiallyPublished { .. } => pgettext("save banner action", "Try Again"),
-        StorageFailure::RecoveryRequired { .. } => pgettext("save banner action", "Try Again"),
-        StorageFailure::Unrecoverable { .. } => pgettext("save banner action", "Recover Book"),
-    }
-}
-
 /// The longer explanation behind the banner, one text per failure class.
 pub(super) fn failure_details(failure: &StorageFailure) -> String {
     match failure {
@@ -88,15 +71,6 @@ pub(super) fn failure_details(failure: &StorageFailure) -> String {
         StorageFailure::Unrecoverable { .. } => gettext(
             "Stesura cannot read this book any more, so it cannot save. Your text is still here: copy it somewhere safe, then recover the book.",
         ),
-    }
-}
-
-/// The words for the save indicator: whether the text is on disk.
-pub(super) fn flush_state(state: &FlushState) -> String {
-    match state {
-        FlushState::Clean => gettext("All changes are saved."),
-        FlushState::Dirty => gettext("Saving changes."),
-        FlushState::Failed(failure) => storage_failure(failure),
     }
 }
 
@@ -123,12 +97,6 @@ pub(super) fn boundary_refusal(refusal: &BoundaryRefusal) -> String {
             "This chapter starts with a marked section, so it cannot be joined to the one before it.",
         ),
     }
-}
-
-/// The note for a chapter changed both here and on disk. The core type holds
-/// only identifiers, so the wording needs nothing from it.
-pub(super) fn chapter_conflict() -> String {
-    gettext("This chapter changed here and in the book. The book's text was kept and yours was saved as a separate copy.")
 }
 
 /// What a reconciliation did, counted in chapters.
@@ -203,17 +171,13 @@ mod tests {
         for failure in failures() {
             assert_clean(&storage_failure(&failure));
             assert_clean(&banner_title(&failure));
-            assert_clean(&banner_action_label(&failure));
             assert_clean(&failure_details(&failure));
         }
     }
 
     #[test]
-    fn flush_state_and_session_error_texts_are_clean() {
-        assert_clean(&flush_state(&FlushState::Clean));
-        assert_clean(&flush_state(&FlushState::Dirty));
+    fn session_error_texts_are_clean() {
         for failure in failures() {
-            assert_clean(&flush_state(&FlushState::Failed(failure.clone())));
             assert_clean(&session_error(&SessionError::Storage(failure)));
         }
         assert_clean(&session_error(&SessionError::Rejected(leaky())));
@@ -223,7 +187,6 @@ mod tests {
     fn boundary_refusals_and_reconciliations_are_clean() {
         assert_clean(&boundary_refusal(&BoundaryRefusal::TitledChapter));
         assert_clean(&boundary_refusal(&BoundaryRefusal::MarkedSection));
-        assert_clean(&chapter_conflict());
         let kept = Reconciled::KeptMine { retained: vec![] };
         let reapplied = Reconciled::Reapplied { conflicts: vec![] };
         assert_clean(&reconciled(&kept));

@@ -6,12 +6,10 @@
 //! cost of a keystroke does not grow with the length of the book. The counter
 //! `scans` records how many chapters were counted, which is what the tests
 //! assert. [`ChapterRegistry`] adds the widget state of each chapter (start
-//! mark, head label, sheet rectangle) beside the tally, keyed by chapter UUID;
+//! mark and head label) beside the tally, keyed by chapter UUID;
 //! there is no index-keyed parallel vector (spike finding C2). No function here
 //! returns a `Ref` or `RefMut`.
-#![allow(dead_code)] // Wired by later M6 tasks (book editor, buffer render).
 
-use super::sheet_geometry::SheetRect;
 use std::collections::{HashMap, HashSet};
 use stesura_core::editing_session::{ChangeReport, SpanMap, SpanStep};
 use stesura_core::manuscript::{count_words, Manuscript};
@@ -144,6 +142,7 @@ impl ChapterTally {
     }
 
     /// How many chapters were counted since the tally was built.
+    #[cfg(test)]
     #[must_use]
     pub(super) fn scans(&self) -> usize {
         self.scans
@@ -164,13 +163,14 @@ impl ChapterTally {
 
 /// Widget state of one chapter. The start mark sits at the first scalar of the
 /// chapter in the continuous buffer; the head is the label of the chapter head
-/// space (bible 6.4); `sheet` is the last sheet rectangle laid out for it.
+/// space (bible 6.4). The sheet rectangle is not kept here: the manuscript view
+/// measures it from the text layout at every draw, so a cached copy could only
+/// be stale (FR-13 names it, the view owns it).
 #[derive(Clone, Debug)]
 pub(super) struct ChapterView {
     pub(super) start: gtk::TextMark,
     pub(super) head: gtk::Label,
     pub(super) title: Option<String>,
-    pub(super) sheet: Option<SheetRect>,
 }
 
 /// The tally and the view state of every chapter, keyed by chapter UUID. There

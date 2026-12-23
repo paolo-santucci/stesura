@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:10+0000\n"
+"POT-Creation-Date: 2026-12-23 20:02+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -501,21 +501,6 @@ msgid "Book not readable"
 msgstr "Book not readable"
 
 #: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Choose What to Keep"
-msgstr "Choose What to Keep"
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr "Try Again"
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Recover Book"
-msgstr "Recover Book"
-
-#: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
 "here. Choose whether to keep your version as a separate copy or to reload "
@@ -556,14 +541,6 @@ msgid ""
 msgstr ""
 "Stesura cannot read this book any more, so it cannot save. Your text is "
 "still here: copy it somewhere safe, then recover the book."
-
-#: src/ui/failure_text.rs
-msgid "All changes are saved."
-msgstr "All changes are saved."
-
-#: src/ui/failure_text.rs
-msgid "Saving changes."
-msgstr "Saving changes."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -576,14 +553,6 @@ msgid ""
 msgstr ""
 "This chapter starts with a marked section, so it cannot be joined to the one "
 "before it."
-
-#: src/ui/failure_text.rs
-msgid ""
-"This chapter changed here and in the book. The book's text was kept and "
-"yours was saved as a separate copy."
-msgstr ""
-"This chapter changed here and in the book. The book's text was kept and "
-"yours was saved as a separate copy."
 
 #: src/ui/failure_text.rs
 #, c-format
@@ -766,6 +735,31 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgctxt "save banner action"
+#~ msgid "Choose What to Keep"
+#~ msgstr "Choose What to Keep"
+
+#~ msgctxt "save banner action"
+#~ msgid "Try Again"
+#~ msgstr "Try Again"
+
+#~ msgctxt "save banner action"
+#~ msgid "Recover Book"
+#~ msgstr "Recover Book"
+
+#~ msgid "All changes are saved."
+#~ msgstr "All changes are saved."
+
+#~ msgid "Saving changes."
+#~ msgstr "Saving changes."
+
+#~ msgid ""
+#~ "This chapter changed here and in the book. The book's text was kept and "
+#~ "yours was saved as a separate copy."
+#~ msgstr ""
+#~ "This chapter changed here and in the book. The book's text was kept and "
+#~ "yours was saved as a separate copy."
 
 #~ msgid ""
 #~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"

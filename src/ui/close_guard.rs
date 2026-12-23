@@ -24,7 +24,7 @@ pub(super) enum CloseDecision {
 pub(super) fn decide(outcome: &WaitOutcome) -> CloseDecision {
     match outcome {
         WaitOutcome::Clean => CloseDecision::Proceed,
-        WaitOutcome::Failed(_) | WaitOutcome::TimedOut => CloseDecision::AskDiscard,
+        WaitOutcome::Failed | WaitOutcome::TimedOut => CloseDecision::AskDiscard,
     }
 }
 
@@ -60,9 +60,6 @@ pub(super) fn present_discard_dialog(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use stesura_core::editing_session::StorageFailure;
-    use stesura_core::Error;
 
     #[test]
     fn clean_proceeds() {
@@ -70,24 +67,8 @@ mod tests {
     }
 
     #[test]
-    fn every_failure_class_asks_to_discard() {
-        let failures = [
-            StorageFailure::ExternalChange,
-            StorageFailure::NothingWritten {
-                cause: Arc::new(Error::Serialization),
-            },
-            StorageFailure::PartiallyPublished { recovered: false },
-            StorageFailure::RecoveryRequired { recovered: true },
-            StorageFailure::Unrecoverable {
-                cause: Arc::new(Error::Serialization),
-            },
-        ];
-        for failure in failures {
-            assert_eq!(
-                decide(&WaitOutcome::Failed(failure)),
-                CloseDecision::AskDiscard
-            );
-        }
+    fn a_failed_flush_asks_to_discard() {
+        assert_eq!(decide(&WaitOutcome::Failed), CloseDecision::AskDiscard);
     }
 
     #[test]

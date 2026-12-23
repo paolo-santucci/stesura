@@ -11,7 +11,6 @@
 //! [`step_target`] for reordering. The widget only applies those results. The
 //! pane reads no other module's widgets: the window feeds it a [`Snapshot`]
 //! and receives intents through [`Callbacks`].
-#![allow(dead_code)] // The window wires the pane in a later M6 task.
 
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
@@ -59,6 +58,7 @@ pub(crate) struct Row {
 
 impl Row {
     /// The row as one line, "title · words".
+    #[cfg(test)]
     pub(crate) fn text(&self) -> String {
         format!("{} \u{b7} {}", self.title, self.words)
     }

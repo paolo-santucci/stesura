@@ -22,7 +22,6 @@
 //! return at once while the editor's applying guard is set.
 
 // The window that owns the editor calls [`connect`] in a later task.
-#![allow(dead_code)]
 
 mod cross_chapter;
 mod decision;
@@ -64,6 +63,8 @@ enum Signal<'a> {
 /// What [`route`] decided and the shape it classified.
 struct Routed {
     action: BridgeAction<BoundaryKey, Error>,
+    /// Read by the routing tests only; production acts on `action`.
+    #[cfg(test)]
     shape: SignalShape,
 }
 
@@ -113,6 +114,7 @@ fn route<J: Judge>(
     if !matches!(first, BridgeAction::Pass) {
         return Routed {
             action: first,
+            #[cfg(test)]
             shape,
         };
     }
@@ -127,6 +129,7 @@ fn route<J: Judge>(
     };
     Routed {
         action: decide(state, shape, outcome),
+        #[cfg(test)]
         shape,
     }
 }

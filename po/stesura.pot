@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:10+0000\n"
+"POT-Creation-Date: 2026-12-23 20:02+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -466,21 +466,6 @@ msgid "Book not readable"
 msgstr ""
 
 #: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Choose What to Keep"
-msgstr ""
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr ""
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Recover Book"
-msgstr ""
-
-#: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
 "here. Choose whether to keep your version as a separate copy or to reload "
@@ -512,14 +497,6 @@ msgid ""
 msgstr ""
 
 #: src/ui/failure_text.rs
-msgid "All changes are saved."
-msgstr ""
-
-#: src/ui/failure_text.rs
-msgid "Saving changes."
-msgstr ""
-
-#: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
 msgstr ""
 
@@ -527,12 +504,6 @@ msgstr ""
 msgid ""
 "This chapter starts with a marked section, so it cannot be joined to the one "
 "before it."
-msgstr ""
-
-#: src/ui/failure_text.rs
-msgid ""
-"This chapter changed here and in the book. The book's text was kept and "
-"yours was saved as a separate copy."
 msgstr ""
 
 #: src/ui/failure_text.rs

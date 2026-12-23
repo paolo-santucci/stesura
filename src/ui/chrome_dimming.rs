@@ -6,10 +6,6 @@
 //! once. Time is injected as a `Duration` since any fixed origin: the model
 //! owns no timer, so the caller ticks it and applies [`Look`] to the widgets.
 
-// The window composition arrives in a later M6 task; until then only the tests
-// call this module.
-#![allow(dead_code)]
-
 use std::time::Duration;
 
 /// Continuous typing needed before the chrome dims.
@@ -29,26 +25,6 @@ const DIMMED_OPACITY_BRIGHTER: f64 = 0.75;
 
 /// Full opacity.
 const NORMAL_OPACITY: f64 = 1.0;
-
-/// The parts of the window that follow the periphery state.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum DimTarget {
-    HeaderBar,
-    Panes,
-    CornerStatus,
-    /// Save errors never dim: the banner is the one thing that must be seen.
-    SaveBanner,
-}
-
-impl DimTarget {
-    /// Whether this part takes the dimmed opacity.
-    pub(super) fn dims(self) -> bool {
-        match self {
-            DimTarget::HeaderBar | DimTarget::Panes | DimTarget::CornerStatus => true,
-            DimTarget::SaveBanner => false,
-        }
-    }
-}
 
 /// The state of the periphery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -297,13 +273,5 @@ mod tests {
         let look = dimming.look(at(0), DimPolicy::default());
         assert_eq!(look.opacity, 1.0);
         assert_eq!(look.fade, Duration::ZERO);
-    }
-
-    #[test]
-    fn the_save_banner_is_never_dimmed() {
-        assert!(DimTarget::HeaderBar.dims());
-        assert!(DimTarget::Panes.dims());
-        assert!(DimTarget::CornerStatus.dims());
-        assert!(!DimTarget::SaveBanner.dims());
     }
 }

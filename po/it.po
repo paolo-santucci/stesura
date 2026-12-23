@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:10+0000\n"
+"POT-Creation-Date: 2026-12-23 20:02+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -528,21 +528,6 @@ msgid "Book not readable"
 msgstr "Libro non leggibile"
 
 #: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Choose What to Keep"
-msgstr "Scegli cosa conservare"
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr "Riprova"
-
-#: src/ui/failure_text.rs
-msgctxt "save banner action"
-msgid "Recover Book"
-msgstr "Recupera il libro"
-
-#: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
 "here. Choose whether to keep your version as a separate copy or to reload "
@@ -586,14 +571,6 @@ msgstr ""
 "tuo testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
 
 #: src/ui/failure_text.rs
-msgid "All changes are saved."
-msgstr "Tutte le modifiche sono salvate."
-
-#: src/ui/failure_text.rs
-msgid "Saving changes."
-msgstr "Salvataggio delle modifiche in corso."
-
-#: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
 msgstr ""
 "Questo capitolo ha un titolo, quindi non può essere unito a quello che lo "
@@ -606,14 +583,6 @@ msgid ""
 msgstr ""
 "Questo capitolo inizia con una sezione contrassegnata, quindi non può essere "
 "unito a quello che lo precede."
-
-#: src/ui/failure_text.rs
-msgid ""
-"This chapter changed here and in the book. The book's text was kept and "
-"yours was saved as a separate copy."
-msgstr ""
-"Questo capitolo è cambiato sia qui sia nel libro. Il testo del libro è stato "
-"conservato e il tuo è stato salvato come copia separata."
 
 #: src/ui/failure_text.rs
 #, c-format
@@ -801,6 +770,31 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgctxt "save banner action"
+#~ msgid "Choose What to Keep"
+#~ msgstr "Scegli cosa conservare"
+
+#~ msgctxt "save banner action"
+#~ msgid "Try Again"
+#~ msgstr "Riprova"
+
+#~ msgctxt "save banner action"
+#~ msgid "Recover Book"
+#~ msgstr "Recupera il libro"
+
+#~ msgid "All changes are saved."
+#~ msgstr "Tutte le modifiche sono salvate."
+
+#~ msgid "Saving changes."
+#~ msgstr "Salvataggio delle modifiche in corso."
+
+#~ msgid ""
+#~ "This chapter changed here and in the book. The book's text was kept and "
+#~ "yours was saved as a separate copy."
+#~ msgstr ""
+#~ "Questo capitolo è cambiato sia qui sia nel libro. Il testo del libro è "
+#~ "stato conservato e il tuo è stato salvato come copia separata."
 
 #~ msgid ""
 #~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"

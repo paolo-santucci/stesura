@@ -6,9 +6,6 @@
 //! plain values out, so the table of spec 5.1.8 is testable without a display.
 //! Offsets are Unicode scalar values, as in the manuscript projection.
 
-// The bridge that calls this module arrives in a later task.
-#![cfg_attr(not(test), allow(dead_code))]
-
 use std::borrow::Cow;
 
 /// What an edit signal looks like once offsets are mapped to chapters.
@@ -61,15 +58,6 @@ pub(super) enum BridgeAction<K, E> {
     StopReplayPerChapter,
 }
 
-/// Which key reached a separator, by the side of the caret.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BoundarySide {
-    /// The caret is after the separator.
-    Backspace,
-    /// The caret is before the separator.
-    Delete,
-}
-
 /// The bridge flags that gate every signal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct BridgeState {
@@ -83,11 +71,6 @@ impl BridgeState {
     /// Record a refusal; later signals of the same user action are stopped.
     pub(super) fn refuse(&mut self) {
         self.refused = true;
-    }
-
-    /// Clear the refusal at `end-user-action`.
-    pub(super) fn end_user_action(&mut self) {
-        self.refused = false;
     }
 }
 
@@ -135,18 +118,6 @@ pub(super) fn classify_deletion(start: usize, end: usize, separators: &[usize]) 
         0 => SignalShape::DeleteInChapter,
         1 if end - start == 1 => SignalShape::DeleteExactSeparator,
         _ => SignalShape::DeleteAcrossChapters,
-    }
-}
-
-/// The key that produced a deletion of the single separator `start..end`,
-/// from the caret; `None` when the caret is on neither side.
-pub(super) fn boundary_key_side(start: usize, end: usize, caret: usize) -> Option<BoundarySide> {
-    if caret == end {
-        Some(BoundarySide::Backspace)
-    } else if caret == start {
-        Some(BoundarySide::Delete)
-    } else {
-        None
     }
 }
 
@@ -338,16 +309,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn refusal_state_lasts_until_the_user_action_ends() {
-        let mut state = BridgeState::default();
-        assert!(!state.refused);
-        state.refuse();
-        assert!(state.refused);
-        state.end_user_action();
-        assert!(!state.refused);
-    }
-
     const SEPARATORS: [usize; 2] = [5, 12];
 
     #[test]
@@ -398,10 +359,24 @@ mod tests {
     }
 
     #[test]
-    fn key_follows_the_caret_side() {
-        assert_eq!(boundary_key_side(5, 6, 6), Some(BoundarySide::Backspace));
-        assert_eq!(boundary_key_side(5, 6, 5), Some(BoundarySide::Delete));
-        assert_eq!(boundary_key_side(5, 6, 9), None);
+    fn an_empty_range_beside_a_separator_stays_in_the_chapter() {
+        assert_eq!(
+            classify_deletion(5, 5, &SEPARATORS),
+            SignalShape::DeleteInChapter
+        );
+    }
+
+    #[test]
+    fn a_range_that_ends_on_a_separator_does_not_contain_it() {
+        assert_eq!(
+            classify_deletion(0, 5, &SEPARATORS),
+            SignalShape::DeleteInChapter
+        );
+    }
+
+    #[test]
+    fn each_carriage_return_becomes_one_line_feed_and_crlf_only_one() {
+        assert_eq!(sanitize_paste("a\r\r\nb"), "a\n\nb");
     }
 
     const ALL_SHAPES: [SignalShape; 5] = [

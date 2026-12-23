@@ -5,8 +5,8 @@
 //! chapter. The title is not part of the buffer text, so it can never move an
 //! offset. The overlay is positioned in buffer coordinates, so scrolling moves
 //! it with the text; only a change of layout (width, zoom, theme, a buffer
-//! apply, a title change) calls [`ChapterHeads::place`]. Nothing here runs on
-//! a frame tick.
+//! apply, a title change) or of the set of visible sheets calls
+//! [`ChapterHeads::place`]. Nothing here runs on a frame tick.
 //!
 //! Each label exposes the accessible role `heading` at level 1. An untitled
 //! chapter keeps its label with no text, so the head space stays reserved, and
@@ -15,8 +15,9 @@
 //! The vertical rules are pure functions of the page tokens (bible 4.3
 //! `type.chapter-head`, 4.4): the head sits `page.pad-top` plus 4 em below the
 //! sheet top and the first paragraph starts 2 em below the head, `em` being the
-//! body font size.
-#![allow(dead_code)] // The manuscript view wires the heads in a later M6 task.
+//! body font size. The text layout reserves that space with [`head_reserve`], a
+//! fixed height for a one-line head: a title that wraps grows into the
+//! reserved 2 em and, when long enough, over the first lines.
 
 use super::page_theme::{Color, PageTheme};
 use gettextrs::gettext;
@@ -39,16 +40,12 @@ pub(super) fn head_top(sheet_top: f64, pad_top: f64, em: f64, zoom: f64) -> f64 
     sheet_top + (pad_top + HEAD_ABOVE_EM * em) * zoom
 }
 
-/// Top of the first paragraph: 2 em below the bottom of a head that is
-/// `head_height` tall (already at `zoom`).
-pub(super) fn first_paragraph_top(head_top: f64, head_height: f64, em: f64, zoom: f64) -> f64 {
-    head_top + head_height + HEAD_BELOW_EM * em * zoom
-}
-
-/// The space above and below the head at zoom 1.0 for a body font of `em`
-/// pixels. An untitled chapter reserves the same space as a titled one.
-pub(super) fn head_space(em: f64) -> (f64, f64) {
-    (HEAD_ABOVE_EM * em, HEAD_BELOW_EM * em)
+/// The height between `page.pad-top` and the first line of a chapter, at zoom
+/// 1.0, for a body font of `em` pixels: 4 em above the head, the head line
+/// (`type.chapter-head` is 1.6 em) and 2 em below it. An untitled chapter
+/// reserves the same space as a titled one (FR-20, FR-21, FR-22).
+pub(super) fn head_reserve(em: f64) -> f64 {
+    (HEAD_ABOVE_EM + HEAD_SCALE + HEAD_BELOW_EM) * em
 }
 
 /// The accessible name of a head: the title, or the translated "Untitled
@@ -72,9 +69,16 @@ pub(super) struct Placement {
     pub(super) sheet_top: f64,
 }
 
+/// Where a head is parked while its sheet is not measured: far above the
+/// text, so nothing of it is drawn. It stays a visible widget, because a label
+/// that is not visible has no heading in the accessibility tree (FR-30).
+const PARKED_Y: i32 = -10_000;
+
 struct Head {
     chapter: Uuid,
     label: gtk::Label,
+    /// The overlay position last given to the view, to move it only on change.
+    at: (i32, i32),
 }
 
 /// The head overlays of one text view, in chapter order.
@@ -113,18 +117,22 @@ impl ChapterHeads {
         // Walk the new chapter list once; reuse the label of a known id so a
         // rename does not recreate the widget, and build one for a new id.
         for (chapter, title) in chapters {
-            let label = match self.heads.iter().position(|head| head.chapter == *chapter) {
-                Some(index) => self.heads.remove(index).label,
+            let (label, at) = match self.heads.iter().position(|head| head.chapter == *chapter) {
+                Some(index) => {
+                    let head = self.heads.remove(index);
+                    (head.label, head.at)
+                }
                 None => match self.spare.pop() {
                     Some(label) => {
-                        // A new label is visible until `place`; so is a reused one.
+                        // A new label is visible and parked until `place`; so is a reused one.
                         label.set_visible(true);
-                        label
+                        self.view.move_overlay(&label, 0, PARKED_Y);
+                        (label, (0, PARKED_Y))
                     }
                     None => {
                         let label = Self::new_label();
-                        self.view.add_overlay(&label, 0, 0);
-                        label
+                        self.view.add_overlay(&label, 0, PARKED_Y);
+                        (label, (0, PARKED_Y))
                     }
                 },
             };
@@ -135,6 +143,7 @@ impl ChapterHeads {
             next.push(Head {
                 chapter: *chapter,
                 label,
+                at,
             });
         }
         // What is left in `self.heads` belongs to removed chapters: park the
@@ -148,8 +157,12 @@ impl ChapterHeads {
         self.apply_style();
     }
 
-    /// Sets the zoom and the colour used by every head and restyles them.
+    /// Sets the zoom and the colour used by every head and restyles them, when
+    /// either differs from the current look.
     pub(super) fn set_look(&mut self, theme: &PageTheme, zoom: f64) {
+        if self.ink_muted == theme.ink_muted && self.zoom == zoom {
+            return;
+        }
         self.ink_muted = theme.ink_muted;
         self.zoom = zoom;
         self.apply_style();
@@ -157,30 +170,32 @@ impl ChapterHeads {
 
     /// Positions the heads named in `placements` and gives each its column
     /// width. `pad_top` and `em` are the unzoomed page token and body font
-    /// size. Heads without a placement (chapters not measured, off screen)
-    /// are hidden from layout but keep their widget.
-    pub(super) fn place(&self, placements: &[Placement], pad_top: f64, em: f64) {
-        for head in &self.heads {
-            head.label.set_visible(false);
-        }
-        for placement in placements {
-            let Some(head) = self.heads.iter().find(|h| h.chapter == placement.chapter) else {
-                continue;
+    /// size. A head without a placement (a chapter that is not measured, off
+    /// screen) is parked out of sight, still a visible widget (see
+    /// [`PARKED_Y`]). The view is asked to move a head only when its position
+    /// changed, so a scroll that shows the same sheets costs nothing.
+    pub(super) fn place(&mut self, placements: &[Placement], pad_top: f64, em: f64) {
+        let mut moved = false;
+        for head in &mut self.heads {
+            let target = match placements.iter().find(|p| p.chapter == head.chapter) {
+                Some(placement) => {
+                    head.label.set_width_request(placement.width.round() as i32);
+                    let top = head_top(placement.sheet_top, pad_top, em, self.zoom);
+                    (placement.x.round() as i32, top.round() as i32)
+                }
+                None => (0, PARKED_Y),
             };
-            let top = head_top(placement.sheet_top, pad_top, em, self.zoom);
-            head.label.set_width_request(placement.width.round() as i32);
-            head.label.set_visible(true);
-            self.view
-                .move_overlay(&head.label, placement.x.round() as i32, top.round() as i32);
+            if head.at != target {
+                self.view.move_overlay(&head.label, target.0, target.1);
+                head.at = target;
+                moved = true;
+            }
         }
-    }
-
-    /// The label of `chapter`, the anchor of its rename popover.
-    pub(super) fn label(&self, chapter: Uuid) -> Option<&gtk::Label> {
-        self.heads
-            .iter()
-            .find(|head| head.chapter == chapter)
-            .map(|head| &head.label)
+        // The view allocates its overlay children with its own allocation: a
+        // moved child is placed only if the view lays out again.
+        if moved {
+            self.view.queue_resize();
+        }
     }
 
     fn new_label() -> gtk::Label {
@@ -231,16 +246,24 @@ mod tests {
     }
 
     #[test]
-    fn first_paragraph_starts_two_em_below_the_head() {
-        assert_eq!(
-            first_paragraph_top(200.0, 27.2, EM, 1.0),
-            200.0 + 27.2 + 34.0
-        );
+    fn the_reserve_is_four_em_the_head_line_and_two_em() {
+        assert_eq!(head_reserve(EM), 68.0 + 1.6 * EM + 34.0);
     }
 
     #[test]
-    fn untitled_chapter_reserves_the_same_space() {
-        assert_eq!(head_space(EM), (68.0, 34.0));
+    fn the_reserve_scales_with_the_body_size() {
+        assert_eq!(head_reserve(2.0 * EM), 2.0 * head_reserve(EM));
+    }
+
+    #[test]
+    fn the_first_line_starts_after_the_head_and_its_two_em() {
+        // The head top is pad-top plus 4 em below the sheet top, so the reserve
+        // leaves the head line and 2 em between the head and the first line.
+        let head_line = HEAD_SCALE * EM;
+        assert_eq!(
+            head_top(0.0, 70.0, EM, 1.0) + head_line + HEAD_BELOW_EM * EM,
+            70.0 + head_reserve(EM)
+        );
     }
 
     #[test]

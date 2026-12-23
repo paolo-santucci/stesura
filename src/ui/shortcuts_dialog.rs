@@ -5,12 +5,7 @@
 //! the groups is pure and tested without a display; only `build` touches
 //! libadwaita. Installing `win.show-shortcuts` belongs to the window.
 
-// Consumers arrive with the window and smoke tasks of this milestone.
-#![allow(dead_code)]
-
-use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::glib;
 
 use super::accelerators::{Section, ShortcutEntry};
 
@@ -131,29 +126,6 @@ pub(super) fn build(table: &[ShortcutEntry]) -> Result<adw::ShortcutsDialog, Sec
     Ok(dialog)
 }
 
-/// Registers a widget type with GObject and returns it.
-type TypeRegistration = fn() -> glib::Type;
-
-/// Names of the libadwaita types the shell relies on (NFR-13), with the
-/// registration function of each.
-const REQUIRED_WIDGETS: [(&str, TypeRegistration); 5] = [
-    ("AdwBanner", adw::Banner::static_type),
-    ("AdwOverlaySplitView", adw::OverlaySplitView::static_type),
-    ("AdwBreakpoint", adw::Breakpoint::static_type),
-    ("AdwAlertDialog", adw::AlertDialog::static_type),
-    ("AdwShortcutsDialog", adw::ShortcutsDialog::static_type),
-];
-
-/// The widget types of NFR-13 that the running libadwaita does not provide:
-/// empty on a supported runtime. The smoke calls it at startup.
-pub(super) fn runtime_widgets_available() -> Vec<&'static str> {
-    REQUIRED_WIDGETS
-        .iter()
-        .filter(|(_, register)| !register().is_a(glib::Type::OBJECT))
-        .map(|(name, _)| *name)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,10 +216,5 @@ mod tests {
             sections(&table).err(),
             Some(SectionsFault::MissingLabel("win.unnamed"))
         );
-    }
-
-    #[test]
-    fn the_runtime_provides_every_widget_the_shell_uses() {
-        assert_eq!(runtime_widgets_available(), Vec::<&str>::new());
     }
 }

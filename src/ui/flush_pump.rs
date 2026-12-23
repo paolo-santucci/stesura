@@ -1,4 +1,3 @@
-#![allow(dead_code)] // Wired by the book editor and window tasks of M6.
 //! Deadline timer and poll for the background flush.
 //!
 //! The pump is one `glib::timeout_add_local_once` armed at the session's
@@ -61,15 +60,17 @@ pub(super) fn decide_pump(
     }
 }
 
-/// The flush state as the banner and the corner status read it.
-#[derive(Clone, Debug)]
+/// The flush state as the banner and the corner status read it. The class of a
+/// failure is not carried: the banner reads it from the session's `FlushState`
+/// on every poll (FR-62), so a copy here could only go stale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FlushSnapshot {
     /// Every edit is durable.
     Saved,
     /// Edits wait for a flush, or one is running.
     Saving,
-    /// The last flush failed with this outcome.
-    Failed(StorageFailure),
+    /// The last flush failed.
+    Failed,
 }
 
 impl FlushSnapshot {
@@ -78,28 +79,18 @@ impl FlushSnapshot {
         match state {
             FlushState::Clean => Self::Saved,
             FlushState::Dirty => Self::Saving,
-            FlushState::Failed(failure) => Self::Failed(failure.clone()),
+            FlushState::Failed(_) => Self::Failed,
         }
     }
 }
 
-#[cfg(test)]
-impl PartialEq for FlushSnapshot {
-    fn eq(&self, other: &Self) -> bool {
-        matches!(
-            (self, other),
-            (Self::Saved, Self::Saved) | (Self::Saving, Self::Saving)
-        )
-    }
-}
-
 /// How a wait for a clean session ended.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WaitOutcome {
     /// Every edit is durable.
     Clean,
     /// A flush failed; the text is not durable.
-    Failed(StorageFailure),
+    Failed,
     /// The budget passed with the text still not durable.
     TimedOut,
 }
@@ -126,7 +117,7 @@ impl CleanWait {
     pub(super) fn step(&mut self, state: &FlushState, now: Instant) -> Option<WaitOutcome> {
         match state {
             FlushState::Clean => Some(WaitOutcome::Clean),
-            FlushState::Failed(failure) => Some(WaitOutcome::Failed(failure.clone())),
+            FlushState::Failed(_) => Some(WaitOutcome::Failed),
             FlushState::Dirty if now >= self.expires => Some(WaitOutcome::TimedOut),
             FlushState::Dirty => None,
         }
@@ -340,6 +331,39 @@ mod tests {
         assert_eq!(decision, PumpDecision::Arm(Duration::from_secs(5)));
     }
 
+    /// One value of every failure class, so no class falls out of a mapping.
+    fn every_failure_class() -> Vec<StorageFailure> {
+        vec![
+            StorageFailure::ExternalChange,
+            StorageFailure::NothingWritten {
+                cause: Arc::new(Error::Serialization),
+            },
+            StorageFailure::PartiallyPublished { recovered: false },
+            StorageFailure::RecoveryRequired { recovered: true },
+            unrecoverable(),
+        ]
+    }
+
+    #[test]
+    fn every_failure_class_is_a_failed_snapshot() {
+        for failure in every_failure_class() {
+            assert_eq!(
+                FlushSnapshot::from_state(&FlushState::Failed(failure)),
+                FlushSnapshot::Failed
+            );
+        }
+    }
+
+    #[test]
+    fn every_failure_class_ends_a_wait_as_failed() {
+        let start = Instant::now();
+        for failure in every_failure_class() {
+            let mut wait = CleanWait::new(BUDGET, start);
+            let outcome = wait.step(&FlushState::Failed(failure), start);
+            assert_eq!(outcome, Some(WaitOutcome::Failed));
+        }
+    }
+
     #[test]
     fn snapshot_maps_each_state() {
         assert_eq!(
@@ -350,11 +374,10 @@ mod tests {
             FlushSnapshot::from_state(&FlushState::Dirty),
             FlushSnapshot::Saving
         );
-        let failed = FlushSnapshot::from_state(&FlushState::Failed(StorageFailure::ExternalChange));
-        assert!(matches!(
-            failed,
-            FlushSnapshot::Failed(StorageFailure::ExternalChange)
-        ));
+        assert_eq!(
+            FlushSnapshot::from_state(&FlushState::Failed(StorageFailure::ExternalChange)),
+            FlushSnapshot::Failed
+        );
     }
 
     #[test]
@@ -392,9 +415,6 @@ mod tests {
         let mut wait = CleanWait::new(BUDGET, start);
         let state = FlushState::Failed(StorageFailure::ExternalChange);
         let outcome = wait.step(&state, start + Duration::from_millis(10));
-        assert!(matches!(
-            outcome,
-            Some(WaitOutcome::Failed(StorageFailure::ExternalChange))
-        ));
+        assert_eq!(outcome, Some(WaitOutcome::Failed));
     }
 }

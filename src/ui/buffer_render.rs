@@ -333,7 +333,6 @@ pub(super) fn fill(target: &RenderTarget<'_>, layouts: &[ChapterLayout]) {
                 start,
                 head: gtk::Label::new(chapter.title.as_deref()),
                 title: chapter.title.clone(),
-                sheet: None,
             },
         ));
     }

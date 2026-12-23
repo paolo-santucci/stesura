@@ -27,11 +27,16 @@
 //! single display-level provider is reloaded, not duplicated, on every theme
 //! or zoom change.
 //!
-//! <!-- CANON GAP: the Contrast::Brighter variant and the Night and Light
-//!      profiles are not selectable yet (OQ-M6-10); the view always builds
-//!      Paper, with the system high-contrast variant when the system asks. -->
-
-#![allow(dead_code)] // Composed into the project window by TASK-32 and TASK-39.
+//! <!-- CANON GAP: the Night profile is not selectable yet (OQ-M6-10); the
+//!      view always builds Paper, with the system high-contrast variant when
+//!      the system asks. -->
+//!
+//! Chapter heads (FR-20 to FR-22): the text layout reserves the head space
+//! (see [`chapter_heads::head_reserve`]); the view only tells its owner, through
+//! [`ManuscriptView::connect_layout_changed`], when the sheets may have moved,
+//! so that the owner places the head overlays. The call runs on an idle of
+//! `G_PRIORITY_HIGH_IDLE`, which precedes the frame clock, so a head is never
+//! painted at a stale place.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ops::Range;
@@ -41,15 +46,10 @@ use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
-use super::page_theme::{self, Color, Contrast, Desk, PageTheme, PageWidth, Profile};
+use super::chapter_heads::head_reserve;
+use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 
-/// `type.body.size` default, logical pixels at zoom 1.0 (bible 4.3).
-const BODY_EM_PX: f64 = 17.0;
-/// `type.chapter-head` space above the first line: 4 em (bible 4.3).
-const HEAD_ABOVE_EM: f64 = 4.0;
-/// `type.chapter-head` space below the head: 2 em (bible 4.3).
-const HEAD_BELOW_EM: f64 = 2.0;
 /// `page.width + 2 x 24 px` rule of bible 4.4: extra window width the sheet needs.
 const NARROW_EXTRA: f64 = 48.0;
 /// Width of the sheet border in high contrast (bible 4.5).
@@ -100,16 +100,17 @@ pub(super) fn high_contrast_edge(theme: &PageTheme, contrast: Contrast) -> Optio
     None
 }
 
-/// Page geometry for `theme` at zoom 1.0; `head_space` is the space above and
-/// below the chapter head in pixels, `(0, 0)` for an untitled chapter.
-pub(super) fn sheet_metrics(theme: &PageTheme, head_space: (f64, f64)) -> SheetMetrics {
+/// Page geometry for `theme` at zoom 1.0. `head_above` is the space the chapter
+/// head takes between `page.pad-top` and the first line in pixels (4 em, the
+/// head line and 2 em: [`head_reserve`]); no head space hangs below the sheet.
+pub(super) fn sheet_metrics(theme: &PageTheme, head_above: f64) -> SheetMetrics {
     SheetMetrics {
         width: f64::from(theme.page_width),
         pad_x: f64::from(theme.pad_x),
         pad_top: f64::from(theme.pad_top),
         pad_bottom: f64::from(theme.pad_bottom),
-        head_above: head_space.0,
-        head_below: head_space.1,
+        head_above,
+        head_below: 0.0,
         narrow_extra: NARROW_EXTRA,
     }
 }
@@ -154,15 +155,17 @@ mod imp {
         /// Left-gravity marks, one per chapter, at its first character.
         pub(super) chapter_starts: RefCell<Vec<gtk::TextMark>>,
         pub(super) zoom: Cell<f64>,
-        pub(super) page_width: Cell<PageWidth>,
-        /// Space above and below the chapter head in pixels at zoom 1.0.
-        pub(super) head_space: Cell<(f64, f64)>,
         pub(super) theme: Cell<PageTheme>,
         pub(super) contrast: Cell<Contrast>,
         pub(super) paste_handler: RefCell<Option<PasteHandler>>,
         pub(super) capture: OnceCell<gtk::ShortcutController>,
-        /// The adjustment whose `value-changed` is connected, with its handler.
-        pub(super) vadjustment: RefCell<Option<(gtk::Adjustment, glib::SignalHandlerId)>>,
+        /// The adjustment whose `value-changed` and `changed` are connected, with
+        /// the two handlers.
+        pub(super) vadjustment: RefCell<Option<(gtk::Adjustment, [glib::SignalHandlerId; 2])>>,
+        /// Told, on an idle, that the sheets may have moved.
+        pub(super) layout_listener: RefCell<Option<Rc<dyn Fn()>>>,
+        /// True while that idle is queued, so many changes make one call.
+        pub(super) layout_queued: Cell<bool>,
     }
 
     impl Default for ManuscriptView {
@@ -170,13 +173,13 @@ mod imp {
             Self {
                 chapter_starts: RefCell::default(),
                 zoom: Cell::new(page_theme::ZOOM_DEFAULT),
-                page_width: Cell::new(PageWidth::Regular),
-                head_space: Cell::new((0.0, 0.0)),
                 theme: Cell::new(PageTheme::paper()),
                 contrast: Cell::new(Contrast::Standard),
                 paste_handler: RefCell::default(),
                 capture: OnceCell::new(),
                 vadjustment: RefCell::default(),
+                layout_listener: RefCell::default(),
+                layout_queued: Cell::new(false),
             }
         }
     }
@@ -281,12 +284,17 @@ mod imp {
     }
 
     impl ManuscriptView {
-        /// Connects `value-changed` of the current vertical adjustment, and
-        /// disconnects it from the previous one.
+        /// Connects `value-changed` and `changed` of the current vertical
+        /// adjustment, and disconnects them from the previous one. A change of
+        /// value shows other sheets; a change of range means the text layout
+        /// settled (GTK lays long text out in the background) and the sheets
+        /// moved with it.
         fn watch_vadjustment(&self) {
             let view = self.obj();
-            if let Some((old, handler)) = self.vadjustment.take() {
-                old.disconnect(handler);
+            if let Some((old, handlers)) = self.vadjustment.take() {
+                for handler in handlers {
+                    old.disconnect(handler);
+                }
             }
             let Some(adjustment) = view.vadjustment() else {
                 return;
@@ -295,9 +303,19 @@ mod imp {
             let handler = adjustment.connect_value_changed(move |_| {
                 if let Some(view) = weak.upgrade() {
                     view.queue_draw();
+                    // Other sheets may have come into view.
+                    view.imp().queue_layout_notice();
                 }
             });
-            self.vadjustment.replace(Some((adjustment, handler)));
+            let weak = view.downgrade();
+            let range_handler = adjustment.connect_changed(move |_| {
+                if let Some(view) = weak.upgrade() {
+                    view.queue_draw();
+                    view.imp().queue_layout_notice();
+                }
+            });
+            self.vadjustment
+                .replace(Some((adjustment, [handler, range_handler])));
         }
 
         /// Rebuilds the theme from the system settings, reloads the page
@@ -309,8 +327,7 @@ mod imp {
             } else {
                 Contrast::Standard
             };
-            let theme = PageTheme::new(Profile::Paper, contrast, style.is_dark())
-                .with_width(self.page_width.get());
+            let theme = PageTheme::new(Profile::Paper, contrast, style.is_dark());
             self.contrast.set(contrast);
             self.theme.set(theme);
             page_theme::install(&theme, self.zoom.get());
@@ -318,7 +335,7 @@ mod imp {
         }
 
         pub(super) fn metrics(&self) -> SheetMetrics {
-            sheet_metrics(&self.theme.get(), self.head_space.get())
+            sheet_metrics(&self.theme.get(), head_reserve(BODY_SIZE_PX))
         }
 
         /// Re-reads every margin for the current theme, zoom and width, then
@@ -331,6 +348,28 @@ mod imp {
             self.apply_column_margins(f64::from(view.width()));
             view.queue_resize();
             view.queue_draw();
+            self.queue_layout_notice();
+        }
+
+        /// Asks for one call of the layout listener on an idle that runs before
+        /// the next frame; does nothing without a listener or while one is queued.
+        pub(super) fn queue_layout_notice(&self) {
+            if self.layout_listener.borrow().is_none() || self.layout_queued.replace(true) {
+                return;
+            }
+            let weak = self.obj().downgrade();
+            glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+                if let Some(view) = weak.upgrade() {
+                    let imp = view.imp();
+                    imp.layout_queued.set(false);
+                    // The borrow ends before the listener runs: it may reach back.
+                    let listener = imp.layout_listener.borrow().clone();
+                    if let Some(listener) = listener {
+                        listener();
+                    }
+                }
+                glib::ControlFlow::Break
+            });
         }
 
         /// Sets the side margins for `width`; does nothing before the first
@@ -347,6 +386,7 @@ mod imp {
             view.set_left_margin(left);
             view.set_right_margin(right);
             view.queue_draw();
+            self.queue_layout_notice();
         }
 
         /// BelowText layer: the desk, then the sheet of each visible chapter.
@@ -426,23 +466,25 @@ impl ManuscriptView {
     pub(super) fn set_chapter_starts(&self, marks: Vec<gtk::TextMark>) {
         self.imp().chapter_starts.replace(marks);
         self.queue_draw();
+        self.imp().queue_layout_notice();
     }
 
     /// Tells the view that a buffer apply ended: text, marks or heads moved.
     pub(super) fn buffer_applied(&self) {
         self.queue_draw();
+        self.imp().queue_layout_notice();
     }
 
-    /// Sets the space above and below the chapter head in pixels at zoom 1.0.
-    /// `(0, 0)` for books whose chapters show no head.
-    pub(super) fn set_head_space(&self, above: f64, below: f64) {
-        self.imp().head_space.set((above, below));
-        self.imp().apply_layout();
+    /// Sets the function called, once on an idle, after a change that may have
+    /// moved the sheets: the layout (width, zoom, theme), the buffer, the chapter
+    /// marks or the scroll position. The owner places the chapter heads there.
+    pub(super) fn connect_layout_changed(&self, listener: impl Fn() + 'static) {
+        self.imp().layout_listener.replace(Some(Rc::new(listener)));
     }
 
-    /// The head space of a titled chapter: 4 em above, 2 em below.
-    pub(super) fn titled_head_space() -> (f64, f64) {
-        (HEAD_ABOVE_EM * BODY_EM_PX, HEAD_BELOW_EM * BODY_EM_PX)
+    /// The page theme in use, for the owner of the chapter heads.
+    pub(super) fn theme(&self) -> PageTheme {
+        self.imp().theme.get()
     }
 
     pub(super) fn zoom(&self) -> f64 {
@@ -457,13 +499,6 @@ impl ManuscriptView {
         imp.zoom.set(zoom);
         page_theme::install(&imp.theme.get(), zoom);
         imp.apply_layout();
-    }
-
-    /// Sets the sheet width setting (bible 4.4).
-    pub(super) fn set_page_width(&self, width: PageWidth) {
-        let imp = self.imp();
-        imp.page_width.set(width);
-        imp.refresh_theme();
     }
 
     /// Sets the function that receives the clipboard text of a paste.
@@ -596,24 +631,49 @@ mod tests {
     fn edge_is_the_ink_colour_only_in_high_contrast() {
         let paper = PageTheme::paper();
         assert_eq!(high_contrast_edge(&paper, Contrast::Standard), None);
-        assert_eq!(high_contrast_edge(&paper, Contrast::Brighter), None);
         let high = PageTheme::new(Profile::Paper, Contrast::High, false);
         assert_eq!(high_contrast_edge(&high, Contrast::High), Some(high.ink));
     }
 
     #[test]
     fn metrics_carry_the_theme_geometry_and_the_narrow_rule() {
-        let theme = PageTheme::paper().with_width(PageWidth::Wide);
-        let metrics = sheet_metrics(&theme, (68.0, 34.0));
-        assert_eq!((metrics.width, metrics.pad_x), (900.0, 56.0));
+        let metrics = sheet_metrics(&PageTheme::paper(), 129.0);
+        assert_eq!((metrics.width, metrics.pad_x), (720.0, 72.0));
         assert_eq!((metrics.pad_top, metrics.pad_bottom), (70.0, 90.0));
-        assert_eq!((metrics.head_above, metrics.head_below), (68.0, 34.0));
+        assert_eq!((metrics.head_above, metrics.head_below), (129.0, 0.0));
         assert_eq!(metrics.narrow_extra, 48.0);
     }
 
     #[test]
+    fn the_first_sheet_reaches_pad_top_plus_the_head_reserve_above_its_text() {
+        // FR-22: pad-top, then 4 em, the head line and 2 em, before the first line.
+        let metrics = sheet_metrics(&PageTheme::paper(), head_reserve(BODY_SIZE_PX));
+        assert_eq!(vertical_margins(&metrics, 1.0), (199, 90));
+    }
+
+    #[test]
+    fn the_text_gap_between_two_sheets_is_exactly_their_reach() {
+        // FR-18: the bottom reach of one sheet plus the top reach of the next
+        // must equal the space the text layout puts between them, or the
+        // sheets would overlap or leave a gap that moves with the zoom.
+        use crate::ui::format_tags::TagMetrics;
+        let theme = PageTheme::paper();
+        let metrics = sheet_metrics(&theme, head_reserve(BODY_SIZE_PX));
+        for zoom in [0.5, 1.0, 2.0] {
+            let gap = TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme);
+            let reach =
+                (metrics.pad_bottom + metrics.head_below + metrics.head_above + metrics.pad_top)
+                    * zoom;
+            assert!(
+                (gap - reach).abs() < 1e-9,
+                "zoom {zoom}: {gap} against {reach}"
+            );
+        }
+    }
+
+    #[test]
     fn column_margins_centre_the_text_in_the_sheet() {
-        let metrics = sheet_metrics(&PageTheme::paper(), (0.0, 0.0));
+        let metrics = sheet_metrics(&PageTheme::paper(), 0.0);
         assert_eq!(column_margins(&metrics, 1.0, 1000.0), (212, 212));
         // Narrow window: 24 px each side of the sheet plus the reduced 24 px pad.
         assert_eq!(column_margins(&metrics, 1.0, 400.0), (48, 48));
@@ -623,9 +683,9 @@ mod tests {
 
     #[test]
     fn vertical_margins_are_the_sheet_reach_above_and_below() {
-        let metrics = sheet_metrics(&PageTheme::paper(), (68.0, 34.0));
-        assert_eq!(vertical_margins(&metrics, 1.0), (138, 124));
-        assert_eq!(vertical_margins(&metrics, 2.0), (276, 248));
+        let metrics = sheet_metrics(&PageTheme::paper(), 129.0);
+        assert_eq!(vertical_margins(&metrics, 1.0), (199, 90));
+        assert_eq!(vertical_margins(&metrics, 2.0), (398, 180));
     }
 
     fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {

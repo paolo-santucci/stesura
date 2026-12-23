@@ -6,12 +6,11 @@
 //! [`page_stylesheet`] produces from the same value, so both share one source
 //! of truth. Chrome CSS (`style.rs`) holds no colour literal.
 //!
-//! Paper is the only profile the author can select (OQ-M6-10); Night, Light
-//! and the Brighter Interface variant are declared so later work only has to
-//! expose them. Zoom is a layout scale on top of the system text scale and is
+//! Paper is the only profile the author can select (OQ-M6-10); Night is
+//! declared so later work only has to expose it. The Light profile, the
+//! Brighter Interface variant and the wider sheet settings belong to the
+//! page-profile preferences of M13 and are not declared yet. Zoom is a layout scale on top of the system text scale and is
 //! regenerated as one rule (`zoom_rule`) in the same provider.
-
-#![allow(dead_code)] // Wired by later M6 tasks (the window loads it, the view reads it).
 
 use std::cell::RefCell;
 
@@ -23,6 +22,10 @@ pub(super) const ZOOM_MIN: f64 = 0.5;
 pub(super) const ZOOM_MAX: f64 = 2.0;
 /// Zoom at start and after Ctrl+0.
 pub(super) const ZOOM_DEFAULT: f64 = 1.0;
+/// `type.body.size` of the page tokens (bible 4.3), in pixels at zoom 1. One
+/// em of the page: the head space, the indents and the scene breaks are
+/// multiples of it.
+pub(super) const BODY_SIZE_PX: f64 = 17.0;
 
 /// An opaque sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,25 +61,14 @@ impl Color {
 pub(super) enum Profile {
     Paper,
     Night,
-    Light,
 }
 
 /// The contrast variant of bible 4.5.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Contrast {
     Standard,
-    /// Brighter Interface (UX-06): stronger muted ink.
-    Brighter,
     /// System high contrast: black on white (white on black for Night).
     High,
-}
-
-/// The sheet width setting of bible 4.4.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PageWidth {
-    Regular,
-    Wide,
-    Wider,
 }
 
 /// What lies around the sheet.
@@ -123,13 +115,11 @@ const NIGHT_INK: Color = Color::rgb(0xd6, 0xd2, 0xc6);
 const NIGHT_INK_MUTED: Color = Color::rgb(0x91, 0x8b, 0x7d);
 const NIGHT_INK_DIM: Color = Color::rgb(0x7c, 0x7a, 0x74);
 const NIGHT_ORNAMENT: Color = Color::rgb(0xc9, 0xa8, 0x6a);
-const BRIGHTER_MUTED_LIGHT: Color = Color::rgb(0x5f, 0x5a, 0x4f);
-const BRIGHTER_MUTED_NIGHT: Color = Color::rgb(0xa3, 0x9d, 0x8f);
 const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 const BLACK: Color = Color::rgb(0x00, 0x00, 0x00);
 
 impl PageTheme {
-    /// Paper on the light scheme, standard contrast, regular width.
+    /// Paper on the light scheme, standard contrast.
     pub(super) fn paper() -> Self {
         Self::new(Profile::Paper, Contrast::Standard, false)
     }
@@ -137,7 +127,7 @@ impl PageTheme {
     /// The tokens of bible 4.1 and 4.5 for `profile`; `dark_scheme` is the
     /// chrome's scheme and only changes the Paper desk.
     pub(super) fn new(profile: Profile, contrast: Contrast, dark_scheme: bool) -> Self {
-        let (desk, sheet, ink, mut ink_muted, ink_dim, ornament, mut sheet_edge) = match profile {
+        let (desk, sheet, ink, ink_muted, ink_dim, ornament, sheet_edge) = match profile {
             Profile::Paper => (
                 if dark_scheme {
                     Desk::ViewBackground
@@ -166,18 +156,6 @@ impl PageTheme {
                     border: Some(Color::rgb(0x2e, 0x2d, 0x2b)),
                 },
             ),
-            Profile::Light => (
-                Desk::Fixed(Color::rgb(0xef, 0xed, 0xe8)),
-                PAPER_SHEET,
-                PAPER_INK,
-                PAPER_INK_MUTED,
-                PAPER_INK_DIM,
-                PAPER_ORNAMENT,
-                SheetEdge {
-                    shadow_alpha: None,
-                    border: Some(Color::rgb(0xe2, 0xdf, 0xd8)),
-                },
-            ),
         };
         let mut theme = Self {
             desk,
@@ -194,23 +172,11 @@ impl PageTheme {
         };
         match contrast {
             Contrast::Standard => {}
-            Contrast::Brighter => {
-                ink_muted = if profile == Profile::Night {
-                    BRIGHTER_MUTED_NIGHT
-                } else {
-                    BRIGHTER_MUTED_LIGHT
-                };
-                theme.ink_muted = ink_muted;
-            }
             Contrast::High => {
                 let (high_sheet, high_ink) = if profile == Profile::Night {
                     (BLACK, WHITE)
                 } else {
                     (WHITE, BLACK)
-                };
-                sheet_edge = SheetEdge {
-                    shadow_alpha: None,
-                    border: Some(high_ink),
                 };
                 theme.sheet = high_sheet;
                 theme.ink = high_ink;
@@ -218,22 +184,13 @@ impl PageTheme {
                 // Focus-mode dimming is replaced by a margin bar in this mode.
                 theme.ink_dim = high_ink;
                 theme.ornament = high_ink;
-                theme.sheet_edge = sheet_edge;
+                theme.sheet_edge = SheetEdge {
+                    shadow_alpha: None,
+                    border: Some(high_ink),
+                };
             }
         }
         theme
-    }
-
-    /// The same theme with the geometry of `width` (bible 4.4).
-    pub(super) fn with_width(mut self, width: PageWidth) -> Self {
-        let (page_width, pad_x) = match width {
-            PageWidth::Regular => (720, 72),
-            PageWidth::Wide => (900, 56),
-            PageWidth::Wider => (1080, 40),
-        };
-        self.page_width = page_width;
-        self.pad_x = pad_x;
-        self
     }
 }
 
@@ -361,12 +318,9 @@ mod tests {
     }
 
     #[test]
-    fn wider_widths_keep_vertical_padding() {
-        let wide = PageTheme::paper().with_width(PageWidth::Wide);
-        let wider = PageTheme::paper().with_width(PageWidth::Wider);
-        assert_eq!((wide.page_width, wide.pad_x), (900, 56));
-        assert_eq!((wider.page_width, wider.pad_x), (1080, 40));
-        assert_eq!((wider.pad_top, wider.pad_bottom), (70, 90));
+    fn the_body_size_is_seventeen_pixels() {
+        // Bible 4.3 `type.body.size`: the em of every head and paragraph rule.
+        assert_eq!(BODY_SIZE_PX, 17.0);
     }
 
     #[test]
@@ -392,30 +346,18 @@ mod tests {
 
     #[test]
     fn every_profile_keeps_text_readable() {
-        for profile in [Profile::Paper, Profile::Night, Profile::Light] {
-            for contrast_mode in [Contrast::Standard, Contrast::Brighter] {
-                let theme = PageTheme::new(profile, contrast_mode, false);
-                assert!(contrast(theme.ink, theme.sheet) >= 10.0, "{profile:?} ink");
-                assert!(
-                    contrast(theme.ink_muted, theme.sheet) >= 4.5,
-                    "{profile:?} muted"
-                );
-                assert!(
-                    contrast(theme.ink_dim, theme.sheet) >= 3.0,
-                    "{profile:?} dim"
-                );
-            }
+        for profile in [Profile::Paper, Profile::Night] {
+            let theme = PageTheme::new(profile, Contrast::Standard, false);
+            assert!(contrast(theme.ink, theme.sheet) >= 10.0, "{profile:?} ink");
+            assert!(
+                contrast(theme.ink_muted, theme.sheet) >= 4.5,
+                "{profile:?} muted"
+            );
+            assert!(
+                contrast(theme.ink_dim, theme.sheet) >= 3.0,
+                "{profile:?} dim"
+            );
         }
-    }
-
-    #[test]
-    fn brighter_interface_raises_muted_ink() {
-        let paper = PageTheme::new(Profile::Paper, Contrast::Brighter, false);
-        let night = PageTheme::new(Profile::Night, Contrast::Brighter, false);
-        assert_eq!(paper.ink_muted.css(), "#5f5a4f");
-        assert_eq!(night.ink_muted.css(), "#a39d8f");
-        assert!(contrast(paper.ink_muted, paper.sheet) >= 6.5);
-        assert!(contrast(night.ink_muted, night.sheet) >= 5.8);
     }
 
     #[test]
@@ -425,8 +367,8 @@ mod tests {
             Desk::ViewBackground
         );
         assert_eq!(
-            PageTheme::new(Profile::Light, Contrast::Standard, true).desk,
-            Desk::Fixed(Color::rgb(0xef, 0xed, 0xe8))
+            PageTheme::new(Profile::Night, Contrast::Standard, true).desk,
+            Desk::Fixed(Color::rgb(0x19, 0x19, 0x19))
         );
     }
 
@@ -434,25 +376,20 @@ mod tests {
     fn sheet_edge_follows_the_profile() {
         let paper = PageTheme::paper().sheet_edge;
         let night = PageTheme::new(Profile::Night, Contrast::Standard, false).sheet_edge;
-        let light = PageTheme::new(Profile::Light, Contrast::Standard, false).sheet_edge;
         assert_eq!((paper.shadow_alpha, paper.border), (Some(0.45), None));
         assert_eq!(night.shadow_alpha, Some(0.7));
         assert_eq!(night.border, Some(Color::rgb(0x2e, 0x2d, 0x2b)));
-        assert_eq!(light.shadow_alpha, None);
-        assert_eq!(light.border, Some(Color::rgb(0xe2, 0xdf, 0xd8)));
     }
 
     #[test]
     fn high_contrast_uses_black_on_white_and_one_pixel_ink_edge() {
-        for profile in [Profile::Paper, Profile::Light] {
-            let theme = PageTheme::new(profile, Contrast::High, false);
-            assert_eq!(theme.sheet.css(), "#ffffff");
-            assert_eq!(theme.ink.css(), "#000000");
-            assert_eq!(theme.ink_muted, theme.ink);
-            assert_eq!(theme.sheet_edge.shadow_alpha, None);
-            assert_eq!(theme.sheet_edge.border, Some(theme.ink));
-            assert!(contrast(theme.ink_muted, theme.sheet) >= 7.0);
-        }
+        let theme = PageTheme::new(Profile::Paper, Contrast::High, false);
+        assert_eq!(theme.sheet.css(), "#ffffff");
+        assert_eq!(theme.ink.css(), "#000000");
+        assert_eq!(theme.ink_muted, theme.ink);
+        assert_eq!(theme.sheet_edge.shadow_alpha, None);
+        assert_eq!(theme.sheet_edge.border, Some(theme.ink));
+        assert!(contrast(theme.ink_muted, theme.sheet) >= 7.0);
         let night = PageTheme::new(Profile::Night, Contrast::High, false);
         assert_eq!(
             (night.sheet.css(), night.ink.css()),

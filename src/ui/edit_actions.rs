@@ -51,7 +51,6 @@
 //! The module draws nothing: no token, anatomy or motion of the UI canon is
 //! used here. The menu entries (bible 6.1) and the tags (`type.body.indent`,
 //! `type.poetry.inset`) are built by the window and by `format_tags`.
-#![allow(dead_code)] // Wired by the window composition (TASK-39).
 
 use std::ops::Range;
 use std::rc::{Rc, Weak};
@@ -303,11 +302,9 @@ impl EditActions {
 fn bind_capture_shortcuts(controller: &gtk::ShortcutController) -> usize {
     let mut added = 0;
     for entry in SHORTCUTS {
-        let on_page = matches!(
-            entry.scope,
-            Scope::PageCapture | Scope::PageCaptureAndWindow
-        );
-        if !on_page || EditAction::from_full_name(entry.action).is_none() {
+        if entry.scope != Scope::PageCaptureAndWindow
+            || EditAction::from_full_name(entry.action).is_none()
+        {
             continue;
         }
         for accelerator in entry.accelerators {
@@ -530,12 +527,7 @@ mod tests {
     fn only_undo_and_redo_are_bound_on_the_page() {
         let on_page: Vec<EditAction> = SHORTCUTS
             .iter()
-            .filter(|entry| {
-                matches!(
-                    entry.scope,
-                    Scope::PageCapture | Scope::PageCaptureAndWindow
-                )
-            })
+            .filter(|entry| entry.scope == Scope::PageCaptureAndWindow)
             .filter_map(|entry| EditAction::from_full_name(entry.action))
             .collect();
         assert_eq!(on_page, vec![EditAction::Undo, EditAction::Redo]);

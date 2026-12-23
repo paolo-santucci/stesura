@@ -68,7 +68,7 @@ pub(super) fn register(
 
 #[cfg(test)]
 mod tests {
-    use super::super::window::SHELL_ACCELERATORS;
+    use super::super::accelerators::SHELL_ACCELERATORS;
     use super::FeatureAction;
     use stesura_core::features::{
         validate, ActionDescriptor, DefinitionFault, FeatureDescriptor, FeatureRegistry, Platform,

@@ -69,6 +69,17 @@ impl FlushSchedule {
         self.retry_at = now.checked_add(RETRY_INTERVAL);
     }
 
+    /// Makes the pending flush due at `now`, ahead of its deadline. It does
+    /// nothing when no edit is pending or the schedule is suspended, so a
+    /// request never overrides the stop after an external change or an
+    /// unrecoverable failure (M5D-08).
+    pub fn make_due(&mut self, now: Instant) {
+        if self.suspended || !self.is_dirty() {
+            return;
+        }
+        self.retry_at = Some(now);
+    }
+
     /// Stops all deadlines while an external change or an unrecoverable
     /// failure needs a decision. Unflushed edits stay counted as dirty.
     pub fn suspend(&mut self) {
@@ -203,5 +214,30 @@ mod tests {
         schedule.record_failure(clock.now());
         let _ = schedule.due_at();
         assert!(t0 <= clock.now());
+    }
+
+    #[test]
+    fn make_due_brings_a_pending_deadline_to_now() {
+        let clock = ManualClock::new();
+        let mut schedule = FlushSchedule::new();
+        schedule.note_edit(clock.now());
+        let now = clock.now() + ms(10);
+        assert!(!schedule.is_due(now));
+        schedule.make_due(now);
+        assert!(schedule.is_due(now));
+    }
+
+    #[test]
+    fn make_due_does_nothing_when_clean_or_suspended() {
+        let clock = ManualClock::new();
+        let mut schedule = FlushSchedule::new();
+        schedule.make_due(clock.now());
+        assert_eq!(schedule.due_at(), None);
+        schedule.note_edit(clock.now());
+        schedule.suspend();
+        schedule.make_due(clock.now());
+        assert_eq!(schedule.due_at(), None);
+        schedule.resume();
+        assert_eq!(schedule.due_at(), Some(clock.now() + ms(800)));
     }
 }

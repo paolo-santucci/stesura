@@ -247,6 +247,16 @@ def floor_violations(workflow):
     return []
 
 
+def root_floor_violations(workflow):
+    """The root crate has its own counted floor, so shell tests cannot silently vanish."""
+    floor = re.search(r'(?m)^\s*test "\$root_passed" -ge (\d+)$', workflow)
+    if not floor:
+        return ["root crate tests have no counted floor"]
+    if int(floor[1]) < ROOT_TEST_FLOOR:
+        return [f"root test floor {floor[1]} is below {ROOT_TEST_FLOOR}"]
+    return []
+
+
 def workflow_steps(workflow):
     return re.split(r"(?m)^      - ", workflow)[1:]
 
@@ -293,6 +303,10 @@ GOLDEN_DIFFS = {
 }
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
 KEYBOARD_BUILD = "cargo build --locked -p stesura"
+ROOT_TEST_FLOOR = 22
+ROOT_TESTS = "cargo test --locked -p stesura 2>&1 | tee root-tests.log"
+ROOT_NO_IGNORED = 'test "$root_ignored" -eq 0'
+KEYBOARD_UNIT_TESTS = "python3 -m unittest discover -s tests -p keyboard_smoke.py"
 SANDBOX_ITALIAN_SMOKE = (
     "xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it "
     f"--env=LANG=it_IT.UTF-8 {APP_ID} --smoke --expect-locale it"
@@ -344,12 +358,22 @@ def smoke_violations(workflow):
     return found
 
 
+def root_and_script_violations(workflow):
+    """The root crate tests and the display-free keyboard script tests are blocking steps."""
+    return [
+        *gate_violations(workflow, "root crate tests", [ROOT_TESTS, ROOT_NO_IGNORED]),
+        *root_floor_violations(workflow),
+        *gate_violations(workflow, "keyboard script unit tests", [KEYBOARD_UNIT_TESTS]),
+    ]
+
+
 def workflow_violations(workflow):
     """Name every part of the application workflow contract that the text breaks."""
     return [
         *path_filter_violations(workflow),
         *apt_violations(workflow),
         *floor_violations(workflow),
+        *root_and_script_violations(workflow),
         *audit_violations(workflow),
         *workspace_test_violations(workflow),
         *smoke_violations(workflow),
@@ -411,6 +435,29 @@ class ApplicationWorkflowTests(unittest.TestCase):
         floor = re.search(r'"\$passed" -ge \d+', self.workflow)[0]
         found = self.violations_after(floor, '"$passed" -ge 67')
         self.assertIn(f"core test floor 67 is below {CORE_TEST_FLOOR}", found)
+
+    def test_missing_root_crate_tests_are_rejected(self):
+        found = self.violations_after(f"{ROOT_TESTS}\n", "true\n")
+        self.assertIn(f"root crate tests: lacks {ROOT_TESTS}", found)
+
+    def test_lowered_root_test_floor_is_rejected(self):
+        floor = re.search(r'"\$root_passed" -ge \d+', self.workflow)[0]
+        found = self.violations_after(floor, f'"$root_passed" -ge {ROOT_TEST_FLOOR - 1}')
+        self.assertIn(f"root test floor {ROOT_TEST_FLOOR - 1} is below {ROOT_TEST_FLOOR}", found)
+
+    def test_non_blocking_root_crate_tests_are_rejected(self):
+        name = "      - name: Root crate tests (counted)\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("root crate tests: may be skipped or ignored", found)
+
+    def test_missing_keyboard_script_unit_tests_are_rejected(self):
+        found = self.violations_after(KEYBOARD_UNIT_TESTS, "true")
+        self.assertIn(f"keyboard script unit tests: no step runs {KEYBOARD_UNIT_TESTS}", found)
+
+    def test_non_blocking_keyboard_script_unit_tests_are_rejected(self):
+        name = "      - name: Keyboard script unit tests\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("keyboard script unit tests: may be skipped or ignored", found)
 
     def test_non_blocking_dependency_audit_is_rejected(self):
         name = "      - name: Dependency audit\n"

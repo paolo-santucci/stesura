@@ -41,7 +41,9 @@ pub use clock::{Clock, SystemClock};
 pub use failure::{FlushState, SessionError, StorageFailure};
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
+pub use span_map::{SpanMap, SpanStep};
 pub use structure::{CompositeStep, StructuralRequest};
+pub use user_action::UserActionEnd;
 
 use flush_schedule::FlushSchedule;
 use flush_worker::FlushWorker;

@@ -5,7 +5,6 @@
 //! grouping tests advance time explicitly and never sleep.
 
 // Not yet read by the session; TASK-21 and TASK-23 wire it in.
-#![allow(dead_code)]
 
 use std::time::Instant;
 

@@ -113,6 +113,16 @@ jobs:
           test "$oracle_passed" -ge 1
       - name: Core with fixture
         run: cargo test --locked -p stesura-core --features fixture
+      - name: Root crate tests (counted)
+        shell: bash
+        run: |
+          cargo test --locked -p stesura 2>&1 | tee root-tests.log
+          root_passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' root-tests.log)
+          root_ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' root-tests.log)
+          echo "stesura tests passed: $root_passed"
+          echo "stesura tests ignored: $root_ignored"
+          test "$root_passed" -ge 22
+          test "$root_ignored" -eq 0
       - name: Feature graph
         run: python3 tests/test_features.py
       - name: Core stays GTK-free
@@ -163,6 +173,8 @@ jobs:
           done
           unset LC_ALL
           LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+      - name: Keyboard script unit tests
+        run: python3 -m unittest discover -s tests -p keyboard_smoke.py
       # The script enforces its own 60 s budget; the build stays outside it.
       - name: Keyboard smoke
         run: |

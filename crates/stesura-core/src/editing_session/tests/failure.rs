@@ -510,3 +510,84 @@ fn dropping_a_session_after_a_worker_panic_does_not_panic() {
 
     drop(rig.session);
 }
+
+#[test]
+fn request_flush_starts_a_job_at_once_without_advancing_the_clock() {
+    let mut rig = rig(&["one"]);
+    rig.type_at(0, 3, "A");
+    let open = rig.hold_next_job();
+
+    let state = rig.session.request_flush();
+
+    assert!(matches!(state, FlushState::Dirty), "{state:?}");
+    assert_eq!(rig.session.worker.in_flight, Some(1));
+    assert_eq!(rig.session.worker.last_generation, 1);
+    open.send(()).unwrap();
+    drain(&mut rig.session);
+    assert!(matches!(rig.session.poll(), FlushState::Clean));
+    assert_eq!(rig.on_disk(0), "oneA");
+}
+
+#[test]
+fn request_flush_leaves_a_clean_session_and_a_running_job_alone() {
+    let mut rig = rig(&["one"]);
+    assert!(matches!(rig.session.request_flush(), FlushState::Clean));
+    assert_eq!(rig.session.worker.last_generation, 0);
+
+    rig.type_at(0, 3, "A");
+    let open = rig.hold_next_job();
+    rig.session.request_flush();
+    rig.type_at(0, 4, "B");
+    let deadline = rig.session.next_flush_deadline();
+    rig.session.request_flush();
+    assert_eq!(rig.session.worker.last_generation, 1);
+    assert_eq!(rig.session.next_flush_deadline(), deadline);
+    open.send(()).unwrap();
+    drain(&mut rig.session);
+}
+
+#[test]
+fn request_flush_starts_no_job_after_the_two_suspending_failures() {
+    let mut rig = rig(&["one", "two"]);
+    rig.type_at(0, 3, " alpha");
+    rig.interval();
+    drain(&mut rig.session);
+    rig.type_at(0, 9, " beta");
+    fs::write(rig.chapter_file(1), "changed outside").unwrap();
+    rig.interval();
+    drain(&mut rig.session);
+    assert!(matches!(rig.failure(), StorageFailure::ExternalChange));
+    let jobs = rig.session.worker.last_generation;
+
+    rig.clock.advance(ms(600_000));
+    for _ in 0..5 {
+        rig.session.request_flush();
+        rig.session.poll();
+    }
+
+    assert_eq!(rig.session.worker.last_generation, jobs);
+    assert!(rig.session.worker.in_flight.is_none());
+    assert!(rig.session.next_flush_deadline().is_none());
+}
+
+#[test]
+fn request_flush_after_a_retryable_failure_starts_exactly_one_job_now() {
+    let mut rig = rig(&["one"]);
+    rig.type_at(0, 3, "A");
+    let read_only = ReadOnly::new(rig.book_dir());
+    rig.interval();
+    drain(&mut rig.session);
+    assert!(matches!(
+        rig.failure(),
+        StorageFailure::NothingWritten { .. }
+    ));
+    assert_eq!(rig.session.worker.last_generation, 1);
+    drop(read_only);
+
+    // The retry is 800 ms away; the request makes it due now.
+    rig.session.request_flush();
+    assert_eq!(rig.session.worker.last_generation, 2);
+    drain(&mut rig.session);
+    assert!(matches!(rig.session.poll(), FlushState::Clean));
+    assert_eq!(rig.on_disk(0), "oneA");
+}

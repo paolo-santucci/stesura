@@ -21,8 +21,6 @@
 //!   so the next typing edit opens a new group. The whitespace scalar itself
 //!   joined the group that it ended.
 
-#![allow(dead_code)] // Wired into the session by a later M5 task.
-
 use crate::manuscript::Position;
 use std::time::Duration;
 

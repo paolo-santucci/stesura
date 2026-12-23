@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:52+0000\n"
+"POT-Creation-Date: 2026-12-23 16:56+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -166,7 +166,7 @@ msgstr ""
 msgid "Enter a nonempty title without control characters."
 msgstr "Inserisci un titolo non vuoto e senza caratteri di controllo."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "The current editor only supports one chapter. The book was not changed."
 msgstr ""
 "L'editor attuale supporta un solo capitolo. Il libro non è stato modificato."

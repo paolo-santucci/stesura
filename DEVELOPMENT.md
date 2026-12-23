@@ -1284,3 +1284,127 @@ Orca: the owner states that Orca was tested locally for the spikes. No date and 
 IBus composition and AT-SPI readback were not performed. UAT gates remain at 0 of 6. No CI or UAT result is claimed here.
 
 Next step: apply the empty-chapter and top-spacing rules where the editor draws the sheet; the drop cap waits for the paginated widget.
+
+## M6 checkpoint: continuous editor on EditingSession, owner check 1 open (2026-12-23)
+
+Requirement IDs: FR-01 to FR-82 and NFR-01 to NFR-12 of the M6 spec (`docs/specs/sp-20261223-m6-continuous-editor-spec.md`), with the measurement criteria and owner check 1 (MC-03). Plan: `docs/plans/sp-20261223-m6-continuous-editor-plan.md`. Worktree `/home/stesura-dev/stesura-m6`, branch `feature/m6-continuous-editor`.
+
+Candidate SHA (`git rev-parse HEAD` at evidence time, clean working tree before this file was appended): **0aa140ce3dc4af5ad9579145925fc995035cf486**.
+
+### What the build contains
+
+- The interface binds to `EditingSession` only. `BookEditor` (one per open book) owns the session, the chapter registry and the applying guard (M6D-01 to M6D-03); the old single-chapter `editor_view.rs` and `projected_action.rs` are removed. Everything runs on the GTK main thread except the session's own flush worker (M6D-02).
+- Core additions in `stesura-core` (still GTK-free): `SpanMap` (M6D-08, M6D-09), `begin_user_action` / `end_user_action` (M6D-06), `format` (M6D-11), `ChapterLayout` and word counts (M6D-12), the scene-break and stanza commands in `scene_commands.rs` (M6D-14), a non-blocking `request_flush` (M6D-16), and the `long_book` example that writes the 100-chapter, 150,000-word fixture (M6D-22).
+- Interface: edit bridge with the decide-before-GTK table (M6D-05, M6D-07), Enter gesture (M6D-14), flush pump and banner model (M6D-16, M6D-17), page theme with one stylesheet (M6D-18), sheets drawn in the below-text layer with no tick callback (M6D-19), window composition with two nested `AdwOverlaySplitView`s (M6D-20), one shortcut table (M6D-21), `--library-dir` and the `fixture`-only `--measure-editor` (M6D-22), explicit release profile and Flatpak release build (M6D-23), `failure_text.rs` (M6D-24).
+- Decisions M6D-01 to M6D-24 are in section 4 of the spec; none was changed by the build except the entries in the next list.
+
+### Deviations of the plan (section 6 of the plan, copied)
+
+- TASK-20: `insert_scene_break`, `end_stanza` and `chapter_from_scene_break` live in `editing_session/scene_commands.rs` and `document/scene.rs`, not in `formatting.rs`, so two tasks had disjoint scopes.
+- TASK-38: new module `src/ui/enter_controller.rs` wires the Enter gesture.
+- TASK-14 and TASK-34: `edit_bridge` is split into `edit_bridge/decision.rs` (pure table, paste sanitising) and `edit_bridge.rs` (GTK wiring).
+- TASK-29 and TASK-30: `buffer_render` is split into `buffer_render.rs` and `buffer_render/apply.rs`, and takes explicit parameters instead of `&BookEditor`.
+- TASK-15: new pure module `src/ui/library_dir.rs` holds launch-option parsing and `--library-dir` validation.
+- TASK-03: smoke module registration done in wave 1.
+- TASK-40: golden lines for S8 to S10 are proposals of the spec (OQ-M6-QA-02), [ASSUMED].
+- TASK-18 and TASK-46: the root-crate counted floor is the observed count at those tasks (OQ-M6-23).
+- TASK-34: the bridge uses `EditingSession::replace`, not `replace_projected` as FR-03 names it (M6D-04): same grouping path, O(log chapters) instead of O(book) per key.
+- Not in the plan log, observed at wave 9 and 10: the Back to Library control is now an icon button, so the catalog contract and the Italian smoke table no longer require the msgid `button/_Library`. The catalog gate was edited for that reason; it was not weakened.
+
+### Canon gaps and decisions (FR-82)
+
+Each gap has a `CANON GAP` marker in `docs/canon/ui-design-bible.md` with the decision of 2026-12-23. These are decisions of this build; an owner confirmation is not recorded in them.
+
+- Hyphenation and justification (OQ-M6-09): justification kept, hyphenation not rendered by `GtkTextView`; Gelasio is not bundled (licence check open), the serif fallback is declared.
+- Refused action (OQ-M6-14): a short `AdwToast` without Undo, announced politely, wording per refusal.
+- Single-view switcher (OQ-M6-12): book title in the header centre; the switcher arrives with the second view.
+- Banner with up to three actions (OQ-M6-QA-14): the first action is the banner button, the rest in a menu button beside it.
+- Shift+Ctrl+Up/Down: scoped to the BOOK pane (M6D-21); the page keeps GTK's paragraph selection.
+- New chapter accelerator: Shift+Ctrl+N, checked against the clash table.
+- Placeholders: read-only chips in M6, interaction in M7.
+- Drop cap: deferred to the paginated widget; the continuous editor does not draw it.
+
+### EC-05 limitation
+
+Ctrl+B, Ctrl+I or Ctrl+U with no selection returns `Unchanged` and records nothing. Typing after the toggle is not marked, because pending marks need a core addition (OQ-M6-QA-08, [ASSUMED]). A unit test pins the behaviour. Owner decision needed if pending marks are wanted; FR-42 and its tests would change.
+
+### Measurements (development host)
+
+Source: `docs/testing/m6-measurements.md`. Host: 11th Gen Intel Core i7-11850H @ 2.50 GHz, 4 logical cores, 31743 MiB RAM; this is the development host, **not owner hardware**, under Xvfb, with no GNOME Wayland session. Release build with the `fixture` feature, no RUSTFLAGS, rustc 1.100.1. One run, 100 chapters, 150,000 words, fixture hash identical before and after. The run was made on commit 6ec0115 plus uncommitted parallel work that does not touch the measured sources; it was not repeated on 0aa140c. The thresholds are [ASSUMED] (OQ-M6-21, OQ-M6-22).
+
+| Measurement | Observed | Threshold | Verdict |
+| --- | --- | --- | --- |
+| Input-to-render p95, start / middle / end of the book | 31.636 ms / 34.114 ms / 50.752 ms | below 50 ms | **FAIL at the end of the book** by 0.752 ms; start and middle below |
+| Edit handler p95, start / middle / end | 0.293 ms / 0.338 ms / 0.236 ms | below 10 ms | within the threshold |
+| Sheet snapshot p95, start / middle / end | 0.123 ms / 0.135 ms / 0.132 ms | below 8 ms | within the threshold |
+| Open time | 162.222 ms | at most 5 s | within the threshold |
+| Closing flush | 30.040 ms, one sample after 180 typed characters | at most 2 s at p95 after up to 20 s of typing | NOT MEASURED (the condition is not met) |
+| Memory | 156308 KiB after open, 162148 KiB at the end | at most 500 MB with 50 history groups | NOT MEASURED (the group count is not shown) |
+| 0 disk operations and 0 `flush_and_wait` while typing | not in this report | 0 | NOT MEASURED here; asserted by the core test `editing_session::tests::edit_path_cost` |
+
+The end-of-book figure is a failure of the assumed threshold in a single run of 60 samples; whether it is noise or a real cost needs more runs, and this checkpoint claims neither. The input-to-render figure includes the wait for the next painted frame. NFR-03 and NFR-04 lines that the measurements document marks NOT MEASURED stay NOT MEASURED here.
+
+### Local gates (observed by the orchestrator on 0aa140c, development host)
+
+| Gate | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo test --locked -p stesura-core --no-default-features` | ok, 951 passed, 0 failed, 0 ignored (counted floor in application.yml: 873) |
+| `cargo test --locked --workspace --no-default-features` | ok: 309 passed (root), 951 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
+| `cargo test --locked --workspace --all-features` | ok: 320 passed (root), 955 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
+| root crate default run | 309 passed, 0 ignored (counted floor 307) |
+| grep for `allow(dead_code)`, `M6-TEMP`, `add_tick_callback` in `src/` | no match |
+| aggregate cyclomatic complexity per file (AGENTS.md 2.6) | NOT MEASURED (no scc, lizard or rust-code-analysis-cli on the host) |
+| `desktop-file-validate` | exit 0 |
+| `appstreamcli validate --no-net` | "Validation was successful: infos: 1, pedantic: 2" (info developer-info-missing) |
+| `tests/test_packaging.py` | OK (1 skipped) |
+| `tests/test_flatpak.py`, `tests/test_features.py` | OK |
+| `tests/test_catalogs.py` | OK (49 tests) |
+| `tests/test_documentation.py` | OK (11 tests) |
+| `python3 -m unittest tests/keyboard_smoke.py` | OK (20 tests) |
+| keyboard smoke under `xvfb-run -a dbus-run-session` | passed 2 of 2 on the final tree, 16.6 s and 18.2 s (budget 60 s) |
+| `--smoke`, stdout against `tests/golden/smoke-en.txt` | **FAILS locally on the final tree** (see the environment finding). Earlier the same day, before the host state changed, the plain run passed 8 of 8 and matched the golden file; with the fixture feature 7 of 8, then 5 of 12 |
+| Italian smoke | NOT RUN (no it_IT locale on the host) |
+| CI on the exact SHA | NOT YET OBSERVED, pending |
+
+### Findings
+
+Wave 8, the keyboard smoke found four real defects, fixed by the orchestrator: (1) F6 could not land on the corner status or the MARGIN pane (a non-selectable `GtkLabel` and a plain `GtkBox` refuse focus; labels and the margin root are now focusable, and F6 skips the status when it sits in the header subtitle); (2) `ManuscriptView` accepted Tab, which wrote a tab character into the prose and trapped the keyboard (`accepts_tab(false)`, as the old editor had); (3) Shift+Ctrl+Up/Down in the BOOK pane bypassed `win.move-chapter-up/down` (they now activate the window actions: one path, one sensitivity, M6D-21); (4) the BOOK pane lost the keyboard focus on a row move (`RowEdit::Move` now gives it back). The smoke action line is written from a low-priority idle, so it means the action has run.
+
+Wave 10, dead code: removing the blanket `allow(dead_code)` from 17 files exposed 38 unused items. Decisions: shortcut-table validation runs in `install_accelerators` through `debug_assert_eq!`; `SHELL_ACCELERATORS`, `Scope::PageCapture`, `DimTarget::SaveBanner`, `BoundarySide`, `boundary_key_side`, `BridgeState::end_user_action`, six unused `failure_text` functions and the duplicate `chapter_registry` sheet field are deleted. Chapter heads were never positioned and the layout reserved no space for them; they are now wired (`head_reserve`, `BookEditor::place_heads`, FR-20 to FR-22). The shortcuts dialog is now watched as an excursion (FR-50).
+
+**Environment finding.** On 2026-12-23 between about 20:30 and 20:45 UTC the frame-dependent steps of the GTK smoke (the F9 pane animation, the window resize to the narrow breakpoints, the head distance at zoom 0.5) began to fail on this development host for every run. Commit 1a1a541, which had passed 8 of 8 runs earlier, then failed 4 of 4 when rebuilt and rerun on the same machine with no code difference, so the failures follow the host state, not the code under test. The cause is not found. Excluded: stray processes, stale X lock files or `/dev/shm` use, cgroup CPU throttling during a run (0 of 121 periods), the GSK renderer (cairo and ngl both fail), persisted application settings (the application persists none). The earlier intermittent failures below are probably the same cause in a milder form. The smoke is to be judged by the exact-SHA CI run, which is the project rule.
+
+**Open defect: the `--smoke` run is intermittently red.** About 2 runs in 45 on the development host: one at `src/ui/smoke/save_failure.rs`, `assert_eq!(buffer_text(&editor), typed)` in the two-chapter external-change scenario (left `"\nuno\ndueabc"`, right `"uno\ndueabc"`, a leading newline in the buffer); one reported by TASK-47 at the "the long head" step of `continuous_editor.rs`. The cause is not found; 27 reruns with a dump added did not reproduce it. A timing race in the first-chapter render or the head layout is likely. The golden smoke diff in CI can therefore fail at random. The smoke is not shown stable, and this checkpoint does not claim it is.
+
+### Not done although the spec asks
+
+- FR-13: the registry should own the sheet rectangle; the view computes it.
+- FR-18 and FR-27: the tag table is built once at zoom 1, so the inter-sheet gap and the paragraph indents do not scale with zoom and sheets overlap above 100 percent (smoke finding 3).
+- FR-29: the rename popover points at the sheet top, not at the head label.
+- FR-50, partly: only the shortcuts dialog is watched, not the save-banner details dialog or the rename popover.
+- FR-20 known limit: a title that wraps grows over the reserved space (smoke finding 5).
+- Outside M6 scope: the Light profile, Brighter Interface, and the Wide and Wider sheet widths (M13). `Profile::Night` is as unwired as Light.
+- Pre-existing from M4 and M5, not touched: seven `allow(dead_code)` in `crates/stesura-core` (`book.rs`, `section_identity.rs`, `markdown/parse.rs`, `book_file.rs`, `flush_worker.rs`).
+
+### Owner check 1 and what was not performed
+
+- **MC-03 owner check 1 was NOT performed.** The owner does it with `docs/testing/owner-check-1.md` on the install in `docs/testing/install-test-build.md`. Every result field of that checklist is empty.
+- No Orca result, no IBus composition result and no GNOME Wayland result exists for this editor; the Xvfb smokes prove structure and timing only. The Orca statement of the 2026-12-22 canon checkpoint concerns the spikes, not this editor.
+- No CI result is recorded as passed: the exact-SHA runs were not yet observed when this was written. TASK-53 adds them only after observing them.
+- The Flatpak build was not run (it runs only as CI). The UAT gates stay at 0 of 6. Latency figures above are development-host figures, not owner hardware.
+
+### Assumptions and owner decisions open
+
+- Roughly 93 [ASSUMED] OQ-M6-nn items of spec section 8 await the owner; the thresholds of NFR-01 to NFR-04 are among them (OQ-M6-21, OQ-M6-22).
+- OQ-M5-24, OQ-M5-27 and OQ-27 (from M5) remain open.
+- **"Keep my text" label.** After an external change the primary banner action reads "Keep my text", but `reconcile(KeepMine)` loads the disk text into the book and keeps the author text only as a retained copy in `books/<id>/conflicts/` (OQ-M5-26). The label can read as if the author text stays on screen. Open item; the label is not renamed without the owner.
+- Whether to spend more time on the intermittent smoke before merge.
+- The pre-existing M4 and M5 `allow(dead_code)` in the core.
+
+### Next step
+
+1. TASK-52: push the branch and open the draft pull request, with the owner's authorization.
+2. TASK-53: observe the exact-SHA CI runs (application, Flatpak) in one bounded watch and record the result here, red or green; do not infer it.
+3. The owner runs owner check 1 with `docs/testing/owner-check-1.md` and decides the open items above, first the intermittent smoke and the "Keep my text" label.

@@ -20,6 +20,9 @@ use std::ops::Range;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod layout;
+mod words;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Position {
     pub chapter: Uuid,

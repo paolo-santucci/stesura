@@ -23,7 +23,7 @@ use std::rc::Rc;
 
 /// What one item of a flattened paragraph is.
 #[derive(Debug, Clone)]
-enum Atom {
+pub(super) enum Atom {
     /// One typed scalar.
     Char(char),
     /// An atomic placeholder (one U+FFFC); its reminder travels with it.
@@ -42,7 +42,7 @@ enum Atom {
 /// The attributes are shared (`Rc`) because every item of a span carries them and
 /// the flattened paragraph holds one item per scalar.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Wrapper {
+pub(super) enum Wrapper {
     Mark(Mark),
     Span(Rc<SpanAttributes>),
 }
@@ -55,21 +55,21 @@ enum Wrapper {
 /// Inserted text copies the enclosing wrappers of the character before it, so it
 /// joins that character's node and a span keeps its attributes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Enclosing {
-    wrapper: Wrapper,
+pub(super) struct Enclosing {
+    pub(super) wrapper: Wrapper,
     /// The address of the source `Marked` or `Span` node. It is only compared,
     /// never dereferenced, and the document is borrowed for the whole edit, so no
     /// two live nodes share one.
-    node: usize,
+    pub(super) node: usize,
 }
 
 /// One leaf of a flattened paragraph with the marks and spans enclosing it,
 /// outermost first. A mark or a span is never nested in itself, because the model
 /// forbids it.
 #[derive(Debug, Clone)]
-struct Item {
-    marks: Vec<Enclosing>,
-    atom: Atom,
+pub(super) struct Item {
+    pub(super) marks: Vec<Enclosing>,
+    pub(super) atom: Atom,
 }
 
 impl Item {
@@ -103,7 +103,7 @@ impl Item {
 
 /// The kind of text block a run of items came from, and goes back to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BlockKind {
+pub(super) enum BlockKind {
     Paragraph(ParagraphStyle),
     /// A stanza: its items hold one `Atom::Char('\n')` between two lines.
     Verse,
@@ -340,7 +340,7 @@ fn contains_unknown(block: &Block) -> bool {
 }
 
 /// Appends the leaves of a sibling list in document order, each with its marks.
-fn flatten(content: &[Inline], marks: &mut Vec<Enclosing>, items: &mut Vec<Item>) {
+pub(super) fn flatten(content: &[Inline], marks: &mut Vec<Enclosing>, items: &mut Vec<Item>) {
     for inline in content {
         let atom = match inline {
             Inline::Text(text) => {
@@ -592,7 +592,7 @@ fn edge_into_block(edge: Edge) -> Result<Block> {
 /// # Errors
 ///
 /// See [paragraph_block] and [verse_block].
-fn kind_block(kind: BlockKind, items: Vec<Item>) -> Result<Block> {
+pub(super) fn kind_block(kind: BlockKind, items: Vec<Item>) -> Result<Block> {
     match kind {
         BlockKind::Paragraph(style) => paragraph_block(style, items),
         BlockKind::Verse => verse_block(items),
@@ -607,7 +607,7 @@ fn kind_block(kind: BlockKind, items: Vec<Item>) -> Result<Block> {
 ///
 /// [`Error::ProtectedContent`]: the block has no canonical spelling of the same width,
 /// or the items hold a line feed (a paragraph cannot take lines of a stanza).
-fn paragraph_block(style: ParagraphStyle, items: Vec<Item>) -> Result<Block> {
+pub(super) fn paragraph_block(style: ParagraphStyle, items: Vec<Item>) -> Result<Block> {
     if items
         .iter()
         .any(|item| matches!(item.atom, Atom::Char('\n')))
@@ -632,7 +632,7 @@ fn paragraph_block(style: ParagraphStyle, items: Vec<Item>) -> Result<Block> {
 ///
 /// [`Error::ProtectedContent`]: a line is empty or starts with a space or tab, or
 /// the block has no canonical spelling of the same width.
-fn verse_block(items: Vec<Item>) -> Result<Block> {
+pub(super) fn verse_block(items: Vec<Item>) -> Result<Block> {
     let mut lines = Vec::new();
     let mut line_items = Vec::new();
     for item in items {
@@ -716,7 +716,7 @@ fn trim_mark_edges(items: &mut [Item], depth: usize) -> bool {
 /// items sharing the mark node at `depth` form one `Marked` node; items of two
 /// nodes of one mark stay two nodes, which the model then refuses. Consecutive
 /// typed scalars form one `Text`.
-fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
+pub(super) fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
     while trim_mark_edges(&mut items, depth) {}
     let mut inlines = Vec::new();
     let mut text = String::new();

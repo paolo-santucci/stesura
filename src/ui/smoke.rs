@@ -1,11 +1,13 @@
 //! The `--smoke` run of the binary on a synthetic library.
 
+mod continuous_editor;
 mod failure;
 pub(super) mod keyboard;
 mod locale_check;
 mod projected_group;
 #[cfg(feature = "fixture")]
 mod recovery;
+mod save_failure;
 
 use super::window::build_window;
 use adw::prelude::*;
@@ -53,6 +55,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
     projected_group_smoke::run(&state.library)?;
+    continuous_editor::run_all();
+    save_failure::run_all();
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
     Ok(())

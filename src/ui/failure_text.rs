@@ -1,0 +1,1 @@
+//! Wording for session outcomes.

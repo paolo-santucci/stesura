@@ -1,0 +1,1 @@
+//! Dimmed periphery while typing.

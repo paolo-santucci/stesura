@@ -22,7 +22,6 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     assert_status(&state, &gettext("Create your first book."));
     rejects_blank_title(&state);
     keeps_text_on_external_change(&state, root.path())?;
-    refuses_two_chapters(&state)?;
     reports_missing_chapter_file(&state, root.path())?;
     reports_corrupt_journal(&state, root.path())?;
     window.close();
@@ -90,18 +89,6 @@ fn keeps_text_on_external_change(
     fs::write(&chapter, baseline)?;
     assert!(state.flush());
     state.shelf();
-    Ok(())
-}
-
-fn refuses_two_chapters(state: &Rc<Workspace>) -> Result<(), Box<dyn std::error::Error>> {
-    let mut book = state.library.create("Two chapters", "it-IT")?;
-    state.library.append_chapter(&mut book, None, "")?;
-    state.open_book(book.manifest.book.id);
-    assert_status(
-        state,
-        &gettext("The current editor only supports one chapter. The book was not changed."),
-    );
-    assert_not_entered(state);
     Ok(())
 }
 

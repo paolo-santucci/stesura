@@ -1,0 +1,1 @@
+//! Pure sheet rectangle maths.

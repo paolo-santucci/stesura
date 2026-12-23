@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -21,6 +22,53 @@ def linguas():
 
 def files_under(root):
     return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+
+
+RELEASE_PROFILE = {
+    "opt-level": 3,
+    "debug": False,
+    "lto": "thin",
+    "codegen-units": 1,
+    "panic": "unwind",
+}
+
+
+def release_profile_violations(cargo_toml):
+    """Breaches of the explicit workspace [profile.release] (M6D-23); empty when it holds."""
+    profile = tomllib.loads(cargo_toml).get("profile", {}).get("release")
+    if profile is None:
+        return ["Cargo.toml has no [profile.release]"]
+    return [
+        f"profile.release {key} is {profile.get(key)!r}, expected {value!r}"
+        for key, value in RELEASE_PROFILE.items()
+        if profile.get(key) != value
+    ]
+
+
+class ReleaseProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.cargo_toml = (ROOT / "Cargo.toml").read_text()
+
+    def test_release_profile_is_explicit_and_pinned(self):
+        self.assertEqual(release_profile_violations(self.cargo_toml), [])
+
+    def test_missing_release_profile_is_rejected(self):
+        without = self.cargo_toml.split("[profile.release]")[0]
+        self.assertEqual(
+            release_profile_violations(without), ["Cargo.toml has no [profile.release]"]
+        )
+
+    def test_release_profile_with_debug_is_rejected(self):
+        found = release_profile_violations(
+            self.cargo_toml.replace("debug = false", "debug = true")
+        )
+        self.assertIn("profile.release debug is True, expected False", found)
+
+    def test_release_profile_with_other_lto_is_rejected(self):
+        found = release_profile_violations(
+            self.cargo_toml.replace('lto = "thin"', 'lto = "fat"')
+        )
+        self.assertIn("profile.release lto is 'fat', expected 'thin'", found)
 
 
 class PackagingTests(unittest.TestCase):

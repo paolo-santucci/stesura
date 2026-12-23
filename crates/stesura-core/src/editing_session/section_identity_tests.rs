@@ -1,3 +1,4 @@
+use super::tests::{durable, edit, redo, typed, undo};
 use super::*;
 use crate::document::model::{SectionId, SectionMark};
 use crate::markdown::parse_body;
@@ -74,18 +75,21 @@ fn undo_writes_the_bare_bytes_and_redo_the_same_identifiers() {
     let mut session = fixture.session();
     let start = fixture.start(0);
 
-    session.replace(start, start, "X").unwrap();
+    edit(&mut session, start, start, "X");
+    session.flush_and_wait().unwrap();
     let identified = fixture.text(0);
     assert_eq!(marked(&identified), 2);
 
     for _ in 0..2 {
-        assert!(session.undo().unwrap());
+        assert!(undo(&mut session));
+        session.flush_and_wait().unwrap();
         assert_eq!(
             fixture.text(0),
             BARE,
             "Undo writes the bytes before the edit"
         );
-        assert!(session.redo().unwrap());
+        assert!(redo(&mut session));
+        session.flush_and_wait().unwrap();
         assert_eq!(
             fixture.text(0),
             identified,
@@ -101,11 +105,11 @@ fn a_refusal_by_the_document_layer_leaves_the_session_active() {
     let mut session = fixture.session();
     let start = fixture.start(0);
 
-    assert!(session.replace(start, start, "a\rb").is_err());
+    assert!(session.replace(typed(start, start, "a\rb")).is_err());
 
     assert!(!session.requires_reopen());
     assert!(!session.can_undo());
-    session.replace(start, start, "X").unwrap();
+    edit(&mut session, start, start, "X");
     assert!(session.can_undo());
 }
 
@@ -116,10 +120,22 @@ fn a_change_behind_the_session_invalidates_it() {
     let start = fixture.start(0);
     fs::write(fixture.chapter_path(0), "other").unwrap();
 
-    let result = session.replace(start, start, "X");
+    // Recording touches memory only: the change behind the session shows
+    // when the text is flushed, and the session stays usable (FR-24).
+    edit(&mut session, start, start, "X");
+    let result = session.flush_and_wait();
 
-    assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
-    assert!(session.requires_reopen());
+    assert!(
+        matches!(result, Err(StorageFailure::ExternalChange)),
+        "{result:?}"
+    );
+    assert!(matches!(
+        session.flush_state(),
+        FlushState::Failed(StorageFailure::ExternalChange)
+    ));
+    assert!(!session.requires_reopen());
+    assert_eq!(fixture.text(0), "other");
+    assert!(session.can_undo());
 }
 
 #[test]
@@ -127,14 +143,20 @@ fn redo_after_an_external_change_fails_and_requires_reopening() {
     let fixture = Fixture::with(&[BARE]);
     let mut session = fixture.session();
     let start = fixture.start(0);
-    session.replace(start, start, "X").unwrap();
-    session.undo().unwrap();
+    edit(&mut session, start, start, "X");
+    undo(&mut session);
     fs::write(fixture.chapter_path(0), "other").unwrap();
 
-    let result = session.redo();
+    // Redo of text is in memory too; the flush reports the change.
+    assert!(redo(&mut session));
+    let result = session.flush_and_wait();
 
-    assert!(matches!(result, Err(Error::ExternalChange)), "{result:?}");
-    assert!(session.requires_reopen());
+    assert!(
+        matches!(result, Err(StorageFailure::ExternalChange)),
+        "{result:?}"
+    );
+    assert!(!session.requires_reopen());
+    assert_eq!(fixture.text(0), "other");
 }
 
 #[test]
@@ -148,21 +170,23 @@ fn a_section_file_copied_by_an_edit_is_an_orphan_after_undo() {
     let mut session = fixture.session();
     let start = fixture.start(1);
 
-    session.replace(start, start, "X").unwrap();
-    let [reassignment] = *session.book().section_reassignments() else {
+    edit(&mut session, start, start, "X");
+    let [reassignment] = *durable(&mut session).section_reassignments() else {
         panic!("one reassignment expected");
     };
     let copy = format!("sections/{}.md", reassignment.to);
     assert_eq!(fs::read_to_string(fixture.dir().join(&copy)).unwrap(), CARD);
 
-    session.undo().unwrap();
+    undo(&mut session);
+    session.flush_and_wait().unwrap();
 
     assert_eq!(fixture.text(1), format!("{marker}\n\ntwo"));
     assert_eq!(fs::read_to_string(fixture.dir().join(&copy)).unwrap(), CARD);
     let reopened = fixture.library.load(fixture.id).unwrap();
     assert_eq!(reopened.load_report().orphan_sections, [reassignment.to]);
     assert_eq!(reopened.load_report().duplicate_sections.len(), 1);
-    session.redo().unwrap();
+    redo(&mut session);
+    session.flush_and_wait().unwrap();
     assert_eq!(marked(&fixture.text(1)), 1);
     assert!(fixture
         .library

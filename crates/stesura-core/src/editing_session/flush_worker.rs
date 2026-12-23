@@ -34,7 +34,9 @@
 // Not yet read by the session; TASK-21 and TASK-23 wire it in.
 #![allow(dead_code)]
 
-use super::failure::StorageFailure;
+use super::failure::{FlushState, StorageFailure};
+use super::{BookSlot, EditingSession};
+use crate::document::model::ChapterDocument;
 use crate::manuscript::Manuscript;
 use crate::storage::{Library, OpenedBook, RecoveryOutcome};
 use crate::Error;
@@ -317,6 +319,91 @@ fn settle_failure(
         return (Some(fresh), StorageFailure::ExternalChange);
     }
     (Some(fresh), failure.mark_recovered())
+}
+
+/// The interim flush: it runs on the session thread, with no worker use yet.
+/// The off-thread flush replaces this block (M5D-01, M5D-02).
+impl EditingSession {
+    /// Make every earlier edit durable, then return (FR-20). It does not close
+    /// the open group. A clean session returns at once without touching the
+    /// disk.
+    ///
+    /// Only chapters whose text came from a recorded edit are given section
+    /// identity (M5D-06). After the write, every chapter of the live text and
+    /// of every history state that is the allocation the save replaced is
+    /// replaced by the chapter the save left in the book, so Undo and Redo
+    /// write the identifiers the edit persisted (FR-22).
+    ///
+    /// # Errors
+    /// The classified [`StorageFailure`]; the state becomes
+    /// [`FlushState::Failed`] with the same value. The prose and the history are
+    /// untouched (FR-24).
+    pub fn flush_and_wait(&mut self) -> Result<(), StorageFailure> {
+        if matches!(self.state, FlushState::Clean) {
+            return Ok(());
+        }
+        // No job is ever submitted here, so the worker is idle. A stopped
+        // worker is reported now, not when the off-thread flush first needs it.
+        if let Err(failure) = self.worker.try_reply() {
+            self.state = FlushState::Failed(failure.clone());
+            return Err(failure);
+        }
+        let mut book = match std::mem::replace(&mut self.book, BookSlot::Away) {
+            BookSlot::Home(book) => *book,
+            other => {
+                self.book = other;
+                return Err(StorageFailure::Unrecoverable {
+                    cause: Arc::new(Error::InvalidBook),
+                });
+            }
+        };
+        if let Err(error) = self
+            .library
+            .flush_manuscript(&mut book, &self.live, &self.identify)
+        {
+            let (book, failure) = settle_failure(&self.library, book, error);
+            match book {
+                Some(book) => {
+                    self.manifest = book.manifest.clone();
+                    self.book = BookSlot::Home(Box::new(book));
+                }
+                None => self.book = BookSlot::Lost,
+            }
+            self.state = FlushState::Failed(failure.clone());
+            return Err(failure);
+        }
+        // The write is durable: if the book cannot be read back as a
+        // manuscript, the session no longer matches the disk.
+        let persisted = Manuscript::from_book(&book);
+        self.book = BookSlot::Home(Box::new(book));
+        let persisted = match persisted {
+            Ok(persisted) => persisted,
+            Err(error) => {
+                let failure = StorageFailure::Unrecoverable {
+                    cause: Arc::new(error),
+                };
+                self.state = FlushState::Failed(failure.clone());
+                return Err(failure);
+            }
+        };
+        // Pairs of (allocation the live text holds, chapter the save left).
+        let replaced: Vec<(Arc<ChapterDocument>, Arc<ChapterDocument>)> = self
+            .live
+            .chapters()
+            .iter()
+            .zip(persisted.chapters())
+            .filter(|(mine, saved)| !Arc::ptr_eq(mine, saved))
+            .map(|(mine, saved)| (Arc::clone(mine), Arc::clone(saved)))
+            .collect();
+        for (from, to) in &replaced {
+            self.history.fold_back(from, to);
+            self.live.replace_shared(from, to);
+        }
+        self.identify.clear();
+        self.schedule.clear();
+        self.state = FlushState::Clean;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

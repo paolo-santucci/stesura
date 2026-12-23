@@ -266,10 +266,6 @@ impl Manuscript {
     /// `end` is the start of the chapter that follows it, that is, when the
     /// selection is exactly the virtual separator. Unknown chapters give
     /// `None`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first caller is the merge path of a later task")
-    )]
     pub(crate) fn separator_only(&self, start: Position, end: Position) -> Option<(Uuid, Uuid)> {
         let index = self
             .chapters
@@ -284,10 +280,6 @@ impl Manuscript {
     /// Replace the chapter that is the same allocation as `from` by `to`.
     /// A `from` that is not one of the chapters leaves the manuscript
     /// unchanged. The other chapters keep their allocation.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first caller is the fold-back of a later task")
-    )]
     pub(crate) fn replace_shared(
         &mut self,
         from: &Arc<ChapterDocument>,

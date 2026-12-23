@@ -8,12 +8,16 @@
 //! Nothing here takes a lock, starts a thread or records history; the
 //! `impl EditingSession` that owns those concerns calls into this module.
 
+use super::failure::{FlushState, StorageFailure};
+use super::history::Step;
+use super::{BookSlot, EditingSession};
 use crate::manuscript::{Manuscript, Position};
 use crate::storage::{
     ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, OpenedBook,
     StructuralCommand,
 };
-use crate::Result;
+use crate::{Error, Result};
+use std::sync::Arc;
 use uuid::Uuid;
 
 /// A structural edit as the caller states it, before it is prepared against the
@@ -206,6 +210,73 @@ pub(super) fn run_composite(
         return Ok(None);
     }
     Ok(Some(run.applied))
+}
+
+/// The legacy structural entry point: a prepared command, not yet a
+/// [`StructuralRequest`]. It keeps its signature until the request-based call
+/// replaces it.
+impl EditingSession {
+    /// Persist a structural command and record it only if metadata changes.
+    /// The open group is closed and earlier edits are made durable first
+    /// (FR-05, M5D-11), so the command is prepared against the book as the
+    /// text left it.
+    ///
+    /// # Errors
+    /// The error of the command, or of the barrier flush when an earlier edit
+    /// cannot be written. Nothing is recorded then, and the session stays
+    /// usable (FR-24).
+    pub fn execute(&mut self, command: StructuralCommand) -> Result<bool> {
+        self.close_group();
+        self.flush_and_wait().map_err(barrier_error)?;
+        let BookSlot::Home(book) = &mut self.book else {
+            return Err(Error::InvalidBook);
+        };
+        let before = book.manifest.clone();
+        command.apply(&self.library, book)?;
+        if before == book.manifest {
+            return Ok(false);
+        }
+        let rebuilt = Manuscript::from_book(book);
+        self.manifest = book.manifest.clone();
+        // The command is durable. If the text cannot be rebuilt, the session
+        // no longer matches the disk.
+        match rebuilt {
+            Ok(live) => self.live = live,
+            Err(error) => {
+                self.state = FlushState::Failed(StorageFailure::Unrecoverable {
+                    cause: Arc::new(error),
+                });
+                return Err(Error::InvalidBook);
+            }
+        }
+        let caret = Position {
+            chapter: self.live.chapters()[0].id(),
+            offset: 0,
+        };
+        let at = self.clock.now().saturating_duration_since(self.origin);
+        self.history.record_group(
+            vec![Step::Structure(Box::new(command))],
+            caret,
+            caret,
+            Vec::new(),
+            at,
+        );
+        Ok(true)
+    }
+}
+
+/// The crate error that stands for a failed barrier flush in the legacy
+/// signature of [`EditingSession::execute`].
+fn barrier_error(failure: StorageFailure) -> Error {
+    match failure {
+        StorageFailure::ExternalChange => Error::ExternalChange,
+        StorageFailure::PartiallyPublished { .. } | StorageFailure::RecoveryRequired { .. } => {
+            Error::RecoveryRequired
+        }
+        StorageFailure::NothingWritten { .. } | StorageFailure::Unrecoverable { .. } => {
+            Error::Io(std::io::Error::other(failure.to_string()))
+        }
+    }
 }
 
 #[cfg(test)]

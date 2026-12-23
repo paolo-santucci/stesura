@@ -8,7 +8,7 @@
 
 use super::flush_pump::WaitOutcome;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 
 /// What the window does once the wait has ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub(super) fn present_discard_dialog(
             "Your latest changes could not be saved. If you close now, they are lost.",
         )),
     );
-    dialog.add_response(RESPONSE_CANCEL, &gettext("Cancel"));
+    dialog.add_response(RESPONSE_CANCEL, &pgettext("dialog response", "Cancel"));
     dialog.add_response(RESPONSE_DISCARD, &gettext("Close without saving"));
     dialog.set_response_appearance(RESPONSE_DISCARD, adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some(RESPONSE_CANCEL));

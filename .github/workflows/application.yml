@@ -121,10 +121,12 @@ jobs:
           root_ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' root-tests.log)
           echo "stesura tests passed: $root_passed"
           echo "stesura tests ignored: $root_ignored"
-          test "$root_passed" -ge 22
+          test "$root_passed" -ge 307
           test "$root_ignored" -eq 0
       - name: Feature graph
         run: python3 tests/test_features.py
+      - name: Documentation contract
+        run: python3 tests/test_documentation.py
       - name: Core stays GTK-free
         shell: bash
         run: |
@@ -154,6 +156,9 @@ jobs:
         run: |
           xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features fixture -- --smoke > "$RUNNER_TEMP/smoke-en-fixture.txt"'
           diff -u tests/golden/smoke-en-fixture.txt "$RUNNER_TEMP/smoke-en-fixture.txt"
+      # The release profile is what the test bundle ships: it must also run the smoke.
+      - name: Application smoke, release profile
+        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke
       - name: Strict Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Formatting
@@ -184,6 +189,28 @@ jobs:
         run: |
           cargo build --locked -p stesura --features fixture
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
+      # Chapter and book UUIDs are random, so the hash covers the manifest titles
+      # and the chapter texts in manifest order, not the file names.
+      - name: Synthetic long book, deterministic
+        shell: bash
+        run: |
+          content_hash() {
+            {
+              grep -h '^title = ' "$1"/books/*/book.toml
+              for chapter in $(sed -n 's/^file = "\(.*\)"$/\1/p' "$1"/books/*/book.toml); do
+                sha256sum < "$1"/books/*/"$chapter"
+              done
+            } | sha256sum
+          }
+          cargo run --locked --release -p stesura-core --example long_book -- "$RUNNER_TEMP/long-book"
+          cargo run --locked --release -p stesura-core --example long_book -- "$RUNNER_TEMP/long-book-check"
+          echo "long book content hash: $(content_hash "$RUNNER_TEMP/long-book")"
+          test "$(content_hash "$RUNNER_TEMP/long-book")" = "$(content_hash "$RUNNER_TEMP/long-book-check")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-long-book-fixture
+          path: ${{ runner.temp }}/long-book
+          if-no-files-found: error
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4

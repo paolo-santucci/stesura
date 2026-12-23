@@ -186,7 +186,7 @@ class PackagingTests(unittest.TestCase):
 
 
 APT_PACKAGES = ("gettext", "xdotool", "locales")
-REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**")
+REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**", "src/**", "crates/**")
 FORBIDDEN_PATHS = ("docs/**", "**.md")
 CORE_TEST_FLOOR = 873
 AUDIT_COMMAND = "cargo deny --locked check advisories bans licenses sources"
@@ -303,7 +303,19 @@ GOLDEN_DIFFS = {
 }
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
 KEYBOARD_BUILD = "cargo build --locked -p stesura"
-ROOT_TEST_FLOOR = 22
+ROOT_TEST_FLOOR = 307
+CORE_TESTS = "cargo test --locked -p stesura-core --no-default-features 2>&1 | tee core-tests.log"
+CORE_NO_IGNORED = 'test "$ignored" -eq 0'
+RELEASE_SMOKE = "xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke"
+DOCUMENTATION_TESTS = "python3 tests/test_documentation.py"
+LONG_BOOK = "cargo run --locked --release -p stesura-core --example long_book -- "
+LONG_BOOK_FIRST = LONG_BOOK + '"$RUNNER_TEMP/long-book"'
+LONG_BOOK_SECOND = LONG_BOOK + '"$RUNNER_TEMP/long-book-check"'
+LONG_BOOK_SAME_CONTENT = (
+    'test "$(content_hash "$RUNNER_TEMP/long-book")" = '
+    '"$(content_hash "$RUNNER_TEMP/long-book-check")"'
+)
+FIXTURE_ARTIFACT = "stesura-long-book-fixture"
 ROOT_TESTS = "cargo test --locked -p stesura 2>&1 | tee root-tests.log"
 ROOT_NO_IGNORED = 'test "$root_ignored" -eq 0'
 KEYBOARD_UNIT_TESTS = "python3 -m unittest discover -s tests -p keyboard_smoke.py"
@@ -358,9 +370,42 @@ def smoke_violations(workflow):
     return found
 
 
+def fixture_artifact_violations(workflow):
+    """The generator output is uploaded by a blocking step that runs after the generator."""
+    steps = [s for s in workflow_steps(workflow) if f"name: {FIXTURE_ARTIFACT}\n" in s]
+    if not steps:
+        return [f"long book: no step uploads {FIXTURE_ARTIFACT}"]
+    step = steps[0]
+    found = [
+        f"long book: {FIXTURE_ARTIFACT} is not uploaded with {want}"
+        for want in ("uses: actions/upload-artifact@v4", "if-no-files-found: error")
+        if want not in step
+    ]
+    if "path: ${{ runner.temp }}/long-book\n" not in step:
+        found.append("long book: the upload does not take the generated library")
+    if re.search(r"(?m)^\s*(?:continue-on-error|if):", step):
+        found.append("long book: upload may be skipped or ignored")
+    if workflow.find(LONG_BOOK_FIRST) > workflow.find(step):
+        found.append("long book: uploaded before it is generated")
+    return found
+
+
+def long_book_violations(workflow):
+    """The generator runs twice and the two libraries must have equal content hashes."""
+    commands = [LONG_BOOK_FIRST, LONG_BOOK_SECOND, LONG_BOOK_SAME_CONTENT]
+    return [
+        *gate_violations(workflow, "long book", commands),
+        *fixture_artifact_violations(workflow),
+    ]
+
+
 def root_and_script_violations(workflow):
     """The root crate tests and the display-free keyboard script tests are blocking steps."""
     return [
+        *gate_violations(workflow, "core tests", [CORE_TESTS, CORE_NO_IGNORED]),
+        *gate_violations(workflow, "release smoke", [RELEASE_SMOKE]),
+        *gate_violations(workflow, "documentation tests", [DOCUMENTATION_TESTS]),
+        *long_book_violations(workflow),
         *gate_violations(workflow, "root crate tests", [ROOT_TESTS, ROOT_NO_IGNORED]),
         *root_floor_violations(workflow),
         *gate_violations(workflow, "keyboard script unit tests", [KEYBOARD_UNIT_TESTS]),
@@ -531,6 +576,69 @@ class ApplicationWorkflowTests(unittest.TestCase):
         name = "      - name: Application smoke, fixture feature\n"
         found = self.violations_after(name, name + "        continue-on-error: true\n")
         self.assertIn("fixture application smoke: may be skipped or ignored", found)
+
+    def test_missing_release_smoke_is_rejected(self):
+        found = self.violations_after(RELEASE_SMOKE, "true")
+        self.assertIn(f"release smoke: no step runs {RELEASE_SMOKE}", found)
+
+    def test_debug_profile_release_smoke_is_rejected(self):
+        found = self.violations_after(RELEASE_SMOKE, RELEASE_SMOKE.replace(" --release", ""))
+        self.assertIn(f"release smoke: no step runs {RELEASE_SMOKE}", found)
+
+    def test_non_blocking_release_smoke_is_rejected(self):
+        name = "      - name: Application smoke, release profile\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("release smoke: may be skipped or ignored", found)
+
+    def test_missing_documentation_tests_are_rejected(self):
+        found = self.violations_after(DOCUMENTATION_TESTS, "true")
+        self.assertIn(f"documentation tests: no step runs {DOCUMENTATION_TESTS}", found)
+
+    def test_non_blocking_documentation_tests_are_rejected(self):
+        name = "      - name: Documentation contract\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("documentation tests: may be skipped or ignored", found)
+
+    def test_ignored_core_tests_are_rejected(self):
+        found = self.violations_after(f"{CORE_NO_IGNORED}\n", "true\n")
+        self.assertIn(f"core tests: no step runs {CORE_NO_IGNORED}", found)
+
+    def test_second_long_book_run_missing_is_rejected(self):
+        found = self.violations_after(LONG_BOOK_SECOND, "true")
+        self.assertIn(f"long book: lacks {LONG_BOOK_SECOND}", found)
+
+    def test_missing_long_book_hash_comparison_is_rejected(self):
+        found = self.violations_after(LONG_BOOK_SAME_CONTENT, "true")
+        self.assertIn("long book: no step runs", found)
+
+    def test_non_blocking_long_book_is_rejected(self):
+        name = "      - name: Synthetic long book, deterministic\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("long book: may be skipped or ignored", found)
+
+    def test_missing_fixture_upload_is_rejected(self):
+        found = self.violations_after(f"name: {FIXTURE_ARTIFACT}", "name: something-else")
+        self.assertIn(f"long book: no step uploads {FIXTURE_ARTIFACT}", found)
+
+    def test_fixture_upload_that_tolerates_no_files_is_rejected(self):
+        found = self.violations_after(
+            f"name: {FIXTURE_ARTIFACT}\n          path: ${{{{ runner.temp }}}}/long-book\n"
+            "          if-no-files-found: error",
+            f"name: {FIXTURE_ARTIFACT}\n          path: ${{{{ runner.temp }}}}/long-book\n"
+            "          if-no-files-found: ignore",
+        )
+        self.assertIn("is not uploaded with if-no-files-found: error", found)
+
+    def test_non_blocking_fixture_upload_is_rejected(self):
+        old = f"        with:\n          name: {FIXTURE_ARTIFACT}\n"
+        found = self.violations_after(old, "        continue-on-error: true\n" + old)
+        self.assertIn("long book: upload may be skipped or ignored", found)
+
+    def test_push_filter_without_src_or_crates_is_rejected(self):
+        found = self.violations_after("      - 'src/**'\n", "")
+        self.assertIn("push paths lack src/**", found)
+        found = self.violations_after("      - 'crates/**'\n", "")
+        self.assertIn("push paths lack crates/**", found)
 
     def test_non_blocking_keyboard_smoke_is_rejected(self):
         name = "      - name: Keyboard smoke\n"

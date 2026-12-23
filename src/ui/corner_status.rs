@@ -110,10 +110,10 @@ impl CornerText {
             Some(title) => title.to_owned(),
             None => gettext("Untitled chapter"),
         };
-        let left = pgettext("corner status", "{chapter} \u{b7} {position}")
+        let left = pgettext("corner status", "{chapter} · {position}")
             .replace("{chapter}", &chapter)
             .replace("{position}", &position.to_string());
-        let right = pgettext("corner status", "{words} \u{b7} {state}")
+        let right = pgettext("corner status", "{words} · {state}")
             .replace("{words}", &words_label(total_words))
             .replace("{state}", &state.label());
         CornerText { left, right }
@@ -121,7 +121,7 @@ impl CornerText {
 
     /// Both labels in one line for the header subtitle.
     pub(super) fn subtitle(&self) -> String {
-        pgettext("corner status", "{left} \u{b7} {right}")
+        pgettext("corner status", "{left} · {right}")
             .replace("{left}", &self.left)
             .replace("{right}", &self.right)
     }

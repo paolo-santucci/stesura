@@ -73,11 +73,6 @@ const TABLE: &[Row] = &[
         msgid: "Library",
         italian: "Libreria",
     },
-    Row::Context {
-        context: "button",
-        msgid: "_Library",
-        italian: "_Libreria",
-    },
     Row::Plural {
         one: WORD,
         other: WORDS,
@@ -162,17 +157,16 @@ mod tests {
     }
 
     #[test]
-    fn table_covers_plain_both_library_contexts_and_the_plural_counts() {
+    fn table_covers_plain_the_library_context_and_the_plural_counts() {
         assert!(TABLE.iter().any(|row| matches!(row, Row::Plain { .. })));
-        for wanted in [("window subtitle", "Library"), ("button", "_Library")] {
-            assert!(
-                TABLE.iter().any(|row| matches!(
-                    row,
-                    Row::Context { context, msgid, .. } if (*context, *msgid) == wanted
-                )),
-                "{wanted:?}"
-            );
-        }
+        let wanted = ("window subtitle", "Library");
+        assert!(
+            TABLE.iter().any(|row| matches!(
+                row,
+                Row::Context { context, msgid, .. } if (*context, *msgid) == wanted
+            )),
+            "{wanted:?}"
+        );
         for (msgid, wanted) in [(WORD, &[0, 1, 2][..]), (KEPT_ONE, &[1, 2][..])] {
             let counts: Vec<u32> = TABLE
                 .iter()

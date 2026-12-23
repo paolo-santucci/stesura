@@ -19,7 +19,9 @@ TEMPLATE = "po/stesura.pot"
 UPDATE_SCRIPT = "po/update-pot.sh"
 CATALOGS = ("po/it.po", "po/en.po")
 ITALIAN_PLURALS = "nplurals=2; plural=(n != 1);"
-REQUIRED_CONTEXTS = {("window subtitle", "Library"), ("button", "_Library")}
+# The Back to Library control is an icon button since M6 (header bar, tooltip and
+# accessible label only): its old mnemonic label "_Library" no longer exists.
+REQUIRED_CONTEXTS = {("window subtitle", "Library")}
 TEMPLATE_TOOLS = ("xgettext", "msgmerge")
 
 # The binding module and the Italian smoke table hold literal expectations; the core
@@ -659,8 +661,8 @@ class CatalogProofs(FixtureCase):
         self.assert_error(consistency_errors(self.root), "_Library", "underscore")
 
     def test_missing_library_context_fails(self):
-        self.mutate('msgctxt "button"\n', "", TEMPLATE)
-        self.assert_error(consistency_errors(self.root), "[button]", "missing")
+        self.mutate('msgctxt "window subtitle"\n', "", TEMPLATE)
+        self.assert_error(consistency_errors(self.root), "[window subtitle]", "missing")
 
     def test_two_roles_without_context_fails(self):
         self.mutate('msgid "_New book"', 'msgid "Libra_ry"', TEMPLATE)

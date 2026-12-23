@@ -82,7 +82,7 @@ fn recovery_prompt() -> (gtk::Box, gtk::Button, gtk::Button) {
     recovery.append(&explanation);
     let recovery_actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     recovery_actions.set_halign(gtk::Align::End);
-    let cancel_recovery = gtk::Button::with_mnemonic(&gettext("_Cancel"));
+    let cancel_recovery = gtk::Button::with_mnemonic(&pgettext("button", "_Cancel"));
     cancel_recovery.set_widget_name("cancel-recovery");
     let confirm_recovery = gtk::Button::with_mnemonic(&gettext("_Recover save"));
     confirm_recovery.set_widget_name("recover");

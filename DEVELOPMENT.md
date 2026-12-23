@@ -1258,7 +1258,7 @@ Local gate results (observed in this checkpoint task on the SHA above, from `/ho
 
 New test floor: **873** in the `test "$passed" -ge N` step of `.github/workflows/application.yml` and in `CORE_TEST_FLOOR` of `tests/test_packaging.py` (raised from 690), committed in 80f090d. The remaining AGENTS.md section 5 gates (the workspace with `--no-default-features` and `--all-features`, the Python contract tests, the xvfb smoke with the golden diff, the keyboard smoke, cargo-deny) were not re-run for this checkpoint; their results are not claimed here.
 
-State of the evidence: implemented (code and tests in the commits above); locally observed (the table above); CI-verified: **pending**. The exact-SHA CI runs have not been observed yet and no CI result is claimed. Nothing here establishes UAT or release readiness; the UAT gates stay separate.
+State of the evidence: implemented (code and tests in the commits above); locally observed (the table above); CI-verified: on SHA 117de2dbd114e8f686dace96d0cd792fa0048b81 (PR #24) the Stesura application run 51361475912 and the Stesura Flatpak run 51361475894 both concluded success (observed 2026-12-23); the merge commit that resolves the DEVELOPMENT.md conflict with main is a new SHA whose CI is observed separately. Nothing here establishes UAT or release readiness; the UAT gates stay separate.
 
 Known gaps:
 
@@ -1269,3 +1269,18 @@ Known gaps:
 - OQ-M5-24 is awaiting confirmation (see the assumptions).
 
 Next step: observe the exact-SHA CI on the pushed branch and replace "pending" with the observed result, then Milestone 6 (connect the editor to `EditingSession` and define the forwarding of change reports).
+
+## Canon checkpoint: three M3 decisions and the Orca statement (2026-12-22)
+
+Requirements: FR-34, FR-35, FR-36 of the M5 canon-decisions spec (design canon only). No application code changed. Source: owner decision of 2026-12-22, on the three canon gaps left open by the M3 risk experiments.
+
+Decisions, recorded in `docs/canon/ui-design-bible.md` (section 6.4 manuscript page, section 10 open points, point 5):
+- Empty chapter: the chapter head (`type.chapter-head`), then `page.pad-top`, one empty line and `page.pad-bottom`. The caret sits on the empty line.
+- Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up.
+- Drop cap: deferred to the paginated widget. The continuous editor does not draw it; the bible carries a CANON GAP marker for it.
+
+Orca: the owner states that Orca was tested locally for the spikes. No date and no further detail were given, and this is not Orca acceptance of the production editor.
+
+IBus composition and AT-SPI readback were not performed. UAT gates remain at 0 of 6. No CI or UAT result is claimed here.
+
+Next step: apply the empty-chapter and top-spacing rules where the editor draws the sheet; the drop cap waits for the paginated widget.

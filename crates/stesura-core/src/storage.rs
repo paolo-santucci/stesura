@@ -144,6 +144,26 @@ thread_local! {
     static CHAPTER_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+// Storage entry points (`lock_book`, `Library::load`) called on this thread.
+// Thread-local on purpose: a test asserts zero calls on the recording thread
+// while a worker thread counts its own calls separately.
+#[cfg(test)]
+thread_local! {
+    static STORAGE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Storage entry points called on the current thread since the last reset.
+#[cfg(test)]
+pub(crate) fn storage_calls_on_this_thread() -> usize {
+    STORAGE_CALLS.with(std::cell::Cell::get)
+}
+
+/// Sets the current thread's storage call counter to zero.
+#[cfg(test)]
+pub(crate) fn reset_storage_calls() {
+    STORAGE_CALLS.with(|calls| calls.set(0));
+}
+
 /// Handle to the books below one root directory.
 ///
 /// A clone is an independent handle to the same directory. It holds no lock
@@ -249,6 +269,8 @@ impl Library {
     /// - [`Error::InvalidEncoding`]: the manifest or a chapter is not UTF-8.
     /// - [`Error::Io`]: an OS failure, including a missing chapter (`NotFound`).
     pub fn load(&self, id: Uuid) -> Result<OpenedBook> {
+        #[cfg(test)]
+        STORAGE_CALLS.with(|calls| calls.set(calls.get() + 1));
         let _lock = self.lock_book(id)?;
         self.require_no_pending(id)?;
         directory(&self.books)?;

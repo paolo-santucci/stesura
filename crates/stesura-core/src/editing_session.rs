@@ -186,7 +186,7 @@ impl EditingSession {
         replacement: &str,
     ) -> Result<Position> {
         let mut after = before.clone();
-        let caret = after.replace(start, end, replacement)?;
+        let caret = after.replace(start, end, replacement)?.caret;
         self.persist_text(before, after)?;
         Ok(caret)
     }

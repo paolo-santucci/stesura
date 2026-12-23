@@ -689,6 +689,36 @@ fn chapter_bytes(book: &Loaded, ids: &[Uuid]) -> Vec<Option<String>> {
 }
 
 #[test]
+fn merge_of_chapters_sharing_an_anchor_refuses_and_writes_nothing() {
+    let anchor = "[]{#a-00000000-0000-4000-8000-000000000002}";
+    let (left, right) = (format!("ab{anchor}"), format!("cd{anchor}"));
+    let book = Loaded::new(["ab", "cd", "three"]);
+    let ids: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+    let before = chapter_bytes(&book, &ids);
+    let manifest_before = fs::read_to_string(book.dir().join("book.toml")).unwrap();
+
+    // The loader demotes a stray anchor, so the two documents are parsed directly.
+    let first = crate::markdown::parse_chapter(ids[0], None, &left);
+    let second = crate::markdown::parse_chapter(ids[1], None, &right);
+    let retained = ChapterSource {
+        chapter: &first,
+        text: &left,
+    };
+    let result = build_merge(book.manifest(), retained, &second);
+    assert!(
+        matches!(result, Err(Error::DuplicateIdentifier)),
+        "{result:?}"
+    );
+
+    assert_eq!(chapter_bytes(&book, &ids), before);
+    assert_eq!(
+        fs::read_to_string(book.dir().join("book.toml")).unwrap(),
+        manifest_before
+    );
+    assert_eq!(Record::read(&book.dir()).unwrap(), None);
+}
+
+#[test]
 fn split_at_a_break_then_merge_restores_the_exact_bytes() {
     let source = format!("ab\n\n***\n\n{}\n\ncd", marker(7));
     let book = Loaded::new([&source, "two", "three"]);

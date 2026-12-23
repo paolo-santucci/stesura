@@ -58,7 +58,7 @@ impl ProjectedGroup {
             let end = projection.position(edit.end)?;
             self.after.replace(start, end, edit.replacement)
         });
-        let caret = result.inspect_err(|_| self.invalid = true)?;
+        let caret = result.inspect_err(|_| self.invalid = true)?.caret;
         self.caret = Some(caret);
         Ok(caret)
     }

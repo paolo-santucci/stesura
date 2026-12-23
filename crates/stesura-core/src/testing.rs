@@ -1,7 +1,7 @@
 //! Shared test fixtures: a seeded PRNG, a hostile alphabet, scalar-level
 //! mutations and an exhaustive short-string enumerator. No external crate.
 
-mod book_fixture;
+pub(crate) mod book_fixture;
 
 /// Replacement state for a zero seed; xorshift64 never leaves state zero.
 const ZERO_SEED_STATE: u64 = 0x9E37_79B9_7F4A_7C15;

@@ -15,6 +15,8 @@ impl Library {
     /// Returns [`Error::CorruptJournal`] for a non-regular lock entry and the
     /// underlying I/O error if the directory, open or lock step fails.
     pub(in crate::storage) fn lock_book(&self, id: Uuid) -> Result<File> {
+        #[cfg(test)]
+        crate::storage::STORAGE_CALLS.with(|calls| calls.set(calls.get() + 1));
         directory(&self.books)?;
         let book = self.books.join(id.to_string());
         directory(&book)?;
@@ -41,8 +43,32 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::{reset_storage_calls, storage_calls_on_this_thread};
     use std::sync::mpsc;
     use std::time::Duration;
+
+    #[test]
+    fn storage_calls_are_counted_per_thread() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let id = library.create("Count", "it-IT").unwrap().manifest.book.id;
+
+        reset_storage_calls();
+        library.load(id).unwrap();
+        assert!(storage_calls_on_this_thread() >= 1);
+
+        reset_storage_calls();
+        assert_eq!(storage_calls_on_this_thread(), 0);
+
+        let worker_library = library.clone();
+        std::thread::spawn(move || {
+            worker_library.load(id).unwrap();
+            assert!(storage_calls_on_this_thread() >= 1);
+        })
+        .join()
+        .unwrap();
+        assert_eq!(storage_calls_on_this_thread(), 0);
+    }
 
     #[test]
     fn lock_is_released_on_drop() {

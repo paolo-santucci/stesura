@@ -490,20 +490,17 @@ fn empty_paragraph() -> Result<Block> {
 ///
 /// # Errors
 ///
-/// [`Error::InvalidDocument`] or [`Error::DuplicateIdentifier`] only if `right`
-/// was not a valid body.
-///
-/// # Panics
-///
-/// As [`Body::merged`]: when the bodies share an anchor or placeholder.
+/// - [`Error::DuplicateIdentifier`]: the bodies share an anchor or placeholder
+///   identifier ([`Body::merged`]); nothing has been written.
+/// - [`Error::InvalidDocument`]: `right` was not a valid body.
 fn merge_sections(left: &Body, right: &Body) -> Result<Body> {
     let SectionMark::Marked(_) = right.first_section() else {
-        return Ok(Body::merged(left, right));
+        return Body::merged(left, right);
     };
     let mut blocks = vec![Block::SectionBreak(right.first_section())];
     blocks.extend_from_slice(right.blocks());
     let joined = Body::new(SectionMark::Unmarked, blocks, right.ending())?;
-    Ok(Body::merged(left, &joined))
+    Body::merged(left, &joined)
 }
 
 /// The manifest entry of a chapter created by a split: plain and untitled.

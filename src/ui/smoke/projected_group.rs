@@ -4,8 +4,7 @@ use crate::ui::projected_action::{self, ActionError};
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use stesura_core::editing_session::{EditingSession, ProjectedGroup};
-use stesura_core::manuscript::Manuscript;
+use stesura_core::editing_session::{EditOutcome, EditSource, EditingSession, ProjectedGroup};
 use stesura_core::storage::Library;
 use stesura_core::Error;
 
@@ -15,7 +14,7 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     let chapter = book.manifest.chapters[0].id;
     library.save_chapter(&mut book, chapter, "È🌱fine")?;
     let mut session = EditingSession::open(library.clone(), id)?;
-    let projection = Manuscript::from_book(session.book())?.project();
+    let projection = session.manuscript().project();
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&projection.text);
 
@@ -37,13 +36,28 @@ pub(super) fn run(library: &Library) -> Result<(), Box<dyn std::error::Error>> {
     let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
     assert_eq!(text.as_str(), preview.text.as_str());
     assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È🌱fine");
-    let caret = session.commit_projected_group(group)?.unwrap();
+    let EditOutcome::Applied { caret, .. } =
+        session.commit_projected_group(group, EditSource::Typing)?
+    else {
+        return Err("the staged group changed nothing".into());
+    };
     assert_eq!(preview.offset(caret)?, usize::try_from(insertion.offset())?);
-    assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È漢éfine");
-    assert!(session.undo()?);
-    assert!(!session.can_undo());
+    // Recording touches memory only; the flush makes it durable.
     assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È🌱fine");
-    assert!(session.redo()?);
+    session
+        .flush_and_wait()
+        .map_err(|failure| failure.to_string())?;
+    assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È漢éfine");
+    assert!(session.undo().map_err(|error| error.to_string())?.is_some());
+    assert!(!session.can_undo());
+    session
+        .flush_and_wait()
+        .map_err(|failure| failure.to_string())?;
+    assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È🌱fine");
+    assert!(session.redo().map_err(|error| error.to_string())?.is_some());
+    session
+        .flush_and_wait()
+        .map_err(|failure| failure.to_string())?;
     assert_eq!(library.load(id)?.chapter_prose(chapter)?, "È漢éfine");
     rejects_divergence(library)?;
     restores_rejected_selection(library)?;
@@ -80,7 +94,7 @@ fn rejects_divergence(library: &Library) -> Result<(), Box<dyn std::error::Error
     library.save_chapter(&mut book, first, "È")?;
     let second = library.append_chapter(&mut book, None, "漢")?;
     let session = EditingSession::open(library.clone(), id)?;
-    let projection = Manuscript::from_book(session.book())?.project();
+    let projection = session.manuscript().project();
 
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&projection.text);
@@ -121,7 +135,7 @@ fn restores_rejected_selection(library: &Library) -> Result<(), Box<dyn std::err
     library.save_chapter(&mut book, chapter, "È🌱")?;
     library.append_chapter(&mut book, None, "漢é")?;
     let session = EditingSession::open(library.clone(), id)?;
-    let projection = Manuscript::from_book(session.book())?.project();
+    let projection = session.manuscript().project();
     let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&projection.text);
     // The insertion mark is at the lower end of a backwards selection.

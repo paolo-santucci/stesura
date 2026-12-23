@@ -111,7 +111,7 @@ fn read_destination(book_dir: &Path, file: BookFile) -> Result<Destination> {
 /// # Errors
 ///
 /// [`Error::Io`] when a destination cannot be inspected.
-fn classify_all(book_dir: &Path, intent: &Intent) -> Result<Vec<WriteState>> {
+pub(super) fn classify_all(book_dir: &Path, intent: &Intent) -> Result<Vec<WriteState>> {
     let mut states = Vec::with_capacity(intent.writes.len());
     for write in &intent.writes {
         let disk = read_destination(book_dir, write.file)?;

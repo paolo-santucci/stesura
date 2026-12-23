@@ -252,16 +252,19 @@ impl Body {
     /// The visible text is `left`'s, one `\n`, then `right`'s. The merged body
     /// takes the first section of `left` and the line ending of `right`; the ending
     /// of `left` is dropped because the separator replaces it. The mark of the first
-    /// section of `right` is not carried yet: the section-aware merge (MR-20) is a
-    /// later step, and this join is exact only for a `right` that is unmarked.
+    /// section of `right` cannot be carried by this join (the section-aware merge,
+    /// MR-20, inserts a break first, see the journal's merge builder), so a `right`
+    /// that opens with a marked section is refused instead of losing the mark.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the two bodies share an anchor or placeholder identifier.
-    /// Chapters of one book never do (the book constructors and the loader
-    /// guarantee it), so a caller that passes two of them cannot trigger this.
-    #[must_use]
-    pub fn merged(left: &Body, right: &Body) -> Body {
+    /// - [`Error::ProtectedContent`]: `right` opens with a marked section.
+    /// - [`Error::DuplicateIdentifier`]: the two bodies share an anchor or
+    ///   placeholder identifier.
+    pub fn merged(left: &Body, right: &Body) -> Result<Body> {
+        if matches!(right.first_section(), SectionMark::Marked(_)) {
+            return Err(Error::ProtectedContent);
+        }
         let blocks = left
             .blocks()
             .iter()
@@ -269,7 +272,6 @@ impl Body {
             .cloned()
             .collect();
         Body::new(left.first_section(), blocks, right.ending())
-            .expect("bodies of different chapters of one book share no identifier")
     }
 }
 
@@ -1360,22 +1362,52 @@ mod tests {
     fn merging_takes_the_right_ending_and_conserves_the_visible_text() {
         let left = chapter("one\n\n| two\n").body().clone();
         let right = chapter("three\n").body().clone();
-        let merged = Body::merged(&left, &right);
+        let merged = Body::merged(&left, &right).unwrap();
         assert_eq!(merged.ending(), LineEnding::Newline);
         assert_eq!(
             merged.visible_text(),
             format!("{}\n{}", left.visible_text(), right.visible_text())
         );
         let none = chapter("three").body().clone();
-        assert_eq!(Body::merged(&left, &none).ending(), LineEnding::None);
+        assert_eq!(
+            Body::merged(&left, &none).unwrap().ending(),
+            LineEnding::None
+        );
         assert_eq!(merged.blocks().len(), 3);
+    }
+
+    #[test]
+    fn merging_bodies_that_share_an_anchor_is_a_typed_error() {
+        let left = chapter(&format!("a{ANCHOR}")).body().clone();
+        let right = chapter(&format!("b{ANCHOR}")).body().clone();
+        assert!(matches!(
+            Body::merged(&left, &right),
+            Err(Error::DuplicateIdentifier)
+        ));
+    }
+
+    #[test]
+    fn merging_refuses_a_right_body_that_opens_with_a_marked_section() {
+        let marked = format!("[]{{#s-{}}}\n\nx", Uuid::from_u128(7).hyphenated());
+        let left = chapter("alpha").body().clone();
+        let right = chapter(&marked).body().clone();
+        assert!(matches!(right.first_section(), SectionMark::Marked(_)));
+        let before = left.visible_text();
+        assert!(matches!(
+            Body::merged(&left, &right),
+            Err(Error::ProtectedContent)
+        ));
+        assert_eq!(left.visible_text(), before);
+        let plain = chapter("beta").body().clone();
+        let joined = Body::merged(&left, &plain).unwrap();
+        assert_eq!(joined.visible_text(), "alpha\nbeta");
     }
 
     #[test]
     fn splitting_then_merging_restores_the_text_with_one_separator() {
         let doc = chapter("ab\n\ncd");
         let (left, right) = doc.split(3).expect("split at a paragraph start");
-        let merged = Body::merged(&left, &right);
+        let merged = Body::merged(&left, &right).unwrap();
         assert_eq!(left.visible_text(), "ab\n");
         assert_eq!(right.visible_text(), "cd");
         assert_eq!(merged.visible_text(), "ab\n\ncd");

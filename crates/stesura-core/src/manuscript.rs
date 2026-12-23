@@ -9,9 +9,9 @@
 //! recognisable by pointer.
 //!
 //! The newline projected between chapters is virtual: it belongs to no chapter
-//! and an edit may not remove it. The cross-chapter replacement policy is
-//! interim: chapter identity and metadata are preserved, and structural merge
-//! and split are separate operations.
+//! and an edit may not remove it. A replacement across chapters keeps every
+//! chapter and its title (see [`Manuscript::replace`]); structural merge and
+//! split are separate operations.
 
 use crate::document::model::ChapterDocument;
 use crate::storage::OpenedBook;
@@ -38,6 +38,25 @@ pub struct Span {
 pub struct Projection {
     pub text: String,
     pub spans: Vec<Span>,
+}
+
+/// One chapter's share of a replacement.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChapterChange {
+    pub chapter: Uuid,
+    /// Replaced range, in the chapter's scalar offsets before the edit.
+    pub old: Range<usize>,
+    /// Scalars that took the place of `old`.
+    pub new_len: usize,
+}
+
+/// Result of [`Manuscript::replace`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReplaceOutcome {
+    /// Logical caret after the replacement.
+    pub caret: Position,
+    /// Changed chapters in chapter order; empty when nothing changed.
+    pub changes: Vec<ChapterChange>,
 }
 
 impl Projection {
@@ -149,16 +168,31 @@ impl Manuscript {
         Projection { text, spans }
     }
 
-    /// Replace visible text across a logical selection. Preserve every chapter
-    /// ID, including chapters emptied by the edit. Insert into the first
-    /// selected chapter. Virtual separators are not deleted or saved as text.
+    /// Replace visible text across a logical selection and report what
+    /// changed.
+    ///
+    /// Policy for a selection across chapters (OQ-02, FR-13): the replacement
+    /// goes into the first selected chapter after its kept head, the tail of
+    /// that chapter and the head of the last chapter are removed, every chapter
+    /// between them is emptied, and every chapter keeps its ID and title. No
+    /// merge happens here; merging is a separate structural operation.
+    ///
+    /// The newline projected between chapters is virtual and no replacement
+    /// removes it (FR-14): a selection that is exactly the separator replaces
+    /// nothing, and a non-empty replacement for it is appended to the end of
+    /// the first chapter.
     ///
     /// Each chapter edit is the chapter's own [`ChapterDocument::replace`], so
     /// unknown inlines and blocks are never split or removed. Only the chapters
-    /// the selection reaches are copied; the others keep their allocation.
+    /// that end up different are copied; every other chapter, including one
+    /// whose range and text were equal, keeps its allocation.
     ///
-    /// This is a safe interim policy, not final structural merge behavior.
-    /// Return the logical caret, which remains valid after reprojection.
+    /// The returned [`ReplaceOutcome`] holds the logical caret, which remains
+    /// valid after reprojection, and one [`ChapterChange`] per chapter whose
+    /// content changed, in chapter order. Each `old` range is in the
+    /// chapter's coordinates before the edit and `new_len` is the number of
+    /// scalars that replaced it: the replacement for the first chapter, zero
+    /// for the others. An empty `changes` means nothing changed.
     ///
     /// # Errors
     /// Nothing changes on error.
@@ -174,7 +208,7 @@ impl Manuscript {
         start: Position,
         end: Position,
         replacement: &str,
-    ) -> Result<Position> {
+    ) -> Result<ReplaceOutcome> {
         let (first, a, first_len) = self.resolve(start)?;
         let (last, b, _) = self.resolve(end)?;
         if (first, a) > (last, b) {
@@ -183,7 +217,7 @@ impl Manuscript {
 
         // The edits to apply, as (chapter index, visible range, replacement).
         // A selection inside one chapter is one edit. A selection across
-        // chapters keeps the tail of the first chapter plus the replacement,
+        // chapters keeps the head of the first chapter plus the replacement,
         // empties every chapter in between and drops the head of the last.
         let mut edits: Vec<(usize, Range<usize>, &str)> = Vec::new();
         if first == last {
@@ -198,18 +232,65 @@ impl Manuscript {
 
         // Work on a copy of the handle list, so a refused edit leaves `self`
         // untouched. `Arc::make_mut` copies a chapter only when it is shared.
+        // A chapter that comes out equal to the original gets its original
+        // allocation back and reports no change.
         let mut next = self.chapters.clone();
+        let mut changes = Vec::new();
         for (index, range, text) in edits {
             if range.is_empty() && text.is_empty() {
                 continue;
             }
+            let old = range.clone();
             Arc::make_mut(&mut next[index]).replace(range, text)?;
+            if *next[index] == *self.chapters[index] {
+                next[index] = Arc::clone(&self.chapters[index]);
+                continue;
+            }
+            changes.push(ChapterChange {
+                chapter: next[index].id(),
+                old,
+                new_len: text.chars().count(),
+            });
         }
         self.chapters = next;
-        Ok(Position {
-            chapter: start.chapter,
-            offset: start.offset + replacement.chars().count(),
+        Ok(ReplaceOutcome {
+            caret: Position {
+                chapter: start.chapter,
+                offset: start.offset + replacement.chars().count(),
+            },
+            changes,
         })
+    }
+
+    /// The pair `(previous, next)` when `start` is the end of a chapter and
+    /// `end` is the start of the chapter that follows it, that is, when the
+    /// selection is exactly the virtual separator. Unknown chapters give
+    /// `None`.
+    pub(crate) fn separator_only(&self, start: Position, end: Position) -> Option<(Uuid, Uuid)> {
+        let index = self
+            .chapters
+            .iter()
+            .position(|chapter| chapter.id() == start.chapter)?;
+        let previous = &self.chapters[index];
+        let next = self.chapters.get(index + 1)?;
+        let at_end = start.offset == previous.body().offsets().len();
+        (at_end && end.chapter == next.id() && end.offset == 0).then(|| (previous.id(), next.id()))
+    }
+
+    /// Replace the chapter that is the same allocation as `from` by `to`.
+    /// A `from` that is not one of the chapters leaves the manuscript
+    /// unchanged. The other chapters keep their allocation.
+    pub(crate) fn replace_shared(
+        &mut self,
+        from: &Arc<ChapterDocument>,
+        to: &Arc<ChapterDocument>,
+    ) {
+        for chapter in &mut self.chapters {
+            if Arc::ptr_eq(chapter, from) {
+                *chapter = Arc::clone(to);
+                return;
+            }
+        }
     }
 
     /// The chapters of `self` that are not the same allocation as the chapter
@@ -326,7 +407,8 @@ mod tests {
                 },
                 "nuovo",
             )
-            .unwrap();
+            .unwrap()
+            .caret;
         assert_eq!(
             caret,
             Position {
@@ -556,5 +638,142 @@ mod tests {
         assert_eq!(shared(&edited, &baseline), [true, false, false, true]);
         assert_eq!(baseline.project().text, "one\ntwo\nthree\nfour");
         assert_eq!(edited.project().text, "one\ntX\nhree\nfour");
+    }
+
+    fn at(chapter: Uuid, offset: usize) -> Position {
+        Position { chapter, offset }
+    }
+
+    fn texts(manuscript: &Manuscript) -> Vec<String> {
+        manuscript
+            .chapters()
+            .iter()
+            .map(|chapter| {
+                let one = Manuscript::new(vec![(**chapter).clone()]).unwrap();
+                one.project().text.clone()
+            })
+            .collect()
+    }
+
+    fn three() -> (Manuscript, [Uuid; 3]) {
+        let manuscript = fixture(&["ab", "cd", "ef"]);
+        let ids = [
+            manuscript.chapters()[0].id(),
+            manuscript.chapters()[1].id(),
+            manuscript.chapters()[2].id(),
+        ];
+        (manuscript, ids)
+    }
+
+    #[test]
+    fn cross_chapter_replace_reports_each_chapter_and_keeps_all() {
+        let (mut manuscript, [c1, c2, c3]) = three();
+        let titles: Vec<_> = manuscript
+            .chapters()
+            .iter()
+            .map(|c| c.title().map(str::to_owned))
+            .collect();
+        let outcome = manuscript.replace(at(c1, 1), at(c3, 1), "X").unwrap();
+        assert_eq!(outcome.caret, at(c1, 2));
+        assert_eq!(
+            outcome.changes,
+            [
+                ChapterChange {
+                    chapter: c1,
+                    old: 1..2,
+                    new_len: 1
+                },
+                ChapterChange {
+                    chapter: c2,
+                    old: 0..2,
+                    new_len: 0
+                },
+                ChapterChange {
+                    chapter: c3,
+                    old: 0..1,
+                    new_len: 0
+                },
+            ]
+        );
+        assert_eq!(texts(&manuscript), ["aX", "", "f"]);
+        let kept: Vec<_> = manuscript.chapters().iter().map(|c| c.id()).collect();
+        assert_eq!(kept, [c1, c2, c3]);
+        let after: Vec<_> = manuscript
+            .chapters()
+            .iter()
+            .map(|c| c.title().map(str::to_owned))
+            .collect();
+        assert_eq!(after, titles);
+    }
+
+    #[test]
+    fn equal_range_and_text_reports_no_change_and_keeps_allocations() {
+        let (mut manuscript, [c1, ..]) = three();
+        let baseline = manuscript.clone();
+        let outcome = manuscript.replace(at(c1, 0), at(c1, 2), "ab").unwrap();
+        assert!(outcome.changes.is_empty());
+        assert_eq!(shared(&manuscript, &baseline), [true, true, true]);
+    }
+
+    #[test]
+    fn replacing_exactly_the_separator_changes_nothing() {
+        let (mut manuscript, [c1, c2, _]) = three();
+        let baseline = manuscript.clone();
+        let outcome = manuscript.replace(at(c1, 2), at(c2, 0), "").unwrap();
+        assert!(outcome.changes.is_empty());
+        assert_eq!(manuscript, baseline);
+    }
+
+    #[test]
+    fn replacing_the_separator_with_text_appends_to_the_first_chapter() {
+        let (mut manuscript, [c1, c2, _]) = three();
+        let outcome = manuscript.replace(at(c1, 2), at(c2, 0), "Q").unwrap();
+        assert_eq!(
+            outcome.changes,
+            [ChapterChange {
+                chapter: c1,
+                old: 2..2,
+                new_len: 1
+            }]
+        );
+        assert_eq!(texts(&manuscript), ["abQ", "cd", "ef"]);
+    }
+
+    #[test]
+    fn separator_only_recognises_end_of_chapter_to_start_of_next() {
+        let (manuscript, [c1, c2, c3]) = three();
+        assert_eq!(
+            manuscript.separator_only(at(c1, 2), at(c2, 0)),
+            Some((c1, c2))
+        );
+        assert_eq!(manuscript.separator_only(at(c1, 1), at(c2, 0)), None);
+        assert_eq!(manuscript.separator_only(at(c1, 2), at(c3, 0)), None);
+        assert_eq!(manuscript.separator_only(at(c1, 2), at(c1, 2)), None);
+    }
+
+    #[test]
+    fn replace_shared_swaps_only_the_chapter_with_the_same_allocation() {
+        let (mut manuscript, [_, c2, _]) = three();
+        let baseline = manuscript.clone();
+        let from = manuscript.chapters()[1].clone();
+        let mut edited = (*from).clone();
+        edited.replace(0..0, "Z").unwrap();
+        let to = Arc::new(edited);
+        manuscript.replace_shared(&from, &to);
+        assert!(Arc::ptr_eq(&manuscript.chapters()[1], &to));
+        assert!(Arc::ptr_eq(
+            &manuscript.chapters()[0],
+            &baseline.chapters()[0]
+        ));
+        assert!(Arc::ptr_eq(
+            &manuscript.chapters()[2],
+            &baseline.chapters()[2]
+        ));
+        assert_eq!(manuscript.chapters()[1].id(), c2);
+
+        let unrelated = Arc::new((*from).clone());
+        let before = manuscript.clone();
+        manuscript.replace_shared(&unrelated, &to);
+        assert_eq!(shared(&manuscript, &before), [true, true, true]);
     }
 }

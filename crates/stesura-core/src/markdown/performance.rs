@@ -9,6 +9,7 @@
 use crate::document::model::{Block, ChapterDocument, Inline};
 use crate::document::BookDocument;
 use crate::markdown::{parse_chapter, serialise_chapter};
+use crate::testing::book_fixture::{generate, NFR_01, VOCABULARY, WORDS_PER_PARAGRAPH};
 use crate::testing::XorShift64;
 use std::collections::HashSet;
 use std::mem::size_of;
@@ -19,9 +20,6 @@ use uuid::Uuid;
 
 const CHAPTERS: usize = 100;
 const WORDS_PER_CHAPTER: usize = 1_500;
-const WORDS_PER_PARAGRAPH: usize = 100;
-/// One word in this many opens an emphasised run, a realistic density for prose.
-const EMPHASIS_EVERY: usize = 60;
 const FIXTURE_SEED: u64 = 0x05EE_D015_0000;
 /// NFR-03: parse plus serialise of the whole fixture, release builds only.
 const TIME_BOUND: Duration = Duration::from_millis(500);
@@ -30,45 +28,6 @@ const MEMORY_RATIO_BOUND: f64 = 1.5;
 /// Timed repetitions in release builds; the fastest one is asserted so that a
 /// scheduler hiccup on a shared machine does not fail a correct build.
 const RELEASE_RUNS: usize = 3;
-
-/// Words with accents, an astral character and Markdown-significant punctuation,
-/// so that escaping and multi-byte scalars are exercised.
-const VOCABULARY: &[&str] = &[
-    "the", "river", "è", "l’alba", "silence", "walked", "città", "e", "light", "over", "roof",
-    "più", "snow", "memory", "à", "night", "caffè", "stone", "again", "wind", "🌱", "quiet",
-    "rain", "perché", "window", "slowly", "dream", "harbour", "fog", "street", "(late)", "1.",
-];
-
-/// The source text of one chapter: paragraphs separated by a blank line, a
-/// final newline, and a deterministic sprinkling of emphasised runs.
-fn chapter_source(rng: &mut XorShift64) -> String {
-    let mut source = String::new();
-    for word_index in 0..WORDS_PER_CHAPTER {
-        if word_index % WORDS_PER_PARAGRAPH == 0 && word_index != 0 {
-            source.push_str("\n\n");
-        } else if word_index != 0 {
-            source.push(' ');
-        }
-        let word = VOCABULARY[rng.below(VOCABULARY.len())];
-        let emphasised = word_index % EMPHASIS_EVERY == EMPHASIS_EVERY - 1;
-        let at_paragraph_start = word_index % WORDS_PER_PARAGRAPH == 0;
-        // A digit-dot word at a paragraph start would read as a list marker.
-        let word = if at_paragraph_start && word == "1." {
-            "one"
-        } else {
-            word
-        };
-        if emphasised {
-            source.push('*');
-            source.push_str(word);
-            source.push('*');
-        } else {
-            source.push_str(word);
-        }
-    }
-    source.push('\n');
-    source
-}
 
 /// The source text of one chapter of the rich fixture: the same words, with one
 /// of every node kind spread through the chapter in its canonical spelling. The
@@ -127,8 +86,11 @@ fn rich_fixture_sources() -> Vec<String> {
 
 /// The fixture as Markdown sources, in book order.
 fn fixture_sources() -> Vec<String> {
-    let mut rng = XorShift64::new(FIXTURE_SEED);
-    (0..CHAPTERS).map(|_| chapter_source(&mut rng)).collect()
+    generate(NFR_01)
+        .expect("the NFR-01 spec is satisfiable")
+        .into_iter()
+        .map(|chapter| chapter.into_source())
+        .collect()
 }
 
 fn parse_book(sources: &[String]) -> BookDocument {

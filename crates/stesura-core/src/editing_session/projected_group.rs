@@ -1,6 +1,6 @@
 //! Temporary projected edits, isolated from storage and history.
 
-use crate::manuscript::{Manuscript, Position, Projection};
+use crate::manuscript::{ChapterChange, Manuscript, Position, Projection};
 use crate::{Error, Result};
 use uuid::Uuid;
 
@@ -22,6 +22,8 @@ pub struct ProjectedGroup {
     before: Manuscript,
     after: Manuscript,
     caret: Option<Position>,
+    /// Per-chapter changes of every accepted replacement, in application order.
+    changes: Vec<ChapterChange>,
     invalid: bool,
 }
 
@@ -32,6 +34,7 @@ impl ProjectedGroup {
             after: before.clone(),
             before,
             caret: None,
+            changes: Vec::new(),
             invalid: false,
         }
     }
@@ -58,19 +61,26 @@ impl ProjectedGroup {
             let end = projection.position(edit.end)?;
             self.after.replace(start, end, edit.replacement)
         });
-        let caret = result.inspect_err(|_| self.invalid = true)?;
-        self.caret = Some(caret);
-        Ok(caret)
+        let outcome = result.inspect_err(|_| self.invalid = true)?;
+        self.changes.extend(outcome.changes);
+        self.caret = Some(outcome.caret);
+        Ok(outcome.caret)
     }
 
+    /// The staged text, the final caret and the per-chapter changes, when the
+    /// group is valid, belongs to `book_id` and started from `current`, the
+    /// session's live manuscript.
+    ///
+    /// # Errors
+    /// [`Error::StaleProjection`] for an invalid, foreign or outdated group.
     pub(super) fn into_candidate(
         self,
         book_id: Uuid,
         current: &Manuscript,
-    ) -> Result<(Manuscript, Option<Position>)> {
+    ) -> Result<(Manuscript, Option<Position>, Vec<ChapterChange>)> {
         if self.invalid || self.book_id != book_id || &self.before != current {
             return Err(Error::StaleProjection);
         }
-        Ok((self.after, self.caret))
+        Ok((self.after, self.caret, self.changes))
     }
 }

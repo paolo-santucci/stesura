@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 /// Whether a document save gives identity to the sections of the chapters it
 /// writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::storage) enum SectionIdentity {
+pub(in crate::storage) enum SectionIdentity<'a> {
     /// An edit: bare sections get an identifier and later duplicates a new one
     /// (FR-09, FR-12), unless a sync copy of the chapter defers the duplicates
     /// (FR-13).
@@ -31,6 +31,10 @@ pub(in crate::storage) enum SectionIdentity {
     /// restores the bytes before the edit and Redo the identifiers the edit
     /// persisted (MR-08).
     Keep,
+    /// An edit that identifies only some chapters: a written chapter whose id
+    /// is in the set is treated as with [`SectionIdentity::Assign`], any other
+    /// as with [`SectionIdentity::Keep`] (MR-08).
+    AssignOnly(&'a HashSet<Uuid>),
 }
 
 /// What [`build_document_intent`] decided for one save.
@@ -104,7 +108,10 @@ impl Library {
 ///
 /// - [`Error::InvalidBook`]: the document of `opened` does not match its manifest.
 /// - [`Error::InvalidStructuralEdit`]: the chapter ids or their order differ.
-fn manuscript_document(opened: &OpenedBook, manuscript: &Manuscript) -> Result<BookDocument> {
+pub(super) fn manuscript_document(
+    opened: &OpenedBook,
+    manuscript: &Manuscript,
+) -> Result<BookDocument> {
     let baseline = Manuscript::from_book(opened)?;
     let changed = manuscript.changed_chapters(&baseline)?;
     let mut next = opened.document().clone();
@@ -158,7 +165,7 @@ fn manuscript_document(opened: &OpenedBook, manuscript: &Manuscript) -> Result<B
 pub(super) fn build_document_intent(
     opened: &OpenedBook,
     next: &BookDocument,
-    identity: SectionIdentity,
+    identity: SectionIdentity<'_>,
 ) -> Result<Option<DocumentSave>> {
     let baseline = &opened.document;
     if !next
@@ -185,7 +192,12 @@ pub(super) fn build_document_intent(
         let file = BookFile::Chapter(chapter.id());
         let mut after = serialise_chapter(chapter);
         let is_edited = opened.baseline.text(file) != Some(after.as_str());
-        if identity == SectionIdentity::Assign && is_edited {
+        let assign = match identity {
+            SectionIdentity::Assign => true,
+            SectionIdentity::Keep => false,
+            SectionIdentity::AssignOnly(identified) => identified.contains(&chapter.id()),
+        };
+        if assign && is_edited {
             let defer_duplicates = opened
                 .report
                 .chapters_with_sync_copy

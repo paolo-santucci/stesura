@@ -14,9 +14,12 @@ mod append;
 mod deletion;
 mod lock;
 mod merge_change;
+mod progress;
+mod text_flush;
 mod text_save;
+mod unsaved;
 
-mod fault;
+pub(in crate::storage) mod fault;
 #[cfg(test)]
 mod fault_matrix;
 pub(in crate::storage) mod record;
@@ -217,7 +220,7 @@ impl Library {
         &self,
         opened: &mut OpenedBook,
         next: &BookDocument,
-        identity: text_save::SectionIdentity,
+        identity: text_save::SectionIdentity<'_>,
     ) -> Result<()> {
         let Some(save) = text_save::build_document_intent(opened, next, identity)? else {
             return Ok(());

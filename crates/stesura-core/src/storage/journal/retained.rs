@@ -42,7 +42,8 @@ pub(crate) enum RetentionReason {
     Diverged,
     /// The write was still pending and was not applied.
     NotApplied,
-    /// The write had already been applied before recovery found a divergence.
+    /// The write had already been applied, but follows one that was not: the
+    /// unfinished remainder of the intent is retained whole.
     Applied,
 }
 
@@ -91,11 +92,13 @@ struct VersionProbe {
 }
 
 /// Creates `path` if absent and fsyncs its parent; an existing entry must be a
-/// real directory. A symlink or file there is [`Error::InvalidBook`].
+/// real directory. A symlink or file there is [`Error::CorruptJournal`]: the
+/// retained area is Stesura's own, so a foreign entry in its place is damage
+/// that recovery must not write around.
 fn ensure_directory(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_dir() => return Ok(()),
-        Ok(_) => return Err(Error::InvalidBook),
+        Ok(_) => return Err(Error::CorruptJournal),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
@@ -144,8 +147,8 @@ fn write_noclobber(path: &Path, bytes: &[u8]) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`Error::InvalidBook`] when `conflicts` or a directory below it is a symlink
-/// or not a directory; [`Error::ExternalChange`] when a retained path already holds
+/// [`Error::CorruptJournal`] when `conflicts` or a directory below it is a symlink
+/// or not a directory (nothing is written); [`Error::ExternalChange`] when a retained path already holds
 /// different bytes (it is not modified); [`Error::Serialization`] when the record
 /// cannot be encoded; [`Error::Io`] for any OS failure. Copies already written stay.
 pub(super) fn retain(book_dir: &Path, intent: &Intent, copies: &[RetainedWrite<'_>]) -> Result<()> {
@@ -590,7 +593,7 @@ mod tests {
             &intent_with_id(1),
             &[copy(BookFile::Manifest, RetentionReason::Diverged, "x")],
         );
-        assert!(matches!(result, Err(Error::InvalidBook)), "{result:?}");
+        assert!(matches!(result, Err(Error::CorruptJournal)), "{result:?}");
         assert!(matches!(
             library.retained_copies(id),
             Err(Error::InvalidBook)

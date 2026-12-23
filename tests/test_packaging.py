@@ -236,6 +236,13 @@ ITALIAN_SMOKE = (
     "LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- "
     "cargo run --locked -p stesura -- --smoke --expect-locale it"
 )
+GOLDEN_DIFFS = {
+    "application smoke": ("smoke-en", "cargo run --locked -p stesura -- --smoke"),
+    "fixture application smoke": (
+        "smoke-en-fixture",
+        "cargo run --locked -p stesura --features fixture -- --smoke",
+    ),
+}
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
 KEYBOARD_BUILD = "cargo build --locked -p stesura"
 SANDBOX_ITALIAN_SMOKE = (
@@ -260,8 +267,22 @@ def gate_violations(workflow, name, commands):
     return found
 
 
+def golden_violations(workflow):
+    """Each application smoke writes its stdout and diffs it with its committed golden file."""
+    found = []
+    for name, (golden, run) in GOLDEN_DIFFS.items():
+        output = f'"$RUNNER_TEMP/{golden}.txt"'
+        smoke = f"xvfb-run -a dbus-run-session -- sh -c '{run} > {output}'"
+        commands = [smoke, f"diff -u tests/golden/{golden}.txt {output}"]
+        found += gate_violations(workflow, name, commands)
+        if not (ROOT / "tests/golden" / f"{golden}.txt").is_file():
+            found.append(f"{name}: tests/golden/{golden}.txt does not exist")
+    return found
+
+
 def smoke_violations(workflow):
     found = [
+        *golden_violations(workflow),
         *gate_violations(workflow, "catalogs", [CATALOG_COMMAND]),
         *gate_violations(workflow, "italian smoke", [LOCALE_CHECK, CATALOG_BUILD, ITALIAN_SMOKE]),
     ]
@@ -390,6 +411,21 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_missing_fixture_keyboard_smoke_is_rejected(self):
         found = self.violations_after(f"{KEYBOARD_SMOKE} --features fixture", "true")
         self.assertIn("fixture keyboard smoke: no step runs", found)
+
+    def test_missing_fixture_application_smoke_is_rejected(self):
+        found = self.violations_after("--features fixture -- --smoke", "-- --smoke")
+        self.assertIn("fixture application smoke: lacks xvfb-run", found)
+
+    def test_fixture_application_smoke_diffing_the_wrong_golden_is_rejected(self):
+        found = self.violations_after(
+            "diff -u tests/golden/smoke-en-fixture.txt", "diff -u tests/golden/smoke-en.txt"
+        )
+        self.assertIn("fixture application smoke: no step runs", found)
+
+    def test_non_blocking_fixture_application_smoke_is_rejected(self):
+        name = "      - name: Application smoke, fixture feature\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("fixture application smoke: may be skipped or ignored", found)
 
     def test_non_blocking_keyboard_smoke_is_rejected(self):
         name = "      - name: Keyboard smoke\n"

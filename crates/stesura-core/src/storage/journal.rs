@@ -319,13 +319,66 @@ pub(in crate::storage) fn state_after(
             .ok_or(Error::InvalidBook)?;
         chapters.push(kept.clone());
     }
-    let document = BookDocument::new(
-        chapters,
-        opened.document.notes().to_vec(),
-        opened.document.darlings().to_vec(),
-        opened.document.sections().to_vec(),
-    )?;
+    let mut notes = opened.document.notes().to_vec();
+    let mut darlings = opened.document.darlings().to_vec();
+    let mut sections = opened.document.sections().to_vec();
+    // Each item write is a create (no before), a rewrite or a remove (no after)
+    // of one file; the records of the post-state follow the files.
+    for write in &intent.writes {
+        let is_item = matches!(
+            write.file,
+            BookFile::Section(_) | BookFile::Note(_) | BookFile::Darling(_)
+        );
+        let recorded = opened.baseline.text(write.file).is_some();
+        // A create over a file the baseline holds, or a remove of one it does
+        // not, contradicts the disk the intent was built from.
+        let creates_over_present = write.before.is_none() && recorded;
+        let removes_absent = write.after.is_none() && !recorded;
+        if is_item && (creates_over_present || removes_absent) {
+            return Err(Error::CorruptJournal);
+        }
+        let text = write.after.as_deref();
+        match write.file {
+            BookFile::Section(id) => {
+                let slot = sections.iter().position(|record| record.id.uuid() == id);
+                let record = text
+                    .map(|text| text_save::section_record(id, text))
+                    .transpose()?;
+                replace_record(&mut sections, slot, record);
+            }
+            BookFile::Note(id) => {
+                let slot = notes.iter().position(|record| record.id.uuid() == id);
+                let record = text
+                    .map(|text| text_save::note_record(id, text))
+                    .transpose()?;
+                replace_record(&mut notes, slot, record);
+            }
+            BookFile::Darling(id) => {
+                let slot = darlings.iter().position(|record| record.id.uuid() == id);
+                let record = text
+                    .map(|text| text_save::darling_record(id, text))
+                    .transpose()?;
+                replace_record(&mut darlings, slot, record);
+            }
+            BookFile::Manifest | BookFile::Chapter(_) | BookFile::DeletedChapter(_) => {}
+        }
+    }
+    let document = BookDocument::new(chapters, notes, darlings, sections)?;
     Ok((manifest, document))
+}
+
+/// Puts `record` where the item file's old record was: replaces it, removes it
+/// when the file is removed, or appends it for a created file. A remove of a
+/// record the document does not hold (a damaged file) changes nothing.
+fn replace_record<T>(records: &mut Vec<T>, slot: Option<usize>, record: Option<T>) {
+    match (slot, record) {
+        (Some(index), Some(record)) => records[index] = record,
+        (Some(index), None) => {
+            records.remove(index);
+        }
+        (None, Some(record)) => records.push(record),
+        (None, None) => {}
+    }
 }
 
 impl Library {
@@ -371,6 +424,39 @@ impl Library {
         for write in &intent.writes {
             baseline.record_write(write.file, write.after.clone());
         }
+        Ok(())
+    }
+
+    /// Builds the intent that saves `next` over `opened`, as
+    /// [`Library::save_document`] does, and stops once it is durable: the first
+    /// publish step has not run, as after a fault there. `opened` is left as it
+    /// was. A save that would write nothing stages nothing.
+    ///
+    /// Only for `fixture::stage_pending_text_save`, which is the shell's way to
+    /// reach a pending save without a hand-written intent.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Library::save_document`] up to and including staging.
+    #[cfg(feature = "fixture")]
+    pub(in crate::storage) fn stage_document_intent(
+        &self,
+        opened: &OpenedBook,
+        next: &BookDocument,
+    ) -> Result<()> {
+        let Some(save) =
+            text_save::build_document_intent(opened, next, text_save::SectionIdentity::Assign)?
+        else {
+            return Ok(());
+        };
+        let id = opened.manifest.book.id;
+        let _lock = self.lock_book(id)?;
+        let book_dir = self.books.join(id.to_string());
+        self.require_no_pending(id)?;
+        opened.baseline.verify(&book_dir)?;
+        validate_operation(&save.intent)?;
+        save.intent.stage(&book_dir)?;
+        fault::reach(fault::FaultPoint::IntentStaged)?;
         Ok(())
     }
 

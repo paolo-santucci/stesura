@@ -412,6 +412,86 @@ mod tests {
         ));
     }
 
+    /// The record text of a `document` intent that creates one note, and the
+    /// identifier of that note, as the base of the hostile-record table.
+    fn note_creating_record() -> (String, Uuid) {
+        let note = Uuid::new_v4();
+        let intent = Intent::new(
+            OperationKind::Document,
+            vec![FileWrite {
+                file: BookFile::Note(note),
+                before: None,
+                after: Some(
+                    "+++\nschema_version = 2\norder = 0\ntarget = { kind = \"book\" }\n+++\n\nx\n"
+                        .into(),
+                ),
+            }],
+        );
+        (toml::to_string(&intent).unwrap(), note)
+    }
+
+    #[test]
+    fn a_record_naming_a_removed_kind_or_a_hostile_id_is_corrupt_and_untouched() {
+        let (source, note) = note_creating_record();
+        assert!(source.contains("kind = \"note\""), "{source}");
+        let upper = note.to_string().to_uppercase();
+        let hostile = [
+            source.replace("kind = \"note\"", "kind = \"annotations\""),
+            source.replace("kind = \"note\"", "kind = \"notes-index\""),
+            source.replace("kind = \"note\"", "kind = \"darlings-index\""),
+            source.replace(&note.to_string(), "../x"),
+            source.replace(&note.to_string(), &upper),
+            source.replace(&note.to_string(), &note.simple().to_string()),
+            source.replace("operation = \"document\"", "operation = \"index\""),
+            format!("extra = 1\n{source}"),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(JOURNAL_NAME);
+        for record in hostile {
+            fs::write(&path, &record).unwrap();
+            assert!(
+                matches!(Intent::read(dir.path()), Err(Error::CorruptJournal)),
+                "{record}"
+            );
+            // The record is read, never rewritten or removed, by a refusal.
+            assert_eq!(fs::read_to_string(&path).unwrap(), record);
+        }
+    }
+
+    #[test]
+    fn a_path_in_a_write_is_corrupt_because_paths_come_from_the_layout() {
+        let (source, _) = note_creating_record();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(JOURNAL_NAME);
+        // A `path` in the write may not be read, so an intent cannot claim a
+        // location the layout does not give. (A `path` inside the `file` table
+        // is still ignored by `BookFile`'s tagged shape; see the task report.)
+        let record = source.replace("[[writes]]\n", "[[writes]]\npath = \"../x.md\"\n");
+        fs::write(&path, &record).unwrap();
+        assert!(
+            matches!(Intent::read(dir.path()), Err(Error::CorruptJournal)),
+            "{record}"
+        );
+    }
+
+    #[test]
+    fn a_legal_document_record_round_trips_and_other_versions_are_unsupported() {
+        let (source, _) = note_creating_record();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(JOURNAL_NAME);
+        fs::write(&path, &source).unwrap();
+        assert!(Intent::read(dir.path()).unwrap().is_some());
+        for version in [1, 3] {
+            let other =
+                source.replace("schema_version = 2", &format!("schema_version = {version}"));
+            fs::write(&path, other).unwrap();
+            assert!(matches!(
+                Intent::read(dir.path()),
+                Err(Error::UnsupportedVersion)
+            ));
+        }
+    }
+
     #[test]
     fn symlink_or_directory_at_the_intent_path_is_corrupt() {
         let dir = tempfile::tempdir().unwrap();

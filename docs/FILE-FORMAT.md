@@ -34,6 +34,46 @@ chapter), `conflicts/` (versions kept after an interrupted save met an outside
 change) and hidden working files such as `.pending-save.toml` and
 `.write-lock`. Leave those to Stesura.
 
+### The save record
+
+Before a save that touches more than one file, Stesura writes
+`.pending-save.toml`: the operation (`text`, `document`, `append`, `split`,
+`merge`, `delete`, `restore` or `metadata`) and an ordered list of whole-file
+writes, each with the text the file must hold before and after. A file is named
+by its kind (`manifest`, `chapter`, `deleted-chapter`, `section`, `note` or
+`darling`) and its identifier, and its place in the book folder follows from
+those two alone; a record never carries a path. `book.toml` is written last.
+Replaying the record any number of times leaves the same files. A record that
+names another kind, an identifier that is not a lowercase UUID, a repeated file
+or a field Stesura does not know is refused as corrupt and kept as it is, and
+the book stays closed until it is dealt with. Read and edit the book only when
+no `.pending-save.toml` is present.
+
+### What recovery does with a divergence
+
+Recovery compares each file the record names with the text it recorded. A file
+that holds the old text is finished; one that already holds the new text is
+left alone. Anything else counts as changed outside Stesura: other text, bytes
+that are not UTF-8, a symlink (the file itself or the folder it sits in), a
+folder, a named pipe or any other kind of file. Stesura never reads or writes
+through such an entry.
+
+When one file has changed, or changes while recovery is writing, recovery stops
+writing. Every file stays exactly as it is on disk. The text Stesura meant to
+write, from the first file that was not finished onward, goes to
+`conflicts/<intent-uuid>/` under the same relative path, and
+`conflicts/<intent-uuid>/record.toml` is written last; then the record is
+cleared and the book opens with both versions available. A copy is never
+replaced: identical bytes already there are reused, and Stesura never deletes
+one.
+
+One exception: when the change is to a file the record meant to remove, the file
+stays and nothing is kept for that removal, because there are no new bytes to
+keep. If `conflicts` is itself a symlink or an ordinary file, recovery
+refuses, writes nothing and leaves `.pending-save.toml` in place, so the book
+stays closed until `conflicts` is fixed. Leftover `.tmp*` files from an
+interrupted write are ignored and never removed.
+
 ## Chapters
 
 A chapter file is Markdown and nothing else: it has no header, and its title is

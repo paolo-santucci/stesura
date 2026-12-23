@@ -11,7 +11,9 @@
 
 use super::record::{FileWrite, Intent as Record, OperationKind};
 use super::*;
-use crate::document::model::{Body, ChapterDocument};
+use crate::document::model::{
+    Block, Body, ChapterDocument, LineEnding, Paragraph, ParagraphStyle, SectionId, SectionMark,
+};
 use crate::markdown::{parse_body, serialise_body};
 
 /// A book-bound merge command retaining the exact participating Markdown.
@@ -303,7 +305,8 @@ pub(super) struct ChapterSource<'a> {
 /// a split at the end leaves it as it is), the new chapter (absent before,
 /// untitled) and the manifest with the new entry, last. The halves come from
 /// [`ChapterDocument::split`], so their visible texts concatenate to the
-/// original. The result is checked by [`validate_split`] before it is returned,
+/// original, except at a break, which is dropped and whose mark opens the new
+/// chapter ([`split_sections`]). The result is checked by [`validate_split`] before it is returned,
 /// so a serialisation that did not read back to the same text is refused here and
 /// never reaches the journal.
 ///
@@ -328,7 +331,7 @@ pub(super) fn build_split(
         .iter()
         .position(|entry| entry.id == id)
         .ok_or(Error::InvalidLocation)?;
-    let (left, right) = chapter.chapter.split(offset)?;
+    let (left, right) = split_sections(chapter.chapter, offset, new_id)?;
     let left_text = serialise_body(&left);
     let mut next = manifest.manifest.clone();
     next.chapters.insert(index + 1, created_entry(new_id));
@@ -361,7 +364,8 @@ pub(super) fn build_split(
 /// The retained chapter keeps its identity and title and receives the blocks of
 /// both bodies, so its visible text is the left text, the virtual newline, then
 /// the right text; the merged body takes the right chapter's `LineEnding`
-/// ([`Body::merged`]). The removed chapter's file is not written and stays on
+/// ([`Body::merged`]). When the right chapter's first section is marked, a break
+/// with that mark is inserted at the join ([`merge_sections`]). The removed chapter's file is not written and stays on
 /// disk as the detached copy; only the manifest drops its entry. The writes are
 /// the retained chapter, then the manifest. The result is checked by
 /// [`validate_merge`] before it is returned.
@@ -390,7 +394,7 @@ pub(super) fn build_merge(
     if second != first + 1 || chapters[second].title.is_some() {
         return Err(Error::InvalidStructuralEdit);
     }
-    let merged = Body::merged(retained.chapter.body(), removed.body());
+    let merged = merge_sections(retained.chapter.body(), removed.body())?;
     let mut next = manifest.manifest.clone();
     next.chapters.remove(second);
 
@@ -411,6 +415,97 @@ pub(super) fn build_merge(
     Ok(intent)
 }
 
+/// Splits a chapter body at a visible-text offset, carrying section identity
+/// across the cut (MR-20).
+///
+/// - Inside a section, the first half keeps the chapter's `first_section` and the
+///   second half opens a new section. That section is marked, with the new
+///   chapter's UUID as identifier, when the second half holds a later break, and
+///   bare otherwise. Deriving the identifier from `new_id` makes a redo, which
+///   rebuilds the intent with the same `new_id`, write the same bytes as the
+///   first run; it is as unique as the chapter UUID itself.
+/// - Exactly at a break, the break is removed and its mark becomes the
+///   `first_section` of the second half; see [`split_at_break`].
+///
+/// # Errors
+///
+/// The errors of [`ChapterDocument::split`]; [`Error::InvalidDocument`] cannot
+/// happen for a body that was valid before the cut.
+fn split_sections(chapter: &ChapterDocument, offset: usize, new_id: Uuid) -> Result<(Body, Body)> {
+    let body = chapter.body();
+    // A body without a block has no position; the plain split reports that.
+    if let Ok(locus) = body.offsets().locate(offset) {
+        if let (Block::SectionBreak(mark), 0) = (&body.blocks()[locus.block], locus.inner) {
+            return split_at_break(body, locus.block, *mark);
+        }
+    }
+    let (left, right) = chapter.split(offset)?;
+    let holds_break = right
+        .blocks()
+        .iter()
+        .any(|block| matches!(block, Block::SectionBreak(_)));
+    let section = if holds_break {
+        SectionMark::Marked(SectionId::from_uuid(new_id))
+    } else {
+        SectionMark::Unmarked
+    };
+    let right = Body::new(section, right.blocks().to_vec(), right.ending())?;
+    Ok((left, right))
+}
+
+/// Cuts `body` at the break block `index`: the blocks before it stay, the blocks
+/// after it move, and the break itself is dropped; its `mark` opens the second
+/// half. A merge puts the break back, so the pair restores the original.
+///
+/// A half that would have neither blocks nor a marked first section gets one
+/// empty paragraph, the state of an empty chapter.
+fn split_at_break(body: &Body, index: usize, mark: SectionMark) -> Result<(Body, Body)> {
+    let mut before = body.blocks()[..index].to_vec();
+    if before.is_empty() && body.first_section() == SectionMark::Unmarked {
+        before.push(empty_paragraph()?);
+    }
+    let mut after = body.blocks()[index + 1..].to_vec();
+    let mut ending = body.ending();
+    if after.is_empty() && mark == SectionMark::Unmarked {
+        after.push(empty_paragraph()?);
+        ending = LineEnding::None;
+    }
+    Ok((
+        Body::new(body.first_section(), before, LineEnding::None)?,
+        Body::new(mark, after, ending)?,
+    ))
+}
+
+fn empty_paragraph() -> Result<Block> {
+    Ok(Block::Paragraph(Paragraph::new(
+        ParagraphStyle::Body,
+        Vec::new(),
+    )?))
+}
+
+/// Joins two chapter bodies, keeping the identity of the second one's first
+/// section (MR-20): when it is marked, a `SectionBreak` with that mark stands at
+/// the join, one U+FFFC more in the visible text; when it is bare, nothing is
+/// inserted and the blocks simply follow.
+///
+/// # Errors
+///
+/// [`Error::InvalidDocument`] or [`Error::DuplicateIdentifier`] only if `right`
+/// was not a valid body.
+///
+/// # Panics
+///
+/// As [`Body::merged`]: when the bodies share an anchor or placeholder.
+fn merge_sections(left: &Body, right: &Body) -> Result<Body> {
+    let SectionMark::Marked(_) = right.first_section() else {
+        return Ok(Body::merged(left, right));
+    };
+    let mut blocks = vec![Block::SectionBreak(right.first_section())];
+    blocks.extend_from_slice(right.blocks());
+    let joined = Body::new(SectionMark::Unmarked, blocks, right.ending())?;
+    Ok(Body::merged(left, &joined))
+}
+
 /// The manifest entry of a chapter created by a split: plain and untitled.
 fn created_entry(id: Uuid) -> Chapter {
     Chapter {
@@ -429,6 +524,11 @@ fn visible_of(text: &str) -> String {
     parse_body(text).visible_text()
 }
 
+/// What may lie between the two halves of a split at a break, in the original
+/// text: the break, with the separator before it and the one after it when the
+/// neighbouring half is not empty.
+const BREAK_JOINS: [&str; 4] = ["\n\u{FFFC}\n", "\u{FFFC}\n", "\n\u{FFFC}", "\u{FFFC}"];
+
 /// Re-checks a split intent against the rules its builder established, whatever
 /// produced it (builder, disk or a recovered record).
 ///
@@ -442,7 +542,10 @@ fn visible_of(text: &str) -> String {
 ///
 /// The undo of a merge is also a `Split` intent (it brings the detached chapter
 /// back), and the merged text holds the virtual newline between the halves, so
-/// that newline is accepted between the two texts as well.
+/// that newline is accepted between the two texts as well. A split exactly at a
+/// break drops that break (its mark moves to the new chapter), and the undo of a
+/// merge whose second chapter was marked removes the break the merge inserted, so
+/// the two texts may also differ by one break and its separators ([`BREAK_JOINS`]).
 ///
 /// # Errors
 ///
@@ -497,14 +600,18 @@ pub(super) fn validate_split(intent: &Record) -> Result<()> {
     let (Some(old), Some(left)) = (&retained.before, &retained.after) else {
         return Err(Error::CorruptJournal);
     };
-    let mut conserved = visible_of(left);
-    let mut reattached = conserved.clone();
-    conserved.push_str(&right);
-    reattached.push('\n');
-    reattached.push_str(&right);
+    let left = visible_of(left);
     let old = visible_of(old);
+    let conserved = format!("{left}{right}");
+    let reattached = format!("{left}\n{right}");
+    // A break dropped at the cut (or put back at a join) is the one scalar the
+    // texts may differ by, with the separators that touched it.
+    let moved_break = old
+        .strip_prefix(left.as_str())
+        .and_then(|rest| rest.strip_suffix(right.as_str()))
+        .is_some_and(|middle| BREAK_JOINS.contains(&middle));
     if retained.file != BookFile::Chapter(before.chapters[position - 1].id)
-        || (conserved != old && reattached != old)
+        || (conserved != old && reattached != old && !moved_break)
     {
         return Err(Error::CorruptJournal);
     }

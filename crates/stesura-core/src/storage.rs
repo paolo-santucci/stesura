@@ -20,6 +20,8 @@ use uuid::Uuid;
 mod acceptance;
 mod baseline;
 mod book_file;
+#[cfg(feature = "fixture")]
+mod fixture;
 mod item_file;
 mod item_headers;
 mod items;
@@ -32,6 +34,8 @@ mod metadata_change;
 mod structural_command;
 mod toml_doc;
 
+#[cfg(feature = "fixture")]
+pub use fixture::stage_pending_text_save;
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit, RecoveryOutcome, RetainedCopy};
 pub use library_state::LibraryState;
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
@@ -522,3 +526,16 @@ fn sync_directory(path: &Path) -> io::Result<()> {
 #[cfg(test)]
 #[cfg(test)]
 mod tests;
+
+/// The staging helper exists only under the `fixture` feature: both its module
+/// and its re-export sit directly under the feature gate (FR-65).
+#[cfg(test)]
+mod fixture_gate {
+    #[test]
+    fn the_staging_helper_is_declared_only_under_the_fixture_feature() {
+        let source = include_str!("storage.rs");
+        let gate = "#[cfg(feature = \"fixture\")]\n";
+        assert!(source.contains(&format!("{gate}mod fixture;")));
+        assert!(source.contains(&format!("{gate}pub use fixture::stage_pending_text_save;")));
+    }
+}

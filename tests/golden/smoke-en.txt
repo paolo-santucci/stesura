@@ -1,4 +1,3 @@
-Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen
 Projected signal smoke: divergent and stale buffers rejected
 Projected selection smoke: rejected action preserves backwards selection
 Projected group smoke: GTK Unicode offsets, preview, durable commit and Undo/Redo

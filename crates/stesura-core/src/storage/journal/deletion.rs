@@ -167,7 +167,6 @@ fn manifest_pair(write: &FileWrite) -> Result<(Manifest, Manifest)> {
 ///
 /// [`Error::UnsupportedVersion`] for an archive of another version;
 /// [`Error::CorruptJournal`] for any other deviation.
-#[allow(dead_code)] // Wired into the per-kind dispatch by TASK-34.
 pub(super) fn validate_delete(intent: &record::Intent) -> Result<()> {
     let (removed, archive, manifest) = archive_and_manifest(intent, OperationKind::Delete)?;
     let (None, Some(source)) = (&archive.before, &archive.after) else {
@@ -189,7 +188,6 @@ pub(super) fn validate_delete(intent: &record::Intent) -> Result<()> {
 ///
 /// [`Error::UnsupportedVersion`] for an archive of another version;
 /// [`Error::CorruptJournal`] for any other deviation.
-#[allow(dead_code)] // Wired into the per-kind dispatch by TASK-34.
 pub(super) fn validate_restore(intent: &record::Intent) -> Result<()> {
     let (removed, archive, manifest) = archive_and_manifest(intent, OperationKind::Restore)?;
     let (Some(source), None) = (&archive.before, &archive.after) else {

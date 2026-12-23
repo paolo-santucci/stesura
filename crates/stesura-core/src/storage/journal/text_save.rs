@@ -7,13 +7,15 @@
 
 use super::record::{FileWrite, Intent as Record, OperationKind};
 use super::*;
-use crate::document::model::{ChapterDocument, SectionId};
+use crate::document::model::{ChapterDocument, DarlingId, NoteId, SectionId};
 use crate::document::section_identity;
 use crate::document::{BookDocument, Darling, Note, SectionNote};
 use crate::manuscript::Manuscript;
-use crate::markdown::{serialise_body, serialise_chapter};
+use crate::markdown::{parse_item_body, serialise_body, serialise_chapter};
 use crate::storage::item_file;
-use crate::storage::item_headers::{render_darling, render_note, render_section};
+use crate::storage::item_headers::{
+    parse_darling, parse_note, parse_section, render_darling, render_note, render_section,
+};
 use crate::storage::load_report::{ItemKind, LoadReport, SectionReassignment};
 use std::collections::{HashMap, HashSet};
 
@@ -387,6 +389,54 @@ fn item_writes(opened: &OpenedBook, next: &BookDocument) -> Result<Vec<FileWrite
 
     saved.extend(removed);
     Ok(saved)
+}
+
+/// The section record an item file's text holds: the inverse of
+/// [`render_section`] and the read of `items::read`.
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the text is not a readable section file: an
+/// intent carries text this build wrote, so damage means a tampered record.
+pub(super) fn section_record(id: Uuid, text: &str) -> Result<SectionNote> {
+    let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
+    parse_section(parts.header).map_err(|_| Error::CorruptJournal)?;
+    Ok(SectionNote {
+        id: SectionId::from_uuid(id),
+        card: parse_item_body(parts.body),
+    })
+}
+
+/// The note record an item file's text holds (see [`section_record`]).
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the text is not a readable note file.
+pub(super) fn note_record(id: Uuid, text: &str) -> Result<Note> {
+    let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
+    let parsed = parse_note(parts.header).map_err(|_| Error::CorruptJournal)?;
+    Ok(Note {
+        id: NoteId::from_uuid(id),
+        target: parsed.value.target,
+        order: parsed.value.order,
+        body: parse_item_body(parts.body),
+    })
+}
+
+/// The Darling record an item file's text holds (see [`section_record`]).
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the text is not a readable Darling file.
+pub(super) fn darling_record(id: Uuid, text: &str) -> Result<Darling> {
+    let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
+    let parsed = parse_darling(parts.header).map_err(|_| Error::CorruptJournal)?;
+    Ok(Darling {
+        id: DarlingId::from_uuid(id),
+        origin: parsed.value.origin,
+        order: parsed.value.order,
+        body: parse_item_body(parts.body),
+    })
 }
 
 /// Whether a write of the `kind` item `id` must be refused: its file was found

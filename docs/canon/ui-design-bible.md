@@ -183,7 +183,14 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Focus mode Paragraph / Sentence (EDT-08) | Text outside the active unit uses `page.ink-dim`; transition 150 ms. High contrast: margin bar instead. |
 | Typewriter scrolling | Active line held at 45 % of the viewport height. |
 | Read-only content (unsupported inline elements, §14.2) | Shown as an inline block with `page.ink-muted` label "Kept as in the file" and a dashed 1 px edge; focusable, announced as read-only. |
+| Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Saving error | Never on the page; see 6.8. |
+
+Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up; the first chapter head is not pulled up into the padding.
+
+Drop cap: the paginated page draws it on the first paragraph. The continuous editor does not draw it yet.
+
+<!-- CANON GAP: drop cap on the first paragraph is not drawn by the continuous editor; deferred to the paginated widget (section 10, point 5). -->
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
@@ -266,3 +273,4 @@ Nothing animates while the author types, except the caret and the one-time perip
 2. Card surface colours in Night are a new value (NEO has no dark cards); confirm on screen.
 3. Periphery dimming needs a usability check against NAT-02: dimmed chrome must never read as disabled.
 4. The symbolic app icon is a first version; check it and the full-colour icon in App Icon Preview (contexts, uniqueness, nightly variant) before the first release.
+5. Drop cap on the first paragraph of a chapter (6.4): drawn by the paginated widget only. The continuous editor leaves it out until that widget exists. Owner: the paginated widget.

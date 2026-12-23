@@ -21,18 +21,18 @@ use uuid::Uuid;
 /// rules 1 to 6); a segment the grammar does not model becomes an unknown block.
 ///
 /// Verse (FILE-FORMAT.md): a segment whose every line is `| ` followed by text
-/// that does not start with a space or tab is one [Block::Verse], one line per
+/// that does not start with a space or tab is one `Block::Verse`, one line per
 /// source line. A bare `|`, a `| ` with nothing after it, a line that starts
 /// with two spaces or a tab after the bar, or a line that is not a bar line at
 /// all makes the whole segment an unknown block (MR-03).
 ///
-/// Sections (FILE-FORMAT.md): a segment `***` is a [Block::SectionBreak]. A
+/// Sections (FILE-FORMAT.md): a segment `***` is a `Block::SectionBreak`. A
 /// segment `[]{#s-<uuid>}` is a section marker and is typed only at two places:
 /// as the first segment, where it marks the first section, or directly after a
 /// bare `***`, where it marks the section that break opens. Anywhere else, as a
 /// second marker of one section, or in any other spelling (uppercase or malformed
 /// UUID), it is an unknown block with the same bytes. A bare `***` stays
-/// [SectionMark::Unmarked]: opening a chapter never invents an identifier (FR-09).
+/// `SectionMark::Unmarked`: opening a chapter never invents an identifier (FR-09).
 /// A chapter that is only a marker has no block.
 ///
 /// Total and panic-free for every input. An anchor or placeholder identifier that

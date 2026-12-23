@@ -136,7 +136,7 @@ fn parse_book(sources: &[String]) -> BookDocument {
         .iter()
         .map(|source| parse_chapter(Uuid::new_v4(), Some("Chapter".to_owned()), source))
         .collect();
-    BookDocument::new(chapters, Vec::new(), Vec::new())
+    BookDocument::new(chapters, Vec::new(), Vec::new(), Vec::new())
         .expect("synthetic chapters have distinct ids and no identifiers")
 }
 

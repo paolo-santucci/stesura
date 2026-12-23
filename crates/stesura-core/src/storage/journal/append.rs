@@ -40,6 +40,7 @@ pub(in crate::storage) fn build_append_intent(
         chapters,
         opened.document.notes().to_vec(),
         opened.document.darlings().to_vec(),
+        opened.document.sections().to_vec(),
     )?;
     let manifest_before = opened
         .baseline

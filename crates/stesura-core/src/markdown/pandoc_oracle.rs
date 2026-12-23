@@ -595,6 +595,54 @@ mod tests {
         assert!(strict >= 25, "only {strict} goldens were compared strictly");
     }
 
+    /// The body of every item file in the golden books, with its relative path:
+    /// the text after the closing `+++` fence and the one blank line.
+    fn golden_item_bodies() -> Vec<(String, String)> {
+        let books = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/books");
+        let mut bodies = Vec::new();
+        // Every item folder of every golden book is listed; a missing folder is empty.
+        for book in fs::read_dir(books).unwrap() {
+            let book = book.unwrap().path();
+            for folder in ["sections", "notes", "darlings"] {
+                let Ok(entries) = fs::read_dir(book.join(folder)) else {
+                    continue;
+                };
+                for entry in entries {
+                    let path = entry.unwrap().path();
+                    let text = fs::read_to_string(&path).unwrap();
+                    let name = format!(
+                        "{}/{folder}/{}",
+                        book.file_name().unwrap().to_string_lossy(),
+                        path.file_name().unwrap().to_string_lossy()
+                    );
+                    let after_opening = text
+                        .strip_prefix("+++\n")
+                        .unwrap_or_else(|| panic!("{name} has no opening fence"));
+                    let (_, after_closing) = after_opening
+                        .split_once("\n+++\n")
+                        .unwrap_or_else(|| panic!("{name} has no closing fence"));
+                    let body = after_closing.strip_prefix('\n').unwrap_or(after_closing);
+                    bodies.push((name, body.to_owned()));
+                }
+            }
+        }
+        bodies.sort();
+        bodies
+    }
+
+    #[test]
+    fn every_golden_item_body_is_compared_with_pandoc() {
+        let Some(pandoc) = require_pandoc() else {
+            return;
+        };
+        let bodies = golden_item_bodies();
+        assert!(bodies.len() >= 6, "only {} item bodies found", bodies.len());
+        for (name, source) in &bodies {
+            let body = crate::markdown::parse_item_body(source);
+            check_model(&pandoc, name, source, &body).unwrap();
+        }
+    }
+
     #[test]
     fn region_goldens_differ_under_the_strict_rule() {
         let Some(pandoc) = require_pandoc() else {

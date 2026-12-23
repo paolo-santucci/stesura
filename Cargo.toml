@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+toml_edit = "0.22.27"
 uuid = { version = "1", features = ["v4", "serde"] }
 tempfile = "3"
 

@@ -53,6 +53,43 @@ fn deletion_command_reverses_without_losing_later_prose() {
 }
 
 #[test]
+fn the_document_follows_deletion_and_restoration_without_a_reload() {
+    let (_root, library, mut book, removed) = fixture();
+    let ids: Vec<Uuid> = book
+        .manifest
+        .chapters
+        .iter()
+        .map(|chapter| chapter.id)
+        .collect();
+    library.delete_chapter(&mut book, removed).unwrap();
+    let after_delete: Vec<Uuid> = book
+        .document()
+        .chapters()
+        .map(|chapter| chapter.id())
+        .collect();
+    assert_eq!(after_delete, [ids[0], ids[2]]);
+    assert!(matches!(
+        book.chapter_prose(removed),
+        Err(Error::InvalidLocation)
+    ));
+    assert_eq!(book.chapter_prose(ids[2]).unwrap(), "three");
+    library.restore_deleted_chapter(&mut book, removed).unwrap();
+    let after_restore: Vec<Uuid> = book
+        .document()
+        .chapters()
+        .map(|chapter| chapter.id())
+        .collect();
+    assert_eq!(after_restore, ids);
+    assert_eq!(book.chapter_prose(removed).unwrap(), "È 🌱");
+    assert_eq!(
+        book.document().chapters().nth(1).unwrap().title(),
+        Some("Titolo")
+    );
+    let reloaded = library.load(book.manifest.book.id).unwrap();
+    assert_eq!(reloaded.document(), book.document());
+}
+
+#[test]
 fn deletion_command_rejects_altered_archive_before_restoring() {
     let (_root, library, mut book, removed) = fixture();
     let id = book.manifest.book.id;

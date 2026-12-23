@@ -12,16 +12,11 @@
 
 use super::record::{self, FileWrite, OperationKind};
 use super::*;
+use crate::storage::toml_doc::parse_versioned;
+use toml_edit::{value, DocumentMut, Item, Table};
 
 /// Schema version of the deleted-chapter archive (AD-03).
 const ARCHIVE_SCHEMA_VERSION: u32 = 2;
-
-/// Reads `schema_version` alone, so an archive of another version is told
-/// apart from a corrupt one before the strict parse.
-#[derive(Deserialize)]
-struct VersionProbe {
-    schema_version: i64,
-}
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,19 +36,45 @@ impl DeletedChapter {
     /// negative version, or a strict-parse failure. Parser messages quote the
     /// text and are dropped.
     fn parse(source: &str) -> Result<Self> {
-        let probe: VersionProbe = toml::from_str(source).map_err(|_| Error::CorruptJournal)?;
-        if probe.schema_version < 0 {
-            return Err(Error::CorruptJournal);
-        }
-        if probe.schema_version != i64::from(ARCHIVE_SCHEMA_VERSION) {
-            return Err(Error::UnsupportedVersion);
-        }
+        parse_versioned(source, ARCHIVE_SCHEMA_VERSION, Error::CorruptJournal)?;
         toml::from_str(source).map_err(|_| Error::CorruptJournal)
     }
 
+    /// The typed archive as TOML. Production code writes [`archive_source`],
+    /// which keeps the chapter entry verbatim; this form has no unknown keys.
+    #[cfg(test)]
     fn to_source(&self) -> Result<String> {
         toml::to_string_pretty(self).map_err(|_| Error::Serialization)
     }
+}
+
+/// The archive text for the chapter entry `entry` that sat at `index`: the
+/// entry is copied as it stands in the manifest, so keys this build does not
+/// know come back with a restore.
+fn archive_source(index: usize, entry: &Table) -> Result<String> {
+    let index = i64::try_from(index).map_err(|_| Error::Serialization)?;
+    let mut archive = DocumentMut::new();
+    archive.insert("schema_version", value(i64::from(ARCHIVE_SCHEMA_VERSION)));
+    archive.insert("index", value(index));
+    archive.insert("chapter", Item::Table(entry.clone()));
+    Ok(archive.to_string())
+}
+
+/// The `[chapter]` entry of an archive, verbatim, for the manifest rewrite.
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the text is not TOML or has no `[chapter]`
+/// table; the archive has been parsed already, so this is a defensive check.
+fn archived_entry(source: &str) -> Result<Table> {
+    let archive = source
+        .parse::<DocumentMut>()
+        .map_err(|_| Error::CorruptJournal)?;
+    archive
+        .get("chapter")
+        .and_then(Item::as_table)
+        .cloned()
+        .ok_or(Error::CorruptJournal)
 }
 
 /// The manifest that results from removing the archived chapter from `before`.
@@ -187,7 +208,6 @@ pub(super) fn validate_restore(intent: &record::Intent) -> Result<()> {
 struct Restoration {
     intent: record::Intent,
     next: Manifest,
-    index: usize,
     source: String,
 }
 
@@ -272,18 +292,27 @@ impl Library {
             index,
         };
         let next = deleted_manifest(&opened.manifest, &archive, removed)?;
+        // The archived entry is the baseline's own, with every key it holds.
+        let baseline_document = manifest_before
+            .parse::<DocumentMut>()
+            .map_err(|_| Error::InvalidBook)?;
+        let entry = baseline_document
+            .get("chapters")
+            .and_then(Item::as_array_of_tables)
+            .and_then(|entries| entries.get(index))
+            .ok_or(Error::InvalidBook)?;
         let intent = record::Intent::new(
             OperationKind::Delete,
             vec![
                 FileWrite {
                     file: BookFile::DeletedChapter(removed),
                     before: None,
-                    after: Some(archive.to_source()?),
+                    after: Some(archive_source(index, entry)?),
                 },
                 FileWrite {
                     file: BookFile::Manifest,
                     before: Some(manifest_before.to_owned()),
-                    after: Some(toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?),
+                    after: Some(next.render(manifest_before, &[])?),
                 },
             ],
         );
@@ -321,6 +350,7 @@ impl Library {
             .baseline
             .text(BookFile::Manifest)
             .ok_or(Error::InvalidBook)?;
+        let entry = archived_entry(&archive_source)?;
         let intent = record::Intent::new(
             OperationKind::Restore,
             vec![
@@ -332,14 +362,13 @@ impl Library {
                 FileWrite {
                     file: BookFile::Manifest,
                     before: Some(manifest_before.to_owned()),
-                    after: Some(toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?),
+                    after: Some(next.render(manifest_before, &[entry])?),
                 },
             ],
         );
         Ok(Restoration {
             intent,
             next,
-            index: archive.index,
             source,
         })
     }
@@ -361,11 +390,25 @@ impl Library {
     /// is pending; other errors from the journal. After an error past staging,
     /// run `Library::recover_pending`.
     pub fn delete_chapter(&self, opened: &mut OpenedBook, removed: Uuid) -> Result<()> {
-        let index = opened.chapter_index(removed)?;
+        opened.chapter_index(removed)?;
         let (intent, next) = Self::deletion_intent(opened, removed)?;
+        // Built before the write, so nothing can fail once the manifest is
+        // published: the document keeps every chapter but the removed one.
+        let remaining: Vec<ChapterDocument> = opened
+            .document
+            .chapters()
+            .filter(|chapter| chapter.id() != removed)
+            .cloned()
+            .collect();
+        let document = BookDocument::new(
+            remaining,
+            opened.document.notes().to_vec(),
+            opened.document.darlings().to_vec(),
+            opened.document.sections().to_vec(),
+        )?;
         self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
         opened.manifest = next;
-        opened.markdown.remove(index);
+        opened.document = document;
         Ok(())
     }
 
@@ -407,6 +450,33 @@ impl Library {
         if expected.is_some_and(|target| target != &restoration.next) {
             return Err(Error::ExternalChange);
         }
+        // The restored chapter is parsed from the file the restoration read, at
+        // the position the manifest gives it; the others are kept as they are.
+        // Built before the write, so nothing can fail once the manifest is
+        // published.
+        let mut chapters = Vec::with_capacity(restoration.next.chapters.len());
+        for entry in &restoration.next.chapters {
+            if entry.id == removed {
+                chapters.push(parse_chapter(
+                    removed,
+                    entry.title.clone(),
+                    &restoration.source,
+                ));
+                continue;
+            }
+            let kept = opened
+                .document
+                .chapters()
+                .find(|chapter| chapter.id() == entry.id)
+                .ok_or(Error::InvalidBook)?;
+            chapters.push(kept.clone());
+        }
+        let document = BookDocument::new(
+            chapters,
+            opened.document.notes().to_vec(),
+            opened.document.darlings().to_vec(),
+            opened.document.sections().to_vec(),
+        )?;
         self.apply_intent(
             opened.manifest.book.id,
             &mut opened.baseline,
@@ -416,11 +486,9 @@ impl Library {
         // to its file must be detected.
         opened
             .baseline
-            .record(BookFile::Chapter(removed), Some(restoration.source.clone()));
+            .record(BookFile::Chapter(removed), Some(restoration.source));
         opened.manifest = restoration.next;
-        opened
-            .markdown
-            .insert(restoration.index, restoration.source);
+        opened.document = document;
         Ok(())
     }
 }

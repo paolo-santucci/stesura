@@ -26,5 +26,5 @@ mod edit;
 pub(crate) mod model;
 mod offsets;
 mod records;
-mod section_identity;
-pub(crate) use records::{Darling, DarlingOrigin, Note, NoteTarget};
+pub(crate) mod section_identity;
+pub(crate) use records::{Darling, DarlingOrigin, Note, NoteTarget, SectionNote};

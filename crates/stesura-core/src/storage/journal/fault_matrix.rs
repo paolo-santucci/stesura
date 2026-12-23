@@ -95,6 +95,7 @@ fn save_document(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<(
     let note = Note {
         id: NoteId::from_uuid(NOTE),
         target: NoteTarget::Book,
+        order: 0,
         body: parse_body("da fare — ✓"),
     };
     next.set_notes(vec![note]).unwrap();
@@ -109,7 +110,7 @@ fn append(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
     let intent = build_append_intent(book, &chapter)?;
     let next = state_after(book, &intent)?;
     library.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
-    (book.manifest, book.markdown, book.document) = next;
+    (book.manifest, book.document) = next;
     Ok(())
 }
 
@@ -148,7 +149,7 @@ const OPERATIONS: [Operation; 9] = [
     },
     Operation {
         name: "document",
-        declared_reach: 8,
+        declared_reach: 6,
         conserves_words: false,
         setup: nothing,
         run: save_document,
@@ -453,10 +454,10 @@ fn every_operation_recovers_at_every_journal_step() {
 
 #[test]
 fn declared_reach_is_one_per_stage_two_per_write_and_one_per_clear() {
-    // text: 2 chapters; document: chapter, note and notes index; append: chapter and
+    // text: 2 chapters; document: chapter and note; append: chapter and
     // manifest; split: 2 chapters and manifest; merge: chapter and manifest;
     // delete and restore: archive and manifest; rename and reorder: manifest.
-    let writes = [2, 3, 2, 3, 2, 2, 2, 1, 1];
+    let writes = [2, 2, 2, 3, 2, 2, 2, 1, 1];
     let derived: Vec<usize> = writes.iter().map(|writes| 1 + 2 * writes + 1).collect();
 
     let declared: Vec<usize> = OPERATIONS.iter().map(|op| op.declared_reach).collect();

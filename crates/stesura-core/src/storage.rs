@@ -1,16 +1,16 @@
 //! Local book storage. The UI never constructs a path from a title.
 //! Ordered multi-chapter storage. Chapter identity is independent of order and title.
 
-use crate::document::model::{AnchorId, DarlingId, NoteId};
-use crate::document::{BookDocument, Darling, DarlingOrigin, Note, NoteTarget};
-use crate::markdown::{parse_body, parse_chapter};
+use crate::document::model::{ChapterDocument, SectionId};
+use crate::document::BookDocument;
+use crate::markdown::parse_chapter;
 use crate::{Error, Result};
 use baseline::Baseline;
-use book_file::BookFile;
+use book_file::{BookDir, BookFile};
 use journal::{build_append_intent, state_after};
 use manifest::SCHEMA_VERSION;
 use serde::{Deserialize, Serialize};
-use sidecar::{parse_darlings_index, parse_notes_index, NoteTargetEntry};
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -20,17 +20,25 @@ use uuid::Uuid;
 mod acceptance;
 mod baseline;
 mod book_file;
+mod item_file;
+mod item_headers;
+mod items;
 mod journal;
 mod library_state;
 mod listing;
+mod load_report;
 mod manifest;
 mod metadata_change;
-mod sidecar;
 mod structural_command;
+mod toml_doc;
 
 pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit, RecoveryOutcome, RetainedCopy};
 pub use library_state::LibraryState;
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
+pub use load_report::{
+    DamagedItem, ItemDamage, ItemKind, LoadReport, ReportedDuplicate, SectionReassignment,
+    TomlSource, UnknownKeys,
+};
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use structural_command::StructuralCommand;
@@ -39,13 +47,13 @@ pub use structural_command::StructuralCommand;
 /// text of every file the document came from.
 ///
 /// Every mutator refreshes `manifest`, `document` and `baseline` after its
-/// write. `markdown` is a transitional mirror of the chapter files that the
-/// legacy mutators still read; it is removed with them.
+/// write. The report is what the load found and does not change afterwards.
 pub struct OpenedBook {
     pub manifest: Manifest,
-    markdown: Vec<String>,
     document: BookDocument,
     baseline: Baseline,
+    report: LoadReport,
+    reassignments: Vec<SectionReassignment>,
 }
 
 impl OpenedBook {
@@ -54,6 +62,32 @@ impl OpenedBook {
     #[must_use]
     pub fn document(&self) -> &BookDocument {
         &self.document
+    }
+
+    /// What the load found and kept: unknown TOML keys (counts only), item
+    /// files that were found and not read, item folders that are not real
+    /// directories, and section files no chapter marks. Empty for a clean book
+    /// and for one created in this session. It describes the files as loaded and
+    /// is not refreshed by later writes.
+    #[must_use]
+    pub fn load_report(&self) -> &LoadReport {
+        &self.report
+    }
+
+    /// The section identifiers that the latest text or document save through
+    /// this handle replaced by fresh ones (FR-12). Each entry names the chapter,
+    /// the old and the new identifier and whether the section file was copied
+    /// under the new one.
+    ///
+    /// Empty before any save and after a save that reassigned nothing: every
+    /// save that writes a file replaces the list, and a save that writes nothing
+    /// leaves it. A bare section that only received its first
+    /// identifier is not a reassignment and is not listed. Structural writes
+    /// (append, split, merge, delete, restore, metadata) assign no identity and
+    /// leave the list as it was.
+    #[must_use]
+    pub fn section_reassignments(&self) -> &[SectionReassignment] {
+        &self.reassignments
     }
 
     /// Compatibility with the one-chapter UI. Never silently omit other chapters.
@@ -69,12 +103,9 @@ impl OpenedBook {
         self.chapter_prose(self.manifest.chapters[0].id)
     }
 
-    /// The visible text of a chapter that is plain prose (AD-10).
-    ///
-    /// Reads the chapter's current `markdown` string, which every mutator keeps
-    /// up to date (the deletion, restoration and reattachment paths do not
-    /// refresh `document` yet), and parses it. A chapter is plain only when the
-    /// document parser reads it as unmarked body paragraphs.
+    /// The visible text of a chapter that is plain prose (AD-10), read from the
+    /// document, which every mutator keeps up to date. A chapter is plain only
+    /// when the document parser reads it as unmarked body paragraphs.
     ///
     /// # Errors
     ///
@@ -83,11 +114,15 @@ impl OpenedBook {
     ///   mark, placeholder, anchor, section break, unknown node or other content
     ///   that a plain string cannot carry back.
     pub fn chapter_prose(&self, id: Uuid) -> Result<String> {
-        let body = parse_body(&self.markdown[self.chapter_index(id)?]);
-        if !body.is_plain_prose() {
+        let chapter = self
+            .document
+            .chapters()
+            .find(|chapter| chapter.id() == id)
+            .ok_or(Error::InvalidLocation)?;
+        if !chapter.body().is_plain_prose() {
             return Err(Error::ProtectedContent);
         }
-        Ok(body.visible_text())
+        Ok(chapter.body().visible_text())
     }
 
     fn chapter_index(&self, id: Uuid) -> Result<usize> {
@@ -168,42 +203,47 @@ impl Library {
         let mut baseline = Baseline::default();
         baseline.record(BookFile::Manifest, Some(source));
         baseline.record(BookFile::Chapter(chapter_id), Some(String::new()));
-        baseline.record(BookFile::NotesIndex, None);
-        baseline.record(BookFile::DarlingsIndex, None);
+        let chapter_name = BookFile::Chapter(chapter_id).relative_path();
+        baseline.record_folder(
+            BookDir::Manuscript,
+            BTreeSet::from([chapter_name.file_name().unwrap_or_default().to_owned()]),
+        );
+        for dir in [BookDir::Sections, BookDir::Notes, BookDir::Darlings] {
+            baseline.record_folder(dir, BTreeSet::new());
+        }
         let document = BookDocument::new(
             vec![parse_chapter(chapter_id, None, "")],
+            Vec::new(),
             Vec::new(),
             Vec::new(),
         )?;
         Ok(OpenedBook {
             manifest,
-            markdown: vec![String::new()],
             document,
             baseline,
+            report: LoadReport::default(),
+            reassignments: Vec::new(),
         })
     }
 
-    /// Reads a whole book once: the manifest, every chapter, the sidecars and
-    /// the bodies they list, parsed into a [`BookDocument`] (spec 4.3).
+    /// Reads a whole book once: the manifest, every chapter and every item file,
+    /// parsed into a [`BookDocument`] (spec 4.3).
     ///
     /// Every file is read exactly once and its text is kept in the
     /// [`Baseline`], so the document and the baseline describe the same bytes.
     /// Chapter content never fails the load: whatever the parser does not model
-    /// is held verbatim in an unknown node. Nothing on disk is created or
-    /// changed apart from the lock file.
+    /// is held verbatim in an unknown node. Neither does an item file: one that
+    /// cannot be read is entered in [`OpenedBook::load_report`] and left alone
+    /// (MR-10). Nothing on disk is created or changed apart from the lock file.
     ///
     /// # Errors
     ///
     /// - [`Error::RecoveryRequired`]: an intent is pending.
-    /// - [`Error::UnsupportedVersion`]: the manifest or a sidecar has another
-    ///   format version.
+    /// - [`Error::UnsupportedVersion`]: the manifest has another format version.
     /// - [`Error::InvalidBook`]: the manifest, a chapter file or the directory
     ///   layout is not usable.
-    /// - [`Error::InvalidSidecar`]: a sidecar is malformed, repeats an id or is
-    ///   not a regular file.
-    /// - [`Error::InvalidEncoding`]: a file is not UTF-8.
-    /// - [`Error::Io`]: an OS failure, including a missing chapter or a missing
-    ///   body that an index lists (`NotFound`).
+    /// - [`Error::InvalidEncoding`]: the manifest or a chapter is not UTF-8.
+    /// - [`Error::Io`]: an OS failure, including a missing chapter (`NotFound`).
     pub fn load(&self, id: Uuid) -> Result<OpenedBook> {
         let _lock = self.lock_book(id)?;
         self.require_no_pending(id)?;
@@ -211,38 +251,30 @@ impl Library {
         let book_dir = self.books.join(id.to_string());
         directory(&book_dir)?;
         let mut baseline = Baseline::default();
+        let mut report = LoadReport::default();
 
-        let manifest_source = BookFile::Manifest
-            .read_text(&book_dir)?
-            .ok_or(Error::InvalidBook)?;
-        let manifest = Manifest::parse(&manifest_source)?;
-        if manifest.book.id != id {
-            return Err(Error::InvalidBook);
-        }
-        manifest.validate()?;
-        baseline.record(BookFile::Manifest, Some(manifest_source));
-
-        let mut markdown = Vec::with_capacity(manifest.chapters.len());
-        let mut chapters = Vec::with_capacity(manifest.chapters.len());
-        for chapter in &manifest.chapters {
-            let file = BookFile::Chapter(chapter.id);
-            #[cfg(test)]
-            CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
-            let source = file.read_text(&book_dir)?.ok_or(Error::InvalidBook)?;
-            chapters.push(parse_chapter(chapter.id, chapter.title.clone(), &source));
-            // The legacy mutators compare against this copy until TASK-35.
-            markdown.push(source.clone());
-            baseline.record(file, Some(source));
-        }
-
-        let notes = read_notes(&book_dir, &mut baseline)?;
-        let darlings = read_darlings(&book_dir, &mut baseline)?;
-        let document = BookDocument::assemble(chapters, notes, darlings)?;
+        let manifest = read_manifest(&book_dir, id, &mut baseline, &mut report)?;
+        let chapters = read_chapters(&book_dir, &manifest, &mut baseline, &mut report)?;
+        let items = items::read(&book_dir, &mut baseline, &mut report)?;
+        let document =
+            BookDocument::assemble(chapters, items.notes, items.darlings, items.sections)?;
+        let issues = document.section_issues();
+        report.duplicate_sections = issues
+            .duplicates
+            .into_iter()
+            .map(|duplicate| ReportedDuplicate {
+                section: duplicate.id.uuid(),
+                chapter: duplicate.chapter,
+                boundary: duplicate.boundary,
+            })
+            .collect();
+        report.orphan_sections = issues.orphans.into_iter().map(SectionId::uuid).collect();
         Ok(OpenedBook {
             manifest,
-            markdown,
             document,
             baseline,
+            report,
+            reassignments: Vec::new(),
         })
     }
 
@@ -308,7 +340,7 @@ impl Library {
         let intent = build_append_intent(opened, &chapter)?;
         let next = state_after(opened, &intent)?;
         self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
-        (opened.manifest, opened.markdown, opened.document) = next;
+        (opened.manifest, opened.document) = next;
         Ok(chapter.id())
     }
 
@@ -333,7 +365,7 @@ impl Library {
 
     /// Compares the files recorded at load with the disk (FR-19, FR-20).
     ///
-    /// Checks every recorded file, sidecars and note and Darling bodies
+    /// Checks every recorded file and folder, note, Darling and section files
     /// included, and reports `ExternalChange`. Production mutators verify the
     /// baseline inside `apply_intent`; this entry point serves the tests.
     ///
@@ -374,55 +406,70 @@ impl Library {
     }
 }
 
-/// Reads `notes/index.toml` and the body of every note it lists. Each file read,
-/// and the absence of the index, is recorded in `baseline`. A body no entry
-/// lists is never opened.
-fn read_notes(book_dir: &Path, baseline: &mut Baseline) -> Result<Vec<Note>> {
-    let index = BookFile::NotesIndex.read_text(book_dir)?;
-    let mut notes = Vec::new();
-    if let Some(text) = &index {
-        for entry in parse_notes_index(text)? {
-            let file = BookFile::Note(entry.id);
-            let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
-            let target = match entry.target {
-                NoteTargetEntry::Book {} => NoteTarget::Book,
-                NoteTargetEntry::Chapter { id } => NoteTarget::Chapter(id),
-                NoteTargetEntry::Anchor { id } => NoteTarget::Anchor(AnchorId::from_uuid(id)),
-            };
-            notes.push(Note {
-                id: NoteId::from_uuid(entry.id),
-                target,
-                body: parse_body(&source),
-            });
-            baseline.record(file, Some(source));
-        }
+/// Reads `book.toml`, checks that it is the manifest of book `id`, records its
+/// text and counts its unknown keys (FR-28).
+fn read_manifest(
+    book_dir: &Path,
+    id: Uuid,
+    baseline: &mut Baseline,
+    report: &mut LoadReport,
+) -> Result<Manifest> {
+    let source = BookFile::Manifest
+        .read_text(book_dir)?
+        .ok_or(Error::InvalidBook)?;
+    let manifest = Manifest::parse(&source)?;
+    if manifest.book.id != id {
+        return Err(Error::InvalidBook);
     }
-    baseline.record(BookFile::NotesIndex, index);
-    Ok(notes)
+    manifest.validate()?;
+    let unknown = Manifest::unknown_key_count(&source)?;
+    if unknown > 0 {
+        report.unknown_keys.push(UnknownKeys {
+            source: TomlSource::Manifest,
+            count: unknown,
+        });
+    }
+    baseline.record(BookFile::Manifest, Some(source));
+    Ok(manifest)
 }
 
-/// Reads `darlings/index.toml` and the body of every Darling it lists, like
-/// [`read_notes`].
-fn read_darlings(book_dir: &Path, baseline: &mut Baseline) -> Result<Vec<Darling>> {
-    let index = BookFile::DarlingsIndex.read_text(book_dir)?;
-    let mut darlings = Vec::new();
-    if let Some(text) = &index {
-        for entry in parse_darlings_index(text)? {
-            let file = BookFile::Darling(entry.id);
-            let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
-            darlings.push(Darling {
-                id: DarlingId::from_uuid(entry.id),
-                origin: entry.origin.map(|origin| DarlingOrigin {
-                    chapter: origin.chapter,
-                    anchor: origin.anchor.map(AnchorId::from_uuid),
-                }),
-                body: parse_body(&source),
-            });
-            baseline.record(file, Some(source));
+/// Reads every chapter file the manifest lists, in manifest order, and records
+/// its text and the name set of `manuscript/`. A chapter file is never damaged
+/// by its content: the parser keeps what it does not model.
+///
+/// A name in `manuscript/` that starts with `<chapter-uuid>.sync-conflict-` is
+/// taken for the copy a sync tool leaves when two devices changed the chapter;
+/// the chapter is then entered in `report.chapters_with_sync_copy` (FR-13).
+/// The pattern is a documented guess (OQ-32), not a format any tool promises.
+/// The copy is not a chapter and is never read.
+fn read_chapters(
+    book_dir: &Path,
+    manifest: &Manifest,
+    baseline: &mut Baseline,
+    report: &mut LoadReport,
+) -> Result<Vec<ChapterDocument>> {
+    let mut chapters = Vec::with_capacity(manifest.chapters.len());
+    for chapter in &manifest.chapters {
+        let file = BookFile::Chapter(chapter.id);
+        #[cfg(test)]
+        CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
+        let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
+        chapters.push(parse_chapter(chapter.id, chapter.title.clone(), &source));
+        baseline.record(file, Some(source));
+    }
+    let names = BookDir::Manuscript.read_names(book_dir)?;
+    for chapter in &manifest.chapters {
+        let copy_prefix = format!("{}.sync-conflict-", chapter.id);
+        // Names are compared as bytes: a non-UTF-8 name cannot match a UUID prefix.
+        let has_copy = names
+            .iter()
+            .any(|name| name.as_encoded_bytes().starts_with(copy_prefix.as_bytes()));
+        if has_copy {
+            report.chapters_with_sync_copy.push(chapter.id);
         }
     }
-    baseline.record(BookFile::DarlingsIndex, index);
-    Ok(darlings)
+    baseline.record_folder(BookDir::Manuscript, names);
+    Ok(chapters)
 }
 
 fn chapter_title(title: Option<&str>) -> Result<Option<String>> {

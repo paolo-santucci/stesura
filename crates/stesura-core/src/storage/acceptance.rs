@@ -3,8 +3,9 @@
 //! These tests drive the public storage API over golden book directories kept
 //! in `tests/golden/books/`: one single-chapter book per modelled element and per
 //! preserved foreign syntax (the same bytes as `tests/golden/chapters/`), a
-//! four-chapter `full_book` with three notes, and a
-//! `darling_book` with one Darling. Every book is copied into a fresh temporary
+//! five-chapter `full_book` with four notes and one section file, and a
+//! `darling_book` with one Darling. The books follow the ADR-15 layout: item
+//! files with a `+++` header, no index files and no first-text syntax. Every book is copied into a fresh temporary
 //! library, so no test reads or writes outside its own directory. All text is
 //! synthetic.
 //!
@@ -14,6 +15,7 @@
 
 use super::book_file::BookFile;
 use super::journal::record::{FileWrite, Intent, OperationKind};
+use super::load_report::LoadReport;
 use super::{BookState, DamageReason, Library, Manifest, OpenedBook, RecoveryOutcome};
 use crate::Error;
 use std::collections::BTreeMap;
@@ -153,6 +155,116 @@ fn every_golden_book_loads() {
 
         assert!(loaded.is_ok(), "{name}: {:?}", loaded.err());
     }
+}
+
+/// Folders whose files are items: a TOML header between `+++` fences, then a body.
+const ITEM_FOLDERS: [&str; 3] = ["sections", "notes", "darlings"];
+
+/// Every file below `dir`, relative to it, sorted.
+fn relative_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = snapshot(dir).into_keys().collect();
+    files.sort();
+    files
+}
+
+/// What a book directory holds that the ADR-15 layout does not allow, one line
+/// per finding: an index or a first-text sidecar file, a first-text section
+/// marker, a schema version other than 2, an item file without its header.
+fn layout_violations(dir: &Path) -> Vec<String> {
+    let forbidden_names = [first_text_sidecar_name(), "index.toml".to_owned()];
+    let forbidden_marker = ["*** ", "{#s-"].concat();
+    let mut violations = Vec::new();
+    // Every file of the book is read once and judged by its place and its text.
+    for relative in relative_files(dir) {
+        let shown = relative.display().to_string();
+        let name = relative.file_name().unwrap().to_string_lossy().into_owned();
+        let text = fs::read_to_string(dir.join(&relative)).unwrap();
+        if forbidden_names.contains(&name) {
+            violations.push(format!("{shown}: file not part of the layout"));
+        }
+        if text.contains(forbidden_marker.as_str()) {
+            violations.push(format!("{shown}: first-text section marker"));
+        }
+        if text.contains("schema_version = 1") {
+            violations.push(format!("{shown}: schema_version = 1"));
+        }
+        let folder = relative.parent().unwrap().to_string_lossy().into_owned();
+        let is_item = ITEM_FOLDERS.contains(&folder.as_str()) && name.ends_with(".md");
+        if is_item && !text.starts_with("+++\nschema_version = 2\n") {
+            violations.push(format!("{shown}: item without a version 2 header"));
+        }
+        if name == "book.toml" && !text.starts_with("schema_version = 2\n") {
+            violations.push(format!("{shown}: manifest is not version 2"));
+        }
+    }
+    violations
+}
+
+#[test]
+fn every_golden_book_follows_the_adr_15_layout() {
+    for name in golden_names() {
+        let violations = layout_violations(&golden_dir().join(&name));
+
+        assert!(violations.is_empty(), "{name}: {violations:#?}");
+    }
+}
+
+#[test]
+fn every_golden_book_loads_without_a_finding() {
+    for name in golden_names() {
+        let library = TempLibrary::new();
+        let book = library.install(&name);
+
+        let opened = library.library.load(book.id).unwrap();
+
+        assert_eq!(*opened.load_report(), LoadReport::default(), "{name}");
+    }
+}
+
+#[test]
+fn the_golden_books_hold_sections_notes_and_darlings_as_item_files() {
+    let mut kinds = Vec::new();
+    for name in golden_names() {
+        let library = TempLibrary::new();
+        let book = library.install(&name);
+        let opened = library.library.load(book.id).unwrap();
+        for (kind, count) in [
+            ("sections", opened.document().sections().len()),
+            ("notes", opened.document().notes().len()),
+            ("darlings", opened.document().darlings().len()),
+        ] {
+            let files = fs::read_dir(book.dir.join(kind)).map_or(0, |entries| entries.count());
+            assert_eq!(files, count, "{name}: {kind}");
+            if count > 0 {
+                kinds.push(kind);
+            }
+        }
+    }
+
+    kinds.sort_unstable();
+    kinds.dedup();
+    assert_eq!(kinds, ["darlings", "notes", "sections"]);
+}
+
+#[test]
+fn a_changed_byte_in_a_golden_item_file_is_reported_by_the_layout_check() {
+    let library = TempLibrary::new();
+    let book = library.install("full_book");
+    let section = relative_files(&book.dir)
+        .into_iter()
+        .find(|path| path.starts_with("sections"))
+        .expect("full_book has a section file");
+    let path = book.dir.join(section);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(
+        &path,
+        text.replacen("schema_version = 2", "schema_version = 1", 1),
+    )
+    .unwrap();
+
+    let violations = layout_violations(&book.dir);
+
+    assert_eq!(violations.len(), 2, "{violations:#?}");
 }
 
 #[test]
@@ -367,9 +479,11 @@ fn an_edited_manifest_blocks_every_mutation() {
 }
 
 #[test]
-fn an_edited_sidecar_blocks_every_mutation() {
+fn an_edited_item_file_blocks_every_mutation() {
+    // The golden notes are still first-text files without a header: damaged
+    // items, whose bytes are in the baseline all the same (MR-10).
     assert_every_mutation_refuses(|dir, _| {
-        let path = dir.join("notes/index.toml");
+        let path = dir.join("notes/00000000-0000-4000-8000-000005000001.md");
         let mut text = fs::read_to_string(&path).unwrap();
         text.push_str("# modificato fuori\n");
         fs::write(path, text).unwrap();
@@ -377,7 +491,7 @@ fn an_edited_sidecar_blocks_every_mutation() {
 }
 
 #[test]
-fn a_sidecar_created_where_none_existed_blocks_every_mutation() {
+fn a_foreign_file_added_to_an_item_folder_blocks_every_mutation() {
     assert_every_mutation_refuses(|dir, _| {
         fs::create_dir(dir.join("darlings")).unwrap();
         fs::write(dir.join("darlings/index.toml"), "schema_version = 2\n").unwrap();
@@ -385,9 +499,9 @@ fn a_sidecar_created_where_none_existed_blocks_every_mutation() {
 }
 
 #[test]
-fn a_deleted_sidecar_blocks_every_mutation() {
+fn a_deleted_item_file_blocks_every_mutation() {
     assert_every_mutation_refuses(|dir, _| {
-        fs::remove_file(dir.join("notes/index.toml")).unwrap();
+        fs::remove_file(dir.join("notes/00000000-0000-4000-8000-000005000004.md")).unwrap();
     });
 }
 
@@ -794,6 +908,36 @@ fn first_text_sidecar_name() -> String {
 }
 
 #[test]
+fn item_writes_never_touch_or_add_index_files() {
+    for (name, folder) in [("full_book", "notes"), ("darling_book", "darlings")] {
+        let library = TempLibrary::new();
+        let book = library.install(name);
+        // A leftover index of an earlier build, planted before the load: the
+        // golden books have none.
+        let index = book.dir.join(folder).join("index.toml");
+        fs::create_dir_all(book.dir.join(folder)).unwrap();
+        fs::write(&index, "schema_version = 2\n").unwrap();
+        let mut opened = library.library.load(book.id).unwrap();
+        let index_bytes = fs::read(&index).unwrap();
+        let mut next = opened.document().clone();
+        let chapter = opened.manifest.chapters[0].id;
+        next.set_notes(vec![crate::document::Note {
+            id: crate::document::model::NoteId::new(),
+            target: crate::document::NoteTarget::Chapter(chapter),
+            order: 0,
+            body: crate::markdown::parse_item_body("nuova"),
+        }])
+        .unwrap();
+
+        library.library.save_document(&mut opened, &next).unwrap();
+
+        assert_eq!(fs::read(&index).unwrap(), index_bytes, "{name}");
+        let reloaded = library.library.load(book.id).unwrap();
+        assert_eq!(reloaded.document().notes(), next.notes(), "{name}");
+    }
+}
+
+#[test]
 fn a_stray_first_text_sidecar_is_never_read_or_written() {
     let library = TempLibrary::new();
     let book = library.install("body_paragraphs");
@@ -823,6 +967,10 @@ fn no_first_text_vocabulary() {
         ["Placeholder", "Record"].concat(),
         first_text_sidecar_name(),
         ["BookFile::", "Annotations"].concat(),
+        ["Notes", "Index"].concat(),
+        ["Darlings", "Index"].concat(),
+        ["mod ", "sidecar"].concat(),
+        ["sidecar", "::"].concat(),
         ["re", "solved"].concat(),
     ];
     let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];

@@ -559,37 +559,20 @@ fn mixed_book_loads_with_only_the_structured_chapter_protected() {
 }
 
 #[test]
-fn non_utf8_files_are_invalid_encoding_and_change_nothing() {
-    let notes_index = |note: Uuid| {
-        format!("schema_version = 2\n[[notes]]\nid = \"{note}\"\ntarget = {{ kind = \"book\" }}\n")
-    };
-    for case in ["chapter", "note body", "sidecar"] {
-        let (_root, library) = library();
-        let book = library.create("Book", "en").unwrap();
-        let id = book.manifest.book.id;
-        let dir = book_dir(&library, id);
-        let note = Uuid::new_v4();
-        match case {
-            "chapter" => put(
-                &dir,
-                &chapter_file(book.manifest.chapters[0].id),
-                &[0xff, 0xfe],
-            ),
-            "note body" => {
-                put(&dir, "notes/index.toml", notes_index(note).as_bytes());
-                put(&dir, &format!("notes/{note}.md"), &[0xc3, 0x28]);
-            }
-            _ => put(&dir, "notes/index.toml", &[0xff]),
-        }
-        assert!(
-            matches!(refused(&library, id), Error::InvalidEncoding),
-            "{case}"
-        );
-    }
+fn a_non_utf8_chapter_is_invalid_encoding_and_changes_nothing() {
+    let (_root, library) = library();
+    let book = library.create("Book", "en").unwrap();
+    let id = book.manifest.book.id;
+    put(
+        &book_dir(&library, id),
+        &chapter_file(book.manifest.chapters[0].id),
+        &[0xff, 0xfe],
+    );
+    assert!(matches!(refused(&library, id), Error::InvalidEncoding));
 }
 
 #[test]
-fn missing_chapter_and_missing_listed_body_are_not_found() {
+fn a_missing_chapter_is_not_found_and_changes_nothing() {
     let (_root, library) = library();
     let book = book_with(&library, 2);
     let id = book.manifest.book.id;
@@ -600,73 +583,6 @@ fn missing_chapter_and_missing_listed_body_are_not_found() {
         matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
         "{error:?}"
     );
-
-    let (_other_root, other) = super::tests::library();
-    let book = other.create("Book", "en").unwrap();
-    let id = book.manifest.book.id;
-    let darling = Uuid::new_v4();
-    let index = format!("schema_version = 2\n[[darlings]]\nid = \"{darling}\"\n");
-    put(
-        &book_dir(&other, id),
-        "darlings/index.toml",
-        index.as_bytes(),
-    );
-    let error = refused(&other, id);
-    assert!(
-        matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
-        "{error:?}"
-    );
-}
-
-#[test]
-fn sidecar_of_another_version_is_unsupported_and_change_nothing() {
-    for file in ["notes/index.toml", "darlings/index.toml"] {
-        let (_root, library) = library();
-        let book = library.create("Book", "en").unwrap();
-        let id = book.manifest.book.id;
-        put(
-            &book_dir(&library, id),
-            file,
-            b"schema_version = 3\nfuture = true\n",
-        );
-        assert!(
-            matches!(refused(&library, id), Error::UnsupportedVersion),
-            "{file}"
-        );
-    }
-}
-
-#[test]
-fn malformed_or_duplicate_sidecars_are_invalid_sidecar() {
-    let twice = |table: &str, entry: &str| {
-        format!("schema_version = 2\n[[{table}]]\n{entry}\n[[{table}]]\n{entry}\n")
-    };
-    let id = Uuid::new_v4();
-    let cases = [
-        ("notes/index.toml", "not toml [".to_owned()),
-        ("darlings/index.toml", String::new()),
-        (
-            "notes/index.toml",
-            twice(
-                "notes",
-                &format!("id = \"{id}\"\ntarget = {{ kind = \"book\" }}"),
-            ),
-        ),
-        (
-            "darlings/index.toml",
-            twice("darlings", &format!("id = \"{id}\"")),
-        ),
-    ];
-    for (file, text) in cases {
-        let (_root, library) = library();
-        let book = library.create("Book", "en").unwrap();
-        let book_id = book.manifest.book.id;
-        put(&book_dir(&library, book_id), file, text.as_bytes());
-        assert!(
-            matches!(refused(&library, book_id), Error::InvalidSidecar),
-            "{file}: {text}"
-        );
-    }
 }
 
 #[test]
@@ -683,29 +599,28 @@ fn pending_intent_is_recovery_required_and_change_nothing() {
 }
 
 #[test]
-fn sidecars_and_listed_bodies_load_and_unlisted_bodies_are_ignored() {
+fn item_files_load_and_other_names_in_the_folders_are_ignored() {
     let (_root, library) = library();
     let book = library.create("Book", "en").unwrap();
     let id = book.manifest.book.id;
     let chapter = book.manifest.chapters[0].id;
     let dir = book_dir(&library, id);
-    let (note, darling, stray) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    let (note, darling) = (Uuid::new_v4(), Uuid::new_v4());
     put(
         &dir,
-        "notes/index.toml",
+        &format!("notes/{note}.md"),
         format!(
-            "schema_version = 2\n[[notes]]\nid = \"{note}\"\ntarget = {{ kind = \"chapter\", id = \"{chapter}\" }}\n"
+            "+++\nschema_version = 2\norder = 0\ntarget = {{ kind = \"chapter\", id = \"{chapter}\" }}\n+++\n\n# Nota"
         )
         .as_bytes(),
     );
-    put(&dir, &format!("notes/{note}.md"), b"# Nota");
     put(
         &dir,
-        "darlings/index.toml",
-        format!("schema_version = 2\n[[darlings]]\nid = \"{darling}\"\n").as_bytes(),
+        &format!("darlings/{darling}.md"),
+        "+++\nschema_version = 2\norder = 0\n+++\n\nÈ 🌱".as_bytes(),
     );
-    put(&dir, &format!("darlings/{darling}.md"), "È 🌱".as_bytes());
-    put(&dir, &format!("notes/{stray}.md"), &[0xff]);
+    put(&dir, "notes/index.toml", b"not toml [");
+    put(&dir, "darlings/index.toml", &[0xff]);
     let before = snapshot(&dir);
 
     let loaded = library.load(id).unwrap();
@@ -719,6 +634,7 @@ fn sidecars_and_listed_bodies_load_and_unlisted_bodies_are_ignored() {
     );
     assert_eq!(document.darlings().len(), 1);
     assert_eq!(document.darlings()[0].body.visible_text(), "È 🌱");
+    assert_eq!(*loaded.load_report(), LoadReport::default());
     assert_eq!(snapshot(&dir), before);
     library.verify_baseline(&loaded).unwrap();
 }

@@ -200,8 +200,35 @@ Elisa trova il biglietto e capisce di essere seguita.
 - A parked section keeps its identifier, so its file in `sections/` stays valid.
   Loose cards do not count as words and are not exported.
 - A Darling leaves no mark in the chapter it came from.
-- Apart from `schema_version` and `kind`, the exact header keys are settled when
-  each feature is implemented. The `tags` key above is an example.
+- A section file has only `schema_version` for now; its identifier is the file
+  name and is never repeated inside (a header with an `id` key is damaged). The
+  `tags` key above is an example of data a later feature may add.
+- A note header has `order` (an integer) and `target`, an inline table:
+  `{ kind = "book" }`, or `{ kind = "chapter" | "section" | "anchor", id = "<uuid>" }`.
+  Notes are listed by `order`, and notes with the same `order` by identifier.
+  A target that points at something that no longer exists is kept.
+- A Darling header has `order` and, when known, an `[origin]` table with
+  `chapter`, `section` and the words just `before` and `after` the passage.
+- Every identifier in a header is lowercase and hyphenated, like a file name.
+  Keys that Stesura does not know are kept when it rewrites the file, and are
+  counted in the load report (the count only, never the key).
+- A file that cannot be read as an item (not a regular file, not UTF-8, no
+  header, a header that is not valid or describes another kind of file, or a
+  `schema_version` other than 2) is reported and left exactly as it is: Stesura
+  never rewrites or deletes it, and the book still opens. Names that are not a
+  lowercase `<uuid>.md` (an uppercase UUID, a title, `index.toml`, an editor's
+  temporary file) are not items and are ignored.
+- A folder that does not exist is the same as an empty one: nothing is deleted
+  because it is missing. A folder that is a link or a file is reported, not read,
+  and Stesura does not write into it.
+- There is no index of notes, Darlings or sections: each is one file, and nothing
+  lists them. Stesura creates, rewrites and removes these files as steps of a
+  saved change, the same way as chapters (a change that is interrupted is
+  finished or kept apart the next time the book is opened). The first file written
+  into a missing folder creates the folder. A change that would write to a file
+  that cannot be read as an item, or into a folder that is a link or a file, is
+  refused and nothing is written. A leftover `index.toml` is not read, rewritten
+  or deleted.
 
 ## `book.toml`
 

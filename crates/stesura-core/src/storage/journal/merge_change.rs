@@ -134,7 +134,7 @@ impl ChapterMerge {
         let intent = Record::new(OperationKind::Split, writes);
         let next = state_after(book, &intent)?;
         library.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
-        (book.manifest, book.markdown, book.document) = next;
+        (book.manifest, book.document) = next;
         Ok(())
     }
 }
@@ -260,7 +260,7 @@ impl ChapterSplit {
         let intent = Record::new(OperationKind::Merge, writes);
         let next = state_after(book, &intent)?;
         library.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
-        (book.manifest, book.markdown, book.document) = next;
+        (book.manifest, book.document) = next;
         Ok(())
     }
 }

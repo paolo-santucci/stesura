@@ -67,8 +67,9 @@ pub enum Error {
     InvalidEncoding,
     /// The stored format version is not one this build can read.
     UnsupportedVersion,
-    /// A sidecar file cannot be trusted or does not match its document.
-    InvalidSidecar,
+    /// An item file (note, Darling or section note) cannot be trusted, or a
+    /// write would target a damaged one.
+    InvalidItem,
     /// The library settings file is damaged, of an unsupported version or not
     /// a regular file. It is left on disk.
     InvalidRegistry,
@@ -99,7 +100,7 @@ impl fmt::Display for Error {
             Self::InvalidTitle => "the title is not valid",
             Self::MultiChapterUnsupported => "the book has more than one chapter",
             Self::InvalidStructuralEdit => "the structural edit is not allowed",
-            Self::InvalidBook => "the book is not a readable version 1 book",
+            Self::InvalidBook => "the book is not a readable book",
             Self::CorruptJournal => "the pending journal or lock file cannot be trusted",
             Self::Serialization => "the data could not be serialised",
             Self::ExternalChange => "a file changed outside Stesura",
@@ -108,7 +109,7 @@ impl fmt::Display for Error {
             Self::DuplicateIdentifier => "an identifier is used more than once",
             Self::InvalidEncoding => "the stored text is not valid UTF-8",
             Self::UnsupportedVersion => "the format version is not supported",
-            Self::InvalidSidecar => "the sidecar file cannot be trusted",
+            Self::InvalidItem => "an item file of the book cannot be trusted",
             Self::InvalidRegistry => "the library settings file cannot be trusted",
             Self::UnknownFeature => "the feature is not part of this build",
         };
@@ -194,7 +195,7 @@ mod tests {
             Error::DuplicateIdentifier => "duplicate-identifier",
             Error::InvalidEncoding => "invalid-encoding",
             Error::UnsupportedVersion => "unsupported-version",
-            Error::InvalidSidecar => "invalid-sidecar",
+            Error::InvalidItem => "invalid-item",
             Error::InvalidRegistry => "invalid-registry",
             Error::UnknownFeature => "unknown-feature",
         }
@@ -209,7 +210,7 @@ mod tests {
             Error::DuplicateIdentifier,
             Error::InvalidEncoding,
             Error::UnsupportedVersion,
-            Error::InvalidSidecar,
+            Error::InvalidItem,
             Error::InvalidRegistry,
             Error::UnknownFeature,
         ];
@@ -222,6 +223,53 @@ mod tests {
                 assert!(!message.contains(forbidden), "{error:?}: {message}");
             }
             assert!(error.source().is_none(), "{error:?}");
+        }
+    }
+
+    /// FR-41, NFR-09, MR-17: no text of any variant carries a path separator,
+    /// a file extension or parser wording, and none names the retired "version 1"
+    /// or "sidecar" vocabulary.
+    #[test]
+    fn every_display_text_is_free_of_paths_and_parser_text() {
+        let errors = [
+            Error::Io(io::Error::from(io::ErrorKind::NotFound)),
+            Error::RecoveryRequired,
+            Error::ReopenRequired,
+            Error::StaleProjection,
+            Error::InvalidLocation,
+            Error::UnsupportedText,
+            Error::InvalidTitle,
+            Error::MultiChapterUnsupported,
+            Error::InvalidStructuralEdit,
+            Error::InvalidBook,
+            Error::CorruptJournal,
+            Error::Serialization,
+            Error::ExternalChange,
+            Error::ProtectedContent,
+            Error::InvalidDocument,
+            Error::DuplicateIdentifier,
+            Error::InvalidEncoding,
+            Error::UnsupportedVersion,
+            Error::InvalidItem,
+            Error::InvalidRegistry,
+            Error::UnknownFeature,
+        ];
+
+        for error in errors {
+            let message = error.to_string().to_lowercase();
+            assert!(!message.is_empty(), "{error:?}");
+            for forbidden in [
+                "/",
+                "\\",
+                "toml",
+                "expected",
+                "line ",
+                "column",
+                "version 1",
+                "sidecar",
+            ] {
+                assert!(!message.contains(forbidden), "{error:?}: {message}");
+            }
         }
     }
 

@@ -193,24 +193,24 @@ fn read_record(dir: &Path, intent: Uuid) -> Result<Option<Record>> {
     let path = dir.join(RECORD_NAME);
     match fs::symlink_metadata(&path) {
         Ok(metadata) if metadata.file_type().is_file() => {}
-        Ok(_) => return Err(Error::InvalidSidecar),
+        Ok(_) => return Err(Error::CorruptJournal),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     }
-    let source = String::from_utf8(fs::read(&path)?).map_err(|_| Error::InvalidSidecar)?;
-    let probe: VersionProbe = toml::from_str(&source).map_err(|_| Error::InvalidSidecar)?;
+    let source = String::from_utf8(fs::read(&path)?).map_err(|_| Error::CorruptJournal)?;
+    let probe: VersionProbe = toml::from_str(&source).map_err(|_| Error::CorruptJournal)?;
     if probe.schema_version < 0 {
-        return Err(Error::InvalidSidecar);
+        return Err(Error::CorruptJournal);
     }
     if probe.schema_version != i64::from(SCHEMA_VERSION) {
         return Err(Error::UnsupportedVersion);
     }
-    let record: Record = toml::from_str(&source).map_err(|_| Error::InvalidSidecar)?;
+    let record: Record = toml::from_str(&source).map_err(|_| Error::CorruptJournal)?;
     // The record must describe the directory it sits in, once per file.
     let mut files = std::collections::HashSet::new();
     let each_file_once = record.copies.iter().all(|copy| files.insert(copy.file));
     if record.intent != intent || !each_file_once {
-        return Err(Error::InvalidSidecar);
+        return Err(Error::CorruptJournal);
     }
     Ok(Some(record))
 }
@@ -227,7 +227,7 @@ impl Library {
     /// # Errors
     ///
     /// [`Error::InvalidBook`] when the book directory is not a directory or
-    /// `conflicts` is a symlink or file; [`Error::InvalidSidecar`] for a malformed or
+    /// `conflicts` is a symlink or file; [`Error::CorruptJournal`] for a malformed or
     /// non-regular record; [`Error::UnsupportedVersion`] for a record of another
     /// version; [`Error::Io`] for OS failures.
     pub fn retained_copies(&self, id: Uuid) -> Result<Vec<RetainedCopy>> {
@@ -278,7 +278,7 @@ impl Library {
     ///
     /// [`Error::InvalidLocation`] when `copy` is not one of the book's retained
     /// copies; [`Error::InvalidEncoding`] when the bytes are not UTF-8;
-    /// [`Error::InvalidSidecar`] when the copy is not a regular file; every error of
+    /// [`Error::CorruptJournal`] when the copy is not a regular file; every error of
     /// [`Library::retained_copies`]; [`Error::Io`] for OS failures.
     pub fn read_retained(&self, id: Uuid, copy: &RetainedCopy) -> Result<String> {
         if !self.retained_copies(id)?.contains(copy) {
@@ -291,7 +291,7 @@ impl Library {
             .join(copy.intent.hyphenated().to_string())
             .join(copy.file.relative_path());
         if !fs::symlink_metadata(&path)?.file_type().is_file() {
-            return Err(Error::InvalidSidecar);
+            return Err(Error::CorruptJournal);
         }
         String::from_utf8(fs::read(&path)?).map_err(|_| Error::InvalidEncoding)
     }
@@ -507,14 +507,14 @@ mod tests {
             fs::write(&record, malformed).unwrap();
             let result = library.retained_copies(id);
             assert!(
-                matches!(result, Err(Error::InvalidSidecar)),
+                matches!(result, Err(Error::CorruptJournal)),
                 "{malformed}: {result:?}"
             );
         }
         fs::write(&record, [0xff, 0xfe]).unwrap();
         assert!(matches!(
             library.retained_copies(id),
-            Err(Error::InvalidSidecar)
+            Err(Error::CorruptJournal)
         ));
         fs::write(
             &record,
@@ -539,7 +539,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             library.retained_copies(id),
-            Err(Error::InvalidSidecar)
+            Err(Error::CorruptJournal)
         ));
     }
 
@@ -564,7 +564,7 @@ mod tests {
         );
 
         let unknown = RetainedCopy {
-            file: BookFile::NotesIndex,
+            file: BookFile::Note(Uuid::from_u128(9)),
             ..known
         };
         assert!(matches!(

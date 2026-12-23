@@ -579,7 +579,7 @@ fn finish(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::collections::HashMap;
     use stesura_core::editing_session::{EditingSession, SpanMap, StructuralRequest};
@@ -1031,15 +1031,11 @@ mod tests {
         }
     }
 
-    /// One test function: GTK may be initialised on one thread only, and
-    /// without a display (no Xvfb) the test says so and passes.
-    #[test]
-    fn the_buffer_and_the_registry_follow_text_and_structural_reports() {
+    /// The GTK half of the apply tests. It is not a `#[test]`: GTK may be
+    /// initialised on one thread only, so the single test of
+    /// `buffer_render::tests` initialises it and calls this body.
+    pub(crate) fn the_buffer_and_the_registry_follow_text_and_structural_reports() {
         use stesura_core::editing_session::{EditOutcome, EditSource, TextEdit};
-        if gtk::init().is_err() {
-            eprintln!("no display: the GTK apply test is skipped");
-            return;
-        }
         let mut rig = rig(&["uno due tre", "", "quattro cinque"]);
         let rendered = render(rig.session.manuscript());
         let [a, b, c] = [rig.chapters[0], rig.chapters[1], rig.chapters[2]];

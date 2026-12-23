@@ -631,14 +631,25 @@ mod tests {
         assert!(!production.contains("\"#"));
     }
 
-    /// The GTK half in one test: GTK is initialised on one thread only, and a
-    /// host without a display skips it (the smoke covers it under Xvfb).
+    /// The one test that touches GTK in the unit tests. GTK may be initialised
+    /// on one thread only, and every `#[test]` runs on a thread of its own: a
+    /// second test calling `gtk::init()` panics ("Attempted to initialize GTK
+    /// from two different threads") when a display exists, and can crash the
+    /// process when none does. So this test initialises GTK once and calls the
+    /// GTK bodies of this module and of `apply` in turn. A host without a
+    /// display skips it (the smoke covers both under Xvfb).
     #[test]
-    fn fill_and_retag_on_a_real_buffer() {
+    fn the_gtk_halves_run_on_one_thread() {
         if gtk::init().is_err() {
-            eprintln!("no display: GTK half skipped");
+            eprintln!("no display: the GTK halves are skipped");
             return;
         }
+        fill_and_retag_on_a_real_buffer();
+        apply::tests::the_buffer_and_the_registry_follow_text_and_structural_reports();
+    }
+
+    /// The GTK half of the renderer tests, called after GTK was initialised.
+    fn fill_and_retag_on_a_real_buffer() {
         let rig = rig_with_scene_break();
         let projection = rig.session.manuscript().project().text;
         let layouts = layouts(&rig);

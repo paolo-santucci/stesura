@@ -1351,9 +1351,9 @@ The end-of-book figure is a failure of the assumed threshold in a single run of 
 | `cargo fmt --all -- --check` | exit 0 |
 | `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
 | `cargo test --locked -p stesura-core --no-default-features` | ok, 951 passed, 0 failed, 0 ignored (counted floor in application.yml: 873) |
-| `cargo test --locked --workspace --no-default-features` | ok: 309 passed (root), 951 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
-| `cargo test --locked --workspace --all-features` | ok: 320 passed (root), 955 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
-| root crate default run | 309 passed, 0 ignored (counted floor 307) |
+| `cargo test --locked --workspace --no-default-features` | ok: 308 passed (root, was 309 before the GTK test fix below), 951 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
+| `cargo test --locked --workspace --all-features` | ok: 319 passed (root, was 320 before the GTK test fix below), 955 passed (core), 3 passed, 1 passed; 0 failed, 0 ignored in each |
+| root crate default run | 308 passed, 0 ignored (counted floor 307; 309 before the GTK test fix below) |
 | grep for `allow(dead_code)`, `M6-TEMP`, `add_tick_callback` in `src/` | no match |
 | aggregate cyclomatic complexity per file (AGENTS.md 2.6) | NOT MEASURED (no scc, lizard or rust-code-analysis-cli on the host) |
 | `desktop-file-validate` | exit 0 |
@@ -1377,6 +1377,13 @@ Wave 10, dead code: removing the blanket `allow(dead_code)` from 17 files expose
 **Environment finding.** On 2026-12-23 between about 20:30 and 20:45 UTC the frame-dependent steps of the GTK smoke (the F9 pane animation, the window resize to the narrow breakpoints, the head distance at zoom 0.5) began to fail on this development host for every run. Commit 1a1a541, which had passed 8 of 8 runs earlier, then failed 4 of 4 when rebuilt and rerun on the same machine with no code difference, so the failures follow the host state, not the code under test. The cause is not found. Excluded: stray processes, stale X lock files or `/dev/shm` use, cgroup CPU throttling during a run (0 of 121 periods), the GSK renderer (cairo and ngl both fail), persisted application settings (the application persists none). The earlier intermittent failures below are probably the same cause in a milder form. The smoke is to be judged by the exact-SHA CI run, which is the project rule.
 
 **Open defect: the `--smoke` run is intermittently red.** About 2 runs in 45 on the development host: one at `src/ui/smoke/save_failure.rs`, `assert_eq!(buffer_text(&editor), typed)` in the two-chapter external-change scenario (left `"\nuno\ndueabc"`, right `"uno\ndueabc"`, a leading newline in the buffer); one reported by TASK-47 at the "the long head" step of `continuous_editor.rs`. The cause is not found; 27 reruns with a dump added did not reproduce it. A timing race in the first-chapter render or the head layout is likely. The golden smoke diff in CI can therefore fail at random. The smoke is not shown stable, and this checkpoint does not claim it is.
+
+### Defects found by the first CI run (observed on the pull request, fixed in later commits)
+
+The first push (`fb9afba`) failed `Stesura application` and `Stesura Flatpak`. Both failures were real defects that the development host could not show (no it_IT locale, and a host state that made the smoke unreliable). The standard, fixture and release smokes of the application workflow passed on that run, which supports the environment finding above.
+
+1. **Italian smoke, `save_failure.rs`**: the external-change scenario uses a text written by another program as a secret that must never reach the banner (FR-66). The token was the Italian word "altrove", which is also the last word of the Italian banner title "Libro modificato altrove", so the English run passed and the Italian run failed on `"altrove" in "Libro modificato altrove"`. The Flatpak sandbox Italian smoke failed on the same assertion. Fixed by a token that is a word in no language (`5b47b30`).
+2. **Unit tests, SIGSEGV in "Workspace tests, no optional feature"** (the second run, on `5b47b30`; the step had passed on the first run): two unit tests, `buffer_render::tests::fill_and_retag_on_a_real_buffer` and `buffer_render::apply::tests::the_buffer_and_the_registry_follow_text_and_structural_reports`, each called `gtk::init()` on its own test thread. GTK may be initialised on one thread only. Reproduced on the host: with a display (Xvfb or the Wayland socket of the host) and `--test-threads=1`, the second test panics with "Attempted to initialize GTK from two different threads" in 100 of 100 runs of the whole binary pinned to two cores; the CI crash without a display is the same double initialisation, observed there as signal 11. Fixed by one test (`the_gtk_halves_run_on_one_thread`) that initialises GTK once and calls both bodies; the two former tests are plain functions. After the fix, 120 runs passed in five conditions (Xvfb with one thread, Xvfb on two cores, no display on two cores, no display with one thread, the host Wayland environment on two cores). This is why the root test count is 308, not 309.
 
 ### Not done although the spec asks
 

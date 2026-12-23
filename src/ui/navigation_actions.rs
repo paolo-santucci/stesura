@@ -710,8 +710,12 @@ impl NavigationActions {
             return Region::Page;
         };
         let page = editor.page();
+        let status: gtk::Widget = page.project.visible_status().map_or_else(
+            || self.chrome.corner_status.clone(),
+            |label| label.clone().upcast(),
+        );
         let candidates = [
-            (Region::CornerStatus, &self.chrome.corner_status),
+            (Region::CornerStatus, &status),
             (Region::HeaderBar, &self.chrome.header),
             (Region::Book, page.book_pane.widget()),
             (Region::Margin, page.margin_pane.widget()),
@@ -735,14 +739,19 @@ impl NavigationActions {
         let page = editor.page();
         let widget: gtk::Widget = match region {
             Region::Page => editor.view().clone().upcast(),
-            Region::CornerStatus => self.chrome.corner_status.clone(),
+            Region::CornerStatus => match page.project.visible_status() {
+                Some(label) => label.clone().upcast(),
+                None => return,
+            },
             Region::Book => page.book_pane.widget().clone(),
             Region::Margin => page.margin_pane.widget().clone(),
             Region::HeaderBar => self.chrome.header.clone(),
         };
-        if !widget.grab_focus() {
-            widget.child_focus(gtk::DirectionType::TabForward);
+        if widget.grab_focus() {
+            return;
         }
+        // A pane is a container: focus goes to its first focusable child.
+        widget.child_focus(gtk::DirectionType::TabForward);
     }
 
     /// F6 and Shift+F6 (FR-49).
@@ -751,7 +760,12 @@ impl NavigationActions {
             return;
         };
         let current = self.current_region(&editor);
-        let next = step_region(current, Self::open_panes(&editor), forward);
+        let panes = Self::open_panes(&editor);
+        let mut next = step_region(current, panes, forward);
+        // The status has nothing to focus while it sits in the header subtitle.
+        if next == Region::CornerStatus && editor.page().project.visible_status().is_none() {
+            next = step_region(next, panes, forward);
+        }
         self.focus_region(&editor, next);
         self.restore_chrome();
     }

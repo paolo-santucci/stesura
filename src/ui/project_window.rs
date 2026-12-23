@@ -113,6 +113,10 @@ impl Corner {
             .build();
         desk.add_css_class("numeric");
         desk.add_css_class("caption");
+        // F6 lands on whichever of the two labels is on screen (FR-49). GtkLabel only
+        // takes the keyboard focus when it is selectable.
+        desk.set_focusable(true);
+        desk.set_selectable(true);
         // The colour of the desk text token, defined under `.page-surface`.
         desk.add_css_class("page-muted");
 
@@ -126,6 +130,8 @@ impl Corner {
             .build();
         footer_label.add_css_class("numeric");
         footer_label.add_css_class("caption");
+        footer_label.set_focusable(true);
+        footer_label.set_selectable(true);
         let footer = gtk::Box::new(gtk::Orientation::Vertical, 0);
         footer.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         footer.append(&footer_label);
@@ -374,6 +380,19 @@ impl ProjectPage {
     /// The corner status label of the desk, the widget F6 can land on.
     pub(super) fn corner_status(&self) -> &gtk::Label {
         &self.right.desk
+    }
+
+    /// The status label that is on screen now: the desk label, or the pane footer
+    /// label while the margin pane is open. `None` when the status sits in the
+    /// header subtitle (narrow window), where F6 has nothing to land on.
+    pub(super) fn visible_status(&self) -> Option<&gtk::Label> {
+        if self.right.desk.is_visible() {
+            return Some(&self.right.desk);
+        }
+        if self.right.footer.is_visible() {
+            return Some(&self.right.footer_label);
+        }
+        None
     }
 
     /// The Format section of the primary menu, filled by the action modules.

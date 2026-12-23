@@ -194,6 +194,9 @@ mod imp {
             let view = self.obj();
             view.add_css_class("page-surface");
             view.set_wrap_mode(gtk::WrapMode::Word);
+            // Tab leaves the text (WCAG 2.1.2, no keyboard trap) and never writes a tab
+            // character into the prose, which the Markdown codec would refuse.
+            view.set_accepts_tab(false);
 
             // Native undo off, now and for every later buffer.
             view.buffer().set_enable_undo(false);

@@ -337,11 +337,21 @@ impl BookPane {
                     state.widgets.borrow_mut().insert(row.id, widgets);
                 }
                 RowEdit::Move { id, to } => {
-                    if let Some(widgets) = state.widgets.borrow().get(&id) {
+                    // The borrow ends here: grabbing the focus below runs signal
+                    // handlers that may reach the widget map again.
+                    let row = state.widgets.borrow().get(&id).map(|w| w.row.clone());
+                    if let Some(row) = row {
                         // A ListBox cannot reparent a row in place: take it out
-                        // and put it back at its new index.
-                        state.list.remove(&widgets.row);
-                        state.list.insert(&widgets.row, to as i32);
+                        // and put it back at its new index. Taking it out drops
+                        // the keyboard focus, so a key pressed right after a
+                        // move (Shift+Ctrl+Up again) would be lost: give the
+                        // focus back to the row that held it.
+                        let held_focus = row.is_focus();
+                        state.list.remove(&row);
+                        state.list.insert(&row, to as i32);
+                        if held_focus {
+                            row.grab_focus();
+                        }
                     }
                 }
                 RowEdit::Update(row) => {
@@ -446,15 +456,19 @@ impl BookPane {
         // not win over the chapter moves while the pane has focus.
         let keys = gtk::ShortcutController::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        for (trigger, step) in [
-            ("<Primary><Shift>Up", Step::Up),
-            ("<Primary><Shift>Down", Step::Down),
+        // The keys run the window actions of the shortcut table (M6D-21), so the key,
+        // the menu entry and the command palette share one path and one sensitivity:
+        // in the first chapter `win.move-chapter-up` is disabled and the key does nothing.
+        for (trigger, action) in [
+            ("<Primary><Shift>Up", "win.move-chapter-up"),
+            ("<Primary><Shift>Down", "win.move-chapter-down"),
         ] {
-            let state = state.clone();
             keys.add_shortcut(gtk::Shortcut::new(
                 gtk::ShortcutTrigger::parse_string(trigger),
-                Some(gtk::CallbackAction::new(move |_, _| {
-                    Self::move_caret_chapter(&state, step);
+                Some(gtk::CallbackAction::new(move |widget, _| {
+                    if let Err(error) = widget.activate_action(action, None) {
+                        glib::g_warning!("stesura", "{action} is not available: {error}");
+                    }
                     glib::Propagation::Stop
                 })),
             ));

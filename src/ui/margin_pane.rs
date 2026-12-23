@@ -66,6 +66,9 @@ impl MarginPane {
         words.add_css_class("numeric");
         words.add_css_class("dim-label");
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        // The pane has no control of its own, so the pane itself takes the focus when F6
+        // lands here (FR-49); a GtkBox does not take it unless it is focusable.
+        root.set_focusable(true);
         root.append(&heading);
         root.append(&title);
         root.append(&words);

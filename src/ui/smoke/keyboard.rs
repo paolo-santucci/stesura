@@ -6,6 +6,7 @@
 //! [`report`] does nothing.
 
 use super::failure::write_text_intent;
+use crate::ui::accelerators::SHORTCUTS;
 use crate::ui::window::{build_window, Workspace};
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -27,13 +28,22 @@ const FOCUS_NAMES: &[&str] = &[
     "recover",
     "cancel-recovery",
     "editor",
-    "retry",
+    "banner-action",
     "library-button",
+    // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
+    // widgets have no name of their own: `name_regions` gives them one.
+    "corner-status",
+    "book-pane",
+    "margin-pane",
+    "header-bar",
 ];
 
 thread_local! {
     /// The open report file. Only the GTK main thread writes it.
     static SINK: RefCell<Option<File>> = const { RefCell::new(None) };
+    /// The workspace of the run. The window's signal handlers hold it only
+    /// weakly, so the run keeps the owner here until the process ends.
+    static WORKSPACE: RefCell<Option<Rc<Workspace>>> = const { RefCell::new(None) };
 }
 
 /// The save and recovery states a `status` line can name.
@@ -123,6 +133,7 @@ pub fn run(library_dir: &Path, report_file: &Path) -> Result<(), Box<dyn std::er
     app.connect_activate(move |app| {
         let (window, state) = build_window(app, library.clone());
         observe(&window, &state);
+        WORKSPACE.set(Some(state));
         glib::idle_add_local_once(|| report(Line::Ready));
     });
     app.run_with_args(&["stesura"]);
@@ -157,12 +168,92 @@ fn enable_features(library: &Library) -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
-/// Connects the signals that report focus, page and button effects.
+/// Reports `action win.<name>` after each activation of an action of the
+/// shortcut table (spec 5.1.11), so that a line proves the key had its effect.
+///
+/// The book's actions come and go with the book, so the hook follows the
+/// window's action map: it is connected to every action already there and to
+/// each one added later. A disabled action is not activated and reports nothing.
+fn report_actions(window: &adw::ApplicationWindow) {
+    for name in window.list_actions() {
+        hook_action(window, &name);
+    }
+    window.connect_action_added(None, hook_action);
+}
+
+/// Connects the report line to the action `name` of `window` when the shortcut
+/// table lists it. The line is written after the action's own handler ran,
+/// because that handler was connected first.
+fn hook_action(window: &adw::ApplicationWindow, name: &str) {
+    let Some(entry) = SHORTCUTS
+        .iter()
+        .find(|entry| entry.action.strip_prefix("win.") == Some(name))
+    else {
+        return;
+    };
+    let Some(action) = window
+        .lookup_action(name)
+        .and_then(|action| action.downcast::<gio::SimpleAction>().ok())
+    else {
+        return;
+    };
+    let full = entry.action;
+    // The line is written once the main loop has run what the action queued (a chapter
+    // command runs from an idle callback and only then refreshes the sensitivity of
+    // the other actions), so the next key meets the state the author would see.
+    action.connect_activate(move |_, _| {
+        glib::idle_add_local_full(glib::Priority::LOW, move || {
+            report(Line::Action(full));
+            glib::ControlFlow::Break
+        });
+    });
+}
+
+/// Gives the widgets of the F6 regions the names `FOCUS_NAMES` lists, while a
+/// book is open. Setting a name again is harmless.
+fn name_regions(state: &Workspace) {
+    let Some(editor) = state.current.borrow().clone() else {
+        return;
+    };
+    let page = editor.page();
+    // The status label on screen carries the name; the other one may keep an old one.
+    if let Some(label) = page.project.visible_status() {
+        label.set_widget_name("corner-status");
+    }
+    // The primary button of the save banner lives inside AdwBanner, which offers no
+    // handle to it: find the first button below the banner and name it.
+    let mut pending = page.banner.widget().first_child();
+    while let Some(widget) = pending {
+        if widget.is::<gtk::Button>() {
+            widget.set_widget_name("banner-action");
+            break;
+        }
+        pending = widget
+            .first_child()
+            .or_else(|| widget.next_sibling())
+            .or_else(|| {
+                std::iter::successors(widget.parent(), |parent| parent.parent())
+                    .take_while(|ancestor| {
+                        *ancestor != *page.banner.widget().upcast_ref::<gtk::Widget>()
+                    })
+                    .find_map(|ancestor| ancestor.next_sibling())
+            });
+    }
+    page.book_pane.widget().set_widget_name("book-pane");
+    page.margin_pane.widget().set_widget_name("margin-pane");
+    page.project.header().set_widget_name("header-bar");
+}
+
+/// Connects the signals that report focus, page, action and button effects.
 fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
+    report_actions(window);
     // The window may already hold the focus given while it was built.
-    report_focus(window.upcast_ref());
-    window.connect_notify_local(Some("focus-widget"), |window, _| {
-        report_focus(window.upcast_ref());
+    report_focus(window.upcast_ref(), state);
+    let weak = Rc::downgrade(state);
+    window.connect_notify_local(Some("focus-widget"), move |window, _| {
+        if let Some(state) = weak.upgrade() {
+            report_focus(window.upcast_ref(), &state);
+        }
     });
     // GTK turns the focus ring on when the key is released, which is after the
     // focus has moved.
@@ -195,7 +286,8 @@ fn shows_focus(widget: &gtk::Widget) -> bool {
 }
 
 /// Reports the focused control, and its focus ring when it already shows.
-fn report_focus(window: &gtk::Window) {
+fn report_focus(window: &gtk::Window, state: &Workspace) {
+    name_regions(state);
     let Some(focused) = gtk::prelude::GtkWindowExt::focus(window) else {
         return;
     };
@@ -214,7 +306,7 @@ fn report_focus(window: &gtk::Window) {
 
 #[cfg(test)]
 mod tests {
-    use super::{run, Line, Status};
+    use super::{run, Line, Status, FOCUS_NAMES};
     use std::fs;
     use std::io;
 
@@ -239,9 +331,17 @@ mod tests {
                 "status recovery-postponed\n",
             ),
             (Line::Action("library"), "action library\n"),
+            (Line::Action("win.undo"), "action win.undo\n"),
         ] {
             assert!(expected.is_ascii());
             assert_eq!(line.to_string(), expected);
+        }
+    }
+
+    #[test]
+    fn every_f6_region_is_a_focus_name() {
+        for region in ["corner-status", "book-pane", "margin-pane", "header-bar"] {
+            assert!(FOCUS_NAMES.contains(&region), "{region}");
         }
     }
 

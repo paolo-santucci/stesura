@@ -95,6 +95,10 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
 
+`type.body.align` in the continuous editor: justification is on (`GtkJustification::Fill`); hyphenation is not rendered, because `GtkTextView` offers no guarantee of it. Lines may therefore show wider word gaps than the paginated page will. The values of the token do not change.
+
+<!-- CANON GAP (OQ-M6-09, FR-82): `type.body.align` asks for language hyphenation and `GtkTextView` gives justification without a hyphenation guarantee. Decision: 2026-12-23, the continuous editor keeps justification on and renders no hyphenation; hyphenation is left to the paginated widget and the Typst export. Owner: the paginated widget. -->
+
 ### 4.4 Page geometry
 
 | Token | Regular | Wide | Wider |
@@ -143,6 +147,10 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 | End | Search, MARGIN pane toggle, primary menu | Flat icon buttons, `open-menu-symbolic` |
 
 - Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
+- **One view only.** While Manuscript is the only built view, the header centre shows the book title (`AdwWindowTitle`) and no `AdwViewSwitcher`: no control is shown for a view that does not exist. The switcher appears when a second view exists.
+
+<!-- CANON GAP (OQ-M6-12, FR-45, FR-82): the switcher is specified for four views and the build has one. Decision: 2026-12-23, book title in the header centre, switcher added with the second view (notes milestone, M7). -->
+
 - F9 toggles BOOK and Shift+F9 toggles MARGIN. F9 is the HIG's standard side-pane key; Shift+F9 is Stesura's convention for the second pane. Each pane remembers its state per view.
 - F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
 - Esc from any pane or popover returns the caret to where it was (NAT-04).
@@ -169,8 +177,14 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 - Heading: `type.pane-heading`, 12 px start padding, 18 px top.
 - **BOOK** (left, structure): `.navigation-sidebar` list of parts and chapters, each with word count and its note; under the current chapter, its section cards with the caret's section highlighted (OUT-08).
 - **MARGIN** (right, marginalia of the current chapter): sections "Placeholders" (open ones first, with "Open" icon and label), "Darlings" (cut from this chapter, each with Restore), and a link "Chapter notes page" to the Notes view. In the Outline it shows LOOSE CARDS instead.
-- Add actions sit at the bottom of each list as a flat row ("New chapter", "New loose card"), never in the header bar (UX-14).
-- Drag-and-drop reorders; every reorder also has a keyboard path (Shift+Ctrl+↑/↓; Alt shortcuts are reserved by the HIG) and menu entries "Move up/down" (UX-09).
+- Add actions sit at the bottom of each list as a flat row ("New chapter", "New loose card"), never in the header bar (UX-14). "New chapter" is also on Shift+Ctrl+N.
+
+<!-- CANON GAP (OQ-M6-QA-14, FR-82): the bible names no accelerator for "New chapter". Decision: 2026-12-23, Shift+Ctrl+N, checked against the shortcut clash table. -->
+
+- Drag-and-drop reorders; every reorder also has a keyboard path (Shift+Ctrl+↑/↓; Alt shortcuts are reserved by the HIG) and menu entries "Move up/down" (UX-09). Shift+Ctrl+↑/↓ act only while the BOOK pane has focus; on the page they keep the text view's paragraph selection.
+
+<!-- CANON GAP (M6D-21, FR-32, FR-82): Shift+Ctrl+Up/Down are bound to reorder, yet on the page they extend the selection by paragraph. Decision: 2026-12-23, scoped to the BOOK pane; the "Move up" and "Move down" menu entries work from anywhere. -->
+
 - Current chapter: selected row state of the BOOK list.
 
 ### 6.4 Manuscript page
@@ -190,7 +204,11 @@ Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.c
 
 Drop cap: the paginated page draws it on the first paragraph. The continuous editor does not draw it yet.
 
-<!-- CANON GAP: drop cap on the first paragraph is not drawn by the continuous editor; deferred to the paginated widget (section 10, point 5). -->
+Placeholders (4.2): until M7 the page draws a placeholder as a read-only chip with its reminder text in `mark.placeholder.*`, deletable as a whole. It has no popover and cannot be edited, so a file that holds placeholders opens and saves unchanged.
+
+<!-- CANON GAP (OQ-M6-11, M6D-13, FR-82): placeholders (4.2, 6.7) have an inline popover, which belongs to M7. Decision: 2026-12-23, read-only chips in M6, interaction in M7. -->
+
+<!-- CANON GAP (FR-82, section 10 point 5): drop cap on the first paragraph is not drawn by the continuous editor. Decision: 2026-12-23, deferred to the paginated widget; no token changes. -->
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
@@ -226,7 +244,12 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 | Irreversible action | `AdwAlertDialog`, destructive response styled `.destructive-action`, default response is Cancel. |
 | Save or I/O error | `AdwBanner` at the top of the content area, persistent until resolved, with a "Show details" action; never a success toast (UX-08). |
 | Long operation (export, import) | Progress in the bottom-right corner status with Cancel; the page stays editable. |
+| Refused action (merge into a titled chapter, edit of kept content, poetry on an empty paragraph) | Short `AdwToast` without Undo (nothing changed, so nothing to undo), with wording that names the reason, announced politely; focus stays in the text. |
+| Save error with several choices | The first action is the `AdwBanner` button; the others sit in a `GtkMenuButton` beside it, "Show details" always among them. |
 | Release notes, donation | Only in `AdwAboutDialog` (UX-10). No "What's new" pop-up. |
+
+<!-- CANON GAP (OQ-M6-14, FR-35, FR-82): 6.8 has no pattern for a refused action. Decision: 2026-12-23, short AdwToast without Undo, announced politely, wording per refusal. -->
+<!-- CANON GAP (OQ-M6-QA-14, FR-63, FR-82): 6.8 gives AdwBanner one "Show details" action, and the failure classes need up to three (Keep my text, Load the file and reapply my edits, Show details). Decision: 2026-12-23, first action as the banner button, the others in a menu button beside it. -->
 
 ### 6.9 Preferences and onboarding
 

@@ -78,9 +78,17 @@ struct Head {
 }
 
 /// The head overlays of one text view, in chapter order.
+///
+/// GTK cannot take an overlay child out of a text view: `gtk_text_view_remove`
+/// logs "is not a child" and keeps it, and `unparent` leaves the view's overlay
+/// layer pointing at a widget with no parent, which then fails its next
+/// snapshot. A head whose chapter is gone is therefore hidden and parked in
+/// `spare`, and the next chapter that needs a head takes it back.
 pub(super) struct ChapterHeads {
     view: gtk::TextView,
     heads: Vec<Head>,
+    /// Hidden overlay labels waiting for a chapter; see the type's note.
+    spare: Vec<gtk::Label>,
     ink_muted: Color,
     zoom: f64,
 }
@@ -91,6 +99,7 @@ impl ChapterHeads {
         Self {
             view: view.clone(),
             heads: Vec::new(),
+            spare: Vec::new(),
             ink_muted: theme.ink_muted,
             zoom: 1.0,
         }
@@ -106,11 +115,18 @@ impl ChapterHeads {
         for (chapter, title) in chapters {
             let label = match self.heads.iter().position(|head| head.chapter == *chapter) {
                 Some(index) => self.heads.remove(index).label,
-                None => {
-                    let label = Self::new_label();
-                    self.view.add_overlay(&label, 0, 0);
-                    label
-                }
+                None => match self.spare.pop() {
+                    Some(label) => {
+                        // A new label is visible until `place`; so is a reused one.
+                        label.set_visible(true);
+                        label
+                    }
+                    None => {
+                        let label = Self::new_label();
+                        self.view.add_overlay(&label, 0, 0);
+                        label
+                    }
+                },
             };
             label.set_label(title.as_deref().unwrap_or(""));
             label.update_property(&[gtk::accessible::Property::Label(&accessible_name(
@@ -121,9 +137,12 @@ impl ChapterHeads {
                 label,
             });
         }
-        // What is left in `self.heads` belongs to removed chapters.
+        // What is left in `self.heads` belongs to removed chapters: park the
+        // labels, hidden and empty, for the next chapter that needs one.
         for gone in self.heads.drain(..) {
-            self.view.remove(&gone.label);
+            gone.label.set_visible(false);
+            gone.label.set_label("");
+            self.spare.push(gone.label);
         }
         self.heads = next;
         self.apply_style();

@@ -104,6 +104,16 @@ pub(super) fn write_text_intent(
     before: &str,
     after: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
+    write_text_intents(book_dir, &[(chapter, before, after)])
+}
+
+/// As [`write_text_intent`] for an intent that rewrites several chapters, each
+/// given as its ID, the text it holds now and the text it will hold. A caller
+/// that publishes the first file by hand leaves the save half done.
+pub(super) fn write_text_intents(
+    book_dir: &Path,
+    writes: &[(Uuid, &str, &str)],
+) -> Result<String, Box<dyn std::error::Error>> {
     use serde::Serialize;
 
     #[derive(Serialize)]
@@ -131,14 +141,17 @@ pub(super) fn write_text_intent(
         schema_version: 2,
         id: Uuid::new_v4(),
         operation: "text",
-        writes: vec![Write {
-            file: File {
-                kind: "chapter",
-                id: chapter,
-            },
-            before,
-            after,
-        }],
+        writes: writes
+            .iter()
+            .map(|&(chapter, before, after)| Write {
+                file: File {
+                    kind: "chapter",
+                    id: chapter,
+                },
+                before,
+                after,
+            })
+            .collect(),
     })?;
     fs::write(book_dir.join(".pending-save.toml"), &source)?;
     Ok(source)

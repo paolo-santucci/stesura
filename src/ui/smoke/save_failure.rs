@@ -381,9 +381,13 @@ fn close_and_get_the_guard(rig: &Rig) -> adw::AlertDialog {
     dialog
 }
 
-fn press_dialog_button(dialog: &adw::AlertDialog, label: &str) {
-    let button = find_button(dialog.upcast_ref::<gtk::Widget>(), label)
-        .unwrap_or_else(|| panic!("the dialog has a {label:?} button"));
+/// Presses the real button of `response`. The button is found by the label the
+/// dialog itself holds for that response, so the same scenario runs in English
+/// and in Italian (a literal label made the Italian smoke fail on "Annulla").
+fn press_dialog_button(dialog: &adw::AlertDialog, response: &str) {
+    let label = dialog.response_label(response);
+    let button = find_button(dialog.upcast_ref::<gtk::Widget>(), label.as_str())
+        .unwrap_or_else(|| panic!("the dialog has a button for {response:?} ({label:?})"));
     button.emit_clicked();
 }
 
@@ -756,7 +760,7 @@ fn unrecoverable_copy_and_guarded_close() {
     let paths = [rig.chapter_file(0), rig.chapter_file(1)];
     let files = [fs::read(&paths[0]).unwrap(), fs::read(&paths[1]).unwrap()];
     let dialog = close_and_get_the_guard(&rig);
-    press_dialog_button(&dialog, "Cancel");
+    press_dialog_button(&dialog, "cancel");
     wait_until("the dialog to close", || {
         rig.window.visible_dialog().is_none()
     });
@@ -765,7 +769,7 @@ fn unrecoverable_copy_and_guarded_close() {
     assert!(banner_revealed(&editor));
 
     let dialog = close_and_get_the_guard(&rig);
-    press_dialog_button(&dialog, "Close without saving");
+    press_dialog_button(&dialog, "discard");
     wait_until("the book to be dropped", || {
         rig.state.current.borrow().is_none()
     });

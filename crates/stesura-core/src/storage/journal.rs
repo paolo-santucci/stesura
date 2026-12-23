@@ -14,7 +14,10 @@ mod append;
 mod deletion;
 mod lock;
 mod merge_change;
+mod progress;
+mod text_flush;
 mod text_save;
+mod unsaved;
 
 mod fault;
 #[cfg(test)]

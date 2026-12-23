@@ -1,0 +1,1 @@
+//! Classification of storage failures.

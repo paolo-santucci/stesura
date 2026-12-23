@@ -11,6 +11,7 @@ mod error;
 pub mod features;
 pub mod manuscript;
 pub mod markdown;
+mod send_assertions;
 pub mod storage;
 #[cfg(test)]
 mod testing;

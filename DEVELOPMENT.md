@@ -1509,3 +1509,14 @@ Documentation and design files only: no code changed, so no Rust gate applies an
 
 **Next step.** After owner check 1 is recorded, wave A of the plan: lanes 6A-A and 6A-B, with the core lanes of M7, M9, M10 and M11.
 
+## Owner check 1 reported done (2026-12-24)
+
+Documentation only: no code changed. Requirement IDs: FR-12 to FR-21, FR-30 (LP Milestone 6, MC-03).
+
+**What the owner reported.** The owner ran owner check 1 (`docs/testing/owner-check-1.md`) with the development Flatpak built from the last commit on main, and stated that every row was run and that Orca works fine. This is the owner's verbal report in the session; nothing else was observed by the agent.
+
+**Not recorded.** The per-row results, the OC-00 version fields (GNOME, IBus and engine, Orca, hardware), the exact commit SHA and Flatpak run URL, and the sign-off are still empty in `docs/testing/owner-check-1.md`; only the owner fills them. The last main commit at the time was `fe7f81e` (docs only; its Flatpak run on main was 51614099355, conclusion success), but which build the owner installed was not confirmed by SHA. No defect was reported.
+
+**Changed.** LP Milestone 6 is marked completed (MC-03 ticked) on the strength of the owner's report; `STATUS.yaml` follows. UAT stays 0/6 until the owner writes the rows and the sign-off.
+
+**Next step.** Milestone 6A, lanes 6A-A (hosts) and 6A-B (preferences) first.

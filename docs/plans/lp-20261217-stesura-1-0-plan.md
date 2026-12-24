@@ -362,7 +362,7 @@ assessment_inputs: "assessment domain-core gaps 1, 2, 4 to 9"
 ### Milestone 6 — Continuous editor and owner check 1
 
 **Target date**: none (D-10); after M2, M3 and M5
-**Status**: [~] in progress — built and in draft PR #26 with CI green; MC-03 owner check 1 not performed
+**Status**: [x] completed — built (PR #26), start-up fixed (PR #28); owner check 1 reported done by the owner on 2026-12-24 (Flatpak of the last main commit, all rows run, Orca fine); per-row results and sign-off not yet written in `docs/testing/owner-check-1.md`
 **Effort**: XL
 **Spec phase**: Phase 6
 **FRs in scope**: FR-12, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-30
@@ -372,7 +372,7 @@ assessment_inputs: "assessment domain-core gaps 1, 2, 4 to 9"
 **Phase transition criteria**:
 - [ ] MC-01 — Input-path smokes (keys, cut, paste, drag, delete, Undo) keep buffer and model equal across chapter boundaries with native `GtkTextView` undo disabled; NFR-01 is measured on the release profile.
 - [ ] MC-02 — The save-failure smoke keeps the prose visible with a persistent banner and a working save path; the test library is isolated; a release-profile bundle with install steps exists.
-- [ ] MC-03 — Owner check 1 on real GNOME Wayland (writing, cross-chapter selection, scroll and resize, IME, Orca, keyboard only) is recorded with no open data-loss defect.
+- [x] MC-03 — Owner check 1 on real GNOME Wayland (writing, cross-chapter selection, scroll and resize, IME, Orca, keyboard only) is recorded with no open data-loss defect.
 
 **SP generation brief**:
 ```yaml

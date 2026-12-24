@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:52+0000\n"
+"POT-Creation-Date: 2026-12-23 20:02+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -11,14 +11,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
-#: src/main.rs
-msgid ""
-"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
-"REPORT-FILE]"
-msgstr ""
-"Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR "
-"REPORT-FILE]"
 
 #: src/ui/library_view.rs
 msgid "Book title"
@@ -41,6 +33,7 @@ msgstr ""
 "detected. You can cancel without changing the book."
 
 #: src/ui/library_view.rs
+msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
 
@@ -70,41 +63,9 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recovery stopped. The recovery record is retained: {reason}"
 
-#: src/ui/editor_view.rs
-msgid "Retry save"
-msgstr "Retry save"
-
-#: src/ui/editor_view.rs
-msgctxt "button"
-msgid "_Library"
-msgstr "_Library"
-
-#: src/ui/editor_view.rs
-msgid "Manuscript"
-msgstr "Manuscript"
-
-#: src/ui/editor_view.rs
-msgid "{count} word"
-msgid_plural "{count} words"
-msgstr[0] "{count} word"
-msgstr[1] "{count} words"
-
-#: src/ui/editor_view.rs
-msgctxt "word count status"
-msgid "{count} · {state}"
-msgstr "{count} · {state}"
-
-#: src/ui/editor_view.rs
-msgid "Saved"
-msgstr "Saved"
-
-#: src/ui/editor_view.rs
-msgid "Unsaved changes"
-msgstr "Unsaved changes"
-
-#: src/ui/editor_view.rs src/ui/smoke/failure.rs
-msgid "Not saved: {reason}"
-msgstr "Not saved: {reason}"
+#: src/ui/window.rs src/ui/accelerators.rs
+msgid "Back to the library"
+msgstr "Back to the library"
 
 #: src/ui/window.rs
 msgctxt "window subtitle"
@@ -163,7 +124,7 @@ msgstr ""
 msgid "Enter a nonempty title without control characters."
 msgstr "Enter a nonempty title without control characters."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "The current editor only supports one chapter. The book was not changed."
 msgstr ""
 "The current editor only supports one chapter. The book was not changed."
@@ -190,7 +151,7 @@ msgstr ""
 msgid "The book data could not be prepared for saving. Nothing was changed."
 msgstr "The book data could not be prepared for saving. Nothing was changed."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "A file of this book changed outside Stesura. Nothing was changed."
 msgstr "A file of this book changed outside Stesura. Nothing was changed."
 
@@ -294,6 +255,463 @@ msgstr[1] ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 
+#: src/ui/accelerators.rs src/ui/chapter_actions.rs
+msgid "Undo"
+msgstr "Undo"
+
+#: src/ui/accelerators.rs
+msgid "Redo"
+msgstr "Redo"
+
+#: src/ui/accelerators.rs
+msgid "Bold"
+msgstr "Bold"
+
+#: src/ui/accelerators.rs
+msgid "Italic"
+msgstr "Italic"
+
+#: src/ui/accelerators.rs
+msgid "Underline"
+msgstr "Underline"
+
+#: src/ui/accelerators.rs
+msgid "Strikethrough"
+msgstr "Strikethrough"
+
+#: src/ui/accelerators.rs
+msgid "Flush paragraph"
+msgstr "Flush paragraph"
+
+#: src/ui/accelerators.rs
+msgid "Poetry"
+msgstr "Poetry"
+
+#: src/ui/accelerators.rs
+msgid "Body paragraph"
+msgstr "Body paragraph"
+
+#: src/ui/accelerators.rs src/ui/rename_popover.rs
+msgid "Rename chapter"
+msgstr "Rename chapter"
+
+#: src/ui/accelerators.rs src/ui/book_pane.rs
+msgid "New chapter"
+msgstr "New chapter"
+
+#: src/ui/accelerators.rs
+msgid "Move chapter up"
+msgstr "Move chapter up"
+
+#: src/ui/accelerators.rs
+msgid "Move chapter down"
+msgstr "Move chapter down"
+
+#: src/ui/accelerators.rs
+msgid "Split chapter"
+msgstr "Split chapter"
+
+#: src/ui/accelerators.rs
+msgid "Merge with previous chapter"
+msgstr "Merge with previous chapter"
+
+#: src/ui/accelerators.rs
+msgid "Delete chapter"
+msgstr "Delete chapter"
+
+#: src/ui/accelerators.rs
+msgid "Show or hide the book pane"
+msgstr "Show or hide the book pane"
+
+#: src/ui/accelerators.rs
+msgid "Show or hide the margin pane"
+msgstr "Show or hide the margin pane"
+
+#: src/ui/accelerators.rs
+msgid "Next region"
+msgstr "Next region"
+
+#: src/ui/accelerators.rs
+msgid "Previous region"
+msgstr "Previous region"
+
+#: src/ui/accelerators.rs
+msgid "Previous chapter"
+msgstr "Previous chapter"
+
+#: src/ui/accelerators.rs
+msgid "Next chapter"
+msgstr "Next chapter"
+
+#: src/ui/accelerators.rs
+msgid "Go to"
+msgstr "Go to"
+
+#: src/ui/accelerators.rs
+msgid "Zoom in"
+msgstr "Zoom in"
+
+#: src/ui/accelerators.rs
+msgid "Zoom out"
+msgstr "Zoom out"
+
+#: src/ui/accelerators.rs
+msgid "Reset zoom"
+msgstr "Reset zoom"
+
+#: src/ui/accelerators.rs
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
+#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} word"
+msgstr[1] "{count} words"
+
+#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
+#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
+msgid "Untitled chapter"
+msgstr "Untitled chapter"
+
+#: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
+msgid "Chapters"
+msgstr "Chapters"
+
+#: src/ui/book_pane.rs
+msgid "Book"
+msgstr "Book"
+
+#: src/ui/book_pane.rs
+msgid "Move up"
+msgstr "Move up"
+
+#: src/ui/book_pane.rs
+msgid "Move down"
+msgstr "Move down"
+
+#: src/ui/close_guard.rs
+msgid "Close without saving?"
+msgstr "Close without saving?"
+
+#: src/ui/close_guard.rs
+msgid ""
+"Your latest changes could not be saved. If you close now, they are lost."
+msgstr ""
+"Your latest changes could not be saved. If you close now, they are lost."
+
+#: src/ui/close_guard.rs
+msgctxt "dialog response"
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/ui/close_guard.rs
+msgid "Close without saving"
+msgstr "Close without saving"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Saved"
+msgstr "Saved"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Saving"
+msgstr "Saving"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Not saved"
+msgstr "Not saved"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{chapter} · {position}"
+msgstr "{chapter} · {position}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{words} · {state}"
+msgstr "{words} · {state}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{left} · {right}"
+msgstr "{left} · {right}"
+
+#: src/ui/corner_status.rs
+msgctxt "thousands separator"
+msgid ","
+msgstr ","
+
+#: src/ui/failure_text.rs
+msgid ""
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
+msgstr ""
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
+
+#: src/ui/failure_text.rs
+msgid "Your changes could not be saved. Nothing was written to the book."
+msgstr "Your changes could not be saved. Nothing was written to the book."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Saving was interrupted after part of it was written. The book was recovered."
+msgstr ""
+"Saving was interrupted after part of it was written. The book was recovered."
+
+#: src/ui/failure_text.rs
+msgid "Saving was interrupted after part of it was written."
+msgstr "Saving was interrupted after part of it was written."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Saving was interrupted before anything was written. The book was recovered."
+msgstr ""
+"Saving was interrupted before anything was written. The book was recovered."
+
+#: src/ui/failure_text.rs
+msgid "Saving was interrupted before anything was written."
+msgstr "Saving was interrupted before anything was written."
+
+#: src/ui/failure_text.rs
+msgid "The book cannot be read. It must be recovered before saving."
+msgstr "The book cannot be read. It must be recovered before saving."
+
+#: src/ui/failure_text.rs
+msgctxt "save banner title"
+msgid "Book changed elsewhere"
+msgstr "Book changed elsewhere"
+
+#: src/ui/failure_text.rs
+msgctxt "save banner title"
+msgid "Changes not saved"
+msgstr "Changes not saved"
+
+#: src/ui/failure_text.rs
+msgctxt "save banner title"
+msgid "Saving was interrupted"
+msgstr "Saving was interrupted"
+
+#: src/ui/failure_text.rs
+msgctxt "save banner title"
+msgid "Book not readable"
+msgstr "Book not readable"
+
+#: src/ui/failure_text.rs
+msgid ""
+"Another program changed this book while you were writing. Your text is still "
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
+msgstr ""
+"Another program changed this book while you were writing. Your text is still "
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Your text is still here and Stesura will try again. Check that the disk is "
+"available and not full."
+msgstr ""
+"Your text is still here and Stesura will try again. Check that the disk is "
+"available and not full."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Part of your last changes reached the book before saving stopped. Your text "
+"is still here and Stesura will save it again."
+msgstr ""
+"Part of your last changes reached the book before saving stopped. Your text "
+"is still here and Stesura will save it again."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Saving stopped before it changed the book. Your text is still here and "
+"Stesura will save it again."
+msgstr ""
+"Saving stopped before it changed the book. Your text is still here and "
+"Stesura will save it again."
+
+#: src/ui/failure_text.rs
+msgid ""
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
+msgstr ""
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
+
+#: src/ui/failure_text.rs
+msgid "This chapter has a title, so it cannot be joined to the one before it."
+msgstr "This chapter has a title, so it cannot be joined to the one before it."
+
+#: src/ui/failure_text.rs
+msgid ""
+"This chapter starts with a marked section, so it cannot be joined to the one "
+"before it."
+msgstr ""
+"This chapter starts with a marked section, so it cannot be joined to the one "
+"before it."
+
+#: src/ui/failure_text.rs
+#, c-format
+msgid ""
+"Your text of %d chapter was kept as a separate copy. The book was reloaded."
+msgid_plural ""
+"Your text of %d chapters was kept as separate copies. The book was reloaded."
+msgstr[0] ""
+"Your text of %d chapter was kept as a separate copy. The book was reloaded."
+msgstr[1] ""
+"Your text of %d chapters was kept as separate copies. The book was reloaded."
+
+#: src/ui/failure_text.rs
+#, c-format
+msgid ""
+"Your changes were reapplied. %d chapter changed in both places; the book's "
+"text was kept and yours was saved as a separate copy."
+msgid_plural ""
+"Your changes were reapplied. %d chapters changed in both places; the book's "
+"text was kept and yours was saved as separate copies."
+msgstr[0] ""
+"Your changes were reapplied. %d chapter changed in both places; the book's "
+"text was kept and yours was saved as a separate copy."
+msgstr[1] ""
+"Your changes were reapplied. %d chapters changed in both places; the book's "
+"text was kept and yours was saved as separate copies."
+
+#: src/ui/go_to.rs
+msgid "Go to chapter"
+msgstr "Go to chapter"
+
+#: src/ui/go_to.rs
+msgid "Matching chapters"
+msgstr "Matching chapters"
+
+#: src/ui/go_to.rs
+msgid "No chapter matches"
+msgstr "No chapter matches"
+
+#: src/ui/library_dir.rs
+msgid ""
+"Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --"
+"keyboard-smoke LIBRARY-DIR REPORT]"
+msgstr ""
+"Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --"
+"keyboard-smoke LIBRARY-DIR REPORT]"
+
+#: src/ui/library_dir.rs
+msgid ""
+"Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --"
+"keyboard-smoke LIBRARY-DIR REPORT | --measure-editor FIXTURE REPORT]"
+msgstr ""
+"Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --"
+"keyboard-smoke LIBRARY-DIR REPORT | --measure-editor FIXTURE REPORT]"
+
+#: src/ui/margin_pane.rs
+msgid "Margin"
+msgstr "Margin"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Try again"
+msgstr "Try again"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Keep my text"
+msgstr "Keep my text"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Load the file and reapply my edits"
+msgstr "Load the file and reapply my edits"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Copy all text"
+msgstr "Copy all text"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Reopen book"
+msgstr "Reopen book"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show details"
+msgstr "Show details"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "More actions"
+msgstr "More actions"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr "Close"
+
+#: src/ui/shortcuts_dialog.rs
+msgid "General"
+msgstr "General"
+
+#: src/ui/shortcuts_dialog.rs
+msgid "Editing"
+msgstr "Editing"
+
+#: src/ui/shortcuts_dialog.rs src/ui/project_window.rs
+msgid "Format"
+msgstr "Format"
+
+#: src/ui/shortcuts_dialog.rs
+msgid "Navigation"
+msgstr "Navigation"
+
+#: src/ui/shortcuts_dialog.rs
+msgid "View"
+msgstr "View"
+
+#: src/ui/book_editor.rs
+msgid "The page was refreshed to match your text."
+msgstr "The page was refreshed to match your text."
+
+#: src/ui/buffer_render.rs
+msgid "Kept as in the file"
+msgstr "Kept as in the file"
+
+#: src/ui/buffer_render.rs
+msgid "Read-only"
+msgstr "Read-only"
+
+#: src/ui/buffer_render.rs
+msgid "Placeholder"
+msgstr "Placeholder"
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter deleted"
+msgstr "Chapter deleted"
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Book pane"
+msgstr "Show or hide the Book pane"
+
+#: src/ui/project_window.rs
+msgid "Show or hide the Margin pane"
+msgstr "Show or hide the Margin pane"
+
+#: src/ui/project_window.rs
+msgid "Chapter"
+msgstr "Chapter"
+
+#: src/ui/project_window.rs
+msgid "Main menu"
+msgstr "Main menu"
+
+#: src/ui/rename_popover.rs
+msgid "Chapter title"
+msgstr "Chapter title"
+
 #: data/io.github.paolo_santucci.Stesura.desktop
 #: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Stesura"
@@ -317,3 +735,54 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgctxt "save banner action"
+#~ msgid "Choose What to Keep"
+#~ msgstr "Choose What to Keep"
+
+#~ msgctxt "save banner action"
+#~ msgid "Try Again"
+#~ msgstr "Try Again"
+
+#~ msgctxt "save banner action"
+#~ msgid "Recover Book"
+#~ msgstr "Recover Book"
+
+#~ msgid "All changes are saved."
+#~ msgstr "All changes are saved."
+
+#~ msgid "Saving changes."
+#~ msgstr "Saving changes."
+
+#~ msgid ""
+#~ "This chapter changed here and in the book. The book's text was kept and "
+#~ "yours was saved as a separate copy."
+#~ msgstr ""
+#~ "This chapter changed here and in the book. The book's text was kept and "
+#~ "yours was saved as a separate copy."
+
+#~ msgid ""
+#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
+#~ "DIR REPORT-FILE]"
+#~ msgstr ""
+#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
+#~ "DIR REPORT-FILE]"
+
+#~ msgid "Retry save"
+#~ msgstr "Retry save"
+
+#~ msgctxt "button"
+#~ msgid "_Library"
+#~ msgstr "_Library"
+
+#~ msgid "Manuscript"
+#~ msgstr "Manuscript"
+
+#~ msgid "Saved"
+#~ msgstr "Saved"
+
+#~ msgid "Unsaved changes"
+#~ msgstr "Unsaved changes"
+
+#~ msgid "Not saved: {reason}"
+#~ msgstr "Not saved: {reason}"

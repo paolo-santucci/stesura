@@ -1,19 +1,11 @@
-//! Application CSS and widget spacing.
+//! Widget spacing of the chrome.
+//!
+//! The page stylesheet (sheet, ink, desk, zoom, body font) is not here: it is
+//! produced by `page_theme` and loaded once, through its single provider, by
+//! `ManuscriptView`. The chrome uses the named Adwaita style classes and holds
+//! no stylesheet of its own.
 
 use adw::prelude::*;
-use gtk::gdk;
-
-pub(super) fn install_style() {
-    let css = gtk::CssProvider::new();
-    css.load_from_string("textview.manuscript { font-family: serif; font-size: 18px; }");
-    if let Some(display) = gdk::Display::default() {
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &css,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-    }
-}
 
 pub(super) fn margin(widget: &impl IsA<gtk::Widget>, value: i32) {
     widget.set_margin_start(value);

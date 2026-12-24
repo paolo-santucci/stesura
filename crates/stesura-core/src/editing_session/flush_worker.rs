@@ -210,6 +210,7 @@ impl FlushWorker {
     ///
     /// # Errors
     /// The panic payload of the worker thread, if it panicked.
+    // Only the tests end a worker this way; the session stops it through `stop`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn shutdown(mut self) -> thread::Result<()> {
         self.stop()
@@ -370,6 +371,22 @@ impl EditingSession {
         let due = flushable && self.schedule.is_due(self.clock.now());
         if idle && due && matches!(self.book, BookSlot::Home(_)) {
             self.start_flush();
+        }
+        &self.state
+    }
+
+    /// Makes a pending flush due now and starts it, without blocking (FR-16,
+    /// FR-63). It is for focus loss, the close request and "Try again".
+    ///
+    /// It does nothing for a clean session, while a job is in flight (the
+    /// reply is collected by [`poll`](Self::poll)), and after an external
+    /// change or an unrecoverable failure: those wait for the author and are
+    /// never retried automatically (M5D-08, FR-67). The returned state is the
+    /// one [`poll`](Self::poll) reports.
+    pub fn request_flush(&mut self) -> &FlushState {
+        if self.worker.in_flight.is_none() {
+            self.schedule.make_due(self.clock.now());
+            return self.poll();
         }
         &self.state
     }

@@ -29,8 +29,8 @@
       "build-commands": [
         "rustc --version",
         "cargo --version",
-        "cargo build --frozen",
-        "sh data/install.sh target/debug/stesura /app"
+        "cargo build --frozen --release",
+        "sh data/install.sh target/release/stesura /app"
       ],
       "sources": [
         {

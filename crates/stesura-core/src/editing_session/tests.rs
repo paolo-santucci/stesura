@@ -1442,6 +1442,7 @@ fn a_new_session_has_nothing_to_replay_and_writes_nothing() {
     assert_eq!(snapshot(root.path()), files);
 }
 
+mod edit_path_cost;
 mod failure;
 mod flush;
 mod measure;

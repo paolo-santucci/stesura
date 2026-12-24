@@ -16,14 +16,13 @@
 //! discards the redo branch first (EC-17), so the open group is always the
 //! newest thing in the history.
 
-// Wired into the session by a later M5 task.
-#![allow(dead_code)]
-
 use super::change_report::{ChangeReport, Place};
-use super::grouping::{decide, ends_word, Decision, EditShape, GroupKind, OpenGroup};
+use super::grouping::{decide, ends_word, Decision, EditIntent, EditShape, GroupKind, OpenGroup};
+use super::user_action::UserActionEnd;
 use crate::document::model::ChapterDocument;
 use crate::manuscript::{ChapterChange, Manuscript, Position};
 use crate::storage::StructuralCommand;
+use crate::{Error, Result};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -77,6 +76,26 @@ pub(super) struct Replay<'a> {
     pub report: ChangeReport,
 }
 
+/// One text edit that an open user action holds back from the history: the
+/// owned parts of its [`EditShape`] and the record of what it did.
+struct DeferredEdit {
+    intent: EditIntent,
+    start: Position,
+    at: Duration,
+    replacement: String,
+    deleted_scalars: usize,
+    selection_non_empty: bool,
+    record: TextRecord,
+}
+
+/// What an abandoned user action hands back to the session.
+pub(super) struct Abandoned {
+    /// The text as it was when the action began.
+    pub before: Manuscript,
+    /// The inverse of every edit the action recorded, in replay order.
+    pub report: ChangeReport,
+}
+
 /// Closed groups, the open group and the Undo cursor.
 #[derive(Default)]
 pub(super) struct History {
@@ -85,6 +104,12 @@ pub(super) struct History {
     /// Number of closed groups that are applied. The groups from here to the
     /// end can be redone.
     cursor: usize,
+    /// Nesting depth of user actions; edits are held back while it is above
+    /// zero (M6D-06).
+    action_depth: usize,
+    /// Edits recorded since the last fold of the current user action, in
+    /// order. Always empty while `action_depth` is zero.
+    deferred: Vec<DeferredEdit>,
 }
 
 impl Entry {
@@ -142,6 +167,7 @@ fn push_change(changes: &mut Vec<ChapterChange>, next: ChapterChange) {
 impl History {
     /// Number of closed groups, at most [`CLOSED_GROUP_LIMIT`]. The open group
     /// does not count until it closes.
+    #[cfg(test)]
     pub(super) fn closed_len(&self) -> usize {
         self.closed.len()
     }
@@ -149,7 +175,7 @@ impl History {
     /// Whether an Undo would do something: a group is open or an applied
     /// closed group exists. Independent of any storage state (FR-24).
     pub(super) fn can_undo(&self) -> bool {
-        self.open.is_some() || self.cursor > 0
+        self.open.is_some() || self.cursor > 0 || !self.deferred.is_empty()
     }
 
     /// Whether a Redo would do something: an Undo left a group to replay.
@@ -158,6 +184,7 @@ impl History {
     }
 
     /// Whether a group is open and can still grow.
+    #[cfg(test)]
     pub(super) fn has_open_group(&self) -> bool {
         self.open.is_some()
     }
@@ -169,7 +196,28 @@ impl History {
     /// An extended group keeps the manuscript from before its first edit and
     /// takes `record.after` as its end state. `shape.at` is the time of this
     /// edit on the timeline of the previous ones.
+    ///
+    /// Inside a user action the edit is held back instead, and
+    /// [`History::end_action`] decides what becomes of the held edits
+    /// (M6D-06). The edit has already changed the live text.
     pub(super) fn record_text(&mut self, shape: &EditShape<'_>, record: TextRecord) {
+        if self.action_depth > 0 {
+            self.deferred.push(DeferredEdit {
+                intent: shape.intent,
+                start: shape.start,
+                at: shape.at,
+                replacement: shape.replacement.to_owned(),
+                deleted_scalars: shape.deleted_scalars,
+                selection_non_empty: shape.selection_non_empty,
+                record,
+            });
+            return;
+        }
+        self.record_text_now(shape, record);
+    }
+
+    /// The grouping path of [`History::record_text`], outside any action.
+    fn record_text_now(&mut self, shape: &EditShape<'_>, record: TextRecord) {
         if let Some(open) = &mut self.open {
             if decide(&open.open_shape(), shape) == Decision::Extend {
                 if let Some(Step::Text { after, .. }) = open.steps.first_mut() {
@@ -184,7 +232,7 @@ impl History {
                 return;
             }
         }
-        self.close_group();
+        self.close_open_group();
         self.closed.truncate(self.cursor);
         let mut changes = Vec::with_capacity(record.changes.len());
         for change in record.changes {
@@ -231,10 +279,114 @@ impl History {
         self.cursor = self.closed.len();
     }
 
-    /// Closes the open group, if any. Idempotent, and it never creates an
-    /// empty entry. The 51st closed group evicts the oldest one, which
-    /// releases the chapter allocations only that group held (M5D-04).
+    /// Starts a user action, or nests inside the one that is running. The
+    /// open group stays open: a single-edit action must still join it.
+    pub(super) fn begin_action(&mut self) {
+        self.action_depth += 1;
+    }
+
+    /// Ends one level of a user action. Only the outermost end acts.
+    ///
+    /// `Commit` folds the held edits: none leave the history alone, one is
+    /// recorded by the unchanged grouping rule, and two or more become one
+    /// closed entry that nothing joins. `Abandon` drops the held edits,
+    /// discards the redo branch they would have discarded, and returns what
+    /// the session needs to restore the text; with nothing held it returns
+    /// `None` and keeps the redo branch.
+    ///
+    /// # Errors
+    /// [`Error::InvalidStructuralEdit`] when no action is running; nothing
+    /// changes.
+    pub(super) fn end_action(&mut self, end: UserActionEnd) -> Result<Option<Abandoned>> {
+        if self.action_depth == 0 {
+            return Err(Error::InvalidStructuralEdit);
+        }
+        self.action_depth -= 1;
+        if self.action_depth > 0 {
+            return Ok(None);
+        }
+        match end {
+            UserActionEnd::Commit => {
+                self.fold_deferred();
+                Ok(None)
+            }
+            UserActionEnd::Abandon => Ok(self.abandon_deferred()),
+        }
+    }
+
+    /// Drops the held edits and returns their inverse; `None` when none are
+    /// held. Recording them would have discarded the redo branch, so it goes.
+    fn abandon_deferred(&mut self) -> Option<Abandoned> {
+        let edits = std::mem::take(&mut self.deferred);
+        let first = edits.first()?;
+        let before = first.record.before.clone();
+        let mut chapters = Vec::new();
+        for edit in edits {
+            chapters.extend(edit.record.changes);
+        }
+        self.closed.truncate(self.cursor);
+        let report = ChangeReport {
+            chapters,
+            structure_changed: false,
+        }
+        .invert();
+        Some(Abandoned { before, report })
+    }
+
+    /// Turns the held edits into history: nothing, one ordinary edit, or one
+    /// closed entry for two or more. The action keeps running, so edits after
+    /// a structural call start a new fold.
+    fn fold_deferred(&mut self) {
+        let mut edits = std::mem::take(&mut self.deferred);
+        if edits.len() <= 1 {
+            let Some(edit) = edits.pop() else {
+                return;
+            };
+            let shape = EditShape {
+                intent: edit.intent,
+                start: edit.start,
+                at: edit.at,
+                replacement: &edit.replacement,
+                deleted_scalars: edit.deleted_scalars,
+                selection_non_empty: edit.selection_non_empty,
+            };
+            self.record_text_now(&shape, edit.record);
+            return;
+        }
+        let at = edits[edits.len() - 1].at;
+        let caret_before = edits[0].record.caret_before;
+        let caret_after = edits[edits.len() - 1].record.caret_after;
+        let before = edits[0].record.before.clone();
+        let after = edits[edits.len() - 1].record.after.clone();
+        // Every change is in the coordinates the previous one left, so the
+        // concatenation in order replays the whole action.
+        let mut changes = Vec::new();
+        for edit in edits {
+            for change in edit.record.changes {
+                push_change(&mut changes, change);
+            }
+        }
+        self.record_group(
+            vec![Step::Text { before, after }],
+            caret_before,
+            caret_after,
+            changes,
+            at,
+        );
+    }
+
+    /// Closes the open group, if any, after folding the edits a user action
+    /// still holds, so a structural call, Undo or Redo never sees them
+    /// pending. Idempotent, and it never creates an empty entry.
     pub(super) fn close_group(&mut self) {
+        self.fold_deferred();
+        self.close_open_group();
+    }
+
+    /// Closes the open group, if any. The 51st closed group evicts the oldest
+    /// one, which releases the chapter allocations only that group held
+    /// (M5D-04).
+    fn close_open_group(&mut self) {
         let Some(entry) = self.open.take() else {
             return;
         };

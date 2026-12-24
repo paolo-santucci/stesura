@@ -3,6 +3,13 @@ members = ["crates/stesura-core"]
 default-members = [".", "crates/stesura-core"]
 exclude = ["spikes/native-pagination", "spikes/chapter-sheets", "spikes/publish-offline", "spikes/text-input-a11y"]
 
+[profile.release]
+opt-level = 3
+debug = false
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+
 [workspace.package]
 edition = "2021"
 license = "GPL-3.0-only"

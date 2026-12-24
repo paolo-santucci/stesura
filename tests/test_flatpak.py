@@ -5,6 +5,30 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolo_santucci.Stesura"
+RELEASE_BUILD = "cargo build --frozen --release"
+RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
+PINNED_BUILD_COMMANDS = [
+    "rustc --version",
+    "cargo --version",
+    RELEASE_BUILD,
+    RELEASE_INSTALL,
+]
+
+
+def build_command_violations(commands):
+    """Contract breaches of the shipped build commands; empty when they hold."""
+    found = []
+    build = next((c for c in commands if c.startswith("cargo build")), "")
+    if "--release" not in build.split():
+        found.append("build command lacks --release")
+    if "--frozen" not in build.split():
+        found.append("build command lacks --frozen")
+    if any(c.startswith("cargo build") and "features" in c for c in commands):
+        found.append("build command enables features")
+    install = next((c for c in commands if "data/install.sh" in c), "")
+    if "target/release/stesura" not in install.split():
+        found.append("install does not take target/release/stesura")
+    return found
 
 
 class FlatpakTests(unittest.TestCase):
@@ -26,8 +50,8 @@ class FlatpakTests(unittest.TestCase):
     def test_offline_locked_build(self):
         self.assertEqual(self.manifest["build-options"]["env"]["CARGO_NET_OFFLINE"], "true")
         module = self.manifest["modules"][0]
-        self.assertIn("cargo build --frozen", module["build-commands"])
-        self.assertIn("sh data/install.sh target/debug/stesura /app", module["build-commands"])
+        self.assertIn(RELEASE_BUILD, module["build-commands"])
+        self.assertIn(RELEASE_INSTALL, module["build-commands"])
         self.assertTrue(any(s.get("dest") == "vendor" for s in module["sources"]))
         self.assertTrue(any(s.get("dest-filename") == "config.toml" for s in module["sources"]))
 
@@ -41,15 +65,32 @@ class FlatpakTests(unittest.TestCase):
 
     def test_build_commands_are_pinned(self):
         commands = self.manifest["modules"][0]["build-commands"]
-        self.assertEqual(commands, [
-            "rustc --version",
-            "cargo --version",
-            "cargo build --frozen",
-            "sh data/install.sh target/debug/stesura /app",
-        ])
-        for command in commands:
-            self.assertNotIn("--features", command)
-            self.assertNotIn("--all-features", command)
+        self.assertEqual(commands, PINNED_BUILD_COMMANDS)
+        self.assertEqual(build_command_violations(commands), [])
+
+    def mutated(self, old, new):
+        commands = [new if command == old else command for command in PINNED_BUILD_COMMANDS]
+        return build_command_violations(commands)
+
+    def test_debug_build_is_rejected_naming_release(self):
+        found = self.mutated(RELEASE_BUILD, "cargo build --frozen")
+        self.assertIn("build command lacks --release", found)
+
+    def test_build_without_frozen_is_rejected(self):
+        found = self.mutated(RELEASE_BUILD, "cargo build --release")
+        self.assertIn("build command lacks --frozen", found)
+
+    def test_build_with_features_is_rejected(self):
+        found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --features fixture")
+        self.assertIn("build command enables features", found)
+
+    def test_build_with_all_features_is_rejected(self):
+        found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --all-features")
+        self.assertIn("build command enables features", found)
+
+    def test_install_from_the_debug_directory_is_rejected(self):
+        found = self.mutated(RELEASE_INSTALL, "sh data/install.sh target/debug/stesura /app")
+        self.assertIn("install does not take target/release/stesura", found)
 
 
 if __name__ == "__main__":

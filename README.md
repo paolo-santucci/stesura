@@ -61,3 +61,7 @@ Then complete the new or fuzzy entries in `po/it.po` and `po/en.po`. To add a la
 ## Experimental Flatpak build
 
 The development manifest targets GNOME 50 and its Rust SDK extension provisionally. CI fetches locked Cargo sources with `sh flatpak/prepare.sh`, resolves SDK dependencies, builds with `flatpak-builder --disable-download` and runs the synthetic smoke in an isolated runner installation. The build itself uses Cargo frozen/offline mode. A successful CI run uploads a development bundle and SHA-256 checksum, not a release. Do not install for real manuscript work. SDK compatibility, portal integration and user acceptance remain unverified.
+
+### Test build for owner check 1
+
+The bundle is a release-profile build for testing on real GNOME: development, not release. It keeps its library under `stesura-development`, apart from any real data. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklist, whose result fields are empty until the owner fills them, is [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md). Owner check 1 stays open after the build.

@@ -23,8 +23,10 @@ pub(crate) use book::BookDocument;
 #[allow(unused_imports)]
 pub(crate) use book::{DuplicateSection, SectionIssues};
 mod edit;
+mod format;
 pub(crate) mod model;
 mod offsets;
 mod records;
+mod scene;
 pub(crate) mod section_identity;
 pub(crate) use records::{Darling, DarlingOrigin, Note, NoteTarget, SectionNote};

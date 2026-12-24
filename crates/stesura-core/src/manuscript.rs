@@ -20,6 +20,14 @@ use std::ops::Range;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod layout;
+mod words;
+
+pub use layout::{
+    BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
+};
+pub use words::count_words;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Position {
     pub chapter: Uuid,

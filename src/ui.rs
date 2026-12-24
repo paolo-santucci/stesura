@@ -1,20 +1,66 @@
-//! First application vertical slice: library, continuous editor and durable save.
-//! The specialized paginated widget remains a separately tested spike.
+//! The application: the library shelf, the continuous editor of a whole book and
+//! its durable save. The specialized paginated widget remains a separately
+//! tested spike.
 
-mod editor_view;
+mod accelerators;
+mod banner_actions;
+mod book_editor;
+mod book_lifecycle;
+mod book_page;
+mod book_pane;
+mod book_shell;
+mod buffer_render;
+mod caret_memory;
+mod chapter_actions;
+mod chapter_heads;
+mod chapter_registry;
+mod chrome_dimming;
+mod close_guard;
+mod corner_status;
+mod edit_actions;
+mod edit_bridge;
+mod enter_controller;
+mod enter_gesture;
 mod error_text;
+mod failure_text;
 mod feature_actions;
+mod flush_pump;
+mod format_tags;
+mod go_to;
 mod i18n;
+mod library_dir;
 mod library_text;
 mod library_view;
-mod projected_action;
+mod manuscript_view;
+mod margin_pane;
+#[cfg(feature = "fixture")]
+mod measure;
+mod navigation_actions;
+mod page_theme;
+mod project_window;
+mod rename_popover;
+mod save_banner;
+mod sheet_geometry;
+mod shortcuts_dialog;
 mod smoke;
+mod step_render;
 mod style;
 mod window;
 
 pub(crate) use i18n::init;
+pub(crate) use library_dir::{parse as parse_launch, usage as usage_text, LaunchOptions};
 pub(crate) use smoke::check_italian_locale;
 pub use smoke::{keyboard_smoke, smoke};
 pub use window::run;
+
+/// `--measure-editor FIXTURE REPORT`: measures the editor on a copy of the
+/// fixture library (feature `fixture` only).
+#[cfg(feature = "fixture")]
+pub fn measure_editor(
+    fixture: &std::path::Path,
+    report: &std::path::Path,
+) -> std::process::ExitCode {
+    measure::run(fixture, report)
+}
 
 const APP_ID: &str = "io.github.paolo_santucci.Stesura";

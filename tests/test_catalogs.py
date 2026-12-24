@@ -19,7 +19,9 @@ TEMPLATE = "po/stesura.pot"
 UPDATE_SCRIPT = "po/update-pot.sh"
 CATALOGS = ("po/it.po", "po/en.po")
 ITALIAN_PLURALS = "nplurals=2; plural=(n != 1);"
-REQUIRED_CONTEXTS = {("window subtitle", "Library"), ("button", "_Library")}
+# The Back to Library control is an icon button since M6 (header bar, tooltip and
+# accessible label only): its old mnemonic label "_Library" no longer exists.
+REQUIRED_CONTEXTS = {("window subtitle", "Library")}
 TEMPLATE_TOOLS = ("xgettext", "msgmerge")
 
 # The binding module and the Italian smoke table hold literal expectations; the core
@@ -368,8 +370,9 @@ def split_arguments(tokens, opening):
     end = closing(tokens, opening)
     arguments, current, index = [], [], opening + 1
     while index < end:
-        stop = closing(tokens, index) if tokens[index].value in OPENING else index
-        if tokens[index].value == ",":
+        punctuation = tokens[index].kind == "punct"
+        stop = closing(tokens, index) if punctuation and tokens[index].value in OPENING else index
+        if punctuation and tokens[index].value == ",":
             arguments.append(current)
             current = []
         else:
@@ -658,8 +661,8 @@ class CatalogProofs(FixtureCase):
         self.assert_error(consistency_errors(self.root), "_Library", "underscore")
 
     def test_missing_library_context_fails(self):
-        self.mutate('msgctxt "button"\n', "", TEMPLATE)
-        self.assert_error(consistency_errors(self.root), "[button]", "missing")
+        self.mutate('msgctxt "window subtitle"\n', "", TEMPLATE)
+        self.assert_error(consistency_errors(self.root), "[window subtitle]", "missing")
 
     def test_two_roles_without_context_fails(self):
         self.mutate('msgid "_New book"', 'msgid "Libra_ry"', TEMPLATE)
@@ -730,6 +733,10 @@ class ScanProofs(FixtureCase):
 
     def test_translated_source_passes(self):
         self.assertEqual(self.scan(CLEAN_SOURCE), [])
+
+    def test_comma_string_literal_is_not_an_argument_separator(self):
+        # A "," msgid (the thousands separator) is one literal, not the comma between arguments.
+        self.assertEqual(self.scan('fn f() { pgettext("thousands separator", ","); }'), [])
 
     def test_excluded_modules_are_not_scanned(self):
         self.put("src/ui/view.rs", "")

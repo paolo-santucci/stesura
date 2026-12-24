@@ -6,7 +6,6 @@
 //! or graphemes. Everything here is pure: no storage, no clock, no GTK.
 
 // Not yet read by the session; a later M5 task wires it in.
-#![allow(dead_code)]
 
 use crate::manuscript::{Position, ReplaceOutcome};
 use std::ops::Range;

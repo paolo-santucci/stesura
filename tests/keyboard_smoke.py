@@ -13,9 +13,12 @@ The parsing, waiting and process tests of this file need no display:
 """
 import argparse
 import contextlib
+import ctypes
+import ctypes.util
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,8 +38,40 @@ MARKER = "Quercus"
 EXTERNAL = b"external\n"
 
 
+# The actions of spec 5.1.11. The app reports `action <name>` after one ran, so
+# a line proves the key took effect; a disabled action reports nothing.
+ACTIONS = (
+    "win.undo", "win.redo",
+    "win.bold", "win.italic", "win.underline",
+    "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+    "win.rename-chapter", "win.new-chapter",
+    "win.move-chapter-up", "win.move-chapter-down",
+    "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+    "win.toggle-book-pane", "win.toggle-margin-pane",
+    "win.next-region", "win.previous-region",
+    "win.previous-chapter", "win.next-chapter",
+    "win.go-to",
+    "win.zoom-in", "win.zoom-out", "win.zoom-reset",
+    "win.show-shortcuts", "win.library",
+)
+# The F6 regions besides the page, in bible 6.1 order (the page is "editor").
+# The app names their widgets so that a `focus` line can carry them.
+REGION_FOCUS_NAMES = ("corner-status", "book-pane", "margin-pane", "header-bar")
+
+
 class SmokeFailure(Exception):
     """An action of the shell did not have its effect; the message names it."""
+
+
+def action_line(name):
+    """The report line of an action that ran.
+
+    # Raises
+    SmokeFailure when `name` is not an action of spec 5.1.11.
+    """
+    if name not in ACTIONS:
+        raise SmokeFailure(f"{name}: not an action of the shortcut table")
+    return f"action {name}"
 
 
 def unmet(lines, expected, visible=True):
@@ -120,6 +155,61 @@ def running_app(command, env=None):
             process.wait()
 
 
+MODIFIER_KEYSYMS = {"ctrl": "Control_L", "shift": "Shift_L", "alt": "Alt_L"}
+FUNCTION_KEY = re.compile(r"(^|\+)F\d+$")
+
+
+def chord_keysyms(key):
+    """The keysyms of a chord such as "shift+F9", modifiers first.
+
+    # Raises
+    SmokeFailure for a modifier that is not ctrl, shift or alt.
+    """
+    *modifiers, last = key.split("+")
+    unknown = [name for name in modifiers if name not in MODIFIER_KEYSYMS]
+    if unknown:
+        raise SmokeFailure(f"{key}: no keysym for modifier {unknown[0]!r}")
+    return [MODIFIER_KEYSYMS[name] for name in modifiers] + [last]
+
+
+def needs_xtest(key):
+    """True for function keys: xdotool 3.2016 adds Alt to them under Xvfb, so
+    F2 would reach the app as Alt+F2. XTest sends the keycode as it is."""
+    return FUNCTION_KEY.search(key) is not None
+
+
+def xtest_chord(key):
+    """Presses the chord with the XTest extension and releases it, last first."""
+    x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+    xtst = ctypes.CDLL(ctypes.util.find_library("Xtst") or "libXtst.so.6")
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XStringToKeysym.restype = ctypes.c_ulong
+    x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+    x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    display = x11.XOpenDisplay(None)
+    if not display:
+        raise SmokeFailure(f"{key}: cannot open the X display")
+    try:
+        codes = [
+            x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode()))
+            for name in chord_keysyms(key)
+        ]
+        for code in codes:
+            xtst.XTestFakeKeyEvent(ctypes.c_void_p(display), code, 1, 0)
+        for code in reversed(codes):
+            xtst.XTestFakeKeyEvent(ctypes.c_void_p(display), code, 0, 0)
+        x11.XFlush(ctypes.c_void_p(display))
+    finally:
+        x11.XCloseDisplay(ctypes.c_void_p(display))
+
+
+def send_key(key):
+    if needs_xtest(key):
+        xtest_chord(key)
+    else:
+        xdotool("key", "--clearmodifiers", key)
+
+
 def xdotool(*arguments, timeout=STEP_TIMEOUT):
     try:
         return subprocess.check_output(
@@ -135,10 +225,16 @@ class Keyboard:
     def __init__(self, report):
         self.report = report
 
-    def press(self, action, key, *expected):
+    def press(self, action, key, *expected, visible=True):
         mark = self.report.mark()
-        xdotool("key", "--clearmodifiers", key)
-        return self.report.wait(action, mark, expected)
+        send_key(key)
+        return self.report.wait(action, mark, expected, visible=visible)
+
+    def act(self, name, key, *expected, visible=True):
+        """Presses `key` and waits for the report of the action `name` (5.1.11)."""
+        return self.press(
+            f"{key} {name}", key, action_line(name), *expected, visible=visible
+        )
 
     def type(self, action, text, *expected):
         mark = self.report.mark()
@@ -190,7 +286,8 @@ def create_and_open_steps(keys):
     keys.press("Alt+Left back", "alt+Left", *in_library, "books 3")
     keys.type("type second title", "Keyboard two")
     keys.press("Alt+N creates a book", "alt+n", *in_manuscript)
-    keys.press("Alt+L back", "alt+l", *in_library, "books 4")
+    # The back button has no mnemonic since M6 (icon only): Alt+Left is the key.
+    keys.press("Alt+Left back again", "alt+Left", *in_library, "books 4")
     keys.activate("book-row", *in_manuscript)
     keys.press("Alt+Left after opening", "alt+Left", *in_library)
 
@@ -209,6 +306,109 @@ def fixture_steps(keys, enabled):
         raise SmokeFailure(f"fixture keys: expected {wanted}, got {seen}")
 
 
+def must_stay_quiet(keys, action, *keys_pressed):
+    """The keys do nothing: no `action` line follows them within QUIET (EC-04)."""
+    report = keys.report
+    start = report.mark()
+    for key in keys_pressed:
+        send_key(key)
+    report.sleep(QUIET)
+    seen = [line for line in report.lines_since(start) if line.startswith("action ")]
+    if seen:
+        raise SmokeFailure(f"{action}: the keys acted: {seen}")
+
+
+def edit_steps(keys):
+    """Undo, Redo and the marks of an open book (FR-02, FR-11, FR-42)."""
+    keys.activate("book-row", "page manuscript", "focus editor")
+    must_stay_quiet(keys, "Ctrl+Z with nothing to undo", "ctrl+z")
+    keys.type("type a word", "Alpha", "status unsaved", "status saved")
+    keys.act("win.undo", "ctrl+z")
+    keys.act("win.redo", "ctrl+shift+z")
+    keys.press("select the line", "shift+Home")
+    keys.act("win.bold", "ctrl+b")
+    keys.act("win.italic", "ctrl+i")
+    keys.act("win.underline", "ctrl+u")
+    keys.press("collapse the selection", "End")
+
+
+def chapter_steps(keys):
+    """Rename, new chapter, chapter jumps and the key the page keeps (FR-29..FR-51)."""
+    keys.act("win.rename-chapter", "F2")
+    keys.press("Escape closes the rename popover", "Escape", "focus editor", visible=False)
+    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
+    # On the page this key is GTK's paragraph selection, not a chapter move.
+    must_stay_quiet(keys, "Shift+Ctrl+Up on the page", "ctrl+shift+Up", "Right")
+    keys.act("win.previous-chapter", "ctrl+Prior")
+    keys.act("win.next-chapter", "ctrl+Next")
+
+
+def view_steps(keys):
+    """Zoom, Go to, the shortcuts dialog and the panes (FR-27, FR-48, FR-54, FR-58)."""
+    keys.act("win.zoom-in", "ctrl+plus")
+    keys.act("win.zoom-in", "ctrl+equal")
+    keys.act("win.zoom-out", "ctrl+minus")
+    keys.act("win.zoom-reset", "ctrl+0")
+    # A dialog takes the focus after the action ran; Escape before that is lost.
+    keys.act("win.go-to", "ctrl+l", "focus other", visible=False)
+    keys.press("Escape closes Go to", "Escape", "focus editor", visible=False)
+    keys.act("win.show-shortcuts", "ctrl+question", "focus other", visible=False)
+    keys.press("Escape closes the shortcuts", "Escape", "focus editor", visible=False)
+    for _ in range(2):
+        keys.act("win.toggle-book-pane", "F9")
+    for _ in range(2):
+        keys.act("win.toggle-margin-pane", "shift+F9")
+
+
+# How many Down presses reach each menu-only action from the first item of the
+# primary menu, with two chapters and the caret in the last one: the menu lists
+# the table's Format entries and then its Chapters entries, and a disabled item
+# (move down on the last chapter) is skipped by the arrow keys.
+MENU_DOWNS = (
+    ("win.strike", 3), ("win.flush", 4), ("win.poetry", 5), ("win.body-paragraph", 6),
+    ("win.split-chapter", 10), ("win.merge-previous", 11), ("win.delete-chapter", 12),
+)
+
+
+def menu_steps(keys):
+    """The actions that live in the primary menu only, reached with F10."""
+    for name, downs in MENU_DOWNS:
+        keys.press(f"F10 opens the menu for {name}", "F10", "focus header-bar", visible=False)
+        for _ in range(downs):
+            send_key("Down")
+        # The menu closes on its own; the focus stays on its button in the header.
+        keys.act(name, "Return", "focus header-bar", visible=False)
+    keys.act("win.new-chapter", "ctrl+shift+n")
+
+
+def region_steps(keys):
+    """F6 visits the regions in bible 6.1 order; the BOOK pane moves chapters (FR-32, FR-49)."""
+    # The menu left the focus on its header button: F6 wraps from there to the page.
+    keys.act("win.next-region", "F6", "focus editor")
+    keys.act("win.toggle-margin-pane", "shift+F9")
+    for name in REGION_FOCUS_NAMES + ("editor",):
+        keys.act("win.next-region", "F6", f"focus {name}")
+    keys.act("win.previous-region", "shift+F6", "focus header-bar")
+    keys.act("win.next-region", "F6", "focus editor")
+    keys.act("win.next-region", "F6", "focus corner-status")
+    keys.act("win.next-region", "F6", "focus book-pane")
+    keys.act("win.move-chapter-up", "ctrl+shift+Up")
+    keys.act("win.move-chapter-down", "ctrl+shift+Down")
+
+
+def action_steps(keys):
+    """Every action of spec 5.1.11 by keys alone; ends back in the library."""
+    edit_steps(keys)
+    chapter_steps(keys)
+    view_steps(keys)
+    menu_steps(keys)
+    region_steps(keys)
+    keys.act(
+        "win.library", "alt+Left", "page library", "focus title-entry"
+    )
+
+
 def chapter_holding(library, text):
     found = [
         path
@@ -221,9 +421,14 @@ def chapter_holding(library, text):
 
 
 def retry_steps(keys, library):
-    """A save refused after an external change stays refused and keeps the bytes.
+    """A save refused after an external change waits for the author's choice.
 
-    Runs last: the app keeps the unsaved text and refuses to leave the book.
+    The refused save leaves the external bytes alone and starts no retry of its own
+    (FR-67). The author then chooses 'Keep my text' by keyboard (FR-64). That choice
+    never overwrites the file changed outside Stesura: the session text is kept in the
+    conflicts area of the book and the book continues from the disk (OQ-M5-26).
+
+    Runs last: the book stays open with its banner.
     """
     keys.type("type third title", "Keyboard three")
     keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
@@ -231,9 +436,18 @@ def retry_steps(keys, library):
     chapter = chapter_holding(library, MARKER)
     chapter.write_bytes(EXTERNAL)
     keys.type("save after external change", "x", "status not-saved")
-    keys.activate("retry", "status not-saved")
     if chapter.read_bytes() != EXTERNAL:
-        raise SmokeFailure("Enter on retry: the external chapter was overwritten")
+        raise SmokeFailure("the refused save changed the external chapter")
+    keys.activate("banner-action", "status saved")
+    if chapter.read_bytes() != EXTERNAL:
+        raise SmokeFailure("Keep my text overwrote the external chapter")
+    kept = [
+        path
+        for path in library.glob("books/*/conflicts/**/*.md")
+        if MARKER.encode() in path.read_bytes()
+    ]
+    if len(kept) != 1:
+        raise SmokeFailure(f"Keep my text: {len(kept)} retained copies hold {MARKER!r}")
 
 
 def focus_window():
@@ -263,6 +477,7 @@ def run_smoke(binary, library, report_path, fixture):
         recovery_steps(keys)
         create_and_open_steps(keys)
         fixture_steps(keys, fixture)
+        action_steps(keys)
         retry_steps(keys, library)
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
@@ -361,10 +576,10 @@ class ReportTests(unittest.TestCase):
         self.assertGreaterEqual(self.clock.now, 5.0)
 
     def test_should_require_focus_visible_after_a_focus_change(self):
-        self.append("focus-visible true\nfocus retry\nfocus-visible false\n")
+        self.append("focus-visible true\nfocus banner-action\nfocus-visible false\n")
 
         with self.assertRaisesRegex(SmokeFailure, "focus-visible"):
-            self.report.wait("Tab", 0, ["focus retry"])
+            self.report.wait("Tab", 0, ["focus banner-action"])
 
     def test_should_not_require_focus_visible_when_told_so(self):
         self.append("focus title-entry\n")
@@ -372,6 +587,67 @@ class ReportTests(unittest.TestCase):
         lines = self.report.wait("start", 0, ["focus title-entry"], visible=False)
 
         self.assertEqual(lines, ["focus title-entry"])
+
+
+class VocabularyTests(unittest.TestCase):
+    """The names of the `action` report lines (spec 5.1.12, U-68); no display."""
+
+    TABLE = ROOT / "src/ui/accelerators.rs"
+    SOURCE = ROOT / "src/ui/smoke/keyboard.rs"
+
+    def test_should_accept_every_action_of_the_shortcut_table(self):
+        table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
+
+        lines = [action_line(name) for name in table]
+
+        self.assertEqual(lines, [f"action {name}" for name in table])
+
+    def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
+        table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
+
+        self.assertEqual(sorted(ACTIONS), sorted(table))
+
+    def test_should_reject_an_action_the_table_does_not_have(self):
+        with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):
+            action_line("win.not-an-action")
+
+    def test_should_reject_an_action_without_the_window_prefix(self):
+        with self.assertRaises(SmokeFailure):
+            action_line("undo")
+
+    def test_should_find_every_new_focus_name_in_the_app_report_vocabulary(self):
+        block = re.search(
+            r"const FOCUS_NAMES: &\[&str\] = &\[(.*?)\];", self.SOURCE.read_text(), re.S
+        )
+        names = set(re.findall(r'"([a-z-]+)"', block.group(1)))
+
+        self.assertEqual(set(REGION_FOCUS_NAMES) - names, set())
+
+    def test_should_name_the_five_f6_regions_in_bible_order(self):
+        self.assertEqual(
+            REGION_FOCUS_NAMES,
+            ("corner-status", "book-pane", "margin-pane", "header-bar"),
+        )
+
+
+class ChordTests(unittest.TestCase):
+    """How a key such as `shift+F9` is sent (no display needed)."""
+
+    def test_should_split_a_chord_into_modifier_and_key_keysyms(self):
+        self.assertEqual(chord_keysyms("shift+F9"), ["Shift_L", "F9"])
+
+    def test_should_keep_a_single_key_as_it_is(self):
+        self.assertEqual(chord_keysyms("F6"), ["F6"])
+
+    def test_should_send_function_keys_through_xtest_and_others_through_xdotool(self):
+        self.assertEqual(
+            [needs_xtest(key) for key in ("F2", "shift+F6", "ctrl+z", "Escape", "ctrl+Next")],
+            [True, True, False, False, False],
+        )
+
+    def test_should_reject_a_modifier_it_cannot_name(self):
+        with self.assertRaises(SmokeFailure):
+            chord_keysyms("hyper+F2")
 
 
 class ProcessTests(unittest.TestCase):

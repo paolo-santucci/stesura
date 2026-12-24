@@ -1,4 +1,10 @@
-Projected signal smoke: divergent and stale buffers rejected
-Projected selection smoke: rejected action preserves backwards selection
-Projected group smoke: GTK Unicode offsets, preview, durable commit and Undo/Redo
+Continuous editor: open three chapters, buffer equals projection
+Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo
+Continuous editor: cross-chapter selection and boundary join
+Continuous editor: structure (new, move, split, merge, rename, delete) with Undo
+Continuous editor: formatting and Enter gestures
+Continuous editor: sheets align with text
+Continuous editor: panes, status and caret return
+Continuous editor: chapter headings in the accessibility tree
+Save failure: banner, retry, reconcile, guarded close
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

@@ -1,93 +1,100 @@
-//! Window composition, shell actions and application start-up.
+//! Window composition and application start-up.
+//!
+//! The [`Workspace`] keeps the library, the page stack and the open book's
+//! [`BookEditor`]. What opening and closing a book does is in
+//! [`book_lifecycle`](super::book_lifecycle); the library shelf is in
+//! [`library_view`](super::library_view).
 
-use super::editor_view::EditorWidgets;
+use super::book_editor::BookEditor;
+use super::book_shell::{self, BookShell};
+use super::caret_memory::CaretMemory;
 use super::error_text::message;
 use super::feature_actions;
 use super::library_view::ShelfWidgets;
 use super::smoke::keyboard::{report, Line};
-use super::style::{install_style, margin};
+use super::style::margin;
 use super::APP_ID;
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use stesura_core::features::{FeatureRegistry, Platform};
-use stesura_core::storage::{Library, LibraryState, OpenedBook};
+use stesura_core::storage::{Library, LibraryState};
 use uuid::Uuid;
 
-/// The accelerators of the shell actions, which no feature action may reuse.
-pub(super) const SHELL_ACCELERATORS: &[&str] = &["<Alt>Left"];
-
+/// The window's state: the library, the two pages and the book that is open.
 pub(super) struct Workspace {
     pub(super) library: Library,
-    pub(super) current: RefCell<Option<OpenedBook>>,
-    pub(super) pending: RefCell<Option<glib::SourceId>>,
+    /// The open book. The interface keeps the book's id and its editor, never
+    /// a book of its own (FR-01).
+    pub(super) current: RefCell<Option<Rc<BookEditor>>>,
+    /// The actions and controllers the open book installed; `Some` exactly when
+    /// `current` is.
+    pub(super) shell: RefCell<Option<BookShell>>,
     pub(super) stack: gtk::Stack,
-    pub(super) title: adw::WindowTitle,
     pub(super) recovery_id: Cell<Option<Uuid>>,
     pub(super) shelf: ShelfWidgets,
-    pub(super) editor: EditorWidgets,
+    /// Back to the library, packed into the header of each project page.
+    pub(super) back: gtk::Button,
+    pub(super) app: adw::Application,
+    pub(super) window: glib::WeakRef<adw::ApplicationWindow>,
+    pub(super) toasts: adw::ToastOverlay,
+    /// The caret of every book left during this run (FR-57).
+    pub(super) memory: Rc<CaretMemory>,
+    /// True from a close request until the wait for a clean session ends: the
+    /// pump waits for one caller at a time.
+    pub(super) closing: Cell<bool>,
     registry: FeatureRegistry,
     /// The library settings as read when the window was built; defaults when
     /// `library.toml` could not be read, and then nothing is written over it.
     library_state: LibraryState,
-    /// Why the settings could not be read, kept for the session.
-    // Read by no surface yet: the error banner arrives with a later milestone.
-    #[allow(dead_code)]
-    library_state_error: Option<stesura_core::Error>,
-}
-
-impl Workspace {
-    pub(super) fn shelf(self: &Rc<Self>) {
-        if !self.flush() {
-            return;
-        }
-        self.current.borrow_mut().take();
-        self.editor.view.buffer().set_text("");
-        self.title.set_title("Stesura");
-        self.title
-            .set_subtitle(&pgettext("window subtitle", "Library"));
-        self.refresh_library();
-        self.stack.set_visible_child_name("library");
-        self.shelf.entry.grab_focus();
-    }
 }
 
 pub(super) fn build_window(
     app: &adw::Application,
     library: Library,
 ) -> (adw::ApplicationWindow, Rc<Workspace>) {
-    install_style();
-    let title = adw::WindowTitle::new("Stesura", &pgettext("window subtitle", "Library"));
-    let (shelf, library_page) = ShelfWidgets::build();
-    let (editor, manuscript_page) = EditorWidgets::build();
-    let stack = page_stack(&library_page, &manuscript_page);
-    let window = main_window(app, &title, &stack);
+    let (shelf, shelf_page) = ShelfWidgets::build();
+    let stack = page_stack(&library_page(&shelf_page));
+    let toasts = adw::ToastOverlay::new();
+    toasts.set_child(Some(&stack));
+    let window = main_window(app, &toasts);
     // A damaged settings file must not stop the books from opening.
     let (library_state, library_state_error) = match library.library_state() {
         Ok(library_state) => (library_state, None),
-        Err(error) => {
-            eprintln!("{}", message(&error));
-            (LibraryState::default(), Some(error))
-        }
+        Err(error) => (LibraryState::default(), Some(error)),
     };
+    if let Some(error) = library_state_error {
+        eprintln!("{}", message(&error));
+    }
+    let back = gtk::Button::from_icon_name("go-previous-symbolic");
+    back.set_widget_name("library-button");
+    back.set_tooltip_text(Some(&gettext("Back to the library")));
+    back.update_property(&[gtk::accessible::Property::Label(&gettext(
+        "Back to the library",
+    ))]);
     let state = Rc::new(Workspace {
         library,
         current: RefCell::new(None),
-        pending: RefCell::new(None),
+        shell: RefCell::new(None),
         stack,
-        title,
         recovery_id: Cell::new(None),
         shelf,
-        editor,
+        back,
+        app: app.clone(),
+        window: window.downgrade(),
+        toasts,
+        memory: Rc::new(CaretMemory::default()),
+        closing: Cell::new(false),
         registry: FeatureRegistry::compiled(),
         library_state,
-        library_state_error,
     });
     connect_shelf(&state);
-    connect_editor(&state);
-    install_library_action(app, &window, &state);
+    connect_back(&state);
+    install_library_action(&window, &state);
+    book_shell::install_accelerators(app);
     feature_actions::register(
         &window,
         app,
@@ -95,49 +102,46 @@ pub(super) fn build_window(
         state.library_state.features(),
         Platform::GnomeDesktop,
     );
-    let owner = state.clone();
-    window.connect_close_request(move |_| {
-        if owner.flush() {
-            glib::Propagation::Proceed
-        } else {
-            owner.editor.retry.grab_focus();
-            glib::Propagation::Stop
-        }
-    });
+    connect_close_request(&window, &state);
+    connect_deactivation(&window, &state);
     state.refresh_library();
     window.present();
     state.shelf.entry.grab_focus();
     (window, state)
 }
 
-/// The two pages of the window, showing the library first.
-fn page_stack(library_page: &adw::Clamp, manuscript_page: &gtk::Box) -> gtk::Stack {
+/// The library page: its own header bar over the shelf.
+fn library_page(shelf_page: &adw::Clamp) -> adw::ToolbarView {
+    let header = adw::HeaderBar::new();
+    header.set_title_widget(Some(&adw::WindowTitle::new(
+        "Stesura",
+        &pgettext("window subtitle", "Library"),
+    )));
+    let page = adw::ToolbarView::new();
+    page.add_top_bar(&header);
+    page.set_content(Some(shelf_page));
+    page
+}
+
+/// The pages of the window, showing the library first. The manuscript page is
+/// added when a book opens and removed when it closes.
+fn page_stack(library_page: &adw::ToolbarView) -> gtk::Stack {
     let stack = gtk::Stack::new();
     stack.add_named(library_page, Some("library"));
-    stack.add_named(manuscript_page, Some("manuscript"));
     stack.set_visible_child_name("library");
     stack.set_vexpand(true);
     stack
 }
 
-/// The application window: header bar with the given title above the pages.
-fn main_window(
-    app: &adw::Application,
-    title: &adw::WindowTitle,
-    stack: &gtk::Stack,
-) -> adw::ApplicationWindow {
-    let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(title));
-    let layout = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    layout.append(&header);
-    layout.append(stack);
+/// The application window around the toast overlay.
+fn main_window(app: &adw::Application, content: &adw::ToastOverlay) -> adw::ApplicationWindow {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Stesura")
         .default_width(1000)
         .default_height(760)
         .build();
-    window.set_content(Some(&layout));
+    window.set_content(Some(content));
     window
 }
 
@@ -169,51 +173,81 @@ fn connect_shelf(state: &Rc<Workspace>) {
     });
 }
 
-/// Connects the editor signals. The closures hold the workspace weakly.
-fn connect_editor(state: &Rc<Workspace>) {
+/// Connects the Back to Library button. The closure holds the workspace weakly.
+fn connect_back(state: &Rc<Workspace>) {
     let weak = Rc::downgrade(state);
-    state.editor.back.connect_clicked(move |_| {
+    state.back.connect_clicked(move |_| {
         if let Some(state) = weak.upgrade() {
-            state.shelf();
-        }
-    });
-    let weak = Rc::downgrade(state);
-    state.editor.retry.connect_clicked(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.flush();
-        }
-    });
-    let weak = Rc::downgrade(state);
-    state.editor.view.buffer().connect_changed(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.schedule();
+            state.return_to_library();
         }
     });
 }
 
-/// Registers `win.library` (back to the shelf) and its accelerator.
-fn install_library_action(
-    app: &adw::Application,
-    window: &adw::ApplicationWindow,
-    state: &Rc<Workspace>,
-) {
+/// Registers `win.library` (back to the shelf). Its accelerator comes from the
+/// shortcut table, through [`book_shell::install_accelerators`].
+fn install_library_action(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     let action = gio::SimpleAction::new("library", None);
     let weak = Rc::downgrade(state);
     action.connect_activate(move |_, _| {
         if let Some(state) = weak.upgrade() {
-            state.shelf();
+            state.return_to_library();
             report(Line::Action("library"));
         }
     });
     window.add_action(&action);
-    app.set_accels_for_action("win.library", SHELL_ACCELERATORS);
 }
 
-pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    // Separate development data from any future stable application data.
-    let root = glib::user_data_dir()
-        .join("stesura-development")
-        .join("library");
+/// A close request leaves the window open until the open book's text is
+/// durable, or the author chose to discard it (FR-68). With no book open, or
+/// once the book is gone, the request proceeds.
+fn connect_close_request(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
+    let weak = Rc::downgrade(state);
+    window.connect_close_request(move |_| {
+        let Some(state) = weak.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
+        if state.current.borrow().is_none() {
+            return glib::Propagation::Proceed;
+        }
+        if state.closing.get() {
+            return glib::Propagation::Stop;
+        }
+        state.close_book(|state| {
+            if let Some(window) = state.window.upgrade() {
+                window.close();
+            }
+        });
+        glib::Propagation::Stop
+    });
+}
+
+/// Losing the focus asks for a flush that does not block (M6D-16).
+fn connect_deactivation(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
+    let weak = Rc::downgrade(state);
+    window.connect_is_active_notify(move |window| {
+        if window.is_active() {
+            return;
+        }
+        let Some(state) = weak.upgrade() else {
+            return;
+        };
+        let editor = state.current.borrow().clone();
+        if let Some(editor) = editor {
+            editor.pump().request_flush();
+        }
+    });
+}
+
+/// Runs the application on the library at `library_root`, or on the default
+/// development library when it is `None`.
+///
+/// The default lives apart from any future stable application data.
+pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
+    let root = library_root.unwrap_or_else(|| {
+        glib::user_data_dir()
+            .join("stesura-development")
+            .join("library")
+    });
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {

@@ -1,0 +1,60 @@
+//! Assembly of the page of one open book.
+//!
+//! [`build`] creates the widgets [`BookEditor::open`](super::book_editor::BookEditor::open)
+//! needs and none of its behaviour: the manuscript view with the tag table of
+//! [`format_tags`](super::format_tags), the two panes, the save banner, the
+//! project page that composes them and the chapter heads. What the pane rows,
+//! the banner buttons and the toasts do is decided by the caller, which owns the
+//! workspace; the page only receives the closures.
+//!
+//! The page stylesheet is not loaded here: [`ManuscriptView`] installs the single
+//! provider of [`page_theme`](super::page_theme) when it is constructed.
+
+use std::rc::Rc;
+
+use gtk::prelude::*;
+
+use super::book_editor::Page;
+use super::book_pane::{BookPane, Callbacks};
+use super::chapter_heads::ChapterHeads;
+use super::format_tags::{build_tag_table, TagMetrics};
+use super::manuscript_view::ManuscriptView;
+use super::margin_pane::MarginPane;
+use super::page_theme::{PageTheme, BODY_SIZE_PX};
+use super::project_window::ProjectPage;
+use super::save_banner::{BannerAction, SaveBanner};
+
+/// Builds the page widgets of one book, ready for `BookEditor::open`.
+///
+/// * `callbacks`: what the BOOK pane asks of its owner.
+/// * `on_banner_action`: the banner buttons other than "Show details".
+/// * `toast`: shows one translated message to the author.
+///
+/// The book title of the header is set by the caller once the session knows it.
+pub(super) fn build(
+    callbacks: Callbacks,
+    on_banner_action: impl Fn(BannerAction) + 'static,
+    toast: Rc<dyn Fn(&str)>,
+) -> (Page, ChapterHeads) {
+    let theme = PageTheme::paper();
+    let view = ManuscriptView::new();
+    // The name the keyboard smoke reports for the focus of the page.
+    view.set_widget_name("editor");
+    let tags = build_tag_table(&theme, TagMetrics::new(BODY_SIZE_PX, 1.0));
+    view.set_buffer(Some(&gtk::TextBuffer::new(Some(&tags))));
+
+    let book_pane = BookPane::new(callbacks);
+    let margin_pane = MarginPane::new();
+    let banner = SaveBanner::new(on_banner_action);
+    let project = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
+    let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
+    let page = Page {
+        project,
+        view,
+        book_pane,
+        margin_pane,
+        banner,
+        toast,
+    };
+    (page, heads)
+}

@@ -21,8 +21,6 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     let (window, state) = build_window(app, Library::open(root.path())?);
     assert_status(&state, &gettext("Create your first book."));
     rejects_blank_title(&state);
-    keeps_text_on_external_change(&state, root.path())?;
-    refuses_two_chapters(&state)?;
     reports_missing_chapter_file(&state, root.path())?;
     reports_corrupt_journal(&state, root.path())?;
     window.close();
@@ -53,56 +51,6 @@ fn rejects_blank_title(state: &Rc<Workspace>) {
     assert_eq!(state.shelf.entry.text(), "   ");
     assert_not_entered(state);
     state.shelf.entry.set_text("");
-}
-
-fn keeps_text_on_external_change(
-    state: &Rc<Workspace>,
-    root: &Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let book = state.library.create("Conflict", "it-IT")?;
-    let id = book.manifest.book.id;
-    let chapter = book_directory(root, id).join(&book.manifest.chapters[0].file);
-    state.open_book(id);
-    let baseline = fs::read(&chapter)?;
-    fs::write(&chapter, "external")?;
-    let buffer = state.editor.view.buffer();
-    buffer.set_text("Non salvato. 🌱");
-
-    let expected = gettext("Not saved: {reason}").replace(
-        "{reason}",
-        &gettext("A file of this book changed outside Stesura. Nothing was changed."),
-    );
-    let assert_protected = || -> std::io::Result<()> {
-        assert_eq!(state.editor.status.text(), expected);
-        assert!(state.editor.retry.is_visible());
-        assert_eq!(
-            buffer.text(&buffer.start_iter(), &buffer.end_iter(), true),
-            "Non salvato. 🌱"
-        );
-        assert_eq!(fs::read_to_string(&chapter)?, "external");
-        Ok(())
-    };
-    assert!(!state.flush());
-    assert_protected()?;
-    state.editor.retry.emit_clicked();
-    assert_protected()?;
-
-    fs::write(&chapter, baseline)?;
-    assert!(state.flush());
-    state.shelf();
-    Ok(())
-}
-
-fn refuses_two_chapters(state: &Rc<Workspace>) -> Result<(), Box<dyn std::error::Error>> {
-    let mut book = state.library.create("Two chapters", "it-IT")?;
-    state.library.append_chapter(&mut book, None, "")?;
-    state.open_book(book.manifest.book.id);
-    assert_status(
-        state,
-        &gettext("The current editor only supports one chapter. The book was not changed."),
-    );
-    assert_not_entered(state);
-    Ok(())
 }
 
 fn reports_missing_chapter_file(
@@ -156,6 +104,16 @@ pub(super) fn write_text_intent(
     before: &str,
     after: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
+    write_text_intents(book_dir, &[(chapter, before, after)])
+}
+
+/// As [`write_text_intent`] for an intent that rewrites several chapters, each
+/// given as its ID, the text it holds now and the text it will hold. A caller
+/// that publishes the first file by hand leaves the save half done.
+pub(super) fn write_text_intents(
+    book_dir: &Path,
+    writes: &[(Uuid, &str, &str)],
+) -> Result<String, Box<dyn std::error::Error>> {
     use serde::Serialize;
 
     #[derive(Serialize)]
@@ -183,14 +141,17 @@ pub(super) fn write_text_intent(
         schema_version: 2,
         id: Uuid::new_v4(),
         operation: "text",
-        writes: vec![Write {
-            file: File {
-                kind: "chapter",
-                id: chapter,
-            },
-            before,
-            after,
-        }],
+        writes: writes
+            .iter()
+            .map(|&(chapter, before, after)| Write {
+                file: File {
+                    kind: "chapter",
+                    id: chapter,
+                },
+                before,
+                after,
+            })
+            .collect(),
     })?;
     fs::write(book_dir.join(".pending-save.toml"), &source)?;
     Ok(source)

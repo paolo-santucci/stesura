@@ -68,11 +68,19 @@ pub(super) fn register(
 
 #[cfg(test)]
 mod tests {
-    use super::super::window::SHELL_ACCELERATORS;
+    use super::super::accelerators::SHORTCUTS;
     use super::FeatureAction;
     use stesura_core::features::{
         validate, ActionDescriptor, DefinitionFault, FeatureDescriptor, FeatureRegistry, Platform,
     };
+
+    /// Every accelerator of the shell's shortcut table, which no feature action may reuse.
+    fn shell_accelerators() -> Vec<&'static str> {
+        SHORTCUTS
+            .iter()
+            .flat_map(|entry| entry.accelerators.iter().copied())
+            .collect()
+    }
 
     /// Iterates the descriptors, not the offered actions, so that an action of
     /// any platform or state is covered. Vacuous without optional features.
@@ -87,7 +95,7 @@ mod tests {
                 action.name
             );
         }
-        assert_eq!(validate(descriptors, SHELL_ACCELERATORS), Ok(()));
+        assert_eq!(validate(descriptors, &shell_accelerators()), Ok(()));
     }
 
     #[test]
@@ -118,9 +126,9 @@ mod tests {
             }],
         }];
 
-        assert!(SHELL_ACCELERATORS.contains(&"<Alt>Left"));
+        assert!(shell_accelerators().contains(&"<Alt>Left"));
         assert_eq!(
-            validate(CLASHING, SHELL_ACCELERATORS),
+            validate(CLASHING, &shell_accelerators()),
             Err(DefinitionFault::DuplicateAccelerator("back"))
         );
     }

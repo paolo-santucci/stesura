@@ -1479,12 +1479,12 @@ Documentation only: no code, no tests. Requirement IDs: UX-14, OUT-08, DOC-04, K
 - The BOOK pane lists editorial pages, parts and chapters only. Checked in NEO's source at the pinned revision (`app/nav.js`, `app/cards.js`): the Chapters pane has one row per chapter with its outline note, and the section cards ("the cards beside the page") sit at the top of the right-hand pane. The side cards of OUT-08 therefore move to the top of the MARGIN pane.
 - The other page kinds are added from the "New chapter" row, which becomes an `AdwSplitButton`: the button adds a chapter, the arrow opens the other ten kinds in three groups, and the application chooses the place. NEO's hover "+" is not copied because the HIG says hover must not be the only way to reveal an action, and it has no keyboard or touch path. The owner approved the split button in the project thread.
 
-**Changed.** `docs/canon/ui-design-bible.md` (6.1, 6.3, open points 6 to 8), `docs/SPECIFICATION.md` (UX-14, the Side cards glossary entry, the 0.5 changelog), `docs/references/gnome-hig.md` (hover rule, boxed-list conventions), `STATUS.yaml`.
+**Changed.** `docs/canon/ui-design-bible.md` (6.1, 6.2, 6.3), `docs/SPECIFICATION.md` (UX-14, the Side cards glossary entry, the 0.5 changelog), `docs/references/gnome-hig.md` (hover rule, boxed-list conventions), `STATUS.yaml`.
 
 **Evidence.** A set of 28 mockups was rendered from the bible's tokens and reviewed screen by screen; it is kept outside the repository. No Rust or Python check was run, because nothing they cover changed. `application.yml` is path-filtered and did not run for these files: not run, not green.
 
 **Not implemented.** The build still has the plain "New chapter" row, no menu for the other kinds, and no Cards section in the MARGIN pane. The page kinds themselves (DOC-04) are not in the domain model yet.
 
-**Open (bible section 10).** How to change a page's kind from the row menu; the right corner status is wider than the desk margin when only BOOK is open at 1440 px; header capitalisation of "New chapter".
+**Also decided by the owner the same day.** The row menu gets a "Page Kind…" item that opens the grouped list of kinds; the right corner status drops the book total when the desk margin is too narrow for it; button and menu labels use header capitalisation ("New Chapter"). The build's labels are not changed here.
 
 **Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in the milestone where `docs/IMPLEMENTATION.md` schedules them; this checkpoint does not change the roadmap.

@@ -66,7 +66,15 @@ impl RenamePopover {
             .build();
         entry.update_property(&[gtk::accessible::Property::Label(&gettext("Chapter title"))]);
 
-        let error = gtk::Label::builder().wrap(true).xalign(0.0).build();
+        // The label reserves room for three lines of its message: when the popover
+        // grows as the message appears, the X11 surface of a popover (no compositor,
+        // as under Xvfb) is dismissed, and the Italian wording is the longer one.
+        let error = gtk::Label::builder()
+            .wrap(true)
+            .max_width_chars(36)
+            .xalign(0.0)
+            .height_request(60)
+            .build();
         error.add_css_class("error");
         error.add_css_class("caption");
 

@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-23T22:49:56.505Z"
+last-updated: "2026-12-24T00:35:27.908Z"
 active-plan: null
 last-plan: "/home/stesura-dev/stesura/docs/plans/archive/sp-20261223-m6-continuous-editor-plan.md"
 
@@ -63,9 +63,9 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-23, summary: "Merged PR #25 (owner verdicts of the M3 experiments, docs only) as 45729a0"}
   - {date: 2026-12-23, summary: "M6 continuous editor built on EditingSession and published as draft PR #26; application and Flatpak CI green on a0eaf11 after three CI-found defects were fixed (Italian smoke twice, GTK double init in unit tests)"}
   - {date: 2026-12-23, summary: "Closed short plan sp-20261223-m6-continuous-editor; spec and plan archived (not committed), no Spec Impact; owner check 1 (MC-03) not performed"}
-  - {date: 2026-12-23, summary: "Recorded the owner verdicts of the M3 experiments in draft PR #25 (docs only, not merged)"}
   - {date: 2026-12-23, summary: "Merged PR #24 (M5 editing session) as 22d4aa8; PR #23 (M3 canon decisions) and PR #22 (M4 rework to ADR-15) merged earlier"}
 
 in-progress:
@@ -74,19 +74,14 @@ in-progress:
     touched: [DEVELOPMENT.md, src/ui/, crates/stesura-core/src/editing_session/, docs/testing/owner-check-1.md]
     next-step: "Owner runs docs/testing/owner-check-1.md on GNOME Wayland, then decides the merge"
     blocker: "Owner check 1 (Orca, IBus, Wayland)"
-  - title: "M3 experiment verdicts, draft PR #25"
-    state: "Docs only, not merged."
-    touched: [DEVELOPMENT.md]
-    next-step: "Owner merges when satisfied"
-    blocker: null
 
 next-steps:
   - "After owner check 1 passes: flip LP Milestone 6 to [x] and run M7 with /short-plan-step"
   - "Owner decisions: input-to-render p95 at book end 50.752 ms vs assumed 50 ms (one run, dev host); 'Keep my text' label (OQ-M5-26); about 93 [ASSUMED] OQ-M6 items; OQ-M5-24, OQ-M5-27, OQ-27"
   - "Spec gaps left by M6: FR-13 registry owns sheet rect, FR-18 and FR-27 zoom scaling of gaps and indents, FR-29 rename popover anchor, FR-50 partly, FR-20 wrapped title"
-  - "Commit the uncommitted orchestration files in the main checkout (STATUS.yaml, archived plans and specs, docs/_close-log.jsonl); it sits on docs/book-file-format, already merged"
+  - "Merge the orchestration-state PR (docs/orchestration-state); tooling directories, the session journal and a local CLAUDE.md edit stay uncommitted on purpose"
   - "M3 leftovers not performed: IBus checks (A-IME-MANUAL, C-MANUAL), AT-SPI readback; recreate the dev container for the AT-SPI bus"
-  - "After merges: remove worktrees stesura-m6 and stesura-m3verdict; delete local branch docs/book-file-format and retired feature/application"
+  - "After PR #26 merges: remove worktree stesura-m6 and its local branch"
 
 known-issues:
   - {severity: warning, description: "On main the live editor is still the single-chapter one until PR #26 is merged", impact: high, workaround: null}

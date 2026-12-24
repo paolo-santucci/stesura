@@ -56,6 +56,10 @@ pub(super) fn run() {
     wait_until("the saved state on the desk", || {
         page.corner_status().label().ends_with(&saved)
     });
+    // The window is clamped by a small screen (CI's Italian run), so the desk at 100 %
+    // can already be too narrow for the full label: take the zoom where it always fits.
+    editor.view().set_zoom(WIDE_DESK_ZOOM);
+    wait_until("the full form at 50 %", || shown(&page) != saved);
     run_loop_for(Duration::from_millis(200));
     let full_text = shown(&page);
     assert_ne!(full_text, saved, "the wide desk shows the full label");

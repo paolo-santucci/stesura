@@ -295,6 +295,17 @@ Nothing animates while the author types, except the caret and the one-time perip
 .page-surface.night.brighter { --page-ink-muted: #a39d8f; }
 ```
 
+### 9.1 Mockups (decision of 24 December 2026)
+
+`design/mockups/` holds the approved renders of every screen drawn so far, with an index of what each shows and which milestone delivers it. They apply this file; they do not replace it.
+
+- **What they decide.** Composition: the regions and their order, the controls and their kind, labels and capitalisation, menu items with their grouping and order, pane sections, and the states shown. Token values come from sections 4 and 5 of this file, and behaviour from the specification. They are HTML renders, so pixels, font rasterisation and the sample text are not criteria.
+- **The check.** Before interface work is called done, each delivered screen is captured from a real run of the build, at the mockup's window size and in its state, and compared with its mockup. The result is recorded per mockup in `DEVELOPMENT.md`: matches, deviation fixed, `CANON GAP` with its decision, or not delivered yet. A comparison that was not made is recorded as not made.
+- **Later elements.** What a mockup shows and a later milestone delivers is absent from the build until then, never disabled or faked.
+- **Changes.** A mockup changes only with the owner's approval, together with this file when a rule changes.
+
+The full rule is `docs/specs/lp-20261217-stesura-1-0-spec.md` §5.4, and the schedule of the differences still open is the gap map in `docs/plans/lp-20261217-stesura-1-0-plan.md` §6.
+
 ## 10. Open points
 
 1. Gelasio and TeX Gyre (GUST Font License) need the SEC-02 licence check before bundling.

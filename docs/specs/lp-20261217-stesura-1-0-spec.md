@@ -10,12 +10,13 @@ context-priority: high
 
 **Date**: 2026-12-17
 **Author**: lp-spec-writer
+**Revised**: 2026-12-24 (mockup set, phase 6A and parallel lanes; see §10)
 **Status**: draft
 **Plan ref**: `docs/plans/lp-20261217-stesura-1-0-plan.md`
 
 **Binding baseline.** `docs/SPECIFICATION.md` v0.5 remains the product baseline. This document references its requirement IDs and does not restate, reduce or replace them. It adds scope boundaries, sequencing, global constraints and acceptance gates. Where the two disagree, the specification wins, except for the owner decisions listed in §1.1, which must be written back into the specification or an ADR before the phase that depends on them closes.
 
-**Related inputs:** `docs/canon/product-vision.md`, `docs/canon/ui-design-bible.md`, `docs/IMPLEMENTATION.md`, `DEVELOPMENT.md`, and the assessment at `docs/specs/lp-20261217-stesura-1-0-assessment/lp-20261217-stesura-1-0-assessment.md` (static reading at commit 98056ac; its statements marked inferred are unverified).
+**Related inputs:** `docs/canon/product-vision.md`, `docs/canon/ui-design-bible.md`, `design/mockups/` (index in its `README.md`), `docs/IMPLEMENTATION.md`, `DEVELOPMENT.md`, and the assessment at `docs/specs/lp-20261217-stesura-1-0-assessment/lp-20261217-stesura-1-0-assessment.md` (static reading at commit 98056ac; its statements marked inferred are unverified).
 
 ---
 
@@ -43,6 +44,8 @@ context-priority: high
 | D-08 | The on-disk format may change without migration, because no real writing exists. |
 | D-09 | Short owner hands-on checks on real GNOME after the continuous editor and after the page views. |
 | D-10 | No dates. Milestones are ordered by dependency and risk, each with acceptance gates. |
+| D-11 | (2026-12-24) The mockup set in `design/mockups/` is the visual reference of the interface. Every interface phase is checked against it (§5.4). What the build lacks against the mockups is scheduled in the remaining phases, or in new ones, so that work can proceed in parallel. |
+| D-12 | (2026-12-24) The BOOK pane lists editorial pages, parts and chapters only; section cards sit at the top of MARGIN; other page kinds are added from a split button "New Chapter" whose menu holds the ten other kinds, and the app chooses the place; the chapter row menu has a "Page Kind…" item; the corner status drops the book total when the desk margin is narrow; labels use header capitalisation (bible §6.2, §6.3). |
 
 ### 1.2 Problem statement
 
@@ -118,6 +121,9 @@ A first user test lets the owner write in Stesura and judge the north star (visi
 | FR-19 | The project window provides the Manuscript, Notes, Outline and Darlings views, the BOOK and MARGIN panes, corner status and keyboard navigation, and returns caret, selection and scroll after any excursion (UX-01, UX-02, UX-03, UX-04, UX-14, UX-16, UX-17; NAT-04). | Must |
 | FR-20 | The periphery dims while the author types (UX-15). | Should |
 | FR-21 | The library lets the author create and open books in an isolated test library (UX-11; IMPLEMENTATION "First user-test candidate"). | Must |
+| FR-36 | The project window hosts what later phases add without a change to its own files: a view stack whose switcher appears with the second view, MARGIN sections in the bible's order, a grouped chapter row menu and main menu, and a Preferences window with a Features page that lists only the modules that exist. No host shows a control for a feature that does not exist (UX-13, UX-14; OPT-01 partial; OQ-09; §5.3). | Must |
+| FR-37 | The shell follows the decisions of 2026-12-24 that need no new data: labels in header capitalisation, Rename in the chapter row menu, and the short corner status when the desk margin is narrow (D-12; bible §6.2, §6.3). | Must |
+| FR-38 | Every screen and state delivered by a phase is compared with its mockup and the result is recorded, as §5.4 prescribes (D-11). | Must |
 
 ### 3.4 Writing tools, pages and export
 
@@ -137,7 +143,7 @@ A first user test lets the owner write in Stesura and judge the north star (visi
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-31 | The remaining core is completed: library and onboarding, snapshots, backups, Find and Replace, editorial pages and Parts, preferences (LIB, STO-06 to STO-09, STO-11, STO-12, FIND-01, DOC-04, UX-05, UX-06, UX-07, UX-10, OPT-02, OPT-04). | Must |
+| FR-31 | The remaining core is completed: library and onboarding, snapshots, backups, Find and Replace, editorial pages and Parts added from the BOOK pane split button with the Page Kind… item (D-12), the Night and Light page profiles, preferences (LIB, STO-06 to STO-09, STO-11, STO-12, FIND-01, DOC-04, UX-05, UX-06, UX-07, UX-10, OPT-02, OPT-04). | Must |
 | FR-32 | The remaining optional features are delivered as modules until all 15 of OPT-01 exist (OUT-06 to OUT-09, ROW-06, NOT-03, NOT-06, EDT, GOA, SCR, BND, COV, LNG-07). | Must |
 | FR-33 | All baseline interface languages and dictionaries are delivered (LNG-01, LNG-02, LNG-04, LNG-05, LNG-06). | Must |
 | FR-34 | Import and export reach the specification's full set, including NEO library import (IMP-01 to IMP-04, EXP-01 to EXP-08, SCR-06). | Must |
@@ -176,6 +182,7 @@ Priority key: **Must** blocks the milestone that maps to the requirement. **Shou
 - The continuous view uses `GtkTextView`; replacing it with a custom widget is allowed only on a recorded fail of the sheet experiment (D-05). The fallback keeps every requirement, including IME, Orca and keyboard operation.
 - [ASSUMED] The supported GTK and Libadwaita floor is that of the GNOME 50 Flatpak runtime, and native CI and the development image provide the same. This replaces the current `v4_8` feature floor and the older Ubuntu 24.04 libraries (GTK 4.14, Libadwaita 1.5) on which the design bible's CSS variables and shortcuts dialog are expected to be unavailable (inferred, verify in phase 1).
 - All UI implementation within this LP — components, screens, states, motion, layout, design tokens — must comply with `docs/canon/ui-design-bible.md`. Deviations require a `<!-- CANON GAP: ... -->` flag at SP-spec time and an explicit decision logged in `docs/decisions/`.
+- The mockups in `design/mockups/` are the visual reference for composition; §5.4 states how they are used and checked (D-11).
 - Product trade-offs follow the vision's order D1 to D6 (data safety, accessibility, flow, HIG, portable core, NEO familiarity).
 
 ### 5.2 Integration boundaries
@@ -202,6 +209,19 @@ Priority key: **Must** blocks the milestone that maps to the requirement. **Shou
 - GPL-3.0-only, application ID `io.github.paolo_santucci.Stesura` and provisional icon status are preserved.
 - Work happens on short-lived branches with draft pull requests into main; merge and publication need owner authorization.
 
+### 5.4 Mockup conformance (D-11)
+
+The mockups are listed, with their requirements and phases, in `design/mockups/README.md`.
+
+1. **Precedence.** `docs/SPECIFICATION.md` decides behaviour, the design bible decides tokens, components and rules, and the mockups decide composition: the regions and their order, the controls and their kind, labels and capitalisation, menu items with their grouping and order, pane sections, and the states shown. The mockups are HTML renders, so pixel equality, font rasterisation and the sample text are not criteria.
+2. **At SP-spec time.** The SP-spec lists the mockups of its phase (plan, `mockups:` key of the milestone brief). Every element visible in them is in scope, or assigned to a later phase by the plan's gap map, or raised as a `CANON GAP`.
+3. **Before an interface lane closes.** The implementer captures each delivered screen from a real run of the candidate build, at the mockup's window size and in the mockup's state, and compares the two against the list of point 1. The means of capture is stated (the smoke run under Xvfb, or a real GNOME session).
+4. **Outcome.** Each mockup gets one result in the `DEVELOPMENT.md` checkpoint: matches; deviation fixed; `CANON GAP` with its decision; or not delivered yet, with the phase that delivers it. A comparison that was not made is recorded as not made; it is never a pass.
+5. **Later-phase elements.** An element that a mockup shows and a later phase delivers is absent from the build until then. It is never present and disabled, and never faked (§5.3).
+6. **Changing a mockup.** The mockups change only with the owner's approval, in the same pull request as the design bible when a rule changes.
+7. **Owner checks.** Owner checks 1 and 2 and the first user test include a side-by-side look at the mockups of the delivered screens.
+8. **Screens without a mockup.** Where `design/mockups/README.md` lists none, the phase follows the design bible alone and records "no mockup", unless the owner approves one first.
+
 ---
 
 ## 6. High-Level Roadmap
@@ -218,6 +238,12 @@ flowchart TD
     P3 --> P6
     P5 --> P6
     P6 --> C1{{Owner check 1}}
+    C1 --> P6A[6A Shell hosts and mockup alignment]
+    P6A --> P7
+    P6A --> P8
+    P6A --> P9
+    P6A --> P10
+    P6A --> P11
     C1 --> P7[7 Notes and Darlings]
     C1 --> P8[8 Outline and Cards]
     C1 --> P9[9 Italian spelling]
@@ -246,20 +272,21 @@ flowchart TD
 | 4 | Content model and on-disk format freeze, generalised journal, conflict resolution, library resilience | Versioned format with lossless round-trip | FR-06, FR-07, FR-08, FR-09, FR-10 | Phase 1 |
 | 5 | History separated from persistence, grouping, off-thread flush, composite actions, change reporting, chapter-boundary rules | GTK-free editing session ready for views | FR-11, FR-13 | Phase 4 |
 | 6 | Continuous multi-chapter editor with sheets, project window, titles, Enter gestures, formatting, failure UX, test library | Release-profile bundle and owner check 1 | FR-12, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-30 | Phases 2, 3, 5 |
-| 7 | Notes, placeholders, Darlings and their views and pane contents | Recoverable writing tools | FR-22, FR-23, FR-30 | Phase 6 |
-| 8 | Outline List and Cards module | Structure views sharing the session | FR-24, FR-25, FR-05, FR-30 | Phases 6, 7 |
-| 9 | Italian spellcheck | On-demand spelling in the Flatpak | FR-26, FR-30 | Phase 6 |
-| 10 | Layout core promoted from the spike; new paginated widget; Page views module | Single and facing pages, owner check 2 | FR-27, FR-28, FR-05, FR-30 | Phases 3, 6 |
-| 11 | Basic narrative preview and PDF export | Offline PDF in the sandbox | FR-29, FR-30 | Phases 3, 4, 6 |
-| 12 | User-test readiness: full gates, audit, licence inventory, install steps, acceptance checklist, known limitations | First user-test candidate | FR-01 to FR-30 (verification) | Phases 7 to 11 and owner check 2 |
-| 13 | Core completion (outline) | Complete always-on core | FR-31 | Phase 12 |
-| 14 | Remaining feature modules (outline) | 15 modules | FR-32, FR-05 | Phase 13 |
+| 6A | Shell hosts for later views, pane sections, menus and feature settings; label, row menu and corner status alignment; mockup check of the screens already built | Shell that later phases extend without editing the same files | FR-36, FR-37, FR-38, FR-30 | Phase 6 |
+| 7 | Notes, placeholders, Darlings and their views and pane contents | Recoverable writing tools | FR-22, FR-23, FR-30, FR-38 | Phase 6; interface lanes also 6A |
+| 8 | Outline List and Cards module | Structure views sharing the session | FR-24, FR-25, FR-05, FR-30, FR-38 | Phases 6, 6A, 7 |
+| 9 | Italian spellcheck | On-demand spelling in the Flatpak | FR-26, FR-30, FR-38 | Phase 6; interface lane also 6A |
+| 10 | Layout core promoted from the spike; new paginated widget; Page views module | Single and facing pages, owner check 2 | FR-27, FR-28, FR-05, FR-30, FR-38 | Phases 3, 6; integration lane also 6A |
+| 11 | Basic narrative preview and PDF export | Offline PDF in the sandbox | FR-29, FR-30, FR-38 | Phases 3, 4, 6; interface lane also 6A |
+| 12 | User-test readiness: full gates, audit, licence inventory, install steps, acceptance checklist, known limitations | First user-test candidate | FR-01 to FR-30, FR-36 to FR-38 (verification) | Phases 6A, 7 to 11 and owner check 2 |
+| 13 | Core completion (outline) | Complete always-on core | FR-31, FR-38 | Phase 12 |
+| 14 | Remaining feature modules (outline) | 15 modules | FR-32, FR-05, FR-38 | Phase 13 |
 | 15 | Import, export, publication, languages (outline) | Full interchange and localization | FR-33, FR-34 | Phase 13 |
-| 16 | Parity audit, hardening, release pipeline (outline) | Stesura 1.0 | FR-35 | Phases 14, 15 |
+| 16 | Parity audit, hardening, release pipeline (outline) | Stesura 1.0 | FR-35, FR-38 | Phases 14, 15 |
 
 ### 6.1 Acceptance gates
 
-Every phase also passes the `AGENTS.md` section 5 gates on the exact candidate commit and records evidence and gaps in `DEVELOPMENT.md`.
+Every phase also passes the `AGENTS.md` section 5 gates on the exact candidate commit and records evidence and gaps in `DEVELOPMENT.md`. Every phase that delivers interface also records the mockup check of §5.4 for the mockups §6.2 assigns to it.
 
 | Phase | Gate (all pass/fail) |
 |-------|----------------------|
@@ -269,6 +296,7 @@ Every phase also passes the `AGENTS.md` section 5 gates on the exact candidate c
 | 4 | Property and golden round-trip tests for every modelled element; unsupported content preserved or refused; fault injection at every journal step; conflict and damaged-book tests leave the library usable; format recorded in an ADR. |
 | 5 | GTK-free tests for grouping, 50 or more actions, Undo and Redo returning caret, flush without blocking the history, composite text and structure actions, and every boundary-key case; latency and memory measured. |
 | 6 | Input-path smokes (keys, cut, paste, drag, delete, Undo) keep buffer and model equal across chapter boundaries; NFR-01 measured; save-failure test keeps prose; **owner check 1** on real GNOME Wayland (writing, cross-chapter selection, scroll and resize, IME, Orca, keyboard only) with no open data-loss defect. |
+| 6A | With no optional module compiled, no switcher, section, menu entry or Preferences entry is shown for a feature that does not exist; a test-only view, pane section, menu entry and module each appear through their host without a change to the host's file; labels, Rename and the short corner status match the bible; the mockup check of the screens already built is recorded. |
 | 7 | Placeholder follows moved text and never exports; Darlings restore after structural change and restart; interrupted operations recover. |
 | 8 | ROW-01 to ROW-05 checks with 1, 2, 4 and 8 columns; each pointer action has a keyboard equivalent; Cards off and omitted loses nothing. |
 | 9 | Offline Flatpak test with Italian fixtures (accents, elisions, personal words); no underline before the author asks. |
@@ -276,6 +304,24 @@ Every phase also passes the `AGENTS.md` section 5 gates on the exact candidate c
 | 11 | Fixture PDF has expected pages, embedded fonts and selectable text; preview matches PDF; cancel works; no silent overwrite. |
 | 12 | Every item of the `docs/IMPLEMENTATION.md` candidate bar is evidenced; delivered BEN limits met; install and isolation steps and manual checklist written; no known critical defect. |
 | 13 to 16 | Defined when re-specified; the 1.0 bar is specification §19.3 with E2E-01 to E2E-20. |
+
+### 6.2 Mockup scope and parallel lanes
+
+A lane is a part of a phase that one contributor can build and test on its own branch, with its own modules. The plan names the lanes and their order; the SP-plan of each phase confirms the file ownership before work starts. Core lanes (GTK-free) of phases 7 to 11 start at owner check 1, together with phase 6A; interface lanes start when the phase 6A hosts are merged, so that no two lanes edit the same shell file.
+
+| Phase | Mockups checked (`design/mockups/`) | What the phase adds against them |
+|-------|--------------------------------------|----------------------------------|
+| 6A | 01, 02, 03, 09, 12, 21, 23 to 28 | Hosts (view stack, MARGIN sections, grouped menus, Preferences with Features); header capitalisation; Rename in the row menu (08); short corner status; first recorded check of every screen already built |
+| 7 | 01, 08, 11, 14, 17 | Notes view; chapter note under each BOOK row; placeholder popover; MARGIN sections Placeholders and Darlings from this chapter, with the notes page link; Darlings view; Move to Darlings in the row menu; view switcher becomes visible |
+| 8 | 15, 16 | Outline as list and as cards; Outline in the view switcher |
+| 9 | none | Spelling underline and suggestions menu, by the design bible |
+| 10 | none (22 for the page settings it needs) | Single and facing page views, by the design bible |
+| 11 | none | Preview and export, by the design bible; Export entry in the main menu (12) |
+| 12 | all delivered | One recorded check of every delivered screen on the candidate |
+| 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf |
+| 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; section cards in MARGIN; loose cards; covers |
+| 15 | 08 | Export Chapter… in the row menu |
+| 16 | all | Final check of every mockup as part of the parity audit |
 
 ---
 
@@ -303,6 +349,9 @@ Every phase also passes the `AGENTS.md` section 5 gates on the exact candidate c
 | R-18 | Missing keyboard smoke, audit and branch protection leave the first-test and CI-07 bars unmet. | Medium | Medium | Add smoke and audit in phase 2; record the branch-protection limit and resolve before release. |
 | R-19 | A sandbox-only test library hides portal behaviour needed by LIB-06 and PKG-04. | Medium | Medium | Keep file access behind an interface; validate portals early in phase 13 (SP-03). |
 | R-20 | The detailed scope before the first test is large, so author feedback arrives late. | Medium | Medium | Owner checks 1 and 2; phases 7 to 11 are independent enough to be planned as small milestones. |
+| R-21 | The mockups are HTML renders: treating them as pixel targets wastes work, and ignoring them lets the build drift from the approved composition. | Medium | Medium | §5.4: composition only, explicit precedence, one recorded result per mockup, changes only with owner approval. |
+| R-22 | Lanes that run in parallel edit the same shell files (project window, BOOK and MARGIN panes, menus, shortcut table, catalogs) and collide or overwrite each other. | High | Medium | Phase 6A builds the hosts first; each lane owns its modules and registers through a host; the shortcut table and the catalogs are the only shared files, merged one lane at a time. |
+| R-23 | A mockup shows elements of a later phase, and a contributor builds them early or leaves a disabled control. | Medium | Medium | The gap map assigns every element to one phase; §5.4 point 5 and §5.3 forbid fake controls; the 6A gate tests the empty hosts. |
 
 ---
 
@@ -354,6 +403,7 @@ All items are defensible defaults chosen without asking; the owner reviews them 
 | Desk / sheet | The area around the page, and the page surface on which text is written. |
 | E2E | End-to-end acceptance scenario (specification §18.1). |
 | Editing session | The per-book state that applies edits and owns the Undo history. |
+| Host | A shell element that later phases extend by registering a view, pane section, menu entry or settings page, without editing the host's file. |
 | Feature module / registry | An independent optional feature, and the core list of all such features and their state. |
 | First user test | The candidate defined in `docs/IMPLEMENTATION.md`; not a release. |
 | Flatpak / portal | The application packaging format, and the sandbox's mediated access to system services. |
@@ -361,7 +411,9 @@ All items are defensible defaults chosen without asking; the owner reviews them 
 | HIG | GNOME Human Interface Guidelines. |
 | IME / preedit / surrounding text | Input method; its uncommitted composing text; the context it reads around the caret. |
 | Journal / intent | The durable record that lets a multi-file write be replayed after interruption. |
+| Lane | A part of a phase that can be built and tested on its own branch in parallel with other lanes (§6.2). |
 | LP / SP-spec, SP-plan | This long-cycle specification and its plan; the per-phase specification and plan derived from it. |
+| Mockup / gap map | An approved render of a screen in `design/mockups/`; the plan's table that assigns each difference between the build and the mockups to a milestone and lane. |
 | Module IDs (LIB, DOC, TIT, EDT, OUT, ROW, NOT, LNG, FIND, GOA, SCR, BND, COV, IMP, EXP, UX, NAT, KEY, OPT, MOD, DAT, STO, PAG, PORT, PKG, SEC, CI) | Requirement families of the specification. |
 | NEO / parity | The reference application at its pinned commit; parity means the same outcomes, not the same behaviour. |
 | Owner / owner check | The project owner; a short hands-on session by the owner on real GNOME. |
@@ -379,4 +431,13 @@ All items are defensible defaults chosen without asking; the owner reviews them 
 
 ## 10. Spec Impact (conditional)
 
-N/A — new specification, not a revision of an earlier LP-spec.
+Revision of 2026-12-24, requested by the owner after the mockup set and the comparison of the build at `0c66aed` with it.
+
+| Change | Sections | Effect on phases |
+|--------|----------|------------------|
+| Mockups become the visual reference, with a recorded check per interface phase | D-11, FR-38, §5.1, §5.4, §6.1, R-21, R-23 | Every interface phase gains the check; phase 12 and phase 16 run it on everything delivered |
+| BOOK pane, MARGIN cards, split button, Page Kind…, short corner status and label capitalisation recorded | D-12, FR-31, FR-37 | The parts that need no new data move to phase 6A; page kinds stay in phase 13 (DOC-04), section cards in MARGIN in phase 14 (OUT-08) |
+| New phase 6A, shell hosts and mockup alignment | FR-36, FR-37, §6, §6.1 | Runs right after owner check 1; the interface lanes of phases 7 to 11 depend on it; their core lanes do not |
+| Parallel lanes | §6.2, R-22, glossary | Phases are split into lanes in the plan; no requirement is added or removed |
+
+The first user-test bar (D-02) and the non-goals of §2 are unchanged: nothing listed there as "not before the first user test" moves earlier. FR-19 named the Notes, Outline and Darlings views in phase 6; the build delivers the Manuscript view only, because a control for a view that does not exist is forbidden (§5.3). The view stack is completed by phase 6A (host), phase 7 (Notes, Darlings) and phase 8 (Outline).

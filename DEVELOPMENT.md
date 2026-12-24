@@ -1488,3 +1488,24 @@ Documentation only: no code, no tests. Requirement IDs: UX-14, OUT-08, DOC-04, K
 **Also decided by the owner the same day.** The row menu gets a "Page Kind…" item that opens the grouped list of kinds; the right corner status drops the book total when the desk margin is too narrow for it; button and menu labels use header capitalisation ("New Chapter"). The build's labels are not changed here.
 
 **Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in the milestone where `docs/IMPLEMENTATION.md` schedules them; this checkpoint does not change the roadmap.
+
+## Mockup set, gap map and parallel lanes in the 1.0 plan (2026-12-24)
+
+Documentation and design files only: no code changed, so no Rust gate applies and the application workflow is not run for this change (not run is not green). Requirement IDs: UX-14, UX-16, DOC-04, OPT-01 (scheduling only); LP-spec D-11, D-12, FR-36 to FR-38.
+
+**Owner request.** After approving the mockups, the split button and the three smaller points, the owner asked for the gaps between the build and the mockups to be verified, added to `lp-20261217-stesura-1-0-spec.md` and `lp-20261217-stesura-1-0-plan.md` in the remaining or new milestones, parallelised as far as possible, and for a directive to check the interface against the mockups.
+
+**Gap check.** The interface code on main at `0c66aed` was read and compared with the 28 mockups. The application was not run and no screenshot of the build was taken, so this is a comparison of code with mockups, not of screens. One item (chapter note under the BOOK rows) rests on a search of `src/ui/book_pane.rs`, not on a full reading. The result is the gap map G-01 to G-28 in the plan, §6.
+
+**Changes.**
+- `design/mockups/`: the 28 mockups as PNG files at 1x (1440 × 900; two at 400 × 860), rendered on 2026-12-24, with `README.md` as the index (what each shows, requirements, milestone).
+- LP-spec: owner decisions D-11 (mockups are the visual reference) and D-12 (BOOK pane decisions); FR-36 (shell hosts), FR-37 (label, row menu and corner status alignment), FR-38 (mockup check); §5.4 "Mockup conformance"; phase 6A in the roadmap and gates; §6.2 mockup scope and lanes; risks R-21 to R-23; §10 filled as a revision.
+- LP-plan: Milestone 6A; the mockup gap map; "Parallel work" with lane rules and waves A to F; lanes, mockups and a mockup criterion in M7 to M16; `mockups`, `gaps` and `lanes` keys in the briefs; M12 now also waits for M6A; §8 entry.
+- Design bible: §9.1 "Mockups".
+
+**Not changed.** The first user-test bar and the spec non-goals. Page kinds with the split button, Find and Replace, page profiles, onboarding and the bookshelf stay in M13; goals, focus modes, MARGIN cards, loose cards and covers in M14. `AGENTS.md` and `docs/IMPLEMENTATION.md` are untouched.
+
+**Known gaps.** No mockup exists for spelling, page views or the PDF preview. How the smoke run captures a screenshot under Xvfb is not designed yet; lane 6A-D owns it. The lanes are the intended split and each SP-plan must confirm file ownership.
+
+**Next step.** After owner check 1 is recorded, wave A of the plan: lanes 6A-A and 6A-B, with the core lanes of M7, M9, M10 and M11.
+

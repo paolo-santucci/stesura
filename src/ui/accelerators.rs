@@ -300,6 +300,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.preferences",
+        accelerators: &["<Primary>comma"],
+        scope: Scope::Window,
+        label: || gettext("Preferences"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.show-shortcuts",
         accelerators: &["<Primary>question"],
         scope: Scope::Window,
@@ -491,6 +499,7 @@ mod tests {
             "win.zoom-in",
             "win.zoom-out",
             "win.zoom-reset",
+            "win.preferences",
             "win.show-shortcuts",
             "win.library",
         ];
@@ -516,6 +525,32 @@ mod tests {
             entry_of("win.move-chapter-down").accelerators,
             ["<Primary><Shift>Down"]
         );
+    }
+
+    #[test]
+    fn preferences_is_ctrl_comma_in_the_window_scope_and_general_section() {
+        let all: Vec<_> = SHORTCUTS
+            .iter()
+            .filter(|entry| entry.action == "win.preferences")
+            .collect();
+        assert_eq!(all.len(), 1, "one entry");
+        assert_eq!(all[0].accelerators, ["<Primary>comma"]);
+        assert_eq!(all[0].scope, Scope::Window);
+        assert_eq!(all[0].section, Section::General);
+        assert_eq!((all[0].label)(), "Preferences");
+        assert!(!all[0].overrides_text_view);
+    }
+
+    #[test]
+    fn no_entry_uses_ctrl_1_to_9() {
+        for entry in SHORTCUTS {
+            for accelerator in entry.accelerators {
+                let digit = accelerator
+                    .strip_prefix("<Primary>")
+                    .is_some_and(|key| matches!(key.as_bytes(), [b'1'..=b'9']));
+                assert!(!digit, "{} uses {accelerator}", entry.action);
+            }
+        }
     }
 
     #[test]

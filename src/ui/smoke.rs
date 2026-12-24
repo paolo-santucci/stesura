@@ -1,5 +1,6 @@
 //! The `--smoke` run of the binary on a synthetic library.
 
+mod alignment;
 mod continuous_editor;
 mod editor_modules;
 mod failure;
@@ -83,6 +84,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     failure_smoke::run(&app)?;
     launch::run()?;
     hosts::run();
+    alignment::run();
     #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
     editor_modules::run_all();

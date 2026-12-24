@@ -9,8 +9,11 @@ use super::book_editor::BookEditor;
 use super::book_shell::{self, BookShell};
 use super::caret_memory::CaretMemory;
 use super::error_text::message;
-use super::feature_actions;
+use super::feature_state::FeatureState;
+use super::hosts::{BookHosts, Owner};
 use super::library_view::ShelfWidgets;
+use super::preferences::features_page::{features_page, FeaturesContext};
+use super::preferences::{Preferences, PreferencesPageItem};
 use super::smoke::keyboard::{report, Line};
 use super::style::margin;
 use super::APP_ID;
@@ -19,9 +22,8 @@ use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::rc::Rc;
-use stesura_core::features::{FeatureRegistry, Platform};
-use stesura_core::storage::{Library, LibraryState};
+use std::rc::{Rc, Weak};
+use stesura_core::storage::Library;
 use uuid::Uuid;
 
 /// The window's state: the library, the two pages and the book that is open.
@@ -46,10 +48,16 @@ pub(super) struct Workspace {
     /// True from a close request until the wait for a clean session ends: the
     /// pump waits for one caller at a time.
     pub(super) closing: Cell<bool>,
-    registry: FeatureRegistry,
-    /// The library settings as read when the window was built; defaults when
-    /// `library.toml` could not be read, and then nothing is written over it.
-    library_state: LibraryState,
+    /// The feature flags as read when the window was built (defaults when
+    /// `library.toml` could not be read, and then nothing is written over it)
+    /// and the actions registered for them.
+    #[allow(
+        dead_code,
+        reason = "the contribute hook of the main menu task reads it when a book opens (Milestone 6A)"
+    )]
+    pub(super) features: Rc<FeatureState>,
+    /// The Preferences window; it has pages only where a module is compiled in.
+    pub(super) preferences: Preferences,
 }
 
 pub(super) fn build_window(
@@ -61,12 +69,10 @@ pub(super) fn build_window(
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&stack));
     let window = main_window(app, &toasts);
-    // A damaged settings file must not stop the books from opening.
-    let (library_state, library_state_error) = match library.library_state() {
-        Ok(library_state) => (library_state, None),
-        Err(error) => (LibraryState::default(), Some(error)),
-    };
-    if let Some(error) = library_state_error {
+    // A damaged settings file must not stop the books from opening: the state
+    // is the default one, the error is printed once and the file is not written.
+    let (features, features_error) = FeatureState::new(&library, &window, app);
+    if let Some(error) = features_error {
         eprintln!("{}", message(&error));
     }
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
@@ -75,7 +81,12 @@ pub(super) fn build_window(
     back.update_property(&[gtk::accessible::Property::Label(&gettext(
         "Back to the library",
     ))]);
-    let state = Rc::new(Workspace {
+    let state = Rc::new_cyclic(|weak| Workspace {
+        preferences: build_preferences(
+            &features,
+            features_context(&library, &window, app, &toasts, weak.clone()),
+        ),
+        features,
         library,
         current: RefCell::new(None),
         shell: RefCell::new(None),
@@ -88,26 +99,80 @@ pub(super) fn build_window(
         toasts,
         memory: Rc::new(CaretMemory::default()),
         closing: Cell::new(false),
-        registry: FeatureRegistry::compiled(),
-        library_state,
     });
     connect_shelf(&state);
     connect_back(&state);
     install_library_action(&window, &state);
     book_shell::install_accelerators(app);
-    feature_actions::register(
-        &window,
-        app,
-        &state.registry,
-        state.library_state.features(),
-        Platform::GnomeDesktop,
-    );
+    install_preferences_action(&window, &state);
     connect_close_request(&window, &state);
     connect_deactivation(&window, &state);
     state.refresh_library();
     window.present();
     state.shelf.entry.grab_focus();
     (window, state)
+}
+
+/// What the Features page needs from the window. The hosts and the toast overlay
+/// are looked up when a switch is flipped, and the workspace is held weakly so
+/// that the Preferences window it owns does not keep it alive.
+fn features_context(
+    library: &Library,
+    window: &adw::ApplicationWindow,
+    app: &adw::Application,
+    toasts: &adw::ToastOverlay,
+    workspace: Weak<Workspace>,
+) -> FeaturesContext {
+    let toasts = toasts.clone();
+    FeaturesContext {
+        library: library.clone(),
+        window: window.clone(),
+        app: app.clone(),
+        hosts: Rc::new(move || {
+            let state = workspace.upgrade()?;
+            let editor = state.current.borrow().clone()?;
+            let hosts: BookHosts = editor.page().hosts.clone();
+            Some(hosts)
+        }),
+        show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
+        handler_runs: Rc::new(Cell::new(0)),
+    }
+}
+
+/// The Preferences window of this build: the Features page when the build
+/// offers a feature, and no page, so no content, when it offers none.
+fn build_preferences(features: &Rc<FeatureState>, context: FeaturesContext) -> Preferences {
+    let mut preferences = Preferences::new();
+    if features_page(features, &context).is_none() {
+        return preferences;
+    }
+    let features = Rc::clone(features);
+    let page = PreferencesPageItem::new("features", Owner::Shell, move || {
+        features_page(&features, &context).unwrap_or_default()
+    });
+    preferences
+        .add_page(page)
+        .expect("the Features page is the only page registered at start");
+    preferences
+}
+
+/// Registers `win.preferences` (the Preferences dialog) when there is something
+/// to show. Without content the action does not exist, so its shortcut does
+/// nothing and the shortcuts dialog lists no row for it (FR-18).
+fn install_preferences_action(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
+    if !state.preferences.has_content() {
+        return;
+    }
+    let action = gio::SimpleAction::new("preferences", None);
+    let weak = Rc::downgrade(state);
+    let weak_window = window.downgrade();
+    action.connect_activate(move |_, _| {
+        let (Some(state), Some(window)) = (weak.upgrade(), weak_window.upgrade()) else {
+            return;
+        };
+        state.preferences.present(&window);
+    });
+    window.add_action(&action);
 }
 
 /// The library page: its own header bar over the shelf.

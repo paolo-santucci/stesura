@@ -277,6 +277,7 @@ impl BookEditor {
             editor.page.view.connect_layout_changed(move || {
                 if let Some(editor) = weak.upgrade() {
                     editor.place_heads();
+                    editor.place_desk_margin();
                 }
             });
         }
@@ -615,6 +616,19 @@ impl BookEditor {
         let mut heads = self.heads.borrow_mut();
         heads.set_look(&theme, view.zoom());
         heads.place(&placements, f64::from(theme.pad_top), BODY_SIZE_PX);
+    }
+
+    /// Tells the project page how much desk is free at the right of the
+    /// visible sheet, so that the right corner label can take its short form
+    /// (FR-28). Nothing is told while no sheet is visible.
+    fn place_desk_margin(&self) {
+        let view = &self.page.view;
+        // Every sheet has the same column, so the first visible one decides.
+        let Some((_, sheet)) = view.sheet_rects().into_iter().next() else {
+            return;
+        };
+        let free = f64::from(view.width()) - (sheet.x + sheet.width);
+        self.page.project.set_desk_margin(free.floor() as i32);
     }
 
     /// The pump's callback: the flush state changed.

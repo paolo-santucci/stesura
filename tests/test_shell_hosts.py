@@ -40,7 +40,7 @@ class ProjectWindowSplit(unittest.TestCase):
         self.assertIn("struct MainMenu", MAIN_MENU.read_text(encoding="utf-8"))
         corner = CORNER.read_text(encoding="utf-8")
         self.assertIn("struct Corner", corner)
-        self.assertIn("const DESK_LABEL_MARGIN", corner)
+        self.assertIn("DESK_LABEL_MARGIN", corner)
         parent = PROJECT_WINDOW.read_text(encoding="utf-8")
         self.assertNotIn("struct Corner", parent)
         self.assertNotIn("const DESK_LABEL_MARGIN", parent)

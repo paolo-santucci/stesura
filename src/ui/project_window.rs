@@ -30,10 +30,10 @@ use gettextrs::gettext;
 mod corner;
 mod main_menu;
 
-use self::corner::Corner;
+use self::corner::{Corner, StatusState};
 use self::main_menu::MainMenu;
 use super::book_pane::BookPane;
-use super::corner_status::{placement, CornerText, Placement};
+use super::corner_status::{placement, CornerText, Placement, COMPACT_BREAKPOINT_SP};
 use super::hosts::menu_host::MenuHost;
 use super::hosts::slots::{order_of, VIEW_ORDER};
 use super::hosts::view_host::{ViewHost, ViewItem};
@@ -43,9 +43,6 @@ use super::save_banner::SaveBanner;
 
 /// Width in sp below which both panes overlay the page (`breakpoint.narrow`).
 const NARROW_BREAKPOINT_SP: u32 = 720;
-/// Width in sp below which the corner status moves into the header subtitle
-/// (`breakpoint.compact`). It mirrors the private constant of `corner_status`.
-const COMPACT_BREAKPOINT_SP: u32 = 600;
 /// Pane width range of bible 5, in sp.
 const PANE_MIN_WIDTH_SP: f64 = 200.0;
 const PANE_MAX_WIDTH_SP: f64 = 360.0;
@@ -120,6 +117,8 @@ pub(super) struct ProjectPage {
     header: adw::HeaderBar,
     left: Corner,
     right: Corner,
+    /// The full corner text and what the short form of the right label needs.
+    status: Rc<StatusState>,
     /// True while `breakpoint.compact` applies.
     compact: Rc<Cell<bool>>,
     /// Kept so that the breakpoint handler can tell the view host the width,
@@ -188,6 +187,7 @@ impl ProjectPage {
             header,
             left,
             right,
+            status: Rc::new(StatusState::new()),
             compact: Rc::new(Cell::new(false)),
             hosts: hosts.clone(),
         };
@@ -259,11 +259,9 @@ impl ProjectPage {
         self.left.show_at(decided.left);
         self.right.show_at(decided.right);
         if self.compact.get() {
-            let both = CornerText {
-                left: self.left.desk.label().to_string(),
-                right: self.right.desk.label().to_string(),
-            };
-            self.title.set_subtitle(&both.subtitle());
+            // Always the full text: the short form is only for the desk label.
+            let both = self.status.text.borrow().subtitle();
+            self.title.set_subtitle(&both);
         } else {
             self.title.set_subtitle("");
         }
@@ -290,6 +288,23 @@ impl ProjectPage {
         &self.right.desk
     }
 
+    /// The corner label at the bottom left of the desk, which never takes the
+    /// short form (FR-28).
+    pub(super) fn left_status(&self) -> &gtk::Label {
+        &self.left.desk
+    }
+
+    /// The corner text as the shell last received it, in full.
+    pub(super) fn status_text(&self) -> CornerText {
+        self.status.text.borrow().clone()
+    }
+
+    /// The text of the header subtitle: the corner status in full, in the
+    /// compact layout, and empty otherwise.
+    pub(super) fn status_subtitle(&self) -> String {
+        self.title.subtitle().to_string()
+    }
+
     /// The status label that is on screen now: the desk label, or the pane footer
     /// label while the margin pane is open. `None` when the status sits in the
     /// header subtitle (narrow window), where F6 has nothing to land on.
@@ -314,15 +329,45 @@ impl ProjectPage {
     }
 
     /// Shows both corner labels, wherever the layout puts them.
+    ///
+    /// The full right text is measured once per change of that text; the desk
+    /// label then shows the form that fits the last desk margin (FR-28).
     pub(super) fn set_status(&self, text: &CornerText) {
+        let right_changed = self.status.text.borrow().right != text.right;
+        self.status.text.replace(text.clone());
         self.left.set_text(&text.left);
         self.right.set_text(&text.right);
+        if right_changed {
+            self.status.full_px.set(self.right.desk_text_width());
+        }
+        self.right.show_form(&self.status);
         self.place_status();
     }
 
+    /// Tells the free desk width at the right of the visible sheet, in px,
+    /// and shows the form of the right desk label that fits it (FR-28, FR-29).
+    pub(super) fn set_desk_margin(&self, px: i32) {
+        self.status.margin_px.set(px);
+        self.right.show_form(&self.status);
+    }
+
+    /// The width of the full right label on the desk, in px, as measured by
+    /// [`ProjectPage::set_status`].
+    pub(super) fn full_status_px(&self) -> i32 {
+        self.status.full_px.get()
+    }
+
+    /// How many announcements [`ProjectPage::announce`] made.
+    pub(super) fn announcements(&self) -> usize {
+        self.status.announced.get()
+    }
+
     /// Announces `message` politely (a save error, from
-    /// [`announcement`](super::corner_status::announcement)).
+    /// [`announcement`](super::corner_status::announcement)). The live region
+    /// is the desk label whatever form it shows, so the announcement does not
+    /// depend on the form (FR-31).
     pub(super) fn announce(&self, message: &str) {
+        self.status.announced.set(self.status.announced.get() + 1);
         self.right.announce(message);
     }
 

@@ -21,4 +21,5 @@ pub(super) fn run_all() {
     unregister::run();
     #[cfg(feature = "fixture")]
     fixture::run();
+    wired::run();
 }

@@ -4,12 +4,41 @@
 //! The parent module decides where each label is shown (see
 //! [`layout`](super::layout)); this module only owns the widgets.
 
+use std::cell::{Cell, RefCell};
+
 use adw::prelude::*;
 
-use super::super::corner_status::Placement;
+use super::super::corner_status::{
+    corner_form, CornerForm, CornerText, Placement, DESK_LABEL_MARGIN,
+};
 
-/// Distance of the desk labels from the window edge (bible 5 `space.unit` steps).
-pub(super) const DESK_LABEL_MARGIN: i32 = 12;
+/// The corner status as the shell last received it, and what the short form
+/// needs to decide: the full text, its width and the desk margin.
+///
+/// The full text stays here because the desk label may show the short form
+/// while the pane footer and the compact subtitle always use the full one.
+pub(super) struct StatusState {
+    /// The last text of both corners, in full.
+    pub(super) text: RefCell<CornerText>,
+    /// Width of the full right text on the desk label, measured once per text.
+    pub(super) full_px: Cell<i32>,
+    /// Free desk width at the right of the visible sheet. Before the first
+    /// layout nothing narrows the label, so it starts at the maximum.
+    pub(super) margin_px: Cell<i32>,
+    /// How many announcements the live region received (observed by the smoke).
+    pub(super) announced: Cell<usize>,
+}
+
+impl StatusState {
+    pub(super) fn new() -> Self {
+        StatusState {
+            text: RefCell::new(CornerText::default()),
+            full_px: Cell::new(0),
+            margin_px: Cell::new(i32::MAX),
+            announced: Cell::new(0),
+        }
+    }
+}
 
 /// One corner label on the desk and its twin in the footer of the pane on the
 /// same side. Cloning shares the widgets.
@@ -71,6 +100,27 @@ impl Corner {
     pub(super) fn set_text(&self, text: &str) {
         self.desk.set_label(text);
         self.footer_label.set_label(text);
+    }
+
+    /// The width in px of the text the desk label shows now, without its margins.
+    ///
+    /// A measure first, so that the style (the caption font) is resolved and
+    /// the label's layout carries it; the width then is the label's own text
+    /// width whatever the allocation.
+    pub(super) fn desk_text_width(&self) -> i32 {
+        self.desk.measure(gtk::Orientation::Horizontal, -1);
+        self.desk.layout().pixel_size().0
+    }
+
+    /// Shows on the desk label the text of the form that fits `margin_px`.
+    /// The footer twin is not touched: it always has the full text.
+    pub(super) fn show_form(&self, state: &StatusState) {
+        let text = state.text.borrow();
+        let shown = match corner_form(state.margin_px.get(), state.full_px.get()) {
+            CornerForm::Full => &text.right,
+            CornerForm::Short => &text.right_short,
+        };
+        self.desk.set_label(shown);
     }
 
     /// Announces `message` politely from the desk label. The label is always

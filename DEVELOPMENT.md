@@ -1487,4 +1487,4 @@ Documentation only: no code, no tests. Requirement IDs: UX-14, OUT-08, DOC-04, K
 
 **Open (bible section 10).** How to change a page's kind from the row menu; the right corner status is wider than the desk margin when only BOOK is open at 1440 px; header capitalisation of "New chapter".
 
-**Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in dependency order after the notes milestone.
+**Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in the milestone where `docs/IMPLEMENTATION.md` schedules them; this checkpoint does not change the roadmap.

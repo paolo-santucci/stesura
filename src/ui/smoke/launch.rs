@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 const WAIT: Duration = Duration::from_secs(10);
 
 /// The first widget under `root` (itself included) with the widget name `name`.
-fn find_named(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+pub(super) fn find_named(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     if root.widget_name() == name {
         return Some(root.clone());
     }
@@ -33,7 +33,7 @@ fn find_named(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
 }
 
 /// Whether any widget under `root` (itself included) is a `T`.
-fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
+pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
     if root.is::<T>() {
         return true;
     }
@@ -53,7 +53,7 @@ fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
 ///
 /// # Panics
 /// When the single-view chrome or the menu differs from that.
-fn assert_single_view_chrome(content: &gtk::Widget) {
+pub(super) fn assert_single_view_chrome(content: &gtk::Widget) {
     let views = find_named(content, "view-host")
         .and_downcast::<adw::ViewStack>()
         .expect("the open book has a view host");
@@ -83,6 +83,57 @@ fn assert_single_view_chrome(content: &gtk::Widget) {
         sections,
         [Some(format), Some(chapter)],
         "the main menu lists the Format and Chapter sections only"
+    );
+}
+
+/// The page stack of the window under `content`, found by its widget name.
+///
+/// The lookup is by name because a window may hold other stacks (the Go to
+/// popover, the view host), and the first stack found is not the page stack.
+///
+/// # Panics
+/// When no widget under `content` is a stack named `page-stack`.
+pub(super) fn page_stack(content: &gtk::Widget) -> gtk::Stack {
+    find_named(content, "page-stack")
+        .and_downcast::<gtk::Stack>()
+        .expect("the window has a widget named page-stack")
+}
+
+/// Checks that the stack lookup does not fall back to another stack: a tree
+/// that holds a `gtk::Stack` without the name `page-stack` yields no widget by
+/// that name, and the scenario's lookup panics with `page-stack` in its message.
+///
+/// # Panics
+/// When the lookup finds a stack that is not named `page-stack`, or fails with
+/// a message that does not name it.
+pub(super) fn assert_lookup_never_falls_back() {
+    let decoy = gtk::Stack::new();
+    decoy.set_widget_name("other-stack");
+    let tree = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    tree.append(&decoy);
+    let content: gtk::Widget = tree.upcast();
+    assert!(
+        find_named(&content, "page-stack").is_none(),
+        "a stack with another name was taken for the page stack"
+    );
+    // The panic is expected: keep its report off stderr while it runs.
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| page_stack(&content)));
+    std::panic::set_hook(hook);
+    let payload = outcome.expect_err("the lookup must fail on a tree without page-stack");
+    let message = payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+        })
+        .unwrap_or_default();
+    assert!(
+        message.contains("page-stack"),
+        "the failure does not name page-stack: {message}"
     );
 }
 
@@ -126,9 +177,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let create = find_named(&content, "new-book")
         .and_downcast::<gtk::Button>()
         .expect("the shelf has a New book button");
-    let stack = find_named(&content, "page-stack")
-        .and_downcast::<gtk::Stack>()
-        .expect("the window has a widget named page-stack");
+    let stack = page_stack(&content);
     assert_eq!(stack.visible_child_name().as_deref(), Some("library"));
 
     entry.set_text("Il faro");

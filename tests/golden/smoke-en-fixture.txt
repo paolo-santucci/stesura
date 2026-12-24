@@ -1,4 +1,5 @@
 Launch: the shelf buttons work on an application started like the binary
+Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
 Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen
 Continuous editor: open three chapters, buffer equals projection
 Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo

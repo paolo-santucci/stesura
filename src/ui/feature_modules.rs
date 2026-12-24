@@ -17,6 +17,9 @@ pub(super) struct ModuleUi {
     pub(super) install: fn(&BookHosts) -> Result<(), HostError>,
 }
 
-/// The compiled modules in installation order. The fixture module joins this
-/// list with the fixture build (TASK-16); no other build has one.
-pub(super) const MODULES: &[ModuleUi] = &[];
+/// The compiled modules in installation order. The fixture module is listed
+/// in the fixture build only; no other build has a module.
+pub(super) const MODULES: &[ModuleUi] = &[
+    #[cfg(feature = "fixture")]
+    super::fixture_module::UI,
+];

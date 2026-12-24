@@ -27,6 +27,8 @@ mod failure_text;
 mod feature_actions;
 mod feature_modules;
 mod feature_state;
+#[cfg(feature = "fixture")]
+mod fixture_module;
 mod flush_pump;
 mod format_tags;
 mod go_to;

@@ -22,6 +22,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+pub(super) mod features_page;
+
 use super::hosts::ordered::{Keyed, Ordered};
 use super::hosts::slots::{order_of, PREFERENCES_ORDER};
 use super::hosts::{HostError, Owner};

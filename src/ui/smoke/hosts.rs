@@ -4,12 +4,17 @@
 mod dispatch;
 mod integrated;
 mod margin;
+mod row_menu;
 mod views;
 
-/// Runs every host scenario. Prints nothing; a failed check panics.
+/// Runs every host scenario, then prints one line. A failed check panics.
 pub(super) fn run() {
+    super::launch::assert_lookup_never_falls_back();
     views::run();
     margin::run();
     dispatch::run();
     integrated::run();
+    println!(
+        "Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty"
+    );
 }

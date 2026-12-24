@@ -14,16 +14,17 @@ use std::time::Duration;
 use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gdk, gio, glib};
+use stesura_core::features::FeatureRegistry;
 use uuid::Uuid;
 
-use super::accelerators::{Scope, SHORTCUTS};
+use super::accelerators::{Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chapter_label;
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::GoToPopover;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
-use super::shortcuts_dialog;
+use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
 
 /// Zoom change of one Ctrl+plus or Ctrl+minus press: one eighth, so eight
@@ -864,7 +865,39 @@ impl NavigationActions {
     /// Ctrl+question (FR-58): the shortcuts dialog, built from the table. The
     /// dialog is an excursion: the caret and scroll return when it closes (FR-50).
     fn show_shortcuts(self: &Rc<Self>) {
-        match shortcuts_dialog::build(SHORTCUTS) {
+        // A row is listed only for an action the window or the application
+        // has, so a feature or page that is not built adds no dead key.
+        let window = self.window();
+        let application = window.as_ref().and_then(|window| window.application());
+        let is_present = |name: &str| {
+            if let Some(own) = name.strip_prefix("win.") {
+                return window
+                    .as_ref()
+                    .and_then(|window| window.downcast_ref::<adw::ApplicationWindow>())
+                    .is_some_and(|map| map.lookup_action(own).is_some());
+            }
+            match (name.strip_prefix("app."), application.as_ref()) {
+                (Some(own), Some(app)) => app.lookup_action(own).is_some(),
+                _ => false,
+            }
+        };
+        // The registry offers an action only while its feature is on, which is
+        // exactly when `win.<name>` exists, so presence selects the extras.
+        let extras: Vec<ExtraShortcut> = FeatureRegistry::compiled()
+            .descriptors()
+            .iter()
+            .flat_map(|feature| feature.actions)
+            .filter(|action| is_present(&format!("win.{}", action.name)))
+            .map(|action| ExtraShortcut {
+                // The descriptor label is used as is: the catalog gate allows
+                // gettext only on literals, and a module translates its own
+                // labels through a literal table of its own.
+                label: action.label.to_owned(),
+                accelerator: action.accelerator.to_owned(),
+                section: Section::General,
+            })
+            .collect();
+        match shortcuts_dialog::build(SHORTCUTS, &extras, &is_present) {
             Ok(dialog) => {
                 self.watch_dialog(dialog.upcast_ref());
                 dialog.present(self.window().as_ref());

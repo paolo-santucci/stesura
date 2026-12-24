@@ -28,6 +28,7 @@ mod feature_actions;
 mod flush_pump;
 mod format_tags;
 mod go_to;
+mod hosts;
 mod i18n;
 mod library_dir;
 mod library_text;

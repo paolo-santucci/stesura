@@ -3,9 +3,11 @@
 mod continuous_editor;
 mod editor_modules;
 mod failure;
+mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
@@ -80,11 +82,13 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     failure_smoke::run(&app)?;
     launch::run()?;
+    hosts::run();
     #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
     editor_modules::run_all();
     continuous_editor::run_all();
     save_failure::run_all();
+    preferences::run_all();
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
     Ok(())

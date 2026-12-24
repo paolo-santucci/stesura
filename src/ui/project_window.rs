@@ -28,6 +28,11 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::gio;
 
+mod corner;
+mod main_menu;
+
+use self::corner::Corner;
+use self::main_menu::MainMenu;
 use super::book_pane::BookPane;
 use super::corner_status::{placement, CornerText, Placement};
 use super::margin_pane::MarginPane;
@@ -44,9 +49,6 @@ const PANE_MAX_WIDTH_SP: f64 = 360.0;
 /// Smallest window of bible 5: 360 sp wide.
 const WINDOW_MIN_WIDTH_SP: i32 = 360;
 const WINDOW_MIN_HEIGHT_SP: i32 = 294;
-/// Distance of the desk labels from the window edge (bible 5 `space.unit` steps).
-const DESK_LABEL_MARGIN: i32 = 12;
-
 /// What the window shows at one width.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Layout {
@@ -90,63 +92,6 @@ pub(super) struct Observed {
     pub(super) margin_collapsed: bool,
     /// The corner status is in the header subtitle.
     pub(super) status_in_subtitle: bool,
-}
-
-/// One corner label on the desk and its twin in the footer of the pane on the
-/// same side. Cloning shares the widgets.
-#[derive(Clone)]
-struct Corner {
-    desk: gtk::Label,
-    footer: gtk::Box,
-    footer_label: gtk::Label,
-}
-
-impl Corner {
-    fn new(halign: gtk::Align) -> Self {
-        let desk = gtk::Label::builder()
-            .halign(halign)
-            .valign(gtk::Align::End)
-            .margin_start(DESK_LABEL_MARGIN)
-            .margin_end(DESK_LABEL_MARGIN)
-            .margin_bottom(DESK_LABEL_MARGIN)
-            .build();
-        desk.add_css_class("numeric");
-        desk.add_css_class("caption");
-        // F6 lands on whichever of the two labels is on screen (FR-49). GtkLabel only
-        // takes the keyboard focus when it is selectable.
-        desk.set_focusable(true);
-        desk.set_selectable(true);
-        // The colour of the desk text token, defined under `.page-surface`.
-        desk.add_css_class("page-muted");
-
-        let footer_label = gtk::Label::builder()
-            .xalign(0.0)
-            .margin_start(DESK_LABEL_MARGIN)
-            .margin_end(DESK_LABEL_MARGIN)
-            .margin_top(6)
-            .margin_bottom(6)
-            .wrap(true)
-            .build();
-        footer_label.add_css_class("numeric");
-        footer_label.add_css_class("caption");
-        footer_label.set_focusable(true);
-        footer_label.set_selectable(true);
-        let footer = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        footer.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        footer.append(&footer_label);
-        footer.set_visible(false);
-        Corner {
-            desk,
-            footer,
-            footer_label,
-        }
-    }
-
-    /// Shows the label where `at` says; the others stay hidden.
-    fn show_at(&self, at: Placement) {
-        self.desk.set_visible(at == Placement::Desk);
-        self.footer.set_visible(at == Placement::PaneFooter);
-    }
 }
 
 /// The project window content. Cloning shares the same widgets.
@@ -242,22 +187,11 @@ impl ProjectPage {
             .sync_create()
             .build();
 
-        let format_section = gio::Menu::new();
-        let chapter_section = gio::Menu::new();
-        let primary = gio::Menu::new();
-        primary.append_section(Some(&gettext("Format")), &format_section);
-        primary.append_section(Some(&gettext("Chapter")), &chapter_section);
-        let menu_button = gtk::MenuButton::builder()
-            .icon_name("open-menu-symbolic")
-            .menu_model(&primary)
-            .primary(true)
-            .tooltip_text(gettext("Main menu"))
-            .build();
-        menu_button.update_property(&[gtk::accessible::Property::Label(&gettext("Main menu"))]);
+        let main_menu = MainMenu::new();
 
         let header = adw::HeaderBar::new();
         header.pack_start(&book_toggle);
-        header.pack_end(&menu_button);
+        header.pack_end(main_menu.button());
         header.pack_end(&margin_toggle);
         header.set_title_widget(Some(&title));
 
@@ -281,8 +215,8 @@ impl ProjectPage {
             left,
             right,
             compact: Rc::new(Cell::new(false)),
-            format_section,
-            chapter_section,
+            format_section: main_menu.format_section().clone(),
+            chapter_section: main_menu.chapter_section().clone(),
         };
         page.connect_breakpoints();
         for split in [&page.book_split, &page.margin_split] {
@@ -411,21 +345,15 @@ impl ProjectPage {
 
     /// Shows both corner labels, wherever the layout puts them.
     pub(super) fn set_status(&self, text: &CornerText) {
-        self.left.desk.set_label(&text.left);
-        self.left.footer_label.set_label(&text.left);
-        self.right.desk.set_label(&text.right);
-        self.right.footer_label.set_label(&text.right);
+        self.left.set_text(&text.left);
+        self.right.set_text(&text.right);
         self.place_status();
     }
 
     /// Announces `message` politely (a save error, from
     /// [`announcement`](super::corner_status::announcement)).
     pub(super) fn announce(&self, message: &str) {
-        // The label is always in the tree; the announcement is not tied to its
-        // visibility.
-        self.right
-            .desk
-            .announce(message, gtk::AccessibleAnnouncementPriority::Low);
+        self.right.announce(message);
     }
 
     /// Toggles the BOOK pane (F9, wired by the action task).

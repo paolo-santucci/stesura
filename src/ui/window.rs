@@ -249,6 +249,21 @@ pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Erro
             .join("library")
     });
     let app = adw::Application::builder().application_id(APP_ID).build();
+    install_activation(&app, root);
+    app.run_with_args(&["stesura"]);
+    Ok(())
+}
+
+/// Connects the application's `activate` signal: the first activation opens the
+/// library at `root` and builds the window, a later one presents it.
+///
+/// Every signal handler of the window holds the [`Workspace`] weakly, so the
+/// handler installed here is its only strong owner. It keeps the workspace in
+/// `kept`, which the closure owns for as long as the application lives. Dropping
+/// the workspace after start-up would leave every button of the window doing
+/// nothing, without a message.
+pub(super) fn install_activation(app: &adw::Application, root: PathBuf) {
+    let kept: RefCell<Option<Rc<Workspace>>> = RefCell::new(None);
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
             window.present();
@@ -256,7 +271,8 @@ pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Erro
         }
         match Library::open(&root) {
             Ok(library) => {
-                build_window(app, library);
+                let (_window, workspace) = build_window(app, library);
+                *kept.borrow_mut() = Some(workspace);
             }
             Err(error) => {
                 let text =
@@ -275,6 +291,4 @@ pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Erro
             }
         }
     });
-    app.run_with_args(&["stesura"]);
-    Ok(())
 }

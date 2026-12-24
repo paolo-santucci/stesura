@@ -1,3 +1,4 @@
+Launch: the shelf buttons work on an application started like the binary
 Continuous editor: open three chapters, buffer equals projection
 Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo
 Continuous editor: cross-chapter selection and boundary join

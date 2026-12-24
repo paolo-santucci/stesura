@@ -1467,3 +1467,45 @@ Found by the owner during owner check 1 (screenshot: text drawn at the left edge
 **Naming.** New module `chapter_label.rs`: the page heading is "Chapter N" (untitled) or "Chapter N - Title"; the Book pane, the corner status, the margin pane and Go to chapter show "N - Title" or "Chapter N". The number is the place in the book, never stored. Catalog entries added (en, it). The Enter gesture (Return, Return, Return: paragraph, scene break, new chapter) was already in place and was checked by hand in the real window.
 
 **Observed on the development host:** `cargo test --workspace` (311 + 951 + 3 + 1 passed), clippy with `-D warnings`, `cargo fmt --check`, the four Python contract tests, and the plain smoke (exit 0; the only diff against the golden file is the host's AT-SPI registry line). Smoke assertions on head labels and Book pane rows were changed to the new naming. The Italian smoke, the keyboard smoke and CI on the exact SHA were not run. The sheet position was checked by hand under Xvfb with a screenshot; no Wayland or real GNOME check.
+
+## Design canon: BOOK pane, side cards and the add menu (2026-12-24)
+
+Documentation only: no code, no tests. Requirement IDs: UX-14, OUT-08, DOC-04, KEY-01, NAT-07.
+
+**Owner notes on the mockups.** (1) NEO's Chapters pane does not show chapter sections. (2) NEO adds parts and the special pages from a "+" that appears on hover between two rows and opens a menu of eleven kinds.
+
+**Decisions (owner, 24 December 2026).**
+
+- The BOOK pane lists editorial pages, parts and chapters only. Checked in NEO's source at the pinned revision (`app/nav.js`, `app/cards.js`): the Chapters pane has one row per chapter with its outline note, and the section cards ("the cards beside the page") sit at the top of the right-hand pane. The side cards of OUT-08 therefore move to the top of the MARGIN pane.
+- The other page kinds are added from the "New chapter" row, which becomes an `AdwSplitButton`: the button adds a chapter, the arrow opens the other ten kinds in three groups, and the application chooses the place. NEO's hover "+" is not copied because the HIG says hover must not be the only way to reveal an action, and it has no keyboard or touch path. The owner approved the split button in the project thread.
+
+**Changed.** `docs/canon/ui-design-bible.md` (6.1, 6.2, 6.3), `docs/SPECIFICATION.md` (UX-14, the Side cards glossary entry, the 0.5 changelog), `docs/references/gnome-hig.md` (hover rule, boxed-list conventions), `STATUS.yaml`.
+
+**Evidence.** A set of 28 mockups was rendered from the bible's tokens and reviewed screen by screen; it is kept outside the repository. No Rust or Python check was run, because nothing they cover changed. `application.yml` is path-filtered and did not run for these files: not run, not green.
+
+**Not implemented.** The build still has the plain "New chapter" row, no menu for the other kinds, and no Cards section in the MARGIN pane. The page kinds themselves (DOC-04) are not in the domain model yet.
+
+**Also decided by the owner the same day.** The row menu gets a "Page Kind…" item that opens the grouped list of kinds; the right corner status drops the book total when the desk margin is too narrow for it; button and menu labels use header capitalisation ("New Chapter"). The build's labels are not changed here.
+
+**Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in the milestone where `docs/IMPLEMENTATION.md` schedules them; this checkpoint does not change the roadmap.
+
+## Mockup set, gap map and parallel lanes in the 1.0 plan (2026-12-24)
+
+Documentation and design files only: no code changed, so no Rust gate applies and the application workflow is not run for this change (not run is not green). Requirement IDs: UX-14, UX-16, DOC-04, OPT-01 (scheduling only); LP-spec D-11, D-12, FR-36 to FR-38.
+
+**Owner request.** After approving the mockups, the split button and the three smaller points, the owner asked for the gaps between the build and the mockups to be verified, added to `lp-20261217-stesura-1-0-spec.md` and `lp-20261217-stesura-1-0-plan.md` in the remaining or new milestones, parallelised as far as possible, and for a directive to check the interface against the mockups.
+
+**Gap check.** The interface code on main at `0c66aed` was read and compared with the 28 mockups. The application was not run and no screenshot of the build was taken, so this is a comparison of code with mockups, not of screens. One item (chapter note under the BOOK rows) rests on a search of `src/ui/book_pane.rs`, not on a full reading. The result is the gap map G-01 to G-28 in the plan, §6.
+
+**Changes.**
+- `design/mockups/`: the 28 mockups as PNG files at 1x (1440 × 900; two at 400 × 860), rendered on 2026-12-24, with `README.md` as the index (what each shows, requirements, milestone).
+- LP-spec: owner decisions D-11 (mockups are the visual reference) and D-12 (BOOK pane decisions); FR-36 (shell hosts), FR-37 (label, row menu and corner status alignment), FR-38 (mockup check); §5.4 "Mockup conformance"; phase 6A in the roadmap and gates; §6.2 mockup scope and lanes; risks R-21 to R-23; §10 filled as a revision.
+- LP-plan: Milestone 6A; the mockup gap map; "Parallel work" with lane rules and waves A to F; lanes, mockups and a mockup criterion in M7 to M16; `mockups`, `gaps` and `lanes` keys in the briefs; M12 now also waits for M6A; §8 entry.
+- Design bible: §9.1 "Mockups".
+
+**Not changed.** The first user-test bar and the spec non-goals. Page kinds with the split button, Find and Replace, page profiles, onboarding and the bookshelf stay in M13; goals, focus modes, MARGIN cards, loose cards and covers in M14. `docs/IMPLEMENTATION.md` is untouched. `AGENTS.md` section 1 gained the directive to check the interface against the mockups, at the owner's request.
+
+**Known gaps.** No mockup exists for spelling, page views or the PDF preview. How the smoke run captures a screenshot under Xvfb is not designed yet; lane 6A-D owns it. The lanes are the intended split and each SP-plan must confirm file ownership.
+
+**Next step.** After owner check 1 is recorded, wave A of the plan: lanes 6A-A and 6A-B, with the core lanes of M7, M9, M10 and M11.
+

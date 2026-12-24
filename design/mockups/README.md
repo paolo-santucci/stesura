@@ -1,0 +1,50 @@
+# Stesura mockups
+
+The owner-approved visual reference for the interface, rendered on 2026-12-24 from the tokens of `docs/canon/ui-design-bible.md`. Every interface milestone is checked against these files; the rule is in `docs/specs/lp-20261217-stesura-1-0-spec.md` §5.4 and the schedule is the gap map in `docs/plans/lp-20261217-stesura-1-0-plan.md` §6.
+
+## How to read them
+
+- They are HTML renders, not GTK. They fix **composition**: which regions exist, their order, which controls and of which kind, labels and their capitalisation, menu items with their grouping and order, pane sections, and the states shown (selected, dimmed, empty, error, narrow).
+- They do not fix pixels. Font rasterisation, shadows, exact sizes and the sample text are illustrative. Token values come from the design bible, and behaviour comes from `docs/SPECIFICATION.md`. Order of precedence: specification, then design bible, then mockups.
+- A mockup may show elements that a later milestone delivers. Until then the element is absent from the build, never disabled or faked.
+- The mockups change only with the owner's approval. A lasting difference between the build and a mockup is either fixed, or logged as a `CANON GAP` with a decision, or the mockup is replaced.
+- All windows are 1440 × 900, except 27 and 28, which are 400 × 860.
+
+## Index
+
+"Built" means the screen exists on main at `0c66aed` and only needs the check; a milestone means the screen, or the named part of it, is delivered there.
+
+| File | Shows | Requirements | Milestone |
+|------|-------|--------------|-----------|
+| `01-manuscript-panes-open.png` | Project window with BOOK and MARGIN open | UX-14, UX-16, UX-17 | Built; view switcher 6A (visible from 7); BOOK chapter notes, MARGIN placeholders and Darlings 7; MARGIN cards 14; "today" count 14; drop cap 13 |
+| `02-manuscript-dimmed-while-typing.png` | Periphery dimmed while typing | UX-15 | Built; check in 6A |
+| `03-manuscript-panes-closed.png` | Both panes closed, status on the desk | UX-16 | Built; check in 6A |
+| `04-manuscript-night-sentence-focus.png` | Night page profile with sentence focus | UX-05, EDT-08 | Night profile 13; sentence focus 14 |
+| `05-manuscript-light.png` | Light page profile | UX-05 | 13 |
+| `06-book-pane-add-menu.png` | Split button "New Chapter" with the menu of the other page kinds | DOC-04, UX-14 | 13 |
+| `07-page-added-with-undo.png` | A page placed by the app, with the Undo toast | DOC-04, UX-08 | 13 |
+| `08-book-pane-row-menu.png` | Chapter row menu | DOC-05, DOC-04, NOT-04, EXP-02 | Rename, Move Up, Move Down 6A; Move to Darlings 7; Page Kind… 13; Export Chapter… 15 |
+| `09-go-to.png` | Go to popover | UX-17 | Built; check in 6A |
+| `10-find-and-replace.png` | Find and Replace bar | FIND-01 | 13 |
+| `11-placeholder-popover.png` | Placeholder note on the page | NOT-02 | 7 |
+| `12-primary-menu.png` | Main menu | UX-14, KEY-06 | Sections 6A; each entry with its feature |
+| `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14 |
+| `14-notes.png` | Notes view | NOT-01 | 7 |
+| `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14 |
+| `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8 |
+| `17-darlings.png` | Darlings view | NOT-04, NOT-05 | 7 |
+| `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13; covers 14 |
+| `19-library-dark.png` | Bookshelf, dark style | LIB-02, UX-05 | 13; covers 14 |
+| `20-onboarding-page-style.png` | Onboarding, page style step | LIB-01, EDT-04 | 13 |
+| `21-preferences-features.png` | Preferences, Features page | OPT-01, OPT-03 | Window and Features page 6A; full list 14 |
+| `22-preferences-page.png` | Preferences, Page | OPT-04, EDT-06, UX-05 | 13 |
+| `23-keyboard-shortcuts.png` | Keyboard shortcuts | KEY-06, OPT-05 | Built; check in 6A |
+| `24-toast-undo.png` | Toast with Undo | UX-08 | Built; check in 6A |
+| `25-banner-save-error.png` | Save error banner | UX-08 | Built; check in 6A |
+| `26-alert-irreversible.png` | Confirmation of an irreversible action | UX-08 | Built; check in 6A |
+| `27-narrow.png` | Narrow window | UX-14 | Built; check in 6A |
+| `28-narrow-book-pane.png` | Narrow window with BOOK as an overlay | UX-14 | Built; check in 6A |
+
+## Not drawn yet
+
+No mockup exists for spelling suggestions (milestone 9), the single and facing page views (milestone 10), or the PDF preview and export (milestone 11). Those milestones follow the design bible alone unless the owner approves a mockup first; their check records "no mockup".

@@ -63,6 +63,8 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-24, summary: "PR #30 extended (docs and design files only): 28 mockups in design/mockups with index; LP spec and plan gain Milestone 6A (shell hosts and mockup alignment), the mockup gap map G-01 to G-28, parallel lanes and the mockup check directive (spec 5.4); awaits owner review"}
+  - {date: 2026-12-24, summary: "Draft PR #30 (docs only): BOOK pane lists chapters only, side cards move to MARGIN, add menu for the other page kinds on the New chapter split button; proposal awaits the owner's decision"}
   - {date: 2026-12-24, summary: "Merged PR #28 (8e7d4e8): the started application dropped its Workspace, so New book and every shelf button did nothing; new launch smoke; CI green on 92bc91e"}
   - {date: 2026-12-24, summary: "Merged PR #26 (M6 continuous editor) as dd7832c and PR #27 (orchestration state) as 92c4ccb; CI green on 06c1326"}
   - {date: 2026-12-23, summary: "Merged PR #25 (owner verdicts of the M3 experiments, docs only) as 45729a0"}

@@ -1,1 +1,359 @@
-//! The menu host: the ordered sections of the main menu and of the row menu (filled by a later task).
+//! The menu host: the ordered sections of the main menu and of the row menu.
+//!
+//! A host owns one root `gio::Menu`. Each slot of its table is a section
+//! menu that is linked into the root, at the slot's position, only while it
+//! holds an entry: an empty section leaves no gap and no separator. The host
+//! needs no display, so every rule here is tested without one.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gtk::gio;
+use gtk::glib::prelude::ToVariant;
+
+use super::ordered::{Keyed, Ordered};
+use super::slots::Slot;
+use super::{HostError, Owner};
+use crate::ui::accelerators::ShortcutEntry;
+
+/// The `hidden-when` value that hides a menu item whose action is disabled.
+const HIDDEN_WHEN_ACTION_DISABLED: &str = "action-disabled";
+
+/// One item of a menu section.
+pub(in crate::ui) struct MenuEntry {
+    /// The id, unique inside its section.
+    pub(in crate::ui) id: &'static str,
+    /// Who registered the entry.
+    pub(in crate::ui) owner: Owner,
+    /// The order inside the section; lower comes first.
+    pub(in crate::ui) order: u32,
+    /// The translated label, a function so each msgid is a literal gettext call.
+    pub(in crate::ui) label: fn() -> String,
+    /// The full action name, such as `win.rename-chapter`.
+    pub(in crate::ui) action: &'static str,
+    /// The string target of the action, if it takes one.
+    pub(in crate::ui) target: Option<&'static str>,
+    /// Hide the item while its action is disabled (`hidden-when`).
+    pub(in crate::ui) hide_when_disabled: bool,
+}
+
+impl Keyed for MenuEntry {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn owner(&self) -> Owner {
+        self.owner
+    }
+    fn order(&self) -> u32 {
+        self.order
+    }
+}
+
+impl MenuEntry {
+    /// The `gio` item for this entry, built when it is inserted.
+    fn to_item(&self) -> gio::MenuItem {
+        let item = gio::MenuItem::new(Some(&(self.label)()), None);
+        let target = self.target.map(|target| target.to_variant());
+        item.set_action_and_target_value(Some(self.action), target.as_ref());
+        if self.hide_when_disabled {
+            item.set_attribute_value(
+                "hidden-when",
+                Some(&HIDDEN_WHEN_ACTION_DISABLED.to_variant()),
+            );
+        }
+        item
+    }
+}
+
+/// The table entry of `action` as an entry of the shell, labelled from the table.
+///
+/// The entry id is the action name, which is unique in the table.
+///
+/// # Panics
+///
+/// When `action` is not in `table`: a programmer error, caught by every debug
+/// run and by the tests, never a runtime input failure.
+pub(in crate::ui) fn table_entry(
+    table: &[ShortcutEntry],
+    action: &'static str,
+    order: u32,
+    hide_when_disabled: bool,
+) -> MenuEntry {
+    let Some(row) = table.iter().find(|row| row.action == action) else {
+        panic!("{action} is not an action of the shortcut table");
+    };
+    MenuEntry {
+        id: action,
+        owner: Owner::Shell,
+        order,
+        label: row.label,
+        action,
+        target: None,
+        hide_when_disabled,
+    }
+}
+
+/// One section of the host: its slot, its entries and its `gio` menu.
+struct Section {
+    slot: &'static Slot,
+    entries: Ordered<MenuEntry>,
+    menu: gio::Menu,
+    linked: bool,
+}
+
+/// The ordered sections of one menu. Cloning shares the same menu.
+#[derive(Clone)]
+pub(in crate::ui) struct MenuHost {
+    root: gio::Menu,
+    sections: Rc<RefCell<Vec<Section>>>,
+}
+
+impl MenuHost {
+    /// A host with one empty, unlinked section per slot. `slots` must be in
+    /// canonical order (the tables in `slots.rs` are).
+    pub(in crate::ui) fn new(slots: &'static [Slot]) -> Self {
+        let sections = slots
+            .iter()
+            .map(|slot| Section {
+                slot,
+                entries: Ordered::new(),
+                menu: gio::Menu::new(),
+                linked: false,
+            })
+            .collect();
+        Self {
+            root: gio::Menu::new(),
+            sections: Rc::new(RefCell::new(sections)),
+        }
+    }
+
+    /// The model to give to a `GtkMenuButton` or a popover.
+    pub(in crate::ui) fn model(&self) -> &gio::Menu {
+        &self.root
+    }
+
+    /// Adds `entry` to the section `section`. The section is linked into the
+    /// root, at its slot position, when this is its first entry.
+    ///
+    /// # Errors
+    ///
+    /// `HostError::UnknownSlot(section)` when the slots have no such section;
+    /// `HostError::DuplicateId` when the section already has that id. Nothing
+    /// changes on error.
+    pub(in crate::ui) fn add(&self, section: &str, entry: MenuEntry) -> Result<(), HostError> {
+        let mut sections = self.sections.borrow_mut();
+        let index = sections
+            .iter()
+            .position(|candidate| candidate.slot.id == section)
+            .ok_or_else(|| HostError::UnknownSlot(section.to_owned()))?;
+        let item = entry.to_item();
+        let position = sections[index].entries.insert(entry)?;
+        sections[index].menu.insert_item(position as i32, &item);
+        if !sections[index].linked {
+            Self::link(&self.root, &mut sections, index);
+        }
+        Ok(())
+    }
+
+    /// Removes every entry of `owner` and unlinks each section left empty.
+    /// Returns how many entries were removed.
+    pub(in crate::ui) fn remove_owner(&self, owner: Owner) -> usize {
+        let mut sections = self.sections.borrow_mut();
+        let mut removed_total = 0;
+        for index in 0..sections.len() {
+            let removed = sections[index].entries.remove_owner(owner).len();
+            if removed == 0 {
+                continue;
+            }
+            removed_total += removed;
+            sections[index].menu.remove_all();
+            for entry in sections[index].entries.iter() {
+                sections[index].menu.append_item(&entry.to_item());
+            }
+            if sections[index].entries.is_empty() {
+                Self::unlink(&self.root, &mut sections, index);
+            }
+        }
+        removed_total
+    }
+
+    /// The linked sections in display order, each with its entry ids in order.
+    pub(in crate::ui) fn sections(&self) -> Vec<(&'static str, Vec<&'static str>)> {
+        self.sections
+            .borrow()
+            .iter()
+            .filter(|section| section.linked)
+            .map(|section| {
+                let ids = section.entries.iter().map(|entry| entry.id).collect();
+                (section.slot.id, ids)
+            })
+            .collect()
+    }
+
+    /// Where section `index` sits in the root: the count of linked sections
+    /// before it in the slot table.
+    fn root_position(sections: &[Section], index: usize) -> i32 {
+        sections[..index]
+            .iter()
+            .filter(|before| before.linked)
+            .count() as i32
+    }
+
+    fn link(root: &gio::Menu, sections: &mut [Section], index: usize) {
+        let position = Self::root_position(sections, index);
+        let heading = sections[index].slot.heading.map(|heading| heading());
+        root.insert_section(position, heading.as_deref(), &sections[index].menu);
+        sections[index].linked = true;
+    }
+
+    fn unlink(root: &gio::Menu, sections: &mut [Section], index: usize) {
+        root.remove(Self::root_position(sections, index));
+        sections[index].linked = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::accelerators::SHORTCUTS;
+    use crate::ui::hosts::slots::MAIN_MENU;
+    use gtk::gio::prelude::MenuModelExt;
+    use gtk::glib;
+
+    fn entry(id: &'static str, owner: Owner, order: u32) -> MenuEntry {
+        MenuEntry {
+            id,
+            owner,
+            order,
+            label: || String::from("Label"),
+            action: "win.test",
+            target: None,
+            hide_when_disabled: false,
+        }
+    }
+
+    fn section_ids(host: &MenuHost) -> Vec<&'static str> {
+        host.sections().iter().map(|(id, _)| *id).collect()
+    }
+
+    fn root_attribute(host: &MenuHost, position: i32, name: &str) -> Option<String> {
+        let value = host.model().item_attribute_value(position, name, None)?;
+        value.str().map(str::to_owned)
+    }
+
+    fn first_item_attribute(host: &MenuHost, section: i32, name: &str) -> Option<glib::Variant> {
+        let model = host.model().item_link(section, "section")?;
+        model.item_attribute_value(0, name, None)
+    }
+
+    #[test]
+    fn empty_host_has_no_items_and_sections_link_in_slot_order() {
+        let host = MenuHost::new(MAIN_MENU);
+        assert_eq!(host.model().n_items(), 0);
+        host.add("format", entry("a", Owner::Shell, 0)).unwrap();
+        assert_eq!(host.model().n_items(), 1);
+        host.add("output", entry("b", Owner::Shell, 0)).unwrap();
+        host.add("chapter", entry("c", Owner::Shell, 0)).unwrap();
+        assert_eq!(section_ids(&host), ["format", "chapter", "output"]);
+        assert_eq!(host.model().n_items(), 3);
+    }
+
+    #[test]
+    fn heading_label_is_set_only_for_slots_that_have_one() {
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("format", entry("a", Owner::Shell, 0)).unwrap();
+        host.add("output", entry("b", Owner::Shell, 0)).unwrap();
+        assert_eq!(root_attribute(&host, 0, "label").as_deref(), Some("Format"));
+        assert_eq!(root_attribute(&host, 1, "label"), None);
+    }
+
+    #[test]
+    fn unknown_section_and_duplicate_id_are_refused_and_change_nothing() {
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("format", entry("a", Owner::Shell, 0)).unwrap();
+        let before = host.sections();
+        assert_eq!(
+            host.add("no-such", entry("x", Owner::Shell, 0)),
+            Err(HostError::UnknownSlot(String::from("no-such")))
+        );
+        assert_eq!(
+            host.add("format", entry("a", Owner::Feature("f"), 5)),
+            Err(HostError::DuplicateId("a"))
+        );
+        assert_eq!(host.sections(), before);
+        assert_eq!(host.model().n_items(), 1);
+        assert_eq!(host.model().item_link(0, "section").unwrap().n_items(), 1);
+    }
+
+    #[test]
+    fn entries_sit_in_order_inside_their_section() {
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("format", entry("b", Owner::Shell, 20)).unwrap();
+        host.add("format", entry("a", Owner::Shell, 10)).unwrap();
+        assert_eq!(host.sections(), [("format", vec!["a", "b"])]);
+    }
+
+    #[test]
+    fn remove_owner_unlinks_an_emptied_section_and_keeps_a_shell_section() {
+        let feature = Owner::Feature("fixture");
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("format", entry("only", feature, 0)).unwrap();
+        host.add("chapter", entry("shell", Owner::Shell, 0))
+            .unwrap();
+        host.add("chapter", entry("mine", feature, 10)).unwrap();
+        assert_eq!(host.model().n_items(), 2);
+        assert_eq!(host.remove_owner(feature), 2);
+        assert_eq!(host.model().n_items(), 1);
+        assert_eq!(host.sections(), [("chapter", vec!["shell"])]);
+        assert_eq!(host.model().item_link(0, "section").unwrap().n_items(), 1);
+        assert_eq!(host.remove_owner(feature), 0);
+    }
+
+    #[test]
+    fn a_section_can_be_linked_again_after_it_was_unlinked() {
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("output", entry("o", Owner::Shell, 0)).unwrap();
+        host.add("format", entry("f", Owner::Feature("x"), 0))
+            .unwrap();
+        host.remove_owner(Owner::Feature("x"));
+        host.add("format", entry("g", Owner::Shell, 0)).unwrap();
+        assert_eq!(section_ids(&host), ["format", "output"]);
+    }
+
+    #[test]
+    fn hide_when_disabled_sets_hidden_when_and_target_is_the_string_target() {
+        let host = MenuHost::new(MAIN_MENU);
+        let mut hidden = entry("a", Owner::Shell, 0);
+        hidden.hide_when_disabled = true;
+        hidden.target = Some("value");
+        host.add("format", hidden).unwrap();
+        host.add("chapter", entry("b", Owner::Shell, 0)).unwrap();
+        let hidden_when = first_item_attribute(&host, 0, "hidden-when");
+        assert_eq!(hidden_when.unwrap().str(), Some("action-disabled"));
+        assert!(first_item_attribute(&host, 1, "hidden-when").is_none());
+        let target = first_item_attribute(&host, 0, "target").unwrap();
+        assert_eq!(target.str(), Some("value"));
+        assert!(first_item_attribute(&host, 1, "target").is_none());
+        let action = first_item_attribute(&host, 0, "action").unwrap();
+        assert_eq!(action.str(), Some("win.test"));
+    }
+
+    #[test]
+    fn table_entry_copies_label_and_action_of_every_table_row() {
+        for row in SHORTCUTS {
+            let made = table_entry(SHORTCUTS, row.action, 7, true);
+            assert_eq!(made.action, row.action);
+            assert_eq!((made.label)(), (row.label)());
+            assert_eq!(
+                (made.order, made.owner, made.hide_when_disabled),
+                (7, Owner::Shell, true)
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "win.nope")]
+    fn table_entry_panics_for_an_action_not_in_the_table() {
+        table_entry(SHORTCUTS, "win.nope", 0, false);
+    }
+}

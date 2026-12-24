@@ -39,6 +39,7 @@ mod margin_pane;
 mod measure;
 mod navigation_actions;
 mod page_theme;
+mod preferences;
 mod project_window;
 mod rename_popover;
 mod save_banner;

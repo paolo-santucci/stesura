@@ -3,6 +3,7 @@
 //! The pane holds no control for a feature that does not exist yet (FR-47).
 //! It takes plain values and reads no other module's widgets.
 
+use super::hosts::margin_host::MarginHost;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 
@@ -38,6 +39,7 @@ pub(crate) struct MarginPane {
     root: gtk::Box,
     title: gtk::Label,
     words: gtk::Label,
+    host: MarginHost,
 }
 
 impl MarginPane {
@@ -72,12 +74,28 @@ impl MarginPane {
         root.append(&heading);
         root.append(&title);
         root.append(&words);
-        Self { root, title, words }
+        // The sections of later milestones go below the header, in a container
+        // that stays hidden while none is registered.
+        let sections = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        root.append(&sections);
+        let host = MarginHost::new(&sections);
+        Self {
+            root,
+            title,
+            words,
+            host,
+        }
     }
 
     /// The widget to place in the sidebar.
     pub(crate) fn widget(&self) -> &gtk::Widget {
         self.root.upcast_ref()
+    }
+
+    /// The host of the sections below the header. A registration lives as long
+    /// as this pane, that is, one book window.
+    pub(crate) fn host(&self) -> &MarginHost {
+        &self.host
     }
 
     /// Shows the caret chapter's `title` (empty for untitled) and `words`.

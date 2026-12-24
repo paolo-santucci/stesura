@@ -23,6 +23,7 @@ use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::enter_controller::{self, EnterController};
 use super::hosts::menu_host::{table_entry, MenuHost};
+use super::hosts::BookHosts;
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::step_render;
 
@@ -34,6 +35,8 @@ pub(super) struct BookShell {
     edit_actions: Rc<EditActions>,
     chapter_actions: Rc<ChapterActions>,
     navigation: Rc<NavigationActions>,
+    /// The hosts of the page, kept to take the view actions away again.
+    hosts: BookHosts,
     // The bridge is kept alive by the buffer's handlers and the controller by the
     // view; the handles are kept so that the owner of the shell is visible.
     _enter: EnterController,
@@ -70,14 +73,16 @@ impl BookShell {
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
         navigation.install(window, app);
-        let main_menu = &project.hosts().main_menu;
-        register_menu_section(main_menu, "format", Section::Format);
-        register_menu_section(main_menu, "chapter", Section::Chapters);
+        let hosts = editor.page().hosts.clone();
+        hosts.views.install_actions(window, app);
+        register_menu_section(&hosts.main_menu, "format", Section::Format);
+        register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
 
         Self {
             edit_actions,
             chapter_actions,
             navigation,
+            hosts,
             _enter: enter,
         }
     }
@@ -88,6 +93,7 @@ impl BookShell {
         self.edit_actions.uninstall(window);
         self.chapter_actions.uninstall(window);
         self.navigation.uninstall(window, app);
+        self.hosts.views.uninstall_actions(window, app);
     }
 
     /// The chapter actions, which the BOOK pane dispatches to.

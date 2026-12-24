@@ -881,9 +881,34 @@ impl NavigationActions {
                 _ => false,
             }
         };
-        // The registry offers an action only while its feature is on, which is
-        // exactly when `win.<name>` exists, so presence selects the extras.
-        let extras: Vec<ExtraShortcut> = FeatureRegistry::compiled()
+        let extras = self.extra_shortcuts();
+        match shortcuts_dialog::build(SHORTCUTS, &extras, &is_present) {
+            Ok(dialog) => {
+                self.watch_dialog(dialog.upcast_ref());
+                dialog.present(self.window().as_ref());
+            }
+            // The table is checked by its tests; a fault here is a build error.
+            Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),
+        }
+    }
+
+    /// The rows the dialog adds to the table: one per offered feature action,
+    /// then one per view while the view host offers a switcher.
+    ///
+    /// The registry offers an action only while its feature is on, which is
+    /// exactly when `win.<name>` exists, so the presence of the action selects
+    /// the feature rows. The view rows come from the view host of the page.
+    pub(super) fn extra_shortcuts(&self) -> Vec<ExtraShortcut> {
+        let window = self.window();
+        let is_present = |name: &str| {
+            let own = name.strip_prefix("win.");
+            window
+                .as_ref()
+                .and_then(|window| window.downcast_ref::<adw::ApplicationWindow>())
+                .zip(own)
+                .is_some_and(|(map, own)| map.lookup_action(own).is_some())
+        };
+        let mut extras: Vec<ExtraShortcut> = FeatureRegistry::compiled()
             .descriptors()
             .iter()
             .flat_map(|feature| feature.actions)
@@ -897,14 +922,10 @@ impl NavigationActions {
                 section: Section::General,
             })
             .collect();
-        match shortcuts_dialog::build(SHORTCUTS, &extras, &is_present) {
-            Ok(dialog) => {
-                self.watch_dialog(dialog.upcast_ref());
-                dialog.present(self.window().as_ref());
-            }
-            // The table is checked by its tests; a fault here is a build error.
-            Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),
+        if let Some(editor) = self.editor.upgrade() {
+            extras.extend(editor.page().hosts.views.shortcuts());
         }
+        extras
     }
 
     /// Updates which chapter and zoom actions are enabled.
@@ -941,6 +962,31 @@ mod tests {
 
     fn ids(count: usize) -> Vec<Uuid> {
         (0..count).map(|_| Uuid::new_v4()).collect()
+    }
+
+    #[test]
+    fn the_region_order_is_page_status_book_margin_header() {
+        // A MARGIN section is reached by Tab from the pane root, so the cycle
+        // never lists it: registering sections leaves this order as it is.
+        assert_eq!(
+            REGION_ORDER,
+            [
+                Region::Page,
+                Region::CornerStatus,
+                Region::Book,
+                Region::Margin,
+                Region::HeaderBar,
+            ]
+        );
+    }
+
+    #[test]
+    fn f6_from_book_reaches_margin_then_the_header_bar() {
+        assert_eq!(step_region(Region::Book, BOTH_OPEN, true), Region::Margin);
+        assert_eq!(
+            step_region(Region::Margin, BOTH_OPEN, true),
+            Region::HeaderBar
+        );
     }
 
     #[test]

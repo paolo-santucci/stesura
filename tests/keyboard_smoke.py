@@ -54,7 +54,9 @@ ACTIONS = (
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
 )
-# The F6 regions besides the page, in bible 6.1 order (the page is "editor").
+# Actions the keys drive that the shortcut table does not list. A name here
+# needs a step that presses its key; the vocabulary test compares both lists.
+EXTRA_ACTIONS = ()# The F6 regions besides the page, in bible 6.1 order (the page is "editor").
 # The app names their widgets so that a `focus` line can carry them.
 REGION_FOCUS_NAMES = ("corner-status", "book-pane", "margin-pane", "header-bar")
 
@@ -361,25 +363,69 @@ def view_steps(keys):
         keys.act("win.toggle-margin-pane", "shift+F9")
 
 
-# How many Down presses reach each menu-only action from the first item of the
-# primary menu, with two chapters and the caret in the last one: the menu lists
-# the table's Format entries and then its Chapters entries, and a disabled item
-# (move down on the last chapter) is skipped by the arrow keys.
-MENU_DOWNS = (
-    ("win.strike", 3), ("win.flush", 4), ("win.poetry", 5), ("win.body-paragraph", 6),
-    ("win.split-chapter", 10), ("win.merge-previous", 11), ("win.delete-chapter", 12),
+# The menu-only actions, reached from the first item of the primary menu.
+MENU_ONLY_ACTIONS = (
+    "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+    "win.split-chapter", "win.merge-previous", "win.delete-chapter",
 )
 
 
+def last_menu_line(lines, key):
+    """The last `menu` report line among `lines`, the menu `key` opened.
+
+    # Raises
+    SmokeFailure naming `key` when no menu was reported.
+    """
+    menus = [line for line in lines if line.startswith("menu ")]
+    if not menus:
+        raise SmokeFailure(f"{key}: no `menu` report line, so no menu opened")
+    return menus[-1]
+
+
+def menu_down_count(line, action):
+    """The Down presses from the first item of a menu to `action`.
+
+    `line` is a report line `menu <action>[!],...` in display order, `!` marking
+    an item that is disabled or hidden: the arrow keys skip those, so the count is
+    the index of `action` among the enabled items.
+
+    # Raises
+    SmokeFailure naming `action` when the menu lacks it or lists it disabled.
+    """
+    items = line.removeprefix("menu ").split(",") if line != "menu " else []
+    enabled = [item for item in items if not item.endswith("!")]
+    if action not in enabled:
+        state = "disabled" if action + "!" in items else "not in the menu"
+        raise SmokeFailure(f"{action}: {state}; menu line {line!r}")
+    return enabled.index(action)
+
+
 def menu_steps(keys):
-    """The actions that live in the primary menu only, reached with F10."""
-    for name, downs in MENU_DOWNS:
-        keys.press(f"F10 opens the menu for {name}", "F10", "focus header-bar", visible=False)
-        for _ in range(downs):
+    """The actions that live in the primary menu only, reached with F10.
+
+    The Down counts come from the `menu` line the app reports as the menu opens,
+    so a section added to the menu moves them without a literal changing.
+    """
+    for name in MENU_ONLY_ACTIONS:
+        lines = keys.press(
+            f"F10 opens the menu for {name}", "F10",
+            "focus header-bar", "menu *", visible=False,
+        )
+        for _ in range(menu_down_count(last_menu_line(lines, "F10"), name)):
             send_key("Down")
         # The menu closes on its own; the focus stays on its button in the header.
         keys.act(name, "Return", "focus header-bar", visible=False)
     keys.act("win.new-chapter", "ctrl+shift+n")
+
+
+def row_menu_steps(keys):
+    """Shift+F10 on the focused chapter row opens its menu, Escape closes it.
+
+    Rename joins this menu with its own milestone task, which adds its step.
+    """
+    lines = keys.press("Shift+F10 opens the row menu", "shift+F10", "menu *", visible=False)
+    last_menu_line(lines, "Shift+F10")
+    keys.press("Escape closes the row menu", "Escape", visible=False)
 
 
 def region_steps(keys):
@@ -393,6 +439,7 @@ def region_steps(keys):
     keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.next-region", "F6", "focus corner-status")
     keys.act("win.next-region", "F6", "focus book-pane")
+    row_menu_steps(keys)
     keys.act("win.move-chapter-up", "ctrl+shift+Up")
     keys.act("win.move-chapter-down", "ctrl+shift+Down")
 
@@ -605,7 +652,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted(ACTIONS), sorted(table))
+        self.assertEqual(sorted(ACTIONS), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):
@@ -628,6 +675,69 @@ class VocabularyTests(unittest.TestCase):
             REGION_FOCUS_NAMES,
             ("corner-status", "book-pane", "margin-pane", "header-bar"),
         )
+
+
+class MenuDownCountTests(unittest.TestCase):
+    """The Down presses to a menu item are read from the `menu` line (no display)."""
+
+    # The main menu today: Format (7), Rename, New Chapter, Move Up, Move Down,
+    # Split Chapter, Merge With Previous Chapter, Delete Chapter; the caret is in
+    # the last chapter, so Move Down is disabled.
+    TODAY = "menu " + ",".join([
+        "win.bold", "win.italic", "win.underline", "win.strike", "win.flush",
+        "win.poetry", "win.body-paragraph",
+        "win.rename-chapter", "win.new-chapter", "win.move-chapter-up",
+        "win.move-chapter-down!",
+        "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+    ])
+
+    def test_should_count_the_enabled_items_before_the_action(self):
+        line = "menu win.bold,win.italic,win.strike!,win.flush"
+
+        self.assertEqual(menu_down_count(line, "win.flush"), 2)
+
+    def test_should_count_zero_for_the_first_item(self):
+        line = "menu win.bold,win.italic,win.strike!,win.flush"
+
+        self.assertEqual(menu_down_count(line, "win.bold"), 0)
+
+    def test_should_fail_naming_an_action_the_menu_does_not_list(self):
+        with self.assertRaisesRegex(SmokeFailure, "win.poetry"):
+            menu_down_count("menu win.bold,win.italic", "win.poetry")
+
+    def test_should_fail_naming_an_action_that_is_disabled(self):
+        with self.assertRaisesRegex(SmokeFailure, "win.strike"):
+            menu_down_count("menu win.bold,win.strike!", "win.strike")
+
+    def test_should_raise_the_count_by_the_enabled_items_of_an_inserted_section(self):
+        before = "menu win.bold,win.flush"
+        after = "menu win.new-a,win.new-b,win.off!,win.bold,win.flush"
+
+        self.assertEqual(
+            menu_down_count(after, "win.flush") - menu_down_count(before, "win.flush"), 2
+        )
+
+    def test_should_not_keep_the_hardcoded_down_counts(self):
+        self.assertFalse(hasattr(sys.modules[__name__], "MENU_DOWNS"))
+
+    def test_should_reproduce_the_counts_of_the_literal_table_it_replaces(self):
+        names = (
+            "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+            "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+        )
+
+        counts = [menu_down_count(self.TODAY, name) for name in names]
+
+        self.assertEqual(counts, [3, 4, 5, 6, 10, 11, 12])
+
+    def test_should_take_the_last_menu_line_of_the_lines_a_key_produced(self):
+        lines = ["menu win.old", "focus header-bar", "menu win.a,win.b"]
+
+        self.assertEqual(last_menu_line(lines, "F10"), "menu win.a,win.b")
+
+    def test_should_fail_naming_the_key_when_no_menu_line_was_reported(self):
+        with self.assertRaisesRegex(SmokeFailure, "Shift\\+F10"):
+            last_menu_line(["focus book-pane"], "Shift+F10")
 
 
 class ChordTests(unittest.TestCase):

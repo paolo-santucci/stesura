@@ -68,6 +68,8 @@ pub(in crate::ui) enum Line<'a> {
     Books(usize),
     Status(Status),
     Action(&'a str),
+    /// The items of a menu that just opened, see [`menu_items`].
+    Menu(&'a str),
 }
 
 impl fmt::Display for Line<'_> {
@@ -91,6 +93,7 @@ impl fmt::Display for Line<'_> {
                 writeln!(f, "status {value}")
             }
             Self::Action(name) => writeln!(f, "action {name}"),
+            Self::Menu(items) => writeln!(f, "menu {items}"),
         }
     }
 }
@@ -242,6 +245,100 @@ fn name_regions(state: &Workspace) {
     page.book_pane.widget().set_widget_name("book-pane");
     page.margin_pane.widget().set_widget_name("margin-pane");
     page.project.header().set_widget_name("header-bar");
+    observe_menus(page);
+}
+
+/// The widget names that mark a popover whose `show` already reports its menu.
+const MAIN_MENU_POPOVER: &str = "main-menu-popover";
+const ROW_MENU_POPOVER: &str = "row-menu-popover";
+
+/// The actions of `model` in display order, comma separated, each followed by `!`
+/// when `is_enabled` says no: a disabled item is skipped by the arrow keys, and
+/// an item hidden while disabled is not in the menu at all, so both count the
+/// same for the script that presses Down to reach an item.
+///
+/// Sections are walked in place, so the order is the one the author sees.
+fn menu_items(model: &gio::MenuModel, is_enabled: &dyn Fn(&str) -> bool) -> String {
+    let mut items = Vec::new();
+    // Depth-first over the model: an item is either an action or a link to a
+    // section whose items are listed where the section sits.
+    let mut pending = vec![(model.clone(), 0)];
+    while let Some((menu, index)) = pending.pop() {
+        if index >= menu.n_items() {
+            continue;
+        }
+        pending.push((menu.clone(), index + 1));
+        if let Some(section) = menu.item_link(index, "section") {
+            pending.push((section, 0));
+        } else if let Some(action) = menu
+            .item_attribute_value(index, "action", None)
+            .and_then(|value| value.str().map(str::to_owned))
+        {
+            let enabled = is_enabled(&action);
+            items.push(format!("{action}{}", if enabled { "" } else { "!" }));
+        }
+    }
+    items.join(",")
+}
+
+/// Reports `menu <items>` each time `popover` is shown, once per popover.
+///
+/// The window's actions decide each item's state when the popover opens, which
+/// is when the author sees it, so a chapter command that was disabled by the
+/// caret position is marked.
+fn report_menu_on_show(popover: &gtk::Popover, model: gio::MenuModel, name: &str) {
+    if popover.widget_name() == name {
+        return;
+    }
+    popover.set_widget_name(name);
+    popover.connect_show(move |popover| {
+        let Some(window) = popover.root().and_downcast::<adw::ApplicationWindow>() else {
+            return;
+        };
+        let enabled = |full: &str| {
+            full.strip_prefix("win.").is_some_and(|action| {
+                gio::prelude::ActionGroupExt::is_action_enabled(&window, action)
+            })
+        };
+        report(Line::Menu(&menu_items(&model, &enabled)));
+    });
+}
+
+/// The first descendant of `root` (depth-first, `root` itself excluded) of type `T`
+/// that `accept` takes. Popovers parented to a widget are among its children.
+fn find_descendant<T: IsA<gtk::Widget>>(
+    root: &gtk::Widget,
+    accept: &dyn Fn(&T) -> bool,
+) -> Option<T> {
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = widget.downcast_ref::<T>().filter(|found| accept(found)) {
+            return Some(found.clone());
+        }
+        if let Some(found) = find_descendant(&widget, accept) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// Hooks the report of the main menu and of the row menu of the open book.
+fn observe_menus(page: &crate::ui::book_editor::Page) {
+    let main_menu =
+        find_descendant::<gtk::MenuButton>(page.project.header().upcast_ref(), &|button| {
+            button.widget_name() == "main-menu"
+        });
+    if let Some((popover, model)) =
+        main_menu.and_then(|button| Some((button.popover()?, button.menu_model()?)))
+    {
+        report_menu_on_show(&popover, model, MAIN_MENU_POPOVER);
+    }
+    let row_menu = find_descendant::<gtk::PopoverMenu>(page.book_pane.widget(), &|_| true);
+    if let Some(popover) = row_menu {
+        let model = page.book_pane.row_menu_host().model().clone();
+        report_menu_on_show(popover.upcast_ref(), model.upcast(), ROW_MENU_POPOVER);
+    }
 }
 
 /// Connects the signals that report focus, page, action and button effects.
@@ -306,7 +403,9 @@ fn report_focus(window: &gtk::Window, state: &Workspace) {
 
 #[cfg(test)]
 mod tests {
-    use super::{run, Line, Status, FOCUS_NAMES};
+    use super::{menu_items, run, Line, Status, FOCUS_NAMES};
+    use gtk::gio;
+    use gtk::prelude::Cast;
     use std::fs;
     use std::io;
 
@@ -332,10 +431,43 @@ mod tests {
             ),
             (Line::Action("library"), "action library\n"),
             (Line::Action("win.undo"), "action win.undo\n"),
+            (
+                Line::Menu("win.bold,win.flush!"),
+                "menu win.bold,win.flush!\n",
+            ),
         ] {
             assert!(expected.is_ascii());
             assert_eq!(line.to_string(), expected);
         }
+    }
+
+    /// A model of two sections, the way a host builds it; no display needed.
+    fn two_section_model() -> gio::Menu {
+        let first = gio::Menu::new();
+        first.append(Some("Bold"), Some("win.bold"));
+        first.append(Some("Strike"), Some("win.strike"));
+        let second = gio::Menu::new();
+        second.append(Some("Delete"), Some("win.delete-chapter"));
+        let root = gio::Menu::new();
+        root.append_section(Some("Format"), &first);
+        root.append_section(None, &second);
+        root
+    }
+
+    #[test]
+    fn menu_items_lists_sections_in_display_order_and_marks_disabled_actions() {
+        let model = two_section_model();
+
+        let items = menu_items(model.upcast_ref(), &|action| action != "win.strike");
+
+        assert_eq!(items, "win.bold,win.strike!,win.delete-chapter");
+    }
+
+    #[test]
+    fn menu_items_of_an_empty_model_is_empty() {
+        let model = gio::Menu::new();
+
+        assert_eq!(menu_items(model.upcast_ref(), &|_| true), "");
     }
 
     #[test]

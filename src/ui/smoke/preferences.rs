@@ -15,6 +15,7 @@ mod wired;
 
 /// Runs the scenarios of this module in the order of the golden output.
 pub(super) fn run_all() {
+    state::run();
     #[cfg(feature = "fixture")]
     unregister::run();
 }

@@ -25,6 +25,8 @@ mod enter_gesture;
 mod error_text;
 mod failure_text;
 mod feature_actions;
+mod feature_modules;
+mod feature_state;
 mod flush_pump;
 mod format_tags;
 mod go_to;

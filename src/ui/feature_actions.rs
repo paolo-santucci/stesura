@@ -47,13 +47,6 @@ impl FeatureAction {
 /// `register` again with the new states.
 #[derive(Debug, Default)]
 pub(super) struct FeatureActions {
-    #[cfg_attr(
-        not(feature = "fixture"),
-        expect(
-            dead_code,
-            reason = "the window keeps the handle from TASK-14; until then only the fixture smoke reads it"
-        )
-    )]
     names: Vec<&'static str>,
 }
 
@@ -63,13 +56,6 @@ impl FeatureActions {
     /// It may be called any number of times: the first call removes, later ones
     /// find nothing and change nothing. Actions and accelerators of the shell
     /// are never touched, because only the names the handle holds are removed.
-    #[cfg_attr(
-        not(feature = "fixture"),
-        expect(
-            dead_code,
-            reason = "the window keeps the handle from TASK-14; until then only the fixture smoke reads it"
-        )
-    )]
     pub(super) fn unregister(&self, window: &adw::ApplicationWindow, app: &adw::Application) {
         for name in &self.names {
             window.remove_action(name);

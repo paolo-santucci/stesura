@@ -38,6 +38,10 @@ const FOCUS_NAMES: &[&str] = &[
     "header-bar",
 ];
 
+/// The `focus` name of a control inside the MARGIN pane, such as a section row.
+/// No widget carries this name: `report_focus` derives it.
+const MARGIN_SECTION_FOCUS: &str = "margin-section";
+
 thread_local! {
     /// The open report file. Only the GTK main thread writes it.
     static SINK: RefCell<Option<File>> = const { RefCell::new(None) };
@@ -70,6 +74,9 @@ pub(in crate::ui) enum Line<'a> {
     Action(&'a str),
     /// The items of a menu that just opened, see [`menu_items`].
     Menu(&'a str),
+    /// The widget type of a control in the tree dump that has no accessible
+    /// name, see [`report_unnamed`] (NFR-01).
+    Unnamed(&'a str),
 }
 
 impl fmt::Display for Line<'_> {
@@ -94,6 +101,7 @@ impl fmt::Display for Line<'_> {
             }
             Self::Action(name) => writeln!(f, "action {name}"),
             Self::Menu(items) => writeln!(f, "menu {items}"),
+            Self::Unnamed(kind) => writeln!(f, "unnamed {kind}"),
         }
     }
 }
@@ -184,14 +192,25 @@ fn report_actions(window: &adw::ApplicationWindow) {
     window.connect_action_added(None, hook_action);
 }
 
+/// The window actions the keys drive that the shortcut table does not list:
+/// the view host owns `win.show-view` and its Primary+digit accelerators.
+const EXTRA_REPORTED_ACTIONS: &[&str] = &["win.show-view"];
+
+/// The `action` line name of the window action `name`: the table's full name,
+/// or the extra one, or nothing for an action no key reaches.
+fn reported_action(name: &str) -> Option<&'static str> {
+    SHORTCUTS
+        .iter()
+        .map(|entry| entry.action)
+        .chain(EXTRA_REPORTED_ACTIONS.iter().copied())
+        .find(|full| full.strip_prefix("win.") == Some(name))
+}
+
 /// Connects the report line to the action `name` of `window` when the shortcut
-/// table lists it. The line is written after the action's own handler ran,
+/// table or the extra list names it. The line is written after the action's own handler ran,
 /// because that handler was connected first.
 fn hook_action(window: &adw::ApplicationWindow, name: &str) {
-    let Some(entry) = SHORTCUTS
-        .iter()
-        .find(|entry| entry.action.strip_prefix("win.") == Some(name))
-    else {
+    let Some(full) = reported_action(name) else {
         return;
     };
     let Some(action) = window
@@ -200,7 +219,6 @@ fn hook_action(window: &adw::ApplicationWindow, name: &str) {
     else {
         return;
     };
-    let full = entry.action;
     // The line is written once the main loop has run what the action queued (a chapter
     // command runs from an idle callback and only then refreshes the sensitivity of
     // the other actions), so the next key meets the state the author would see.
@@ -301,6 +319,7 @@ fn report_menu_on_show(popover: &gtk::Popover, model: gio::MenuModel, name: &str
             })
         };
         report(Line::Menu(&menu_items(&model, &enabled)));
+        report_unnamed(popover.upcast_ref());
     });
 }
 
@@ -376,6 +395,93 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     }
 }
 
+/// The widget types of the controls the tree dump checks for an accessible
+/// name: buttons, the buttons of the view switcher, and the items of a popover
+/// menu, which GTK builds as `GtkModelButton`.
+const NAMED_CONTROLS: &[&str] = &[
+    "GtkButton",
+    "GtkToggleButton",
+    "GtkMenuButton",
+    "GtkModelButton",
+    "AdwViewSwitcherButton",
+];
+
+/// The parents of buttons that GTK and libadwaita create and name themselves
+/// (the window buttons, the back button, the toggle inside a menu button, the
+/// gizmo around the sidebar toggle, the close button of a dialog sheet): the dump checks the controls Stesura adds,
+/// and the menu button around such a toggle has its own name.
+const LIBRARY_PARTS: &[&str] = &[
+    "GtkWindowControls",
+    "AdwBackButton",
+    "GtkMenuButton",
+    "AdwGizmo",
+    "AdwSheetControls",
+];
+
+/// The string property `name` of `widget`, when its class has one and it is set.
+fn text_property(widget: &gtk::Widget, name: &str) -> Option<String> {
+    let spec = widget.find_property(name)?;
+    if spec.value_type() != String::static_type() {
+        return None;
+    }
+    widget
+        .property_value(name)
+        .get::<Option<String>>()
+        .ok()
+        .flatten()
+        .filter(|text| !text.is_empty())
+}
+
+/// Whether `widget` has a name an assistive technology can speak: a switch row
+/// needs its title; a button needs a label, a tooltip (the shell sets the
+/// accessible label and the tooltip together on its icon-only buttons) or a
+/// label inside it.
+///
+/// GTK has no public getter for an accessible label set with
+/// `update_property`, so those controls are recognised by their tooltip.
+fn has_accessible_name(widget: &gtk::Widget) -> bool {
+    if let Some(row) = widget.downcast_ref::<adw::SwitchRow>() {
+        return !row.title().is_empty();
+    }
+    widget.tooltip_text().is_some_and(|text| !text.is_empty())
+        || text_property(widget, "label").is_some()
+        || text_property(widget, "text").is_some()
+        || find_descendant::<gtk::Label>(widget, &|label| !label.text().is_empty()).is_some()
+}
+
+/// Reports `unnamed <type>` for every checked control at or below `root` that
+/// has no accessible name (NFR-01). Nothing is reported for a tree whose
+/// controls are all named.
+///
+/// The walk runs when the main loop is idle, so a control that is still being
+/// built is judged when it is complete. Only mapped widgets are checked: one
+/// that is hidden (the switcher bar while the window is wide) is not in what
+/// the author or an assistive technology reaches.
+fn report_unnamed(root: &gtk::Widget) {
+    let root = root.clone();
+    glib::idle_add_local_full(glib::Priority::LOW, move || {
+        // Depth-first over the tree, `root` included: popovers and dialogs
+        // parented to a widget are among its children.
+        let mut pending = vec![root.clone()];
+        while let Some(widget) = pending.pop() {
+            let kind = widget.type_().name();
+            let checked = widget.is::<adw::SwitchRow>() || NAMED_CONTROLS.contains(&kind);
+            let inside_internal = widget
+                .parent()
+                .is_some_and(|parent| LIBRARY_PARTS.contains(&parent.type_().name()));
+            if checked && widget.is_mapped() && !inside_internal && !has_accessible_name(&widget) {
+                report(Line::Unnamed(kind));
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                child = next.next_sibling();
+                pending.push(next);
+            }
+        }
+        glib::ControlFlow::Break
+    });
+}
+
 fn shows_focus(widget: &gtk::Widget) -> bool {
     widget
         .state_flags()
@@ -385,14 +491,20 @@ fn shows_focus(widget: &gtk::Widget) -> bool {
 /// Reports the focused control, and its focus ring when it already shows.
 fn report_focus(window: &gtk::Window, state: &Workspace) {
     name_regions(state);
+    report_unnamed(window.upcast_ref());
     let Some(focused) = gtk::prelude::GtkWindowExt::focus(window) else {
         return;
     };
     // The focus may sit on an inner widget, such as the text of an entry: walk
     // up to the first control that has one of the reported names.
-    let name = std::iter::successors(Some(focused.clone()), |widget| widget.parent())
-        .map(|widget| widget.widget_name())
-        .find(|name| FOCUS_NAMES.contains(&name.as_str()));
+    let named = std::iter::successors(Some(focused.clone()), |widget| widget.parent())
+        .find(|widget| FOCUS_NAMES.contains(&widget.widget_name().as_str()));
+    // A MARGIN pane that holds a focusable section hands the focus to it, which
+    // a build without a section never does (FR-02).
+    let name = named.map(|widget| match widget.widget_name().as_str() {
+        "margin-pane" if widget != focused => MARGIN_SECTION_FOCUS.to_owned(),
+        name => name.to_owned(),
+    });
     // A widget outside the list still moved the focus, which the script counts.
     report(Line::Focus(name.as_deref().unwrap_or("other")));
     // A ring still off is reported by the `focus-visible` notification.
@@ -403,7 +515,7 @@ fn report_focus(window: &gtk::Window, state: &Workspace) {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_items, run, Line, Status, FOCUS_NAMES};
+    use super::{menu_items, reported_action, run, Line, Status, FOCUS_NAMES};
     use gtk::gio;
     use gtk::prelude::Cast;
     use std::fs;
@@ -435,6 +547,7 @@ mod tests {
                 Line::Menu("win.bold,win.flush!"),
                 "menu win.bold,win.flush!\n",
             ),
+            (Line::Unnamed("AdwSwitchRow"), "unnamed AdwSwitchRow\n"),
         ] {
             assert!(expected.is_ascii());
             assert_eq!(line.to_string(), expected);
@@ -468,6 +581,24 @@ mod tests {
         let model = gio::Menu::new();
 
         assert_eq!(menu_items(model.upcast_ref(), &|_| true), "");
+    }
+
+    #[test]
+    fn reported_action_names_a_table_action_by_its_full_name() {
+        assert_eq!(
+            reported_action("rename-chapter"),
+            Some("win.rename-chapter")
+        );
+    }
+
+    #[test]
+    fn reported_action_names_the_view_action_the_table_does_not_list() {
+        assert_eq!(reported_action("show-view"), Some("win.show-view"));
+    }
+
+    #[test]
+    fn reported_action_ignores_an_action_no_key_reaches() {
+        assert_eq!(reported_action("not-an-action"), None);
     }
 
     #[test]

@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 14:08+0000\n"
-"PO-Revision-Date: 2026-12-21 20:05+0000\n"
+"POT-Creation-Date: 2026-12-24 19:27+0000\n"
+"PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
 "Language: en\n"
@@ -280,44 +280,44 @@ msgid "Strikethrough"
 msgstr "Strikethrough"
 
 #: src/ui/accelerators.rs
-msgid "Flush paragraph"
-msgstr "Flush paragraph"
+msgid "Flush Paragraph"
+msgstr "Flush Paragraph"
 
 #: src/ui/accelerators.rs
 msgid "Poetry"
 msgstr "Poetry"
 
 #: src/ui/accelerators.rs
-msgid "Body paragraph"
-msgstr "Body paragraph"
-
-#: src/ui/accelerators.rs src/ui/rename_popover.rs
-msgid "Rename chapter"
-msgstr "Rename chapter"
-
-#: src/ui/accelerators.rs src/ui/book_pane.rs
-msgid "New chapter"
-msgstr "New chapter"
+msgid "Body Paragraph"
+msgstr "Body Paragraph"
 
 #: src/ui/accelerators.rs
-msgid "Move chapter up"
-msgstr "Move chapter up"
+msgid "Rename"
+msgstr "Rename"
 
 #: src/ui/accelerators.rs
-msgid "Move chapter down"
-msgstr "Move chapter down"
+msgid "New Chapter"
+msgstr "New Chapter"
 
 #: src/ui/accelerators.rs
-msgid "Split chapter"
-msgstr "Split chapter"
+msgid "Move Up"
+msgstr "Move Up"
 
 #: src/ui/accelerators.rs
-msgid "Merge with previous chapter"
-msgstr "Merge with previous chapter"
+msgid "Move Down"
+msgstr "Move Down"
 
 #: src/ui/accelerators.rs
-msgid "Delete chapter"
-msgstr "Delete chapter"
+msgid "Split Chapter"
+msgstr "Split Chapter"
+
+#: src/ui/accelerators.rs
+msgid "Merge With Previous Chapter"
+msgstr "Merge With Previous Chapter"
+
+#: src/ui/accelerators.rs
+msgid "Delete Chapter"
+msgstr "Delete Chapter"
 
 #: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
@@ -360,6 +360,10 @@ msgid "Reset zoom"
 msgstr "Reset zoom"
 
 #: src/ui/accelerators.rs
+msgid "Preferences"
+msgstr "Preferences"
+
+#: src/ui/accelerators.rs
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -376,14 +380,6 @@ msgstr "Chapters"
 #: src/ui/book_pane.rs
 msgid "Book"
 msgstr "Book"
-
-#: src/ui/book_pane.rs
-msgid "Move up"
-msgstr "Move up"
-
-#: src/ui/book_pane.rs
-msgid "Move down"
-msgstr "Move down"
 
 #: src/ui/close_guard.rs
 msgid "Close without saving?"
@@ -659,7 +655,7 @@ msgstr "General"
 msgid "Editing"
 msgstr "Editing"
 
-#: src/ui/shortcuts_dialog.rs src/ui/project_window.rs
+#: src/ui/shortcuts_dialog.rs src/ui/hosts/slots.rs
 msgid "Format"
 msgstr "Format"
 
@@ -703,25 +699,33 @@ msgstr "Chapter {number}"
 msgid "{number} - {title}"
 msgstr "{number} - {title}"
 
-#: src/ui/project_window.rs
-msgid "Show or hide the Book pane"
-msgstr "Show or hide the Book pane"
+#: src/ui/hosts/slots.rs
+msgid "Page"
+msgstr "Page"
 
-#: src/ui/project_window.rs
-msgid "Show or hide the Margin pane"
-msgstr "Show or hide the Margin pane"
-
-#: src/ui/project_window.rs
+#: src/ui/hosts/slots.rs
 msgid "Chapter"
 msgstr "Chapter"
 
-#: src/ui/project_window.rs
+#: src/ui/preferences/features_page.rs
+msgid "Optional Features"
+msgstr "Optional Features"
+
+#: src/ui/project_window/main_menu.rs
 msgid "Main menu"
 msgstr "Main menu"
+
+#: src/ui/project_window.rs
+msgid "Manuscript"
+msgstr "Manuscript"
 
 #: src/ui/rename_popover.rs
 msgid "Chapter title"
 msgstr "Chapter title"
+
+#: src/ui/rename_popover.rs
+msgid "Rename chapter"
+msgstr "Rename chapter"
 
 #: data/io.github.paolo_santucci.Stesura.desktop
 #: data/io.github.paolo_santucci.Stesura.metainfo.xml
@@ -746,6 +750,18 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgid "Move chapter up"
+#~ msgstr "Move chapter up"
+
+#~ msgid "Move chapter down"
+#~ msgstr "Move chapter down"
+
+#~ msgid "Show or hide the Book pane"
+#~ msgstr "Show or hide the Book pane"
+
+#~ msgid "Show or hide the Margin pane"
+#~ msgstr "Show or hide the Margin pane"
 
 #~ msgctxt "save banner action"
 #~ msgid "Choose What to Keep"
@@ -785,9 +801,6 @@ msgstr ""
 #~ msgctxt "button"
 #~ msgid "_Library"
 #~ msgstr "_Library"
-
-#~ msgid "Manuscript"
-#~ msgstr "Manuscript"
 
 #~ msgid "Saved"
 #~ msgstr "Saved"

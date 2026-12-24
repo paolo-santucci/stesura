@@ -23,4 +23,5 @@ pub(super) fn run_all() {
     fixture::run();
     wired::run();
     toggle::run();
+    robust::run();
 }

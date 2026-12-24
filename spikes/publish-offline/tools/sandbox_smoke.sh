@@ -20,9 +20,9 @@ set -u
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROBE_DIR=$(dirname "$SCRIPT_DIR")
 REPO_ROOT=$(cd "$PROBE_DIR/../.." && pwd)
-APP_ID=io.github.paolo_santucci.Stesura.PublishProbe
+APP_ID=io.github.paolosantucci.Stesura.PublishProbe
 MANIFEST=$PROBE_DIR/flatpak/$APP_ID.json
-PRODUCTION_MANIFEST=$REPO_ROOT/flatpak/io.github.paolo_santucci.Stesura.json
+PRODUCTION_MANIFEST=$REPO_ROOT/flatpak/io.github.paolosantucci.Stesura.json
 FIXTURES_IN_SANDBOX=/app/share/stesura-publish-probe/fixtures
 DICTIONARY_STEM=/usr/share/hunspell/it_IT
 DICTIONARY_LICENCE_DIR=/usr/share/licenses/freedesktop-sdk/dictionaries/it_IT

@@ -758,21 +758,21 @@ msgstr "Menu principale"
 msgid "Chapter title"
 msgstr "Titolo del capitolo"
 
-#: data/io.github.paolo_santucci.Stesura.desktop
-#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+#: data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
 
-#: data/io.github.paolo_santucci.Stesura.desktop
-#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+#: data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Write and organize books"
 msgstr "Scrivere e organizzare libri"
 
-#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"
 msgstr "Scrittura;Libro;Romanzo;Manoscritto;"
 
-#: data/io.github.paolo_santucci.Stesura.metainfo.xml
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "

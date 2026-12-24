@@ -2,7 +2,7 @@
 Name=Stesura
 Comment=Write and organize books
 Exec=stesura
-Icon=io.github.paolo_santucci.Stesura
+Icon=io.github.paolosantucci.Stesura
 Terminal=false
 Type=Application
 Categories=Office;WordProcessor;

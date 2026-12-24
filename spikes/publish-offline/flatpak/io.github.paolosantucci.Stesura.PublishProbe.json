@@ -1,5 +1,5 @@
 {
-  "id": "io.github.paolo_santucci.Stesura.PublishProbe",
+  "id": "io.github.paolosantucci.Stesura.PublishProbe",
   "runtime": "org.gnome.Platform",
   "runtime-version": "50",
   "sdk": "org.gnome.Sdk",

@@ -7,14 +7,14 @@ on:
     paths:
       - 'spikes/publish-offline/**'
       - 'spikes/m3-common/**'
-      - 'flatpak/io.github.paolo_santucci.Stesura.json'
+      - 'flatpak/io.github.paolosantucci.Stesura.json'
       - 'container/Containerfile'
       - '.github/workflows/publish-offline-spike.yml'
   pull_request:
     paths:
       - 'spikes/publish-offline/**'
       - 'spikes/m3-common/**'
-      - 'flatpak/io.github.paolo_santucci.Stesura.json'
+      - 'flatpak/io.github.paolosantucci.Stesura.json'
       - 'container/Containerfile'
       - '.github/workflows/publish-offline-spike.yml'
 permissions:
@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y flatpak flatpak-builder poppler-utils
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
-          flatpak-builder --user --install-deps-from=flathub --install-deps-only "$RUNNER_TEMP/deps-build" spikes/publish-offline/flatpak/io.github.paolo_santucci.Stesura.PublishProbe.json
+          flatpak-builder --user --install-deps-from=flathub --install-deps-only "$RUNNER_TEMP/deps-build" spikes/publish-offline/flatpak/io.github.paolosantucci.Stesura.PublishProbe.json
       - name: Sandbox smoke
         id: smoke
         run: |

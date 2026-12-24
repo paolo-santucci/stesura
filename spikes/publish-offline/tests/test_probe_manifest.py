@@ -14,9 +14,9 @@ import unittest
 
 PROBE_DIR = pathlib.Path(__file__).resolve().parents[1]
 REPO_ROOT = PROBE_DIR.parents[1]
-PROBE_ID = "io.github.paolo_santucci.Stesura.PublishProbe"
+PROBE_ID = "io.github.paolosantucci.Stesura.PublishProbe"
 PROBE_MANIFEST = PROBE_DIR / "flatpak" / f"{PROBE_ID}.json"
-PRODUCTION_MANIFEST = REPO_ROOT / "flatpak" / "io.github.paolo_santucci.Stesura.json"
+PRODUCTION_MANIFEST = REPO_ROOT / "flatpak" / "io.github.paolosantucci.Stesura.json"
 CONTAINERFILE = REPO_ROOT / "container" / "Containerfile"
 FIXTURES = PROBE_DIR / "fixtures"
 TYPST_URL_TEMPLATE = (

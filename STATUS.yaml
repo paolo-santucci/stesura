@@ -84,12 +84,12 @@ in-progress:
     blocker: "Owner check 1 (Orca, IBus, Wayland)"
 
 next-steps:
-  - "After owner check 1 passes: flip LP Milestone 6 to [x] and run M7 with /short-plan-step"
+  - "Owner check 1 reported done (2026-12-24): LP Milestone 6 flipped to [x]. Next: Milestone 6A (lanes A and B first), then M7 with /short-plan-step"
   - "Owner decisions: input-to-render p95 at book end 50.752 ms vs assumed 50 ms (one run, dev host); 'Keep my text' label (OQ-M5-26); about 93 [ASSUMED] OQ-M6 items; OQ-M5-24, OQ-M5-27, OQ-27"
   - "Spec gaps left by M6: FR-13 registry owns sheet rect, FR-18 and FR-27 zoom scaling of gaps and indents, FR-29 rename popover anchor, FR-50 partly, FR-20 wrapped title"
   - "M3 leftovers not performed: IBus checks (A-IME-MANUAL, C-MANUAL), AT-SPI readback; recreate the dev container for the AT-SPI bus"
 
 known-issues:
-  - {severity: warning, description: "Orca, IME and Wayland acceptance unverified for the M6 editor, UAT 0/6", impact: medium, workaround: null}
+  - {severity: warning, description: "Owner reports owner check 1 done (all rows, Orca fine) but the per-row results, versions and sign-off in docs/testing/owner-check-1.md are empty; UAT 0/6 until recorded", impact: low, workaround: "Owner fills the rows and sign-off"}
   - {severity: warning, description: "The GTK smoke became unstable on the dev host late on 2026-12-23 with no code change (cause not found); CI did not show it", impact: low, workaround: "Judge the smoke by the exact-SHA CI run"}
   - {severity: warning, description: "GTK does not register with AT-SPI while GDK_DEBUG=no-vsync keeps the frame clock busy", impact: low, workaround: "Unset GDK_DEBUG for accessibility readback"}

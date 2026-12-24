@@ -8,9 +8,9 @@
 //! apply, a title change) or of the set of visible sheets calls
 //! [`ChapterHeads::place`]. Nothing here runs on a frame tick.
 //!
-//! Each label exposes the accessible role `heading` at level 1. An untitled
-//! chapter keeps its label with no text, so the head space stays reserved, and
-//! its accessible name is the translated "Untitled chapter".
+//! Each label exposes the accessible role `heading` at level 1. Its text is
+//! [`chapter_label::heading`]: "Chapter 1" when untitled, "Chapter 1 - Title"
+//! otherwise.
 //!
 //! The vertical rules are pure functions of the page tokens (bible 4.3
 //! `type.chapter-head`, 4.4): the head sits `page.pad-top` plus 4 em below the
@@ -19,8 +19,8 @@
 //! fixed height for a one-line head: a title that wraps grows into the
 //! reserved 2 em and, when long enough, over the first lines.
 
+use super::chapter_label;
 use super::page_theme::{Color, PageTheme};
-use gettextrs::gettext;
 use gtk::pango;
 use gtk::prelude::*;
 use uuid::Uuid;
@@ -46,15 +46,6 @@ pub(super) fn head_top(sheet_top: f64, pad_top: f64, em: f64, zoom: f64) -> f64 
 /// reserves the same space as a titled one (FR-20, FR-21, FR-22).
 pub(super) fn head_reserve(em: f64) -> f64 {
     (HEAD_ABOVE_EM + HEAD_SCALE + HEAD_BELOW_EM) * em
-}
-
-/// The accessible name of a head: the title, or the translated "Untitled
-/// chapter" when there is none or it is empty.
-pub(super) fn accessible_name(title: Option<&str>) -> String {
-    match title {
-        Some(text) if !text.is_empty() => text.to_string(),
-        _ => gettext("Untitled chapter"),
-    }
 }
 
 /// Where one head goes, in buffer coordinates at the current zoom.
@@ -116,7 +107,7 @@ impl ChapterHeads {
         let mut next = Vec::with_capacity(chapters.len());
         // Walk the new chapter list once; reuse the label of a known id so a
         // rename does not recreate the widget, and build one for a new id.
-        for (chapter, title) in chapters {
+        for (index, (chapter, title)) in chapters.iter().enumerate() {
             let (label, at) = match self.heads.iter().position(|head| head.chapter == *chapter) {
                 Some(index) => {
                     let head = self.heads.remove(index);
@@ -136,10 +127,11 @@ impl ChapterHeads {
                     }
                 },
             };
-            label.set_label(title.as_deref().unwrap_or(""));
-            label.update_property(&[gtk::accessible::Property::Label(&accessible_name(
-                title.as_deref(),
-            ))]);
+            // The head reads "Chapter 1" or "Chapter 1 - Title"; the label text is also
+            // its accessible name.
+            let heading = chapter_label::heading(index + 1, title.as_deref());
+            label.set_label(&heading);
+            label.update_property(&[gtk::accessible::Property::Label(&heading)]);
             next.push(Head {
                 chapter: *chapter,
                 label,
@@ -264,12 +256,5 @@ mod tests {
             head_top(0.0, 70.0, EM, 1.0) + head_line + HEAD_BELOW_EM * EM,
             70.0 + head_reserve(EM)
         );
-    }
-
-    #[test]
-    fn accessible_name_is_the_title_or_untitled_chapter() {
-        assert_eq!(accessible_name(Some("Arrival")), "Arrival");
-        assert_eq!(accessible_name(None), "Untitled chapter");
-        assert_eq!(accessible_name(Some("")), "Untitled chapter");
     }
 }

@@ -10,7 +10,7 @@
 // The window composition arrives in a later M6 task; until then only the tests
 // call this module.
 
-use gettextrs::{gettext, ngettext, pgettext};
+use gettextrs::{ngettext, pgettext};
 use stesura_core::editing_session::FlushState;
 
 /// Width in sp below which both labels move into the header subtitle
@@ -96,22 +96,13 @@ pub(super) struct CornerText {
 impl CornerText {
     /// Builds both labels.
     ///
-    /// * `chapter`: the title of the caret's chapter, `None` when untitled.
+    /// * `chapter`: the label of the caret's chapter, for example "2 - Title".
     /// * `position`: the caret's line position within the chapter.
     /// * `total_words`: the words of the whole book.
     /// * `state`: the durability of the text.
-    pub(super) fn new(
-        chapter: Option<&str>,
-        position: usize,
-        total_words: u64,
-        state: SaveState,
-    ) -> Self {
-        let chapter = match chapter {
-            Some(title) => title.to_owned(),
-            None => gettext("Untitled chapter"),
-        };
+    pub(super) fn new(chapter: &str, position: usize, total_words: u64, state: SaveState) -> Self {
         let left = pgettext("corner status", "{chapter} · {position}")
-            .replace("{chapter}", &chapter)
+            .replace("{chapter}", chapter)
             .replace("{position}", &position.to_string());
         let right = pgettext("corner status", "{words} · {state}")
             .replace("{words}", &words_label(total_words))
@@ -169,7 +160,7 @@ mod tests {
     use stesura_core::editing_session::{FlushState, StorageFailure};
 
     fn text(state: SaveState) -> CornerText {
-        CornerText::new(Some("Arrival"), 3, 150_000, state)
+        CornerText::new("Arrival", 3, 150_000, state)
     }
 
     #[test]
@@ -202,7 +193,7 @@ mod tests {
 
     #[test]
     fn words_use_plural_forms_for_zero_one_and_two() {
-        let words = |n| CornerText::new(Some("A"), 1, n, SaveState::Saved).right;
+        let words = |n| CornerText::new("A", 1, n, SaveState::Saved).right;
         assert_eq!(words(0), "0 words \u{b7} Saved");
         assert_eq!(words(1), "1 word \u{b7} Saved");
         assert_eq!(words(2), "2 words \u{b7} Saved");
@@ -210,9 +201,9 @@ mod tests {
     }
 
     #[test]
-    fn untitled_chapter_has_a_name() {
-        let corner = CornerText::new(None, 1, 0, SaveState::Saved);
-        assert_eq!(corner.left, "Untitled chapter \u{b7} 1");
+    fn the_chapter_label_and_the_line_make_the_left_text() {
+        let corner = CornerText::new("Chapter 1", 1, 0, SaveState::Saved);
+        assert_eq!(corner.left, "Chapter 1 \u{b7} 1");
     }
 
     #[test]

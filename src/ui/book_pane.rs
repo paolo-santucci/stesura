@@ -12,6 +12,7 @@
 //! pane reads no other module's widgets: the window feeds it a [`Snapshot`]
 //! and receives intents through [`Callbacks`].
 
+use super::chapter_label;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -50,7 +51,7 @@ pub(crate) struct Snapshot {
 pub(crate) struct Row {
     /// Chapter identity.
     pub(crate) id: Uuid,
-    /// Shown title; the translated "Untitled chapter" for an empty title.
+    /// Shown label: "1 - Title", or "Chapter 1" for an empty title.
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
@@ -87,13 +88,10 @@ impl Snapshot {
         let rows = self
             .chapters
             .iter()
-            .map(|chapter| Row {
+            .enumerate()
+            .map(|(index, chapter)| Row {
                 id: chapter.id,
-                title: if chapter.title.is_empty() {
-                    gettext("Untitled chapter")
-                } else {
-                    chapter.title.clone()
-                },
+                title: chapter_label::list_label(index + 1, Some(&chapter.title)),
                 words: chapter.words,
             })
             .collect();
@@ -594,16 +592,16 @@ mod tests {
         assert_eq!(
             texts,
             [
-                "Arrival \u{b7} 10",
-                "Untitled chapter \u{b7} 0",
-                "Middle \u{b7} 5"
+                "1 - Arrival \u{b7} 10",
+                "Chapter 2 \u{b7} 0",
+                "3 - Middle \u{b7} 5"
             ]
         );
         assert_eq!(model.selected, Some(1));
     }
 
     #[test]
-    fn reorder_edits_only_the_moved_rows() {
+    fn reorder_moves_the_row_and_renumbers_the_rows_whose_number_changed() {
         let ids = ids();
         let old = snapshot(&ids, 0).rows().rows;
         let reordered = Snapshot {
@@ -615,7 +613,21 @@ mod tests {
             caret: ids[0],
         };
         let edits = reconcile(&old, &reordered.rows().rows);
-        assert_eq!(edits, [RowEdit::Move { id: ids[1], to: 0 }]);
+        let relabelled = |id, title: &str, words| {
+            RowEdit::Update(Row {
+                id,
+                title: title.to_owned(),
+                words,
+            })
+        };
+        assert_eq!(
+            edits,
+            [
+                RowEdit::Move { id: ids[1], to: 0 },
+                relabelled(ids[1], "Chapter 1", 0),
+                relabelled(ids[0], "2 - Arrival", 10),
+            ]
+        );
     }
 
     #[test]
@@ -644,13 +656,23 @@ mod tests {
     }
 
     #[test]
-    fn removed_chapter_is_removed() {
+    fn removed_chapter_is_removed_and_the_rows_after_it_are_renumbered() {
         let ids = ids();
         let old = snapshot(&ids, 0).rows().rows;
         let mut next = snapshot(&ids, 0);
         next.chapters.remove(1);
         let edits = reconcile(&old, &next.rows().rows);
-        assert_eq!(edits, [RowEdit::Remove(ids[1])]);
+        assert_eq!(
+            edits,
+            [
+                RowEdit::Remove(ids[1]),
+                RowEdit::Update(Row {
+                    id: ids[2],
+                    title: "2 - Middle".to_owned(),
+                    words: 5,
+                }),
+            ]
+        );
     }
 
     #[test]

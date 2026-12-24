@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 20:02+0000\n"
+"POT-Creation-Date: 2026-12-24 14:08+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -391,11 +391,6 @@ msgid_plural "{count} words"
 msgstr[0] "{count} parola"
 msgstr[1] "{count} parole"
 
-#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
-#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
-msgid "Untitled chapter"
-msgstr "Capitolo senza titolo"
-
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr "Capitoli"
@@ -614,6 +609,10 @@ msgstr[1] ""
 "entrambi i posti; il testo del libro è stato conservato e i tuoi sono stati "
 "salvati come copie separate."
 
+#: src/ui/go_to.rs src/ui/margin_pane.rs
+msgid "Untitled chapter"
+msgstr "Capitolo senza titolo"
+
 #: src/ui/go_to.rs
 msgid "Go to chapter"
 msgstr "Vai al capitolo"
@@ -726,6 +725,18 @@ msgstr "Segnaposto"
 #: src/ui/chapter_actions.rs
 msgid "Chapter deleted"
 msgstr "Capitolo eliminato"
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number} - {title}"
+msgstr "Capitolo {number} - {title}"
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number}"
+msgstr "Capitolo {number}"
+
+#: src/ui/chapter_label.rs
+msgid "{number} - {title}"
+msgstr "{number} - {title}"
 
 #: src/ui/project_window.rs
 msgid "Show or hide the Book pane"

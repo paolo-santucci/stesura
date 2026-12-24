@@ -35,6 +35,8 @@ Repository-wide instructions for human and automated contributors to Stesura.
 
 ## 1. Mission and sources of truth
 
+**Language: always use English** for every report, summary, commit message, pull request text, code comment and document written for this repository, whatever language the owner writes in. User-facing application strings stay translatable through the gettext catalogs in `po/` (the Italian translation lives in `po/it.po`).
+
 Stesura is a native GNOME writing application for authors. Preserve the complete product scope and the approved architecture; do not reduce requirements to make an increment easier.
 
 Read these sources before changing code:
@@ -231,7 +233,7 @@ When you change the container:
 
 ## 6. Progress and mandatory execution report
 
-For every autonomous development execution, including a blocked or zero-change run, provide a report in Italian with:
+For every autonomous development execution, including a blocked or zero-change run, provide a report in English with:
 - Actual increment, requirement IDs, files/commit links, test results and outstanding gates; distinguish implemented, CI-verified and unimplemented scope.
 - A chart comparing previous and current percentages using identical explicit denominators and evidence. Keep the five-operation DOC-03 storage subset and six UAT gates separate from whole-product completion. Do not infer overall progress from commit counts or invent missing baseline values.
 - Next dependency-ordered increment and any owner decision needed.

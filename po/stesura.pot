@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 20:02+0000\n"
+"POT-Creation-Date: 2026-12-24 14:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -339,11 +339,6 @@ msgid_plural "{count} words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
-#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
-msgid "Untitled chapter"
-msgstr ""
-
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr ""
@@ -526,6 +521,10 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/go_to.rs src/ui/margin_pane.rs
+msgid "Untitled chapter"
+msgstr ""
+
 #: src/ui/go_to.rs
 msgid "Go to chapter"
 msgstr ""
@@ -632,6 +631,18 @@ msgstr ""
 
 #: src/ui/chapter_actions.rs
 msgid "Chapter deleted"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number} - {title}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "{number} - {title}"
 msgstr ""
 
 #: src/ui/project_window.rs

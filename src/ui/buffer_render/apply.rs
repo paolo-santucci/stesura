@@ -258,7 +258,7 @@ fn plan(
 /// The tags of one chapter in buffer offsets. `start` is where the chapter
 /// starts and `owned_end` the end of what it owns: its text and the separator
 /// after it, if any. A paragraph tag spans the separator the paragraph owns;
-/// the first paragraph also carries the chapter gap.
+/// every chapter but the first also carries the chapter gap on its first paragraph.
 ///
 /// The gap tag on the first paragraph follows the tag description in
 /// `format_tags` ("space above the first paragraph of a chapter"); the range
@@ -277,7 +277,9 @@ fn tag_ranges(
         };
         ranges.push((start + span.range.start..end, span.name));
     }
-    if let Some(first) = layout.blocks.first() {
+    // The first chapter has no sheet above it, so it gets no gap (the same rule
+    // as `chapter_tags` in the parent module).
+    if let (Some(first), true) = (layout.blocks.first(), start > 0) {
         let end = (start + first.range.end + 1).min(owned_end);
         ranges.push((start + first.range.start..end, CHAPTER_GAP));
     }
@@ -1121,6 +1123,15 @@ pub(super) mod tests {
         // Paragraph tags follow the chapter that was written.
         let first = rendered.buffer.iter_at_offset(0);
         assert!(!first.tags().is_empty(), "the first paragraph is tagged");
+        // The first chapter has no sheet above it, so no gap (the sheet would float
+        // below the top of the view).
+        assert!(
+            first
+                .tags()
+                .iter()
+                .all(|tag| tag.name().as_deref() != Some(CHAPTER_GAP)),
+            "the first chapter has no chapter gap"
+        );
 
         // The buffer was changed behind the registry's back: a mismatch, and
         // nothing is written.

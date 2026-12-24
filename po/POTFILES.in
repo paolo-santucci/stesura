@@ -23,6 +23,7 @@ src/ui/book_editor.rs
 src/ui/buffer_render.rs
 src/ui/chapter_actions.rs
 src/ui/chapter_heads.rs
+src/ui/chapter_label.rs
 src/ui/project_window.rs
 src/ui/rename_popover.rs
 src/ui/smoke/locale_check.rs

@@ -1503,7 +1503,7 @@ Documentation and design files only: no code changed, so no Rust gate applies an
 - LP-plan: Milestone 6A; the mockup gap map; "Parallel work" with lane rules and waves A to F; lanes, mockups and a mockup criterion in M7 to M16; `mockups`, `gaps` and `lanes` keys in the briefs; M12 now also waits for M6A; §8 entry.
 - Design bible: §9.1 "Mockups".
 
-**Not changed.** The first user-test bar and the spec non-goals. Page kinds with the split button, Find and Replace, page profiles, onboarding and the bookshelf stay in M13; goals, focus modes, MARGIN cards, loose cards and covers in M14. `AGENTS.md` and `docs/IMPLEMENTATION.md` are untouched.
+**Not changed.** The first user-test bar and the spec non-goals. Page kinds with the split button, Find and Replace, page profiles, onboarding and the bookshelf stay in M13; goals, focus modes, MARGIN cards, loose cards and covers in M14. `docs/IMPLEMENTATION.md` is untouched. `AGENTS.md` section 1 gained the directive to check the interface against the mockups, at the owner's request.
 
 **Known gaps.** No mockup exists for spelling, page views or the PDF preview. How the smoke run captures a screenshot under Xvfb is not designed yet; lane 6A-D owns it. The lanes are the intended split and each SP-plan must confirm file ownership.
 

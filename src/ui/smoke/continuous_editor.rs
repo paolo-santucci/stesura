@@ -32,6 +32,7 @@ use uuid::Uuid;
 use crate::ui::accelerators::{Scope, SHORTCUTS};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::chapter_actions::ChapterCommand;
+use crate::ui::chapter_label;
 use crate::ui::format_tags::BOLD;
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::window::{build_window, Workspace};
@@ -820,7 +821,7 @@ fn structure_with_undo(app: &adw::Application) {
     consistent(&editor, "rename", 3);
     assert!(head_labels(&editor)
         .iter()
-        .any(|label| label.label() == "Due"));
+        .any(|label| label.label() == chapter_label::heading(2, Some("Due"))));
     // The session holds the entry, but `win.undo` stays insensitive until the
     // next buffer change refreshes it (finding 2 of the report). The buffer's
     // own `changed` signal stands in for that next change.
@@ -1085,7 +1086,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     // scaled by the zoom.
     let head = head_labels(&editor)
         .into_iter()
-        .find(|label| label.label() == "Uno")
+        .find(|label| label.label() == chapter_label::heading(1, Some("Uno")))
         .expect("the titled head");
     let head_offset = |sheet_top: f64| {
         lay_out_now(&view);
@@ -1156,12 +1157,12 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     wait_until("the long title on its head", || {
         head_labels(&editor)
             .iter()
-            .any(|label| label.label().starts_with("Il lungo"))
+            .any(|label| label.label().contains("Il lungo"))
     });
     check_sheets("a 200-character title", true);
     let wrapped = head_labels(&editor)
         .into_iter()
-        .find(|label| label.label().starts_with("Il lungo"))
+        .find(|label| label.label().contains("Il lungo"))
         .expect("the long head");
     lay_out_now(&view);
     assert!(
@@ -1386,7 +1387,11 @@ fn accessibility_tree(app: &adw::Application) {
         .collect();
     assert_eq!(
         titles,
-        vec!["Primo", "", "Terzo"],
+        vec![
+            chapter_label::heading(1, Some("Primo")),
+            chapter_label::heading(2, None),
+            chapter_label::heading(3, Some("Terzo")),
+        ],
         "titles in manifest order"
     );
     assert!(
@@ -1395,7 +1400,7 @@ fn accessibility_tree(app: &adw::Application) {
             .all(|label| label.accessible_role() == gtk::AccessibleRole::Heading),
         "every head is a heading"
     );
-    // The untitled chapter is reachable in the BOOK pane under its placeholder.
+    // The untitled chapter is reachable in the BOOK pane as "Chapter 2".
     assert_eq!(pane_rows(&editor), 3);
     let pane = editor.page().book_pane.widget().clone();
     let untitled = descendants(&pane)
@@ -1404,7 +1409,7 @@ fn accessibility_tree(app: &adw::Application) {
         .any(|label| {
             label
                 .label()
-                .starts_with(&gettextrs::gettext("Untitled chapter"))
+                .starts_with(&chapter_label::list_label(2, None))
         });
     assert!(untitled, "the untitled chapter has a row");
     assert!(

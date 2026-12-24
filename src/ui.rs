@@ -13,6 +13,7 @@ mod buffer_render;
 mod caret_memory;
 mod chapter_actions;
 mod chapter_heads;
+mod chapter_label;
 mod chapter_registry;
 mod chrome_dimming;
 mod close_guard;

@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-24T00:35:27.908Z"
+last-updated: "2026-12-24T14:26:00.000Z"
 active-plan: null
 last-plan: "/home/stesura-dev/stesura/docs/plans/archive/sp-20261223-m6-continuous-editor-plan.md"
 
@@ -63,28 +63,31 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-24, summary: "Merged PR #28 (8e7d4e8): the started application dropped its Workspace, so New book and every shelf button did nothing; new launch smoke; CI green on 92bc91e"}
+  - {date: 2026-12-24, summary: "Merged PR #26 (M6 continuous editor) as dd7832c and PR #27 (orchestration state) as 92c4ccb; CI green on 06c1326"}
   - {date: 2026-12-23, summary: "Merged PR #25 (owner verdicts of the M3 experiments, docs only) as 45729a0"}
   - {date: 2026-12-23, summary: "M6 continuous editor built on EditingSession and published as draft PR #26; application and Flatpak CI green on a0eaf11 after three CI-found defects were fixed (Italian smoke twice, GTK double init in unit tests)"}
   - {date: 2026-12-23, summary: "Closed short plan sp-20261223-m6-continuous-editor; spec and plan archived (not committed), no Spec Impact; owner check 1 (MC-03) not performed"}
-  - {date: 2026-12-23, summary: "Merged PR #24 (M5 editing session) as 22d4aa8; PR #23 (M3 canon decisions) and PR #22 (M4 rework to ADR-15) merged earlier"}
 
 in-progress:
-  - title: "M6 continuous editor, draft PR #26"
-    state: "Built; application and Flatpak CI green on a0eaf11. Owner check 1 not performed, LP Milestone 6 stays [~]."
-    touched: [DEVELOPMENT.md, src/ui/, crates/stesura-core/src/editing_session/, docs/testing/owner-check-1.md]
-    next-step: "Owner runs docs/testing/owner-check-1.md on GNOME Wayland, then decides the merge"
+  - title: "Owner-check-1 fixes (uncommitted)"
+    state: "Fixed text outside the sheet (tag margins replaced the view margins) and the floating first sheet (chapter gap on chapter 1); added chapter naming (Chapter N, Chapter N - Title; N - Title in lists); AGENTS.md now requires English. Tests, clippy, fmt and plain smoke pass on the dev host."
+    touched: [src/ui/chapter_label.rs, src/ui/format_tags.rs, src/ui/manuscript_view.rs, src/ui/buffer_render/apply.rs, po/it.po, AGENTS.md, DEVELOPMENT.md]
+    next-step: "Owner authorizes a branch and draft PR so CI runs on the exact SHA; Italian and keyboard smokes not run yet"
+    blocker: "Owner authorization to push"
+  - title: "M6 owner check 1 (MC-03)"
+    state: "M6 merged (PR #26) and its start-up defect fixed (PR #28, 8e7d4e8). Owner check 1 not performed yet; redo it from the start on a build of 8e7d4e8 or later. LP Milestone 6 stays [~]."
+    touched: [docs/testing/owner-check-1.md, docs/testing/install-test-build.md]
+    next-step: "Owner runs docs/testing/owner-check-1.md on GNOME Wayland and reports the result"
     blocker: "Owner check 1 (Orca, IBus, Wayland)"
 
 next-steps:
   - "After owner check 1 passes: flip LP Milestone 6 to [x] and run M7 with /short-plan-step"
   - "Owner decisions: input-to-render p95 at book end 50.752 ms vs assumed 50 ms (one run, dev host); 'Keep my text' label (OQ-M5-26); about 93 [ASSUMED] OQ-M6 items; OQ-M5-24, OQ-M5-27, OQ-27"
   - "Spec gaps left by M6: FR-13 registry owns sheet rect, FR-18 and FR-27 zoom scaling of gaps and indents, FR-29 rename popover anchor, FR-50 partly, FR-20 wrapped title"
-  - "Merge the orchestration-state PR (docs/orchestration-state); tooling directories, the session journal and a local CLAUDE.md edit stay uncommitted on purpose"
   - "M3 leftovers not performed: IBus checks (A-IME-MANUAL, C-MANUAL), AT-SPI readback; recreate the dev container for the AT-SPI bus"
-  - "After PR #26 merges: remove worktree stesura-m6 and its local branch"
 
 known-issues:
-  - {severity: warning, description: "On main the live editor is still the single-chapter one until PR #26 is merged", impact: high, workaround: null}
   - {severity: warning, description: "Orca, IME and Wayland acceptance unverified for the M6 editor, UAT 0/6", impact: medium, workaround: null}
   - {severity: warning, description: "The GTK smoke became unstable on the dev host late on 2026-12-23 with no code change (cause not found); CI did not show it", impact: low, workaround: "Judge the smoke by the exact-SHA CI run"}
   - {severity: warning, description: "GTK does not register with AT-SPI while GDK_DEBUG=no-vsync keeps the frame clock busy", impact: low, workaround: "Unset GDK_DEBUG for accessibility readback"}

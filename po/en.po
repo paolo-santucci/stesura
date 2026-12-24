@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 20:02+0000\n"
+"POT-Creation-Date: 2026-12-24 14:08+0000\n"
 "PO-Revision-Date: 2026-12-21 20:05+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -369,11 +369,6 @@ msgid_plural "{count} words"
 msgstr[0] "{count} word"
 msgstr[1] "{count} words"
 
-#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/go_to.rs
-#: src/ui/margin_pane.rs src/ui/chapter_heads.rs
-msgid "Untitled chapter"
-msgstr "Untitled chapter"
-
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr "Chapters"
@@ -580,6 +575,10 @@ msgstr[1] ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
 
+#: src/ui/go_to.rs src/ui/margin_pane.rs
+msgid "Untitled chapter"
+msgstr "Untitled chapter"
+
 #: src/ui/go_to.rs
 msgid "Go to chapter"
 msgstr "Go to chapter"
@@ -691,6 +690,18 @@ msgstr "Placeholder"
 #: src/ui/chapter_actions.rs
 msgid "Chapter deleted"
 msgstr "Chapter deleted"
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number} - {title}"
+msgstr "Chapter {number} - {title}"
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number}"
+msgstr "Chapter {number}"
+
+#: src/ui/chapter_label.rs
+msgid "{number} - {title}"
+msgstr "{number} - {title}"
 
 #: src/ui/project_window.rs
 msgid "Show or hide the Book pane"

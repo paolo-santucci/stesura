@@ -19,6 +19,7 @@ use uuid::Uuid;
 use super::accelerators::{Scope, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
+use super::chapter_label;
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::GoToPopover;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
@@ -835,7 +836,13 @@ impl NavigationActions {
             .manifest()
             .chapters
             .iter()
-            .map(|chapter| (chapter.id, chapter.title.clone().unwrap_or_default()))
+            .enumerate()
+            .map(|(index, chapter)| {
+                (
+                    chapter.id,
+                    chapter_label::list_label(index + 1, chapter.title.as_deref()),
+                )
+            })
             .collect();
         self.go_to.set_chapters(chapters);
         self.go_to.popup();

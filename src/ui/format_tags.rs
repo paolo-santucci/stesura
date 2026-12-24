@@ -154,30 +154,33 @@ impl TagMetrics {
     }
 }
 
+/// Side margins of the stanza tag for a view whose column margins are `left`
+/// and `right`: the margin of the view plus the stanza inset, because a tag
+/// margin replaces the view's margin instead of adding to it.
+pub(super) fn poetry_margins(metrics: TagMetrics, left: i32, right: i32) -> (i32, i32) {
+    let inset = metrics.poetry_inset_px().round() as i32;
+    (left + inset, right + inset)
+}
+
 /// Creates the tag table. Colours come from `theme`, metrics from `metrics`;
 /// call it again (on a new table) when either changes.
 pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::TextTagTable {
     let table = gtk::TextTagTable::new();
     let px = |value: f64| value.round() as i32;
 
-    // Paragraph tags set every paragraph property they own, so that a retag
-    // from one to another never leaves a stale margin behind.
-    let paragraph = |name: &str| {
-        gtk::TextTag::builder()
-            .name(name)
-            .indent(0)
-            .left_margin(0)
-            .right_margin(0)
-            .build()
-    };
+    // A tag margin REPLACES the margin of the text view, it does not add to it,
+    // and the view's margins are what centre the column in the sheet. So only
+    // the stanza tag sets a side margin (kept in step with the view by
+    // `poetry_margins`); every other paragraph tag leaves both unset, which
+    // keeps the view's column margin. Retagging from a stanza to another
+    // paragraph removes the stanza tag, so no stale margin remains.
+    let paragraph = |name: &str| gtk::TextTag::builder().name(name).indent(0).build();
     table.add(&paragraph(INDENT_NONE));
     table.add(&paragraph(FLUSH));
     table.add(
         &gtk::TextTag::builder()
             .name(INDENT)
             .indent(px(metrics.indent_px()))
-            .left_margin(0)
-            .right_margin(0)
             .build(),
     );
     table.add(
@@ -192,8 +195,6 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
         &gtk::TextTag::builder()
             .name(SCENE_BREAK)
             .indent(0)
-            .left_margin(0)
-            .right_margin(0)
             .justification(gtk::Justification::Center)
             .pixels_above_lines(px(metrics.scene_break_space_px()))
             .pixels_below_lines(px(metrics.scene_break_space_px()))

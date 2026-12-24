@@ -47,6 +47,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
+use super::format_tags::{poetry_margins, TagMetrics, POETRY};
 use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 
@@ -203,7 +204,10 @@ mod imp {
 
             // Native undo off, now and for every later buffer.
             view.buffer().set_enable_undo(false);
-            view.connect_buffer_notify(|view| view.buffer().set_enable_undo(false));
+            view.connect_buffer_notify(|view| {
+                view.buffer().set_enable_undo(false);
+                view.imp().apply_column_margins(f64::from(view.width()));
+            });
 
             let capture = gtk::ShortcutController::new();
             capture.set_scope(gtk::ShortcutScope::Local);
@@ -380,6 +384,13 @@ mod imp {
             }
             let view = self.obj();
             let (left, right) = column_margins(&self.metrics(), self.zoom.get(), width);
+            // A stanza tag replaces the view's side margins, so it carries them too.
+            if let Some(poetry) = view.buffer().tag_table().lookup(POETRY) {
+                let metrics = TagMetrics::new(BODY_SIZE_PX, self.zoom.get());
+                let (tag_left, tag_right) = poetry_margins(metrics, left, right);
+                poetry.set_left_margin(tag_left);
+                poetry.set_right_margin(tag_right);
+            }
             if view.left_margin() == left && view.right_margin() == right {
                 return;
             }

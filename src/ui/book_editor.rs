@@ -42,6 +42,7 @@ use super::book_pane::BookPane;
 use super::book_pane::{Chapter, Snapshot};
 use super::buffer_render::{self, RenderTarget};
 use super::chapter_heads::{ChapterHeads, Placement};
+use super::chapter_label;
 use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::corner_status::{CornerText, SaveState};
 use super::error_text;
@@ -475,11 +476,14 @@ impl BookEditor {
             let manifest = session.manifest();
             let place = self.caret_place();
             let title = place.as_ref().and_then(|place| {
-                manifest
+                let index = manifest
                     .chapters
                     .iter()
-                    .find(|chapter| chapter.id == place.chapter)
-                    .and_then(|chapter| chapter.title.clone())
+                    .position(|chapter| chapter.id == place.chapter)?;
+                Some(chapter_label::list_label(
+                    index + 1,
+                    manifest.chapters[index].title.as_deref(),
+                ))
             });
             (
                 session.flush_state().clone(),
@@ -492,7 +496,7 @@ impl BookEditor {
         let state = SaveState::from(&flush);
         let line = place.as_ref().map_or(1, |place| place.line);
         let text = CornerText::new(
-            title.as_deref().filter(|title| !title.is_empty()),
+            title.as_deref().unwrap_or_default(),
             line,
             u64::try_from(total_words).unwrap_or(u64::MAX),
             state,
@@ -549,7 +553,16 @@ impl BookEditor {
             |place| place.chapter,
         );
         let caret_row = rows.iter().find(|row| row.id == caret);
-        let margin = caret_row.map(|row| (row.title.clone(), row.words));
+        let margin = caret_row.map(|row| {
+            let number = rows
+                .iter()
+                .position(|other| other.id == row.id)
+                .map_or(1, |i| i + 1);
+            (
+                chapter_label::list_label(number, Some(&row.title)),
+                row.words,
+            )
+        });
 
         // Borrows are gone: widgets may emit signals now.
         self.heads.borrow_mut().set_titles(&titles);

@@ -1467,3 +1467,24 @@ Found by the owner during owner check 1 (screenshot: text drawn at the left edge
 **Naming.** New module `chapter_label.rs`: the page heading is "Chapter N" (untitled) or "Chapter N - Title"; the Book pane, the corner status, the margin pane and Go to chapter show "N - Title" or "Chapter N". The number is the place in the book, never stored. Catalog entries added (en, it). The Enter gesture (Return, Return, Return: paragraph, scene break, new chapter) was already in place and was checked by hand in the real window.
 
 **Observed on the development host:** `cargo test --workspace` (311 + 951 + 3 + 1 passed), clippy with `-D warnings`, `cargo fmt --check`, the four Python contract tests, and the plain smoke (exit 0; the only diff against the golden file is the host's AT-SPI registry line). Smoke assertions on head labels and Book pane rows were changed to the new naming. The Italian smoke, the keyboard smoke and CI on the exact SHA were not run. The sheet position was checked by hand under Xvfb with a screenshot; no Wayland or real GNOME check.
+
+## Design canon: BOOK pane, side cards and the add menu (2026-12-24)
+
+Documentation only: no code, no tests. Requirement IDs: UX-14, OUT-08, DOC-04, KEY-01, NAT-07.
+
+**Owner notes on the mockups.** (1) NEO's Chapters pane does not show chapter sections. (2) NEO adds parts and the special pages from a "+" that appears on hover between two rows and opens a menu of eleven kinds.
+
+**Decisions (owner, 24 December 2026).**
+
+- The BOOK pane lists editorial pages, parts and chapters only. Checked in NEO's source at the pinned revision (`app/nav.js`, `app/cards.js`): the Chapters pane has one row per chapter with its outline note, and the section cards ("the cards beside the page") sit at the top of the right-hand pane. The side cards of OUT-08 therefore move to the top of the MARGIN pane.
+- The other page kinds are added from the "New chapter" row, which becomes an `AdwSplitButton`: the button adds a chapter, the arrow opens the other ten kinds in three groups, and the application chooses the place. NEO's hover "+" is not copied because the HIG says hover must not be the only way to reveal an action, and it has no keyboard or touch path. The owner approved the split button in the project thread.
+
+**Changed.** `docs/canon/ui-design-bible.md` (6.1, 6.3, open points 6 to 8), `docs/SPECIFICATION.md` (UX-14, the Side cards glossary entry, the 0.5 changelog), `docs/references/gnome-hig.md` (hover rule, boxed-list conventions), `STATUS.yaml`.
+
+**Evidence.** A set of 28 mockups was rendered from the bible's tokens and reviewed screen by screen; it is kept outside the repository. No Rust or Python check was run, because nothing they cover changed. `application.yml` is path-filtered and did not run for these files: not run, not green.
+
+**Not implemented.** The build still has the plain "New chapter" row, no menu for the other kinds, and no Cards section in the MARGIN pane. The page kinds themselves (DOC-04) are not in the domain model yet.
+
+**Open (bible section 10).** How to change a page's kind from the row menu; the right corner status is wider than the desk margin when only BOOK is open at 1440 px; header capitalisation of "New chapter".
+
+**Next step.** Implement the split button and its menu together with the DOC-04 page kinds, in dependency order after the notes milestone.

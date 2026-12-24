@@ -12,10 +12,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use gtk::glib;
 use gtk::prelude::*;
 use stesura_core::Result;
 use uuid::Uuid;
 
+use super::accelerators::SHORTCUTS;
 use super::book_editor::BookEditor;
 use super::book_page;
 use super::book_pane::Callbacks;
@@ -23,6 +25,8 @@ use super::book_shell::BookShell;
 use super::chapter_actions::{ChapterActions, ChapterCommand};
 use super::close_guard::{self, CloseDecision};
 use super::flush_pump::CLOSE_BUDGET;
+use super::hosts::menu_host::table_entry;
+use super::hosts::{BookHosts, HostItem};
 use super::window::Workspace;
 
 /// What runs once the open book has gone.
@@ -71,6 +75,7 @@ impl Workspace {
 
         let title = editor.session().borrow().manifest().book.title.clone();
         editor.page().project.set_book_title(&title);
+        self.contribute_to_hosts(&editor.page().hosts);
         let shell =
             BookShell::install(&editor, &window, &self.app, self.memory.clone(), show_toast);
         editor.page().project.header().pack_start(&self.back);
@@ -82,6 +87,29 @@ impl Workspace {
         *self.shell.borrow_mut() = Some(shell);
         *self.current.borrow_mut() = Some(editor);
         Ok(())
+    }
+
+    /// Fills the hosts of a book that has just opened: the enabled modules install
+    /// their contributions, and the Preferences entry joins the `app` section of
+    /// the main menu when the window has a page to show (FR-18, FR-21).
+    ///
+    /// A fault never stops the book from opening: a module that fails is removed
+    /// again and logged by [`FeatureState::contribute`], and a refused Preferences
+    /// entry is logged here. The entry belongs to the shell and is never a field of
+    /// the page, so closing the book takes it down with the hosts.
+    fn contribute_to_hosts(&self, hosts: &BookHosts) {
+        // The fault is already logged by the call; the book opens without that module.
+        let _ = self.features.contribute(hosts);
+        if !self.preferences.has_content() {
+            return;
+        }
+        let entry = table_entry(SHORTCUTS, "win.preferences", 0, false);
+        if let Err(fault) = hosts.register("main-menu.app", HostItem::Menu(entry)) {
+            glib::g_warning!(
+                "stesura",
+                "the Preferences entry could not join the main menu: {fault:?}"
+            );
+        }
     }
 
     /// The window's Back to Library: ends the open book once its text is

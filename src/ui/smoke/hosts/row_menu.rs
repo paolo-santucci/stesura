@@ -39,8 +39,13 @@ const CHAPTERS: [&str; 3] = ["uno", "due due", "tre tre tre"];
 /// chapters and the newline after each.
 const THIRD_CHAPTER_START: i32 = 12;
 /// The only actions the row menu may show before the milestones that deliver the rest
-/// (Rename joins them in lane C; Page Kind, Export Chapter and Move to Darlings stay absent).
-const ALLOWED_ACTIONS: [&str; 3] = ["win.move-chapter-up", "win.move-chapter-down", TEST_ACTION];
+/// (Page Kind, Export Chapter and Move to Darlings stay absent).
+const ALLOWED_ACTIONS: [&str; 4] = [
+    "win.rename-chapter",
+    "win.move-chapter-up",
+    "win.move-chapter-down",
+    TEST_ACTION,
+];
 
 /// Every descendant of `root` that is a `T`, depth first.
 fn descendants<T: IsA<gtk::Widget>>(root: &gtk::Widget, found: &mut Vec<T>) {
@@ -260,13 +265,18 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     };
 
     // The first row cannot move up and the last cannot move down: absent, not insensitive.
+    // Rename is on every row, in its own group: one separator before the moves.
     for (index, expected) in [
-        (0, actions(&["win.move-chapter-down"])),
+        (0, actions(&["win.rename-chapter", "win.move-chapter-down"])),
         (
             1,
-            actions(&["win.move-chapter-up", "win.move-chapter-down"]),
+            actions(&[
+                "win.rename-chapter",
+                "win.move-chapter-up",
+                "win.move-chapter-down",
+            ]),
         ),
-        (2, actions(&["win.move-chapter-up"])),
+        (2, actions(&["win.rename-chapter", "win.move-chapter-up"])),
     ] {
         place_caret_in_first_chapter();
         let (x, y) = pane.centre(index);
@@ -276,7 +286,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             dump(pane.popover.upcast_ref(), 0);
         }
         assert_eq!(pane.shown().actions, expected, "row {index} of three");
-        assert_eq!(pane.shown().separators, 0, "one group has no separator");
+        assert_eq!(pane.shown().separators, 1, "two groups have one separator");
         pane.close_menu();
     }
 
@@ -295,7 +305,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         );
         assert_eq!(
             pane.shown().actions,
-            actions(&["win.move-chapter-up"]),
+            actions(&["win.rename-chapter", "win.move-chapter-up"]),
             "{how}: the entries differ"
         );
         pane.close_menu();
@@ -353,8 +363,13 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     assert_eq!(
         pane.shown(),
         Shown {
-            actions: actions(&["win.move-chapter-up", "win.move-chapter-down", TEST_ACTION]),
-            separators: 1,
+            actions: actions(&[
+                "win.rename-chapter",
+                "win.move-chapter-up",
+                "win.move-chapter-down",
+                TEST_ACTION
+            ]),
+            separators: 2,
         },
         "the export group follows the order group after one separator"
     );
@@ -364,7 +379,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     run_loop_for(Duration::from_millis(100));
     assert_eq!(
         pane.shown().separators,
-        0,
+        1,
         "the removed group left a separator"
     );
     assert!(!pane.shown().actions.iter().any(|name| name == TEST_LABEL));
@@ -387,6 +402,11 @@ fn one_chapter_book(state: &Rc<Workspace>) {
     run_loop_for(Duration::from_millis(100));
     let shown = pane.shown();
     assert_eq!(shown.separators, 0, "a one-chapter menu draws a separator");
+    assert_eq!(
+        shown.actions,
+        actions(&["win.rename-chapter"]),
+        "a one-chapter menu holds Rename only"
+    );
     let allowed = actions(&ALLOWED_ACTIONS);
     let moves = actions(&["win.move-chapter-up", "win.move-chapter-down"]);
     for label in &shown.actions {

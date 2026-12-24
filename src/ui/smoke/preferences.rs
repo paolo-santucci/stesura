@@ -1,7 +1,7 @@
 //! Smoke scenarios of the Preferences dialog and the feature actions behind it.
 //!
-//! The runner prints nothing yet: the scenarios of later tasks add their golden
-//! lines here. Modules without a body are the places those scenarios will fill.
+//! Only the toggle scenario prints (its golden line); the others panic on a
+//! failed check. `robust` is the place a later task fills.
 
 mod features;
 #[cfg(feature = "fixture")]
@@ -22,4 +22,5 @@ pub(super) fn run_all() {
     #[cfg(feature = "fixture")]
     fixture::run();
     wired::run();
+    toggle::run();
 }

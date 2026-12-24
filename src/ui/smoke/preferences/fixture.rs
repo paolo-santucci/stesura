@@ -70,18 +70,27 @@ fn find_type(root: &gtk::Widget, type_name: &str) -> Option<gtk::Widget> {
 fn assert_shell_only(report: &HostsReport) {
     assert_eq!(report.views, ["manuscript"], "the Manuscript view only");
     assert!(report.margin.is_empty(), "no MARGIN section");
-    assert_eq!(names(&report.main_menu), ["format", "chapter"]);
-    assert_eq!(names(&report.row_menu), ["order"]);
+    assert_eq!(names(&report.main_menu), ["format", "chapter", "app"]);
+    assert!(
+        !names(&report.row_menu).contains(&"export"),
+        "no export group without the module"
+    );
 }
 
 /// What the shell holds with the fixture module installed, each contribution once.
 fn assert_with_fixture(report: &HostsReport) {
     assert_eq!(report.views, ["manuscript", "fixture-view"]);
     assert_eq!(report.margin, ["fixture-margin"]);
-    assert_eq!(names(&report.main_menu), ["format", "chapter", "output"]);
+    assert_eq!(
+        names(&report.main_menu),
+        ["format", "chapter", "output", "app"]
+    );
     assert_eq!(report.main_menu[2].1, ["fixture-output"]);
-    assert_eq!(names(&report.row_menu), ["order", "export"]);
-    assert_eq!(report.row_menu[1].1, ["fixture-export"]);
+    let export = report.row_menu.iter().find(|(name, _)| *name == "export");
+    assert_eq!(
+        export.map(|(_, ids)| ids.as_slice()),
+        Some(&["fixture-export"][..])
+    );
 }
 
 /// Runs the scenario.
@@ -104,12 +113,8 @@ pub(super) fn run() {
     assert!(error.is_none(), "a healthy library file: {error:?}");
     assert!(features.enabled("fixture"), "the fixture feature is on");
 
-    // Book A: the four contributions arrive once each, and the switcher shows.
+    // Book A: opening it installs the four contributions once each, and the switcher shows.
     let hosts = open_book(&state, "Il ponte");
-    assert_shell_only(&hosts.describe());
-    features
-        .contribute(&hosts)
-        .expect("the fixture module installs");
     assert_with_fixture(&hosts.describe());
     let editor = state.current.borrow().clone().expect("the book");
     let page = editor.page();
@@ -134,10 +139,6 @@ pub(super) fn run() {
     drop(editor);
     crate::ui::smoke::return_to_library(&state);
     let next = open_book(&state, "La diga");
-    assert_shell_only(&next.describe());
-    features
-        .contribute(&next)
-        .expect("no duplicate id in the next book");
     assert_with_fixture(&next.describe());
     drop(next);
     crate::ui::smoke::return_to_library(&state);

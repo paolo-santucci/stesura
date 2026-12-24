@@ -143,7 +143,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.flush",
         accelerators: &[],
         scope: Scope::Window,
-        label: || gettext("Flush paragraph"),
+        label: || gettext("Flush Paragraph"),
         section: Section::Format,
         overrides_text_view: false,
     },
@@ -159,7 +159,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.body-paragraph",
         accelerators: &[],
         scope: Scope::Window,
-        label: || gettext("Body paragraph"),
+        label: || gettext("Body Paragraph"),
         section: Section::Format,
         overrides_text_view: false,
     },
@@ -167,7 +167,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.rename-chapter",
         accelerators: &["F2"],
         scope: Scope::Window,
-        label: || gettext("Rename chapter"),
+        label: || gettext("Rename"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -175,7 +175,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.new-chapter",
         accelerators: &["<Primary><Shift>n"],
         scope: Scope::Window,
-        label: || gettext("New chapter"),
+        label: || gettext("New Chapter"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -183,7 +183,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.move-chapter-up",
         accelerators: &["<Primary><Shift>Up"],
         scope: Scope::BookPane,
-        label: || gettext("Move chapter up"),
+        label: || gettext("Move Up"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -191,7 +191,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.move-chapter-down",
         accelerators: &["<Primary><Shift>Down"],
         scope: Scope::BookPane,
-        label: || gettext("Move chapter down"),
+        label: || gettext("Move Down"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -199,7 +199,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.split-chapter",
         accelerators: &[],
         scope: Scope::Window,
-        label: || gettext("Split chapter"),
+        label: || gettext("Split Chapter"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -207,7 +207,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.merge-previous",
         accelerators: &[],
         scope: Scope::Window,
-        label: || gettext("Merge with previous chapter"),
+        label: || gettext("Merge With Previous Chapter"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -215,7 +215,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.delete-chapter",
         accelerators: &[],
         scope: Scope::Window,
-        label: || gettext("Delete chapter"),
+        label: || gettext("Delete Chapter"),
         section: Section::Chapters,
         overrides_text_view: false,
     },
@@ -325,6 +325,21 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
     },
 ];
 
+/// The translated label of the table entry of `action`, the one source of
+/// the label of an action in the menus, the row menu, the add row of the BOOK
+/// pane, the pane toggle tooltips and the shortcuts window.
+///
+/// # Panics
+///
+/// When `action` is not in [`SHORTCUTS`]: a programmer error that every debug
+/// run and the tests catch, never an input failure.
+pub(super) fn label_of(action: &str) -> String {
+    let Some(entry) = SHORTCUTS.iter().find(|entry| entry.action == action) else {
+        panic!("{action} is not an action of the shortcut table");
+    };
+    (entry.label)()
+}
+
 /// Checks the table against the clash rule of spec 5.1.11 (FR-59).
 ///
 /// Order of the checks: a reserved accelerator is rejected first, whatever its
@@ -388,6 +403,98 @@ mod tests {
             section: Section::Editing,
             overrides_text_view,
         }
+    }
+
+    /// Lower-case words a header-capitalised label may keep inside it: the
+    /// articles, conjunctions and prepositions of up to three letters.
+    const SMALL_WORDS: &[&str] = &[
+        "a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "per", "the", "to",
+        "via",
+    ];
+
+    /// Whether `label` follows header capitalisation (GNOME HIG): every word
+    /// starts upper case, except a small word that is neither first nor last.
+    fn header_capitalisation(label: &str) -> bool {
+        let words: Vec<&str> = label.split_whitespace().collect();
+        let Some(last) = words.len().checked_sub(1) else {
+            return false;
+        };
+        words.iter().enumerate().all(|(index, word)| {
+            let upper = word.chars().next().is_some_and(char::is_uppercase);
+            upper || (index != 0 && index != last && SMALL_WORDS.contains(word))
+        })
+    }
+
+    #[test]
+    fn header_capitalisation_accepts_title_case_labels() {
+        for label in [
+            "New Chapter",
+            "Move Up",
+            "Move Down",
+            "Merge With Previous Chapter",
+            "Delete Chapter",
+            "Split Chapter",
+            "Preferences",
+            "Move to Darlings",
+        ] {
+            assert!(header_capitalisation(label), "{label}");
+        }
+    }
+
+    #[test]
+    fn header_capitalisation_rejects_sentence_case_and_lower_case_labels() {
+        for label in [
+            "New chapter",
+            "Move up",
+            "Merge with previous chapter",
+            "undo",
+            "to Move",
+            "Move to",
+            "",
+        ] {
+            assert!(!header_capitalisation(label), "{label:?}");
+        }
+    }
+
+    #[test]
+    fn format_and_chapters_entries_and_preferences_use_header_capitalisation() {
+        for entry in SHORTCUTS {
+            let listed = matches!(entry.section, Section::Format | Section::Chapters)
+                || entry.action == "win.preferences";
+            if listed {
+                let label = (entry.label)();
+                assert!(header_capitalisation(&label), "{}: {label}", entry.action);
+            }
+        }
+    }
+
+    #[test]
+    fn the_chapter_labels_are_the_mockup_labels() {
+        for (action, label) in [
+            ("win.rename-chapter", "Rename"),
+            ("win.new-chapter", "New Chapter"),
+            ("win.move-chapter-up", "Move Up"),
+            ("win.move-chapter-down", "Move Down"),
+            ("win.split-chapter", "Split Chapter"),
+            ("win.merge-previous", "Merge With Previous Chapter"),
+            ("win.delete-chapter", "Delete Chapter"),
+            ("win.strike", "Strikethrough"),
+            ("win.flush", "Flush Paragraph"),
+            ("win.poetry", "Poetry"),
+            ("win.body-paragraph", "Body Paragraph"),
+            ("win.preferences", "Preferences"),
+        ] {
+            assert_eq!((entry_of(action).label)(), label, "{action}");
+        }
+    }
+
+    #[test]
+    fn label_of_reads_the_table_entry() {
+        assert_eq!(
+            label_of("win.toggle-book-pane"),
+            (entry_of("win.toggle-book-pane").label)()
+        );
+        assert_eq!(label_of("win.new-chapter"), "New Chapter");
     }
 
     fn entry_of(action: &str) -> &'static ShortcutEntry {

@@ -209,8 +209,15 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     let start = hosts.describe();
     assert_eq!(start.views, ["manuscript"]);
     assert!(start.margin.is_empty(), "no MARGIN section yet");
-    assert_eq!(names(&start.main_menu), ["format", "chapter"]);
-    assert_eq!(names(&start.row_menu), ["order"]);
+    // The fixture build offers Preferences, so its main menu also has the app section.
+    let app = usize::from(cfg!(feature = "fixture"));
+    let shell_sections = if app == 1 {
+        vec!["format", "chapter", "app"]
+    } else {
+        vec!["format", "chapter"]
+    };
+    assert_eq!(names(&start.main_menu), shell_sections);
+    assert_eq!(names(&start.row_menu), ["edit", "order"]);
     let navigation = state
         .shell
         .borrow()
@@ -254,20 +261,19 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
             .and_then(|button| button.menu_model())
             .expect("the main menu has a model")
     };
-    assert_eq!(main_menu().n_items(), 2);
+    assert_eq!(main_menu().n_items() as usize, 2 + app);
     hosts
         .register("main-menu.output", menu_entry("t-output", MENU_OWNER))
         .expect("an entry joins the output section");
     hosts
         .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
         .expect("an entry joins the page section");
-    assert_eq!(
-        names(&hosts.describe().main_menu),
-        ["page", "format", "chapter", "output"]
-    );
-    assert_eq!(main_menu().n_items(), 4);
+    let mut with_entries = vec!["page", "format", "chapter", "output"];
+    with_entries.extend(&shell_sections[2..]);
+    assert_eq!(names(&hosts.describe().main_menu), with_entries);
+    assert_eq!(main_menu().n_items() as usize, 4 + app);
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);
-    assert_eq!(main_menu().n_items(), 2);
+    assert_eq!(main_menu().n_items() as usize, 2 + app);
     assert_eq!(hosts.describe(), start);
 
     // A second view brings the action and one row per view; removing it takes both.

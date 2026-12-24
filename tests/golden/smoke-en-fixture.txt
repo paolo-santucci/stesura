@@ -11,4 +11,5 @@ Continuous editor: panes, status and caret return
 Continuous editor: chapter headings in the accessibility tree
 Save failure: banner, retry, reconcile, guarded close
 Save failure: partial publish recovered, text kept
+Preferences: the Features page switches the fixture module and keeps unknown ids
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

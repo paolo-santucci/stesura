@@ -51,10 +51,6 @@ pub(super) struct Workspace {
     /// The feature flags as read when the window was built (defaults when
     /// `library.toml` could not be read, and then nothing is written over it)
     /// and the actions registered for them.
-    #[allow(
-        dead_code,
-        reason = "the contribute hook of the main menu task reads it when a book opens (Milestone 6A)"
-    )]
     pub(super) features: Rc<FeatureState>,
     /// The Preferences window; it has pages only where a module is compiled in.
     pub(super) preferences: Preferences,

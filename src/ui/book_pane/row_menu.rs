@@ -14,20 +14,29 @@ use crate::ui::accelerators::SHORTCUTS;
 use crate::ui::hosts::menu_host::{table_entry, MenuHost};
 use crate::ui::hosts::slots::ROW_MENU;
 
+/// Order of "Rename" inside the `edit` group.
+const RENAME_ORDER: u32 = 100;
 /// Order of "Move Up" inside the `order` group.
 const MOVE_UP_ORDER: u32 = 100;
 /// Order of "Move Down" inside the `order` group.
 const MOVE_DOWN_ORDER: u32 = 200;
 
-/// The row menu host with the shell's own entries registered.
+/// The row menu host with the shell's own entries registered: Rename in the
+/// `edit` group (the action opens the rename popover for the caret's chapter,
+/// which the row has just taken), then Move Up and Move Down in `order`.
 ///
 /// # Panics
 ///
-/// Never in a shipped build: the two actions are rows of the shortcut table,
+/// Never in a shipped build: the three actions are rows of the shortcut table,
 /// and a missing row or a duplicate id is a programmer error that the tests of
 /// this module catch.
 fn shell_host() -> MenuHost {
     let host = MenuHost::new(ROW_MENU);
+    host.add(
+        "edit",
+        table_entry(SHORTCUTS, "win.rename-chapter", RENAME_ORDER, false),
+    )
+    .expect("the shell entries of the row menu are unique and its group exists");
     for (action, order) in [
         ("win.move-chapter-up", MOVE_UP_ORDER),
         ("win.move-chapter-down", MOVE_DOWN_ORDER),
@@ -43,7 +52,7 @@ fn shell_host() -> MenuHost {
 pub(super) struct RowMenu {
     #[allow(
         dead_code,
-        reason = "read by `host`, whose first consumer is the Rename entry of a later task of Milestone 6A"
+        reason = "read by `host`, whose first consumer is a module of a later milestone"
     )]
     host: MenuHost,
     popover: gtk::PopoverMenu,
@@ -68,7 +77,7 @@ impl RowMenu {
     /// The host other modules register their groups into.
     #[allow(
         dead_code,
-        reason = "the first consumer is the Rename entry of a later task of Milestone 6A"
+        reason = "the first consumer is a module of a later milestone"
     )]
     pub(super) fn host(&self) -> &MenuHost {
         &self.host
@@ -124,22 +133,28 @@ mod tests {
     }
 
     #[test]
-    fn the_shell_registers_only_the_order_group_with_two_hidden_when_disabled_entries() {
+    fn the_shell_registers_rename_then_the_order_group_with_two_hidden_when_disabled_entries() {
         let host = shell_host();
         assert_eq!(
             host.sections(),
-            [(
-                "order",
-                vec!["win.move-chapter-up", "win.move-chapter-down"]
-            )]
+            [
+                ("edit", vec!["win.rename-chapter"]),
+                (
+                    "order",
+                    vec!["win.move-chapter-up", "win.move-chapter-down"]
+                ),
+            ]
         );
         let hidden = Some(String::from("action-disabled"));
         assert_eq!(
             items(host.model()),
-            [[
-                (String::from("win.move-chapter-up"), hidden.clone()),
-                (String::from("win.move-chapter-down"), hidden),
-            ]]
+            [
+                vec![(String::from("win.rename-chapter"), None)],
+                vec![
+                    (String::from("win.move-chapter-up"), hidden.clone()),
+                    (String::from("win.move-chapter-down"), hidden),
+                ],
+            ]
         );
     }
 
@@ -158,13 +173,13 @@ mod tests {
         let host = shell_host();
         host.add("export", fixture_entry()).unwrap();
         let ids: Vec<_> = host.sections().iter().map(|(id, _)| *id).collect();
-        assert_eq!(ids, ["order", "export"]);
+        assert_eq!(ids, ["edit", "order", "export"]);
         // Page Kind, Export Chapter and Move to Darlings stay absent until their milestone.
         let actions: Vec<_> = items(host.model()).concat();
-        assert_eq!(actions.len(), 3);
+        assert_eq!(actions.len(), 4);
         assert_eq!(host.remove_owner(Owner::Feature("fixture")), 1);
         let ids: Vec<_> = host.sections().iter().map(|(id, _)| *id).collect();
-        assert_eq!(ids, ["order"]);
-        assert_eq!(host.model().n_items(), 1);
+        assert_eq!(ids, ["edit", "order"]);
+        assert_eq!(host.model().n_items(), 2);
     }
 }

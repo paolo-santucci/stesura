@@ -9,4 +9,5 @@ Continuous editor: sheets align with text
 Continuous editor: panes, status and caret return
 Continuous editor: chapter headings in the accessibility tree
 Save failure: banner, retry, reconcile, guarded close
+Preferences: absent with no optional module
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

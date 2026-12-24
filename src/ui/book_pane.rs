@@ -15,6 +15,7 @@
 
 mod row_menu;
 
+use super::accelerators::label_of;
 use super::chapter_label;
 use super::hosts::menu_host::MenuHost;
 use gettextrs::{gettext, ngettext};
@@ -255,11 +256,12 @@ impl BookPane {
             .vexpand(true)
             .build();
 
+        let new_chapter_label = label_of("win.new-chapter");
         let new_chapter = gtk::Button::builder()
             .child(
                 &adw::ButtonContent::builder()
                     .icon_name("list-add-symbolic")
-                    .label(gettext("New chapter"))
+                    .label(new_chapter_label)
                     .halign(gtk::Align::Start)
                     .build(),
             )
@@ -293,7 +295,7 @@ impl BookPane {
     /// The row menu host: modules register their groups of the row menu here.
     #[allow(
         dead_code,
-        reason = "the first consumer of the row menu host is the Rename entry of a later task of Milestone 6A"
+        reason = "the first module that registers a group of the row menu is a later milestone: the shell registers Rename and the order group itself"
     )]
     pub(crate) fn row_menu_host(&self) -> &MenuHost {
         self.row_menu.host()

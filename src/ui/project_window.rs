@@ -32,6 +32,7 @@ mod main_menu;
 
 use self::corner::{Corner, StatusState};
 use self::main_menu::MainMenu;
+use super::accelerators::label_of;
 use super::book_pane::BookPane;
 use super::corner_status::{placement, CornerText, Placement, COMPACT_BREAKPOINT_SP};
 use super::hosts::menu_host::MenuHost;
@@ -471,13 +472,10 @@ fn pack_header(
     margin_split: &adw::OverlaySplitView,
     main_menu: &MainMenu,
 ) {
-    let book_toggle = pane_toggle(
-        "sidebar-show-symbolic",
-        &gettext("Show or hide the Book pane"),
-    );
+    let book_toggle = pane_toggle("sidebar-show-symbolic", &label_of("win.toggle-book-pane"));
     let margin_toggle = pane_toggle(
         "sidebar-show-right-symbolic",
-        &gettext("Show or hide the Margin pane"),
+        &label_of("win.toggle-margin-pane"),
     );
     for (split, toggle) in [(book_split, &book_toggle), (margin_split, &margin_toggle)] {
         split

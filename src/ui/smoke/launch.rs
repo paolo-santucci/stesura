@@ -79,10 +79,14 @@ pub(super) fn assert_single_view_chrome(content: &gtk::Widget) {
         .collect();
     let format = gettextrs::gettext("Format");
     let chapter = gettextrs::gettext("Chapter");
+    // The fixture build offers Preferences, which adds the unlabelled app section.
+    let mut expected = vec![Some(format), Some(chapter)];
+    if cfg!(feature = "fixture") {
+        expected.push(None);
+    }
     assert_eq!(
-        sections,
-        [Some(format), Some(chapter)],
-        "the main menu lists the Format and Chapter sections only"
+        sections, expected,
+        "the main menu lists the Format and Chapter sections, and the app section only where Preferences exists"
     );
 }
 

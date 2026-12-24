@@ -78,6 +78,45 @@ class LaunchLookup(unittest.TestCase):
         self.assertEqual(view_host.count('"view-host"'), 1)
 
 
+class LabelSources(unittest.TestCase):
+    def test_pane_toggle_tooltips_read_the_shortcut_table(self):
+        source = PROJECT_WINDOW.read_text(encoding="utf-8")
+        self.assertNotIn('gettext("Show or hide', source)
+        self.assertIn('label_of("win.toggle-book-pane")', source)
+        self.assertIn('label_of("win.toggle-margin-pane")', source)
+
+    def test_the_pane_toggle_msgids_live_only_in_the_shortcut_table(self):
+        found = {}
+        for path in sorted(UI.rglob("*.rs")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if re.search(r'gettext\("Show or hide', line):
+                    found.setdefault(str(path.relative_to(ROOT)), []).append(line.strip())
+        self.assertEqual(list(found), ["src/ui/accelerators.rs"], found)
+        self.assertEqual(len(found["src/ui/accelerators.rs"]), 2)
+
+    def test_the_book_pane_add_row_reads_the_shortcut_table(self):
+        source = (UI / "book_pane.rs").read_text(encoding="utf-8")
+        self.assertIn('label_of("win.new-chapter")', source)
+        self.assertIn(".label(new_chapter_label)", source)
+        self.assertNotIn('gettext("New chapter")', source)
+
+
+class SingleDefinitions(unittest.TestCase):
+    def definitions(self, name):
+        pattern = re.compile(r"\bconst " + name + r"\b")
+        return [
+            str(path.relative_to(ROOT))
+            for path in sorted((ROOT / "src").rglob("*.rs"))
+            if pattern.search(path.read_text(encoding="utf-8"))
+        ]
+
+    def test_compact_breakpoint_is_defined_once(self):
+        self.assertEqual(len(self.definitions("COMPACT_BREAKPOINT_SP")), 1)
+
+    def test_desk_label_margin_is_defined_once(self):
+        self.assertEqual(len(self.definitions("DESK_LABEL_MARGIN")), 1)
+
+
 def host_files():
     """The production sources of the hosts: `hosts.rs` and `hosts/*.rs`."""
     return [UI / "hosts.rs"] + sorted((UI / "hosts").glob("*.rs"))

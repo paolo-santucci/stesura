@@ -1,3 +1,5 @@
+> **⚠ ARCHIVED — NOT current truth.** This document captured state at planning time. Current behavior may have diverged. Consult the current codebase or active spec docs.
+
 # [SP-SPEC] M3 Risk experiments decided (sheets, Typst and spelling, IME and accessible text)
 
 ```yaml
@@ -12,7 +14,8 @@ milestone: 3
 **Date**: 2026-12-20
 **Authors**: sp-pm · sp-architect · sp-qa
 **Approved by**: pending
-**Status**: review
+**Status**: archived
+**Archived-date**: 2026-12-21
 **Plan ref**: `docs/plans/sp-20261220-m3-risk-experiments-plan.md`
 
 ---

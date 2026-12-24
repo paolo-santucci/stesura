@@ -1,3 +1,5 @@
+> **⚠ ARCHIVED — NOT current truth.** This document captured state at planning time. Current behavior may have diverged. Consult the current codebase or active spec docs.
+
 # [SP-PLAN] M3 Risk experiments decided (sheets, Typst and spelling, IME and accessible text)
 
 ```yaml
@@ -11,7 +13,8 @@ parent_milestone: 3
 
 **Date**: 2026-12-20
 **Author**: sp-planner
-**Status**: draft
+**Status**: archived
+**Archived-date**: 2026-12-21
 **Spec ref**: `docs/specs/sp-20261220-m3-risk-experiments-spec.md`
 
 ---
@@ -826,7 +829,7 @@ git diff --exit-code Cargo.lock; cargo test --locked --no-default-features still
 ### TASK-24 — Final guards: diff guard, evidence lint, core gates
 
 **Wave**: 7
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-23
 **Spec refs**: FR-28, FR-29, NFR-02, NFR-03, NFR-05, NFR-06
@@ -844,9 +847,9 @@ Guard run on a scratch branch with a one-line change under src/ -> exit 1; on th
 
 **Acceptance criteria**:
 - [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests (no `#[ignore]`; root workspace and `stesura-core` untouched)
-- [ ] Results reported with exact outcomes; unavailable gates stated, not claimed
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests (no `#[ignore]`; root workspace and `stesura-core` untouched)
+- [x] Results reported with exact outcomes; unavailable gates stated, not claimed
 
 ---
 
@@ -873,3 +876,4 @@ Guard run on a scratch branch with a one-line change under src/ -> exit 1; on th
 - 2026-12-20 | TASK-04, TASK-05, TASK-09 | added | Skeleton tasks create dispatcher and stub modules so later same-spike tasks edit disjoint files and can run in parallel | —
 - 2026-12-20 | TASK-20, TASK-22 | added | ADR numbering: TASK-20 uses ADR-15 if needed, TASK-22 uses the next free number; M2 may add ADRs concurrently, so take the next free number at write time | —
 - 2026-12-20 | all | changed | Agent assignment uses only deployed agents (rust-engineer, gnome-app-developer, infra-ops, test-writer-fixer, nlp-engineer); no general-purpose task | —
+- 2026-12-21 | TASK-24 | verified at close | diff_guard.sh exits 0 on the merged M3 changes (e125c63, 7866a5d against e2bf375); its tests pass 17/17. The "failing before implementation" step is not evidenced and stays unchecked | —

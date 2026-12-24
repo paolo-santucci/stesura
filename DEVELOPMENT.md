@@ -1285,6 +1285,19 @@ IBus composition and AT-SPI readback were not performed. UAT gates remain at 0 o
 
 Next step: apply the empty-chapter and top-spacing rules where the editor draws the sheet; the drop cap waits for the paginated widget.
 
+## M3 verdicts: experiments (a) and (c) reported successful by the owner (2026-12-23)
+
+Requirement IDs: FR-15, FR-26, FR-28, FR-29 (feasibility), MC-01 and MC-03 of Milestone 3 in `docs/plans/lp-20261217-stesura-1-0-plan.md`.
+
+Source of this entry: a statement of the owner on 2026-12-23 that both M3 experiments were successful, with Orca already tested locally by the owner for the spikes. The owner gave no measurements, dates, machine or per-criterion detail, and none is recorded here.
+
+- (a) chapter sheets on `GtkTextView` (MC-01): reported successful by the owner. This supersedes the "PENDING" wording of the 2026-12-22 checkpoint for the manual parts (IME, Orca) only as far as the owner statement goes. Strategy S1 stays the one the automated criteria passed on; Milestone 6 keeps `GtkTextView` (D-05).
+- (c) custom widget with preedit, surrounding text and accessible text (MC-03): reported successful by the owner.
+
+Not recorded and not claimed: an IBus composition log, an AT-SPI readback (C-ATEXT), any Orca transcript, and any exact-SHA CI evidence for the manual checks. Those results were not observed by the agent. UAT gates remain 0 of 6; this entry is not Orca, IME or UAT acceptance of the production editor.
+
+Next step: Milestone 6 (continuous editor on `EditingSession`); owner check 1 on real GNOME Wayland stays its MC-03.
+
 ## M6 checkpoint: continuous editor on EditingSession, owner check 1 open (2026-12-23)
 
 Requirement IDs: FR-01 to FR-82 and NFR-01 to NFR-12 of the M6 spec (`docs/specs/sp-20261223-m6-continuous-editor-spec.md`), with the measurement criteria and owner check 1 (MC-03). Plan: `docs/plans/sp-20261223-m6-continuous-editor-plan.md`. Worktree `/home/stesura-dev/stesura-m6`, branch `feature/m6-continuous-editor`.

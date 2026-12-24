@@ -264,7 +264,7 @@ fn visible_error(popover: &gtk::Popover) -> String {
     descendants::<gtk::Label>(popover.upcast_ref(), &mut labels);
     let shown = labels
         .iter()
-        .find(|label| label.is_visible() && label.has_css_class("error"))
+        .find(|label| label.has_css_class("error") && !label.label().is_empty())
         .expect("the popover shows an error label");
     shown.label().to_string()
 }

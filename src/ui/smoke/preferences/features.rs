@@ -239,7 +239,7 @@ mod with_module {
             ))
             .expect("the page registers");
 
-        preferences.present(&rig.window);
+        preferences.present(&rig.window, None);
 
         let after = (
             fs::read(&path).expect("bytes"),

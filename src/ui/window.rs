@@ -166,7 +166,12 @@ fn install_preferences_action(window: &adw::ApplicationWindow, state: &Rc<Worksp
         let (Some(state), Some(window)) = (weak.upgrade(), weak_window.upgrade()) else {
             return;
         };
-        state.preferences.present(&window);
+        let editor_view = state
+            .current
+            .borrow()
+            .as_ref()
+            .map(|editor| editor.view().clone().upcast::<gtk::Widget>());
+        state.preferences.present(&window, editor_view);
     });
     window.add_action(&action);
 }

@@ -219,7 +219,9 @@ fn opens_once_and_returns_the_focus(app: &adw::Application) {
         GtkWindowExt::focus(&rig.window).as_ref() == Some(&focus)
     });
     assert_eq!(buffer.cursor_position(), caret, "the caret did not move");
-    assert_eq!(opened(), 0, "no dialog is left");
+    // The widget leaves the tree when the closing animation ends, a few frames after
+    // `visible_dialog` is empty: wait for it, and fail if it never goes.
+    wait_until("no dialog is left", || opened() == 0);
 
     // A new activation opens a dialog again once the first one is gone.
     act(&rig.window, "preferences");

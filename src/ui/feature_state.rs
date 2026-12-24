@@ -111,7 +111,8 @@ impl FeatureState {
     ///
     /// The core's `UnknownFeature`, `ExternalChange`, `InvalidRegistry`,
     /// `Serialization` or `Io`. The stored state, the actions and the hosts
-    /// are then unchanged.
+    /// are then unchanged, except after `ExternalChange`: the file was changed by
+    /// another writer, so the state is read again and adopted (EC-12).
     pub(super) fn set(
         &self,
         id: &str,
@@ -120,8 +121,42 @@ impl FeatureState {
     ) -> Result<(), Error> {
         let mut next = self.stored.borrow().clone();
         next.features_mut().set(&self.registry, id, enabled)?;
-        context.library.save_library_state(&mut next)?;
+        if let Err(error) = context.library.save_library_state(&mut next) {
+            // Another process wrote the file first (EC-12): the switches, the
+            // actions and the hosts follow what is on disk, which is never overwritten.
+            if matches!(error, Error::ExternalChange) {
+                self.refresh_from_disk(context);
+            }
+            return Err(error);
+        }
+        self.adopt(next, context, Some(id));
+        Ok(())
+    }
 
+    /// Re-reads `library.toml` after an `ExternalChange` and adopts it. A read
+    /// that fails too leaves the stored state as it was, and is logged.
+    fn refresh_from_disk(&self, context: &ToggleContext<'_>) {
+        match context.library.library_state() {
+            Ok(fresh) => self.adopt(fresh, context, None),
+            Err(error) => glib::g_warning!(
+                "stesura",
+                "library.toml could not be read again after an outside change: {error:?}"
+            ),
+        }
+    }
+
+    /// Makes `next` the stored state, registers the actions again and updates the
+    /// hosts of the open book. `only` names the one feature whose module is
+    /// installed again (a saved toggle); `None` reinstalls the modules whose flag
+    /// differs from the state replaced (a refresh from disk).
+    ///
+    /// A module whose items cannot be installed is logged and removed again.
+    fn adopt(&self, next: LibraryState, context: &ToggleContext<'_>, only: Option<&str>) {
+        let was: Vec<bool> = self
+            .modules
+            .iter()
+            .map(|module| self.enabled(module.feature_id))
+            .collect();
         let features = next.features().clone();
         *self.stored.borrow_mut() = next;
         // The previous handle leaves the cell before any action changes.
@@ -136,17 +171,25 @@ impl FeatureState {
         );
         *self.actions.borrow_mut() = registered;
 
-        if let Some(hosts) = context.hosts {
+        let Some(hosts) = context.hosts else {
+            return;
+        };
+        for (module, was) in self.modules.iter().zip(was) {
+            let now = self.enabled(module.feature_id);
+            let touched = match only {
+                Some(id) => module.feature_id == id,
+                None => was != now,
+            };
+            if !touched {
+                continue;
+            }
             // Items leave by owner first, so an enabled module never doubles.
-            for module in self.modules.iter().filter(|module| module.feature_id == id) {
-                hosts.remove_owner(Owner::Feature(module.feature_id));
-                if enabled {
-                    // The fault is logged by the call; the flag stays saved.
-                    let _ = Self::install(module, hosts);
-                }
+            hosts.remove_owner(Owner::Feature(module.feature_id));
+            if now {
+                // The fault is logged by the call; the flag stays saved.
+                let _ = Self::install(module, hosts);
             }
         }
-        Ok(())
     }
 
     /// Installs the contributions of every enabled compiled module.

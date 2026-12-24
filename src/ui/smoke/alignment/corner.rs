@@ -27,6 +27,12 @@ use crate::ui::window::build_window;
 /// How long a check waits for the main loop to reach a state.
 const WAIT: Duration = Duration::from_secs(10);
 
+/// The zoom at which the sheet is narrow enough for any window size to leave
+/// the full right label room: the full label of a save error is wider than
+/// that of the saved state, and a window clamped by a small screen leaves
+/// about 116 px of desk at 100 %.
+const WIDE_DESK_ZOOM: f64 = 0.5;
+
 /// Runs the scenario.
 pub(super) fn run() {
     let app = adw::Application::builder()
@@ -97,8 +103,8 @@ fn zoom_follows_the_form(editor: &BookEditor, page: &ProjectPage, saved: &str, f
     editor.view().set_zoom(2.0);
     wait_until("the short form at 200 %", || shown(page) == saved);
     assert_eq!(left_x_after_layout(page), left_x, "the left label stays");
-    editor.view().set_zoom(1.0);
-    wait_until("the full form at 100 %", || shown(page) == full_text);
+    editor.view().set_zoom(WIDE_DESK_ZOOM);
+    wait_until("the full form at 50 %", || shown(page) == full_text);
     assert_eq!(left_x_after_layout(page), left_x, "the left label stays");
 }
 
@@ -149,8 +155,8 @@ fn save_error_in_the_short_form(
     assert_eq!(page.announcements(), announced + 1, "one announcement");
 
     // A change of form announces nothing, and the error stays one.
-    editor.view().set_zoom(1.0);
-    wait_until("the full form at 100 %", || {
+    editor.view().set_zoom(WIDE_DESK_ZOOM);
+    wait_until("the full form at 50 %", || {
         shown(page) != not_saved && shown(page).ends_with(&not_saved)
     });
     editor.view().set_zoom(2.0);
@@ -168,7 +174,7 @@ fn save_error_in_the_short_form(
         .activate_action("banner.try-again", None)
         .expect("the banner action exists");
     wait_until("the banner to go", || !banner_revealed(editor));
-    editor.view().set_zoom(1.0);
+    editor.view().set_zoom(WIDE_DESK_ZOOM);
     let saved = SaveState::Saved.label();
     wait_until("the saved state in full", || {
         shown(page) != saved && shown(page).ends_with(&saved)

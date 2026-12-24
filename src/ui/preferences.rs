@@ -110,8 +110,14 @@ impl Preferences {
     ///
     /// Does nothing when a dialog is already open. The widget that has focus in
     /// `window` is recorded first and takes focus again when the dialog closes
-    /// (HD-14); it is held weakly, so a widget destroyed meanwhile is skipped.
-    pub(super) fn present(&self, window: &adw::ApplicationWindow) {
+    /// (HD-14); it is held weakly, so a widget destroyed or removed from the window
+    /// meanwhile is skipped, and `fallback_focus` takes the focus instead (the text
+    /// view, when a module switched off in the dialog took the focused widget with it).
+    pub(super) fn present(
+        &self,
+        window: &adw::ApplicationWindow,
+        fallback_focus: Option<gtk::Widget>,
+    ) {
         if self.open.borrow().is_some() {
             return;
         }
@@ -124,7 +130,11 @@ impl Preferences {
         let open = Rc::clone(&self.open);
         dialog.connect_closed(move |_| {
             open.borrow_mut().take();
-            if let Some(widget) = previous_focus.as_ref().and_then(|weak| weak.upgrade()) {
+            let previous = previous_focus
+                .as_ref()
+                .and_then(|weak| weak.upgrade())
+                .filter(|widget| widget.root().is_some());
+            if let Some(widget) = previous.or_else(|| fallback_focus.clone()) {
                 widget.grab_focus();
             }
         });

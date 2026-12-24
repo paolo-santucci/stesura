@@ -1507,6 +1507,15 @@ fn shortcuts_and_actions(app: &adw::Application) {
     let mut seen: Vec<&str> = Vec::new();
     for entry in SHORTCUTS.iter() {
         let name = entry.action.strip_prefix("win.").expect("a window action");
+        // Preferences exists only when a page has content (FR-18): without it the action
+        // is absent, which is the rule, so the check is that it is absent.
+        if entry.action == "win.preferences" && !rig.state.preferences.has_content() {
+            assert!(
+                rig.window.lookup_action(name).is_none(),
+                "{name} is absent while Preferences has no content"
+            );
+            continue;
+        }
         assert!(
             rig.window.lookup_action(name).is_some(),
             "{name} is in the map"

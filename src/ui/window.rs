@@ -127,6 +127,9 @@ fn library_page(shelf_page: &adw::Clamp) -> adw::ToolbarView {
 /// added when a book opens and removed when it closes.
 fn page_stack(library_page: &adw::ToolbarView) -> gtk::Stack {
     let stack = gtk::Stack::new();
+    // The name the launch smoke finds the stack by, so that a second stack in
+    // the window can never be mistaken for it.
+    stack.set_widget_name("page-stack");
     stack.add_named(library_page, Some("library"));
     stack.set_visible_child_name("library");
     stack.set_vexpand(true);

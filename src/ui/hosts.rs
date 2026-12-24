@@ -17,6 +17,11 @@ pub(super) mod ordered;
 pub(super) mod slots;
 pub(super) mod view_host;
 
+use margin_host::{MarginHost, MarginSection};
+use menu_host::{MenuEntry, MenuHost};
+use slots::{MAIN_MENU_HOST, MARGIN_HOST, ROW_MENU_HOST, VIEW_HOST};
+use view_host::{ViewHost, ViewItem};
+
 /// Who registered an item. Removing by owner is how a module turns itself off
 /// without touching the items of the shell or of other modules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,4 +45,114 @@ pub(super) enum HostError {
         /// The slot id the item was sent to.
         slot: String,
     },
+}
+
+/// What a module offers to the window, before it is addressed to a host.
+pub(super) enum HostItem {
+    /// A view of the switcher; slot `view`.
+    View(ViewItem),
+    /// A section of the MARGIN pane; slot `margin`.
+    Margin(MarginSection),
+    /// An entry of a menu; slot `main-menu.<section>` or `row-menu.<group>`.
+    Menu(MenuEntry),
+}
+
+/// The ids held by each host, in display order. Two reports of the same
+/// hosts are equal exactly when no host changed between them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct HostsReport {
+    /// The view ids.
+    pub(super) views: Vec<&'static str>,
+    /// The MARGIN section ids.
+    pub(super) margin: Vec<&'static str>,
+    /// The linked main menu sections, each with its entry ids.
+    pub(super) main_menu: Vec<(&'static str, Vec<&'static str>)>,
+    /// The linked row menu groups, each with its entry ids.
+    pub(super) row_menu: Vec<(&'static str, Vec<&'static str>)>,
+}
+
+/// The four hosts of one book window, addressed by slot id. Cloning shares
+/// the hosts.
+///
+/// This type knows the host ids and nothing else: it names no feature and no
+/// module, so a module reaches the window only through a slot string.
+#[derive(Clone)]
+pub(super) struct BookHosts {
+    /// The view switcher.
+    pub(super) views: ViewHost,
+    /// The MARGIN pane sections.
+    pub(super) margin: MarginHost,
+    /// The main menu.
+    pub(super) main_menu: MenuHost,
+    /// The row menu of the book pane.
+    pub(super) row_menu: MenuHost,
+}
+
+impl BookHosts {
+    /// Registers `item` in the host that `slot` names: `view`, `margin`,
+    /// `main-menu.<section>` or `row-menu.<group>`.
+    ///
+    /// The slot is parsed first, then the kind of the item is checked against
+    /// it, then the host registers the item. A menu section that the slot
+    /// table lacks is reported by the menu host, after the kind check.
+    ///
+    /// # Errors
+    ///
+    /// `HostError::UnknownSlot` when `slot` names no host, or a menu slot has
+    /// no section part; `HostError::WrongKind` when the item kind does not fit
+    /// the host; `HostError::DuplicateId` when the host holds that id. No host
+    /// changes on error.
+    pub(super) fn register(&self, slot: &str, item: HostItem) -> Result<(), HostError> {
+        let wrong_kind = || HostError::WrongKind {
+            slot: slot.to_owned(),
+        };
+        let (host, section) = match slot.split_once('.') {
+            Some((host, section)) if !section.is_empty() => (host, Some(section)),
+            Some(_) => return Err(HostError::UnknownSlot(slot.to_owned())),
+            None => (slot, None),
+        };
+        match (host, section, item) {
+            (VIEW_HOST, None, HostItem::View(view)) => self.views.add(view),
+            (MARGIN_HOST, None, HostItem::Margin(section)) => self.margin.add(section),
+            (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
+                .main_menu
+                .add(section, entry)
+                .map_err(|error| Self::full_slot(error, slot)),
+            (ROW_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
+                .row_menu
+                .add(section, entry)
+                .map_err(|error| Self::full_slot(error, slot)),
+            (VIEW_HOST | MARGIN_HOST, None, _) => Err(wrong_kind()),
+            (MAIN_MENU_HOST | ROW_MENU_HOST, Some(_), _) => Err(wrong_kind()),
+            _ => Err(HostError::UnknownSlot(slot.to_owned())),
+        }
+    }
+
+    /// Removes every item of `owner` from the four hosts and returns how many
+    /// were removed in total.
+    pub(super) fn remove_owner(&self, owner: Owner) -> usize {
+        self.views.remove_owner(owner)
+            + self.margin.remove_owner(owner)
+            + self.main_menu.remove_owner(owner)
+            + self.row_menu.remove_owner(owner)
+    }
+
+    /// The ids each host holds now, in display order.
+    pub(super) fn describe(&self) -> HostsReport {
+        HostsReport {
+            views: self.views.ids(),
+            margin: self.margin.ids(),
+            main_menu: self.main_menu.sections(),
+            row_menu: self.row_menu.sections(),
+        }
+    }
+
+    /// A menu host names only its section in `UnknownSlot`; the caller of
+    /// `register` addressed the full slot id, so that is what it is told.
+    fn full_slot(error: HostError, slot: &str) -> HostError {
+        match error {
+            HostError::UnknownSlot(_) => HostError::UnknownSlot(slot.to_owned()),
+            other => other,
+        }
+    }
 }

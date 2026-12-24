@@ -46,7 +46,8 @@ pub(super) fn build(
     let book_pane = BookPane::new(callbacks);
     let margin_pane = MarginPane::new();
     let banner = SaveBanner::new(on_banner_action);
-    let project = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
+    // The hosts stay reachable through `project.hosts()`: `Page` has no field for them.
+    let (project, _hosts) = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
     let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
     let page = Page {
         project,

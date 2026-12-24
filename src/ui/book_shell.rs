@@ -14,7 +14,6 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::gio;
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
@@ -23,6 +22,7 @@ use super::chapter_actions::ChapterActions;
 use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::enter_controller::{self, EnterController};
+use super::hosts::menu_host::{table_entry, MenuHost};
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::step_render;
 
@@ -70,8 +70,9 @@ impl BookShell {
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
         navigation.install(window, app);
-        fill_menu(project.format_section(), Section::Format);
-        fill_menu(project.chapter_section(), Section::Chapters);
+        let main_menu = &project.hosts().main_menu;
+        register_menu_section(main_menu, "format", Section::Format);
+        register_menu_section(main_menu, "chapter", Section::Chapters);
 
         Self {
             edit_actions,
@@ -120,10 +121,19 @@ pub(super) fn install_accelerators(app: &adw::Application) {
     }
 }
 
-/// Appends the entries of `section` to `menu`, labelled from the shortcut table.
-fn fill_menu(menu: &gio::Menu, section: Section) {
-    // Walks the table once, keeping the entries of one section in table order.
-    for entry in SHORTCUTS.iter().filter(|entry| entry.section == section) {
-        menu.append(Some(&(entry.label)()), Some(entry.action));
+/// Registers the entries of `section` into the main-menu section `slot`,
+/// labelled from the shortcut table and in table order.
+///
+/// # Panics
+///
+/// When the host refuses an entry: the slot id is a constant of the main-menu
+/// table and the actions of the shortcut table are unique, so a refusal is a
+/// programmer error found by every run.
+fn register_menu_section(host: &MenuHost, slot: &str, section: Section) {
+    // Walks the table once; the running order keeps the table order.
+    let entries = SHORTCUTS.iter().filter(|entry| entry.section == section);
+    for (order, entry) in (0..).zip(entries) {
+        host.add(slot, table_entry(SHORTCUTS, entry.action, order, false))
+            .expect("the main-menu slot exists and the table actions are unique");
     }
 }

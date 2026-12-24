@@ -32,20 +32,58 @@ fn find_named(root: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     None
 }
 
-/// The first `GtkStack` under `root`.
-fn find_stack(root: &gtk::Widget) -> Option<gtk::Stack> {
-    if let Some(stack) = root.downcast_ref::<gtk::Stack>() {
-        return Some(stack.clone());
+/// Whether any widget under `root` (itself included) is a `T`.
+fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
+    if root.is::<T>() {
+        return true;
     }
-    // Depth-first over the children, looking for the first stack.
+    // Depth-first over the children, looking for one of that type.
     let mut child = root.first_child();
     while let Some(widget) = child {
-        if let Some(found) = find_stack(&widget) {
-            return Some(found);
+        if contains::<T>(&widget) {
+            return true;
         }
         child = widget.next_sibling();
     }
-    None
+    false
+}
+
+/// What a book with one view shows: the book title in the header centre, no
+/// switcher or bar anywhere, and a main menu of exactly Format and Chapter.
+///
+/// # Panics
+/// When the single-view chrome or the menu differs from that.
+fn assert_single_view_chrome(content: &gtk::Widget) {
+    let views = find_named(content, "view-host")
+        .and_downcast::<adw::ViewStack>()
+        .expect("the open book has a view host");
+    assert_eq!(views.pages().n_items(), 1, "the book has one view");
+    assert!(
+        !contains::<adw::ViewSwitcher>(content) && !contains::<adw::ViewSwitcherBar>(content),
+        "one view needs no switcher and no bar"
+    );
+    assert!(
+        contains::<adw::WindowTitle>(content),
+        "the header centre holds the book title"
+    );
+    let menu = find_named(content, "main-menu")
+        .and_downcast::<gtk::MenuButton>()
+        .expect("the open book has a main menu button")
+        .menu_model()
+        .expect("the main menu has a model");
+    let sections: Vec<Option<String>> = (0..menu.n_items())
+        .map(|index| {
+            menu.item_attribute_value(index, "label", None)
+                .and_then(|label| label.get::<String>())
+        })
+        .collect();
+    let format = gettextrs::gettext("Format");
+    let chapter = gettextrs::gettext("Chapter");
+    assert_eq!(
+        sections,
+        [Some(format), Some(chapter)],
+        "the main menu lists the Format and Chapter sections only"
+    );
 }
 
 /// Runs the main loop until `condition` holds.
@@ -88,7 +126,9 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let create = find_named(&content, "new-book")
         .and_downcast::<gtk::Button>()
         .expect("the shelf has a New book button");
-    let stack = find_stack(&content).expect("the window has a page stack");
+    let stack = find_named(&content, "page-stack")
+        .and_downcast::<gtk::Stack>()
+        .expect("the window has a widget named page-stack");
     assert_eq!(stack.visible_child_name().as_deref(), Some("library"));
 
     entry.set_text("Il faro");
@@ -101,6 +141,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         Some("manuscript"),
         "New book shows the book"
     );
+    assert_single_view_chrome(&content);
 
     let back = find_named(&content, "library-button")
         .and_downcast::<gtk::Button>()

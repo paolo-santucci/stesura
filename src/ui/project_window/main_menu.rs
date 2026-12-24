@@ -1,37 +1,34 @@
-//! The primary menu of the project window header and its two fixed sections
-//! (Format, Chapter), which the action modules fill.
+//! The primary menu button of the project window header. Its model is the
+//! main-menu host, whose sections the shell and the feature modules fill.
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::gio;
 
-/// The main menu button and the sections behind it. Cloning shares the widgets.
+use super::super::hosts::menu_host::MenuHost;
+use super::super::hosts::slots::MAIN_MENU;
+
+/// The widget name the smoke finds the button by.
+const BUTTON_NAME: &str = "main-menu";
+
+/// The main menu button and the host behind it. Cloning shares the widgets.
 #[derive(Clone)]
 pub(super) struct MainMenu {
     button: gtk::MenuButton,
-    format_section: gio::Menu,
-    chapter_section: gio::Menu,
+    host: MenuHost,
 }
 
 impl MainMenu {
     pub(super) fn new() -> Self {
-        let format_section = gio::Menu::new();
-        let chapter_section = gio::Menu::new();
-        let primary = gio::Menu::new();
-        primary.append_section(Some(&gettext("Format")), &format_section);
-        primary.append_section(Some(&gettext("Chapter")), &chapter_section);
+        let host = MenuHost::new(MAIN_MENU);
         let button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
-            .menu_model(&primary)
+            .menu_model(host.model())
             .primary(true)
             .tooltip_text(gettext("Main menu"))
             .build();
+        button.set_widget_name(BUTTON_NAME);
         button.update_property(&[gtk::accessible::Property::Label(&gettext("Main menu"))]);
-        MainMenu {
-            button,
-            format_section,
-            chapter_section,
-        }
+        MainMenu { button, host }
     }
 
     /// The header button that opens the menu.
@@ -39,13 +36,8 @@ impl MainMenu {
         &self.button
     }
 
-    /// The Format section, filled by the action modules.
-    pub(super) fn format_section(&self) -> &gio::Menu {
-        &self.format_section
-    }
-
-    /// The Chapter section, filled by the action modules.
-    pub(super) fn chapter_section(&self) -> &gio::Menu {
-        &self.chapter_section
+    /// The host that owns the sections of the menu.
+    pub(super) fn host(&self) -> &MenuHost {
+        &self.host
     }
 }

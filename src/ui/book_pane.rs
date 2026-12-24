@@ -2,9 +2,10 @@
 //!
 //! The pane is a `.navigation-sidebar` list with one row per chapter (title and
 //! word count), the caret's chapter selected, and a flat "New chapter" row at
-//! the bottom (bible 6.3). Rows reorder by drag and drop, by the "Move up" and
-//! "Move down" menu entries, and by Shift+Ctrl+Up and Shift+Ctrl+Down while
-//! the list has focus (FR-31 to FR-33, FR-46).
+//! the bottom (bible 6.3). Rows reorder by drag and drop, by the "Move Up" and
+//! "Move Down" entries of the row menu, and by Shift+Ctrl+Up and Shift+Ctrl+Down
+//! while the list has focus (FR-31 to FR-33, FR-46). The row menu is a host
+//! (see [`row_menu`]); opening it first activates the row it opens on.
 //!
 //! The decision logic is plain data: [`Snapshot`] to [`RowModel`],
 //! [`reconcile`] for the minimal list edits, [`plan_drop`] and
@@ -12,11 +13,15 @@
 //! pane reads no other module's widgets: the window feeds it a [`Snapshot`]
 //! and receives intents through [`Callbacks`].
 
+mod row_menu;
+
 use super::chapter_label;
+use super::hosts::menu_host::MenuHost;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
-use std::cell::{Cell, RefCell};
+use gtk::{gdk, glib};
+use row_menu::RowMenu;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use uuid::Uuid;
@@ -185,24 +190,6 @@ pub(crate) fn plan_drop(rows: &[Row], dragged: Uuid, target: Uuid) -> Option<(Uu
     Some((dragged, to))
 }
 
-/// Direction of a one-step move.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
-    /// Towards the start of the book.
-    Up,
-    /// Towards the end of the book.
-    Down,
-}
-
-/// The index a chapter at `index` of `len` reaches with one step, or `None`
-/// at the first row going up and at the last row going down.
-pub(crate) fn step_target(index: usize, len: usize, step: Step) -> Option<usize> {
-    match step {
-        Step::Up => index.checked_sub(1),
-        Step::Down => Some(index + 1).filter(|next| *next < len),
-    }
-}
-
 /// What the pane asks of its owner.
 pub(crate) struct Callbacks {
     /// A row was activated: move the caret into this chapter.
@@ -226,9 +213,6 @@ struct State {
     callbacks: Callbacks,
     rows: RefCell<Vec<Row>>,
     widgets: RefCell<HashMap<Uuid, RowWidgets>>,
-    caret: Cell<Option<Uuid>>,
-    move_up: gio::SimpleAction,
-    move_down: gio::SimpleAction,
 }
 
 /// The BOOK pane. Cloning shares the same widgets and state.
@@ -236,6 +220,7 @@ struct State {
 pub(crate) struct BookPane {
     root: gtk::Box,
     state: Rc<State>,
+    row_menu: RowMenu,
 }
 
 impl BookPane {
@@ -248,16 +233,11 @@ impl BookPane {
         list.add_css_class("navigation-sidebar");
         list.update_property(&[gtk::accessible::Property::Label(&gettext("Chapters"))]);
 
-        let move_up = gio::SimpleAction::new("move-up", None);
-        let move_down = gio::SimpleAction::new("move-down", None);
         let state = Rc::new(State {
             list: list.clone(),
             callbacks,
             rows: RefCell::new(Vec::new()),
             widgets: RefCell::new(HashMap::new()),
-            caret: Cell::new(None),
-            move_up: move_up.clone(),
-            move_down: move_down.clone(),
         });
 
         let heading = gtk::Label::builder()
@@ -292,23 +272,31 @@ impl BookPane {
         root.append(&scrolled);
         root.append(&new_chapter);
 
-        let pane = Self { root, state };
+        let row_menu = RowMenu::new(list.upcast_ref());
+        let pane = Self {
+            root,
+            state,
+            row_menu,
+        };
         new_chapter.connect_clicked({
             let state = pane.state.clone();
             move |_| (state.callbacks.on_new_chapter)()
         });
         list.connect_row_activated({
             let state = pane.state.clone();
-            move |_, row| {
-                let chosen = state.rows.borrow().get(row.index() as usize).map(|r| r.id);
-                if let Some(id) = chosen {
-                    (state.callbacks.on_activate)(id);
-                }
-            }
+            move |_, row| activate_row(&state, row)
         });
-        pane.install_reorder_controls(&move_up, &move_down);
-        pane.set_move_sensitivity();
+        pane.install_row_controls();
         pane
+    }
+
+    /// The row menu host: modules register their groups of the row menu here.
+    #[allow(
+        dead_code,
+        reason = "the first consumer of the row menu host is the Rename entry of a later task of Milestone 6A"
+    )]
+    pub(crate) fn row_menu_host(&self) -> &MenuHost {
+        self.row_menu.host()
     }
 
     /// The widget to place in the sidebar.
@@ -360,12 +348,6 @@ impl BookPane {
             }
         }
         *state.rows.borrow_mut() = model.rows;
-        state.caret.set(
-            snapshot
-                .chapters
-                .get(model.selected.unwrap_or(usize::MAX))
-                .map(|c| c.id),
-        );
         match model
             .selected
             .and_then(|index| state.list.row_at_index(index as i32))
@@ -373,82 +355,27 @@ impl BookPane {
             Some(row) => state.list.select_row(Some(&row)),
             None => state.list.unselect_all(),
         }
-        self.set_move_sensitivity();
     }
 
-    /// Enables "Move up" and "Move down" only where the caret chapter can move.
-    fn set_move_sensitivity(&self) {
+    /// Installs the row menu gestures and the pane-scoped keyboard shortcuts.
+    fn install_row_controls(&self) {
         let state = &self.state;
-        let rows = state.rows.borrow();
-        let index = state
-            .caret
-            .get()
-            .and_then(|caret| rows.iter().position(|row| row.id == caret));
-        let can = |step| {
-            index
-                .and_then(|i| step_target(i, rows.len(), step))
-                .is_some()
-        };
-        state.move_up.set_enabled(can(Step::Up));
-        state.move_down.set_enabled(can(Step::Down));
-    }
-
-    /// Asks the owner to move the caret chapter one step.
-    fn move_caret_chapter(state: &State, step: Step) {
-        let target = {
-            let rows = state.rows.borrow();
-            let caret = state.caret.get();
-            caret
-                .and_then(|id| rows.iter().position(|row| row.id == id))
-                .and_then(|index| step_target(index, rows.len(), step))
-                .zip(caret)
-        };
-        if let Some((to, id)) = target {
-            (state.callbacks.on_move)(id, to);
-        }
-    }
-
-    /// Installs the menu, its actions and the pane-scoped keyboard shortcuts.
-    fn install_reorder_controls(&self, move_up: &gio::SimpleAction, move_down: &gio::SimpleAction) {
-        let state = &self.state;
-        move_up.connect_activate({
-            let state = state.clone();
-            move |_, _| Self::move_caret_chapter(&state, Step::Up)
-        });
-        move_down.connect_activate({
-            let state = state.clone();
-            move |_, _| Self::move_caret_chapter(&state, Step::Down)
-        });
-        let group = gio::SimpleActionGroup::new();
-        group.add_action(move_up);
-        group.add_action(move_down);
-        self.root.insert_action_group("book", Some(&group));
-
-        let menu = gio::Menu::new();
-        menu.append(Some(&gettext("Move up")), Some("book.move-up"));
-        menu.append(Some(&gettext("Move down")), Some("book.move-down"));
-        let popover = gtk::PopoverMenu::from_model(Some(&menu));
-        popover.set_parent(&self.root);
-        popover.set_has_arrow(false);
-        self.root.connect_destroy({
-            let popover = popover.clone();
-            move |_| popover.unparent()
-        });
-
+        // Secondary click and long press open the menu on the row under the
+        // pointer; the empty area below the last row opens nothing.
         let click = gtk::GestureClick::builder()
             .button(gdk::BUTTON_SECONDARY)
             .build();
         click.connect_pressed({
-            let popover = popover.clone();
-            let root = self.root.clone();
-            move |_, _, x, y| {
-                if let Some((px, py)) = state_point(&root, x, y) {
-                    popover.set_pointing_to(Some(&gdk::Rectangle::new(px, py, 1, 1)));
-                }
-                popover.popup();
-            }
+            let (state, menu) = (state.clone(), self.row_menu.clone());
+            move |_, _, x, y| open_menu_at_pointer(&state, &menu, x, y)
         });
         state.list.add_controller(click);
+        let long_press = gtk::GestureLongPress::new();
+        long_press.connect_pressed({
+            let (state, menu) = (state.clone(), self.row_menu.clone());
+            move |_, x, y| open_menu_at_pointer(&state, &menu, x, y)
+        });
+        state.list.add_controller(long_press);
 
         // Capture phase: the list's own Ctrl+Up and Ctrl+Down focus moves must
         // not win over the chapter moves while the pane has focus.
@@ -471,11 +398,23 @@ impl BookPane {
                 })),
             ));
         }
+        // Menu and Shift+F10 open the menu on the focused row, or on the
+        // selected one when the focus is elsewhere in the list.
         let menu_key = gtk::Shortcut::new(
             gtk::ShortcutTrigger::parse_string("Menu|<Shift>F10"),
-            Some(gtk::CallbackAction::new(move |_, _| {
-                popover.popup();
-                glib::Propagation::Stop
+            Some(gtk::CallbackAction::new({
+                let (state, menu) = (state.clone(), self.row_menu.clone());
+                move |_, _| {
+                    let row = state
+                        .list
+                        .focus_child()
+                        .and_downcast::<gtk::ListBoxRow>()
+                        .or_else(|| state.list.selected_row());
+                    if let Some(row) = row {
+                        open_menu_on_row(&state, &menu, &row, None);
+                    }
+                    glib::Propagation::Stop
+                }
             })),
         );
         keys.add_shortcut(menu_key);
@@ -483,14 +422,46 @@ impl BookPane {
     }
 }
 
-/// Translates a point of the list into the pane root's coordinates.
-fn state_point(root: &gtk::Box, x: f64, y: f64) -> Option<(i32, i32)> {
-    let point = gtk::graphene::Point::new(x as f32, y as f32);
-    // The click sits on the list inside the root; the pane has one child
-    // scrolled window, so compute against the root through its first descendant.
-    let list = root.first_child()?.next_sibling()?.first_child()?;
-    let mapped = list.compute_point(root, &point)?;
-    Some((mapped.x() as i32, mapped.y() as i32))
+/// Asks the owner to move the caret into the chapter of `row`: the path of a
+/// click, of Enter, and of opening the row menu.
+fn activate_row(state: &State, row: &gtk::ListBoxRow) {
+    let chosen = state.rows.borrow().get(row.index() as usize).map(|r| r.id);
+    if let Some(id) = chosen {
+        (state.callbacks.on_activate)(id);
+    }
+}
+
+/// Opens the row menu on the row at list point (`x`, `y`); nothing when the
+/// point is on the empty area below the last row.
+fn open_menu_at_pointer(state: &State, menu: &RowMenu, x: f64, y: f64) {
+    if let Some(row) = state.list.row_at_y(y as i32) {
+        open_menu_on_row(state, menu, &row, Some((x as i32, y as i32)));
+    }
+}
+
+/// Activates `row` first, so the chapter actions act on it, then pops the
+/// menu up at `point` (list coordinates), or at the row when there is none.
+fn open_menu_on_row(
+    state: &State,
+    menu: &RowMenu,
+    row: &gtk::ListBoxRow,
+    point: Option<(i32, i32)>,
+) {
+    state.list.select_row(Some(row));
+    activate_row(state, row);
+    let rect = match point {
+        Some((x, y)) => gdk::Rectangle::new(x, y, 1, 1),
+        None => match row.compute_bounds(&state.list) {
+            Some(bounds) => gdk::Rectangle::new(
+                bounds.x() as i32,
+                bounds.y() as i32,
+                bounds.width() as i32,
+                bounds.height() as i32,
+            ),
+            None => return,
+        },
+    };
+    menu.popup_at(&rect);
 }
 
 /// Sets the labels of a row from its model.
@@ -690,14 +661,6 @@ mod tests {
         assert_eq!(plan_drop(&rows, ids[1], ids[1]), None);
         assert_eq!(plan_drop(&rows, ids[1], Uuid::new_v4()), None);
         assert_eq!(plan_drop(&rows, Uuid::new_v4(), ids[1]), None);
-    }
-
-    #[test]
-    fn neighbour_target_stops_at_both_ends() {
-        assert_eq!(step_target(0, 3, Step::Up), None);
-        assert_eq!(step_target(1, 3, Step::Up), Some(0));
-        assert_eq!(step_target(1, 3, Step::Down), Some(2));
-        assert_eq!(step_target(2, 3, Step::Down), None);
     }
 
     #[test]

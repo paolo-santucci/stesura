@@ -26,7 +26,6 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::gio;
 
 mod corner;
 mod main_menu;
@@ -35,6 +34,10 @@ use self::corner::Corner;
 use self::main_menu::MainMenu;
 use super::book_pane::BookPane;
 use super::corner_status::{placement, CornerText, Placement};
+use super::hosts::menu_host::MenuHost;
+use super::hosts::slots::{order_of, VIEW_ORDER};
+use super::hosts::view_host::{ViewHost, ViewItem};
+use super::hosts::Owner;
 use super::margin_pane::MarginPane;
 use super::save_banner::SaveBanner;
 
@@ -94,6 +97,18 @@ pub(super) struct Observed {
     pub(super) status_in_subtitle: bool,
 }
 
+/// The hosts the shell owns and the feature modules register into.
+///
+/// Cloning shares the same hosts. The window composition hands them to the
+/// modules that fill them, so that no module reaches into the page's widgets.
+#[derive(Clone)]
+pub(super) struct ShellHosts {
+    /// The views of the book window (the header centre and the bottom bar).
+    pub(super) views: ViewHost,
+    /// The sections of the main menu.
+    pub(super) main_menu: MenuHost,
+}
+
 /// The project window content. Cloning shares the same widgets.
 #[derive(Clone)]
 pub(super) struct ProjectPage {
@@ -107,15 +122,20 @@ pub(super) struct ProjectPage {
     right: Corner,
     /// True while `breakpoint.compact` applies.
     compact: Rc<Cell<bool>>,
-    format_section: gio::Menu,
-    chapter_section: gio::Menu,
+    /// Kept so that the breakpoint handler can tell the view host the width,
+    /// and so that the book shell finds the hosts through the page it was
+    /// given (the `Page` of the book editor has no field for them).
+    hosts: ShellHosts,
 }
 
 impl ProjectPage {
-    /// Builds the window content around the panes, the banner and the page.
+    /// Builds the window content around the panes, the banner and the page, and
+    /// returns it with the hosts that modules register into.
     ///
-    /// * `book_title`: shown in the header centre (single view).
-    /// * `page`: the manuscript view; it is wrapped in the page scroller.
+    /// * `book_title`: shown in the header centre while there is one view.
+    /// * `page`: the manuscript view; it is wrapped in the page scroller and
+    ///   registered as the Manuscript view (id `manuscript`, owner the shell,
+    ///   order 0), whose focus target it is.
     ///
     /// The BOOK pane starts open and the MARGIN pane closed.
     pub(super) fn new(
@@ -124,87 +144,41 @@ impl ProjectPage {
         margin: &MarginPane,
         banner: &SaveBanner,
         page: &impl IsA<gtk::Widget>,
-    ) -> Self {
+    ) -> (Self, ShellHosts) {
         let left = Corner::new(gtk::Align::Start);
         let right = Corner::new(gtk::Align::End);
-
         let scroller = gtk::ScrolledWindow::builder()
             .child(page)
             .hexpand(true)
             .vexpand(true)
             .build();
-        // The overlay carries the desk token scope the corner labels read.
-        let desk = gtk::Overlay::new();
-        desk.add_css_class("page-surface");
-        desk.set_child(Some(&scroller));
-        desk.add_overlay(&left.desk);
-        desk.add_overlay(&right.desk);
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(banner.widget());
-        content.append(&desk);
-
-        let margin_sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        margin.widget().set_vexpand(true);
-        margin_sidebar.append(margin.widget());
-        margin_sidebar.append(&right.footer);
-        let book_sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        book.widget().set_vexpand(true);
-        book_sidebar.append(book.widget());
-        book_sidebar.append(&left.footer);
-
-        let margin_split = adw::OverlaySplitView::builder()
-            .sidebar_position(gtk::PackType::End)
-            .sidebar(&margin_sidebar)
-            .content(&content)
-            .show_sidebar(false)
-            .min_sidebar_width(PANE_MIN_WIDTH_SP)
-            .max_sidebar_width(PANE_MAX_WIDTH_SP)
-            .build();
-        let book_split = adw::OverlaySplitView::builder()
-            .sidebar(&book_sidebar)
-            .content(&margin_split)
-            .min_sidebar_width(PANE_MIN_WIDTH_SP)
-            .max_sidebar_width(PANE_MAX_WIDTH_SP)
-            .build();
+        let content = manuscript_content(banner, &scroller, &left, &right);
 
         let title = adw::WindowTitle::builder().title(book_title).build();
-        let book_toggle = pane_toggle(
-            "sidebar-show-symbolic",
-            &gettext("Show or hide the Book pane"),
-        );
-        let margin_toggle = pane_toggle(
-            "sidebar-show-right-symbolic",
-            &gettext("Show or hide the Margin pane"),
-        );
-        book_split
-            .bind_property("show-sidebar", &book_toggle, "active")
-            .bidirectional()
-            .sync_create()
-            .build();
-        margin_split
-            .bind_property("show-sidebar", &margin_toggle, "active")
-            .bidirectional()
-            .sync_create()
-            .build();
-
-        let main_menu = MainMenu::new();
-
         let header = adw::HeaderBar::new();
-        header.pack_start(&book_toggle);
-        header.pack_end(main_menu.button());
-        header.pack_end(&margin_toggle);
-        header.set_title_widget(Some(&title));
-
         let toolbar = adw::ToolbarView::new();
+        let views = ViewHost::new(&header, &toolbar, &title);
+        views.stack().set_hexpand(true);
+        views.stack().set_vexpand(true);
+        views
+            .add(manuscript_view(&content, page.upcast_ref()))
+            .expect("the view host starts empty, so the Manuscript id is free");
+
+        let (book_split, margin_split) = pane_splits(book, margin, views.stack(), &left, &right);
+        let main_menu = MainMenu::new();
+        pack_header(&header, &book_split, &margin_split, &main_menu);
         toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&book_split));
-
         let root = adw::BreakpointBin::builder()
             .width_request(WINDOW_MIN_WIDTH_SP)
             .height_request(WINDOW_MIN_HEIGHT_SP)
             .child(&toolbar)
             .build();
 
+        let hosts = ShellHosts {
+            views,
+            main_menu: main_menu.host().clone(),
+        };
         let page = ProjectPage {
             root,
             title,
@@ -215,8 +189,7 @@ impl ProjectPage {
             left,
             right,
             compact: Rc::new(Cell::new(false)),
-            format_section: main_menu.format_section().clone(),
-            chapter_section: main_menu.chapter_section().clone(),
+            hosts: hosts.clone(),
         };
         page.connect_breakpoints();
         for split in [&page.book_split, &page.margin_split] {
@@ -226,7 +199,7 @@ impl ProjectPage {
             });
         }
         page.place_status();
-        page
+        (page, hosts)
     }
 
     /// Installs `breakpoint.narrow` and `breakpoint.compact`.
@@ -254,6 +227,7 @@ impl ProjectPage {
             let page = self.clone();
             move |_| {
                 page.compact.set(true);
+                page.hosts.views.set_compact(true);
                 page.place_status();
             }
         });
@@ -261,6 +235,7 @@ impl ProjectPage {
             let page = self.clone();
             move |_| {
                 page.compact.set(false);
+                page.hosts.views.set_compact(false);
                 page.place_status();
             }
         });
@@ -328,14 +303,9 @@ impl ProjectPage {
         None
     }
 
-    /// The Format section of the primary menu, filled by the action modules.
-    pub(super) fn format_section(&self) -> &gio::Menu {
-        &self.format_section
-    }
-
-    /// The Chapter section of the primary menu, filled by the action modules.
-    pub(super) fn chapter_section(&self) -> &gio::Menu {
-        &self.chapter_section
+    /// The hosts that modules register into.
+    pub(super) fn hosts(&self) -> &ShellHosts {
+        &self.hosts
     }
 
     /// Sets the book title of the header centre.
@@ -376,6 +346,104 @@ impl ProjectPage {
             status_in_subtitle: self.compact.get(),
         }
     }
+}
+
+/// The Manuscript view's page: the banner above the desk, which overlays the
+/// page scroller with the two corner status labels.
+fn manuscript_content(
+    banner: &SaveBanner,
+    scroller: &gtk::ScrolledWindow,
+    left: &Corner,
+    right: &Corner,
+) -> gtk::Box {
+    // The overlay carries the desk token scope the corner labels read.
+    let desk = gtk::Overlay::new();
+    desk.add_css_class("page-surface");
+    desk.set_child(Some(scroller));
+    desk.add_overlay(&left.desk);
+    desk.add_overlay(&right.desk);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(banner.widget());
+    content.append(&desk);
+    content
+}
+
+/// The Manuscript view: first in canonical order, owned by the shell, and
+/// focusing the text view (`focus`) whenever it is shown.
+fn manuscript_view(content: &gtk::Box, focus: &gtk::Widget) -> ViewItem {
+    ViewItem {
+        id: "manuscript",
+        owner: Owner::Shell,
+        order: order_of(VIEW_ORDER, "manuscript"),
+        title: || gettext("Manuscript"),
+        icon: "document-edit-symbolic",
+        widget: content.clone().upcast(),
+        focus: Some(focus.clone()),
+    }
+}
+
+/// The two nested split views: BOOK at the start around MARGIN at the end,
+/// around `views`. Each pane sits above the footer twin of its corner label.
+fn pane_splits(
+    book: &BookPane,
+    margin: &MarginPane,
+    views: &adw::ViewStack,
+    left: &Corner,
+    right: &Corner,
+) -> (adw::OverlaySplitView, adw::OverlaySplitView) {
+    let margin_sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    margin.widget().set_vexpand(true);
+    margin_sidebar.append(margin.widget());
+    margin_sidebar.append(&right.footer);
+    let book_sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    book.widget().set_vexpand(true);
+    book_sidebar.append(book.widget());
+    book_sidebar.append(&left.footer);
+
+    let margin_split = adw::OverlaySplitView::builder()
+        .sidebar_position(gtk::PackType::End)
+        .sidebar(&margin_sidebar)
+        .content(views)
+        .show_sidebar(false)
+        .min_sidebar_width(PANE_MIN_WIDTH_SP)
+        .max_sidebar_width(PANE_MAX_WIDTH_SP)
+        .build();
+    let book_split = adw::OverlaySplitView::builder()
+        .sidebar(&book_sidebar)
+        .content(&margin_split)
+        .min_sidebar_width(PANE_MIN_WIDTH_SP)
+        .max_sidebar_width(PANE_MAX_WIDTH_SP)
+        .build();
+    (book_split, margin_split)
+}
+
+/// Packs the pane toggles and the main menu into `header`. The toggles follow
+/// `show-sidebar` of their split view both ways. The centre belongs to the
+/// view host.
+fn pack_header(
+    header: &adw::HeaderBar,
+    book_split: &adw::OverlaySplitView,
+    margin_split: &adw::OverlaySplitView,
+    main_menu: &MainMenu,
+) {
+    let book_toggle = pane_toggle(
+        "sidebar-show-symbolic",
+        &gettext("Show or hide the Book pane"),
+    );
+    let margin_toggle = pane_toggle(
+        "sidebar-show-right-symbolic",
+        &gettext("Show or hide the Margin pane"),
+    );
+    for (split, toggle) in [(book_split, &book_toggle), (margin_split, &margin_toggle)] {
+        split
+            .bind_property("show-sidebar", toggle, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
+    }
+    header.pack_start(&book_toggle);
+    header.pack_end(main_menu.button());
+    header.pack_end(&margin_toggle);
 }
 
 /// A flat toggle button for one pane, labelled for assistive technology.

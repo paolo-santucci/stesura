@@ -1445,3 +1445,15 @@ The three failures were three different defects, each found by a gate that the d
 1. TASK-52: push the branch and open the draft pull request, with the owner's authorization.
 2. CI: observed, see "CI evidence". A documentation-only commit that follows `f65a07d` does not run `application.yml` (path filter): that workflow is "not run" on it, not green; the result that counts is the one on `f65a07d`, whose code is identical.
 3. The owner runs owner check 1 with `docs/testing/owner-check-1.md` and decides the open items above, first the intermittent smoke and the "Keep my text" label.
+
+## M6 follow-up: New book did nothing in the started application (2026-12-24)
+
+Found by the owner during owner check 1: with a title in the field, pressing New book did nothing and showed no message. Requirement IDs: FR-71 (opening and showing a book) and the shelf of Milestone 6.
+
+**Cause.** `build_window` returns the window and the `Rc<Workspace>`. The `activate` handler in `window::run` called `build_window(app, library);` and dropped the result. Every signal handler of the window (New book, the title entry, Back to the library, the recovery buttons, the close request, the deactivation) holds the workspace by a `Weak`, so once start-up ended the workspace was gone and each handler returned without doing anything. This was introduced in M6 wave 7, when the workspace stopped being owned by its own closures.
+
+**Why nothing caught it.** Every smoke scenario builds the window with `build_window` and keeps the returned workspace, and the keyboard smoke drives keys on the shell actions of an open book, not the shelf buttons of a freshly started application. CI passed on the exact SHA of the merged code (`06c1326`) with this defect present.
+
+**Fix.** `install_activation` (extracted from `run`) keeps the workspace in a cell that the `activate` closure owns. A new smoke scenario, `smoke/launch.rs`, installs that same production handler on a new application, activates it, and uses only the widgets of the window (found by widget name, never the workspace): it presses New book and Back to the library. It was written first and failed on the unfixed code (3 of 3 runs, `launch.rs:98`, "New book writes the book"), then passed after the fix (5 of 5 plain runs).
+
+**Observed on the development host after the fix:** `cargo fmt --check`, strict clippy, `cargo test --workspace` with no optional feature (root 308, core 951) and with all features (root 319, core 955), the five Python contract tests, the keyboard smoke, the plain smoke against `tests/golden/smoke-en.txt`, and the Italian smoke with a locally generated `it_IT` locale all passed. The two golden files gained one line. CI on the exact SHA is not observed yet. Owner check 1 is still open: this fix lets the owner continue it, it does not complete it.

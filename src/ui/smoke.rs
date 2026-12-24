@@ -4,6 +4,7 @@ mod continuous_editor;
 mod editor_modules;
 mod failure;
 pub(super) mod keyboard;
+mod launch;
 mod locale_check;
 #[cfg(feature = "fixture")]
 mod recovery;
@@ -78,6 +79,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     }
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     failure_smoke::run(&app)?;
+    launch::run()?;
     #[cfg(feature = "fixture")]
     recovery_smoke(&state, root.path(), id)?;
     editor_modules::run_all();

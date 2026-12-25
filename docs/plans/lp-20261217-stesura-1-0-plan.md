@@ -184,7 +184,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 
 | ID | Gap | Mockups | Requirements | Milestone · lane |
 |----|-----|---------|--------------|------------------|
-| G-01 | No view stack or switcher; only the Manuscript view exists | 01, 14 to 17 | UX-14, FR-19 | 6A-A (host); switcher visible from 7-D |
+| G-01 | No view stack or switcher; only the Manuscript view exists (closed for Notes and Darlings by M7, Outline in M8) | 01, 14 to 17 | UX-14, FR-19 | 6A-A (host); switcher visible from 7-D |
 | G-02 | MARGIN shows only the chapter title and word count; it cannot host sections | 01 | UX-14 | 6A-A |
 | G-03 | Chapter row menu has only Move up and Move down, in one group | 08 | DOC-05 | 6A-A (groups), 6A-C (Rename) |
 | G-04 | Main menu has only the Format and Chapter sections | 12 | UX-14, KEY-06 | 6A-A (sections); entries arrive with their features |
@@ -192,9 +192,9 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-06 | Labels read "New chapter", "Move up", "Move down" | 06, 08 | D-12 | 6A-C |
 | G-07 | Corner status has no short form for a narrow desk margin | 01 | UX-16, D-12 | 6A-C |
 | G-08 | No screen has a recorded comparison with its mockup | 01 to 03, 09, 23 to 28 | FR-38 | 6A-D |
-| G-09 | No Notes view, notes page link or chapter note under the BOOK rows | 01, 14 | NOT-01 | 7-A, 7-D |
-| G-10 | No placeholders: popover, MARGIN section, New Placeholder | 01, 11 | NOT-02 | 7-B, 7-E |
-| G-11 | No Darlings view, "Darlings from this chapter" section or Move to Darlings | 01, 08, 17 | NOT-04, NOT-05 | 7-C, 7-F |
+| G-09 | Closed by M7. No Notes view, notes page link or chapter note under the BOOK rows | 01, 14 | NOT-01 | 7-A, 7-D |
+| G-10 | Closed by M7. No placeholders: popover, MARGIN section, New Placeholder | 01, 11 | NOT-02 | 7-B, 7-E |
+| G-11 | Closed by M7. No Darlings view, "Darlings from this chapter" section or Move to Darlings | 01, 08, 17 | NOT-04, NOT-05 | 7-C, 7-F |
 | G-12 | No Outline list | 16 | OUT-01, OUT-03, OUT-04 | 8-A, 8-B |
 | G-13 | No Outline cards | 15 | OUT-02, OUT-05, ROW-01 to ROW-05 | 8-A, 8-C |
 | G-14 | Spelling interface: nothing built and no mockup | none | LNG-03 | 9-B |
@@ -431,7 +431,7 @@ lanes: [6A-A hosts, 6A-B preferences, 6A-C alignment, 6A-D mockup check]
 ### Milestone 7 — Notes, placeholders and Darlings
 
 **Target date**: none (D-10); core lanes after owner check 1, interface lanes after M6A lane A
-**Status**: [ ] not started
+**Status**: [ ] built on 2026-12-25, not merged: see "Milestone 7 mockup check" in `DEVELOPMENT.md` for evidence and open points
 **Effort**: M
 **Spec phase**: Phase 7
 **FRs in scope**: FR-22, FR-23, FR-30

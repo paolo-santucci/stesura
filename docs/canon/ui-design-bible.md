@@ -162,7 +162,9 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 - Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
 - **One view only.** While Manuscript is the only built view, the header centre shows the book title (`AdwWindowTitle`) and no `AdwViewSwitcher`: no control is shown for a view that does not exist. The switcher appears when a second view exists.
 
-<!-- CANON GAP (OQ-M6-12, FR-45, FR-82): the switcher is specified for four views and the build has one. Decision: 2026-12-23, book title in the header centre, switcher added with the second view (notes milestone, M7). -->
+<!-- CANON GAP (OQ-M6-12, FR-45, FR-82): the switcher is specified for four views and the build has three since M7: Manuscript, Notes, Darlings, with Ctrl+1 to Ctrl+3. Outline joins between Notes and Darlings in M8, which moves Darlings to Ctrl+4. -->
+
+<!-- CANON GAP (M7): the switcher uses stock symbolic icons of the platform (pencil, sheet, star), not the glyphs of the mockups. Decision: 2026-12-25, assumed; own icons need artwork. -->
 
 - F9 toggles BOOK and Shift+F9 toggles MARGIN. F9 is the HIG's standard side-pane key; Shift+F9 is Stesura's convention for the second pane. Each pane remembers its state per view.
 - F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
@@ -222,9 +224,9 @@ Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.c
 
 Drop cap: the paginated page draws it on the first paragraph. The continuous editor does not draw it yet.
 
-Placeholders (4.2): until M7 the page draws a placeholder as a read-only chip with its reminder text in `mark.placeholder.*`, deletable as a whole. It has no popover and cannot be edited, so a file that holds placeholders opens and saves unchanged.
+Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 
-<!-- CANON GAP (OQ-M6-11, M6D-13, FR-82): placeholders (4.2, 6.7) have an inline popover, which belongs to M7. Decision: 2026-12-23, read-only chips in M6, interaction in M7. -->
+<!-- CANON GAP (M7, mockup 11): the mockup marks words of the text ("a lantern"); the format of ADR-15 has a placeholder at one point, with a reminder and no covered words. Decision: 2026-12-25, assumed: the mark shows the reminder. -->
 
 <!-- CANON GAP (FR-82, section 10 point 5): drop cap on the first paragraph is not drawn by the continuous editor. Decision: 2026-12-23, deferred to the paginated widget; no token changes. -->
 
@@ -252,7 +254,15 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 
 - Placeholder on the page: see 4.2. Clicking or Enter on it opens an inline popover anchored to the mark (not a dialog); Esc returns to the caret (BEN-05).
 - MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer.
-- Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry.
+- Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry, in the light accent, because the paper does not follow the dark scheme of the chrome. When the place of a passage cannot be told any more, an alert offers the cursor or the end of its chapter.
+- A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.
+- The short note of a chapter (BOOK row) is edited in the same popover as a placeholder, without Resolve.
+
+<!-- CANON GAP (M7, mockup 14): headings and lists on a notes page are not in the format; notes are plain prose. Decision: 2026-12-25, assumed. -->
+
+<!-- CANON GAP (M7, NOT-01): no mockup shows how to reach the notes of the book. Decision: 2026-12-25, assumed: a flat button under the title goes from chapter notes to book notes and back. -->
+
+<!-- CANON GAP (M7, mockup 11): resolved placeholders stay in the mockup's list; the format keeps none, so Resolve removes the mark and offers Undo. Decision: 2026-12-25, assumed. -->
 
 ### 6.8 Feedback
 

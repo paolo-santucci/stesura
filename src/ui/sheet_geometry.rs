@@ -81,13 +81,15 @@ pub fn pad_x(metrics: &SheetMetrics, zoom: f64, viewport_width: f64) -> f64 {
 /// plus `narrow_extra` is filled by the sheet from side to side; otherwise the
 /// sheet is centred at its zoomed width. The sheet reaches `pad_top` plus `head_above` above the
 /// first line and `pad_bottom` plus `head_below` below the last one. For an
-/// empty chapter both extents are its single empty line.
+/// empty chapter both extents are its single empty line. A sheet is never lower
+/// than `min_height` pixels, whatever its text; the blank is below the text.
 pub fn sheet_rect(
     first: LineExtent,
     last: LineExtent,
     metrics: &SheetMetrics,
     zoom: f64,
     viewport_width: f64,
+    min_height: f64,
 ) -> SheetRect {
     let zoom = clamp_zoom(zoom);
     let above = (metrics.head_above + metrics.pad_top) * zoom;
@@ -98,11 +100,12 @@ pub fn sheet_rect(
         let width = metrics.width * zoom;
         ((viewport_width - width) / 2.0, width)
     };
+    let top = first.top - above;
     SheetRect {
         x,
-        top: first.top - above,
+        top,
         width,
-        bottom: last.bottom + below,
+        bottom: (last.bottom + below).max(top + min_height),
     }
 }
 
@@ -141,7 +144,18 @@ mod tests {
         zoom: f64,
         viewport: f64,
     ) -> SheetRect {
-        sheet_rect(first, last, metrics, zoom, viewport)
+        sheet_rect(first, last, metrics, zoom, viewport, 0.0)
+    }
+
+    #[test]
+    fn a_short_chapter_gets_a_sheet_of_the_least_height() {
+        let line = extent(500.0, 520.0);
+        let rect = sheet_rect(line, line, &METRICS, 1.0, 1000.0, 700.0);
+        assert!(close(rect.top, 366.0));
+        assert!(close(rect.bottom, 1066.0));
+        // A longer text decides for itself.
+        let long = sheet_rect(line, extent(1500.0, 1520.0), &METRICS, 1.0, 1000.0, 700.0);
+        assert!(close(long.bottom, 1642.0));
     }
 
     #[test]

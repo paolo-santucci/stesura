@@ -34,6 +34,7 @@ use crate::ui::book_editor::BookEditor;
 use crate::ui::chapter_actions::ChapterCommand;
 use crate::ui::chapter_label;
 use crate::ui::format_tags::BOLD;
+use crate::ui::selection_rows::selection_rows;
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::window::{build_window, Workspace};
 
@@ -970,6 +971,26 @@ fn formatting_and_enter_gestures(app: &adw::Application) {
     enter_gestures(app);
 }
 
+/// The marks shown at the scene breaks of the buffer, in order. A break whose
+/// character has no widget shows nothing and is missing from the list.
+fn scene_marks(editor: &BookEditor) -> Vec<String> {
+    let mut marks = Vec::new();
+    let mut at = editor.view().buffer().start_iter();
+    // Walk every character once, looking for the ornament widgets.
+    while !at.is_end() {
+        let widgets = at.child_anchor().map(|anchor| anchor.widgets());
+        for widget in widgets.unwrap_or_default() {
+            if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                if label.has_css_class("page-ornament") && label.is_mapped() {
+                    marks.push(label.label().to_string());
+                }
+            }
+        }
+        at.forward_char();
+    }
+    marks
+}
+
 /// Enter once, twice and three times make a paragraph, a scene break and a
 /// chapter; one Undo reverts each. An arrow key between presses restarts the count.
 fn enter_gestures(app: &adw::Application) {
@@ -983,6 +1004,7 @@ fn enter_gestures(app: &adw::Application) {
     assert_eq!(buffer_text(&editor), "A\n");
     assert!(enter(&editor), "the second Enter is the controller's");
     assert!(buffer_text(&editor).contains('\u{FFFC}'), "a scene break");
+    assert_eq!(scene_marks(&editor), ["* * *"], "the break shows its mark");
     assert_eq!(manifest_ids(&editor).len(), 1);
     assert!(enter(&editor), "the third Enter is the controller's");
     assert_eq!(manifest_ids(&editor).len(), 2, "a new chapter");
@@ -993,6 +1015,20 @@ fn enter_gestures(app: &adw::Application) {
     }
     assert_eq!(buffer_text(&editor), "A");
     assert_eq!(manifest_ids(&editor), ids);
+    drop(editor);
+    rig.finish();
+
+    // Undo and Redo of a break write the buffer in place: the mark follows.
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["A"]);
+    place_caret(&editor, 1);
+    enter(&editor);
+    enter(&editor);
+    act(&rig.window, "undo");
+    assert!(scene_marks(&editor).is_empty(), "Undo takes the mark away");
+    act(&rig.window, "redo");
+    settle();
+    assert_eq!(scene_marks(&editor), ["* * *"], "Redo brings the mark back");
     drop(editor);
     rig.finish();
 
@@ -1068,7 +1104,24 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
                 "{label}: sheet {index} ends below its last line"
             );
             assert!(rect.width > 0.0);
+            // Bible 4.4 `page.min-height`: these chapters are all short.
+            let desk = f64::from(view.theme().desk_top) * view.zoom();
+            let least = f64::from(view.height()) - 2.0 * desk;
+            assert!(
+                rect.bottom - rect.top >= least - 0.01,
+                "{label}: sheet {index} is {} px tall, expected {least}",
+                rect.bottom - rect.top
+            );
         }
+        // The same strip of desk ends the book. One pixel more of tolerance: GTK
+        // rounds the space around a line on its own on each side.
+        let adjustment = view.vadjustment().expect("the view scrolls");
+        let page_end = adjustment.upper() - f64::from(view.top_margin());
+        let desk = page_end - rects[3].1.bottom;
+        assert!(
+            (desk - expected).abs() <= 2.0,
+            "{label}: {desk} px of desk below the last sheet, expected {expected}"
+        );
         for pair in rects.windows(2) {
             let desk = pair[1].1.top - pair[0].1.bottom;
             let expected = f64::from(view.theme().page_gap) * view.zoom();
@@ -1178,6 +1231,36 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
         "the long title wraps inside the column"
     );
 
+    // Text selected on the first and last lines of a chapter is marked where it
+    // stands, not across the blank paper, the chapter head and the desk.
+    {
+        let buffer = view.buffer();
+        let start = view.chapter_start(1).expect("the second chapter");
+        let mut end = start;
+        end.forward_chars(4);
+        view.scroll_to_mark(&buffer.create_mark(None, &start, true), 0.0, true, 0.0, 0.5);
+        run_loop_for(Duration::from_millis(100));
+        buffer.select_range(&start, &end);
+        let rows = selection_rows(view.upcast_ref());
+        let line = view.iter_location(&start);
+        assert_eq!(rows.len(), 1, "one line is selected");
+        assert!(
+            rows[0].width > 0.0 && rows[0].height < 2.0 * f64::from(line.height()),
+            "the selection is as tall as its line: {:?}",
+            rows[0]
+        );
+        // From the first chapter into the second: a row each, none between.
+        buffer.select_range(&buffer.start_iter(), &end);
+        let rows = selection_rows(view.upcast_ref());
+        assert!(
+            (1..=2).contains(&rows.len()),
+            "a row per line, none between: {rows:?}"
+        );
+        buffer.place_cursor(&buffer.start_iter());
+        assert!(selection_rows(view.upcast_ref()).is_empty());
+    }
+
+    act(&rig.window, "previous-chapter");
     // An edit at a chapter boundary keeps the sheets aligned.
     place_caret(&editor, 11);
     commit(&editor, "!");
@@ -1384,9 +1467,6 @@ fn accessibility_tree(app: &adw::Application) {
         chapter: ids[2],
         title: Some("Terzo".to_owned()),
     });
-    // Half size, so that the three sheets and the desk between them fit the
-    // window: the head of a sheet out of sight is parked and has no place.
-    editor.view().set_zoom(0.5);
     run_loop_for(Duration::from_millis(150));
 
     let window: gtk::Widget = rig.window.clone().upcast();
@@ -1396,21 +1476,27 @@ fn accessibility_tree(app: &adw::Application) {
             .any(|widget| widget.accessible_role() == gtk::AccessibleRole::TextBox),
         "the text view is in the tree"
     );
-    let mut headings: Vec<gtk::Label> = head_labels(&editor);
+    let headings: Vec<gtk::Label> = head_labels(&editor);
     assert_eq!(headings.len(), 3, "one heading per chapter");
-    // Order by position in the page: the heads of an overlay come in any widget order.
-    headings.sort_by(|a, b| {
-        let top = |label: &gtk::Label| {
-            label
-                .compute_bounds(editor.view())
-                .map_or(f32::MAX, |bounds| bounds.y())
-        };
-        top(a).total_cmp(&top(b))
-    });
-    let titles: Vec<String> = headings
-        .iter()
-        .map(|label| label.label().to_string())
-        .collect();
+    // A sheet fills the window, and the head of a sheet out of sight is parked:
+    // go from chapter to chapter and read the first head on screen at each.
+    let mut titles: Vec<String> = Vec::new();
+    place_caret(&editor, 0);
+    for index in 0..3 {
+        if index > 0 {
+            act(&rig.window, "next-chapter");
+        }
+        run_loop_for(Duration::from_millis(150));
+        lay_out_now(editor.view());
+        let shown = headings
+            .iter()
+            .filter_map(|label| {
+                let top = label.compute_bounds(editor.view())?.y();
+                (top >= 0.0).then(|| (top, label.label().to_string()))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        titles.push(shown.expect("a head on screen").1);
+    }
     assert_eq!(
         titles,
         vec![

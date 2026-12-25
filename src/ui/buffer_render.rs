@@ -50,8 +50,9 @@ const OWNED_TAGS: [&str; 11] = [
     STRIKE,
 ];
 
-/// The glyph of a scene break (bible §4.3 `type.scene-break`).
-const SCENE_BREAK_GLYPH: &str = "⁂";
+/// The mark of a scene break (bible §4.3 `type.scene-break`): plain asterisks,
+/// which every font has.
+const SCENE_BREAK_MARK: &str = "* * *";
 
 /// What one U+FFFC of the projection is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,10 +120,10 @@ impl BookPlan {
     }
 }
 
-/// The pieces of one chapter: its text split at every U+FFFC that stands for an
-/// atomic place. A U+FFFC inside an unknown inline is text, because the
+/// The pieces of the scalars `source` of one chapter: its text split at every
+/// U+FFFC that stands for an atomic place. A U+FFFC inside an unknown inline is text, because the
 /// read-only text must be kept verbatim.
-fn chapter_pieces(layout: &ChapterLayout) -> Vec<Piece> {
+fn chapter_pieces(layout: &ChapterLayout, source: Range<usize>) -> Vec<Piece> {
     let mut kinds: HashMap<usize, AnchorKind> = HashMap::new();
     for block in &layout.blocks {
         match block.kind {
@@ -147,8 +148,9 @@ fn chapter_pieces(layout: &ChapterLayout) -> Vec<Piece> {
     }
     let mut pieces = Vec::new();
     let mut run = String::new();
+    let scalars = layout.text.chars().enumerate();
     // Walk every scalar once; a run of text ends at each U+FFFC that has a kind.
-    for (offset, scalar) in layout.text.chars().enumerate() {
+    for (offset, scalar) in scalars.skip(source.start).take(source.len()) {
         let atomic = scalar == '\u{FFFC}'
             && (kinds.contains_key(&offset)
                 || !layout.kept_inlines.iter().any(|r| r.contains(&offset)));
@@ -216,7 +218,7 @@ pub(super) fn plan_book(layouts: &[ChapterLayout]) -> BookPlan {
     let mut chapters = Vec::with_capacity(layouts.len());
     let mut start = 0;
     for (index, layout) in layouts.iter().enumerate() {
-        let mut pieces = chapter_pieces(layout);
+        let mut pieces = chapter_pieces(layout, 0..lengths[index]);
         if index + 1 < layouts.len() {
             pieces.push(Piece::Text("\n".to_owned()));
         }
@@ -251,7 +253,7 @@ fn anchor_widget(kind: &AnchorKind) -> Option<gtk::Widget> {
     let label = match kind {
         AnchorKind::Anchor => return None,
         AnchorKind::SceneBreak => {
-            let label = gtk::Label::new(Some(SCENE_BREAK_GLYPH));
+            let label = gtk::Label::new(Some(SCENE_BREAK_MARK));
             label.add_css_class("page-ornament");
             label.set_halign(gtk::Align::Center);
             label
@@ -273,6 +275,28 @@ fn anchor_widget(kind: &AnchorKind) -> Option<gtk::Widget> {
         }
     };
     Some(label.upcast())
+}
+
+/// Writes `pieces` at `at`, which ends after them. Every way into the buffer
+/// goes through here, so that no anchor is ever written as a bare U+FFFC, which
+/// shows nothing. Without a `view` the anchors get no widget.
+fn insert_pieces(
+    buffer: &gtk::TextBuffer,
+    view: Option<&gtk::TextView>,
+    at: &mut gtk::TextIter,
+    pieces: &[Piece],
+) {
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => buffer.insert(at, text),
+            Piece::Anchor(kind) => {
+                let anchor = buffer.create_child_anchor(at);
+                if let (Some(view), Some(widget)) = (view, anchor_widget(kind)) {
+                    view.add_child_at_anchor(&widget, &anchor);
+                }
+            }
+        }
+    }
 }
 
 /// The iterator at scalar `offset` of `buffer`; past the end it is the end.
@@ -315,18 +339,8 @@ pub(super) fn fill(target: &RenderTarget<'_>, layouts: &[ChapterLayout]) {
     for chapter in &plan.chapters {
         // Left gravity: text typed at the chapter start stays after the mark.
         let start = buffer.create_mark(None, &buffer.end_iter(), true);
-        for piece in &chapter.pieces {
-            let mut end = buffer.end_iter();
-            match piece {
-                Piece::Text(text) => buffer.insert(&mut end, text),
-                Piece::Anchor(kind) => {
-                    let anchor = buffer.create_child_anchor(&mut end);
-                    if let Some(widget) = anchor_widget(kind) {
-                        target.view.add_child_at_anchor(&widget, &anchor);
-                    }
-                }
-            }
-        }
+        let mut end = buffer.end_iter();
+        insert_pieces(&buffer, Some(target.view), &mut end, &chapter.pieces);
         views.push((
             chapter.chapter,
             ChapterView {
@@ -530,7 +544,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            chapter_pieces(&layout),
+            chapter_pieces(&layout, 0..layout.text.chars().count()),
             [
                 Piece::Text("a\n".to_owned()),
                 Piece::Anchor(AnchorKind::SceneBreak),
@@ -556,7 +570,7 @@ mod tests {
             },
             InlineAtom::Anchor { at: 5 },
         ];
-        let kinds: Vec<AnchorKind> = chapter_pieces(&layout)
+        let kinds: Vec<AnchorKind> = chapter_pieces(&layout, 0..layout.text.chars().count())
             .into_iter()
             .filter_map(|piece| match piece {
                 Piece::Anchor(kind) => Some(kind),
@@ -585,7 +599,7 @@ mod tests {
         );
         layout.kept_inlines = std::iter::once(1..2).collect();
         assert_eq!(
-            chapter_pieces(&layout),
+            chapter_pieces(&layout, 0..layout.text.chars().count()),
             [Piece::Text("a\u{FFFC}b".to_owned())]
         );
     }

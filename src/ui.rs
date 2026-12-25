@@ -47,6 +47,8 @@ mod preferences;
 mod project_window;
 mod rename_popover;
 mod save_banner;
+mod selection_rows;
+mod sheet_fill;
 mod sheet_geometry;
 mod shortcuts_dialog;
 mod smoke;

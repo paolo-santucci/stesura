@@ -20,6 +20,7 @@ use super::super::format_tags::{
     tag_spans, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
     SCENE_BREAK, STRIKE, UNDERLINE,
 };
+use super::{chapter_pieces, insert_pieces, Piece};
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -357,7 +358,7 @@ pub(crate) fn apply(
     drop(reg);
 
     guard.set(true);
-    let written = write_ops(buffer, registry, request.layouts, &ops);
+    let written = write_ops(buffer, registry, request, &ops);
     let finished = match written {
         Ok(new_views) => finish(buffer, registry, request, &ops, new_views, &removed_marks),
         Err(mismatch) => Err(mismatch),
@@ -372,9 +373,10 @@ pub(crate) fn apply(
 fn write_ops(
     buffer: &gtk::TextBuffer,
     registry: &RefCell<ChapterRegistry>,
-    layouts: &[ChapterLayout],
+    request: &ApplyRequest<'_>,
     ops: &[WriteOp],
 ) -> Result<Vec<(Uuid, ChapterView)>, RenderMismatch> {
+    let layouts = request.layouts;
     let mut new_views: Vec<(Uuid, ChapterView)> = Vec::new();
     for op in ops {
         match op {
@@ -387,17 +389,12 @@ fn write_ops(
                     .iter()
                     .find(|layout| layout.chapter == *chapter)
                     .ok_or(RenderMismatch)?;
-                let text: String = layout
-                    .text
-                    .chars()
-                    .skip(source.start)
-                    .take(source.len())
-                    .collect();
+                let pieces = chapter_pieces(layout, source.clone());
                 let mut from = buffer.iter_at_offset(gtk_offset(range.start)?);
                 let mut to = buffer.iter_at_offset(gtk_offset(range.end)?);
                 buffer.delete(&mut from, &mut to);
                 let mut at = buffer.iter_at_offset(gtk_offset(range.start)?);
-                buffer.insert(&mut at, &text);
+                insert_pieces(buffer, request.view, &mut at, &pieces);
             }
             WriteOp::Remove { range, .. } => {
                 let mut from = buffer.iter_at_offset(gtk_offset(range.start)?);
@@ -415,13 +412,14 @@ fn write_ops(
                     .iter()
                     .find(|layout| layout.chapter == *chapter)
                     .ok_or(RenderMismatch)?;
-                let text = match separator {
-                    Separator::None => layout.text.clone(),
-                    Separator::Before => format!("\n{}", layout.text),
-                    Separator::After => format!("{}\n", layout.text),
-                };
+                let mut pieces = chapter_pieces(layout, 0..*len);
+                match separator {
+                    Separator::None => {}
+                    Separator::Before => pieces.insert(0, Piece::Text("\n".to_owned())),
+                    Separator::After => pieces.push(Piece::Text("\n".to_owned())),
+                }
                 let mut iter = buffer.iter_at_offset(gtk_offset(*at)?);
-                buffer.insert(&mut iter, &text);
+                insert_pieces(buffer, request.view, &mut iter, &pieces);
 
                 let start = if *separator == Separator::Before {
                     at + 1

@@ -35,10 +35,6 @@ pub(super) const KEPT_INLINE: &str = "kept-inline";
 /// Tag of the space above the first paragraph of a chapter, applied by the
 /// buffer renderer at chapter boundaries (the layout does not name it).
 pub(super) const CHAPTER_GAP: &str = "chapter-gap";
-/// The same space, hung below the last paragraph before an empty last chapter:
-/// GTK cannot tag the empty line at the end of a buffer. The view owns it
-/// (`ManuscriptView::sync_trailing_gap`).
-pub(super) const TRAILING_GAP: &str = "trailing-gap";
 /// Tag of an emphasised run.
 pub(super) const ITALIC: &str = "italic";
 /// Tag of a strong run.
@@ -184,9 +180,6 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     if let Some(tag) = table.lookup(CHAPTER_GAP) {
         tag.set_pixels_above_lines(px(metrics.chapter_gap_px(theme)));
     }
-    if let Some(tag) = table.lookup(TRAILING_GAP) {
-        tag.set_pixels_below_lines(px(metrics.chapter_gap_px(theme)));
-    }
 }
 
 /// Creates the tag table. Colours come from `theme`, sizes from `metrics`;
@@ -224,8 +217,6 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .build(),
     );
     table.add(&gtk::TextTag::builder().name(CHAPTER_GAP).build());
-    // After the scene break, whose space below it replaces.
-    table.add(&gtk::TextTag::builder().name(TRAILING_GAP).build());
     // Marks are shown by weight, slant and decoration, never by colour alone.
     table.add(
         &gtk::TextTag::builder()

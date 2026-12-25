@@ -63,7 +63,7 @@ pub(super) fn run_all() {
     count_toolkit_warnings();
     runtime_widgets_are_available();
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokeContinuous")
+        .application_id("io.github.paolosantucci.Stesura.SmokeContinuous")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

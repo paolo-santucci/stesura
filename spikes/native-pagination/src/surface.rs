@@ -633,7 +633,7 @@ pub fn run_e2e(path: &Path) -> std::io::Result<()> {
 
 fn run_app(report: Option<Rc<RefCell<File>>>, large: bool) {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.FacingPagesSpike")
+        .application_id("io.github.paolosantucci.Stesura.FacingPagesSpike")
         .flags(gio::ApplicationFlags::NON_UNIQUE).build();
     app.connect_activate(move |app| build(app, report.clone(), large));
     app.run_with_args(&["stesura-facing-pages-spike"]);

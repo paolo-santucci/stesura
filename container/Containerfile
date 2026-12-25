@@ -102,7 +102,7 @@ RUN curl -fsSL --retry 3 -o /tmp/pandoc.tar.gz \
 # Flatpak runtimes, system-wide: the GNOME Platform and SDK the manifest
 # names (read from it, so they follow the manifest) and the Rust extension.
 # ---------------------------------------------------------------------------
-COPY flatpak/io.github.paolo_santucci.Stesura.json /tmp/stesura-flatpak.json
+COPY flatpak/io.github.paolosantucci.Stesura.json /tmp/stesura-flatpak.json
 RUN runtime=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["runtime"] + "//" + m["runtime-version"])') \
  && sdk=$(python3 -c 'import json; m=json.load(open("/tmp/stesura-flatpak.json")); print(m["sdk"] + "//" + m["runtime-version"])') \
  && flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \

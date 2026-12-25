@@ -10,7 +10,7 @@ if ! command -v msgfmt >/dev/null; then
     exit 1
 fi
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-id=io.github.paolo_santucci.Stesura
+id=io.github.paolosantucci.Stesura
 # po/LINGUAS alone decides which translations are built.
 unset LINGUAS
 # msgfmt writes here first, so a failed run never leaves a partial file installed.

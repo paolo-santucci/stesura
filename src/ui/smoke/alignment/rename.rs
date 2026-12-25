@@ -34,7 +34,7 @@ const TITLES: [&str; 3] = ["Primo", "Secondo", "Terzo"];
 /// Runs the scenario.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokeRename")
+        .application_id("io.github.paolosantucci.Stesura.SmokeRename")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

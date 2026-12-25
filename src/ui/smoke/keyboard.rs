@@ -138,7 +138,7 @@ pub fn run(library_dir: &Path, report_file: &Path) -> Result<(), Box<dyn std::er
         .open(report_file)?;
     SINK.set(Some(file));
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.KeyboardSmoke")
+        .application_id("io.github.paolosantucci.Stesura.KeyboardSmoke")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(move |app| {

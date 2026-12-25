@@ -28,28 +28,28 @@ jobs:
       - name: Prepare locked sources
         run: sh flatpak/prepare.sh
       - name: Resolve SDK extension
-        run: flatpak-builder --user --install-deps-from=flathub --download-only flatpak/build flatpak/io.github.paolo_santucci.Stesura.json
+        run: flatpak-builder --user --install-deps-from=flathub --download-only flatpak/build flatpak/io.github.paolosantucci.Stesura.json
       - name: Offline build and isolated installation
         run: |
-          flatpak-builder --user --disable-download --force-clean --repo=flatpak/repo flatpak/build flatpak/io.github.paolo_santucci.Stesura.json
+          flatpak-builder --user --disable-download --force-clean --repo=flatpak/repo flatpak/build flatpak/io.github.paolosantucci.Stesura.json
           flatpak remote-add --user --no-gpg-verify stesura-ci flatpak/repo
-          flatpak install --user -y stesura-ci io.github.paolo_santucci.Stesura
-          flatpak info --user --show-permissions io.github.paolo_santucci.Stesura
+          flatpak install --user -y stesura-ci io.github.paolosantucci.Stesura
+          flatpak info --user --show-permissions io.github.paolosantucci.Stesura
       - name: Sandbox smoke
-        run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolo_santucci.Stesura --smoke
+        run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolosantucci.Stesura --smoke
       - name: Sandbox translation catalogs
         run: |
           set -eu
-          app=io.github.paolo_santucci.Stesura
+          app=io.github.paolosantucci.Stesura
           flatpak run --user --command=sh "$app" -c 'test -f /app/share/locale/it/LC_MESSAGES/stesura.mo && test -f /app/share/locale/en/LC_MESSAGES/stesura.mo'
           translated=$(flatpak run --user --devel --command=gettext --env=LANG=it_IT.UTF-8 --env=LANGUAGE=it --env=TEXTDOMAINDIR=/app/share/locale "$app" -d stesura "Your books")
           printf '%s\n' "$translated"
           test "$translated" = "I tuoi libri"
       - name: Sandbox Italian smoke
-        run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
+        run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolosantucci.Stesura --smoke --expect-locale it
       - name: Bundle
         run: |
-          flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura
+          flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolosantucci.Stesura
           sha256sum stesura-development.flatpak > stesura-development.flatpak.sha256
       - uses: actions/upload-artifact@v4
         with:

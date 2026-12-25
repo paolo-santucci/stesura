@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.paolo_santucci.Stesura</id>
+  <id>io.github.paolosantucci.Stesura</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>Stesura</name>
@@ -8,7 +8,7 @@
   <description>
     <p>Stesura is a native writing application for GNOME. This development version provides a local book library and a continuous prose editor with automatic saving.</p>
   </description>
-  <launchable type="desktop-id">io.github.paolo_santucci.Stesura.desktop</launchable>
+  <launchable type="desktop-id">io.github.paolosantucci.Stesura.desktop</launchable>
   <url type="homepage">https://github.com/paolo-santucci/stesura</url>
   <url type="bugtracker">https://github.com/paolo-santucci/stesura/issues</url>
   <content_rating type="oars-1.1"/>

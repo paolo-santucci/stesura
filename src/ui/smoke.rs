@@ -48,7 +48,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     adw::init()?;
     let root = tempfile::tempdir()?;
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.Smoke")
+        .application_id("io.github.paolosantucci.Stesura.Smoke")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)?;

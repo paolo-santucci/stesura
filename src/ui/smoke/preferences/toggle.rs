@@ -234,7 +234,7 @@ mod with_fixture {
 /// Runs the scenario of this build and prints its golden line.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokePreferencesToggle")
+        .application_id("io.github.paolosantucci.Stesura.SmokePreferencesToggle")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

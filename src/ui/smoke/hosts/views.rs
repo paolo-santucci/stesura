@@ -59,7 +59,7 @@ fn pump() {
 
 fn rig() -> Rig {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokeViews")
+        .application_id("io.github.paolosantucci.Stesura.SmokeViews")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

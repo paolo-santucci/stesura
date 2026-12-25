@@ -232,8 +232,8 @@ xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 python3 tests/test_packaging.py
-desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
-appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
+desktop-file-validate data/io.github.paolosantucci.Stesura.desktop
+appstreamcli validate --no-net data/io.github.paolosantucci.Stesura.metainfo.xml
 python3 tests/test_flatpak.py
 ```
 

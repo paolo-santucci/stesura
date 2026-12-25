@@ -4,7 +4,7 @@ import pathlib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP_ID = "io.github.paolo_santucci.Stesura"
+APP_ID = "io.github.paolosantucci.Stesura"
 RELEASE_BUILD = "cargo build --frozen --release"
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [

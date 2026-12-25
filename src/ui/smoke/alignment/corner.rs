@@ -36,7 +36,7 @@ const WIDE_DESK_ZOOM: f64 = 0.5;
 /// Runs the scenario.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokeCornerStatus")
+        .application_id("io.github.paolosantucci.Stesura.SmokeCornerStatus")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

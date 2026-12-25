@@ -2,7 +2,7 @@
 
 This is a development, not release build. It exists so the owner can run owner check 1 (see [owner-check-1.md](owner-check-1.md)) on real GNOME. It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
 
-The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release`, see `flatpak/io.github.paolo_santucci.Stesura.json`). Nothing in this document is built or installed by the repository's own tests.
+The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release`, see `flatpak/io.github.paolosantucci.Stesura.json`). Nothing in this document is built or installed by the repository's own tests.
 
 ## What you need
 
@@ -29,20 +29,20 @@ The checksum command must print `OK`. Stop if it does not.
 flatpak install --user --bundle stesura-development.flatpak
 ```
 
-Do not use `--system`. The application id is `io.github.paolo_santucci.Stesura`.
+Do not use `--system`. The application id is `io.github.paolosantucci.Stesura`.
 
 ## 3. Know where the library lives
 
 The development build keeps its library apart from any real data, under the name `stesura-development`:
 
-    ~/.var/app/io.github.paolo_santucci.Stesura/data/stesura-development/library
+    ~/.var/app/io.github.paolosantucci.Stesura/data/stesura-development/library
 
 Nothing outside that directory is written by the application. Your real documents, and any other library, stay untouched. Do not point the application at a real manuscript.
 
 ## 4. Run it once
 
 ```sh
-flatpak run io.github.paolo_santucci.Stesura
+flatpak run io.github.paolosantucci.Stesura
 ```
 
 Close the window again. This creates the library directory.
@@ -53,8 +53,8 @@ The fixture is a deterministic synthetic book of 100 chapters and 150,000 words,
 
 ```sh
 cargo run --locked --release -p stesura-core --example long_book -- <fixture-dir>
-mkdir -p ~/.var/app/io.github.paolo_santucci.Stesura/data/stesura-development/library/books
-cp -r <fixture-dir>/books/. ~/.var/app/io.github.paolo_santucci.Stesura/data/stesura-development/library/books/
+mkdir -p ~/.var/app/io.github.paolosantucci.Stesura/data/stesura-development/library/books
+cp -r <fixture-dir>/books/. ~/.var/app/io.github.paolosantucci.Stesura/data/stesura-development/library/books/
 ```
 
 Start the application again with the command of step 4. The long book is in the library. Book and chapter identifiers differ from run to run, the text does not.
@@ -66,7 +66,7 @@ Follow [owner-check-1.md](owner-check-1.md). Every result field is yours to fill
 ## 7. Uninstall
 
 ```sh
-flatpak uninstall --user --delete-data io.github.paolo_santucci.Stesura
+flatpak uninstall --user --delete-data io.github.paolosantucci.Stesura
 ```
 
 `--delete-data` removes the development library with the synthetic books. Delete the fixture directory and the downloaded bundle directory yourself.

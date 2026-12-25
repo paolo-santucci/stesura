@@ -508,7 +508,7 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
     let (id, chapters) = (book.manifest.book.id, book.manifest.chapters.len());
 
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.Measure")
+        .application_id("io.github.paolosantucci.Stesura.Measure")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

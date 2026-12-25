@@ -21,7 +21,7 @@ fn run_manual() -> ExitCode {
     use stesura_text_input_a11y_spike::widget::ProbeTextWidget;
 
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.TextInputProbe")
+        .application_id("io.github.paolosantucci.Stesura.TextInputProbe")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(|app| {

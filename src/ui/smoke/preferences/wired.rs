@@ -324,7 +324,7 @@ fn damaged_library(app: &adw::Application) {
 /// Runs the scenarios.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.SmokePreferencesWired")
+        .application_id("io.github.paolosantucci.Stesura.SmokePreferencesWired")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

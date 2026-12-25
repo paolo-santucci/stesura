@@ -658,7 +658,7 @@ mod scenarios {
 
     pub(super) fn run() {
         let app = adw::Application::builder()
-            .application_id("io.github.paolo_santucci.Stesura.SmokePreferencesRobust")
+            .application_id("io.github.paolosantucci.Stesura.SmokePreferencesRobust")
             .flags(gio::ApplicationFlags::NON_UNIQUE)
             .build();
         app.register(None::<&gio::Cancellable>)

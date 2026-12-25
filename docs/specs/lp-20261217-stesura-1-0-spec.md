@@ -206,7 +206,7 @@ Priority key: **Must** blocks the milestone that maps to the requirement. **Shou
 - Test builds keep their library isolated; automated tests use synthetic data only.
 - Workspace changes update CI path filters, `--workspace` commands, container image seed, bootstrap and smoke detection, contract tests and the command documentation in the same pull request.
 - A workflow that did not run, was skipped or cancelled is not a passed gate. Manual GNOME, Orca and Wayland checks are recorded only when performed.
-- GPL-3.0-only, application ID `io.github.paolo_santucci.Stesura` and provisional icon status are preserved.
+- GPL-3.0-only, application ID `io.github.paolosantucci.Stesura` and provisional icon status are preserved.
 - Work happens on short-lived branches with draft pull requests into main; merge and publication need owner authorization.
 
 ### 5.4 Mockup conformance (D-11)

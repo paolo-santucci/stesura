@@ -107,6 +107,8 @@ pub(super) struct PageTheme {
     pub(super) pad_x: i32,
     pub(super) pad_top: i32,
     pub(super) pad_bottom: i32,
+    /// Desk between the sheets of two chapters (`page.gap`).
+    pub(super) page_gap: i32,
 }
 
 const PAPER_SHEET: Color = Color::rgb(0xfb, 0xfa, 0xf7);
@@ -173,6 +175,7 @@ impl PageTheme {
             pad_x: 72,
             pad_top: 70,
             pad_bottom: 90,
+            page_gap: 44,
         };
         match contrast {
             Contrast::Standard => {}
@@ -335,6 +338,7 @@ mod tests {
         assert_eq!(theme.pad_x, 72);
         assert_eq!(theme.pad_top, 70);
         assert_eq!(theme.pad_bottom, 90);
+        assert_eq!(theme.page_gap, 44);
     }
 
     #[test]

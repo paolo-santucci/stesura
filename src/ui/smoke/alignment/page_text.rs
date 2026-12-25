@@ -16,6 +16,7 @@ use gtk::{gio, glib, pango};
 use stesura_core::storage::Library;
 
 use crate::ui::chapter_heads::HEAD_SCALE;
+use crate::ui::format_tags::INDENT;
 use crate::ui::manuscript_view::ManuscriptView;
 use crate::ui::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
 use crate::ui::window::build_window;
@@ -96,6 +97,17 @@ pub(super) fn run() {
         for line in [1, 2] {
             check_line_pitch(&view, line, BODY_LINE_HEIGHT * body);
         }
+        let indent = view
+            .buffer()
+            .tag_table()
+            .lookup(INDENT)
+            .expect("the indent tag")
+            .indent();
+        assert_close(
+            f64::from(indent),
+            2.0 * BODY_SIZE_PX * zoom,
+            "the first-line indent is 2 em of the zoomed body",
+        );
         assert!(
             free_space_at_line_end(&view, 1).abs() <= 2,
             "a wrapped line of prose reaches the right edge of the column"

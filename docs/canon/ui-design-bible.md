@@ -106,6 +106,9 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `page.width` | 720 px logical | 900 px | 1080 px |
 | `page.pad-x` | 72 px | 56 px | 40 px |
 | `page.pad-top` / `pad-bottom` | 70 px / 90 px | same | same |
+| `page.gap` | 44 px | same | same |
+
+`page.gap` is the desk between the sheets of two chapters in the continuous view, × zoom. Owner decision of 25 December 2026: as in NEO, whose gap measures 44 px next to 17 px body text. No mockup shows it.
 
 Page views (off by default, decision of 15 December): sheet ratio A4 `1.4142` or US Letter `1.2941`, margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). Below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
 

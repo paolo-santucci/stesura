@@ -1643,10 +1643,29 @@ Requirement IDs: FR-23, FR-18, FR-38 (bible 4.3 `type.body.line-height`, `type.b
 **Mockups.** 01, 03 and 27 captured again with `tests/capture_mockups.py` and compared by eye. The line pitch and the justified column now match 01 and 03; 27 matches in line height and justification. The other results of the 6A table are unchanged. The mockups break one word with a hyphen: the editor does not hyphenate (`CANON GAP` OQ-M6-09), so some lines have wider word gaps, most of all in a narrow window. The other mockups were not captured again.
 
 **Open.**
-- At a zoom other than 100 % the chapter gap and the first-line indent keep their 100 % size (smoke finding 3). At 160 % the last line of a chapter was seen on the sheet of the next one. It was so before this change.
+- At a zoom other than 100 % the chapter gap and the first-line indent keep their 100 % size (smoke finding 3). At 160 % the last line of a chapter was seen on the sheet of the next one. It was so before this change. Fixed the same day, see the next checkpoint.
 - Gelasio is not bundled, so the fallback serif is what shows.
 - The choice to turn justification off (`type.body.align`) has no setting yet.
 
 **Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
 
-**Next step.** Merge PR #38, PR #39, then this work; then Milestone 7.
+**Next step.** See the next checkpoint.
+
+## Zoomed chapter space and the desk between sheets (2026-12-25)
+
+Requirement IDs: FR-18, FR-22, FR-27 (bible 4.4). Owner request in the project chat, 2026-12-25: fix the space between chapters at other zooms, and show a gap between one page and the next as NEO does. "Page" is read as the sheet of a chapter; splitting a chapter into pages stays with the page views (Milestone 10).
+
+**Changes.**
+- New token `page.gap`, 44 px × zoom, in the bible and in `page_theme.rs`. The size was measured on the owner's picture of NEO: 88 px at twice the size, next to a 34 px indent for 2 em. The 28 px of the page views is a different token and is unchanged. The FR-18 rule that two sheets meet is replaced by this one.
+- `format_tags.rs`, `apply_metrics`: the first-line indent, the scene-break space and the chapter space are set again on every zoom change. This closes smoke finding 3.
+- Defect found on the way: an empty chapter at the end of the book was drawn over the chapter before it, title on top of the text, because GTK cannot tag the empty last line of a buffer. `ManuscriptView::sync_trailing_gap` now hangs the space below the paragraph before it, with the new tag `trailing-gap`.
+
+**Evidence.** Development container, debug build, synthetic data. `smoke/continuous_editor.rs` checks the desk between every two sheets at 50 %, 100 % and 150 %, and with the last chapter emptied and written again at 100 % and 150 %; `smoke/alignment/page_text.rs` checks the indent at 100 % and 150 %. Both were seen failing with their change taken out. The accessibility scenario now runs at 50 % so that its three sheets fit the window. Green: workspace tests, Clippy with `-D warnings`, rustfmt, the English, fixture and Italian smokes, both keyboard smokes, the Python contract tests.
+
+**Mockups.** 03 and 27 captured again: a jump to a chapter now shows 28 px of desk above its sheet, as mockup 03 draws it. Also captured and looked at: 160 % and 50 % zoom, and an empty last chapter. No mockup shows two sheets, so the gap itself was compared with the owner's picture of NEO only.
+
+**Open.** The first sheet of the book still starts right under the header, with no desk above it. Gelasio, the justification setting and hyphenation are as in the checkpoint above.
+
+**Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
+
+**Next step.** Merge PR #38, PR #39, then PR #40; then Milestone 7.

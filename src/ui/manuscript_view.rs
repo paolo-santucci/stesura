@@ -47,7 +47,9 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
-use super::format_tags::{poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
+use super::format_tags::{
+    apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY, TRAILING_GAP,
+};
 use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 
@@ -344,10 +346,15 @@ mod imp {
             sheet_metrics(&self.theme.get(), head_reserve(BODY_SIZE_PX))
         }
 
-        /// Re-reads every margin for the current theme, zoom and width, then
-        /// redraws.
+        /// Re-reads every margin and the sizes of the paragraph tags for the
+        /// current theme, zoom and width, then redraws.
         pub(super) fn apply_layout(&self) {
             let view = self.obj();
+            apply_metrics(
+                &view.buffer().tag_table(),
+                &self.theme.get(),
+                TagMetrics::new(BODY_SIZE_PX, self.zoom.get()),
+            );
             let (above, below) = vertical_margins(&self.metrics(), self.zoom.get());
             view.set_top_margin(above);
             view.set_bottom_margin(below);
@@ -368,6 +375,7 @@ mod imp {
                 if let Some(view) = weak.upgrade() {
                     let imp = view.imp();
                     imp.layout_queued.set(false);
+                    imp.sync_trailing_gap();
                     // The borrow ends before the listener runs: it may reach back.
                     let listener = imp.layout_listener.borrow().clone();
                     if let Some(listener) = listener {
@@ -376,6 +384,35 @@ mod imp {
                 }
                 glib::ControlFlow::Break
             });
+        }
+
+        /// Keeps the [`TRAILING_GAP`] tag on the paragraph before an empty last
+        /// chapter, and nowhere else. It writes only when that changed.
+        fn sync_trailing_gap(&self) {
+            let buffer = self.obj().buffer();
+            let Some(tag) = buffer.tag_table().lookup(TRAILING_GAP) else {
+                return;
+            };
+            let end = buffer.end_iter();
+            let starts = self.chapter_starts.borrow();
+            let wanted = match starts.last() {
+                Some(last) if starts.len() > 1 && buffer.iter_at_mark(last) == end => {
+                    let mut above = end;
+                    above.backward_line();
+                    Some(above)
+                }
+                _ => None,
+            };
+            // Where the tag is now: its first start, searched from the top.
+            let mut tagged = buffer.start_iter();
+            let present = tagged.starts_tag(Some(&tag)) || tagged.forward_to_tag_toggle(Some(&tag));
+            if present == wanted.is_some() && wanted.is_none_or(|above| above == tagged) {
+                return;
+            }
+            buffer.remove_tag(&tag, &buffer.start_iter(), &end);
+            if let Some(above) = wanted {
+                buffer.apply_tag(&tag, &above, &end);
+            }
         }
 
         /// Sets the side margins for `width`; does nothing before the first
@@ -531,6 +568,14 @@ impl ManuscriptView {
             .expect("constructed has run for every instance")
     }
 
+    /// The first character of chapter `index`.
+    pub(super) fn chapter_start(&self, index: usize) -> Option<gtk::TextIter> {
+        let starts = self.imp().chapter_starts.borrow();
+        starts
+            .get(index)
+            .map(|mark| self.buffer().iter_at_mark(mark))
+    }
+
     /// First and last line extents of chapter `index` in buffer coordinates.
     ///
     /// The extents are those of the line boxes, `type.body.line-height` tall,
@@ -552,12 +597,17 @@ impl ManuscriptView {
             None => buffer.end_iter(),
         };
         // The space between two sheets belongs to the first paragraph of the
-        // lower one, so its text starts that much below its top.
-        let gap = buffer
-            .tag_table()
+        // lower one, so its text starts that much below its top; before an
+        // empty last chapter it belongs to the last paragraph of the upper one.
+        let table = buffer.tag_table();
+        let gap = table
             .lookup(CHAPTER_GAP)
             .filter(|tag| start.has_tag(tag))
             .map_or(0, |tag| tag.pixels_above_lines());
+        let gap_below = table
+            .lookup(TRAILING_GAP)
+            .filter(|tag| end.has_tag(tag))
+            .map_or(0, |tag| tag.pixels_below_lines());
         let first = self.iter_location(&start);
         let last = self.iter_location(&end);
         let (last_y, last_height) = self.line_yrange(&end);
@@ -569,7 +619,7 @@ impl ManuscriptView {
             LineExtent {
                 top: f64::from(last.y()),
                 // GTK reports no height for a paragraph it has not laid out yet.
-                bottom: f64::from((last_y + last_height).max(last.y() + last.height())),
+                bottom: f64::from((last_y + last_height - gap_below).max(last.y() + last.height())),
             },
         ))
     }
@@ -682,18 +732,21 @@ mod tests {
     }
 
     #[test]
-    fn the_text_gap_between_two_sheets_is_exactly_their_reach() {
-        // FR-18: the bottom reach of one sheet plus the top reach of the next
-        // must equal the space the text layout puts between them, or the
-        // sheets would overlap or leave a gap that moves with the zoom.
+    fn the_text_gap_between_two_sheets_is_their_reach_and_the_desk() {
+        // FR-18: the bottom reach of one sheet, `page.gap` of desk and the top
+        // reach of the next must equal the space the text layout puts between
+        // them, at every zoom.
         use crate::ui::format_tags::TagMetrics;
         let theme = PageTheme::paper();
         let metrics = sheet_metrics(&theme, head_reserve(BODY_SIZE_PX));
         for zoom in [0.5, 1.0, 2.0] {
             let gap = TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme);
-            let reach =
-                (metrics.pad_bottom + metrics.head_below + metrics.head_above + metrics.pad_top)
-                    * zoom;
+            let reach = (metrics.pad_bottom
+                + metrics.head_below
+                + metrics.head_above
+                + metrics.pad_top
+                + f64::from(theme.page_gap))
+                * zoom;
             assert!(
                 (gap - reach).abs() < 1e-9,
                 "zoom {zoom}: {gap} against {reach}"

@@ -1038,11 +1038,9 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     });
     settle();
     let view = editor.view().clone();
-    // Non-overlap is asserted at 100 % only. At another zoom the chapter gap of
-    // the buffer's tags keeps its 100 % size while the sheets' reach scales, so
-    // neighbouring sheets overlap (zoom above 100 %) or leave a gap (below):
-    // finding 3 of the report. The other invariants hold at every zoom.
-    let check_sheets = |label: &str, no_overlap: bool| {
+    // Bible 4.4 `page.gap`: the desk shows between two sheets, as wide as the
+    // zoom makes it.
+    let check_sheets = |label: &str| {
         run_loop_for(Duration::from_millis(100));
         // Every chapter is measured, whatever the window holds: each sheet is
         // taller by the chapter head space (FR-22), so the 760 px window shows
@@ -1064,26 +1062,18 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
             assert!(rect.width > 0.0);
         }
         for pair in rects.windows(2) {
+            let desk = pair[1].1.top - pair[0].1.bottom;
+            let expected = f64::from(view.theme().page_gap) * view.zoom();
             assert!(
-                pair[0].1.top < pair[1].1.top,
-                "{label}: sheets are in order"
-            );
-            assert!(
-                !no_overlap || pair[0].1.bottom <= pair[1].1.top + 0.5,
-                "{label}: sheets {} and {} overlap",
-                pair[0].0,
-                pair[1].0
-            );
-            assert!(
-                !no_overlap || pair[1].1.top - pair[0].1.bottom <= 0.5,
-                "{label}: the desk shows between sheets {} and {}",
+                (desk - expected).abs() <= 1.0,
+                "{label}: {desk} px of desk between sheets {} and {}, expected {expected}",
                 pair[0].0,
                 pair[1].0
             );
         }
         rects
     };
-    let at_one = check_sheets("zoom 100 %", true);
+    let at_one = check_sheets("zoom 100 %");
     // The empty third chapter still has a full sheet (EC: empty chapter).
     let (_, empty) = at_one[2];
     assert!(empty.bottom - empty.top > 0.0);
@@ -1130,14 +1120,14 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
         }
     };
     zoom_to(0.5);
-    let at_half = check_sheets("zoom 50 %", false);
+    let at_half = check_sheets("zoom 50 %");
     let distance_at_half = head_offset(at_half[0].1.top);
     assert!(
         (distance_at_half * 2.0 - distance_at_one).abs() < 4.0,
         "the head distance scales with the zoom: {distance_at_half} against {distance_at_one}"
     );
     zoom_to(1.5);
-    check_sheets("zoom 150 %", false);
+    check_sheets("zoom 150 %");
     // 200 % is not exercised: at that zoom libadwaita logs that the page asks
     // for 1301 px in a 1000 px window (finding 4 of the report).
     act(&rig.window, "zoom-reset");
@@ -1165,7 +1155,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
             .iter()
             .any(|label| label.label().contains("Il lungo"))
     });
-    check_sheets("a 200-character title", true);
+    check_sheets("a 200-character title");
     let wrapped = head_labels(&editor)
         .into_iter()
         .find(|label| label.label().contains("Il lungo"))
@@ -1183,7 +1173,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     // An edit at a chapter boundary keeps the sheets aligned.
     place_caret(&editor, 11);
     commit(&editor, "!");
-    check_sheets("an edit at a chapter end", true);
+    check_sheets("an edit at a chapter end");
 
     // The theme change reloads the page without touching the text.
     let text = buffer_text(&editor);
@@ -1195,7 +1185,26 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     run_loop_for(Duration::from_millis(100));
     assert_eq!(buffer_text(&editor), text);
     assert_agree(&editor, "theme change");
-    check_sheets("after the theme change", true);
+    check_sheets("after the theme change");
+
+    // An empty chapter at the end of the book has no character to tag, and its
+    // sheet still keeps clear of the one before, also once it has text again.
+    let whole = |chapter: usize| {
+        let buffer = view.buffer();
+        let start = view.chapter_start(chapter).expect("the chapter has a mark");
+        (start, buffer.end_iter())
+    };
+    for zoom in [1.0, 1.5, 1.0] {
+        zoom_to(zoom);
+        let (mut start, mut end) = whole(3);
+        view.buffer().delete(&mut start, &mut end);
+        assert_agree(&editor, "the last chapter emptied");
+        check_sheets("an empty last chapter");
+        let (mut start, _) = whole(3);
+        view.buffer().insert(&mut start, "sette");
+        assert_agree(&editor, "the last chapter written again");
+        check_sheets("text in the last chapter");
+    }
 
     // Nothing redraws by itself while the author is idle (no frame callback):
     // the vertical position of the sheets is the same after two seconds.
@@ -1367,6 +1376,9 @@ fn accessibility_tree(app: &adw::Application) {
         chapter: ids[2],
         title: Some("Terzo".to_owned()),
     });
+    // Half size, so that the three sheets and the desk between them fit the
+    // window: the head of a sheet out of sight is parked and has no place.
+    editor.view().set_zoom(0.5);
     run_loop_for(Duration::from_millis(150));
 
     let window: gtk::Widget = rig.window.clone().upcast();

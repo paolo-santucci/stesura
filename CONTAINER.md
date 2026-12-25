@@ -441,7 +441,7 @@ was replaced by this setup:
   so both survive a home volume. The crate cache moved from the image's
   `CARGO_HOME` to a seed the bootstrap copies into `~/.cargo`.
 - `CARGO_BUILD_JOBS=2` and `CARGO_PROFILE_DEV_DEBUG=0` are no longer set in
-  the image: they were CI constraints; `application.yml` keeps them.
+  the image: they were CI constraints. `application.yml` keeps the second one.
 - `stesura-smoke-test --full` replaces `.devcontainer/verify.sh`, and
   `stesura-bootstrap` is new. CI still runs the full gates offline.
 - Typst is now checksum-verified, and `gh` comes from GitHub's apt repository.

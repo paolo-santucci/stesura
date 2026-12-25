@@ -13,6 +13,9 @@ on:
       - '.github/workflows/native-pagination-spike.yml'
 permissions:
   contents: read
+concurrency:
+  group: native-pagination-spike-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-24.04

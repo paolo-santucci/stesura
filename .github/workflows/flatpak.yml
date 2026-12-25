@@ -1,9 +1,34 @@
 name: Stesura Flatpak
 on:
   workflow_dispatch:
+  # What goes into the bundle. Not a required check, so it may be left out.
   pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'src/**'
+      - 'crates/**'
+      - 'data/**'
+      - 'design/icons/**'
+      - 'po/**'
+      - 'flatpak/**'
+      - 'tests/test_flatpak.py'
+      - '.github/workflows/flatpak.yml'
   push:
     branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'src/**'
+      - 'crates/**'
+      - 'data/**'
+      - 'design/icons/**'
+      - 'po/**'
+      - 'flatpak/**'
+      - 'tests/test_flatpak.py'
+      - '.github/workflows/flatpak.yml'
 permissions:
   contents: read
 concurrency:

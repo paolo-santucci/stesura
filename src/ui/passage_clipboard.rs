@@ -1,0 +1,112 @@
+//! Copy, cut and paste of the text of the book (NOT-02, SCR-04).
+//!
+//! The system clipboard carries plain text, which other programs read, and plain
+//! text has no formatting and no placeholders. So a copy also keeps the
+//! [`Passage`] it was made from, and a paste of that same text puts the passage
+//! back: formatting survives, and a placeholder that was cut keeps its identity
+//! where it lands. A text from anywhere else is pasted as text.
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+use gtk::prelude::*;
+use stesura_core::editing_session::Passage;
+
+use super::book_editor::BookEditor;
+use super::edit_bridge::EditBridge;
+use super::{error_text, page_place, step_render};
+
+/// The last passage the author copied or cut in this book.
+struct Kept {
+    /// What the system clipboard holds while the passage is the last copy.
+    text: String,
+    passage: Passage,
+    /// It was cut and not pasted yet: its placeholders keep their identity.
+    moved: bool,
+}
+
+struct State {
+    editor: Weak<BookEditor>,
+    bridge: Rc<EditBridge>,
+    kept: RefCell<Option<Kept>>,
+}
+
+/// Takes over copy, cut and paste of the page of `editor`. The view keeps the
+/// state; `bridge` pastes the texts that are not a kept passage.
+pub(super) fn connect(editor: &Rc<BookEditor>, bridge: Rc<EditBridge>) {
+    let state = Rc::new(State {
+        editor: Rc::downgrade(editor),
+        bridge,
+        kept: RefCell::new(None),
+    });
+    let copying = state.clone();
+    editor.view().set_copy_handler(move |cut| copying.copy(cut));
+    editor
+        .view()
+        .set_paste_handler(move |clipboard| match clipboard {
+            Ok(text) => state.paste(&text),
+            Err(error) => {
+                gtk::glib::g_warning!("stesura", "the clipboard text could not be read: {error}");
+            }
+        });
+}
+
+impl State {
+    /// Copies the selection, and deletes it for a cut. `false` when there is no
+    /// passage to take: the text view then copies in its own way, which is how
+    /// content that is only kept and not edited is copied.
+    fn copy(&self, cut: bool) -> bool {
+        let Some(editor) = self.editor.upgrade() else {
+            return false;
+        };
+        let Some((start, end)) = page_place::selection(&editor) else {
+            return false;
+        };
+        let passage = editor.session().borrow().passage(start, end);
+        let Ok(passage) = passage else {
+            return false;
+        };
+        let text = passage.text();
+        let view = editor.view();
+        view.clipboard().set_text(&text);
+        self.kept.replace(Some(Kept {
+            text,
+            passage,
+            moved: cut,
+        }));
+        if cut {
+            // Through the buffer, as any deletion: the edit bridge asks the session.
+            view.buffer().delete_selection(true, true);
+            view.scroll_mark_onscreen(&view.buffer().get_insert());
+        }
+        true
+    }
+
+    fn paste(&self, text: &str) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let kept = {
+            let mut kept = self.kept.borrow_mut();
+            let same = kept.as_mut().filter(|kept| kept.text == text);
+            // Only the first paste of a cut is the move; the next ones are copies.
+            same.map(|kept| (kept.passage.clone(), std::mem::take(&mut kept.moved)))
+        };
+        let place = page_place::selection(&editor)
+            .or_else(|| page_place::caret(&editor).map(|caret| (caret, caret)));
+        let (Some((passage, moved)), Some((start, end))) = (kept, place) else {
+            self.bridge.paste_selection(text);
+            return;
+        };
+        let result = {
+            let mut session = editor.session().borrow_mut();
+            session.insert_passage(start, end, &passage, moved)
+        };
+        match result {
+            Ok(outcome) => {
+                step_render::present_edit(&editor, outcome);
+            }
+            Err(error) => (editor.page().toast)(&error_text::message(&error)),
+        }
+    }
+}

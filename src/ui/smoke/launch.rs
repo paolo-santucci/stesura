@@ -48,23 +48,24 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
     false
 }
 
-/// What a book with one view shows: the book title in the header centre, no
-/// switcher or bar anywhere, and a main menu of exactly Format and Chapter.
+/// The views the shell registers for every book.
+pub(super) const SHELL_VIEWS: [&str; 3] = ["manuscript", "notes", "darlings"];
+/// The MARGIN sections the shell registers for every book.
+pub(super) const SHELL_MARGIN: [&str; 3] = ["placeholders", "darlings", "notes-link"];
+
+/// What a book without optional modules shows: a switcher for the views of the
+/// shell, and a main menu of exactly Format and Chapter.
 ///
 /// # Panics
-/// When the single-view chrome or the menu differs from that.
-pub(super) fn assert_single_view_chrome(content: &gtk::Widget) {
+/// When the chrome or the menu differs from that.
+pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
     let views = find_named(content, "view-host")
         .and_downcast::<adw::ViewStack>()
         .expect("the open book has a view host");
-    assert_eq!(views.pages().n_items(), 1, "the book has one view");
+    assert_eq!(views.pages().n_items() as usize, view_count, "the views");
     assert!(
-        !contains::<adw::ViewSwitcher>(content) && !contains::<adw::ViewSwitcherBar>(content),
-        "one view needs no switcher and no bar"
-    );
-    assert!(
-        contains::<adw::WindowTitle>(content),
-        "the header centre holds the book title"
+        contains::<adw::ViewSwitcher>(content) && contains::<adw::ViewSwitcherBar>(content),
+        "the views have a switcher in the header and a bar for a narrow window"
     );
     let menu = find_named(content, "main-menu")
         .and_downcast::<gtk::MenuButton>()
@@ -194,7 +195,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         Some("manuscript"),
         "New book shows the book"
     );
-    assert_single_view_chrome(&content);
+    assert_shell_chrome(&content, SHELL_VIEWS.len());
 
     let back = find_named(&content, "library-button")
         .and_downcast::<gtk::Button>()

@@ -16,7 +16,7 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use stesura_core::editing_session::HistoryStep;
+use stesura_core::editing_session::{EditOutcome, HistoryStep, Place};
 use stesura_core::manuscript::ChapterLayout;
 use uuid::Uuid;
 
@@ -33,7 +33,13 @@ use super::buffer_render::{self, ApplyRequest};
 /// A text report names the chapters it changed. A structural report can move,
 /// add or remove any chapter, so every chapter's layout is read for it, which
 /// is the same cost as the full comparison that follows a structural event.
+///
+/// A step on a note leaves the page as it is: its caret and its place only name
+/// the chapter the note belongs to.
 pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
+    if step.note.is_some() {
+        return true;
+    }
     // The only borrow of the session: it ends with this block.
     let read = {
         let session = editor.session().borrow();
@@ -80,4 +86,37 @@ pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
     let applied = buffer_render::apply(&buffer, editor.applying(), editor.registry(), &request);
     editor.view().buffer_applied();
     applied.is_ok()
+}
+
+/// Shows the Manuscript with `step` written into it, and brings the panes, the
+/// status and the flush pump up to date: the whole effect of a command that
+/// changed the text and is not typing.
+pub(super) fn present(editor: &Rc<BookEditor>, step: &HistoryStep) {
+    editor.show_manuscript();
+    if render(editor, step) {
+        editor.verify_edit(&step.report);
+    } else {
+        editor.verify_full();
+    }
+    editor.pump().rearm();
+    editor.refresh_chrome();
+}
+
+/// [`present`] for the outcome of an edit; `false` when it changed nothing.
+pub(super) fn present_edit(editor: &Rc<BookEditor>, outcome: EditOutcome) -> bool {
+    let EditOutcome::Applied { caret, report } = outcome else {
+        return false;
+    };
+    let place = report.place().unwrap_or(Place {
+        chapter: caret.chapter,
+        range: caret.offset..caret.offset,
+    });
+    let step = HistoryStep {
+        caret,
+        place,
+        report,
+        note: None,
+    };
+    present(editor, &step);
+    true
 }

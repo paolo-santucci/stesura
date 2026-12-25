@@ -21,10 +21,14 @@ use super::accelerators::{Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
-use super::go_to::GoToPopover;
+use super::go_to::{Choice, GoToPopover};
+use super::go_to_place::GoToPlace;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
+
+/// Reads the places Go to lists after the chapters.
+type PlaceSource = Rc<dyn Fn() -> Vec<GoToPlace>>;
 
 /// Zoom change of one Ctrl+plus or Ctrl+minus press: one eighth, so eight
 /// presses cross the whole 100 % to 200 % range and the steps stay exact in
@@ -278,6 +282,8 @@ pub(super) struct NavigationActions {
     periphery: Periphery,
     actions: Actions,
     go_to: GoToPopover,
+    /// Lists the places of the other modules for Go to.
+    places: RefCell<Option<PlaceSource>>,
     window: RefCell<Option<glib::WeakRef<gtk::Window>>>,
     /// Shortcuts added to the page's capture controller, removed on uninstall.
     capture: RefCell<Vec<gtk::Shortcut>>,
@@ -326,10 +332,13 @@ impl NavigationActions {
         chrome.corner_status.set_focusable(true);
         Rc::new_cyclic(|weak: &Weak<NavigationActions>| {
             let on_chosen = weak.clone();
-            let go_to = GoToPopover::new(move |id| {
+            let go_to = GoToPopover::new(move |choice| {
                 if let Some(this) = on_chosen.upgrade() {
                     this.excursion.finish(Outcome::Jumped);
-                    this.jump_to_chapter(id);
+                    match choice {
+                        Choice::Chapter(id) => this.jump_to_chapter(id),
+                        Choice::Place(place) => (place.open)(),
+                    }
                 }
             });
             let clock: Rc<dyn Fn() -> Duration> = Rc::new(|| {
@@ -344,6 +353,7 @@ impl NavigationActions {
                 periphery: Periphery::new(clock),
                 actions,
                 go_to,
+                places: RefCell::new(None),
                 window: RefCell::new(None),
                 capture: RefCell::new(Vec::new()),
                 controllers: RefCell::new(Vec::new()),
@@ -353,6 +363,11 @@ impl NavigationActions {
                 fade: RefCell::new(None),
             }
         })
+    }
+
+    /// Sets what Go to lists after the chapters.
+    pub(super) fn set_places(&self, places: impl Fn() -> Vec<GoToPlace> + 'static) {
+        self.places.replace(Some(Rc::new(places)));
     }
 
     /// Creates the 11 actions. Each activation reports its name to the
@@ -591,7 +606,7 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        editor.view().grab_focus();
+        editor.page().hosts.views.focus_visible();
         caret_memory::restore(snapshot, &editor.view().buffer(), &Self::scroll_of(&editor));
     }
 
@@ -730,7 +745,7 @@ impl NavigationActions {
     fn focus_region(&self, editor: &BookEditor, region: Region) {
         let page = editor.page();
         let widget: gtk::Widget = match region {
-            Region::Page => editor.view().clone().upcast(),
+            Region::Page => return page.hosts.views.focus_visible(),
             Region::CornerStatus => match page.project.visible_status() {
                 Some(label) => label.clone().upcast(),
                 None => return,
@@ -808,48 +823,14 @@ impl NavigationActions {
         }
     }
 
-    /// Puts the caret at the first character of `chapter` and scrolls it into view.
+    /// Goes to `chapter`: in the Manuscript, or in a view that follows the caret.
     /// The text is not touched, so no history entry and no flush follow.
     pub(super) fn jump_to_chapter(&self, chapter: Uuid) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let start = editor
-            .registry()
-            .borrow()
-            .view(chapter)
-            .map(|view| view.start.clone());
-        let Some(start) = start else {
-            return;
-        };
-        let buffer = editor.view().buffer();
-        buffer.place_cursor(&buffer.iter_at_mark(&start));
-        // Show the chapter from the desk above its sheet (mockup 01). A window
-        // too low for it keeps the first line at its middle.
-        let view = editor.view();
-        let index = editor
-            .session()
-            .borrow()
-            .manifest()
-            .chapters
-            .iter()
-            .position(|candidate| candidate.id == chapter);
-        if let Some(sheet) = index.and_then(|index| view.sheet_rect_of(index)) {
-            let line = view.iter_location(&buffer.iter_at_mark(&start));
-            let desk = f64::from(view.theme().desk_top) * view.zoom();
-            let room = f64::from(line.y()) - sheet.top + desk;
-            // GTK aligns a point of the line with the same point of the window, so
-            // the height that the fraction divides is the window's less the line's.
-            let height = f64::from((view.visible_rect().height() - line.height()).max(1));
-            view.scroll_to_mark(
-                &buffer.get_insert(),
-                0.0,
-                true,
-                0.0,
-                (room / height).min(0.5),
-            );
-        }
-        editor.view().grab_focus();
+        editor.place_in_chapter(chapter);
+        editor.page().hosts.views.follow_jump();
         self.restore_chrome();
     }
 
@@ -866,7 +847,10 @@ impl NavigationActions {
             .iter()
             .map(|chapter| (chapter.id, chapter.title.clone().unwrap_or_default()))
             .collect();
-        self.go_to.set_chapters(chapters);
+        // The borrow ends before the places are read: they are the callers' own.
+        let source = self.places.borrow().clone();
+        let places = source.map(|places| places()).unwrap_or_default();
+        self.go_to.set_entries(chapters, places);
         self.go_to.popup();
         self.restore_chrome();
     }
@@ -879,6 +863,8 @@ impl NavigationActions {
         };
         let zoom = next(editor.view().zoom());
         editor.view().set_zoom(zoom);
+        // The other views on the page layer follow the same zoom.
+        editor.refresh_chrome();
         self.refresh_sensitivity();
         self.restore_chrome();
     }

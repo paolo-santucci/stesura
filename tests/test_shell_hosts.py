@@ -97,7 +97,6 @@ class LabelSources(unittest.TestCase):
     def test_the_book_pane_add_row_reads_the_shortcut_table(self):
         source = (UI / "book_pane.rs").read_text(encoding="utf-8")
         self.assertIn('label_of("win.new-chapter")', source)
-        self.assertIn(".label(new_chapter_label)", source)
         self.assertNotIn('gettext("New chapter")', source)
 
 

@@ -1,9 +1,11 @@
-//! Go to popover: a search entry over the list of chapter titles.
+//! Go to popover: a search entry over the chapters and the other places of a book.
 //!
 //! The popover takes chapters in book order as plain `(Uuid, String)` values,
-//! id and stored title, and reports the chosen id through a callback. Wiring the
-//! `win.go-to` action is done by the window.
+//! id and stored title, and after them the places other modules offer
+//! ([`GoToPlace`]): placeholders and notes. It reports the choice through a
+//! callback. Wiring the `win.go-to` action is done by the window.
 
+use super::go_to_place::GoToPlace;
 use super::{chapter_label, style};
 use gettextrs::gettext;
 use gtk::glib;
@@ -93,6 +95,27 @@ pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, String)]) -> Vec<Matc
     prefix_matches
 }
 
+/// The places whose words contain `query`, ignoring case and accents, in order,
+/// each with the letters that match. An empty query matches every place.
+fn match_places<'a>(
+    query: &str,
+    places: &'a [GoToPlace],
+) -> Vec<(&'a GoToPlace, Option<Range<usize>>)> {
+    let needle = fold(query.trim());
+    let hits = places
+        .iter()
+        .filter(|place| fold(&place.title).contains(&needle));
+    hits.map(|place| (place, matched_part(&place.title, &needle)))
+        .collect()
+}
+
+/// What the author picked.
+#[derive(Clone)]
+pub(crate) enum Choice {
+    Chapter(Uuid),
+    Place(GoToPlace),
+}
+
 /// The popover. Cloning shares the same widgets and state.
 #[derive(Clone)]
 pub(crate) struct GoToPopover {
@@ -101,17 +124,20 @@ pub(crate) struct GoToPopover {
     list: gtk::ListBox,
     pages: gtk::Stack,
     chapters: Rc<RefCell<Vec<(Uuid, String)>>>,
-    shown: Rc<RefCell<Vec<Uuid>>>,
+    places: Rc<RefCell<Vec<GoToPlace>>>,
+    shown: Rc<RefCell<Vec<Choice>>>,
 }
 
 impl GoToPopover {
-    /// Builds the popover. `on_chosen` receives the id of the chapter the user
-    /// picked with Enter or a click; the popover has closed by then.
-    pub(crate) fn new(on_chosen: impl Fn(Uuid) + 'static) -> Self {
+    /// Builds the popover. `on_chosen` receives what the author picked with
+    /// Enter or a click; the popover has closed by then.
+    pub(crate) fn new(on_chosen: impl Fn(Choice) + 'static) -> Self {
         let entry = gtk::SearchEntry::builder()
-            .placeholder_text(gettext("Go to chapter"))
+            .placeholder_text(gettext("Go to chapter or note"))
             .build();
-        entry.update_property(&[gtk::accessible::Property::Label(&gettext("Go to chapter"))]);
+        entry.update_property(&[gtk::accessible::Property::Label(&gettext(
+            "Go to chapter or note",
+        ))]);
 
         let list = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::Browse)
@@ -119,7 +145,7 @@ impl GoToPopover {
             .build();
         list.add_css_class("navigation-sidebar");
         list.update_property(&[gtk::accessible::Property::Label(&gettext(
-            "Matching chapters",
+            "Matching places",
         ))]);
         let scrolled = gtk::ScrolledWindow::builder()
             .child(&list)
@@ -129,7 +155,7 @@ impl GoToPopover {
             .build();
 
         let no_match = gtk::Label::builder()
-            .label(gettext("No chapter matches"))
+            .label(gettext("Nothing matches"))
             .wrap(true)
             .margin_top(12)
             .margin_bottom(12)
@@ -155,6 +181,7 @@ impl GoToPopover {
             list,
             pages,
             chapters: Rc::new(RefCell::new(Vec::new())),
+            places: Rc::new(RefCell::new(Vec::new())),
             shown: Rc::new(RefCell::new(Vec::new())),
         };
         let on_chosen = Rc::new(on_chosen);
@@ -169,20 +196,20 @@ impl GoToPopover {
             let on_chosen = on_chosen.clone();
             move |_| {
                 let index = this.list.selected_row().map_or(0, |row| row.index());
-                let chosen = this.shown.borrow().get(index as usize).copied();
-                if let Some(id) = chosen {
+                let chosen = this.shown.borrow().get(index as usize).cloned();
+                if let Some(choice) = chosen {
                     this.popover.popdown();
-                    on_chosen(id);
+                    on_chosen(choice);
                 }
             }
         });
         this.list.connect_row_activated({
             let this = this.clone();
             move |_, row| {
-                let chosen = this.shown.borrow().get(row.index() as usize).copied();
-                if let Some(id) = chosen {
+                let chosen = this.shown.borrow().get(row.index() as usize).cloned();
+                if let Some(choice) = chosen {
                     this.popover.popdown();
-                    on_chosen(id);
+                    on_chosen(choice);
                 }
             }
         });
@@ -219,9 +246,11 @@ impl GoToPopover {
         &self.popover
     }
 
-    /// Replaces the chapters offered, in book order, and refreshes the list.
-    pub(crate) fn set_chapters(&self, chapters: Vec<(Uuid, String)>) {
+    /// Replaces the chapters offered, in book order, and the places listed after
+    /// them, and refreshes the list.
+    pub(crate) fn set_entries(&self, chapters: Vec<(Uuid, String)>, places: Vec<GoToPlace>) {
         *self.chapters.borrow_mut() = chapters;
+        *self.places.borrow_mut() = places;
         self.refresh();
     }
 
@@ -231,35 +260,31 @@ impl GoToPopover {
     }
 
     fn refresh(&self) {
-        let found = match_titles(&self.entry.text(), &self.chapters.borrow());
+        let query = self.entry.text();
+        let found = match_titles(&query, &self.chapters.borrow());
         self.list.remove_all();
-        let mut ids = Vec::with_capacity(found.len());
-        for hit in &found {
-            let label = gtk::Label::builder()
-                .label(&hit.title)
+        let mut shown = Vec::with_capacity(found.len());
+        for hit in found {
+            let words = title_label(&hit.title, hit.matched.as_ref());
+            self.list.append(&line(&hit.number.to_string(), &words));
+            shown.push(Choice::Chapter(hit.id));
+        }
+        for (place, matched) in match_places(&query, &self.places.borrow()) {
+            let detail = gtk::Label::builder()
+                .label(&place.detail)
                 .xalign(0.0)
                 .ellipsize(pango::EllipsizeMode::End)
                 .build();
-            if let Some(matched) = &hit.matched {
-                let mut bold = pango::AttrInt::new_weight(pango::Weight::Bold);
-                // An offset past u32 cannot come from a title; it would only
-                // leave the letters plain.
-                bold.set_start_index(u32::try_from(matched.start).unwrap_or(u32::MAX));
-                bold.set_end_index(u32::try_from(matched.end).unwrap_or(u32::MAX));
-                let attributes = pango::AttrList::new();
-                attributes.insert(bold);
-                label.set_attributes(Some(&attributes));
-            }
-            let number = style::chapter_number();
-            number.set_label(&hit.number.to_string());
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            row.append(&number);
-            row.append(&label);
-            self.list.append(&row);
-            ids.push(hit.id);
+            detail.add_css_class("caption");
+            detail.add_css_class("dim-label");
+            let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            words.append(&title_label(&place.title, matched.as_ref()));
+            words.append(&detail);
+            self.list.append(&line("", &words));
+            shown.push(Choice::Place(place.clone()));
         }
-        let page = if ids.is_empty() { "no-match" } else { "list" };
-        *self.shown.borrow_mut() = ids;
+        let page = if shown.is_empty() { "no-match" } else { "list" };
+        *self.shown.borrow_mut() = shown;
         self.pages.set_visible_child_name(page);
         if let Some(first) = self.list.row_at_index(0) {
             self.list.select_row(Some(&first));
@@ -274,6 +299,36 @@ impl GoToPopover {
             self.list.select_row(Some(&row));
         }
     }
+}
+
+/// The words of an entry, with the letters that match in bold.
+fn title_label(title: &str, matched: Option<&Range<usize>>) -> gtk::Label {
+    let label = gtk::Label::builder()
+        .label(title)
+        .xalign(0.0)
+        .ellipsize(pango::EllipsizeMode::End)
+        .build();
+    if let Some(matched) = matched {
+        let mut bold = pango::AttrInt::new_weight(pango::Weight::Bold);
+        // An offset past u32 cannot come from a title; it would only
+        // leave the letters plain.
+        bold.set_start_index(u32::try_from(matched.start).unwrap_or(u32::MAX));
+        bold.set_end_index(u32::try_from(matched.end).unwrap_or(u32::MAX));
+        let attributes = pango::AttrList::new();
+        attributes.insert(bold);
+        label.set_attributes(Some(&attributes));
+    }
+    label
+}
+
+/// One line of the list: the number column, empty for a place, and the words.
+fn line(number: &str, words: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let column = style::chapter_number();
+    column.set_label(number);
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    line.append(&column);
+    line.append(words);
+    line
 }
 
 #[cfg(test)]
@@ -354,5 +409,27 @@ mod tests {
             titles_of(&found, &source),
             ["Theme", "Them", "Bathe", "Other"]
         );
+    }
+
+    #[test]
+    fn places_match_anywhere_in_their_words_and_keep_their_order() {
+        let place = |title: &str| GoToPlace {
+            title: title.to_owned(),
+            detail: String::new(),
+            open: Rc::new(|| {}),
+        };
+        let places = [
+            place("Check the tide"),
+            place("Marta"),
+            place("Marea È alta"),
+        ];
+        let titles = |query: &str| -> Vec<String> {
+            let hits = match_places(query, &places).into_iter();
+            hits.map(|(place, _)| place.title.clone()).collect()
+        };
+        assert_eq!(titles("").len(), 3);
+        assert_eq!(titles("mar"), ["Marta", "Marea È alta"]);
+        assert_eq!(titles("e alta"), ["Marea È alta"]);
+        assert!(titles("boat").is_empty());
     }
 }

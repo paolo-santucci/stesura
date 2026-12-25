@@ -73,7 +73,12 @@ impl MarginPane {
         // The sections of later milestones go below the header, in a container
         // that stays hidden while none is registered.
         let sections = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        root.append(&sections);
+        let scroller = gtk::ScrolledWindow::builder()
+            .child(&sections)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .build();
+        root.append(&scroller);
         let host = MarginHost::new(&sections);
         Self {
             root,
@@ -93,6 +98,11 @@ impl MarginPane {
     /// as this pane, that is, one book window.
     pub(crate) fn host(&self) -> &MarginHost {
         &self.host
+    }
+
+    /// Puts `row` at the bottom of the pane, where the add actions are (bible 6.3).
+    pub(crate) fn add_bottom_row(&self, row: &impl IsA<gtk::Widget>) {
+        self.root.append(row);
     }
 
     /// Shows the caret chapter's `number`, `title` (empty for untitled) and `words`.

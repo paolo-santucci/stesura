@@ -50,10 +50,6 @@ fn shell_host() -> MenuHost {
 /// The row menu: its host and the popover that shows it. Cloning shares both.
 #[derive(Clone)]
 pub(super) struct RowMenu {
-    #[allow(
-        dead_code,
-        reason = "read by `host`, whose first consumer is a module of a later milestone"
-    )]
     host: MenuHost,
     popover: gtk::PopoverMenu,
 }
@@ -75,10 +71,6 @@ impl RowMenu {
     }
 
     /// The host other modules register their groups into.
-    #[allow(
-        dead_code,
-        reason = "the first consumer is a module of a later milestone"
-    )]
     pub(super) fn host(&self) -> &MenuHost {
         &self.host
     }

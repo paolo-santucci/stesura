@@ -29,6 +29,7 @@ use crate::ui::edit_actions::{EditActions, StepRenderer};
 use crate::ui::edit_bridge::{self, EditBridge};
 use crate::ui::enter_controller::{self, EnterController};
 use crate::ui::format_tags::BOLD;
+use crate::ui::undo_toast::UndoToast;
 
 /// Runs every scenario of this module, one after the other.
 pub(super) fn run_all() {
@@ -53,6 +54,7 @@ fn page_rig() -> PageRig {
         Callbacks {
             on_activate: Box::new(|_| {}),
             on_move: Box::new(|_, _| {}),
+            on_note: Box::new(|_, _| {}),
             on_new_chapter: Box::new(|| {}),
         },
         |_| {},
@@ -315,12 +317,9 @@ fn chapter_actions_delete_toast() {
         weak.upgrade()
             .is_some_and(|editor| crate::ui::step_render::render(&editor, step))
     });
-    let actions = ChapterActions::install(
-        &group,
-        &editor,
-        Rc::new(move |_| counter.set(counter.get() + 1)),
-        render,
-    );
+    let toast = UndoToast::new(Rc::new(move |_| counter.set(counter.get() + 1)));
+    let _edits = EditActions::install(&editor, &group, render.clone());
+    let actions = ChapterActions::install(&group, &editor, toast.clone(), render);
     let enabled = |name: &str| group.lookup_action(name).unwrap().is_enabled();
     // The caret starts in chapter 1 of 2: no move up, no merge.
     assert!(!enabled("move-chapter-up") && enabled("move-chapter-down"));
@@ -331,22 +330,22 @@ fn chapter_actions_delete_toast() {
     assert_eq!(session_text(&editor), "due");
     assert_eq!(buffer_text(&editor), "due");
     assert_eq!(presented.get(), 1);
-    assert!(actions.has_undo_toast());
+    assert!(toast.is_waiting());
     assert!(!enabled("delete-chapter"), "the only chapter left");
 
     // The toast's Undo restores the chapter and ends the toast.
-    actions.undo_delete();
+    group.activate_action("undo", None);
     assert_eq!(buffer_text(&editor), "uno\ndue");
-    assert!(!actions.has_undo_toast());
+    assert!(!toast.is_waiting());
     assert!(editor.verify_full());
 
     // Typing after a delete dismisses the toast, so Undo cannot revert it.
     actions.run(ChapterCommand::Delete);
-    assert!(actions.has_undo_toast());
+    assert!(toast.is_waiting());
     let buffer = editor.view().buffer();
     let mut at = buffer.end_iter();
     buffer.insert(&mut at, "!");
-    assert!(!actions.has_undo_toast());
+    assert!(!toast.is_waiting());
 }
 
 /// An editor on a book with one empty chapter, the Enter controller on a

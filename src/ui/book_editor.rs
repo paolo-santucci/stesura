@@ -34,7 +34,7 @@ use gettextrs::gettext;
 use gtk::glib;
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditingSession, StorageFailure};
-use stesura_core::manuscript::ChapterLayout;
+use stesura_core::manuscript::{ChapterLayout, Note};
 use stesura_core::storage::Library;
 use stesura_core::Result;
 use uuid::Uuid;
@@ -47,6 +47,7 @@ use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::corner_status::{CornerText, SaveState};
 use super::error_text;
 use super::flush_pump::{FlushPump, FlushSnapshot};
+use super::hosts::slots::MANUSCRIPT_VIEW;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
@@ -234,6 +235,10 @@ pub(super) struct BookEditor {
     shown_chapter: Cell<Uuid>,
     /// True while an update of `follow_caret` waits for its idle.
     caret_moved: Cell<bool>,
+    /// True while a `refresh_chrome` of `queue_chrome` waits for its idle.
+    chrome_queued: Cell<bool>,
+    /// Told at the end of every `refresh_chrome`.
+    chrome_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
 impl BookEditor {
@@ -282,6 +287,8 @@ impl BookEditor {
                 announced: Cell::new(SaveState::Saved),
                 shown_chapter: Cell::new(Uuid::nil()),
                 caret_moved: Cell::new(false),
+                chrome_queued: Cell::new(false),
+                chrome_listeners: RefCell::new(Vec::new()),
             }
         });
 
@@ -338,6 +345,89 @@ impl BookEditor {
     /// The window page the editor drives.
     pub(super) fn page(&self) -> &Page {
         &self.page
+    }
+
+    /// The chapter the panes show as the caret's.
+    pub(super) fn shown_chapter(&self) -> Uuid {
+        self.shown_chapter.get()
+    }
+
+    /// Whether the Manuscript is the view on screen: the commands on its text
+    /// and its selection apply only then.
+    pub(super) fn shows_manuscript(&self) -> bool {
+        self.page.hosts.views.visible() == MANUSCRIPT_VIEW
+    }
+
+    /// Shows the text of the book, with the focus in it, when another view is
+    /// on screen.
+    pub(super) fn show_manuscript(&self) {
+        if !self.shows_manuscript() {
+            self.page.hosts.views.show(MANUSCRIPT_VIEW);
+        }
+    }
+
+    /// Puts the caret at the first character of `chapter` and scrolls its sheet
+    /// into view, whichever view is on screen; the panes follow at once.
+    pub(super) fn place_in_chapter(&self, chapter: Uuid) {
+        let start = self
+            .registry
+            .borrow()
+            .view(chapter)
+            .map(|view| view.start.clone());
+        let Some(start) = start else {
+            return;
+        };
+        let buffer = self.page.view.buffer();
+        buffer.place_cursor(&buffer.iter_at_mark(&start));
+        // Show the chapter from the desk above its sheet (mockup 01). A window
+        // too low for it keeps the first line at its middle.
+        let view = &self.page.view;
+        let index = self
+            .session
+            .borrow()
+            .manifest()
+            .chapters
+            .iter()
+            .position(|candidate| candidate.id == chapter);
+        if let Some(sheet) = index.and_then(|index| view.sheet_rect_of(index)) {
+            let line = view.iter_location(&buffer.iter_at_mark(&start));
+            let desk = f64::from(view.theme().desk_top) * view.zoom();
+            let room = f64::from(line.y()) - sheet.top + desk;
+            // GTK aligns a point of the line with the same point of the window, so
+            // the height that the fraction divides is the window's less the line's.
+            let height = f64::from((view.visible_rect().height() - line.height()).max(1));
+            view.scroll_to_mark(
+                &buffer.get_insert(),
+                0.0,
+                true,
+                0.0,
+                (room / height).min(0.5),
+            );
+        }
+        self.refresh_chrome();
+    }
+
+    /// Asks for one [`BookEditor::refresh_chrome`] on an idle, however many
+    /// times it is asked before that. For edits that come one letter at a time.
+    pub(super) fn queue_chrome(self: &Rc<Self>) {
+        if self.chrome_queued.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            if let Some(editor) = weak.upgrade() {
+                editor.chrome_queued.set(false);
+                editor.refresh_chrome();
+            }
+        });
+    }
+
+    /// Calls `listener` at the end of every [`BookEditor::refresh_chrome`], which
+    /// follows each change of the book and each change of the caret's chapter. It
+    /// runs after a burst of typing too, so it must do little when nothing it
+    /// shows changed. It holds the editor weakly.
+    pub(super) fn connect_chrome_refreshed(&self, listener: impl Fn() + 'static) {
+        self.chrome_listeners.borrow_mut().push(Rc::new(listener));
     }
 
     /// The flush pump; `rearm` it after every state-changing session call.
@@ -565,11 +655,19 @@ impl BookEditor {
             .iter()
             .map(|chapter| (chapter.id, chapter.title.clone()))
             .collect();
+        let (notes, placeholders): (Vec<String>, Vec<usize>) = {
+            let session = self.session.borrow();
+            let manuscript = session.manuscript();
+            let note = |(id, _): &(Uuid, _)| manuscript.outline_note(*id).map(Note::text);
+            let marks = |(id, _): &(Uuid, _)| manuscript.chapter_placeholders(*id).len();
+            let of_chapter = |c| (note(c).unwrap_or_default(), marks(c));
+            titles.iter().map(of_chapter).unzip()
+        };
         let (rows, marks) = {
             let mut registry = self.registry.borrow_mut();
             let mut rows = Vec::with_capacity(titles.len());
             let mut marks = Vec::with_capacity(titles.len());
-            for (id, title) in &titles {
+            for (((id, title), note), placeholders) in titles.iter().zip(notes).zip(placeholders) {
                 if let Some(view) = registry.view_mut(*id) {
                     view.title.clone_from(title);
                     marks.push(view.start.clone());
@@ -578,6 +676,8 @@ impl BookEditor {
                     id: *id,
                     title: title.clone().unwrap_or_default(),
                     words: registry.tally().words(*id).unwrap_or(0),
+                    note,
+                    placeholders,
                 });
             }
             (rows, marks)
@@ -605,6 +705,11 @@ impl BookEditor {
             self.page.margin_pane.refresh(number, &title, words);
         }
         self.refresh_status();
+        // The borrow ends before a listener runs: it may reach back.
+        let listeners = self.chrome_listeners.borrow().clone();
+        for listener in listeners {
+            listener();
+        }
     }
 
     /// Puts every chapter head over the top of its sheet.

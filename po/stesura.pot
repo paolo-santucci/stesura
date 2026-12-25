@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 08:56+0000\n"
+"POT-Creation-Date: 2026-12-25 12:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -225,7 +225,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/accelerators.rs src/ui/chapter_actions.rs
+#: src/ui/accelerators.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr ""
 
@@ -290,6 +290,14 @@ msgid "Delete Chapter"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Placeholder at the caret"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Send the selection to Darlings"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr ""
 
@@ -311,6 +319,14 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Next chapter"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Next open placeholder"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Previous open placeholder"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -343,12 +359,26 @@ msgid_plural "{count} words"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/book_pane.rs
+msgid "{count} open placeholder"
+msgid_plural "{count} open placeholders"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr ""
 
-#: src/ui/book_pane.rs
+#: src/ui/book_pane.rs src/ui/note_tools.rs
 msgid "Book"
+msgstr ""
+
+#: src/ui/book_pane.rs
+msgid "What happens here…"
+msgstr ""
+
+#: src/ui/book_pane.rs
+msgid "Note on {chapter}"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -360,7 +390,7 @@ msgid ""
 "Your latest changes could not be saved. If you close now, they are lost."
 msgstr ""
 
-#: src/ui/close_guard.rs
+#: src/ui/close_guard.rs src/ui/darling_tools.rs
 msgctxt "dialog response"
 msgid "Cancel"
 msgstr ""
@@ -523,15 +553,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/go_to.rs
-msgid "Go to chapter"
+msgid "Go to chapter or note"
 msgstr ""
 
 #: src/ui/go_to.rs
-msgid "Matching chapters"
+msgid "Matching places"
 msgstr ""
 
 #: src/ui/go_to.rs
-msgid "No chapter matches"
+msgid "Nothing matches"
 msgstr ""
 
 #: src/ui/library_dir.rs
@@ -603,6 +633,10 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
+#: src/ui/shortcuts_dialog.rs src/ui/note_tools.rs
+msgid "Notes"
+msgstr ""
+
 #: src/ui/shortcuts_dialog.rs
 msgid "Navigation"
 msgstr ""
@@ -615,6 +649,14 @@ msgstr ""
 msgid "The page was refreshed to match your text."
 msgstr ""
 
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder"
+msgstr ""
+
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder: {note}"
+msgstr ""
+
 #: src/ui/buffer_render.rs
 msgid "Kept as in the file"
 msgstr ""
@@ -623,8 +665,8 @@ msgstr ""
 msgid "Read-only"
 msgstr ""
 
-#: src/ui/buffer_render.rs
-msgid "Placeholder"
+#: src/ui/chapter_actions.rs
+msgid "“{title}” moved to Darlings"
 msgstr ""
 
 #: src/ui/chapter_actions.rs
@@ -689,6 +731,130 @@ msgstr ""
 
 #: src/ui/rename_popover.rs
 msgid "Rename chapter"
+msgstr ""
+
+#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+msgid "New Placeholder"
+msgstr ""
+
+#: src/ui/book_shell.rs src/ui/darling_tools.rs
+msgid "Move to Darlings"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Cut, not lost"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "The selection has no words"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Moved to Darlings"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Choose Where to Restore"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "The text around this Darling has changed, so its place cannot be found."
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "At the End of Its Chapter"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "At the Cursor"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "cut {date}"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Restore"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Darlings"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Darlings from this chapter"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr ""
+
+#: src/ui/note_popover.rs
+msgid "Esc returns to the text"
+msgstr ""
+
+#: src/ui/note_popover.rs
+msgid "Resolve"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgctxt "a place in the book"
+msgid "Note · {chapter}"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Book note"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgctxt "heading of a notes page"
+msgid "Notes · {place}"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Show Book Notes"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Show Chapter Notes"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "{chapter} notes page"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "What happens here"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Write a note…"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgctxt "a place in the book"
+msgid "Placeholder · {chapter}"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder note"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder resolved"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "No open placeholders"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgctxt "state of a placeholder"
+msgid "Open"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

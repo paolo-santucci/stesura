@@ -52,7 +52,7 @@ fn descendants(widget: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
 }
 
 /// The text of every heading label under `widget`, in tree order; asserts that
-/// each one carries the `pane-heading` style class.
+/// each one carries the `caption-heading` style class.
 fn heading_texts(widget: &gtk::Widget) -> Vec<String> {
     let mut all = Vec::new();
     descendants(widget, &mut all);
@@ -61,8 +61,8 @@ fn heading_texts(widget: &gtk::Widget) -> Vec<String> {
         .filter(|label| label.label().ends_with("-heading"))
         .map(|label| {
             assert!(
-                label.has_css_class("pane-heading"),
-                "heading {} lacks pane-heading",
+                label.has_css_class("caption-heading"),
+                "heading {} lacks caption-heading",
                 label.label()
             );
             label.label().to_string()

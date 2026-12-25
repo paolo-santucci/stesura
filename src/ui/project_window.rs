@@ -4,8 +4,8 @@
 //! [`ProjectPage`] is an `AdwBreakpointBin` holding an `AdwToolbarView`: the
 //! `AdwHeaderBar` on top, then two nested `AdwOverlaySplitView`s. The outer one
 //! carries the BOOK pane at the start; the inner one carries the MARGIN pane at
-//! the end (bible 6.1). The innermost content is the banner above an overlay of
-//! the page scroller and the corner status labels.
+//! the end (bible 6.1). The innermost content is the stack of the views under
+//! the two corner status labels.
 //!
 //! Where the corner labels go is the pure function [`layout`] of the window
 //! width and of which panes are open. The widget side only applies it: the two
@@ -13,10 +13,9 @@
 //! [`ProjectPage::set_status`] and the pane notifications re-run the placement.
 //! The page holds only cloned widget handles and one `Cell`; no `RefCell`.
 //!
-//! <!-- CANON GAP: bible 6.1 puts the view switcher in the header centre and a
-//!      Back to Library button at the start; this milestone has one view and the
-//!      window task owns navigation, so the centre shows the book title (single
-//!      view). The window composition puts Back to Library before the BOOK toggle. -->
+//! The view host decides what the header centre shows; the window composition
+//! puts Back to Library before the BOOK toggle.
+//!
 //! <!-- CANON GAP: bible 5 gives pane.width 260 px, 200 to 360 px and remembered;
 //!      the panes here stop at the default 260, because nothing lets the author
 //!      resize them yet. -->
@@ -36,7 +35,7 @@ use super::accelerators::label_of;
 use super::book_pane::BookPane;
 use super::corner_status::{placement, CornerText, Placement, COMPACT_BREAKPOINT_SP};
 use super::hosts::menu_host::MenuHost;
-use super::hosts::slots::{order_of, VIEW_ORDER};
+use super::hosts::slots::{order_of, MANUSCRIPT_VIEW, VIEW_ORDER};
 use super::hosts::view_host::{ViewHost, ViewItem};
 use super::hosts::Owner;
 use super::margin_pane::MarginPane;
@@ -157,7 +156,6 @@ impl ProjectPage {
             .hexpand(true)
             .vexpand(true)
             .build();
-        let content = manuscript_content(&scroller, &left, &right);
 
         let title = adw::WindowTitle::builder().title(book_title).build();
         let header = adw::HeaderBar::new();
@@ -166,10 +164,11 @@ impl ProjectPage {
         views.stack().set_hexpand(true);
         views.stack().set_vexpand(true);
         views
-            .add(manuscript_view(&content, page.upcast_ref()))
+            .add(manuscript_view(&scroller, page.upcast_ref()))
             .expect("the view host starts empty, so the Manuscript id is free");
 
-        let (book_split, margin_split) = pane_splits(book, margin, views.stack(), &left, &right);
+        let desk = desk_around(views.stack(), &left, &right);
+        let (book_split, margin_split) = pane_splits(book, margin, &desk, &left, &right);
         let main_menu = MainMenu::new();
         let header_start = pack_header(&header, &book_split, &margin_split, &main_menu);
         toolbar.add_top_bar(&header);
@@ -415,40 +414,38 @@ impl ProjectPage {
     }
 }
 
-/// The Manuscript view's page: the desk, which overlays the
-/// page scroller with the two corner status labels.
-fn manuscript_content(scroller: &gtk::ScrolledWindow, left: &Corner, right: &Corner) -> gtk::Box {
-    // The overlay carries the desk token scope the corner labels read.
+/// The desk under every view, with the two corner status labels over it.
+fn desk_around(views: &adw::ViewStack, left: &Corner, right: &Corner) -> gtk::Overlay {
     let desk = gtk::Overlay::new();
+    // The token scope the corner labels and the sheets of the views read.
     desk.add_css_class("page-surface");
-    desk.set_child(Some(scroller));
+    desk.set_child(Some(views));
     desk.add_overlay(&left.desk);
     desk.add_overlay(&right.desk);
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.append(&desk);
-    content
+    desk
 }
 
 /// The Manuscript view: first in canonical order, owned by the shell, and
 /// focusing the text view (`focus`) whenever it is shown.
-fn manuscript_view(content: &gtk::Box, focus: &gtk::Widget) -> ViewItem {
+fn manuscript_view(content: &gtk::ScrolledWindow, focus: &gtk::Widget) -> ViewItem {
     ViewItem {
-        id: "manuscript",
+        id: MANUSCRIPT_VIEW,
         owner: Owner::Shell,
-        order: order_of(VIEW_ORDER, "manuscript"),
+        order: order_of(VIEW_ORDER, MANUSCRIPT_VIEW),
         title: || gettext("Manuscript"),
         icon: "document-edit-symbolic",
         widget: content.clone().upcast(),
         focus: Some(focus.clone()),
+        follows_caret: true,
     }
 }
 
 /// The two nested split views: BOOK at the start around MARGIN at the end,
-/// around `views`. Each pane sits above the footer twin of its corner label.
+/// around the `desk`. Each pane sits above the footer twin of its corner label.
 fn pane_splits(
     book: &BookPane,
     margin: &MarginPane,
-    views: &adw::ViewStack,
+    desk: &gtk::Overlay,
     left: &Corner,
     right: &Corner,
 ) -> (adw::OverlaySplitView, adw::OverlaySplitView) {
@@ -464,7 +461,7 @@ fn pane_splits(
     let margin_split = adw::OverlaySplitView::builder()
         .sidebar_position(gtk::PackType::End)
         .sidebar(&margin_sidebar)
-        .content(views)
+        .content(desk)
         .show_sidebar(false)
         .min_sidebar_width(PANE_MIN_WIDTH_SP)
         .max_sidebar_width(PANE_WIDTH_SP)

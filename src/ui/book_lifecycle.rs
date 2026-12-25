@@ -216,6 +216,7 @@ impl Workspace {
     fn page_callbacks(self: &Rc<Self>) -> Callbacks {
         let on_activate = Rc::downgrade(self);
         let on_move = Rc::downgrade(self);
+        let on_note = Rc::downgrade(self);
         let on_new_chapter = Rc::downgrade(self);
         Callbacks {
             on_activate: Box::new(move |chapter| {
@@ -237,6 +238,15 @@ impl Workspace {
                         chapter,
                         destination,
                     });
+                }
+            }),
+            on_note: Box::new(move |chapter, place| {
+                let notes = on_note.upgrade().and_then(|state| {
+                    let shell = state.shell.borrow();
+                    shell.as_ref().map(|shell| shell.notes().clone())
+                });
+                if let Some(notes) = notes {
+                    notes.edit_outline(chapter, place);
                 }
             }),
             on_new_chapter: Box::new(move || {

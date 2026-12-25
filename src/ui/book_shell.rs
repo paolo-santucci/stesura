@@ -14,18 +14,24 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gettextrs::gettext;
+use gtk::gio;
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
 use super::chapter_actions::ChapterActions;
+use super::darling_tools::DarlingTools;
 use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::enter_controller::{self, EnterController};
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::BookHosts;
 use super::navigation_actions::{Chrome, NavigationActions};
-use super::step_render;
+use super::note_tools::NoteTools;
+use super::placeholder_tools::PlaceholderTools;
+use super::undo_toast::UndoToast;
+use super::{passage_clipboard, step_render};
 
 /// The installed actions and controllers of one open book.
 ///
@@ -34,6 +40,9 @@ use super::step_render;
 pub(super) struct BookShell {
     edit_actions: Rc<EditActions>,
     chapter_actions: Rc<ChapterActions>,
+    placeholders: Rc<PlaceholderTools>,
+    notes: Rc<NoteTools>,
+    darlings: Rc<DarlingTools>,
     navigation: Rc<NavigationActions>,
     /// The hosts of the page, kept to take the view actions away again.
     hosts: BookHosts,
@@ -62,10 +71,35 @@ impl BookShell {
                 .is_some_and(|editor| step_render::render(&editor, step))
         });
 
-        edit_bridge::connect(editor, &editor.view().buffer());
+        let bridge = edit_bridge::connect(editor, &editor.view().buffer());
+        passage_clipboard::connect(editor, bridge);
         let enter = enter_controller::connect(editor, render.clone());
-        let edit_actions = EditActions::install(editor, window, render.clone());
-        let chapter_actions = ChapterActions::install(window, editor, show_toast, render);
+        let undo_toast = UndoToast::new(show_toast);
+        let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
+        let notes = NoteTools::install(editor, undo_toast.clone());
+        let darlings = DarlingTools::install(editor, window, undo_toast.clone());
+        editor.view().set_extra_menu(Some(&selection_menu()));
+
+        // Undo and Redo run from any view, so they go where the change is.
+        let replay: StepRenderer = {
+            let (editor, notes) = (Rc::downgrade(editor), Rc::downgrade(&notes));
+            let render = render.clone();
+            Rc::new(move |step| {
+                let (Some(editor), Some(notes)) = (editor.upgrade(), notes.upgrade()) else {
+                    return false;
+                };
+                match &step.note {
+                    Some(place) => {
+                        editor.refresh_chrome();
+                        notes.reveal(place);
+                    }
+                    None => editor.show_manuscript(),
+                }
+                render(step)
+            })
+        };
+        let edit_actions = EditActions::install(editor, window, replay);
+        let chapter_actions = ChapterActions::install(window, editor, undo_toast, render);
         let project = &editor.page().project;
         let chrome = Chrome {
             header: project.header().clone().upcast(),
@@ -73,6 +107,14 @@ impl BookShell {
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
         navigation.install(window, app);
+        navigation.set_places({
+            let (placeholders, notes) = (placeholders.clone(), notes.clone());
+            move || {
+                let mut places = placeholders.places();
+                places.extend(notes.places());
+                places
+            }
+        });
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
@@ -81,6 +123,9 @@ impl BookShell {
         Self {
             edit_actions,
             chapter_actions,
+            placeholders,
+            notes,
+            darlings,
             navigation,
             hosts,
             _enter: enter,
@@ -92,6 +137,8 @@ impl BookShell {
     pub(super) fn uninstall(&self, window: &adw::ApplicationWindow, app: &adw::Application) {
         self.edit_actions.uninstall(window);
         self.chapter_actions.uninstall(window);
+        self.placeholders.uninstall(window);
+        self.darlings.uninstall(window);
         self.navigation.uninstall(window, app);
         self.hosts.views.uninstall_actions(window, app);
     }
@@ -101,10 +148,29 @@ impl BookShell {
         &self.chapter_actions
     }
 
+    /// The notes tools, whose short notes the BOOK pane opens.
+    pub(super) fn notes(&self) -> &Rc<NoteTools> {
+        &self.notes
+    }
+
+    /// The placeholder tools, for the smoke.
+    pub(super) fn placeholders(&self) -> &Rc<PlaceholderTools> {
+        &self.placeholders
+    }
+
     /// The navigation actions: pane jumps and the caret memory of the library return.
     pub(super) fn navigation(&self) -> &Rc<NavigationActions> {
         &self.navigation
     }
+}
+
+/// What the context menu of the text adds to the entries of the text view.
+fn selection_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    menu.append(Some(&gettext("New Placeholder")), Some("win.placeholder"));
+    let darlings = gettext("Move to Darlings");
+    menu.append(Some(&darlings), Some("win.move-to-darlings"));
+    menu
 }
 
 /// Sets the application accelerators of every window action of the table.

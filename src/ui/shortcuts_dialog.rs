@@ -10,11 +10,12 @@ use gettextrs::gettext;
 use super::accelerators::{Section, ShortcutEntry};
 
 /// The order of the groups in the dialog; a section without entries is skipped.
-const SECTION_ORDER: [Section; 6] = [
+const SECTION_ORDER: [Section; 7] = [
     Section::General,
     Section::Editing,
     Section::Format,
     Section::Chapters,
+    Section::Notes,
     Section::Navigation,
     Section::View,
 ];
@@ -50,6 +51,7 @@ fn section_title(section: Section) -> String {
         Section::Editing => gettext("Editing"),
         Section::Format => gettext("Format"),
         Section::Chapters => gettext("Chapters"),
+        Section::Notes => gettext("Notes"),
         Section::Navigation => gettext("Navigation"),
         Section::View => gettext("View"),
     }

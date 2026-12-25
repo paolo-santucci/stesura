@@ -19,6 +19,8 @@
 //!   session owns history), re-asserted when the buffer is replaced;
 //! - `paste_clipboard` never lets GTK insert text: it reads the clipboard
 //!   text and hands it to the handler set with [`ManuscriptView::set_paste_handler`];
+//! - copy and cut go first to the handler set with
+//!   [`ManuscriptView::set_copy_handler`], which keeps the formatting;
 //! - a capture-phase `GtkShortcutController` ([`ManuscriptView::capture_shortcuts`])
 //!   is the slot where Undo, Redo and Ctrl+PageUp/Down are installed, ahead
 //!   of the text view's own bindings.
@@ -148,6 +150,8 @@ fn gdk_colour(color: Color) -> gdk::RGBA {
 
 /// Receives the clipboard text of a paste, or why it could not be read.
 type PasteHandler = Rc<dyn Fn(Result<String, glib::Error>)>;
+/// Copies the selection, and cuts it for `true`. `false` leaves it to GTK.
+type CopyHandler = Rc<dyn Fn(bool) -> bool>;
 
 mod imp {
     use super::*;
@@ -159,6 +163,7 @@ mod imp {
         pub(super) theme: Cell<PageTheme>,
         pub(super) contrast: Cell<Contrast>,
         pub(super) paste_handler: RefCell<Option<PasteHandler>>,
+        pub(super) copy_handler: RefCell<Option<CopyHandler>>,
         pub(super) capture: OnceCell<gtk::ShortcutController>,
         /// The adjustment whose `value-changed` and `changed` are connected, with
         /// the two handlers.
@@ -177,6 +182,7 @@ mod imp {
                 theme: Cell::new(PageTheme::paper()),
                 contrast: Cell::new(Contrast::Standard),
                 paste_handler: RefCell::default(),
+                copy_handler: RefCell::default(),
                 capture: OnceCell::new(),
                 vadjustment: RefCell::default(),
                 layout_listener: RefCell::default(),
@@ -238,6 +244,12 @@ mod imp {
                     view.imp().refresh_theme();
                 }
             });
+            let weak = view.downgrade();
+            style.connect_accent_color_notify(move |_| {
+                if let Some(view) = weak.upgrade() {
+                    view.imp().refresh_theme();
+                }
+            });
             self.refresh_theme();
         }
     }
@@ -281,6 +293,18 @@ mod imp {
                 });
         }
 
+        fn copy_clipboard(&self) {
+            if !self.copy_passage(false) {
+                self.parent_copy_clipboard();
+            }
+        }
+
+        fn cut_clipboard(&self) {
+            if !self.obj().is_editable() || !self.copy_passage(true) {
+                self.parent_cut_clipboard();
+            }
+        }
+
         fn snapshot_layer(&self, layer: gtk::TextViewLayer, snapshot: gtk::Snapshot) {
             if layer == gtk::TextViewLayer::BelowText {
                 self.paint_desk_and_sheets(&snapshot);
@@ -291,6 +315,13 @@ mod imp {
     }
 
     impl ManuscriptView {
+        /// Gives the copy or the cut to the handler; `false` when GTK does it.
+        fn copy_passage(&self, cut: bool) -> bool {
+            // The borrow ends before the handler runs: a cut writes the buffer.
+            let handler = self.copy_handler.borrow().clone();
+            handler.is_some_and(|handler| handler(cut))
+        }
+
         /// Connects `value-changed` and `changed` of the current vertical
         /// adjustment, and disconnects them from the previous one. A change of
         /// value shows other sheets; a change of range means the text layout
@@ -577,6 +608,12 @@ impl ManuscriptView {
         handler: impl Fn(Result<String, glib::Error>) + 'static,
     ) {
         self.imp().paste_handler.replace(Some(Rc::new(handler)));
+    }
+
+    /// Sets the function that copies the selection, and cuts it for `true`. It
+    /// answers `false` to leave the selection to GTK.
+    pub(super) fn set_copy_handler(&self, handler: impl Fn(bool) -> bool + 'static) {
+        self.imp().copy_handler.replace(Some(Rc::new(handler)));
     }
 
     /// The capture-phase shortcut controller that precedes the text view's own

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 08:56+0000\n"
+"POT-Creation-Date: 2026-12-25 12:36+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -277,7 +277,7 @@ msgstr[1] ""
 "non è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
-#: src/ui/accelerators.rs src/ui/chapter_actions.rs
+#: src/ui/accelerators.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Annulla"
 
@@ -342,6 +342,14 @@ msgid "Delete Chapter"
 msgstr "Elimina capitolo"
 
 #: src/ui/accelerators.rs
+msgid "Placeholder at the caret"
+msgstr "Segnaposto al cursore"
+
+#: src/ui/accelerators.rs
+msgid "Send the selection to Darlings"
+msgstr "Manda la selezione nei Darlings"
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr "Mostra o nascondi il pannello Libro"
 
@@ -364,6 +372,14 @@ msgstr "Capitolo precedente"
 #: src/ui/accelerators.rs
 msgid "Next chapter"
 msgstr "Capitolo successivo"
+
+#: src/ui/accelerators.rs
+msgid "Next open placeholder"
+msgstr "Segnaposto aperto successivo"
+
+#: src/ui/accelerators.rs
+msgid "Previous open placeholder"
+msgstr "Segnaposto aperto precedente"
 
 #: src/ui/accelerators.rs
 msgid "Go to"
@@ -395,13 +411,27 @@ msgid_plural "{count} words"
 msgstr[0] "{count} parola"
 msgstr[1] "{count} parole"
 
+#: src/ui/book_pane.rs
+msgid "{count} open placeholder"
+msgid_plural "{count} open placeholders"
+msgstr[0] "{count} segnaposto aperto"
+msgstr[1] "{count} segnaposto aperti"
+
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr "Capitoli"
 
-#: src/ui/book_pane.rs
+#: src/ui/book_pane.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr "Libro"
+
+#: src/ui/book_pane.rs
+msgid "What happens here…"
+msgstr "Che cosa succede qui…"
+
+#: src/ui/book_pane.rs
+msgid "Note on {chapter}"
+msgstr "Nota su {chapter}"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -413,7 +443,7 @@ msgid ""
 msgstr ""
 "Le ultime modifiche non sono state salvate. Se chiudi ora, andranno perse."
 
-#: src/ui/close_guard.rs
+#: src/ui/close_guard.rs src/ui/darling_tools.rs
 msgctxt "dialog response"
 msgid "Cancel"
 msgstr "Annulla"
@@ -611,16 +641,16 @@ msgstr[1] ""
 "salvati come copie separate."
 
 #: src/ui/go_to.rs
-msgid "Go to chapter"
-msgstr "Vai al capitolo"
+msgid "Go to chapter or note"
+msgstr "Vai a un capitolo o a una nota"
 
 #: src/ui/go_to.rs
-msgid "Matching chapters"
-msgstr "Capitoli corrispondenti"
+msgid "Matching places"
+msgstr "Risultati"
 
 #: src/ui/go_to.rs
-msgid "No chapter matches"
-msgstr "Nessun capitolo corrisponde"
+msgid "Nothing matches"
+msgstr "Nessun risultato"
 
 #: src/ui/library_dir.rs
 msgid ""
@@ -696,6 +726,10 @@ msgstr "Modifica"
 msgid "Format"
 msgstr "Formato"
 
+#: src/ui/shortcuts_dialog.rs src/ui/note_tools.rs
+msgid "Notes"
+msgstr "Note"
+
 #: src/ui/shortcuts_dialog.rs
 msgid "Navigation"
 msgstr "Navigazione"
@@ -708,6 +742,14 @@ msgstr "Visualizzazione"
 msgid "The page was refreshed to match your text."
 msgstr "La pagina è stata aggiornata per corrispondere al tuo testo."
 
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder"
+msgstr "Segnaposto"
+
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder: {note}"
+msgstr "Segnaposto: {note}"
+
 #: src/ui/buffer_render.rs
 msgid "Kept as in the file"
 msgstr "Conservato come nel file"
@@ -716,9 +758,9 @@ msgstr "Conservato come nel file"
 msgid "Read-only"
 msgstr "Sola lettura"
 
-#: src/ui/buffer_render.rs
-msgid "Placeholder"
-msgstr "Segnaposto"
+#: src/ui/chapter_actions.rs
+msgid "“{title}” moved to Darlings"
+msgstr "«{title}» spostato nei Darlings"
 
 #: src/ui/chapter_actions.rs
 msgid "Chapter deleted"
@@ -754,7 +796,22 @@ msgid ""
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
 "Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
-msgstr "uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove venti ventuno ventidue ventitré ventiquattro venticinque ventisei ventisette ventotto ventinove trenta trentuno trentadue trentatré trentaquattro trentacinque trentasei trentasette trentotto trentanove quaranta quarantuno quarantadue quarantatré quarantaquattro quarantacinque quarantasei quarantasette quarantotto quarantanove cinquanta cinquantuno cinquantadue cinquantatré cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro sessantacinque sessantasei sessantasette sessantotto sessantanove settanta settantuno settantadue settantatré settantaquattro settantacinque settantasei settantasette settantotto settantanove ottanta ottantuno ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette ottantotto ottantanove novanta novantuno novantadue novantatré novantaquattro novantacinque novantasei novantasette novantotto novantanove"
+msgstr ""
+"uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici "
+"quattordici quindici sedici diciassette diciotto diciannove venti ventuno "
+"ventidue ventitré ventiquattro venticinque ventisei ventisette ventotto "
+"ventinove trenta trentuno trentadue trentatré trentaquattro trentacinque "
+"trentasei trentasette trentotto trentanove quaranta quarantuno quarantadue "
+"quarantatré quarantaquattro quarantacinque quarantasei quarantasette "
+"quarantotto quarantanove cinquanta cinquantuno cinquantadue cinquantatré "
+"cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
+"cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
+"sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
+"settantuno settantadue settantatré settantaquattro settantacinque "
+"settantasei settantasette settantotto settantanove ottanta ottantuno "
+"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
+"ottantotto ottantanove novanta novantuno novantadue novantatré "
+"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
 
 #: src/ui/hosts/slots.rs
 msgid "Page"
@@ -783,6 +840,130 @@ msgstr "Titolo del capitolo"
 #: src/ui/rename_popover.rs
 msgid "Rename chapter"
 msgstr "Rinomina capitolo"
+
+#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+msgid "New Placeholder"
+msgstr "Nuovo segnaposto"
+
+#: src/ui/book_shell.rs src/ui/darling_tools.rs
+msgid "Move to Darlings"
+msgstr "Sposta nei Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Cut, not lost"
+msgstr "Tagliati, non perduti"
+
+#: src/ui/darling_tools.rs
+msgid "The selection has no words"
+msgstr "La selezione non contiene parole"
+
+#: src/ui/darling_tools.rs
+msgid "Moved to Darlings"
+msgstr "Spostato nei Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Choose Where to Restore"
+msgstr "Scegli dove ripristinare"
+
+#: src/ui/darling_tools.rs
+msgid "The text around this Darling has changed, so its place cannot be found."
+msgstr "Il testo attorno a questo Darling è cambiato, quindi non se ne trova più il posto."
+
+#: src/ui/darling_tools.rs
+msgid "At the End of Its Chapter"
+msgstr "Alla fine del suo capitolo"
+
+#: src/ui/darling_tools.rs
+msgid "At the Cursor"
+msgstr "Al cursore"
+
+#: src/ui/darling_tools.rs
+msgid "cut {date}"
+msgstr "tagliato il {date}"
+
+#: src/ui/darling_tools.rs
+msgid "Restore"
+msgstr "Ripristina"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings"
+msgstr "Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings from this chapter"
+msgstr "Darlings di questo capitolo"
+
+#: src/ui/darling_tools.rs
+msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr "Qui restano il testo che sposti nei Darlings e i capitoli che elimini."
+
+#: src/ui/note_popover.rs
+msgid "Esc returns to the text"
+msgstr "Esc torna al testo"
+
+#: src/ui/note_popover.rs
+msgid "Resolve"
+msgstr "Risolvi"
+
+#: src/ui/note_tools.rs
+msgctxt "a place in the book"
+msgid "Note · {chapter}"
+msgstr "Nota · {chapter}"
+
+#: src/ui/note_tools.rs
+msgid "Book note"
+msgstr "Nota del libro"
+
+#: src/ui/note_tools.rs
+msgctxt "heading of a notes page"
+msgid "Notes · {place}"
+msgstr "Note · {place}"
+
+#: src/ui/note_tools.rs
+msgid "Show Book Notes"
+msgstr "Mostra le note del libro"
+
+#: src/ui/note_tools.rs
+msgid "Show Chapter Notes"
+msgstr "Mostra le note del capitolo"
+
+#: src/ui/note_tools.rs
+msgid "{chapter} notes page"
+msgstr "Pagina delle note · {chapter}"
+
+#: src/ui/note_tools.rs
+msgid "What happens here"
+msgstr "Che cosa succede qui"
+
+#: src/ui/note_tools.rs
+msgid "Write a note…"
+msgstr "Scrivi una nota…"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "a place in the book"
+msgid "Placeholder · {chapter}"
+msgstr "Segnaposto · {chapter}"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder note"
+msgstr "Nota del segnaposto"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder resolved"
+msgstr "Segnaposto risolto"
+
+#: src/ui/placeholder_tools.rs
+msgid "No open placeholders"
+msgstr "Nessun segnaposto aperto"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr "Segnaposto"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "state of a placeholder"
+msgid "Open"
+msgstr "Aperto"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

@@ -182,12 +182,12 @@ fn bytes(path: &PathBuf) -> Vec<u8> {
     std::fs::read(path).expect("book.toml reads")
 }
 
-/// The row menu of the middle row lists Rename, then Move Up and Move Down,
-/// with one separator between the two groups.
+/// The row menu of the middle row lists Rename, then Move Up and Move Down, then
+/// Move to Darlings, with a separator between the groups.
 fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu) {
     select_row(list, 0);
     open_menu_on_row(list, 1);
-    let labels: Vec<String> = [
+    let mut labels: Vec<String> = [
         "win.rename-chapter",
         "win.move-chapter-up",
         "win.move-chapter-down",
@@ -195,11 +195,12 @@ fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu
     .iter()
     .map(|action| label_of(action))
     .collect();
+    labels.push(gettextrs::gettext("Move to Darlings"));
     assert_eq!(visible_items(menu), labels, "the middle row's menu");
     assert_eq!(
         visible_separators(menu),
-        1,
-        "one separator between the groups"
+        2,
+        "a separator between the groups"
     );
     menu.popdown();
     run_loop_for(Duration::from_millis(100));
@@ -244,18 +245,18 @@ fn rename_popover(editor: &crate::ui::book_editor::BookEditor) -> (gtk::Popover,
     rename_popover_of(editor).expect("the editor has a rename popover")
 }
 
-/// The plain `GtkPopover` under the text view (the rename popover; a
-/// `GtkPopoverMenu` is a different type) and the entry inside it.
+/// The rename popover under the text view and the entry inside it.
 fn rename_popover_of(
     editor: &crate::ui::book_editor::BookEditor,
 ) -> Option<(gtk::Popover, gtk::Entry)> {
     let mut popovers = Vec::new();
     descendants::<gtk::Popover>(editor.view().upcast_ref(), &mut popovers);
-    let popover = popovers
-        .into_iter()
-        .find(|popover| popover.type_() == gtk::Popover::static_type())?;
-    let entry = first_of::<gtk::Entry>(popover.upcast_ref());
-    Some((popover, entry))
+    // The popover of the placeholders is there too: only this one has an entry.
+    popovers.into_iter().find_map(|popover| {
+        let mut entries = Vec::new();
+        descendants::<gtk::Entry>(popover.upcast_ref(), &mut entries);
+        Some((popover, entries.pop()?))
+    })
 }
 
 /// The text of the error label shown in `popover`.

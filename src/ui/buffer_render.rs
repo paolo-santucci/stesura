@@ -25,7 +25,7 @@ use std::ops::Range;
 use gettextrs::gettext;
 use gtk::accessible::Property as AccessibleProperty;
 use gtk::prelude::*;
-use stesura_core::manuscript::{BlockKind, ChapterLayout, InlineAtom};
+use stesura_core::manuscript::{BlockKind, ChapterLayout, InlineAtom, PlaceholderId};
 use uuid::Uuid;
 
 use super::chapter_registry::{ChapterRegistry, ChapterView};
@@ -61,8 +61,8 @@ pub(super) enum AnchorKind {
     SceneBreak,
     /// A block the model keeps as in the file: a focusable read-only widget.
     KeptBlock,
-    /// A placeholder: a read-only chip carrying the author's reminder.
-    Placeholder(String),
+    /// A placeholder: a control with the author's reminder, which opens it.
+    Placeholder { id: PlaceholderId, reminder: String },
     /// An anchor: a child anchor with no widget.
     Anchor,
 }
@@ -138,8 +138,9 @@ fn chapter_pieces(layout: &ChapterLayout, source: Range<usize>) -> Vec<Piece> {
     }
     for atom in &layout.atoms {
         match atom {
-            InlineAtom::Placeholder { at, reminder, .. } => {
-                kinds.insert(*at, AnchorKind::Placeholder(reminder.clone()));
+            InlineAtom::Placeholder { id, at, reminder } => {
+                let (id, reminder) = (*id, reminder.clone());
+                kinds.insert(*at, AnchorKind::Placeholder { id, reminder });
             }
             InlineAtom::Anchor { at } => {
                 kinds.insert(*at, AnchorKind::Anchor);
@@ -248,6 +249,39 @@ pub(super) struct RenderTarget<'a> {
     pub(super) registry: &'a RefCell<ChapterRegistry>,
 }
 
+/// Letters of a reminder that its mark shows; the popover has the rest.
+const CHIP_CHARS: usize = 32;
+
+/// The words on the mark of a placeholder: its reminder, shortened, or what it
+/// is when it has none. A widget in the text cannot shorten its own label,
+/// because the text gives it all the width it asks for.
+fn chip_text(reminder: &str) -> String {
+    if reminder.trim().is_empty() {
+        return gettext("Placeholder");
+    }
+    if reminder.chars().count() <= CHIP_CHARS {
+        return reminder.to_owned();
+    }
+    let start: String = reminder.chars().take(CHIP_CHARS - 1).collect();
+    // At a space, unless the first word alone is longer than the mark.
+    let whole_words = start.rfind(' ').map_or(&*start, |space| &start[..space]);
+    format!("{}…", whole_words.trim_end())
+}
+
+/// The mark of placeholder `id` in the text. A click or Enter opens it.
+fn placeholder_chip(id: PlaceholderId, reminder: &str) -> gtk::Widget {
+    let chip = gtk::Button::builder()
+        .label(chip_text(reminder))
+        .can_shrink(false)
+        .action_name("win.edit-placeholder")
+        .action_target(&id.uuid().to_string().to_variant())
+        .build();
+    chip.add_css_class("page-placeholder");
+    let name = gettext("Placeholder: {note}").replace("{note}", reminder);
+    chip.update_property(&[AccessibleProperty::Label(&name)]);
+    chip.upcast()
+}
+
 /// The widget of an anchor, or `None` for an anchor with no widget.
 fn anchor_widget(kind: &AnchorKind) -> Option<gtk::Widget> {
     let label = match kind {
@@ -266,12 +300,8 @@ fn anchor_widget(kind: &AnchorKind) -> Option<gtk::Widget> {
             label.update_property(&[AccessibleProperty::Description(&gettext("Read-only"))]);
             label
         }
-        AnchorKind::Placeholder(reminder) => {
-            let label = gtk::Label::new(Some(reminder));
-            label.add_css_class("page-placeholder");
-            label.set_focusable(true);
-            label.update_property(&[AccessibleProperty::Description(&gettext("Placeholder"))]);
-            label
+        AnchorKind::Placeholder { id, reminder } => {
+            return Some(placeholder_chip(*id, reminder));
         }
     };
     Some(label.upcast())
@@ -562,9 +592,10 @@ mod tests {
                 block(2..6, BlockKind::Paragraph(ParagraphStyle::Body), true),
             ],
         );
+        let id = PlaceholderId::new();
         layout.atoms = vec![
             InlineAtom::Placeholder {
-                id: stesura_core::manuscript::PlaceholderId::new(),
+                id,
                 at: 3,
                 reminder: "check".to_owned(),
             },
@@ -581,10 +612,23 @@ mod tests {
             kinds,
             [
                 AnchorKind::KeptBlock,
-                AnchorKind::Placeholder("check".to_owned()),
+                AnchorKind::Placeholder {
+                    id,
+                    reminder: "check".to_owned()
+                },
                 AnchorKind::Anchor
             ]
         );
+    }
+
+    #[test]
+    fn a_mark_shows_a_short_reminder_whole_and_a_long_one_cut() {
+        assert_eq!(chip_text("Check the tide"), "Check the tide");
+        let long = "È ".repeat(40);
+        let cut = chip_text(&long);
+        assert!(cut.ends_with('…') && cut.chars().count() <= CHIP_CHARS);
+        // The untranslated word: no catalog is loaded in a unit test.
+        assert_eq!(chip_text("  "), "Placeholder");
     }
 
     #[test]

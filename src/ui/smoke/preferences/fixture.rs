@@ -17,6 +17,7 @@ use stesura_core::storage::Library;
 
 use crate::ui::feature_state::FeatureState;
 use crate::ui::hosts::{BookHosts, HostsReport, Owner};
+use crate::ui::smoke::launch::{SHELL_MARGIN, SHELL_VIEWS};
 use crate::ui::window::{build_window, Workspace};
 
 /// A library whose `library.toml` enables the fixture feature.
@@ -65,11 +66,11 @@ fn find_type(root: &gtk::Widget, type_name: &str) -> Option<gtk::Widget> {
     None
 }
 
-/// What the shell holds before any module installs: Manuscript, the Format and
+/// What the shell holds before any module installs: its views, the Format and
 /// Chapter menu sections, and the row menu's Move Up and Move Down group.
 fn assert_shell_only(report: &HostsReport) {
-    assert_eq!(report.views, ["manuscript"], "the Manuscript view only");
-    assert!(report.margin.is_empty(), "no MARGIN section");
+    assert_eq!(report.views, SHELL_VIEWS);
+    assert_eq!(report.margin, SHELL_MARGIN);
     assert_eq!(names(&report.main_menu), ["format", "chapter", "app"]);
     assert!(
         !names(&report.row_menu).contains(&"export"),
@@ -79,8 +80,12 @@ fn assert_shell_only(report: &HostsReport) {
 
 /// What the shell holds with the fixture module installed, each contribution once.
 fn assert_with_fixture(report: &HostsReport) {
-    assert_eq!(report.views, ["manuscript", "fixture-view"]);
-    assert_eq!(report.margin, ["fixture-margin"]);
+    assert_eq!(
+        report.views,
+        ["manuscript", "fixture-view", "notes", "darlings"]
+    );
+    assert_eq!(report.margin[..3], SHELL_MARGIN);
+    assert_eq!(report.margin[3..], ["fixture-margin"]);
     assert_eq!(
         names(&report.main_menu),
         ["format", "chapter", "output", "app"]
@@ -120,15 +125,15 @@ pub(super) fn run() {
     let page = editor.page();
     run_loop_for(Duration::from_millis(100));
     let switcher = find_type(page.project.header().upcast_ref(), "AdwViewSwitcher")
-        .expect("two views bring the switcher");
+        .expect("the views bring the switcher");
     assert!(switcher.is_visible(), "the switcher is visible");
 
     // Turning the module off removes exactly its four contributions.
     assert_eq!(hosts.remove_owner(OWNER), 4);
     assert_shell_only(&hosts.describe());
     assert!(
-        find_type(page.project.header().upcast_ref(), "AdwViewSwitcher").is_none(),
-        "the switcher left the tree with the view"
+        find_type(page.project.header().upcast_ref(), "AdwViewSwitcher").is_some(),
+        "the switcher stays for the views of the shell"
     );
     features
         .contribute(&hosts)

@@ -211,6 +211,7 @@ fn compact_keeps_the_full_subtitle(app: &adw::Application) {
                 icon: "view-list-symbolic",
                 widget: gtk::Label::new(None).upcast(),
                 focus: None,
+                follows_caret: false,
             }),
         )
         .expect("the second view registers");

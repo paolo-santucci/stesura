@@ -52,14 +52,16 @@ ACTIONS = (
     "win.toggle-book-pane", "win.toggle-margin-pane",
     "win.next-region", "win.previous-region",
     "win.previous-chapter", "win.next-chapter",
+    "win.next-placeholder", "win.previous-placeholder",
+    "win.placeholder", "win.move-to-darlings",
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
     "win.preferences", "win.show-view",
 )
-# Actions that exist only while an optional module is compiled in: the plain
-# build has neither (FR-18, HD-13), so its keys must stay quiet instead.
-FIXTURE_ONLY_ACTIONS = ("win.preferences", "win.show-view")
+# The action that exists only while an optional module is compiled in: the plain
+# build does not have it (FR-18), so its key must stay quiet instead.
+FIXTURE_ONLY_ACTIONS = ("win.preferences",)
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = ("win.show-view",)
@@ -587,7 +589,7 @@ def region_steps(keys, library, fixture):
     for name in REGION_FOCUS_NAMES + ("editor",):
         landing = HEADER_FIRST_FOCUS if name == "header-bar" else name
         keys.act("win.next-region", "F6", f"focus {landing}")
-        if name == "margin-pane" and fixture:
+        if name == "margin-pane":
             keys.press("Tab to the MARGIN section row", "Tab", f"focus {MARGIN_SECTION_FOCUS}")
     keys.act("win.previous-region", "shift+F6", f"focus {HEADER_FIRST_FOCUS}")
     keys.act("win.next-region", "F6", "focus editor")
@@ -612,15 +614,62 @@ def preferences_steps(keys, fixture):
     keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
 
 
-def view_switch_steps(keys, fixture):
-    """Ctrl+2 and Ctrl+1 switch views when a module adds one (FR-03, HD-13).
+def view_keys(fixture):
+    """The keys of the Notes and Darlings views: the fixture's view comes before them."""
+    return ("ctrl+3", "ctrl+4") if fixture else ("ctrl+2", "ctrl+3")
 
-    With one view `win.show-view` does not exist, so Ctrl+1 stays quiet.
-    """
-    if not fixture:
-        must_stay_quiet(keys, "Ctrl+1 with one view", "ctrl+1")
-        return
-    keys.act("win.show-view", "ctrl+2", "focus *", visible=False)
+
+def view_switch_steps(keys, fixture):
+    """Ctrl and a digit go to each view and back to the page (FR-03, HD-13)."""
+    if fixture:
+        keys.act("win.show-view", "ctrl+2", "focus *", visible=False)
+    for key, page in zip(view_keys(fixture), ("notes-page", "darlings-page")):
+        keys.act("win.show-view", key, f"focus {page}", visible=False)
+    keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+
+
+def wait_for_items(report, library, folder, text, action):
+    """Waits until exactly one file of `folder` in any book holds `text`."""
+    deadline = report.clock() + STEP_TIMEOUT
+    while report.clock() < deadline:
+        files = library.glob(f"books/*/{folder}/*.md")
+        if sum(text.encode() in path.read_bytes() for path in files) == 1:
+            return
+        report.sleep(0.05)
+    raise SmokeFailure(f"{action}: no file of {folder} holds {text!r}")
+
+
+def author_steps(keys, library, fixture):
+    """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
+    notes, darlings = view_keys(fixture)
+    # A placeholder is three steps: the key, the words, Escape (BEN-05).
+    keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
+    keys.type("type the reminder", "Ask")
+    keys.press("Escape keeps the reminder", "Escape", "focus editor", visible=False)
+    keys.act("win.next-placeholder", "ctrl+j")
+    keys.act("win.previous-placeholder", "ctrl+shift+j")
+    keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
+    keys.press("Tab to Resolve", "Tab", "focus *", visible=False)
+    keys.press("Return resolves", "Return", "focus editor", visible=False)
+
+    # A selection goes to the Darlings in one step (BEN-07) and comes back.
+    keys.type("type a passage", " Lantern")
+    keys.press("select the passage", "ctrl+shift+Left")
+    keys.act("win.move-to-darlings", "ctrl+shift+d")
+    wait_for_items(keys.report, library, "darlings", "Lantern", "Shift+Ctrl+D")
+    keys.act("win.show-view", darlings, "focus darlings-page", visible=False)
+    keys.press("Tab to the first control", "Tab", "focus darlings-page")
+    keys.press("Return restores", "Return", "focus editor", visible=False)
+
+    # A note is written in its view, and Undo works there.
+    keys.act("win.show-view", notes, "focus notes-page", visible=False)
+    # From the sheet, over the button for the notes of the book, to the note.
+    keys.press("Tab to the page button", "Tab", "focus notes-page")
+    keys.press("Tab to the note", "Tab", "focus notes-page", visible=False)
+    keys.type("write a note", "Tide")
+    wait_for_items(keys.report, library, "notes", "Tide", "a note")
+    keys.act("win.undo", "ctrl+z")
+    keys.act("win.redo", "ctrl+shift+z")
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
@@ -631,6 +680,7 @@ def action_steps(keys, library, fixture):
     view_steps(keys)
     preferences_steps(keys, fixture)
     view_switch_steps(keys, fixture)
+    author_steps(keys, library, fixture)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(

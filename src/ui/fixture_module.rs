@@ -51,6 +51,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             icon: "view-list-symbolic",
             widget: view.clone().upcast(),
             focus: Some(view.upcast()),
+            follows_caret: false,
         }),
     )?;
     let section = gtk::Button::new();

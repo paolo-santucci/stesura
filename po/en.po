@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 08:56+0000\n"
+"POT-Creation-Date: 2026-12-25 12:36+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -255,7 +255,7 @@ msgstr[1] ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 
-#: src/ui/accelerators.rs src/ui/chapter_actions.rs
+#: src/ui/accelerators.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Undo"
 
@@ -320,6 +320,14 @@ msgid "Delete Chapter"
 msgstr "Delete Chapter"
 
 #: src/ui/accelerators.rs
+msgid "Placeholder at the caret"
+msgstr "Placeholder at the caret"
+
+#: src/ui/accelerators.rs
+msgid "Send the selection to Darlings"
+msgstr "Send the selection to Darlings"
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr "Show or hide the book pane"
 
@@ -342,6 +350,14 @@ msgstr "Previous chapter"
 #: src/ui/accelerators.rs
 msgid "Next chapter"
 msgstr "Next chapter"
+
+#: src/ui/accelerators.rs
+msgid "Next open placeholder"
+msgstr "Next open placeholder"
+
+#: src/ui/accelerators.rs
+msgid "Previous open placeholder"
+msgstr "Previous open placeholder"
 
 #: src/ui/accelerators.rs
 msgid "Go to"
@@ -373,13 +389,27 @@ msgid_plural "{count} words"
 msgstr[0] "{count} word"
 msgstr[1] "{count} words"
 
+#: src/ui/book_pane.rs
+msgid "{count} open placeholder"
+msgid_plural "{count} open placeholders"
+msgstr[0] "{count} open placeholder"
+msgstr[1] "{count} open placeholders"
+
 #: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr "Chapters"
 
-#: src/ui/book_pane.rs
+#: src/ui/book_pane.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr "Book"
+
+#: src/ui/book_pane.rs
+msgid "What happens here…"
+msgstr "What happens here…"
+
+#: src/ui/book_pane.rs
+msgid "Note on {chapter}"
+msgstr "Note on {chapter}"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -391,7 +421,7 @@ msgid ""
 msgstr ""
 "Your latest changes could not be saved. If you close now, they are lost."
 
-#: src/ui/close_guard.rs
+#: src/ui/close_guard.rs src/ui/darling_tools.rs
 msgctxt "dialog response"
 msgid "Cancel"
 msgstr "Cancel"
@@ -577,16 +607,16 @@ msgstr[1] ""
 "text was kept and yours was saved as separate copies."
 
 #: src/ui/go_to.rs
-msgid "Go to chapter"
-msgstr "Go to chapter"
+msgid "Go to chapter or note"
+msgstr "Go to chapter or note"
 
 #: src/ui/go_to.rs
-msgid "Matching chapters"
-msgstr "Matching chapters"
+msgid "Matching places"
+msgstr "Matching places"
 
 #: src/ui/go_to.rs
-msgid "No chapter matches"
-msgstr "No chapter matches"
+msgid "Nothing matches"
+msgstr "Nothing matches"
 
 #: src/ui/library_dir.rs
 msgid ""
@@ -661,6 +691,10 @@ msgstr "Editing"
 msgid "Format"
 msgstr "Format"
 
+#: src/ui/shortcuts_dialog.rs src/ui/note_tools.rs
+msgid "Notes"
+msgstr "Notes"
+
 #: src/ui/shortcuts_dialog.rs
 msgid "Navigation"
 msgstr "Navigation"
@@ -673,6 +707,14 @@ msgstr "View"
 msgid "The page was refreshed to match your text."
 msgstr "The page was refreshed to match your text."
 
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder"
+msgstr "Placeholder"
+
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder: {note}"
+msgstr "Placeholder: {note}"
+
 #: src/ui/buffer_render.rs
 msgid "Kept as in the file"
 msgstr "Kept as in the file"
@@ -681,9 +723,9 @@ msgstr "Kept as in the file"
 msgid "Read-only"
 msgstr "Read-only"
 
-#: src/ui/buffer_render.rs
-msgid "Placeholder"
-msgstr "Placeholder"
+#: src/ui/chapter_actions.rs
+msgid "“{title}” moved to Darlings"
+msgstr "“{title}” moved to Darlings"
 
 #: src/ui/chapter_actions.rs
 msgid "Chapter deleted"
@@ -719,7 +761,21 @@ msgid ""
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
 "Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
-msgstr "One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
+msgstr ""
+"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
+"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
+"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
+"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
+"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
+"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
+"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
+"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
+"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
+"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
+"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
 
 #: src/ui/hosts/slots.rs
 msgid "Page"
@@ -748,6 +804,130 @@ msgstr "Chapter title"
 #: src/ui/rename_popover.rs
 msgid "Rename chapter"
 msgstr "Rename chapter"
+
+#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+msgid "New Placeholder"
+msgstr "New Placeholder"
+
+#: src/ui/book_shell.rs src/ui/darling_tools.rs
+msgid "Move to Darlings"
+msgstr "Move to Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Cut, not lost"
+msgstr "Cut, not lost"
+
+#: src/ui/darling_tools.rs
+msgid "The selection has no words"
+msgstr "The selection has no words"
+
+#: src/ui/darling_tools.rs
+msgid "Moved to Darlings"
+msgstr "Moved to Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Choose Where to Restore"
+msgstr "Choose Where to Restore"
+
+#: src/ui/darling_tools.rs
+msgid "The text around this Darling has changed, so its place cannot be found."
+msgstr "The text around this Darling has changed, so its place cannot be found."
+
+#: src/ui/darling_tools.rs
+msgid "At the End of Its Chapter"
+msgstr "At the End of Its Chapter"
+
+#: src/ui/darling_tools.rs
+msgid "At the Cursor"
+msgstr "At the Cursor"
+
+#: src/ui/darling_tools.rs
+msgid "cut {date}"
+msgstr "cut {date}"
+
+#: src/ui/darling_tools.rs
+msgid "Restore"
+msgstr "Restore"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings"
+msgstr "Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings from this chapter"
+msgstr "Darlings from this chapter"
+
+#: src/ui/darling_tools.rs
+msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr "Text you move to Darlings and chapters you delete wait here."
+
+#: src/ui/note_popover.rs
+msgid "Esc returns to the text"
+msgstr "Esc returns to the text"
+
+#: src/ui/note_popover.rs
+msgid "Resolve"
+msgstr "Resolve"
+
+#: src/ui/note_tools.rs
+msgctxt "a place in the book"
+msgid "Note · {chapter}"
+msgstr "Note · {chapter}"
+
+#: src/ui/note_tools.rs
+msgid "Book note"
+msgstr "Book note"
+
+#: src/ui/note_tools.rs
+msgctxt "heading of a notes page"
+msgid "Notes · {place}"
+msgstr "Notes · {place}"
+
+#: src/ui/note_tools.rs
+msgid "Show Book Notes"
+msgstr "Show Book Notes"
+
+#: src/ui/note_tools.rs
+msgid "Show Chapter Notes"
+msgstr "Show Chapter Notes"
+
+#: src/ui/note_tools.rs
+msgid "{chapter} notes page"
+msgstr "{chapter} notes page"
+
+#: src/ui/note_tools.rs
+msgid "What happens here"
+msgstr "What happens here"
+
+#: src/ui/note_tools.rs
+msgid "Write a note…"
+msgstr "Write a note…"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "a place in the book"
+msgid "Placeholder · {chapter}"
+msgstr "Placeholder · {chapter}"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder note"
+msgstr "Placeholder note"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder resolved"
+msgstr "Placeholder resolved"
+
+#: src/ui/placeholder_tools.rs
+msgid "No open placeholders"
+msgstr "No open placeholders"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr "Placeholders"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "state of a placeholder"
+msgid "Open"
+msgstr "Open"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

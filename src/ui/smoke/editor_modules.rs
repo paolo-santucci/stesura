@@ -9,7 +9,6 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::gio;
@@ -348,12 +347,11 @@ fn chapter_actions_delete_toast() {
     assert!(!toast.is_waiting());
 }
 
-/// An editor on a book with one empty chapter, the Enter controller on a
-/// manual clock and a bridge stand-in.
+/// An editor on a book with one empty chapter, the Enter controller and a
+/// bridge stand-in.
 struct EnterRig {
     editor: Rc<BookEditor>,
     controller: EnterController,
-    clock: Rc<Cell<u64>>,
     renders: Rc<Cell<usize>>,
     chapter: Uuid,
     _root: tempfile::TempDir,
@@ -366,8 +364,6 @@ fn enter_rig() -> EnterRig {
     let chapter = book.manifest.chapters[0].id;
     let rig = page_rig();
     let editor = BookEditor::open(library, book.manifest.book.id, rig.page, rig.heads).unwrap();
-    let clock = Rc::new(Cell::new(0_u64));
-    let ticks = clock.clone();
     let renders = Rc::new(Cell::new(0_usize));
     let counted = renders.clone();
     let weak = Rc::downgrade(&editor);
@@ -390,16 +386,11 @@ fn enter_rig() -> EnterRig {
         buffer.place_cursor(&buffer.iter_at_offset(i32::try_from(offset).unwrap()));
         true
     });
-    let controller = enter_controller::connect_with_clock(
-        &editor,
-        render,
-        Rc::new(move || Duration::from_millis(ticks.get())),
-    );
+    let controller = enter_controller::connect(&editor, render);
     installs_bridge_stand_in(&editor);
     EnterRig {
         editor,
         controller,
-        clock,
         renders,
         chapter,
         _root: root,
@@ -523,15 +514,6 @@ fn enter_presses_walk_paragraph_scene_break_chapter() {
     typed(&rig, gtk::gdk::Key::B, "B");
     assert!(!enter(&rig));
     assert_eq!(session_text(&rig.editor), "A\nB\n");
-    assert_eq!(chapter_count(&rig.editor), 1);
-
-    // A pause beyond the grouping gap resets the count.
-    let rig = enter_rig();
-    typed(&rig, gtk::gdk::Key::A, "A");
-    assert!(!enter(&rig));
-    rig.clock.set(2000);
-    assert!(!enter(&rig));
-    assert_eq!(session_text(&rig.editor), "A\n\n");
     assert_eq!(chapter_count(&rig.editor), 1);
 
     // A mouse press moves the caret: the count resets.

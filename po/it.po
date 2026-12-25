@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 12:36+0000\n"
+"POT-Creation-Date: 2026-12-25 23:27+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -766,6 +766,10 @@ msgstr "«{title}» spostato nei Darlings"
 msgid "Chapter deleted"
 msgstr "Capitolo eliminato"
 
+#: src/ui/chapter_heads.rs src/ui/rename_popover.rs
+msgid "Rename chapter"
+msgstr "Rinomina capitolo"
+
 #: src/ui/chapter_label.rs
 msgctxt "chapter heading, spoken"
 msgid "{chapter}: {title}"
@@ -837,10 +841,6 @@ msgstr "Manoscritto"
 msgid "Chapter title"
 msgstr "Titolo del capitolo"
 
-#: src/ui/rename_popover.rs
-msgid "Rename chapter"
-msgstr "Rinomina capitolo"
-
 #: src/ui/book_shell.rs src/ui/placeholder_tools.rs
 msgid "New Placeholder"
 msgstr "Nuovo segnaposto"
@@ -867,7 +867,9 @@ msgstr "Scegli dove ripristinare"
 
 #: src/ui/darling_tools.rs
 msgid "The text around this Darling has changed, so its place cannot be found."
-msgstr "Il testo attorno a questo Darling è cambiato, quindi non se ne trova più il posto."
+msgstr ""
+"Il testo attorno a questo Darling è cambiato, quindi non se ne trova più il "
+"posto."
 
 #: src/ui/darling_tools.rs
 msgid "At the End of Its Chapter"

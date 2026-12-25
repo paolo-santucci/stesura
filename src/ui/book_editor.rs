@@ -712,6 +712,15 @@ impl BookEditor {
         }
     }
 
+    /// Calls `listener` with the chapter and the area, in the text view, of a
+    /// chapter head that is clicked.
+    pub(super) fn connect_head_clicked(
+        &self,
+        listener: impl Fn(Uuid, gtk::gdk::Rectangle) + 'static,
+    ) {
+        self.heads.borrow().connect_clicked(listener);
+    }
+
     /// Puts every chapter head over the top of its sheet.
     ///
     /// Only the sheets that touch the viewport are measured

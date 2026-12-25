@@ -159,8 +159,8 @@ jobs:
             po/en.po
           if-no-files-found: error
   # Every feature is off by default (tests/test_features.py), so the two counted
-  # steps are the whole workspace without features; the last step is the whole
-  # workspace with all of them. No other test run is needed.
+  # steps are the whole workspace without features; `tests-all-features` is the
+  # whole workspace with all of them. No other test run is needed.
   tests:
     needs: changes
     if: needs.changes.outputs.application == 'true'
@@ -215,6 +215,17 @@ jobs:
           echo "stesura tests ignored: $root_ignored"
           test "$root_passed" -ge 307
           test "$root_ignored" -eq 0
+  tests-all-features:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
       - name: Workspace tests, all features
         run: cargo test --locked --workspace --all-features
   smoke:
@@ -312,7 +323,7 @@ jobs:
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, smoke, smoke-fixture, release]
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, release]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -324,7 +335,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

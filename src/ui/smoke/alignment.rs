@@ -5,11 +5,13 @@
 
 mod corner;
 mod navigation;
+mod page_text;
 mod rename;
 
 /// Runs every alignment scenario.
 pub(super) fn run() {
     navigation::run();
     corner::run();
+    page_text::run();
     rename::run();
 }

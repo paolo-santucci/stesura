@@ -13,6 +13,7 @@
 
 use gtk::glib::translate::IntoGlib;
 use gtk::pango;
+use gtk::prelude::*;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
 
 use super::chapter_heads::head_reserve;
@@ -24,7 +25,8 @@ pub(super) const INDENT_NONE: &str = "indent-none";
 pub(super) const INDENT: &str = "indent";
 /// Tag of a flush paragraph: no indent.
 pub(super) const FLUSH: &str = "flush";
-/// Tag of a stanza line: `type.poetry.inset` on both sides, no indent.
+/// Tag of a stanza line: `type.poetry.inset` on both sides, no indent,
+/// not justified.
 pub(super) const POETRY: &str = "poetry";
 /// Tag of the scene break paragraph.
 pub(super) const SCENE_BREAK: &str = "scene-break";
@@ -33,6 +35,10 @@ pub(super) const KEPT_INLINE: &str = "kept-inline";
 /// Tag of the space above the first paragraph of a chapter, applied by the
 /// buffer renderer at chapter boundaries (the layout does not name it).
 pub(super) const CHAPTER_GAP: &str = "chapter-gap";
+/// The same space, hung below the last paragraph before an empty last chapter:
+/// GTK cannot tag the empty line at the end of a buffer. The view owns it
+/// (`ManuscriptView::sync_trailing_gap`).
+pub(super) const TRAILING_GAP: &str = "trailing-gap";
 /// Tag of an emphasised run.
 pub(super) const ITALIC: &str = "italic";
 /// Tag of a strong run.
@@ -146,11 +152,12 @@ impl TagMetrics {
     }
 
     /// Space above the first paragraph of a chapter after the first: the
-    /// bottom padding of the sheet before, and the top padding and the chapter
-    /// head space of this one, which the text layout reserves between two
-    /// sheets. The sheet geometry reaches exactly this far (FR-18).
+    /// bottom padding of the sheet before, the desk between the two, and the
+    /// top padding and the chapter head space of this one. The sheet geometry
+    /// reaches this far but for the desk (FR-18).
     pub(super) fn chapter_gap_px(self, theme: &PageTheme) -> f64 {
-        (f64::from(theme.pad_top + theme.pad_bottom) + head_reserve(self.body_px)) * self.zoom
+        (f64::from(theme.pad_top + theme.pad_bottom + theme.page_gap) + head_reserve(self.body_px))
+            * self.zoom
     }
 }
 
@@ -162,8 +169,28 @@ pub(super) fn poetry_margins(metrics: TagMetrics, left: i32, right: i32) -> (i32
     (left + inset, right + inset)
 }
 
-/// Creates the tag table. Colours come from `theme`, metrics from `metrics`;
-/// call it again (on a new table) when either changes.
+/// Gives the paragraph tags of `table` the sizes of `metrics`, so that a table
+/// in use follows the zoom. The side margins of a stanza are not set here: they
+/// depend on the width of the view too ([`poetry_margins`]).
+pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metrics: TagMetrics) {
+    let px = |value: f64| value.round() as i32;
+    if let Some(tag) = table.lookup(INDENT) {
+        tag.set_indent(px(metrics.indent_px()));
+    }
+    if let Some(tag) = table.lookup(SCENE_BREAK) {
+        tag.set_pixels_above_lines(px(metrics.scene_break_space_px()));
+        tag.set_pixels_below_lines(px(metrics.scene_break_space_px()));
+    }
+    if let Some(tag) = table.lookup(CHAPTER_GAP) {
+        tag.set_pixels_above_lines(px(metrics.chapter_gap_px(theme)));
+    }
+    if let Some(tag) = table.lookup(TRAILING_GAP) {
+        tag.set_pixels_below_lines(px(metrics.chapter_gap_px(theme)));
+    }
+}
+
+/// Creates the tag table. Colours come from `theme`, sizes from `metrics`;
+/// [`apply_metrics`] changes the sizes of a table in use.
 pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::TextTagTable {
     let table = gtk::TextTagTable::new();
     let px = |value: f64| value.round() as i32;
@@ -177,16 +204,13 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
     let paragraph = |name: &str| gtk::TextTag::builder().name(name).indent(0).build();
     table.add(&paragraph(INDENT_NONE));
     table.add(&paragraph(FLUSH));
-    table.add(
-        &gtk::TextTag::builder()
-            .name(INDENT)
-            .indent(px(metrics.indent_px()))
-            .build(),
-    );
+    table.add(&gtk::TextTag::builder().name(INDENT).build());
     table.add(
         &gtk::TextTag::builder()
             .name(POETRY)
             .indent(0)
+            // The view justifies its text; verse keeps its own line lengths.
+            .justification(gtk::Justification::Left)
             .left_margin(px(metrics.poetry_inset_px()))
             .right_margin(px(metrics.poetry_inset_px()))
             .build(),
@@ -196,17 +220,12 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .name(SCENE_BREAK)
             .indent(0)
             .justification(gtk::Justification::Center)
-            .pixels_above_lines(px(metrics.scene_break_space_px()))
-            .pixels_below_lines(px(metrics.scene_break_space_px()))
             .foreground_rgba(&theme.ornament.rgba())
             .build(),
     );
-    table.add(
-        &gtk::TextTag::builder()
-            .name(CHAPTER_GAP)
-            .pixels_above_lines(px(metrics.chapter_gap_px(theme)))
-            .build(),
-    );
+    table.add(&gtk::TextTag::builder().name(CHAPTER_GAP).build());
+    // After the scene break, whose space below it replaces.
+    table.add(&gtk::TextTag::builder().name(TRAILING_GAP).build());
     // Marks are shown by weight, slant and decoration, never by colour alone.
     table.add(
         &gtk::TextTag::builder()
@@ -239,6 +258,7 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .foreground_rgba(&theme.ink_muted.rgba())
             .build(),
     );
+    apply_metrics(&table, theme, metrics);
     table
 }
 
@@ -372,11 +392,11 @@ mod tests {
     }
 
     #[test]
-    fn chapter_gap_is_the_paddings_plus_the_head_space() {
+    fn chapter_gap_is_the_paddings_the_desk_and_the_head_space() {
         let theme = PageTheme::paper();
         let metrics = TagMetrics::new(17.0, 1.0);
-        // 70 + 90 pad, then 4 em + the number (1.5 em) + a 1.6 em title line + 2 em at 17 px.
-        let expected = 314.7;
+        // 70 + 90 pad and 44 of desk, then 4 em + the number (1.5 em) + a 1.6 em title line + 2 em at 17 px.
+        let expected = 358.7;
         assert!((metrics.chapter_gap_px(&theme) - expected).abs() < 1e-9);
         let zoomed = TagMetrics::new(17.0, 2.0);
         assert!((zoomed.chapter_gap_px(&theme) - expected * 2.0).abs() < 1e-9);

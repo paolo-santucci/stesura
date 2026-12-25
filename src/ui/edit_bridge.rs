@@ -40,9 +40,9 @@ use stesura_core::Error;
 
 use super::book_editor::BookEditor;
 use super::{error_text, failure_text};
+pub(super) use decision::sanitize_paste;
 use decision::{
-    classify_deletion, decide, needs_sanitising, sanitize_paste, BridgeAction, BridgeState,
-    Outcome, SignalShape,
+    classify_deletion, decide, needs_sanitising, BridgeAction, BridgeState, Outcome, SignalShape,
 };
 
 /// The session's answer to one replacement, for [`route`].
@@ -197,14 +197,11 @@ pub(super) struct EditBridge {
     /// The report of the edit the before-handler let through, for the
     /// after-handler.
     pending: Cell<Option<ChangeReport>>,
-    /// An idle refresh of the chrome is queued.
-    chrome_queued: Cell<bool>,
     /// Session `replace` calls made so far (a test hook).
     session_calls: Cell<usize>,
 }
 
-/// Connects the edit signals of `buffer` to `editor`'s session and installs the
-/// paste handler of its view (M6D-05 to M6D-07).
+/// Connects the edit signals of `buffer` to `editor`'s session (M6D-05 to M6D-07).
 ///
 /// The returned bridge is kept alive by the handlers; the caller may drop it,
 /// or keep it to read [`EditBridge::session_calls`].
@@ -215,7 +212,6 @@ pub(super) fn connect(editor: &Rc<BookEditor>, buffer: &gtk::TextBuffer) -> Rc<E
         depth: Cell::new(0),
         selection: Cell::new(None),
         pending: Cell::new(None),
-        chrome_queued: Cell::new(false),
         session_calls: Cell::new(0),
     });
 
@@ -244,16 +240,6 @@ pub(super) fn connect(editor: &Rc<BookEditor>, buffer: &gtk::TextBuffer) -> Rc<E
             None
         });
     }
-
-    let handler = bridge.clone();
-    editor
-        .view()
-        .set_paste_handler(move |clipboard| match clipboard {
-            Ok(text) => handler.paste_selection(&text),
-            Err(error) => {
-                gtk::glib::g_warning!("stesura", "the clipboard text could not be read: {error}")
-            }
-        });
     bridge
 }
 
@@ -317,7 +303,7 @@ impl EditBridge {
                 };
                 cross_chapter::replay(&editor, &report, "");
                 cross_chapter::place_caret(&editor, caret);
-                self.queue_chrome();
+                editor.queue_chrome();
             }
         }
     }
@@ -353,22 +339,7 @@ impl EditBridge {
             return;
         };
         cross_chapter::follow(&editor, &report);
-        self.queue_chrome();
-    }
-
-    /// Refreshes panes, heads and status once on idle, however many edits
-    /// came before it (FR-53).
-    fn queue_chrome(self: &Rc<Self>) {
-        if self.chrome_queued.replace(true) {
-            return;
-        }
-        let bridge = self.clone();
-        gtk::glib::idle_add_local_once(move || {
-            bridge.chrome_queued.set(false);
-            if let Some(editor) = bridge.editor.upgrade() {
-                editor.refresh_chrome();
-            }
-        });
+        editor.queue_chrome();
     }
 
     /// `begin-user-action`: the session starts folding.
@@ -514,7 +485,7 @@ impl EditBridge {
             (Outcome::Applied, Some((report, caret))) => {
                 cross_chapter::replay(editor, &report, text);
                 cross_chapter::place_caret(editor, caret);
-                self.queue_chrome();
+                editor.queue_chrome();
             }
             (Outcome::Failed(error), _) => self.refuse(editor, &error),
             // Nothing changed, or a join key that typed text never gets.

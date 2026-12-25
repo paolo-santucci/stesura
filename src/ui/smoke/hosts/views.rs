@@ -85,6 +85,7 @@ fn rig() -> Rig {
         icon: "document-edit-symbolic",
         widget: scroller.clone().upcast(),
         focus: Some(text.clone().upcast()),
+        follows_caret: false,
     })
     .expect("the Manuscript view registers");
     host.install_actions(&window, &app);
@@ -181,6 +182,7 @@ fn test_view() -> (gtk::Button, ViewItem) {
         icon: "view-list-symbolic",
         widget: entry.clone().upcast(),
         focus: Some(entry.clone().upcast()),
+        follows_caret: false,
     };
     (entry, item)
 }

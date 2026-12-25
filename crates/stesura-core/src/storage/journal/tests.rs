@@ -2,7 +2,9 @@ use super::lock::LOCK_NAME;
 use super::record::{FileWrite, Intent as Record, OperationKind};
 use super::*;
 use crate::document::model::{DarlingId, NoteId, SectionId};
-use crate::document::{BookDocument, Darling, DarlingOrigin, Note, NoteTarget, SectionNote};
+use crate::document::{
+    BookDocument, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+};
 use crate::manuscript::Manuscript;
 use crate::markdown::parse_item_body;
 use crate::storage::tests::snapshot;
@@ -362,6 +364,7 @@ fn malformed_journal_is_preserved_without_writes() {
 
 fn item_note(order: i64, text: &str) -> Note {
     Note {
+        role: NoteRole::Page,
         id: NoteId::new(),
         target: NoteTarget::Book,
         order,
@@ -371,8 +374,11 @@ fn item_note(order: i64, text: &str) -> Note {
 
 fn item_darling(order: i64, chapter: Uuid, text: &str) -> Darling {
     Darling {
+        kind: DarlingKind::Passage,
+        cut: None,
         id: DarlingId::new(),
         origin: Some(DarlingOrigin {
+            title: None,
             chapter,
             section: None,
             before: "prima".to_owned(),

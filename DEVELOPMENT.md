@@ -1713,3 +1713,45 @@ Requirement IDs: FR-16, FR-18, FR-24 (bible 4.3 `type.scene-break`, 4.4 `page.mi
 **Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
 
 **Next step.** Milestone 7.
+
+## Milestone 7 mockup check, notes, placeholders and Darlings (2026-12-25)
+
+Requirement IDs: FR-22, FR-23, FR-30, FR-38; NOT-01, NOT-02, NOT-04, NOT-05, BEN-05, BEN-07, UX-14, UX-17; gaps G-09, G-10, G-11. Owner request in the project chat, 2026-12-25: start Milestone 7. The branch contains PR #42, which merges first.
+
+**Core (lanes 7-A to 7-C).**
+- Notes, placeholders and Darlings are edits of `EditingSession`: they share the 50 steps of the book's Undo, and are saved by the journaled document write.
+- A placeholder is one atom of the text, so it moves with its paragraph. Cut and paste inside the book carries it as a `Passage` with its identity; the plain text on the clipboard and the reading text of the book do not contain it.
+- A deleted chapter that has text becomes a Darling. Restore finds the place by chapter and nearby words, after changes and after a restart, and asks when it cannot.
+- **Addition to ADR-15, not yet approved by the owner:** optional header keys `role` (note), `kind`, `cut` and `[origin] title` (Darling). They are in `docs/FILE-FORMAT.md`; files without them read as before.
+
+**Interface (lanes 7-D to 7-F).**
+- Views Notes (Ctrl+2) and Darlings (Ctrl+3), so the switcher and the bottom bar of the narrow window now show. The short note of a chapter is under its BOOK row.
+- Shift+Ctrl+X inserts a placeholder or opens the one beside the caret; Ctrl+J and Shift+Ctrl+J walk them; Resolve offers Undo. A flag in the BOOK row says that a chapter has open ones.
+- Shift+Ctrl+D, the context menu of the text and a drop on the MARGIN pane move the selection to the Darlings; the row menu has Move to Darlings.
+- MARGIN sections Placeholders, Darlings from this chapter and the link to the notes page. Go to (Ctrl+L) also finds notes and placeholders.
+- Undo and Redo run from any view and show the view of the change.
+
+**Evidence.** Development container, debug build, synthetic data. Core: 986, 3 and 1 passed; the fault tests stop a note, placeholder, cut, restore, chapter deletion and chapter return at every journal step. Application: 391 passed. New scenarios in `src/ui/smoke/author_tools.rs`; `tests/keyboard_smoke.py` drives every new action by keys. Green in the English and fixture builds: application smoke, keyboard smoke, Clippy with `-D warnings`, Python contract tests. The interface scenarios were written after their code and were not seen failing for it. NFR-04 (recorded, not gated): window build p95 55.2 ms bare, 114.6 ms with 20 entries; the figure of 6A, 21.8 ms, comes from another host.
+
+**Means of capture.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, debug build, compared by eye. The container has neither the fonts nor the blue accent of the mockups, and Xvfb has no compositor, so popovers have no arrow, shadow or round corners there.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | deviation fixed | chapter notes under the BOOK rows, Placeholders, Darlings from this chapter and the notes link; section headings now in capitals and notes aligned with the titles. Cards belong to M14, the Outline view to M8 |
+| 08 | matches | Xvfb capture: Move to Darlings is the last group of the row menu; Page Kind… comes in M13 and Export Chapter… in M15 |
+| 11 | CANON GAP | popover with text, hint and Resolve; its text had the line height of the page, fixed. Decisions assumed: the mark shows the reminder and not words of the text, and resolved placeholders leave the list |
+| 14 | CANON GAP | notes page on the sheet with its heading; the padding of the sheet was missing, fixed. Decisions assumed: notes are plain prose without headings and lists, and a button leads to the notes of the book |
+| 17 | deviation fixed | origin, day and Restore for each Darling; Restore had the accent of the dark scheme, hard to read on paper, and now has the light one. A deleted chapter shows its chapter and title, without the words Deleted scene |
+
+02, 03, 09, 12, 23, 24, 25, 27 and 28 were captured again because the header and the panes changed, and looked at: no new deviation seen.
+
+**Open.**
+- Dragging text inside the page drops the placeholders in it, because GTK drops plain text; cut and paste keeps them. Undo brings them back.
+- The five assumed decisions above and in the design bible, and the header keys, wait for the owner.
+- No export exists yet, so "never exported" is proved on the reading text only (MC-01).
+
+**Defect found by CI.** The Italian heading "Darlings di questo capitolo" made the MARGIN pane wider than its 260 px, and the Italian smoke timed out waiting for the default width. Pane headings and the notes link now wrap, and add rows can shrink. Reproduced and then seen passing in the container, with a locale built by `localedef` under `/tmp`.
+
+**Not run.** Release-profile smoke, Android build and Flatpak (CI decides), real GNOME, Orca, high contrast, a real pointer drag.
+
+**Next step.** Merge PR #42, then this work; then Milestone 8.

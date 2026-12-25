@@ -14,16 +14,15 @@
 
 use super::ordered::{Keyed, Ordered};
 use super::{HostError, Owner};
+use crate::ui::style;
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Space before a section heading, in pixels (bible 6.3: 18 px top).
+/// Space before a section without a heading, that of a heading (bible 6.3: 18 px top).
 const HEADING_TOP: i32 = 18;
-/// Space at the start of a section heading and its body (bible 6.3: 12 px).
+/// Space at the sides of the body of a section (bible 6.3: 12 px).
 const SECTION_START: i32 = 12;
-/// Space between a section heading and its body.
-const HEADING_GAP: i32 = 6;
 
 /// One section of the MARGIN pane.
 pub(in crate::ui) struct MarginSection {
@@ -35,9 +34,9 @@ pub(in crate::ui) struct MarginSection {
     /// The canonical order; lower comes first. Take it
     /// from `order_of(MARGIN_ORDER, id)` for a listed id.
     pub(in crate::ui) order: u32,
-    /// The visible heading, translated when called.
+    /// The visible heading, translated when called; empty for none.
     pub(in crate::ui) heading: fn() -> String,
-    /// The section body.
+    /// The section body. While it is not visible the heading is hidden too.
     pub(in crate::ui) widget: gtk::Widget,
 }
 
@@ -91,18 +90,21 @@ impl MarginHost {
     /// `HostError::DuplicateId` when a section with that id exists, whatever
     /// its owner; nothing changes.
     pub(in crate::ui) fn add(&self, section: MarginSection) -> Result<(), HostError> {
-        let heading = gtk::Label::builder()
-            .label((section.heading)())
-            .xalign(0.0)
-            .margin_start(SECTION_START)
-            .margin_top(HEADING_TOP)
-            .margin_bottom(HEADING_GAP)
-            .build();
-        heading.add_css_class("pane-heading");
-        heading.add_css_class("caption-heading");
+        let heading = style::pane_heading(&(section.heading)());
         section.widget.set_margin_start(SECTION_START);
         section.widget.set_margin_end(SECTION_START);
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        // A section that is one control needs no heading over it.
+        heading.set_visible(!heading.label().is_empty());
+        if !heading.is_visible() {
+            section.widget.set_margin_top(HEADING_TOP);
+        }
+        // A section with nothing to show takes its heading away with it.
+        section
+            .widget
+            .bind_property("visible", &root, "visible")
+            .sync_create()
+            .build();
         root.append(&heading);
         root.append(&section.widget);
 

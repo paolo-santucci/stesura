@@ -69,6 +69,29 @@ CHAPTERS = (
 )
 # The chapter the mockups show, counted from 1.
 CURRENT = 3
+# The short notes under the chapter rows of mockup 14.
+OUTLINE = {
+    "The Harbour Office": "Elio is offered the lamp and does not refuse.",
+    "The Night Ferry": "He leaves without deciding to.",
+    "Fog Signals": "First night alone; the wrong light.",
+}
+NIGHT_FERRY_NOTES = (
+    "Elio leaves without deciding to: the reader should feel the ferry decide for him.\n\n"
+    "The light is seen three times. Only the third is his.\n\n"
+    "Marta knows about the letter. She does not say it here.\n"
+)
+BOOK_NOTES = "Every chapter ends with somebody waiting.\n"
+# (chapter it was cut from, day, text), oldest first (mockup 17).
+DARLINGS = (
+    ("Salt and Paraffin", "2026-12-09", "Nobody had ever drowned in Porto Alto on a weekday."),
+    ("The Harbour Office", "2026-12-14",
+     "Signora Ferri kept the ledger the way other women kept a garden: weeded, watered, and "
+     "closed to visitors."),
+    ("The Night Ferry", "2026-12-22", "The sea had the patience of a creditor."),
+)
+# The words the mark of mockup 11 follows, and its reminder.
+MARKED_WORDS = "the steps with a lantern"
+REMINDER = "Check the ferry timetable for 1958: did it still stop at Capraia?"
 
 
 def seed_library(library):
@@ -86,8 +109,33 @@ def seed_library(library):
         lines += ["", "[[chapters]]", f'id = "{chapter}"', 'kind = "chapter"',
                   f'title = "{title}"', f'file = "{file}"']
         (book / file).write_text(prose.rstrip("\n") + "\n" if prose else "", encoding="utf-8")
+    seed_items(book, book_id)
     (book / "book.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return book
+
+
+def seed_items(book, book_id):
+    """Writes the placeholder, the notes and the Darlings of the mockups."""
+    def item(folder, name, header, body):
+        (book / folder).mkdir(exist_ok=True)
+        text = f"+++\nschema_version = 2\n{header}\n+++\n\n{body}"
+        (book / folder / f"{uuid.uuid5(book_id, name)}.md").write_text(text, encoding="utf-8")
+
+    def chapter(title):
+        return uuid.uuid5(book_id, title)
+
+    ferry = book / "manuscript" / f"{chapter('The Night Ferry')}.md"
+    mark = f"{MARKED_WORDS} [{REMINDER}]{{#p-{uuid.uuid5(book_id, 'mark')} .placeholder}}"
+    ferry.write_text(ferry.read_text(encoding="utf-8").replace(MARKED_WORDS, mark), encoding="utf-8")
+    for order, (title, note) in enumerate(OUTLINE.items()):
+        target = f'target = {{ kind = "chapter", id = "{chapter(title)}" }}'
+        item("notes", f"outline {title}", f'order = {order}\nrole = "outline"\n{target}', note + "\n")
+    target = f'target = {{ kind = "chapter", id = "{chapter("The Night Ferry")}" }}'
+    item("notes", "page", f"order = 10\n{target}", NIGHT_FERRY_NOTES)
+    item("notes", "book", 'order = 11\ntarget = { kind = "book" }', BOOK_NOTES)
+    for order, (title, day, text) in enumerate(DARLINGS):
+        origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
+        item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
 
 
 def gtk_settings(config):
@@ -197,6 +245,22 @@ def go_to(_book):
     time.sleep(SETTLE)
 
 
+def placeholder(_book):
+    manuscript(False, True)
+    # To the mark of the chapter, whose popover the shortcut then opens.
+    press("ctrl+j", "ctrl+shift+x")
+
+
+def notes(_book):
+    manuscript(True, False)
+    press("ctrl+2")
+
+
+def darlings(_book):
+    manuscript(False, False)
+    press("ctrl+3")
+
+
 def main_menu(_book):
     manuscript(False, False)
     press("F10")
@@ -257,7 +321,10 @@ STATES = {
     "03": lambda _book: manuscript(False, False),
     "08": row_menu,
     "09": go_to,
+    "11": placeholder,
     "12": main_menu,
+    "14": notes,
+    "17": darlings,
     "21": features,
     "23": shortcuts,
     "24": delete_toast,

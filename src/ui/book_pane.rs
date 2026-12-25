@@ -21,7 +21,7 @@ use super::hosts::menu_host::MenuHost;
 use super::style;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, glib, pango};
 use row_menu::RowMenu;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,6 +30,13 @@ use uuid::Uuid;
 
 /// Minimum row height in pixels (bible 6.3: pane rows are at least 34 px).
 pub(crate) const ROW_MIN_HEIGHT: i32 = 34;
+
+/// Lines of the short note that a row shows.
+const NOTE_LINES: i32 = 2;
+/// Side padding of a libadwaita button with text, the note's own indent.
+const NOTE_PADDING: i32 = 17;
+/// Space above and below the lines of a row.
+const ROW_PADDING: i32 = 4;
 
 /// One chapter as the pane is told about it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +47,10 @@ pub(crate) struct Chapter {
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
+    /// The short note under the title; empty when there is none.
+    pub(crate) note: String,
+    /// Open placeholders in the chapter.
+    pub(crate) placeholders: usize,
 }
 
 /// What the BOOK pane shows: the chapters in book order and the chapter that
@@ -64,6 +75,10 @@ pub(crate) struct Row {
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
+    /// The short note; empty when there is none.
+    pub(crate) note: String,
+    /// Open placeholders in the chapter.
+    pub(crate) placeholders: usize,
 }
 
 impl Row {
@@ -78,12 +93,27 @@ impl Row {
         let plural_count = u32::try_from(self.words).unwrap_or(u32::MAX);
         let count = ngettext("{count} word", "{count} words", plural_count)
             .replace("{count}", &self.words.to_string());
-        format!(
-            "{}, {}, {count}",
+        let mut parts = vec![
             chapter_label::numbered(self.number),
-            self.title
-        )
+            self.title.clone(),
+            count,
+        ];
+        if self.placeholders > 0 {
+            parts.push(open_placeholders(self.placeholders));
+        }
+        parts.join(", ")
     }
+}
+
+/// "2 open placeholders", the words of the flag in a row.
+fn open_placeholders(count: usize) -> String {
+    let plural_count = u32::try_from(count).unwrap_or(u32::MAX);
+    ngettext(
+        "{count} open placeholder",
+        "{count} open placeholders",
+        plural_count,
+    )
+    .replace("{count}", &count.to_string())
 }
 
 /// The rows of a snapshot and which of them is selected.
@@ -107,6 +137,8 @@ impl Snapshot {
                 number: index + 1,
                 title: chapter_label::list_title(Some(&chapter.title)),
                 words: chapter.words,
+                note: chapter.note.clone(),
+                placeholders: chapter.placeholders,
             })
             .collect();
         let selected = self.chapters.iter().position(|c| c.id == self.caret);
@@ -199,12 +231,17 @@ pub(crate) fn plan_drop(rows: &[Row], dragged: Uuid, target: Uuid) -> Option<(Uu
     Some((dragged, to))
 }
 
+/// Opens the short note of a chapter at a widget of the pane.
+pub(crate) type OpenNote = Box<dyn Fn(Uuid, &gtk::Widget)>;
+
 /// What the pane asks of its owner.
 pub(crate) struct Callbacks {
     /// A row was activated: move the caret into this chapter.
     pub(crate) on_activate: Box<dyn Fn(Uuid)>,
     /// Move this chapter so it ends at this index (drag, menu or shortcut).
     pub(crate) on_move: Box<dyn Fn(Uuid, usize)>,
+    /// The short note of this chapter was activated; the widget is its place.
+    pub(crate) on_note: OpenNote,
     /// The "New chapter" row was activated.
     pub(crate) on_new_chapter: Box<dyn Fn()>,
 }
@@ -215,6 +252,10 @@ struct RowWidgets {
     number: gtk::Label,
     title: gtk::Label,
     words: gtk::Label,
+    /// Shown while the chapter has open placeholders.
+    flag: gtk::Image,
+    note: gtk::Button,
+    note_text: gtk::Label,
 }
 
 /// Shared pane state; every closure of the pane holds an `Rc` to it.
@@ -258,18 +299,7 @@ impl BookPane {
             .vexpand(true)
             .build();
 
-        let new_chapter_label = label_of("win.new-chapter");
-        let new_chapter = gtk::Button::builder()
-            .child(
-                &adw::ButtonContent::builder()
-                    .icon_name("list-add-symbolic")
-                    .label(new_chapter_label)
-                    .halign(gtk::Align::Start)
-                    .build(),
-            )
-            .height_request(ROW_MIN_HEIGHT)
-            .build();
-        new_chapter.add_css_class("flat");
+        let new_chapter = style::add_row(&label_of("win.new-chapter"));
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&heading);
@@ -295,10 +325,6 @@ impl BookPane {
     }
 
     /// The row menu host: modules register their groups of the row menu here.
-    #[allow(
-        dead_code,
-        reason = "the first module that registers a group of the row menu is a later milestone: the shell registers Rename and the order group itself"
-    )]
     pub(crate) fn row_menu_host(&self) -> &MenuHost {
         self.row_menu.host()
     }
@@ -473,9 +499,50 @@ fn show_row(widgets: &RowWidgets, row: &Row) {
     widgets.number.set_label(&row.number.to_string());
     widgets.title.set_label(&row.title);
     widgets.words.set_label(&row.words.to_string());
+    widgets.flag.set_visible(row.placeholders > 0);
+    let flagged = open_placeholders(row.placeholders);
+    widgets.flag.set_tooltip_text(Some(&flagged));
+    show_note(widgets, row);
     widgets
         .row
         .update_property(&[gtk::accessible::Property::Label(&row.accessible_label())]);
+}
+
+/// Shows the short note of a row, or the prompt for one, which is in italics so
+/// that it is not read as a note.
+fn show_note(widgets: &RowWidgets, row: &Row) {
+    let empty = row.note.is_empty();
+    let prompt = gettext("What happens here…");
+    let look = pango::AttrList::new();
+    look.insert(pango::AttrInt::new_weight(pango::Weight::Normal));
+    if empty {
+        look.insert(pango::AttrInt::new_style(pango::Style::Italic));
+    }
+    let text = if empty { &prompt } else { &row.note };
+    widgets.note_text.set_attributes(Some(&look));
+    widgets.note_text.set_label(&text.replace('\n', " "));
+    let name =
+        gettext("Note on {chapter}").replace("{chapter}", &chapter_label::numbered(row.number));
+    widgets.note.update_property(&[
+        gtk::accessible::Property::Label(&name),
+        gtk::accessible::Property::Description(text),
+    ]);
+}
+
+/// The control under the title of a row that shows its short note and opens it.
+fn note_button() -> (gtk::Button, gtk::Label) {
+    let text = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .wrap_mode(pango::WrapMode::WordChar)
+        .lines(NOTE_LINES)
+        .ellipsize(pango::EllipsizeMode::End)
+        .build();
+    text.add_css_class("caption");
+    text.add_css_class("dim-label");
+    let button = gtk::Button::builder().child(&text).build();
+    button.add_css_class("flat");
+    (button, text)
 }
 
 /// Builds one row with its drag source and drop target.
@@ -490,10 +557,21 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
     words.add_css_class("numeric");
     words.add_css_class("caption");
     words.add_css_class("dim-label");
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    content.append(&number);
-    content.append(&title);
-    content.append(&words);
+    let flag = gtk::Image::from_icon_name("emoji-flags-symbolic");
+    flag.add_css_class("warning");
+    flag.set_margin_end(6);
+    let (note, note_text) = note_button();
+    // The start of the title lines up with the text of the note button under it.
+    title.set_margin_start(NOTE_PADDING);
+    let content = gtk::Grid::builder()
+        .margin_top(ROW_PADDING)
+        .margin_bottom(ROW_PADDING)
+        .build();
+    content.attach(&number, 0, 0, 1, 1);
+    content.attach(&title, 1, 0, 1, 1);
+    content.attach(&flag, 2, 0, 1, 1);
+    content.attach(&words, 3, 0, 1, 1);
+    content.attach(&note, 1, 1, 3, 1);
     let list_row = gtk::ListBoxRow::builder()
         .child(&content)
         .height_request(ROW_MIN_HEIGHT)
@@ -503,10 +581,21 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
         number,
         title,
         words,
+        flag,
+        note,
+        note_text,
     };
     show_row(&widgets, row);
 
     let id = row.id;
+    widgets.note.connect_clicked({
+        let state = Rc::downgrade(state);
+        move |note| {
+            if let Some(state) = state.upgrade() {
+                (state.callbacks.on_note)(id, note.upcast_ref());
+            }
+        }
+    });
     let source = gtk::DragSource::builder()
         .actions(gdk::DragAction::MOVE)
         .build();
@@ -553,6 +642,8 @@ mod tests {
                     id: *id,
                     title: title.to_owned(),
                     words,
+                    note: String::new(),
+                    placeholders: 0,
                 })
                 .collect(),
             caret: ids[caret],
@@ -598,6 +689,8 @@ mod tests {
                 number,
                 title: title.to_owned(),
                 words,
+                note: String::new(),
+                placeholders: 0,
             })
         };
         assert_eq!(
@@ -627,12 +720,41 @@ mod tests {
             id: Uuid::new_v4(),
             title: "New".into(),
             words: 0,
+            note: String::new(),
+            placeholders: 0,
         };
         next.chapters.push(fresh.clone());
         let edits = reconcile(&old, &next.rows().rows);
         assert_eq!(edits.len(), 2);
         assert!(matches!(&edits[0], RowEdit::Update(row) if row.id == ids[2] && row.words == 6));
         assert!(matches!(&edits[1], RowEdit::Insert { row, at: 3 } if row.id == fresh.id));
+    }
+
+    #[test]
+    fn a_changed_note_updates_its_row_alone() {
+        let ids = ids();
+        let old = snapshot(&ids, 0).rows().rows;
+        let mut next = snapshot(&ids, 0);
+        next.chapters[1].note = "Marta with the lantern.".to_owned();
+        let edits = reconcile(&old, &next.rows().rows);
+        assert_eq!(edits.len(), 1);
+        assert!(matches!(&edits[0], RowEdit::Update(row) if row.id == ids[1]
+            && row.note == "Marta with the lantern."));
+    }
+
+    #[test]
+    fn a_row_says_how_many_placeholders_are_open() {
+        let ids = ids();
+        let mut book = snapshot(&ids, 0);
+        assert_eq!(
+            book.rows().rows[0].accessible_label(),
+            "Chapter 1, Arrival, 10 words"
+        );
+        book.chapters[0].placeholders = 2;
+        assert_eq!(
+            book.rows().rows[0].accessible_label(),
+            "Chapter 1, Arrival, 10 words, 2 open placeholders"
+        );
     }
 
     #[test]
@@ -651,6 +773,8 @@ mod tests {
                     number: 2,
                     title: "Middle".to_owned(),
                     words: 5,
+                    note: String::new(),
+                    placeholders: 0,
                 }),
             ]
         );

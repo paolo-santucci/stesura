@@ -87,9 +87,12 @@ pub(in crate::ui) const ROW_MENU: &[Slot] = &[
     },
 ];
 
+/// The id of the view that holds the text of the book.
+pub(in crate::ui) const MANUSCRIPT_VIEW: &str = "manuscript";
+
 /// The views of the switcher; the Manuscript view comes first.
 pub(in crate::ui) const VIEW_ORDER: &[(&str, u32)] = &[
-    ("manuscript", 0),
+    (MANUSCRIPT_VIEW, 0),
     ("notes", 100),
     ("outline", 200),
     ("darlings", 300),

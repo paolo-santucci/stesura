@@ -227,6 +227,10 @@ fn actions(names: &[&str]) -> Vec<String> {
             if *name == TEST_ACTION {
                 return TEST_LABEL.to_owned();
             }
+            if *name == "win.delete-chapter" {
+                // The row names the command by its result (mockup 08).
+                return gettextrs::gettext("Move to Darlings");
+            }
             let row = SHORTCUTS
                 .iter()
                 .find(|row| row.action == *name)
@@ -267,16 +271,31 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     // The first row cannot move up and the last cannot move down: absent, not insensitive.
     // Rename is on every row, in its own group: one separator before the moves.
     for (index, expected) in [
-        (0, actions(&["win.rename-chapter", "win.move-chapter-down"])),
+        (
+            0,
+            actions(&[
+                "win.rename-chapter",
+                "win.move-chapter-down",
+                "win.delete-chapter",
+            ]),
+        ),
         (
             1,
             actions(&[
                 "win.rename-chapter",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
+                "win.delete-chapter",
             ]),
         ),
-        (2, actions(&["win.rename-chapter", "win.move-chapter-up"])),
+        (
+            2,
+            actions(&[
+                "win.rename-chapter",
+                "win.move-chapter-up",
+                "win.delete-chapter",
+            ]),
+        ),
     ] {
         place_caret_in_first_chapter();
         let (x, y) = pane.centre(index);
@@ -286,7 +305,11 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             dump(pane.popover.upcast_ref(), 0);
         }
         assert_eq!(pane.shown().actions, expected, "row {index} of three");
-        assert_eq!(pane.shown().separators, 1, "two groups have one separator");
+        assert_eq!(
+            pane.shown().separators,
+            2,
+            "three groups have two separators"
+        );
         pane.close_menu();
     }
 
@@ -305,7 +328,11 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         );
         assert_eq!(
             pane.shown().actions,
-            actions(&["win.rename-chapter", "win.move-chapter-up"]),
+            actions(&[
+                "win.rename-chapter",
+                "win.move-chapter-up",
+                "win.delete-chapter",
+            ]),
             "{how}: the entries differ"
         );
         pane.close_menu();
@@ -368,9 +395,10 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.rename-chapter",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
-                TEST_ACTION
+                TEST_ACTION,
+                "win.delete-chapter",
             ]),
-            separators: 2,
+            separators: 3,
         },
         "the export group follows the order group after one separator"
     );
@@ -380,7 +408,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     run_loop_for(Duration::from_millis(100));
     assert_eq!(
         pane.shown().separators,
-        1,
+        2,
         "the removed group left a separator"
     );
     assert!(!pane.shown().actions.iter().any(|name| name == TEST_LABEL));

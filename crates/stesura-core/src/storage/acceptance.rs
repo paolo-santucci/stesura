@@ -922,6 +922,7 @@ fn item_writes_never_touch_or_add_index_files() {
         let mut next = opened.document().clone();
         let chapter = opened.manifest.chapters[0].id;
         next.set_notes(vec![crate::document::Note {
+            role: crate::document::NoteRole::Page,
             id: crate::document::model::NoteId::new(),
             target: crate::document::NoteTarget::Chapter(chapter),
             order: 0,

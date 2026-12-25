@@ -11,6 +11,8 @@
 //! placeholder or section marker (MR-07).
 
 use super::model::{AnchorId, Body, DarlingId, NoteId, SectionId};
+use super::plain_text::{plain_text, Reminders};
+use crate::markdown::{parse_body, serialise_body};
 use uuid::Uuid;
 
 /// What a note is attached to.
@@ -26,6 +28,16 @@ pub enum NoteTarget {
     Anchor(AnchorId),
 }
 
+/// Which of the two notes of a target a note is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum NoteRole {
+    /// The notes page: free text shown in the Notes view.
+    #[default]
+    Page,
+    /// The short note shown under a chapter in the BOOK pane and on its card.
+    Outline,
+}
+
 /// An author's note and the target it is attached to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
@@ -33,10 +45,78 @@ pub struct Note {
     pub id: NoteId,
     /// What the note is attached to.
     pub target: NoteTarget,
+    /// Which note of that target it is.
+    pub role: NoteRole,
     /// Position in the list of notes: notes are listed by `(order, id)` (FR-32).
     pub order: i64,
     /// The note's content.
     pub body: Body,
+}
+
+impl Note {
+    /// The visible text, in the offsets a history step answers with.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.body.visible_text()
+    }
+}
+
+/// The calendar day a passage was cut, in the author's own time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CutDate {
+    year: u16,
+    month: u8,
+    day: u8,
+}
+
+impl CutDate {
+    /// A day of the Gregorian calendar, or `None` when there is no such day.
+    #[must_use]
+    pub fn new(year: u16, month: u8, day: u8) -> Option<Self> {
+        let leap =
+            year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+        let days = match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if leap => 29,
+            2 => 28,
+            _ => return None,
+        };
+        ((1..=9999).contains(&year) && (1..=days).contains(&day)).then_some(Self {
+            year,
+            month,
+            day,
+        })
+    }
+
+    /// The year, from 1 to 9999.
+    #[must_use]
+    pub fn year(self) -> u16 {
+        self.year
+    }
+
+    /// The month, from 1 to 12.
+    #[must_use]
+    pub fn month(self) -> u8 {
+        self.month
+    }
+
+    /// The day of the month, from 1.
+    #[must_use]
+    pub fn day(self) -> u8 {
+        self.day
+    }
+}
+
+/// What was set aside.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum DarlingKind {
+    /// A passage cut from the text.
+    #[default]
+    Passage,
+    /// The text of a deleted chapter. The chapter itself waits in the deletion
+    /// archive of the book, so restoring brings back its identity too.
+    Chapter,
 }
 
 /// Where a darling was set aside from (FR-33). It marks nothing in the chapter.
@@ -44,6 +124,9 @@ pub struct Note {
 pub struct DarlingOrigin {
     /// The chapter the passage came from.
     pub chapter: Uuid,
+    /// The title of that chapter when the passage was cut, if it had one. The
+    /// chapter may be gone when the author reads the origin.
+    pub title: Option<String>,
     /// The section it came from, if the chapter had a marked one there.
     pub section: Option<SectionId>,
     /// The words just before the passage; empty when none were kept.
@@ -57,12 +140,26 @@ pub struct DarlingOrigin {
 pub struct Darling {
     /// Identity of the darling.
     pub id: DarlingId,
+    /// What it is: a passage, or the text of a deleted chapter.
+    pub kind: DarlingKind,
+    /// The day it was cut; `None` when the file does not say.
+    pub cut: Option<CutDate>,
     /// Where it came from; `None` when the origin is unknown.
     pub origin: Option<DarlingOrigin>,
     /// Position in the list of Darlings: listed by `(order, id)`.
     pub order: i64,
     /// The set-aside content.
     pub body: Body,
+}
+
+impl Darling {
+    /// The words of the Darling for its author to read: a scene break is three
+    /// asterisks and a placeholder is its reminder in brackets.
+    #[must_use]
+    pub fn reading_text(&self) -> String {
+        // The stored body keeps identifiers as source; reading types them again.
+        plain_text(&parse_body(&serialise_body(&self.body)), Reminders::Shown)
+    }
 }
 
 /// The data stored for one section of a chapter (FR-31).
@@ -99,12 +196,15 @@ mod tests {
     #[test]
     fn note_and_darling_bodies_are_body_values() {
         let note = Note {
+            role: NoteRole::Page,
             id: NoteId::new(),
             target: NoteTarget::Book,
             order: 0,
             body: body("n"),
         };
         let darling = Darling {
+            kind: DarlingKind::Passage,
+            cut: None,
             id: DarlingId::new(),
             origin: None,
             order: 0,
@@ -114,6 +214,25 @@ mod tests {
         let _: &Body = &darling.body;
         assert_eq!(note.body, body("n"));
         assert_eq!(darling.body, body("d"));
+    }
+
+    #[test]
+    fn a_cut_date_is_a_real_day() {
+        for (year, month, day) in [(2026, 12, 25), (2024, 2, 29), (2000, 2, 29), (1, 1, 1)] {
+            let date = CutDate::new(year, month, day).unwrap();
+            assert_eq!((date.year(), date.month(), date.day()), (year, month, day));
+        }
+        for (year, month, day) in [
+            (2026, 2, 29),
+            (1900, 2, 29),
+            (2026, 4, 31),
+            (2026, 13, 1),
+            (2026, 0, 1),
+            (2026, 1, 0),
+            (0, 1, 1),
+        ] {
+            assert_eq!(CutDate::new(year, month, day), None);
+        }
     }
 
     #[test]
@@ -136,6 +255,7 @@ mod tests {
     #[test]
     fn darling_origin_holds_chapter_section_and_nearby_words() {
         let origin = DarlingOrigin {
+            title: None,
             chapter: Uuid::new_v4(),
             section: Some(SectionId::new()),
             before: "the words before".to_owned(),

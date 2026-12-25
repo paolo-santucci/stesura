@@ -16,7 +16,7 @@
 //! discards the redo branch first (EC-17), so the open group is always the
 //! newest thing in the history.
 
-use super::change_report::{ChangeReport, Place};
+use super::change_report::{ChangeReport, NoteSubject, Place};
 use super::grouping::{decide, ends_word, Decision, EditIntent, EditShape, GroupKind, OpenGroup};
 use super::user_action::UserActionEnd;
 use crate::document::model::ChapterDocument;
@@ -49,6 +49,8 @@ pub(super) struct Entry {
     /// Forward changes in application order, each range in the coordinates
     /// left by the previous change.
     changes: Vec<ChapterChange>,
+    /// The note the entry edited; its carets are then offsets in that note.
+    note: Option<NoteSubject>,
     kind: GroupKind,
     last_edit_at: Duration,
     ends_word: bool,
@@ -61,6 +63,8 @@ pub(super) struct TextRecord {
     pub caret_before: Position,
     pub caret_after: Position,
     pub changes: Vec<ChapterChange>,
+    /// The note edited, when the edit was not in the manuscript.
+    pub note: Option<NoteSubject>,
 }
 
 /// The entry to apply for an Undo or a Redo, with what the view needs.
@@ -74,6 +78,8 @@ pub(super) struct Replay<'a> {
     pub place: Option<Place>,
     /// Inverse of the forward changes for Undo, the forward changes for Redo.
     pub report: ChangeReport,
+    /// The note the entry edited, if any.
+    pub note: Option<NoteSubject>,
 }
 
 /// One text edit that an open user action holds back from the history: the
@@ -246,6 +252,7 @@ impl History {
             caret_before: record.caret_before,
             caret_after: record.caret_after,
             changes,
+            note: record.note,
             kind: shape.group_kind(),
             last_edit_at: shape.at,
             ends_word: ends_word(shape.replacement),
@@ -271,12 +278,36 @@ impl History {
             caret_before,
             caret_after,
             changes,
+            note: None,
             kind: GroupKind::Single,
             last_edit_at: at,
             ends_word: false,
         });
         self.evict_oldest_beyond_limit();
         self.cursor = self.closed.len();
+    }
+
+    /// Puts `after` in place of the end state of the latest entry, when that
+    /// entry is one text step that ended exactly in `live` and nothing has been
+    /// undone since. Returns whether it did.
+    ///
+    /// It lets an edit complete the one before it, as the reminder typed right
+    /// after a placeholder was inserted does: one Undo removes both.
+    pub(super) fn amend_latest(&mut self, live: &Manuscript, after: &Manuscript) -> bool {
+        if self.open.is_some() || !self.deferred.is_empty() || self.cursor != self.closed.len() {
+            return false;
+        }
+        let Some(entry) = self.closed.back_mut() else {
+            return false;
+        };
+        let [Step::Text { after: end, .. }] = entry.steps.as_mut_slice() else {
+            return false;
+        };
+        if !end.shares(live) {
+            return false;
+        }
+        *end = after.clone();
+        true
     }
 
     /// Starts a user action, or nests inside the one that is running. The
@@ -420,6 +451,7 @@ impl History {
             caret: entry.caret_before,
             place: report.place(),
             report,
+            note: entry.note,
         })
     }
 
@@ -436,6 +468,7 @@ impl History {
             caret: entry.caret_after,
             place: report.place(),
             report,
+            note: entry.note,
         })
     }
 
@@ -513,6 +546,7 @@ mod tests {
         history.record_text(
             &shape,
             TextRecord {
+                note: None,
                 before,
                 after: live.clone(),
                 caret_before: start,
@@ -539,6 +573,7 @@ mod tests {
         history.record_text(
             &shape,
             TextRecord {
+                note: None,
                 before,
                 after: live.clone(),
                 caret_before: end,

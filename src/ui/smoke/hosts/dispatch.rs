@@ -39,6 +39,7 @@ fn view(id: &'static str) -> HostItem {
         icon: "view-list-symbolic",
         widget: gtk::Button::new().upcast(),
         focus: None,
+        follows_caret: false,
     })
 }
 

@@ -14,7 +14,14 @@ import sys
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WIDE = (1440, 900)
 NARROW = (400, 860)
-MOCKUPS = ("01", "02", "03", "08", "09", "12", "21", "23", "24", "25", "26", "27", "28")
+# The mockups each check compares, by the heading of its checkpoint in DEVELOPMENT.md.
+CHECKS = {
+    "Milestone 6A mockup check": (
+        "01", "02", "03", "08", "09", "12", "21", "23", "24", "25", "26", "27", "28",
+    ),
+    "Milestone 7 mockup check": ("01", "08", "11", "14", "17"),
+}
+MOCKUPS = tuple(sorted({number for numbers in CHECKS.values() for number in numbers}))
 NARROW_MOCKUPS = ("27", "28")
 
 

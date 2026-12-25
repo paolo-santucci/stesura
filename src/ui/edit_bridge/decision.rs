@@ -83,7 +83,7 @@ pub(super) fn needs_sanitising(text: &str) -> bool {
 ///
 /// Clean text is returned borrowed. The scan and the rewrite are single
 /// passes, so the cost is linear in the size of the text.
-pub(super) fn sanitize_paste(text: &str) -> Cow<'_, str> {
+pub(in crate::ui) fn sanitize_paste(text: &str) -> Cow<'_, str> {
     if !needs_sanitising(text) {
         return Cow::Borrowed(text);
     }

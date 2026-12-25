@@ -43,9 +43,10 @@
 //!
 //! # Sensitivity
 //!
-//! Undo and Redo follow `can_undo` and `can_redo`. They are refreshed after
-//! every action of this module and on every change of the buffer, which is
-//! when the bridge has just recorded a typing edit. The refresh reads the
+//! Undo and Redo follow `can_undo` and `can_redo`; the other actions need the
+//! Manuscript on screen. They are refreshed after every action of this module,
+//! on every change of the buffer, which is when the bridge has just recorded a
+//! typing edit, after every refresh of the chrome and when the view changes. The refresh reads the
 //! session with `try_borrow` and skips when a call holds it.
 //!
 //! The module draws nothing: no token, anatomy or motion of the UI canon is
@@ -130,12 +131,15 @@ pub(super) struct Availability {
     pub(super) can_redo: bool,
     /// The book can no longer be read: only a reopen helps (FR-27).
     pub(super) requires_reopen: bool,
+    /// The Manuscript is the view on screen, so its selection can be seen.
+    pub(super) manuscript_shown: bool,
 }
 
 /// Whether `action` is offered.
 ///
-/// Undo and Redo follow the history; the formatting actions are always offered,
-/// and an empty selection is answered by the session with `Unchanged`. After an
+/// Undo and Redo follow the history, whichever view is shown. The formatting
+/// actions are offered while the Manuscript is, and an empty selection is
+/// answered by the session with `Unchanged`. After an
 /// unrecoverable failure nothing is offered.
 pub(super) fn is_enabled(action: EditAction, availability: Availability) -> bool {
     if availability.requires_reopen {
@@ -144,7 +148,7 @@ pub(super) fn is_enabled(action: EditAction, availability: Availability) -> bool
     match action {
         EditAction::Undo => availability.can_undo,
         EditAction::Redo => availability.can_redo,
-        _ => true,
+        _ => availability.manuscript_shown,
     }
 }
 
@@ -264,6 +268,20 @@ impl EditActions {
                 installed.refresh_sensitivity();
             }
         });
+        // A structural command and an edit of a note change no text.
+        let weak = Rc::downgrade(&installed);
+        editor.connect_chrome_refreshed(move || {
+            if let Some(installed) = weak.upgrade() {
+                installed.refresh_sensitivity();
+            }
+        });
+        let weak = Rc::downgrade(&installed);
+        let views = editor.page().hosts.views.stack();
+        views.connect_visible_child_notify(move |_| {
+            if let Some(installed) = weak.upgrade() {
+                installed.refresh_sensitivity();
+            }
+        });
         installed.refresh_sensitivity();
         installed
     }
@@ -329,6 +347,7 @@ fn availability_of(editor: &BookEditor) -> Option<Availability> {
         can_undo: session.can_undo(),
         can_redo: session.can_redo(),
         requires_reopen: session.requires_reopen(),
+        manuscript_shown: editor.shows_manuscript(),
     })
 }
 
@@ -495,6 +514,7 @@ mod tests {
             can_undo,
             can_redo,
             requires_reopen: false,
+            manuscript_shown: true,
         }
     }
 
@@ -544,6 +564,18 @@ mod tests {
     }
 
     #[test]
+    fn only_undo_and_redo_are_offered_while_another_view_is_shown() {
+        let elsewhere = Availability {
+            manuscript_shown: false,
+            ..available(true, true)
+        };
+        for action in EditAction::ALL {
+            let history = matches!(action, EditAction::Undo | EditAction::Redo);
+            assert_eq!(is_enabled(action, elsewhere), history, "{action:?}");
+        }
+    }
+
+    #[test]
     fn undo_and_redo_follow_the_history() {
         assert!(is_enabled(EditAction::Undo, available(true, false)));
         assert!(!is_enabled(EditAction::Redo, available(true, false)));
@@ -557,6 +589,7 @@ mod tests {
             can_undo: true,
             can_redo: true,
             requires_reopen: true,
+            manuscript_shown: true,
         };
         for action in EditAction::ALL {
             assert!(!is_enabled(action, broken), "{action:?}");

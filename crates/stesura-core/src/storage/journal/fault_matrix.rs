@@ -24,7 +24,9 @@ use super::fault;
 use super::record::{Intent as Record, OperationKind};
 use super::*;
 use crate::document::model::{DarlingId, NoteId, SectionId};
-use crate::document::{BookDocument, Darling, DarlingOrigin, Note, NoteTarget, SectionNote};
+use crate::document::{
+    BookDocument, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+};
 use crate::manuscript::{Manuscript, Position};
 use crate::markdown::{parse_body, parse_item_body};
 use std::collections::{BTreeMap, BTreeSet};
@@ -99,6 +101,7 @@ fn save_document(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<(
         .replace(0..3, "Due")
         .unwrap();
     let note = Note {
+        role: NoteRole::Page,
         id: NoteId::from_uuid(NOTE),
         target: NoteTarget::Book,
         order: 0,
@@ -158,6 +161,7 @@ fn save_edited(
 
 fn note_record(text: &str) -> Note {
     Note {
+        role: NoteRole::Page,
         id: NoteId::from_uuid(NOTE),
         target: NoteTarget::Book,
         order: 0,
@@ -167,8 +171,11 @@ fn note_record(text: &str) -> Note {
 
 fn darling_record(ids: Ids, text: &str) -> Darling {
     Darling {
+        kind: DarlingKind::Passage,
+        cut: None,
         id: DarlingId::from_uuid(DARLING),
         origin: Some(DarlingOrigin {
+            title: None,
             chapter: ids.chapters[0],
             section: None,
             before: "città".to_owned(),

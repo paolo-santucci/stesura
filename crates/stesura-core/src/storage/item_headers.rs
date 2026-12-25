@@ -5,8 +5,11 @@
 //! | Kind | Keys |
 //! |---|---|
 //! | section | `schema_version` only: the identifier is the file name |
-//! | note | `schema_version`, `order`, `target` (inline table: `kind` and, but for a book, `id`) |
-//! | Darling | `schema_version`, `order`, optional `[origin]` (`chapter`, `section`, `before`, `after`) |
+//! | note | `schema_version`, `order`, `target` (inline table: `kind` and, but for a book, `id`), optional `role` |
+//! | Darling | `schema_version`, `order`, optional `kind` and `cut`, optional `[origin]` (`chapter`, `title`, `section`, `before`, `after`) |
+//!
+//! An optional key is written only when it says something: an absent `role` is
+//! the notes page and an absent `kind` is a passage.
 //!
 //! A header that cannot be read is reported as an [`ItemDamage`] and the file is
 //! left alone. A key this build does not know never damages a header: it is
@@ -20,16 +23,21 @@ use super::load_report::ItemDamage;
 use super::manifest::SCHEMA_VERSION;
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use crate::document::model::{AnchorId, SectionId};
-use crate::document::{Darling, DarlingOrigin, Note, NoteTarget};
+use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget};
 use crate::Error;
-use toml_edit::{value, DocumentMut, InlineTable, Item, Table, TableLike};
+use toml_edit::{value, Date, Datetime, DocumentMut, InlineTable, Item, Table, TableLike};
 use uuid::Uuid;
 
 const SECTION_KEYS: [&str; 1] = ["schema_version"];
-const NOTE_KEYS: [&str; 3] = ["schema_version", "order", "target"];
+const NOTE_KEYS: [&str; 4] = ["schema_version", "order", "target", "role"];
 const TARGET_KEYS: [&str; 2] = ["kind", "id"];
-const DARLING_KEYS: [&str; 3] = ["schema_version", "order", "origin"];
-const ORIGIN_KEYS: [&str; 4] = ["chapter", "section", "before", "after"];
+const DARLING_KEYS: [&str; 5] = ["schema_version", "order", "kind", "cut", "origin"];
+const ORIGIN_KEYS: [&str; 5] = ["chapter", "title", "section", "before", "after"];
+
+/// The `role` of a note shown under its chapter.
+const OUTLINE_ROLE: &str = "outline";
+/// The `kind` of a Darling that holds the text of a deleted chapter.
+const CHAPTER_KIND: &str = "chapter";
 
 /// A header value and the number of keys it did not know.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +55,8 @@ pub(super) struct NoteHeader {
     pub(super) order: i64,
     /// What the note is attached to.
     pub(super) target: NoteTarget,
+    /// Which note of the target it is.
+    pub(super) role: NoteRole,
 }
 
 /// What a Darling header holds.
@@ -54,6 +64,10 @@ pub(super) struct NoteHeader {
 pub(super) struct DarlingHeader {
     /// Position in the list of Darlings.
     pub(super) order: i64,
+    /// What was set aside.
+    pub(super) kind: DarlingKind,
+    /// The day it was cut, when the header says.
+    pub(super) cut: Option<CutDate>,
     /// Where the passage came from, when the header says.
     pub(super) origin: Option<DarlingOrigin>,
 }
@@ -97,6 +111,36 @@ fn read_words(table: &dyn TableLike, key: &str) -> Result<String, ItemDamage> {
     Ok(words.to_owned())
 }
 
+/// Whether the header says `key = "marked"`; an absent key says no.
+///
+/// Any other value is an error, not a no: this build would drop what it does not
+/// understand when it writes the file back.
+fn read_flag(document: &DocumentMut, key: &str, marked: &str) -> Result<bool, ItemDamage> {
+    match document.get(key).map(Item::as_str) {
+        None => Ok(false),
+        Some(Some(text)) if text == marked => Ok(true),
+        Some(_) => Err(ItemDamage::InvalidHeader),
+    }
+}
+
+/// The day under `cut`: a TOML local date, without a time.
+fn read_cut(document: &DocumentMut) -> Result<Option<CutDate>, ItemDamage> {
+    let Some(item) = document.get("cut") else {
+        return Ok(None);
+    };
+    let Some(Datetime {
+        date: Some(Date { year, month, day }),
+        time: None,
+        offset: None,
+    }) = item.as_datetime()
+    else {
+        return Err(ItemDamage::InvalidHeader);
+    };
+    CutDate::new(*year, *month, *day)
+        .map(Some)
+        .ok_or(ItemDamage::InvalidHeader)
+}
+
 /// Parses a section header and returns how many keys it did not know.
 ///
 /// # Errors
@@ -119,7 +163,8 @@ pub(super) fn parse_section(header: &str) -> Result<usize, ItemDamage> {
 /// [`ItemDamage::UnsupportedVersion`] for another version;
 /// [`ItemDamage::InvalidHeader`] for a missing or non-integer `order`, a missing
 /// `target`, an unknown `kind`, a target that lacks the `id` its kind needs or
-/// has one it does not, and an `id` that is not lowercase and hyphenated.
+/// has one it does not, an `id` that is not lowercase and hyphenated, and a
+/// `role` other than `"outline"`.
 pub(super) fn parse_note(header: &str) -> Result<Parsed<NoteHeader>, ItemDamage> {
     let document = read_document(header)?;
     let order = read_order(&document)?;
@@ -145,6 +190,11 @@ pub(super) fn parse_note(header: &str) -> Result<Parsed<NoteHeader>, ItemDamage>
         value: NoteHeader {
             order,
             target: parsed_target,
+            role: if read_flag(&document, "role", OUTLINE_ROLE)? {
+                NoteRole::Outline
+            } else {
+                NoteRole::Page
+            },
         },
         unknown_keys,
     })
@@ -157,7 +207,8 @@ pub(super) fn parse_note(header: &str) -> Result<Parsed<NoteHeader>, ItemDamage>
 /// [`ItemDamage::UnsupportedVersion`] for another version;
 /// [`ItemDamage::InvalidHeader`] for a missing or non-integer `order`, an
 /// `origin` that is not a table or has no `chapter`, an identifier that is not
-/// lowercase and hyphenated, and a `before` or `after` that is not a string.
+/// lowercase and hyphenated, a `title`, `before` or `after` that is not a string,
+/// a `kind` other than `"chapter"` and a `cut` that is not a calendar day.
 pub(super) fn parse_darling(header: &str) -> Result<Parsed<DarlingHeader>, ItemDamage> {
     let document = read_document(header)?;
     let order = read_order(&document)?;
@@ -168,6 +219,7 @@ pub(super) fn parse_darling(header: &str) -> Result<Parsed<DarlingHeader>, ItemD
         let chapter = read_id(table, "chapter")?.ok_or(ItemDamage::InvalidHeader)?;
         origin = Some(DarlingOrigin {
             chapter,
+            title: Some(read_words(table, "title")?).filter(|title| !title.is_empty()),
             section: read_id(table, "section")?.map(SectionId::from_uuid),
             before: read_words(table, "before")?,
             after: read_words(table, "after")?,
@@ -175,7 +227,16 @@ pub(super) fn parse_darling(header: &str) -> Result<Parsed<DarlingHeader>, ItemD
         unknown_keys += unknown_key_count(table, &ORIGIN_KEYS);
     }
     Ok(Parsed {
-        value: DarlingHeader { order, origin },
+        value: DarlingHeader {
+            order,
+            kind: if read_flag(&document, "kind", CHAPTER_KIND)? {
+                DarlingKind::Chapter
+            } else {
+                DarlingKind::Passage
+            },
+            cut: read_cut(&document)?,
+            origin,
+        },
         unknown_keys,
     })
 }
@@ -205,6 +266,12 @@ pub(super) fn render_note(note: &Note, previous: Option<&str>) -> String {
     let mut document = base_document(previous);
     document["schema_version"] = value(i64::from(SCHEMA_VERSION));
     document["order"] = value(note.order);
+    match note.role {
+        NoteRole::Outline => document["role"] = value(OUTLINE_ROLE),
+        NoteRole::Page => {
+            document.remove("role");
+        }
+    }
     let (kind, id) = match note.target {
         NoteTarget::Book => ("book", None),
         NoteTarget::Chapter(id) => ("chapter", Some(id)),
@@ -236,6 +303,28 @@ pub(super) fn render_darling(darling: &Darling, previous: Option<&str>) -> Strin
     let mut document = base_document(previous);
     document["schema_version"] = value(i64::from(SCHEMA_VERSION));
     document["order"] = value(darling.order);
+    match darling.kind {
+        DarlingKind::Chapter => document["kind"] = value(CHAPTER_KIND),
+        DarlingKind::Passage => {
+            document.remove("kind");
+        }
+    }
+    match darling.cut {
+        Some(cut) => {
+            document["cut"] = value(Datetime {
+                date: Some(Date {
+                    year: cut.year(),
+                    month: cut.month(),
+                    day: cut.day(),
+                }),
+                time: None,
+                offset: None,
+            });
+        }
+        None => {
+            document.remove("cut");
+        }
+    }
     let Some(origin) = &darling.origin else {
         document.remove("origin");
         return document.to_string();
@@ -250,19 +339,24 @@ pub(super) fn render_darling(darling: &Darling, previous: Option<&str>) -> Strin
     document.to_string()
 }
 
-/// Sets the four origin keys; an empty `before` or `after` and a missing
-/// section are written as an absent key.
+/// Sets the origin keys; an empty `before` or `after`, a missing title and a
+/// missing section are written as an absent key.
 fn fill_origin(table: &mut dyn TableLike, origin: &DarlingOrigin) {
     table.insert("chapter", value(origin.chapter.hyphenated().to_string()));
     match origin.section {
         Some(section) => table.insert("section", value(section.uuid().hyphenated().to_string())),
         None => table.remove("section"),
     };
-    for (key, words) in [("before", &origin.before), ("after", &origin.after)] {
+    let title = origin.title.as_deref().unwrap_or_default();
+    for (key, words) in [
+        ("title", title),
+        ("before", origin.before.as_str()),
+        ("after", origin.after.as_str()),
+    ] {
         if words.is_empty() {
             table.remove(key);
         } else {
-            table.insert(key, value(words.as_str()));
+            table.insert(key, value(words));
         }
     }
 }
@@ -341,7 +435,8 @@ mod tests {
                 parsed.value,
                 NoteHeader {
                     order: -3,
-                    target: expected
+                    target: expected,
+                    role: NoteRole::Page,
                 }
             );
             assert_eq!(parsed.unknown_keys, 0);
@@ -409,6 +504,8 @@ mod tests {
             bare.value,
             DarlingHeader {
                 order: 4,
+                kind: DarlingKind::Passage,
+                cut: None,
                 origin: None
             }
         );
@@ -419,6 +516,7 @@ mod tests {
         assert_eq!(
             full.value.origin,
             Some(DarlingOrigin {
+                title: None,
                 chapter: CHAPTER,
                 section: Some(SectionId::from_uuid(SECTION)),
                 before: "a \"b\"".to_owned(),
@@ -464,6 +562,7 @@ mod tests {
     fn note(order: i64, target: NoteTarget) -> Note {
         use crate::document::model::NoteId;
         Note {
+            role: NoteRole::Page,
             id: NoteId::from_uuid(Uuid::from_u128(1)),
             target,
             order,
@@ -473,16 +572,58 @@ mod tests {
 
     #[test]
     fn rendered_note_headers_read_back() {
-        for target in [
-            NoteTarget::Book,
-            NoteTarget::Chapter(CHAPTER),
-            NoteTarget::Section(SectionId::from_uuid(SECTION)),
-            NoteTarget::Anchor(AnchorId::from_uuid(SECTION)),
+        for (target, role) in [
+            (NoteTarget::Book, NoteRole::Page),
+            (NoteTarget::Chapter(CHAPTER), NoteRole::Outline),
+            (
+                NoteTarget::Section(SectionId::from_uuid(SECTION)),
+                NoteRole::Page,
+            ),
+            (
+                NoteTarget::Anchor(AnchorId::from_uuid(SECTION)),
+                NoteRole::Page,
+            ),
         ] {
-            let text = render_note(&note(7, target), None);
+            let text = render_note(
+                &Note {
+                    role,
+                    ..note(7, target)
+                },
+                None,
+            );
+            assert_eq!(text.contains("role"), role == NoteRole::Outline, "{text}");
             let parsed = parse_note(&text).unwrap();
-            assert_eq!(parsed.value, NoteHeader { order: 7, target });
+            let expected = NoteHeader {
+                order: 7,
+                target,
+                role,
+            };
+            assert_eq!(parsed.value, expected);
             assert_eq!(parsed.unknown_keys, 0);
+        }
+    }
+
+    #[test]
+    fn an_optional_key_with_an_unknown_value_damages_the_header() {
+        let note = |extra: &str| {
+            parse_note(&header(&format!(
+                "order = 1\n{extra}target = {{ kind = \"book\" }}\n"
+            )))
+        };
+        assert!(note("role = \"outline\"\n").is_ok());
+        for extra in ["role = \"page\"\n", "role = 1\n"] {
+            assert_eq!(note(extra), Err(ItemDamage::InvalidHeader), "{extra}");
+        }
+        for extra in [
+            "kind = \"passage\"\n",
+            "cut = \"2026-12-22\"\n",
+            "cut = 2026-12-22T10:00:00\n",
+        ] {
+            assert_eq!(
+                parse_darling(&header(&format!("order = 1\n{extra}"))),
+                Err(ItemDamage::InvalidHeader),
+                "{extra}"
+            );
         }
     }
 
@@ -498,7 +639,8 @@ mod tests {
             parsed.value,
             NoteHeader {
                 order: 9,
-                target: NoteTarget::Chapter(CHAPTER)
+                target: NoteTarget::Chapter(CHAPTER),
+                role: NoteRole::Page,
             }
         );
     }
@@ -507,23 +649,43 @@ mod tests {
     fn rendered_darling_headers_read_back_with_escaped_words() {
         use crate::document::model::DarlingId;
         let origin = DarlingOrigin {
+            title: Some("Il \"traghetto\"".to_owned()),
             chapter: CHAPTER,
             section: Some(SectionId::from_uuid(SECTION)),
             before: "line \"one\"\nline two \\".to_owned(),
             after: String::new(),
         };
-        for origin in [None, Some(origin)] {
+        let day = CutDate::new(2026, 12, 22);
+        for (origin, kind, cut) in [
+            (None, DarlingKind::Passage, None),
+            (Some(origin), DarlingKind::Chapter, day),
+        ] {
             let darling = Darling {
+                kind,
+                cut,
                 id: DarlingId::from_uuid(Uuid::from_u128(2)),
                 origin: origin.clone(),
                 order: 2,
                 body: crate::markdown::parse_item_body(""),
             };
             let text = render_darling(&darling, None);
-            assert_eq!(
-                parse_darling(&text).unwrap().value,
-                DarlingHeader { order: 2, origin }
-            );
+            let expected = DarlingHeader {
+                order: 2,
+                kind,
+                cut,
+                origin,
+            };
+            assert_eq!(parse_darling(&text).unwrap().value, expected);
+            assert_eq!(parse_darling(&text).unwrap().unknown_keys, 0);
+            // Going back to the defaults drops the keys instead of keeping them.
+            let file = item_file::join(&text, "body\n");
+            let plain = Darling {
+                kind: DarlingKind::Passage,
+                cut: None,
+                ..darling
+            };
+            let text = render_darling(&plain, Some(&file));
+            assert!(!text.contains("kind") && !text.contains("cut"), "{text}");
         }
     }
 }

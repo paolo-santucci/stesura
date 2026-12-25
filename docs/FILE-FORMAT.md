@@ -250,8 +250,13 @@ Elisa trova il biglietto e capisce di essere seguita.
   `{ kind = "book" }`, or `{ kind = "chapter" | "section" | "anchor", id = "<uuid>" }`.
   Notes are listed by `order`, and notes with the same `order` by identifier.
   A target that points at something that no longer exists is kept.
+  The optional `role = "outline"` marks the short note shown under a chapter in
+  the BOOK pane; without it the note belongs to the notes page of its target.
 - A Darling header has `order` and, when known, an `[origin]` table with
-  `chapter`, `section` and the words just `before` and `after` the passage.
+  `chapter`, `section` and the words just `before` and `after` the passage. The
+  optional `title` of the origin is the title the chapter had at the time.
+  Two more keys are optional: `kind = "chapter"` when the text is that of a deleted
+  chapter, and `cut`, the day of the cut as a TOML date (`cut = 2026-12-22`).
 - Every identifier in a header is lowercase and hyphenated, like a file name.
   Keys that Stesura does not know are kept when it rewrites the file, and are
   counted in the load report (the count only, never the key).

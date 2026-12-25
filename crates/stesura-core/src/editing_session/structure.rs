@@ -14,10 +14,12 @@ use super::change_report::{ChangeReport, HistoryStep};
 use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
 use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
+use crate::document::model::Body;
+use crate::document::{ItemLists, NoteTarget};
 use crate::manuscript::{ChapterChange, Manuscript, Position};
 use crate::storage::{
-    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, OpenedBook,
-    StructuralCommand,
+    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterRestoration, ChapterSplit,
+    Library, OpenedBook, StructuralCommand,
 };
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -39,6 +41,9 @@ pub enum StructuralRequest {
     Delete { chapter: Uuid },
     /// Split a chapter at a scalar offset of its prose.
     Split { chapter: Uuid, offset: usize },
+    /// Bring back a deleted chapter from the archive of the book, with its
+    /// identity and title, at the place it had or the nearest there is.
+    Restore { chapter: Uuid },
     /// Append the text of `removed` to `retained`; the chapters must be adjacent.
     Merge { retained: Uuid, removed: Uuid },
 }
@@ -53,6 +58,8 @@ pub enum CompositeStep {
         end: Position,
         text: String,
     },
+    /// Replace the notes and the Darlings; written together with the text.
+    Items(ItemLists),
     /// A structural edit, prepared after the preceding text is durable.
     Structure(StructuralRequest),
 }
@@ -92,10 +99,15 @@ pub(super) enum CompositeFailure {
 /// [`Error::InvalidLocation`] for an unknown chapter or offset,
 /// [`Error::InvalidTitle`] for a title with control characters,
 /// [`Error::InvalidStructuralEdit`] for a delete of the last chapter, a
-/// non-adjacent merge or a titled chapter removed by a merge, and
+/// non-adjacent merge or a titled chapter removed by a merge, the errors of
+/// [`ChapterRestoration::prepare`] for a restore, and
 /// [`Error::ProtectedContent`] or [`Error::DuplicateIdentifier`] when
 /// `Body::merged` refuses the two chapters.
-pub(super) fn prepare(request: &StructuralRequest, book: &OpenedBook) -> Result<StructuralCommand> {
+pub(super) fn prepare(
+    library: &Library,
+    request: &StructuralRequest,
+    book: &OpenedBook,
+) -> Result<StructuralCommand> {
     match request {
         StructuralRequest::Rename { chapter, title } => {
             ChapterMetadataChange::rename(book, *chapter, title.as_deref())
@@ -108,6 +120,9 @@ pub(super) fn prepare(request: &StructuralRequest, book: &OpenedBook) -> Result<
             .map(StructuralCommand::Metadata),
         StructuralRequest::Delete { chapter } => {
             ChapterDeletion::prepare(book, *chapter).map(StructuralCommand::Delete)
+        }
+        StructuralRequest::Restore { chapter } => {
+            ChapterRestoration::prepare(library, book, *chapter).map(StructuralCommand::Restore)
         }
         StructuralRequest::Split { chapter, offset } => {
             ChapterSplit::prepare(book, *chapter, *offset).map(StructuralCommand::Split)
@@ -149,13 +164,28 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                 });
                 self.unflushed = true;
             }
+            CompositeStep::Items(items) => {
+                if items == self.live.items() {
+                    return Ok(());
+                }
+                let mut after = self.live.clone();
+                after.set_items(items.clone());
+                let before = std::mem::replace(self.live, after.clone());
+                self.applied.push(AppliedStep::Text {
+                    before,
+                    after,
+                    changes: Vec::new(),
+                });
+                self.unflushed = true;
+            }
             CompositeStep::Structure(request) => {
                 // Preparing reads the baseline, so earlier text must be on disk.
                 if self.unflushed {
                     (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
                     self.unflushed = false;
                 }
-                let command = prepare(request, self.book).map_err(CompositeFailure::Rejected)?;
+                let command = prepare(self.library, request, self.book)
+                    .map_err(CompositeFailure::Rejected)?;
                 let manifest = self.book.manifest.clone();
                 command
                     .apply(self.library, self.book)
@@ -242,6 +272,34 @@ pub(super) fn run_composite(
     Ok(Some(run.applied))
 }
 
+/// The notes and Darlings of a book whose chapter `removed` is joined to
+/// `retained`: each note of the one becomes a note of the other, and is appended
+/// to the note `retained` has in the same role. `None` when `removed` has none.
+///
+/// # Errors
+/// None for valid lists: item bodies hold no identifier that could clash.
+fn joined_notes(items: &ItemLists, retained: Uuid, removed: Uuid) -> Result<Option<ItemLists>> {
+    let (moved, mut notes): (Vec<_>, Vec<_>) = items
+        .notes()
+        .iter()
+        .cloned()
+        .partition(|note| note.target == NoteTarget::Chapter(removed));
+    if moved.is_empty() {
+        return Ok(None);
+    }
+    for mut note in moved {
+        note.target = NoteTarget::Chapter(retained);
+        let same = notes
+            .iter_mut()
+            .find(|kept| kept.target == note.target && kept.role == note.role);
+        match same {
+            Some(kept) => kept.body = Body::merged(&kept.body, &note.body)?,
+            None => notes.push(note),
+        }
+    }
+    items.with_notes(notes).map(Some)
+}
+
 /// The chapters of `live` whose text is not the book's: the ones an edit of
 /// this session produced, so the next flush gives them section identity.
 fn edited_chapters(live: &Manuscript, book: &OpenedBook) -> Result<HashSet<Uuid>> {
@@ -254,7 +312,9 @@ fn edited_chapters(live: &Manuscript, book: &OpenedBook) -> Result<HashSet<Uuid>
 /// they were before the command ran. Undo puts the caret where it was before; Redo and the returned
 /// step put it where the request leaves the reader: at the new chapter after a
 /// split, at the join after a merge, at the chapter that takes the place of a
-/// deleted one.
+/// deleted one, at the start of a restored one.
+///
+/// `command` is needed for a split only, whose new chapter has no other name.
 ///
 /// # Errors
 /// [`Error::InvalidLocation`] when the request names a chapter the book does
@@ -262,7 +322,7 @@ fn edited_chapters(live: &Manuscript, book: &OpenedBook) -> Result<HashSet<Uuid>
 /// prepared from `request`.
 fn request_carets(
     request: &StructuralRequest,
-    command: &StructuralCommand,
+    command: Option<&StructuralCommand>,
     book: &OpenedBook,
     live: &Manuscript,
 ) -> Result<(Position, Position)> {
@@ -282,8 +342,13 @@ fn request_carets(
             let successor = following.or(previous).ok_or(Error::InvalidLocation)?;
             Ok((start_of(*chapter), start_of(successor.id)))
         }
+        StructuralRequest::Restore { chapter } => {
+            let first = book.manifest.chapters.first();
+            let before = first.ok_or(Error::InvalidLocation)?.id;
+            Ok((start_of(before), start_of(*chapter)))
+        }
         StructuralRequest::Split { chapter, offset } => {
-            let StructuralCommand::Split(split) = command else {
+            let Some(StructuralCommand::Split(split)) = command else {
                 return Err(Error::InvalidStructuralEdit);
             };
             let before = Position {
@@ -385,12 +450,23 @@ impl EditingSession {
         &mut self,
         request: &StructuralRequest,
     ) -> std::result::Result<Option<HistoryStep>, SessionError> {
+        if let StructuralRequest::Merge { retained, removed } = request {
+            let joined = joined_notes(self.live.items(), *retained, *removed)
+                .map_err(SessionError::Rejected)?;
+            // The notes follow the text they are about, in the same Undo step.
+            if let Some(items) = joined {
+                return self.run_composite(vec![
+                    CompositeStep::Items(items),
+                    CompositeStep::Structure(request.clone()),
+                ]);
+            }
+        }
         let BookSlot::Home(book) = &mut self.book else {
             return Err(book_not_home());
         };
-        let command = prepare(request, book).map_err(SessionError::Rejected)?;
-        let (caret_before, caret_after) =
-            request_carets(request, &command, book, &self.live).map_err(SessionError::Rejected)?;
+        let command = prepare(&self.library, request, book).map_err(SessionError::Rejected)?;
+        let (caret_before, caret_after) = request_carets(request, Some(&command), book, &self.live)
+            .map_err(SessionError::Rejected)?;
         let manifest_before = book.manifest.clone();
         if let Err(error) = command.apply(&self.library, book) {
             let rebuilt = Manuscript::from_book(book);
@@ -472,6 +548,17 @@ impl EditingSession {
             return Err(book_not_home());
         };
         let first_chapter_before = self.live.chapters()[0].id();
+        // One structural request that carries notes or Darlings with it leaves the
+        // reader where the request alone would.
+        let request = match steps.as_slice() {
+            [CompositeStep::Items(_), CompositeStep::Structure(request)]
+            | [CompositeStep::Structure(request), CompositeStep::Items(_)] => Some(request),
+            _ => None,
+        };
+        let request_carets = request
+            .map(|request| request_carets(request, None, book, &self.live))
+            .transpose()
+            .map_err(SessionError::Rejected)?;
         let mut working = self.live.clone();
         let library = &self.library;
         let outcome = run_composite(library, book, &mut working, &steps, |book, live| {
@@ -502,6 +589,7 @@ impl EditingSession {
                 return Err(SessionError::Storage(failure));
             }
         };
+        let unwritten_items = !working.items().shares(book.document().items());
         let unwritten = match edited_chapters(&working, book) {
             Ok(unwritten) => unwritten,
             Err(error) => {
@@ -513,7 +601,8 @@ impl EditingSession {
             }
         };
         self.manifest = book.manifest.clone();
-        let (caret_before, caret_after) = composite_carets(&steps, first_chapter_before, &working);
+        let (caret_before, caret_after) = request_carets
+            .unwrap_or_else(|| composite_carets(&steps, first_chapter_before, &working));
         // One entry holds every applied step; the forward changes are the text
         // steps' changes, in order.
         let mut recorded = Vec::with_capacity(applied.len());
@@ -536,7 +625,7 @@ impl EditingSession {
             structure_changed: has_structure(&recorded),
         };
         self.live = working;
-        let unwritten_text = !unwritten.is_empty();
+        let unwritten_text = !unwritten.is_empty() || unwritten_items;
         self.identify.extend(unwritten);
         let at = self.clock.now().saturating_duration_since(self.origin);
         self.history
@@ -607,7 +696,11 @@ mod tests {
         let library = Library::open(root.path()).unwrap();
         let book = library.create("Book", "en").unwrap();
         let only = book.manifest.chapters[0].id;
-        let result = prepare(&StructuralRequest::Delete { chapter: only }, &book);
+        let result = prepare(
+            &library,
+            &StructuralRequest::Delete { chapter: only },
+            &book,
+        );
         assert!(matches!(result, Err(Error::InvalidStructuralEdit)));
     }
 
@@ -619,20 +712,23 @@ mod tests {
             title: Some("T".to_owned()),
         };
         assert!(matches!(
-            prepare(&rename, &f.book),
+            prepare(&f.library, &rename, &f.book),
             Ok(StructuralCommand::Metadata(_))
         ));
         let bad = StructuralRequest::Rename {
             chapter: f.ids[0],
             title: Some("bad\ntitle".to_owned()),
         };
-        assert!(matches!(prepare(&bad, &f.book), Err(Error::InvalidTitle)));
+        assert!(matches!(
+            prepare(&f.library, &bad, &f.book),
+            Err(Error::InvalidTitle)
+        ));
         let missing = StructuralRequest::Rename {
             chapter: Uuid::new_v4(),
             title: None,
         };
         assert!(matches!(
-            prepare(&missing, &f.book),
+            prepare(&f.library, &missing, &f.book),
             Err(Error::InvalidLocation)
         ));
     }
@@ -655,19 +751,19 @@ mod tests {
             removed: b,
         };
         assert!(matches!(
-            prepare(&reorder, &f.book),
+            prepare(&f.library, &reorder, &f.book),
             Ok(StructuralCommand::Metadata(_))
         ));
         assert!(matches!(
-            prepare(&delete, &f.book),
+            prepare(&f.library, &delete, &f.book),
             Ok(StructuralCommand::Delete(_))
         ));
         assert!(matches!(
-            prepare(&split, &f.book),
+            prepare(&f.library, &split, &f.book),
             Ok(StructuralCommand::Split(_))
         ));
         assert!(matches!(
-            prepare(&merge, &f.book),
+            prepare(&f.library, &merge, &f.book),
             Ok(StructuralCommand::Merge(_))
         ));
     }

@@ -7,6 +7,7 @@
 //! offset, so the session decides history and storage and this module decides
 //! only what the new blocks are.
 
+use super::edit::block_len;
 use super::model::{
     Block, Body, ChapterDocument, LineEnding, Paragraph, ParagraphStyle, SectionMark, Verse,
 };
@@ -102,6 +103,21 @@ impl ChapterDocument {
         })
     }
 
+    /// The sections of the chapter with the offset each starts at: the first at
+    /// the start of the text, every other just after the scene break that opens it.
+    pub(crate) fn section_starts(&self) -> Vec<(usize, SectionMark)> {
+        let mut starts = vec![(0, self.body().first_section())];
+        let mut offset = 0;
+        for block in self.body().blocks() {
+            offset += block_len(block);
+            if let Block::SectionBreak(mark) = block {
+                starts.push((offset, *mark));
+            }
+            offset += 1;
+        }
+        starts
+    }
+
     /// The index of the empty text paragraph whose start is `offset`. An empty
     /// paragraph is as long as nothing, so the offset that locates it is its start.
     fn empty_paragraph_at(&self, offset: usize) -> Result<usize> {
@@ -114,7 +130,7 @@ impl ChapterDocument {
 
     /// This chapter with other blocks: same identity, title and first section.
     /// A last empty body paragraph forbids a final newline, so the ending follows.
-    fn with_blocks(&self, blocks: Vec<Block>) -> Result<Self> {
+    pub(super) fn with_blocks(&self, blocks: Vec<Block>) -> Result<Self> {
         let ends_in_empty_body_paragraph = matches!(
             blocks.last(),
             Some(Block::Paragraph(paragraph))

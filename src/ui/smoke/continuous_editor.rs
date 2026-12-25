@@ -89,6 +89,12 @@ pub(super) fn run_all() {
     library_create_and_reentrancy(&app);
     shortcuts_and_actions(&app);
 
+    assert_no_toolkit_warnings();
+}
+
+/// # Panics
+/// When GTK, GLib or libadwaita logged a warning since the scenarios started.
+pub(super) fn assert_no_toolkit_warnings() {
     assert_eq!(
         WARNINGS.load(Ordering::SeqCst),
         0,
@@ -133,13 +139,13 @@ fn runtime_widgets_are_available() {
 // ---------------------------------------------------------------------------
 
 /// Runs the main loop until nothing is pending.
-fn settle() {
+pub(super) fn settle() {
     let context = glib::MainContext::default();
     while context.iteration(false) {}
 }
 
 /// Runs the main loop until `done` holds, or fails after [`WAIT`].
-fn wait_until(what: &str, done: impl Fn() -> bool) {
+pub(super) fn wait_until(what: &str, done: impl Fn() -> bool) {
     let context = glib::MainContext::default();
     let started = Instant::now();
     while !done() {
@@ -160,14 +166,14 @@ fn run_loop_for(duration: Duration) {
 }
 
 /// A window on a library in a temporary directory.
-struct Rig {
+pub(super) struct Rig {
     root: tempfile::TempDir,
-    window: adw::ApplicationWindow,
-    state: Rc<Workspace>,
+    pub(super) window: adw::ApplicationWindow,
+    pub(super) state: Rc<Workspace>,
 }
 
 impl Rig {
-    fn new(app: &adw::Application) -> Self {
+    pub(super) fn new(app: &adw::Application) -> Self {
         let root = tempfile::tempdir().expect("a temporary library");
         let library = Library::open(root.path()).expect("the library opens");
         let (window, state) = build_window(app, library);
@@ -196,7 +202,7 @@ impl Rig {
     }
 
     /// Opens a new book of `texts` from the shelf, as a click on its row does.
-    fn open(&self, texts: &[&str]) -> (Rc<BookEditor>, Vec<Uuid>) {
+    pub(super) fn open(&self, texts: &[&str]) -> (Rc<BookEditor>, Vec<Uuid>) {
         let (id, ids) = self.create_book(texts);
         self.state.refresh_library();
         self.state.open_book(id);
@@ -211,7 +217,7 @@ impl Rig {
     }
 
     /// Returns to the library, which waits for a durable text, and closes the window.
-    fn finish(self) {
+    pub(super) fn finish(self) {
         if self.state.current.borrow().is_some() {
             super::return_to_library(&self.state);
         }
@@ -219,7 +225,7 @@ impl Rig {
     }
 }
 
-fn buffer_text(editor: &BookEditor) -> String {
+pub(super) fn buffer_text(editor: &BookEditor) -> String {
     let buffer = editor.view().buffer();
     buffer
         .slice(&buffer.start_iter(), &buffer.end_iter(), true)
@@ -230,7 +236,7 @@ fn projection(editor: &BookEditor) -> String {
     editor.session().borrow().manuscript().project().text
 }
 
-fn manifest_ids(editor: &BookEditor) -> Vec<Uuid> {
+pub(super) fn manifest_ids(editor: &BookEditor) -> Vec<Uuid> {
     editor
         .session()
         .borrow()
@@ -243,7 +249,7 @@ fn manifest_ids(editor: &BookEditor) -> Vec<Uuid> {
 
 /// The buffer equals the projection, the editor never had to refill, and the
 /// registry's spans are the spans of a fresh walk of the manuscript (NFR-05).
-fn assert_agree(editor: &BookEditor, step: &str) {
+pub(super) fn assert_agree(editor: &BookEditor, step: &str) {
     assert_eq!(buffer_text(editor), projection(editor), "{step}: buffer");
     assert_eq!(editor.stats().snapshot().refills, 0, "{step}: refills");
     let (expected, found) = {
@@ -263,12 +269,12 @@ fn assert_agree(editor: &BookEditor, step: &str) {
     assert_eq!(found, expected, "{step}: registry spans");
 }
 
-fn place_caret(editor: &BookEditor, offset: i32) {
+pub(super) fn place_caret(editor: &BookEditor, offset: i32) {
     let buffer = editor.view().buffer();
     buffer.place_cursor(&buffer.iter_at_offset(offset));
 }
 
-fn select(editor: &BookEditor, from: i32, to: i32) {
+pub(super) fn select(editor: &BookEditor, from: i32, to: i32) {
     let buffer = editor.view().buffer();
     buffer.select_range(&buffer.iter_at_offset(from), &buffer.iter_at_offset(to));
 }
@@ -290,7 +296,7 @@ fn input_context(editor: &BookEditor) -> gtk::IMContext {
 }
 
 /// An input method commit: the path of typing, composed characters and IME text.
-fn commit(editor: &BookEditor, text: &str) {
+pub(super) fn commit(editor: &BookEditor, text: &str) {
     input_context(editor).emit_by_name::<()>("commit", &[&text]);
     settle();
 }
@@ -307,14 +313,14 @@ fn backspace(editor: &BookEditor) {
     settle();
 }
 
-fn cut(editor: &BookEditor) {
+pub(super) fn cut(editor: &BookEditor) {
     editor.view().emit_by_name::<()>("cut-clipboard", &[]);
     settle();
 }
 
 /// Pastes `text` through the view's paste signal and waits for the reply of
 /// the clipboard read, which arrives through the main loop.
-fn paste(editor: &BookEditor, text: &str) {
+pub(super) fn paste(editor: &BookEditor, text: &str) {
     let before = buffer_text(editor);
     editor.view().clipboard().set_text(text);
     editor.view().emit_by_name::<()>("paste-clipboard", &[]);
@@ -323,11 +329,11 @@ fn paste(editor: &BookEditor, text: &str) {
 }
 
 /// Ends the open Undo group, as a pause or a caret move does.
-fn end_group(editor: &BookEditor) {
+pub(super) fn end_group(editor: &BookEditor) {
     editor.session().borrow_mut().close_group();
 }
 
-fn action_enabled(window: &adw::ApplicationWindow, name: &str) -> bool {
+pub(super) fn action_enabled(window: &adw::ApplicationWindow, name: &str) -> bool {
     window
         .lookup_action(name)
         .unwrap_or_else(|| panic!("the window has no action {name}"))
@@ -335,7 +341,7 @@ fn action_enabled(window: &adw::ApplicationWindow, name: &str) -> bool {
 }
 
 /// Activates a window action; an insensitive one does nothing, as in the app.
-fn act(window: &adw::ApplicationWindow, name: &str) {
+pub(super) fn act(window: &adw::ApplicationWindow, name: &str) {
     window
         .lookup_action(name)
         .unwrap_or_else(|| panic!("the window has no action {name}"))
@@ -344,7 +350,7 @@ fn act(window: &adw::ApplicationWindow, name: &str) {
 }
 
 /// Every widget below `root`, depth first.
-fn descendants(root: &gtk::Widget) -> Vec<gtk::Widget> {
+pub(super) fn descendants(root: &gtk::Widget) -> Vec<gtk::Widget> {
     let mut found = Vec::new();
     let mut child = root.first_child();
     while let Some(widget) = child {
@@ -835,15 +841,17 @@ fn structure_with_undo(app: &adw::Application) {
     place_caret(&editor, 4);
     act(&rig.window, "delete-chapter");
     assert_eq!(buffer_text(&editor), "ab\nef");
-    assert!(actions.has_undo_toast());
+    assert!(actions.undo_toast().is_waiting());
     consistent(&editor, "delete", 2);
-    actions.undo_delete();
-    settle();
+    act(&rig.window, "undo");
     assert_eq!(buffer_text(&editor), "ab\ncd\nef");
     consistent(&editor, "toast undo", 3);
     act(&rig.window, "delete-chapter");
     commit(&editor, "!");
-    assert!(!actions.has_undo_toast(), "typing dismisses the toast");
+    assert!(
+        !actions.undo_toast().is_waiting(),
+        "typing dismisses the toast"
+    );
     assert_agree(&editor, "typing after delete");
 
     // Twenty Undo presses over a long mix of structure and text.
@@ -1648,7 +1656,7 @@ fn shortcuts_and_actions(app: &adw::Application) {
             assert!(!seen.contains(accelerator), "{accelerator} is bound twice");
             seen.push(accelerator);
         }
-        for forbidden in ["note", "outline", "darling", "find", "spell"] {
+        for forbidden in ["outline", "find", "spell"] {
             assert!(!name.contains(forbidden), "{name} is outside the milestone");
         }
     }

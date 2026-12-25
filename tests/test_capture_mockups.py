@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the pure parts of capture_mockups.py; none of them starts the app."""
 from pathlib import Path
-import re
 import struct
 import sys
 import tempfile
@@ -50,11 +49,8 @@ class SeedLibrary(unittest.TestCase):
 
 
 class States(unittest.TestCase):
-    def test_there_is_one_state_per_mockup_of_the_check(self):
-        source = Path(__file__).resolve().parents[1] / "DEVELOPMENT.md"
-        section = source.read_text(encoding="utf-8").split("Milestone 6A mockup check", 1)[1]
-        rows = re.findall(r"^\| (\d\d)\b", section, re.MULTILINE)[: len(capture_mockups.STATES)]
-        self.assertEqual(rows, sorted(capture_mockups.STATES))
+    def test_there_is_one_state_per_mockup_of_the_checks(self):
+        self.assertEqual(sorted(capture_mockups.STATES), list(mockup_capture.MOCKUPS))
 
 
 if __name__ == "__main__":

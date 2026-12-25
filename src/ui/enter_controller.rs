@@ -204,6 +204,11 @@ fn on_key_pressed(
     use gtk::glib::Propagation::{Proceed, Stop};
 
     shared.own_newline.set(false);
+    // Enter on a control inside the text, such as a placeholder, is its own.
+    if editor.view().focus_child().is_some() {
+        shared.gesture.borrow_mut().reset();
+        return Proceed;
+    }
     if !is_enter_press(keyval, modifiers) {
         shared.gesture.borrow_mut().reset();
         return Proceed;
@@ -318,6 +323,7 @@ fn show_edit(
                     caret,
                     place,
                     report,
+                    note: None,
                 },
             );
             true

@@ -12,7 +12,7 @@
 //! not apply (the action is then insensitive); [`perform`] runs it on an
 //! [`EditingSession`] as exactly one history step, behind the session's own flush
 //! barrier (M6D-15). The second layer is [`ChapterActions`]: the GAction handlers,
-//! the rename popover, the delete toast and the rendering of the result.
+//! the rename popover, the offer of Undo and the rendering of the result.
 //!
 //! # After the signal
 //!
@@ -24,12 +24,12 @@
 //!
 //! # The delete toast
 //!
-//! Delete shows an `AdwToast` with Undo and no dialog (bible 6.8). The
-//! toast is dismissed by the next change of the session: any other chapter
-//! command and any change of the buffer, so its Undo always reverts the
-//! delete and never later typing.
+//! Delete moves the text of the chapter to the Darlings and shows an `AdwToast`
+//! with Undo and no dialog (bible 6.8). The toast ([`UndoToast`]) is dismissed by
+//! the next change of the session: any other chapter command and any change of
+//! the buffer, so its Undo always reverts the delete and never later typing.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
@@ -46,9 +46,8 @@ use super::book_editor::BookEditor;
 use super::edit_actions::StepRenderer;
 use super::failure_text;
 use super::rename_popover::RenamePopover;
-
-/// Seconds the delete toast stays (bible 6.8, reversible result).
-const UNDO_TOAST_SECONDS: u32 = 5;
+use super::undo_toast::UndoToast;
+use super::{chapter_label, cut_date};
 
 /// What the author asked for, before it is tied to the book as it is now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +91,8 @@ pub(super) enum Resolved {
     Structural(StructuralRequest),
     /// `EditingSession::join_at_boundary` with this key.
     Join(BoundaryKey),
+    /// `EditingSession::delete_to_darlings` with this chapter.
+    Delete(Uuid),
 }
 
 /// What running a [`Resolved`] did.
@@ -184,9 +185,9 @@ pub(super) fn resolve(situation: &Situation, command: &ChapterCommand) -> Option
                 removed: current,
             }))
         }
-        ChapterCommand::Delete => (situation.chapters.len() > 1).then_some(Resolved::Structural(
-            StructuralRequest::Delete { chapter: current },
-        )),
+        ChapterCommand::Delete => {
+            (situation.chapters.len() > 1).then_some(Resolved::Delete(current))
+        }
     }
 }
 
@@ -221,6 +222,12 @@ pub(super) fn perform(
             Some(step) => Ok(Performed::Done { step }),
             None => Ok(Performed::Unchanged),
         },
+        Resolved::Delete(chapter) => {
+            match session.delete_to_darlings(chapter, cut_date::today())? {
+                Some(step) => Ok(Performed::Done { step }),
+                None => Ok(Performed::Unchanged),
+            }
+        }
         Resolved::Join(key) => match session.join_at_boundary(key)? {
             BoundaryOutcome::Joined(step) => Ok(Performed::Done { step }),
             BoundaryOutcome::Refused(reason) => Ok(Performed::Refused(reason)),
@@ -256,24 +263,15 @@ impl Situation {
     }
 }
 
-/// The toast of a delete and what ends it.
-struct PendingToast {
-    toast: adw::Toast,
-    /// The buffer whose next change dismisses the toast.
-    buffer: gtk::TextBuffer,
-    changed: glib::SignalHandlerId,
-}
-
 /// The chapter actions of one open book, installed on a window.
 ///
 /// Every closure holds a [`Weak`] of this value or of the editor (M6D-01).
 pub(super) struct ChapterActions {
     editor: Weak<BookEditor>,
-    /// Shows a toast in the window's overlay.
-    show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// The Undo toast of the book, shared with the writing tools.
+    undo_toast: Rc<UndoToast>,
     /// Writes the step of a command into the page.
     render: StepRenderer,
-    pending: RefCell<Option<PendingToast>>,
     /// The chapter the rename popover is open for.
     renaming: Cell<Option<Uuid>>,
     popover: RenamePopover,
@@ -285,13 +283,13 @@ impl ChapterActions {
     /// `win.<name>`) and keeps their sensitivity in step with the caret.
     ///
     /// Accelerators are not set here: `accelerators.rs` owns the table.
-    /// `show_toast` presents a toast in the window's `AdwToastOverlay`. `render`
+    /// `undo_toast` is the one Undo toast of the book. `render`
     /// writes the step a command returns into the page
     /// ([`step_render::render`](super::step_render::render)).
     pub(super) fn install(
         map: &impl IsA<gio::ActionMap>,
         editor: &Rc<BookEditor>,
-        show_toast: Rc<dyn Fn(&adw::Toast)>,
+        undo_toast: Rc<UndoToast>,
         render: StepRenderer,
     ) -> Rc<Self> {
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
@@ -337,9 +335,8 @@ impl ChapterActions {
             }
             Self {
                 editor: Rc::downgrade(editor),
-                show_toast,
+                undo_toast,
                 render,
-                pending: RefCell::new(None),
                 renaming: Cell::new(None),
                 popover,
                 actions,
@@ -365,7 +362,7 @@ impl ChapterActions {
 
     /// Removes the actions from `map` (the book was closed).
     pub(super) fn uninstall(&self, map: &impl IsA<gio::ActionMap>) {
-        self.dismiss_toast();
+        self.undo_toast.dismiss();
         for (name, _) in &self.actions {
             map.remove_action(name);
         }
@@ -395,10 +392,22 @@ impl ChapterActions {
         let Some(resolved) = resolve(&situation, &command) else {
             return;
         };
-        self.dismiss_toast();
-        let result = {
+        self.undo_toast.dismiss();
+        // Read before the call: a deletion takes the title with the chapter.
+        let title = editor
+            .session()
+            .borrow()
+            .manifest()
+            .chapters
+            .iter()
+            .find(|chapter| chapter.id == situation.caret.chapter)
+            .and_then(|chapter| chapter.title.clone());
+        let (result, kept) = {
             let mut session = editor.session().borrow_mut();
-            perform(&mut session, resolved)
+            let before = session.manuscript().items().darlings().len();
+            let result = perform(&mut session, resolved);
+            let kept = session.manuscript().items().darlings().len() > before;
+            (result, kept)
         };
         // The borrow is gone: the buffer and the widgets may emit signals now.
         match result {
@@ -415,46 +424,22 @@ impl ChapterActions {
                 editor.pump().rearm();
                 editor.refresh_chrome();
                 editor.verify_full();
-                if command == ChapterCommand::Delete {
-                    self.show_delete_toast(&editor);
+                match command {
+                    ChapterCommand::Delete => self.offer_undo(&editor, title.as_deref(), kept),
+                    // Their result is in the text, with the caret in it.
+                    ChapterCommand::New | ChapterCommand::Split | ChapterCommand::MergePrevious => {
+                        editor.show_manuscript();
+                    }
+                    _ => {}
                 }
             }
         }
         self.refresh_sensitivity();
     }
 
-    /// Whether the delete toast is waiting for the author.
-    pub(super) fn has_undo_toast(&self) -> bool {
-        self.pending.borrow().is_some()
-    }
-
-    /// Queues the Undo of the delete toast, after its button's signal.
-    fn dispatch_undo_delete(self: &Rc<Self>) {
-        let this = Rc::clone(self);
-        glib::idle_add_local_once(move || this.undo_delete());
-    }
-
-    /// Reverts the last history entry, which the toast rule keeps the delete.
-    pub(super) fn undo_delete(self: &Rc<Self>) {
-        self.dismiss_toast();
-        let Some(editor) = self.editor.upgrade() else {
-            return;
-        };
-        let result = {
-            let mut session = editor.session().borrow_mut();
-            session.undo()
-        };
-        match result {
-            Ok(Some(step)) => {
-                self.show_step(&editor, &step);
-                editor.pump().rearm();
-                editor.refresh_chrome();
-                editor.verify_full();
-            }
-            Ok(None) => {}
-            Err(error) => Self::show_failure(&editor, &error),
-        }
-        self.refresh_sensitivity();
+    /// The Undo toast a deletion offers, for the smoke.
+    pub(super) fn undo_toast(&self) -> &UndoToast {
+        &self.undo_toast
     }
 
     /// Shows a failed session call: a rejection as a toast, a storage failure
@@ -486,6 +471,8 @@ impl ChapterActions {
         let Some(situation) = Situation::read(&editor) else {
             return;
         };
+        // The popover points at the head of the chapter on its sheet.
+        editor.show_manuscript();
         let chapter = situation.caret.chapter;
         let title = editor
             .session()
@@ -541,55 +528,16 @@ impl ChapterActions {
         }
     }
 
-    /// Shows the toast with Undo (bible 6.8) and watches the buffer: its next
-    /// change dismisses the toast.
-    fn show_delete_toast(self: &Rc<Self>, editor: &BookEditor) {
-        let toast = adw::Toast::builder()
-            .title(gettext("Chapter deleted"))
-            .button_label(gettext("Undo"))
-            .timeout(UNDO_TOAST_SECONDS)
-            .build();
-        toast.connect_button_clicked({
-            let weak = Rc::downgrade(self);
-            move |_| {
-                if let Some(this) = weak.upgrade() {
-                    this.dispatch_undo_delete();
-                }
-            }
-        });
-        toast.connect_dismissed({
-            let weak = Rc::downgrade(self);
-            move |_| {
-                if let Some(this) = weak.upgrade() {
-                    this.dismiss_toast();
-                }
-            }
-        });
-        (self.show_toast)(&toast);
-        let buffer = editor.view().buffer();
-        let changed = buffer.connect_changed({
-            let weak = Rc::downgrade(self);
-            move |_| {
-                if let Some(this) = weak.upgrade() {
-                    this.dismiss_toast();
-                }
-            }
-        });
-        *self.pending.borrow_mut() = Some(PendingToast {
-            toast,
-            buffer,
-            changed,
-        });
-    }
-
-    /// Ends the delete toast, if one is waiting. Safe to call from the
-    /// toast's own `dismissed` signal: the state is taken first.
-    fn dismiss_toast(&self) {
-        let pending = self.pending.borrow_mut().take();
-        if let Some(pending) = pending {
-            pending.buffer.disconnect(pending.changed);
-            pending.toast.dismiss();
-        }
+    /// Offers Undo for a deletion: with `kept` the text of the chapter is in
+    /// the Darlings, and the toast says so.
+    fn offer_undo(&self, editor: &BookEditor, title: Option<&str>, kept: bool) {
+        let message = if kept {
+            gettext("“{title}” moved to Darlings")
+                .replace("{title}", &chapter_label::list_title(title))
+        } else {
+            gettext("Chapter deleted")
+        };
+        self.undo_toast.offer(&editor.view().buffer(), &message);
     }
 }
 
@@ -775,6 +723,19 @@ mod tests {
         run(&mut rig, 1, 0, ChapterCommand::Delete);
         assert_eq!(text(&rig), "alfa\ngamma");
         assert_one_undo(&mut rig, &before_order, &before_text);
+    }
+
+    #[test]
+    fn delete_keeps_the_words_of_the_chapter_in_the_darlings() {
+        let mut rig = rig(&[A, B, C]);
+        run(&mut rig, 1, 0, ChapterCommand::Delete);
+        let darlings = |rig: &Rig| -> Vec<String> {
+            let items = rig.session.manuscript().items();
+            items.darlings().iter().map(|d| d.reading_text()).collect()
+        };
+        assert_eq!(darlings(&rig).len(), 1);
+        rig.session.undo().unwrap();
+        assert!(darlings(&rig).is_empty(), "Undo takes the Darling back too");
     }
 
     #[test]

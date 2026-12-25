@@ -22,7 +22,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 use super::ordered::{Keyed, Ordered};
-use super::slots::VIEW_ACCELERATORS;
+use super::slots::{MANUSCRIPT_VIEW, VIEW_ACCELERATORS};
 use super::{HostError, Owner};
 use crate::ui::accelerators::Section;
 use crate::ui::shortcuts_dialog::ExtraShortcut;
@@ -91,6 +91,9 @@ pub(in crate::ui) struct ViewItem {
     pub(in crate::ui) widget: gtk::Widget,
     /// The widget that takes the focus when the view is shown.
     pub(in crate::ui) focus: Option<gtk::Widget>,
+    /// The view shows what belongs to the caret's chapter, so a jump to a
+    /// chapter leaves it on screen.
+    pub(in crate::ui) follows_caret: bool,
 }
 
 impl Keyed for ViewItem {
@@ -303,16 +306,37 @@ impl ViewHost {
             .collect()
     }
 
+    /// The id of the view on screen; empty before the first view is added.
+    pub(in crate::ui) fn visible(&self) -> String {
+        let name = self.inner.stack.visible_child_name();
+        name.map_or_else(String::new, Into::into)
+    }
+
     /// Shows the view `id`; an id that names no view changes nothing.
-    fn show(&self, id: &str) {
+    pub(in crate::ui) fn show(&self, id: &str) {
         let known = self.inner.items.borrow().iter().any(|view| view.id == id);
         if known {
             self.inner.stack.set_visible_child_name(id);
         }
     }
 
+    /// After the caret went to another chapter: keeps a view that follows it,
+    /// or shows the Manuscript, and gives the view its focus.
+    pub(in crate::ui) fn follow_jump(&self) {
+        let visible = self.visible();
+        let stays = {
+            let items = self.inner.items.borrow();
+            let mut shown = items.iter().filter(|view| view.id == visible);
+            shown.any(|view| view.follows_caret)
+        };
+        if !stays {
+            self.show(MANUSCRIPT_VIEW);
+        }
+        self.focus_visible();
+    }
+
     /// Gives the focus to the focus target of the view that was just shown.
-    fn focus_visible(&self) {
+    pub(in crate::ui) fn focus_visible(&self) {
         if self.inner.quiet.get() {
             return;
         }

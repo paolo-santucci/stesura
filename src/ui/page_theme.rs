@@ -28,6 +28,8 @@ pub(super) const ZOOM_DEFAULT: f64 = 1.0;
 pub(super) const BODY_SIZE_PX: f64 = 17.0;
 /// `type.body.line-height` of the page tokens (bible 4.3), in em.
 pub(super) const BODY_LINE_HEIGHT: f64 = 1.75;
+/// Size of the title of a page view, in em of the body: that of a chapter title.
+const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
 const POINTS_PER_PX: f64 = 72.0 / 96.0;
 
@@ -92,6 +94,24 @@ pub(super) struct SheetEdge {
     pub(super) border: Option<Color>,
 }
 
+/// The mark of a placeholder (bible 4.2). It is a slip of paper stuck on the
+/// page, so it is the same on every profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PlaceholderLook {
+    pub(super) background: Color,
+    pub(super) text: Color,
+    /// The 2 px bottom edge; with `bordered` a 1 px border on every side.
+    pub(super) edge: Color,
+    pub(super) bordered: bool,
+}
+
+const PLACEHOLDER: PlaceholderLook = PlaceholderLook {
+    background: Color::rgb(0xf6, 0xe3, 0xb8),
+    text: Color::rgb(0x1c, 0x1c, 0x1c),
+    edge: Color::rgb(0xc0, 0x39, 0x2b),
+    bordered: false,
+};
+
 /// Every page token for one profile, contrast variant and colour scheme.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct PageTheme {
@@ -101,6 +121,7 @@ pub(super) struct PageTheme {
     pub(super) ink_muted: Color,
     pub(super) ink_dim: Color,
     pub(super) ornament: Color,
+    pub(super) placeholder: PlaceholderLook,
     pub(super) sheet_edge: SheetEdge,
     /// Sheet width in logical pixels at zoom 100 %.
     pub(super) page_width: i32,
@@ -173,6 +194,7 @@ impl PageTheme {
             ink_muted,
             ink_dim,
             ornament,
+            placeholder: PLACEHOLDER,
             sheet_edge,
             page_width: 720,
             pad_x: 72,
@@ -195,6 +217,12 @@ impl PageTheme {
                 // Focus-mode dimming is replaced by a margin bar in this mode.
                 theme.ink_dim = high_ink;
                 theme.ornament = high_ink;
+                theme.placeholder = PlaceholderLook {
+                    background: high_sheet,
+                    text: high_ink,
+                    edge: high_ink,
+                    bordered: true,
+                };
                 theme.sheet_edge = SheetEdge {
                     shadow_alpha: None,
                     border: Some(high_ink),
@@ -225,6 +253,9 @@ pub(super) fn clamp_zoom(zoom: f64) -> f64 {
 /// It is inherited as a length: the labels on the page (the chapter heads) set
 /// their own type sizes and take it back to `normal`.
 ///
+/// The text and the title of the Notes and Darlings views (`page-text`,
+/// `page-title`) share the ink and the font of the manuscript.
+///
 /// GTK's own selection is transparent: the view paints it (`selection_rows`),
 /// in the colour of [`selection_colour`].
 pub(super) fn stylesheet(theme: &PageTheme) -> String {
@@ -241,21 +272,33 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     if let Some(border) = theme.sheet_edge.border {
         edge.push_str(&format!("  border: 1px solid {};\n", border.css()));
     }
+    let mark = theme.placeholder;
+    let mark_edge = if mark.bordered {
+        format!("border: 1px solid {}", mark.edge.css())
+    } else {
+        format!("border-bottom: 2px solid {}", mark.edge.css())
+    };
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
-         textview.page-surface {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n  line-height: {line_height}em;\n}}\n\
+         textview.page-surface, .page-surface .page-text, .page-surface .page-title {{\n  font-family: Gelasio, Georgia, serif;\n}}\n\
+         textview.page-surface, .page-surface .page-sheet, .page-surface .page-text {{\n  color: {ink};\n}}\n\
+         textview.page-surface, .page-surface .page-text {{\n  line-height: {line_height}em;\n}}\n\
+         .page-surface textview.page-text {{\n  background-color: transparent;\n}}\n\
          textview.page-surface text selection {{\n  background-color: transparent;\n}}\n\
          textview.page-surface label {{\n  line-height: normal;\n}}\n\
-         .page-surface .page-sheet {{\n  background-color: {sheet};\n  padding: {top}px {x}px {bottom}px;\n{edge}}}\n\
-         .page-surface .page-muted {{\n  color: {muted};\n}}\n\
+         textview.page-surface popover {{\n  line-height: normal;\n}}\n\
+         .page-surface .page-sheet {{\n  background-color: {sheet};\n{edge}}}\n\
+         .page-surface .page-muted, .page-surface .page-title {{\n  color: {muted};\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
-         .page-surface .page-ornament {{\n  color: {ornament};\n}}\n",
+         .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
+         .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
+         padding: 0 3px;\n  margin-bottom: -0.3em;\n  border-radius: 2px;\n  background-color: {mark_background};\n  \
+         color: {mark_text};\n  {mark_edge};\n}}\n",
+        mark_background = mark.background.css(),
+        mark_text = mark.text.css(),
         ink = theme.ink.css(),
         line_height = BODY_LINE_HEIGHT,
         sheet = theme.sheet.css(),
-        top = theme.pad_top,
-        x = theme.pad_x,
-        bottom = theme.pad_bottom,
         muted = theme.ink_muted.css(),
         dim = theme.ink_dim.css(),
         ornament = theme.ornament.css(),
@@ -273,16 +316,31 @@ pub(super) fn selection_colour(theme: &PageTheme, focused: bool) -> gdk::RGBA {
     theme.ink.rgba().with_alpha(0.1)
 }
 
+/// The colour of an action written on the paper, such as Restore: the accent as
+/// text on a light background, whatever the scheme of the chrome, because the
+/// paper does not follow it. High contrast has the ink.
+fn action_rule(theme: &PageTheme) -> String {
+    let colour = if theme.placeholder.bordered {
+        theme.ink.css()
+    } else {
+        let accent = adw::StyleManager::default().accent_color();
+        accent.to_standalone_rgba(false).to_string()
+    };
+    format!(".page-surface .page-action {{\n  color: {colour};\n}}\n")
+}
+
 /// The one zoom rule: the body size times `zoom` (clamped to 50 %..200 %).
 ///
 /// The size is in points, which GTK scales with the system text scale; at
-/// scale 1 it is [`BODY_SIZE_PX`]. Only the text view matches, not the desk
-/// around it, so the zoom is applied once and every widget on the page inherits
-/// the zoomed size.
+/// scale 1 it is [`BODY_SIZE_PX`]. Only the text matches, not the desk around
+/// it, so the zoom is applied once and every widget on the page inherits the
+/// zoomed size. The title of a page view is [`TITLE_SCALE`] times that.
 pub(super) fn zoom_rule(zoom: f64) -> String {
     format!(
-        "textview.page-surface {{\n  font-size: {:.3}pt;\n}}\n",
-        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom)
+        "textview.page-surface, .page-surface .page-text {{\n  font-size: {:.3}pt;\n}}\n\
+         .page-surface .page-title {{\n  font-size: {:.3}pt;\n}}\n",
+        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom),
+        TITLE_SCALE * BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom)
     )
 }
 
@@ -304,7 +362,8 @@ thread_local! {
 /// (theme or zoom change) reload the same provider, so there is never more
 /// than one. Does nothing without a display.
 pub(super) fn install(theme: &PageTheme, zoom: f64) {
-    let css = page_stylesheet(theme, zoom);
+    let mut css = page_stylesheet(theme, zoom);
+    css.push_str(&action_rule(theme));
     PAGE_PROVIDER.with(|slot| {
         let mut slot = slot.borrow_mut();
         if let Some(provider) = slot.as_ref() {
@@ -470,10 +529,12 @@ mod tests {
     fn stylesheet_contains_each_paper_token_once() {
         let css = stylesheet(&PageTheme::paper());
         for token in [
-            "#2a2928", "#fbfaf7", "#1c1c1c", "#6a665e", "#8c8b8a", "#7c5d26",
+            "#2a2928", "#fbfaf7", "#6a665e", "#8c8b8a", "#7c5d26", "#f6e3b8", "#c0392b",
         ] {
             assert_eq!(css.matches(token).count(), 1, "{token}");
         }
+        // The ink, and the text of a placeholder, which has the same value.
+        assert_eq!(css.matches("#1c1c1c").count(), 2);
     }
 
     #[test]
@@ -493,6 +554,17 @@ mod tests {
     }
 
     #[test]
+    fn a_placeholder_is_readable_and_gets_a_full_border_in_high_contrast() {
+        let paper = PageTheme::paper().placeholder;
+        assert!(contrast(paper.text, paper.background) >= 13.0);
+        assert!(stylesheet(&PageTheme::paper()).contains("border-bottom: 2px solid #c0392b"));
+        let high = PageTheme::new(Profile::Paper, Contrast::High, false);
+        assert_eq!(high.placeholder.background, high.sheet);
+        assert_eq!(high.placeholder.edge, high.ink);
+        assert!(!stylesheet(&high).contains("border-bottom"));
+    }
+
+    #[test]
     fn mutating_one_colour_changes_the_stylesheet() {
         let mut theme = PageTheme::paper();
         theme.ornament = Color::rgb(1, 2, 3);
@@ -502,7 +574,9 @@ mod tests {
     #[test]
     fn zoom_rule_differs_by_zoom_and_scopes_to_page_surface() {
         assert_ne!(zoom_rule(1.5), zoom_rule(1.0));
-        assert!(zoom_rule(1.0).starts_with("textview.page-surface {"));
+        assert!(zoom_rule(1.0).starts_with("textview.page-surface, .page-surface .page-text {"));
+        // The title of a page view: 1.6 times the body.
+        assert!(zoom_rule(1.0).contains("font-size: 20.400pt;"));
         // 17 px are 12.75 pt.
         assert!(zoom_rule(1.0).contains("font-size: 12.750pt;"));
         assert!(zoom_rule(0.5).contains("font-size: 6.375pt;"));

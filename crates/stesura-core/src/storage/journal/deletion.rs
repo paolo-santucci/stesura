@@ -106,7 +106,8 @@ fn deleted_manifest(
 ///
 /// [`Error::CorruptJournal`] when the archived chapter is not the chapter
 /// `removed`, is not a well-formed chapter entry, is already listed in
-/// `before`, or its index lies past the end of the chapter list.
+/// `before`. An index past the end of the chapter list is not an error: other
+/// chapters may have been deleted since, and the chapter then goes last.
 fn restored_manifest(
     before: &Manifest,
     archive: &DeletedChapter,
@@ -117,13 +118,13 @@ fn restored_manifest(
         || chapter.kind != ChapterKind::Chapter
         || chapter.file != chapter_file(chapter.id)
         || !recorded_title_is_valid(chapter)
-        || archive.index > before.chapters.len()
         || before.chapters.iter().any(|listed| listed.id == chapter.id)
     {
         return Err(Error::CorruptJournal);
     }
     let mut next = before.clone();
-    next.chapters.insert(archive.index, chapter.clone());
+    let index = archive.index.min(next.chapters.len());
+    next.chapters.insert(index, chapter.clone());
     Ok(next)
 }
 
@@ -258,6 +259,56 @@ impl ChapterDeletion {
             return Err(Error::ExternalChange);
         }
         library.restore_deleted_chapter_matching(book, self.removed, Some(&self.before))
+    }
+}
+
+/// A reversible restoration of a chapter from its deletion archive, which may
+/// belong to an earlier session. The inverse of [`ChapterDeletion`].
+#[derive(Clone, Debug)]
+pub struct ChapterRestoration {
+    before: Manifest,
+    after: Manifest,
+    chapter: Uuid,
+}
+
+impl ChapterRestoration {
+    /// Prepares the restoration from the archive on disk. Nothing is written.
+    ///
+    /// # Errors
+    /// [`Error::Io`] (`NotFound`) when there is no archive or no chapter file,
+    /// and the other errors of reading an archive: see
+    /// [`Library::restore_deleted_chapter`].
+    pub fn prepare(library: &Library, book: &OpenedBook, chapter: Uuid) -> Result<Self> {
+        let restoration = library.restoration(book, chapter)?;
+        Ok(Self {
+            before: book.manifest.clone(),
+            after: restoration.next,
+            chapter,
+        })
+    }
+
+    /// Applies or redoes the restoration.
+    ///
+    /// # Errors
+    /// [`Error::ExternalChange`] for unexpected metadata or an archive that no
+    /// longer says the same; storage conflicts and I/O errors.
+    pub fn apply(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
+        if book.manifest != self.before {
+            return Err(Error::ExternalChange);
+        }
+        library.restore_deleted_chapter_matching(book, self.chapter, Some(&self.after))
+    }
+
+    /// Undoes the restoration: the chapter is archived again as it is now.
+    ///
+    /// # Errors
+    /// [`Error::ExternalChange`] for unexpected metadata; storage conflicts and
+    /// I/O errors.
+    pub fn revert(&self, library: &Library, book: &mut OpenedBook) -> Result<()> {
+        if book.manifest != self.after {
+            return Err(Error::ExternalChange);
+        }
+        library.delete_chapter(book, self.chapter)
     }
 }
 

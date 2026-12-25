@@ -93,6 +93,7 @@ mod with_fixture {
     use super::*;
     use crate::ui::feature_state::ToggleContext;
     use crate::ui::hosts::{HostsReport, Owner};
+    use crate::ui::smoke::launch::{SHELL_MARGIN, SHELL_VIEWS};
 
     /// The owner of every contribution of the fixture module.
     const OWNER: Owner = Owner::Feature("fixture");
@@ -122,10 +123,10 @@ mod with_fixture {
             .all(|name| window.lookup_action(name).is_some())
     }
 
-    /// What the shell holds alone: Manuscript, Format and Chapter, the Preferences entry.
+    /// What the shell holds alone: its views, Format and Chapter, the Preferences entry.
     fn assert_shell_only(report: &HostsReport) {
-        assert_eq!(report.views, ["manuscript"]);
-        assert!(report.margin.is_empty(), "no MARGIN section");
+        assert_eq!(report.views, SHELL_VIEWS);
+        assert_eq!(report.margin, SHELL_MARGIN);
         assert_eq!(names(&report.main_menu), ["format", "chapter", "app"]);
         assert_eq!(report.main_menu[2].1, ["win.preferences"]);
         assert!(
@@ -136,8 +137,12 @@ mod with_fixture {
 
     /// The shell and the four contributions of the fixture module, once each.
     fn assert_with_fixture(report: &HostsReport) {
-        assert_eq!(report.views, ["manuscript", "fixture-view"]);
-        assert_eq!(report.margin, ["fixture-margin"]);
+        assert_eq!(
+            report.views,
+            ["manuscript", "fixture-view", "notes", "darlings"]
+        );
+        assert_eq!(report.margin[..3], SHELL_MARGIN);
+        assert_eq!(report.margin[3..], ["fixture-margin"]);
         assert_eq!(
             names(&report.main_menu),
             ["format", "chapter", "output", "app"]

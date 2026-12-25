@@ -20,7 +20,7 @@ use crate::ui::hosts::menu_host::MenuEntry;
 use crate::ui::hosts::slots::{order_of, MARGIN_ORDER};
 use crate::ui::hosts::view_host::ViewItem;
 use crate::ui::hosts::{HostItem, Owner};
-use crate::ui::smoke::launch;
+use crate::ui::smoke::launch::{self, SHELL_MARGIN, SHELL_VIEWS};
 use crate::ui::window::{build_window, Workspace};
 
 /// The id of the view a module registers in this scenario.
@@ -208,8 +208,8 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
 
     // What the shell and its modules register at start.
     let start = hosts.describe();
-    assert_eq!(start.views, ["manuscript"]);
-    assert!(start.margin.is_empty(), "no MARGIN section yet");
+    assert_eq!(start.views, SHELL_VIEWS);
+    assert_eq!(start.margin, SHELL_MARGIN);
     // The fixture build offers Preferences, so its main menu also has the app section.
     let app = usize::from(cfg!(feature = "fixture"));
     let shell_sections = if app == 1 {
@@ -218,7 +218,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         vec!["format", "chapter"]
     };
     assert_eq!(names(&start.main_menu), shell_sections);
-    assert_eq!(names(&start.row_menu), ["edit", "order"]);
+    assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
         .borrow()
@@ -233,11 +233,11 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
             .filter(|row| row.section == Section::View)
             .count()
     };
-    assert_eq!(view_rows(), 0, "one view lists no view shortcut");
-    assert!(window.lookup_action("show-view").is_none());
+    assert_eq!(view_rows(), SHELL_VIEWS.len(), "one row per view");
+    assert!(window.lookup_action("show-view").is_some());
     // With no optional module the window shows none of what a module adds (FR-32).
     let content: gtk::Widget = window.clone().upcast();
-    launch::assert_single_view_chrome(&content);
+    launch::assert_shell_chrome(&content, SHELL_VIEWS.len());
     assert_eq!(
         launch::page_stack(&content).visible_child_name().as_deref(),
         Some("manuscript"),
@@ -277,7 +277,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     assert_eq!(main_menu().n_items() as usize, 2 + app);
     assert_eq!(hosts.describe(), start);
 
-    // A second view brings the action and one row per view; removing it takes both.
+    // Another view brings one row more; removing it takes the row.
     let second = gtk::Label::new(None);
     hosts
         .register(
@@ -290,11 +290,11 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
                 icon: "view-list-symbolic",
                 widget: second.upcast(),
                 focus: None,
+                follows_caret: false,
             }),
         )
         .expect("the test view registers");
-    assert!(window.lookup_action("show-view").is_some());
-    assert_eq!(view_rows(), 2, "one row per view");
+    assert_eq!(view_rows(), SHELL_VIEWS.len() + 1, "one row per view");
     assert!(launch::contains::<adw::ViewSwitcher>(&content));
     // Below the compact breakpoint the switcher moves to the bottom bar.
     hosts.views.set_compact(true);
@@ -346,8 +346,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
 
     // The owner leaves: both registrations and their effects go.
     assert_eq!(hosts.remove_owner(TEST_OWNER), 2);
-    assert!(window.lookup_action("show-view").is_none());
-    assert_eq!(view_rows(), 0);
+    assert_eq!(view_rows(), SHELL_VIEWS.len());
     assert_eq!(hosts.describe(), start);
 
     // The next book starts with hosts of its own (FR-11).
@@ -362,6 +361,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
                 icon: "view-list-symbolic",
                 widget: gtk::Label::new(None).upcast(),
                 focus: None,
+                follows_caret: false,
             }),
         )
         .expect("the test view registers again");

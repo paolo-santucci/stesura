@@ -115,6 +115,7 @@ mod toggling {
             icon: "view-list-symbolic",
             widget: gtk::Button::new().upcast(),
             focus: None,
+            follows_caret: false,
         })
     }
 

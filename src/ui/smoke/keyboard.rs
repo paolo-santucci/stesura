@@ -32,6 +32,10 @@ const FOCUS_NAMES: &[&str] = &[
     "library-button",
     // The popover hangs from the header, whose name its entry must not take.
     "go-to",
+    // The views besides the page, and the popover that edits a short note.
+    "notes-page",
+    "darlings-page",
+    "note-popover",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
     // widgets have no name of their own: `name_regions` gives them one.
     "corner-status",

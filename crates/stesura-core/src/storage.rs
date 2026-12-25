@@ -36,10 +36,14 @@ mod toml_doc;
 
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
+#[cfg(test)]
+pub(crate) use journal::fault as journal_fault;
 /// Arms the thread-local fault plan of the journal; the flush worker tests arm it on the worker thread.
 #[cfg(test)]
 pub(crate) use journal::fault::fail_at as arm_fault;
-pub use journal::{ChapterDeletion, ChapterMerge, ChapterSplit, RecoveryOutcome, RetainedCopy};
+pub use journal::{
+    ChapterDeletion, ChapterMerge, ChapterRestoration, ChapterSplit, RecoveryOutcome, RetainedCopy,
+};
 pub use library_state::LibraryState;
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
 pub use load_report::{

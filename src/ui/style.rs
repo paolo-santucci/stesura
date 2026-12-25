@@ -29,6 +29,8 @@ pub(super) fn pane_heading(text: &str) -> gtk::Label {
         .label(text)
         .attributes(&capitals)
         .xalign(0.0)
+        // A long translation must not make the pane wider.
+        .wrap(true)
         .margin_start(12)
         .margin_top(18)
         .margin_bottom(6)
@@ -36,6 +38,9 @@ pub(super) fn pane_heading(text: &str) -> gtk::Label {
     heading.add_css_class("caption-heading");
     heading
 }
+
+/// Height of an add row, that of a pane row (bible 6.3).
+const ADD_ROW_HEIGHT: i32 = 34;
 
 /// Width of the chapter number column, in characters: two digits, so the
 /// titles of a list line up up to chapter 99.
@@ -50,4 +55,51 @@ pub(super) fn chapter_number() -> gtk::Label {
     number.add_css_class("numeric");
     number.add_css_class("dim-label");
     number
+}
+
+/// The same space on every side of the text of `view`.
+pub(super) fn text_padding(view: &gtk::TextView, value: i32) {
+    view.set_left_margin(value);
+    view.set_right_margin(value);
+    view.set_top_margin(value);
+    view.set_bottom_margin(value);
+}
+
+/// The whole text of `buffer`; an embedded widget is U+FFFC in it.
+pub(super) fn buffer_text(buffer: &gtk::TextBuffer) -> String {
+    buffer
+        .slice(&buffer.start_iter(), &buffer.end_iter(), true)
+        .into()
+}
+
+/// The boxed list a section of the MARGIN pane shows its items in.
+pub(super) fn section_list() -> gtk::ListBox {
+    let list = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .build();
+    list.add_css_class("boxed-list");
+    list
+}
+
+/// The lines of an item in a section list, with the space around them.
+pub(super) fn section_item() -> gtk::Box {
+    let item = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    margin(&item, 12);
+    item
+}
+
+/// A flat row at the bottom of a pane that adds something (bible 6.3).
+pub(super) fn add_row(label: &str) -> gtk::Button {
+    let content = adw::ButtonContent::builder()
+        .icon_name("list-add-symbolic")
+        .label(label)
+        .halign(gtk::Align::Start)
+        .can_shrink(true)
+        .build();
+    let row = gtk::Button::builder()
+        .child(&content)
+        .height_request(ADD_ROW_HEIGHT)
+        .build();
+    row.add_css_class("flat");
+    row
 }

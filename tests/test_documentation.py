@@ -125,36 +125,38 @@ def checklist_violations(text):
     return found
 
 
-MOCKUP_HEADING = "## Milestone 6A mockup check"
+MOCKUP_CHECKS = mockup_capture.CHECKS
+CHECK_6A = "Milestone 6A mockup check"
 MOCKUP_RESULTS = ("matches", "deviation fixed", "CANON GAP", "not delivered yet", "not made")
 MOCKUP_ROW = re.compile(r"^\|\s*(?P<number>\d\d)\s*\|(?P<result>[^|]*)\|(?P<detail>[^|]*)\|\s*$")
 
 
-def mockup_section(text):
-    """The body of the 6A mockup-check checkpoint, or None when it is not written yet."""
-    if MOCKUP_HEADING not in text:
+def mockup_section(text, check):
+    """The body of the checkpoint named `check`, or None when it is not written yet."""
+    if f"## {check}" not in text:
         return None
-    return re.split(r"^## ", text.split(MOCKUP_HEADING, 1)[1], maxsplit=1, flags=re.MULTILINE)[0]
+    return re.split(r"^## ", text.split(f"## {check}", 1)[1], maxsplit=1, flags=re.MULTILINE)[0]
 
 
-def mockup_check_violations(text):
-    """Problems of the mockup-check checkpoint, each naming the mockup number.
+def mockup_check_violations(text, check=CHECK_6A):
+    """Problems of the mockup-check checkpoint named `check`, each naming the mockup number.
 
     The table has one row per delivered-screen mockup, with exactly one result
     from MOCKUP_RESULTS and a detail cell: the means of capture for "matches" and
     "deviation fixed", the phase for "not delivered yet", the decision for
     "CANON GAP" and the reason for "not made".
     """
-    body = mockup_section(text)
+    numbers = MOCKUP_CHECKS[check]
+    body = mockup_section(text, check)
     if body is None:
-        return ["6A mockup check heading missing"]
+        return [f"heading missing: {check}"]
     found = []
     rows = {}
     for line in body.splitlines():
         match = MOCKUP_ROW.match(line)
         if match:
             rows.setdefault(match["number"], []).append(match)
-    for number in mockup_capture.MOCKUPS:
+    for number in numbers:
         entries = rows.get(number, [])
         if len(entries) != 1:
             found.append(f"mockup {number}: expected one row, found {len(entries)}")
@@ -168,7 +170,7 @@ def mockup_check_violations(text):
             found.append(f"mockup {number}: '{result}' has no means, phase, decision or reason")
         elif result == "not delivered yet" and not re.search(r"\bM\d+\b", detail):
             found.append(f"mockup {number}: 'not delivered yet' names no phase")
-    found.extend(f"mockup {n}: not in the list of 13" for n in rows if n not in mockup_capture.MOCKUPS)
+    found.extend(f"mockup {n}: not in the list of {len(numbers)}" for n in rows if n not in numbers)
     if "**Means of capture.**" not in body:
         found.append("means of capture not stated")
     return found
@@ -176,20 +178,22 @@ def mockup_check_violations(text):
 
 class MockupCheckTests(unittest.TestCase):
     def table(self, **overrides):
-        rows = {n: ("matches", "Xvfb capture") for n in mockup_capture.MOCKUPS}
+        rows = {n: ("matches", "Xvfb capture") for n in MOCKUP_CHECKS[CHECK_6A]}
         rows.update(overrides)
-        lines = [MOCKUP_HEADING, "", "**Means of capture.** Xvfb.", "", "| Mockup | Result | Detail |", "|---|---|---|"]
+        lines = [f"## {CHECK_6A}", "", "**Means of capture.** Xvfb.", "", "| Mockup | Result | Detail |", "|---|---|---|"]
         lines += [f"| {n} | {r} | {d} |" for n, (r, d) in rows.items() if r is not None]
         return "\n".join(lines) + "\n"
 
-    def test_the_recorded_checkpoint_holds(self):
-        self.assertEqual(mockup_check_violations(DEVELOPMENT.read_text()), [])
+    def test_the_recorded_checkpoints_hold(self):
+        for check in MOCKUP_CHECKS:
+            with self.subTest(check=check):
+                self.assertEqual(mockup_check_violations(DEVELOPMENT.read_text(), check), [])
 
     def test_a_complete_fixture_passes(self):
         self.assertEqual(mockup_check_violations(self.table()), [])
 
     def test_missing_heading_is_reported(self):
-        self.assertEqual(mockup_check_violations("# nothing"), ["6A mockup check heading missing"])
+        self.assertEqual(mockup_check_violations("# nothing"), [f"heading missing: {CHECK_6A}"])
 
     def test_twelve_rows_are_rejected_naming_the_mockup(self):
         self.assertIn("mockup 28: expected one row, found 0", mockup_check_violations(self.table(**{"28": (None, "")})))

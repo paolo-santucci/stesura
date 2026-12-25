@@ -71,6 +71,7 @@ pub(super) fn read(
         |id, header, body| {
             let parsed = parse_note(header)?;
             let note = Note {
+                role: parsed.value.role,
                 id: NoteId::from_uuid(id),
                 target: parsed.value.target,
                 order: parsed.value.order,
@@ -87,6 +88,8 @@ pub(super) fn read(
         |id, header, body| {
             let parsed = parse_darling(header)?;
             let darling = Darling {
+                kind: parsed.value.kind,
+                cut: parsed.value.cut,
                 id: DarlingId::from_uuid(id),
                 origin: parsed.value.origin,
                 order: parsed.value.order,
@@ -638,20 +641,24 @@ mod tests {
 
     #[test]
     fn saved_notes_and_darlings_read_back_and_keep_unknown_header_keys() {
-        use crate::document::{Darling, DarlingOrigin, Note};
+        use crate::document::{Darling, DarlingKind, DarlingOrigin, Note, NoteRole};
         use crate::markdown::parse_item_body;
         let f = fixture();
         let mut book = f.load();
         let chapter = book.manifest.chapters[0].id;
         let note = Note {
+            role: NoteRole::Page,
             id: NoteId::from_uuid(uid(1)),
             target: NoteTarget::Chapter(chapter),
             order: 2,
             body: parse_item_body("Una nota."),
         };
         let darling = Darling {
+            kind: DarlingKind::Passage,
+            cut: None,
             id: crate::document::model::DarlingId::from_uuid(uid(2)),
             origin: Some(DarlingOrigin {
+                title: None,
                 chapter,
                 section: None,
                 before: "prima".to_owned(),

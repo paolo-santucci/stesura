@@ -219,6 +219,12 @@ The development environment is the image `ghcr.io/paolo-santucci/stesura`
 - Never store tokens, keys or personal data in the repository, the image or
   logs.
 
+In a cloud session (Claude Code on the web) you start outside the container.
+Before the first build, test or check, run the setup block in `CONTAINER.md`,
+section "Cloud", without asking, then run the gates with
+`docker exec stesura bash -lc '...'`. Edit files, commit and push outside the
+container. A task that only reads or edits documents does not need it.
+
 When you change the container:
 
 - Follow `container/common/RULES.md`: names, layout, required packages,

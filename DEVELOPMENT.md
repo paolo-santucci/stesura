@@ -1574,3 +1574,18 @@ Composition was therefore compared with no mockup. Per AGENTS.md section 1 a com
 **Not observed.** No candidate-SHA CI result exists; the Flatpak workflow runs in CI only, on the exact SHA, with the owner's authorization (it cannot be built on this host). Owner check 2 and real GNOME are not made.
 
 **Next step.** Push with the owner's authorization and read CI on the exact SHA; write the capture driver (book window states, Xvfb `-fbdir` grab, PNG conversion) in a task of its own, then record the 13 rows from real captures.
+
+## Container checkpoint: cloud sessions (2026-12-25)
+
+Requirement IDs: CI-01, NFR-06 (development environment only; no product code changed).
+
+Changes: `CONTAINER.md` gains the section "Cloud" with the setup block for a Claude Code cloud session, and `AGENTS.md` section 5 tells a cloud session to run it before the first build, test or check.
+
+Evidence, on a 4-CPU, 15 GB cloud VM with image `sha256:d26093bd60b5` (built from 85be16e) and synthetic data only:
+- `stesura-smoke-test --full` on db8e359: 74 passed, 4 warnings, 0 failed, 4 min 58 s with no `target/`.
+- The block of `CONTAINER.md`, extracted from the file and run on a new home volume at d8241e1 plus these documents: exit 0, bootstrap included, in 2 s; run a second time: exit 0. The full smoke test then gave the same counts in 2 min 26 s with `target/` present.
+- The four warnings are the missing GitHub login, display, GPU render node and session D-Bus.
+
+Not observed: Docker was already running and the image already present, so `service docker start` and `docker pull` in the block were not exercised. The container workflow does not run for documentation changes.
+
+Next step: a new cloud thread runs the block by itself.

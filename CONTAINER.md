@@ -19,6 +19,7 @@ release. Use synthetic data only.
 - [Use it with airtight-box](#use-it-with-airtight-box) (recommended for agents)
 - [Use it with Podman](#use-it-with-podman)
 - [Use it with Docker](#use-it-with-docker)
+- [Cloud](#cloud) (Claude Code on the web)
 - [Bootstrap](#bootstrap)
 - [Smoke tests](#smoke-tests)
 - [Daily work](#daily-work)
@@ -166,6 +167,63 @@ docker run -it --rm -v "$PWD":/workspace -v stesura-home:/home/dev \
 
 The development user is uid 1000: the checkout must be writable by uid 1000
 (or pass `--user "$(id -u):$(id -g)"`).
+
+## Cloud
+
+For a Claude Code cloud session (or a similar disposable VM): the session runs
+as root on the VM, Docker is available, and outbound HTTPS goes through a
+session proxy with its own CA. Run this block from the repository root on the
+VM. It is safe to run again: it replaces the container and keeps the home
+volume.
+
+```bash
+docker info >/dev/null 2>&1 || service docker start
+docker image inspect ghcr.io/paolo-santucci/stesura:latest >/dev/null 2>&1 \
+    || docker pull ghcr.io/paolo-santucci/stesura:latest
+
+# dev is uid 1000: give it the checkout, and let root's git keep reading it.
+chown -R 1000:1000 "$PWD"
+git config --global --get-all safe.directory | grep -qxF "$PWD" \
+    || git config --global --add safe.directory "$PWD"
+
+docker rm -f stesura >/dev/null 2>&1 || true
+docker run -d --name stesura --network host \
+    -v "$PWD":/workspace -v stesura-home:/home/dev \
+    -v "$HOME/.ccr/ca-bundle.crt":/etc/ssl/certs/session-ca.crt:ro \
+    -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
+    -e SSL_CERT_FILE=/etc/ssl/certs/session-ca.crt \
+    -e CURL_CA_BUNDLE=/etc/ssl/certs/session-ca.crt \
+    -e GIT_SSL_CAINFO=/etc/ssl/certs/session-ca.crt \
+    -e CARGO_HTTP_CAINFO=/etc/ssl/certs/session-ca.crt \
+    --memory 12g --pids-limit 4096 \
+    ghcr.io/paolo-santucci/stesura:latest sleep infinity
+
+docker exec stesura bash -lc 'stesura-bootstrap --non-interactive --skip-smoke-test'
+```
+
+Then run every build, test and check inside the container:
+
+```bash
+docker exec stesura bash -lc 'cargo test --locked -p stesura-core'
+docker exec stesura bash -lc 'stesura-smoke-test --full'
+```
+
+- **Network:** the session proxy listens on the VM's loopback address, so the
+  container needs `--network host` to reach it. The proxy address and the CA
+  belong to the session: if they change, run the block again. Where there is no
+  session proxy, leave out `--network host`, the CA mount and the `-e` options.
+- **Git and GitHub:** the bootstrap reports the git identity and the GitHub
+  login as still to do. Leave them so: commit, push and use `gh` on the VM,
+  outside the container, and pass no token to it.
+- **Ownership:** files that root creates or replaces on the VM belong to root.
+  Run the `chown` line again before a command in the container has to change
+  them (for example `cargo fmt --all`).
+- **Time:** on a 4-CPU, 15 GB VM with the image already present, the bootstrap
+  took 2 s and the first `stesura-smoke-test --full` about 5 min, nearly all
+  of it compiling; a second run took about 2 min 30 s with `target/` already built. Give the command a
+  timeout of 10 minutes, or run it in the background.
+- **Expected warnings:** no GitHub login, no display, no GPU and no session
+  D-Bus. They do not fail the smoke test.
 
 ## Bootstrap
 

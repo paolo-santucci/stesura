@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   # A required check must always report. The pull_request trigger has no path
-  # filter; this job decides whether the application checks are relevant and
-  # `checks` is skipped (which satisfies a required check) when they are not.
+  # filter; this job decides whether the application jobs are relevant. They run
+  # in parallel, and `checks` reports their combined result.
   changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -50,35 +50,130 @@ jobs:
           else
             echo "application=false" >> "$GITHUB_OUTPUT"
           fi
-  checks:
+  lint:
     needs: changes
     if: needs.changes.outputs.application == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    env:
-      CARGO_BUILD_JOBS: 2
+    timeout-minutes: 20
+    env: &cargo-env
+      CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
-      - uses: actions/checkout@v4
-      - name: Native dependencies
+      - &checkout
+        uses: actions/checkout@v4
+      - &native-dependencies
+        name: Native dependencies
         run: |
           sudo apt-get update
           # at-spi2-core: the accessibility bus dbus-run-session starts on
           # demand, so the application smoke runs with GTK's AT-SPI tree.
           sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream gettext xdotool locales
           pkg-config --modversion gtk4 libadwaita-1
+      - &rust-toolchain
+        name: Rust toolchain
+        run: |
+          rustup show
+          rustc --version
+      # The key names everything that decides what the dependencies compile to.
+      # A pull request reads the cache that the last run on main saved.
+      - &cargo-cache
+        name: Compiled dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ github.job }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - name: Desktop integration tests
         run: |
           python3 tests/test_packaging.py
           desktop-file-validate data/io.github.paolosantucci.Stesura.desktop
           appstreamcli validate --no-net data/io.github.paolosantucci.Stesura.metainfo.xml
-      - name: Rust toolchain
-        run: |
-          rustup show
-          rustc --version
       - name: Committed lockfile gate
         run: git ls-files --error-unmatch Cargo.lock
-      - name: Pandoc
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Feature graph
+        run: python3 tests/test_features.py
+      - name: Documentation contract
+        run: python3 tests/test_documentation.py
+      - name: Capture driver unit tests
+        run: python3 tests/test_capture_mockups.py
+      - name: Keyboard script unit tests
+        run: python3 -m unittest discover -s tests -p keyboard_smoke.py
+      # Before the template step, which rewrites po/: afterwards it could not be stale.
+      - name: Catalogs
+        run: python3 tests/test_catalogs.py
+      - name: Core stays GTK-free
+        shell: bash
+        run: |
+          for features in --no-default-features --all-features; do
+            deps=$(cargo tree --locked -p stesura-core "$features" -e normal,build,dev --prefix none)
+            if grep -E '^(gtk|gdk|gsk|gio|glib|gobject|libadwaita|adw|pango|cairo|graphene|flatpak|gettext)' <<<"$deps"; then
+              exit 1
+            fi
+          done
+      - name: Strict Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Core for Android
+        run: |
+          rustup target add aarch64-linux-android
+          cargo build --locked -p stesura-core --target aarch64-linux-android
+      # The two temporary policies prove that a violation turns the audit red.
+      - name: Dependency audit
+        shell: bash
+        env:
+          DENY_VERSION: 0.22.3
+          DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+        run: |
+          dist="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$dist.tar.gz"
+          echo "$DENY_SHA256  $dist.tar.gz" | sha256sum -c -
+          tar -xzf "$dist.tar.gz"
+          export PATH="$RUNNER_TEMP/$dist:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          cargo deny --locked check advisories bans licenses sources
+
+          expect_rejection() {
+            if cargo deny --locked --config "$RUNNER_TEMP/$1.toml" check "$2" > "$RUNNER_TEMP/$1.log" 2>&1; then
+              echo "::error::the $1 policy was accepted"
+              exit 1
+            fi
+            cat "$RUNNER_TEMP/$1.log"
+            grep -qE "error\[$3\]" "$RUNNER_TEMP/$1.log"
+          }
+          sed 's/^\[bans\]$/[bans]\ndeny = [{ crate = "toml" }]/' deny.toml > "$RUNNER_TEMP/banned.toml"
+          expect_rejection banned bans banned
+          sed '/^    "MIT",$/d' deny.toml > "$RUNNER_TEMP/no-mit.toml"
+          expect_rejection no-mit licenses rejected
+      - name: Translation template
+        run: sh po/update-pot.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-translation-template
+          path: |
+            po/stesura.pot
+            po/it.po
+            po/en.po
+          if-no-files-found: error
+  # Every feature is off by default (tests/test_features.py), so the two counted
+  # steps are the whole workspace without features; `tests-all-features` is the
+  # whole workspace with all of them. No other test run is needed.
+  tests:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - &pandoc
+        name: Pandoc
         shell: bash
         env:
           PANDOC_VERSION: '3.15'
@@ -111,8 +206,6 @@ jobs:
           oracle_passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' oracle-tests.log)
           echo "pandoc oracle tests passed: $oracle_passed"
           test "$oracle_passed" -ge 1
-      - name: Core with fixture
-        run: cargo test --locked -p stesura-core --features fixture
       - name: Root crate tests (counted)
         shell: bash
         run: |
@@ -123,51 +216,37 @@ jobs:
           echo "stesura tests ignored: $root_ignored"
           test "$root_passed" -ge 307
           test "$root_ignored" -eq 0
-      - name: Feature graph
-        run: python3 tests/test_features.py
-      - name: Documentation contract
-        run: python3 tests/test_documentation.py
-      - name: Capture driver unit tests
-        run: python3 tests/test_capture_mockups.py
-      - name: Core stays GTK-free
-        shell: bash
-        run: |
-          for features in --no-default-features --all-features; do
-            deps=$(cargo tree --locked -p stesura-core "$features" -e normal,build,dev --prefix none)
-            if grep -E '^(gtk|gdk|gsk|gio|glib|gobject|libadwaita|adw|pango|cairo|graphene|flatpak|gettext)' <<<"$deps"; then
-              exit 1
-            fi
-          done
-      - name: Core for Android
-        run: |
-          rustup target add aarch64-linux-android
-          cargo build --locked -p stesura-core --target aarch64-linux-android
-      - name: Workspace tests, no optional feature
-        run: cargo test --locked --workspace --no-default-features
+  tests-all-features:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *pandoc
       - name: Workspace tests, all features
         run: cargo test --locked --workspace --all-features
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
       # xvfb-run merges stderr into stdout, so the redirect is inside it.
       - name: Application smoke
         shell: bash
         run: |
           xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura -- --smoke > "$RUNNER_TEMP/smoke-en.txt"'
           diff -u tests/golden/smoke-en.txt "$RUNNER_TEMP/smoke-en.txt"
-      # The fixture build also runs the recovery flows, which need a staged pending save.
-      - name: Application smoke, fixture feature
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features fixture -- --smoke > "$RUNNER_TEMP/smoke-en-fixture.txt"'
-          diff -u tests/golden/smoke-en-fixture.txt "$RUNNER_TEMP/smoke-en-fixture.txt"
-      # The release profile is what the test bundle ships: it must also run the smoke.
-      - name: Application smoke, release profile
-        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke
-      - name: Strict Clippy
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - name: Formatting
-        run: cargo fmt --all -- --check
-      # Before the template step, which rewrites po/: afterwards it could not be stale.
-      - name: Catalogs
-        run: python3 tests/test_catalogs.py
       # Catalogs go next to the debug binary, where the application looks for them.
       - name: Italian smoke
         shell: bash
@@ -180,17 +259,46 @@ jobs:
           done
           unset LC_ALL
           LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
-      - name: Keyboard script unit tests
-        run: python3 -m unittest discover -s tests -p keyboard_smoke.py
       # The script enforces its own 60 s budget; the build stays outside it.
       - name: Keyboard smoke
         run: |
           cargo build --locked -p stesura
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
+  smoke-fixture:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      # The fixture build also runs the recovery flows, which need a staged pending save.
+      - name: Application smoke, fixture feature
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features fixture -- --smoke > "$RUNNER_TEMP/smoke-en-fixture.txt"'
+          diff -u tests/golden/smoke-en-fixture.txt "$RUNNER_TEMP/smoke-en-fixture.txt"
       - name: Keyboard smoke, fixture feature
         run: |
           cargo build --locked -p stesura --features fixture
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
+  release:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      # The release profile is what the test bundle ships: it must also run the smoke.
+      - name: Application smoke, release profile
+        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic
@@ -213,41 +321,23 @@ jobs:
           name: stesura-long-book-fixture
           path: ${{ runner.temp }}/long-book
           if-no-files-found: error
-      - name: Translation template
-        run: sh po/update-pot.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: stesura-translation-template
-          path: |
-            po/stesura.pot
-            po/it.po
-            po/en.po
-          if-no-files-found: error
-      # The two temporary policies prove that a violation turns the audit red.
-      - name: Dependency audit
-        shell: bash
+  # The one check that branch protection requires. It always runs, because a
+  # skipped job would satisfy the requirement: it fails unless every job passed,
+  # or the changes job found nothing for the application to check.
+  checks:
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, release]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
         env:
-          DENY_VERSION: 0.22.3
-          DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+          APPLICATION: ${{ needs.changes.outputs.application }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          dist="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$dist.tar.gz"
-          echo "$DENY_SHA256  $dist.tar.gz" | sha256sum -c -
-          tar -xzf "$dist.tar.gz"
-          export PATH="$RUNNER_TEMP/$dist:$PATH"
-          cd "$GITHUB_WORKSPACE"
-          cargo deny --locked check advisories bans licenses sources
-
-          expect_rejection() {
-            if cargo deny --locked --config "$RUNNER_TEMP/$1.toml" check "$2" > "$RUNNER_TEMP/$1.log" 2>&1; then
-              echo "::error::the $1 policy was accepted"
-              exit 1
-            fi
-            cat "$RUNNER_TEMP/$1.log"
-            grep -qE "error\[$3\]" "$RUNNER_TEMP/$1.log"
-          }
-          sed 's/^\[bans\]$/[bans]\ndeny = [{ crate = "toml" }]/' deny.toml > "$RUNNER_TEMP/banned.toml"
-          expect_rejection banned bans banned
-          sed '/^    "MIT",$/d' deny.toml > "$RUNNER_TEMP/no-mit.toml"
-          expect_rejection no-mit licenses rejected
+          echo "application: $APPLICATION, results: $RESULTS"
+          case "$APPLICATION" in
+            true) test "$RESULTS" = "success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped" ;;
+            *) exit 1 ;;
+          esac

@@ -190,10 +190,10 @@ REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**", "src/**", "cra
 FORBIDDEN_PATHS = ("docs/**", "**.md")
 CORE_TEST_FLOOR = 873
 AUDIT_COMMAND = "cargo deny --locked check advisories bans licenses sources"
-WORKSPACE_TESTS = tuple(
-    f"cargo test --locked --workspace {flag}"
-    for flag in ("--no-default-features", "--all-features")
-)
+# With no feature on, the two counted steps are the whole workspace: every
+# feature is off by default, which tests/test_features.py enforces.
+ALL_FEATURES_TESTS = "cargo test --locked --workspace --all-features"
+REQUIRED_CHECK = "checks"
 
 
 def path_filter(workflow, event):
@@ -215,7 +215,7 @@ def path_filter_violations(workflow):
     found += [f"push paths lack {p}" for p in REQUIRED_PATHS if p not in paths]
     found += [f"push paths include {p}" for p in FORBIDDEN_PATHS if p in paths]
     # A required check must always report, so pull_request has no path filter:
-    # the `changes` job skips `checks`, and a skipped job satisfies the check.
+    # the `changes` job skips the other jobs, and `checks` reports in any case.
     if path_filter(workflow, "pull_request"):
         found.append("pull_request has a path filter, a required check would never report")
     pattern = pull_request_filter(workflow)
@@ -227,8 +227,40 @@ def path_filter_violations(workflow):
         if p.removesuffix("**").replace(".", r"\.") not in pattern
     ]
     found += [f"pull_request filter includes {p}" for p in FORBIDDEN_PATHS if p in pattern]
-    if "needs: changes" not in workflow or "needs.changes.outputs.application == 'true'" not in workflow:
-        found.append("checks does not depend on the changes job")
+    return found
+
+
+def workflow_jobs(workflow):
+    """Map each job name to its text."""
+    parts = re.split(r"(?m)^  ([\w-]+):\n", workflow.split("\njobs:\n", 1)[1])
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def job_graph_violations(workflow):
+    """The required check runs always and fails unless every other job passed."""
+    jobs = workflow_jobs(workflow)
+    check = jobs.pop(REQUIRED_CHECK, "")
+    needs = re.search(r"(?m)^    needs: \[(.*)\]$", check)
+    needed = needs[1].split(", ") if needs else []
+    found = [f"{REQUIRED_CHECK} does not wait for {name}" for name in jobs if name not in needed]
+    # A skipped required check counts as passed.
+    if not re.search(r"(?m)^    if: always\(\)$", check):
+        found.append(f"{REQUIRED_CHECK} may be skipped")
+    if "RESULTS: ${{ join(needs.*.result, ' ') }}\n" not in check:
+        found.append(f"{REQUIRED_CHECK} does not read the job results")
+    for application, others in (("true", "success"), ("false", "skipped")):
+        results = " ".join(["success", *[others] * (len(needed) - 1)])
+        if f'{application}) test "$RESULTS" = "{results}" ;;' not in check:
+            found.append(f"{REQUIRED_CHECK} accepts other results when application is {application}")
+    if "*) exit 1 ;;" not in check:
+        found.append(f"{REQUIRED_CHECK} accepts an unknown application value")
+    for name, job in jobs.items():
+        if name != "changes" and (
+            "    needs: changes\n    if: needs.changes.outputs.application == 'true'\n" not in job
+        ):
+            found.append(f"{name} does not depend on the changes job")
+        if re.search(r"(?m)^    continue-on-error:", job):
+            found.append(f"{name} may fail without failing the workflow")
     return found
 
 
@@ -258,7 +290,9 @@ def root_floor_violations(workflow):
 
 
 def workflow_steps(workflow):
-    return re.split(r"(?m)^      - ", workflow)[1:]
+    """The text of every step; the last step of a job ends where the next job starts."""
+    steps = re.split(r"(?m)^      - ", workflow)[1:]
+    return [re.split(r"\n {0,4}\S", step)[0] + "\n" for step in steps]
 
 
 def steps_running(workflow, command):
@@ -277,13 +311,7 @@ def audit_violations(workflow):
 
 
 def workspace_test_violations(workflow):
-    runs = [steps_running(workflow, command) for command in WORKSPACE_TESTS]
-    missing = [f"no step runs {c}" for c, steps in zip(WORKSPACE_TESTS, runs) if not steps]
-    if missing:
-        return missing
-    if set(runs[0]) & set(runs[1]):
-        return ["workspace test runs share one step"]
-    return []
+    return gate_violations(workflow, "workspace tests, all features", [ALL_FEATURES_TESTS])
 
 
 CATALOG_COMMAND = "python3 tests/test_catalogs.py"
@@ -416,6 +444,7 @@ def workflow_violations(workflow):
     """Name every part of the application workflow contract that the text breaks."""
     return [
         *path_filter_violations(workflow),
+        *job_graph_violations(workflow),
         *apt_violations(workflow),
         *floor_violations(workflow),
         *root_and_script_violations(workflow),
@@ -462,9 +491,29 @@ class ApplicationWorkflowTests(unittest.TestCase):
         )
         self.assertIn("pull_request has a path filter, a required check would never report", found)
 
-    def test_checks_without_the_changes_gate_is_rejected(self):
+    def test_job_without_the_changes_gate_is_rejected(self):
         found = self.violations_after("    needs: changes\n", "")
-        self.assertIn("checks does not depend on the changes job", found)
+        self.assertIn("lint does not depend on the changes job", found)
+
+    def test_job_that_may_fail_is_rejected(self):
+        found = self.violations_after("  lint:\n", "  lint:\n    continue-on-error: true\n")
+        self.assertIn("lint may fail without failing the workflow", found)
+
+    def test_required_check_that_ignores_a_job_is_rejected(self):
+        found = self.violations_after("smoke-fixture, release]", "smoke-fixture]")
+        self.assertIn("checks does not wait for release", found)
+
+    def test_required_check_that_may_be_skipped_is_rejected(self):
+        found = self.violations_after("    if: always()\n", "")
+        self.assertIn("checks may be skipped", found)
+
+    def test_required_check_that_accepts_a_skipped_job_is_rejected(self):
+        found = self.violations_after(
+            'true) test "$RESULTS" = "success success', 'true) test "$RESULTS" = "success skipped'
+        )
+        self.assertIn("checks accepts other results when application is true", found)
+        found = self.violations_after("*) exit 1 ;;", "*) exit 0 ;;")
+        self.assertIn("checks accepts an unknown application value", found)
 
     def test_docs_path_filter_is_rejected(self):
         found = self.violations_after(
@@ -516,14 +565,14 @@ class ApplicationWorkflowTests(unittest.TestCase):
         )
         self.assertIn("no step runs cargo deny --locked check", found)
 
-    def test_merged_workspace_test_steps_are_rejected(self):
-        found = self.violations_after(
-            "--workspace --no-default-features\n"
-            "      - name: Workspace tests, all features\n"
-            "        run: cargo",
-            "--workspace --no-default-features &&\n          cargo",
-        )
-        self.assertIn("workspace test runs share one step", found)
+    def test_missing_workspace_tests_with_all_features_are_rejected(self):
+        found = self.violations_after(ALL_FEATURES_TESTS, "true")
+        self.assertIn(f"workspace tests, all features: no step runs {ALL_FEATURES_TESTS}", found)
+
+    def test_non_blocking_workspace_tests_are_rejected(self):
+        name = "      - name: Workspace tests, all features\n"
+        found = self.violations_after(name, name + "        continue-on-error: true\n")
+        self.assertIn("workspace tests, all features: may be skipped or ignored", found)
 
     def test_missing_catalog_step_is_rejected(self):
         found = self.violations_after(CATALOG_COMMAND, "true")
@@ -663,23 +712,21 @@ class FlatpakWorkflowTests(unittest.TestCase):
 
 
 class PandocOracleWorkflowTests(unittest.TestCase):
-    """The checks job installs the pinned Pandoc the container pins and guards the oracle."""
+    """The jobs with core tests install the pinned Pandoc the container pins and guards the oracle."""
 
     GUARD_PHRASE = "conformance check not performed"
 
     def setUp(self):
         self.workflow = (ROOT / ".github/workflows/application.yml").read_text()
         self.containerfile = (ROOT / "container/Containerfile").read_text()
-        job = re.search(r"(?ms)^  checks:\n(.*?)(?=^  \w[\w-]*:\n|\Z)", self.workflow)
-        self.assertIsNotNone(job, "application.yml has no checks job")
-        self.steps = workflow_steps(job.group(1))
-        self.job = job.group(1)
+        self.job = workflow_jobs(self.workflow)["tests"]
+        self.steps = workflow_steps(self.job)
 
     def step_index(self, name):
         for index, step in enumerate(self.steps):
-            if step.startswith(f"name: {name}\n"):
+            if re.match(rf"(?:&\S+\n\s+)?name: {re.escape(name)}\n", step):
                 return index
-        self.fail(f"checks has no step named {name!r}")
+        self.fail(f"tests has no step named {name!r}")
 
     def containerfile_arg(self, name):
         found = re.search(rf"(?m)^ARG {name}=(\S+)$", self.containerfile)
@@ -699,7 +746,15 @@ class PandocOracleWorkflowTests(unittest.TestCase):
     def test_install_step_precedes_the_counted_core_tests(self):
         self.assertLess(self.step_index("Pandoc"), self.step_index("Core tests (counted)"))
 
-    def test_checks_job_never_sets_ci(self):
+    def test_all_features_job_installs_pandoc_before_its_tests(self):
+        """The core tests need Pandoc in CI, whatever the features."""
+        steps = workflow_steps(workflow_jobs(self.workflow)["tests-all-features"])
+        install = [i for i, step in enumerate(steps) if step.strip() == "*pandoc"]
+        self.assertEqual(len(install), 1, "tests-all-features does not install Pandoc")
+        run = [i for i, step in enumerate(steps) if ALL_FEATURES_TESTS in step]
+        self.assertLess(install[0], run[0])
+
+    def test_tests_job_never_sets_ci(self):
         self.assertIsNone(re.search(r"(?m)^\s*CI\s*:", self.job))
         self.assertNotIn("unset CI", self.job)
 

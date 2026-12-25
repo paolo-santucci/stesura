@@ -202,11 +202,12 @@ impl ChapterHeads {
             .build()
     }
 
-    /// Applies `type.chapter-head` to every label: 1.6 times the body size at
-    /// the current zoom in `page.ink-muted`, with the heading level.
+    /// Applies `type.chapter-head` to every label: 1.6 times the body size in
+    /// `page.ink-muted`, with the heading level. The labels inherit the zoomed
+    /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self) {
         let attributes = pango::AttrList::new();
-        attributes.insert(pango::AttrFloat::new_scale(HEAD_SCALE * self.zoom));
+        attributes.insert(pango::AttrFloat::new_scale(HEAD_SCALE));
         let channel = |value: u8| u16::from(value) * 257;
         attributes.insert(pango::AttrColor::new_foreground(
             channel(self.ink_muted.r),

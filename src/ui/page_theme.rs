@@ -26,6 +26,8 @@ pub(super) const ZOOM_DEFAULT: f64 = 1.0;
 /// em of the page: the head space, the indents and the scene breaks are
 /// multiples of it.
 pub(super) const BODY_SIZE_PX: f64 = 17.0;
+/// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
+const POINTS_PER_PX: f64 = 72.0 / 96.0;
 
 /// An opaque sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,6 +206,10 @@ pub(super) fn clamp_zoom(zoom: f64) -> f64 {
 
 /// The static `.page-surface` rules for `theme`. Every selector is scoped
 /// under `.page-surface`, and each colour token appears once.
+///
+/// The ink and the body font are set on the text view itself: GTK draws the
+/// text with the style of the view's own CSS node, and ignores the colour and
+/// the font of its `text` child node.
 pub(super) fn stylesheet(theme: &PageTheme) -> String {
     let desk = match theme.desk {
         Desk::Fixed(color) => color.css(),
@@ -220,7 +226,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     }
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
-         .page-surface text {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n}}\n\
+         textview.page-surface {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n  padding: {top}px {x}px {bottom}px;\n{edge}}}\n\
          .page-surface .page-muted {{\n  color: {muted};\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
@@ -236,11 +242,16 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     )
 }
 
-/// The one zoom rule: text scaled by `zoom` (clamped to 50 %..200 %).
+/// The one zoom rule: the body size times `zoom` (clamped to 50 %..200 %).
+///
+/// The size is in points, which GTK scales with the system text scale; at
+/// scale 1 it is [`BODY_SIZE_PX`]. Only the text view matches, not the desk
+/// around it, so the zoom is applied once and every widget on the page inherits
+/// the zoomed size.
 pub(super) fn zoom_rule(zoom: f64) -> String {
     format!(
-        ".page-surface text {{\n  font-size: {:.0}%;\n}}\n",
-        clamp_zoom(zoom) * 100.0
+        "textview.page-surface {{\n  font-size: {:.3}pt;\n}}\n",
+        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom)
     )
 }
 
@@ -406,10 +417,10 @@ mod tests {
         assert!(!selectors.is_empty());
         for selector in selectors {
             assert!(
-                selector
-                    .trim_end_matches('{')
-                    .split(',')
-                    .all(|part| part.trim().starts_with(".page-surface")),
+                selector.trim_end_matches('{').split(',').all(|part| {
+                    let part = part.trim();
+                    part.starts_with(".page-surface") || part.starts_with("textview.page-surface")
+                }),
                 "unscoped selector: {selector}"
             );
         }
@@ -451,9 +462,11 @@ mod tests {
     #[test]
     fn zoom_rule_differs_by_zoom_and_scopes_to_page_surface() {
         assert_ne!(zoom_rule(1.5), zoom_rule(1.0));
-        assert!(zoom_rule(1.0).trim_start().starts_with(".page-surface"));
-        assert!(zoom_rule(0.5).contains("50%"));
-        assert!(zoom_rule(2.0).contains("200%"));
+        assert!(zoom_rule(1.0).starts_with("textview.page-surface {"));
+        // 17 px are 12.75 pt.
+        assert!(zoom_rule(1.0).contains("font-size: 12.750pt;"));
+        assert!(zoom_rule(0.5).contains("font-size: 6.375pt;"));
+        assert!(zoom_rule(2.0).contains("font-size: 25.500pt;"));
     }
 
     #[test]

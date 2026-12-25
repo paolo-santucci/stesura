@@ -112,12 +112,13 @@ fn placeholders(app: &adw::Application) {
 
     // The MARGIN section tells how to make a mark until the chapter has one.
     let section = editor.page().margin_pane.host().widget().clone();
+    let words = gettext("{keys} leaves a reminder at the caret").replace("{keys}", "");
     let hint = || {
         descendants(section.upcast_ref())
             .into_iter()
             .filter(|widget| widget.is_visible())
             .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
-            .any(|label| label.label() == "Shift+Ctrl+X leaves a reminder at the caret")
+            .any(|label| label.label().ends_with(words.as_str()))
     };
     assert!(hint(), "the hint of an empty section");
     place_caret(&editor, 4);

@@ -16,7 +16,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 
 | File | Shows | Requirements | Milestone |
 |------|-------|--------------|-----------|
-| `01-manuscript-panes-open.png` | Project window with BOOK and MARGIN open | UX-14, UX-16, UX-17 | Built; view switcher 6A (visible from 7); BOOK chapter notes, MARGIN placeholders and Darlings 7; MARGIN cards 8; the "Chapter 3 notes page" link and the "New Placeholder" row are superseded and not built (owner decisions, 2026-12-26); "today" count 14; drop cap 13 |
+| `01-manuscript-panes-open.png` | Project window with BOOK and MARGIN open | UX-14, UX-16, UX-17 | Built; view switcher 6A (visible from 7); BOOK chapter notes, MARGIN placeholders and Darlings 7; MARGIN cards 8; the "Chapter 3 notes page" link and the "New Placeholder" row are superseded and not built, and the heading "Cards" becomes "Sections" (owner decisions, 2026-12-26); "today" count 14; drop cap 13 |
 | `02-manuscript-dimmed-while-typing.png` | Periphery dimmed while typing | UX-15 | Built; check in 6A |
 | `03-manuscript-panes-closed.png` | Both panes closed, status on the desk | UX-16 | Built; check in 6A |
 | `04-manuscript-night-sentence-focus.png` | Night page profile with sentence focus | UX-05, EDT-08 | Night profile 13; sentence focus 14 |

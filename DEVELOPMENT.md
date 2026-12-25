@@ -1788,7 +1788,7 @@ Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has n
 **Changes.**
 - The row at the bottom of MARGIN is gone. Shift+Ctrl+X and New Placeholder in the context menu of the text stay.
 - A chapter with no placeholders shows one dim line with the shortcut under the Placeholders heading, as NEO does. The owner has not commented on this line; it is the label `hint` of `src/ui/placeholder_tools.rs` and can go on its own.
-- The button that adds a card to the current chapter is in the plan as part of lane 8-D. Its label is open.
+- The button that adds a card to the current chapter is in the plan as part of lane 8-D. The owner then approved the names: Sections (Sezioni), New Section (Nuova sezione), Sketch (Traccia) and the prompt "What happens in this section?" ("Che cosa succede in questa sezione?"); they are in the design bible 6.3. The names of the chapter's own note and of the Cards view are open.
 
 **Evidence.** Development container, debug build. The new check of the hint in `src/ui/smoke/author_tools.rs` failed on a first version that used the placeholder widget of the list, which `remove_all` takes away. Green afterwards: 391 application tests, the application and keyboard smokes in the plain and fixture builds, Clippy with `-D warnings`, rustfmt, the Python contract tests.
 

@@ -161,6 +161,14 @@ impl NotePopover {
         self.text.grab_focus();
     }
 
+    /// Points the open popover at `place`, for a page that moves under it.
+    /// Closed, it stays as it is.
+    pub(super) fn point_to(&self, place: &gdk::Rectangle) {
+        if self.popover.is_visible() && self.popover.pointing_to() != (true, *place) {
+            self.popover.set_pointing_to(Some(place));
+        }
+    }
+
     /// The popover, its text and its Resolve button, for the smoke.
     pub(super) fn parts(&self) -> (&gtk::Popover, &gtk::TextView, &gtk::Button) {
         (&self.popover, &self.text, &self.resolve)

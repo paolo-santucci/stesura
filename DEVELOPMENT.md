@@ -1766,3 +1766,17 @@ Requirement IDs: UX-14, OUT-08; gaps G-09, G-26. The owner asked in the project 
 - The section cards of MARGIN (G-26) move from M14 to M8 as lane 8-D. Milestone 8 is not started.
 
 **Mockups.** 01 captured again with `tests/capture_mockups.py` (Xvfb, 1440 x 900, debug build) and compared by eye: the link is absent, by the owner's decision; no other new deviation seen. The other mockups were not captured again.
+
+## Placeholder popover in a new empty chapter (2026-12-26)
+
+Requirement IDs: NOT-02, BEN-05. Defect: after Shift+Ctrl+N, Shift+Ctrl+X opened the popover and it closed at once, so the words typed next went to the page.
+
+**Cause.** The page scrolls to the mark over several frames, and the blank paper of the new chapter is measured one frame later. When the popover opened, its mark was still 741 px below a window of 704 px, and GTK closes a popover that points outside its parent.
+
+**Fix.** The popover points at the nearest visible edge while its mark is out of sight, and follows the mark while the page scrolls (`src/ui/placeholder_tools.rs`).
+
+**Evidence.** Development container, debug build. Red first, twice: the new step of `tests/keyboard_smoke.py` failed with no `focus editor` after Escape. Green afterwards, in the plain and fixture builds. For this and the removal of the notes link: 391 application tests, both application smokes (equal to their golden files apart from the accessibility bus line), Clippy with `-D warnings`, rustfmt and the Python contract tests.
+
+**Not run.** Italian smoke, release-profile smoke and Flatpak (CI decides), real GNOME, Orca.
+
+**Next step.** Milestone 8, when the owner asks for it.

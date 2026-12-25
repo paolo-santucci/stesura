@@ -18,7 +18,7 @@ const FONT_PX: f64 = 18.0;
 
 pub fn run(text: String) {
     let app = adw::Application::builder()
-        .application_id("io.github.paolo_santucci.Stesura.PaginationSpike")
+        .application_id("io.github.paolosantucci.Stesura.PaginationSpike")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(move |app| build_window(app, &text));

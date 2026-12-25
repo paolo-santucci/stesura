@@ -1509,6 +1509,16 @@ Documentation and design files only: no code changed, so no Rust gate applies an
 
 **Next step.** After owner check 1 is recorded, wave A of the plan: lanes 6A-A and 6A-B, with the core lanes of M7, M9, M10 and M11.
 
+## Application ID renamed to io.github.paolosantucci.Stesura (2026-12-24)
+
+Owner decision of 24 December 2026, overriding the "preserve the application ID" rule of AGENTS.md section 3: the application and Flatpak ID is now `io.github.paolosantucci.Stesura` (it was `io.github.paolo_santucci.Stesura`). The new ID has no hyphen or underscore, so it is a valid D-Bus name.
+
+**Changed.** The desktop entry, metainfo and Flatpak manifest files were renamed, and the ID was replaced in code, smokes, catalogs, workflows, container files, documents and tests, including the experiment manifests under `spikes/`. Archived plans, specs and assessments keep the old ID as history.
+
+**Verified here (dev host, authored change then observed).** `tests/test_packaging.py` (58, 1 skipped), `test_flatpak.py` (11), `test_catalogs.py` (49) and `test_features.py` (9) pass; `desktop-file-validate` passes; `appstreamcli validate --no-net` passes with 1 info and 2 pedantic notes; `cargo fmt --check` passes.
+
+**Not run.** Cargo build, tests and the GTK smokes, the Flatpak build and sandbox smoke (not possible on this host; they need CI on the exact commit). The development data directory and any installed development Flatpak under the old ID are not migrated: remove the old one by hand.
+
 ## Owner check 1 reported done (2026-12-24)
 
 Documentation only: no code changed. Requirement IDs: FR-12 to FR-21, FR-30 (LP Milestone 6, MC-03).

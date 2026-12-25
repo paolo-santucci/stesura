@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP_ID = "io.github.paolo_santucci.Stesura"
+APP_ID = "io.github.paolosantucci.Stesura"
 TEMPLATE = "po/stesura.pot"
 UPDATE_SCRIPT = "po/update-pot.sh"
 CATALOGS = ("po/it.po", "po/en.po")

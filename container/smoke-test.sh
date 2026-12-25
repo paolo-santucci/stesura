@@ -201,8 +201,8 @@ cc_smoke_project() {
     cc_check "workspace members are stesura and stesura-core" workspace_members_ok
     cc_check "python3 tests/test_packaging.py" python3 tests/test_packaging.py
     cc_check "python3 tests/test_flatpak.py" python3 tests/test_flatpak.py
-    cc_check "desktop-file-validate" desktop-file-validate data/io.github.paolo_santucci.Stesura.desktop
-    cc_check "appstreamcli validate --no-net" appstreamcli validate --no-net data/io.github.paolo_santucci.Stesura.metainfo.xml
+    cc_check "desktop-file-validate" desktop-file-validate data/io.github.paolosantucci.Stesura.desktop
+    cc_check "appstreamcli validate --no-net" appstreamcli validate --no-net data/io.github.paolosantucci.Stesura.metainfo.xml
     cc_check "cargo test --locked -p stesura-core" cargo test --locked -p stesura-core
 
     if cc_level_at_least full; then

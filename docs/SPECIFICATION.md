@@ -85,7 +85,7 @@ I limiti sono una proposta da validare in SP-01 e nello studio comparativo con N
 
 ### 1.1 Decisioni vincolanti
 
-- Nome del prodotto: **Stesura**. Licenza GPL-3.0-only, coerente con il repository. App ID provvisorio `io.github.paolo_santucci.Stesura`, da confermare prima della prima pubblicazione su Flathub. Tagline approvata: «Stay in the sentence.» (15/12). L’icona definitiva rimane da approvare.
+- Nome del prodotto: **Stesura**. Licenza GPL-3.0-only, coerente con il repository. App ID provvisorio `io.github.paolosantucci.Stesura`, da confermare prima della prima pubblicazione su Flathub. Tagline approvata: «Stay in the sentence.» (15/12). L’icona definitiva rimane da approvare.
 - Linux è per ora l’unica piattaforma supportata, senza escludere altre piattaforme in futuro (§16.3); distribuzione Flatpak; nessun Electron, browser incorporato o runtime JavaScript per l'interfaccia.
 - Logica applicativa Rust, interfaccia GTK 4/Libadwaita tramite gtk-rs; conformità alle GNOME Human Interface Guidelines (HIG).
 - Architettura di rendering approvata: GTK/Pango e paginazione Rust per l’editor, GTK/GSK per lo schermo, Typst per anteprima editoriale e PDF. Nessuna WebView; fattibilità dei componenti da validare negli spike.
@@ -561,7 +561,7 @@ Il modello semantico è condiviso; non esistono due sorgenti autorevoli del cont
 | ID | Requisito | Verifica |
 |---|---|---|
 | PKG-01 | Manifest Flatpak, GNOME Platform/SDK e Rust SDK extension compatibili con le versioni GTK/Libadwaita scelte; Cargo.lock e dipendenze vendorizzate. | Build offline da sorgente pulito con flatpak-builder, installazione e aggiornamento. |
-| PKG-02 | App ID reverse-DNS stabile, provvisoriamente `io.github.paolo_santucci.Stesura`, coerente in desktop entry, AppStream metainfo, GApplication, GSettings, icona SVG e D-Bus. | GNOME Shell e launcher mostrano icona/nome corretti e associano la finestra all'app. |
+| PKG-02 | App ID reverse-DNS stabile, provvisoriamente `io.github.paolosantucci.Stesura`, coerente in desktop entry, AppStream metainfo, GApplication, GSettings, icona SVG e D-Bus. | GNOME Shell e launcher mostrano icona/nome corretti e associano la finestra all'app. |
 | PKG-03 | Wayland nativo, fallback X11; tema di sistema; nessuna menu bar Electron. | Test GNOME Wayland, X11 se supportato, tema chiaro/scuro e scaling. |
 | PKG-04 | Accesso alla libreria e ai file tramite portali e GIO; niente `--filesystem=host` o home indiscriminata come default. Dati app in XDG sandbox. | Grant persistente per directory, riapertura, revoca, rename atomico, monitoraggio e trash testati nel pacchetto reale. |
 | PKG-05 | Funzionalità core senza rete. Le funzioni opzionali di copertina online/lookup/email devono avere consenso e UX trasparente; eventuale permesso rete nel manifest o meccanismo portal da decidere esplicitamente. | Modalità offline non degrada editing; nessun traffico senza azione pertinente; nessuna falsa promessa di permesso rete dinamico Flatpak. |
@@ -675,7 +675,7 @@ Per ogni incremento: test TDD/regressione, review Clean Code/SOLID/SLAP, percors
 
 | ID | Decisione / rischio | Proposta o mitigazione |
 |---|---|---|
-| ADR-01 | Licenza finale, App ID e identità grafica. | Nome Stesura confermato; GPL-3.0-only; App ID provvisorio `io.github.paolo_santucci.Stesura`, da confermare prima della pubblicazione; due icone candidate in `design/icons`, nessuna scelta definitiva. Verifica formale delle omonimie/marchi ancora aperta. |
+| ADR-01 | Licenza finale, App ID e identità grafica. | Nome Stesura confermato; GPL-3.0-only; App ID provvisorio `io.github.paolosantucci.Stesura`, da confermare prima della pubblicazione; due icone candidate in `design/icons`, nessuna scelta definitiva. Verifica formale delle omonimie/marchi ancora aperta. |
 | ADR-02 | Dialetto Markdown per elementi non standard; formato delle sceneggiature. | Sceneggiature in Fountain con sidecar TOML (decisione 15/12); convenzione per Shot in SP-02. Dialetto narrativo da prototipare e congelare dopo round-trip; no HTML canonico. |
 | ADR-03 | Approvata l’architettura editing GTK/Pango, layout Rust e GTK/GSK. | Widget paginato dedicato con `GtkTextBuffer` condiviso adottato dopo lo spike; `GtkTextTag` escluso per la paginazione. Restano aperti modello Undo, mapping, IME completo e testo accessibile (SP-01, SP-05). |
 | ADR-04 | Formato manifest TOML e anchor strategy. | Test con editing esterno, conflitti, note e migrazioni; confermare. |

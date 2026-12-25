@@ -64,4 +64,4 @@ pub fn measure_editor(
     measure::run(fixture, report)
 }
 
-const APP_ID: &str = "io.github.paolo_santucci.Stesura";
+const APP_ID: &str = "io.github.paolosantucci.Stesura";

@@ -60,6 +60,7 @@ fn entry(id: &'static str) -> HostItem {
         label: || "Entry".to_owned(),
         action: "win.dispatch-smoke",
         target: None,
+        accelerator: None,
         hide_when_disabled: false,
     })
 }

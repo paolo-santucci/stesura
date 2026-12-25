@@ -382,8 +382,8 @@ msgid "Book"
 msgstr "Book"
 
 #: src/ui/close_guard.rs
-msgid "Close without saving?"
-msgstr "Close without saving?"
+msgid "Close Without Saving?"
+msgstr "Close Without Saving?"
 
 #: src/ui/close_guard.rs
 msgid ""
@@ -397,8 +397,8 @@ msgid "Cancel"
 msgstr "Cancel"
 
 #: src/ui/close_guard.rs
-msgid "Close without saving"
-msgstr "Close without saving"
+msgid "Close Without Saving"
+msgstr "Close Without Saving"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
@@ -609,33 +609,33 @@ msgstr "Margin"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Try again"
-msgstr "Try again"
+msgid "Try Again"
+msgstr "Try Again"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Keep my text"
-msgstr "Keep my text"
+msgid "Keep My Text"
+msgstr "Keep My Text"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Load the file and reapply my edits"
-msgstr "Load the file and reapply my edits"
+msgid "Load the File and Reapply My Edits"
+msgstr "Load the File and Reapply My Edits"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Copy all text"
-msgstr "Copy all text"
+msgid "Copy All Text"
+msgstr "Copy All Text"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Reopen book"
-msgstr "Reopen book"
+msgid "Reopen Book"
+msgstr "Reopen Book"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Show details"
-msgstr "Show details"
+msgid "Show Details"
+msgstr "Show Details"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
@@ -768,10 +768,6 @@ msgstr ""
 #~ msgstr "Choose What to Keep"
 
 #~ msgctxt "save banner action"
-#~ msgid "Try Again"
-#~ msgstr "Try Again"
-
-#~ msgctxt "save banner action"
 #~ msgid "Recover Book"
 #~ msgstr "Recover Book"
 
@@ -801,9 +797,6 @@ msgstr ""
 #~ msgctxt "button"
 #~ msgid "_Library"
 #~ msgstr "_Library"
-
-#~ msgid "Saved"
-#~ msgstr "Saved"
 
 #~ msgid "Unsaved changes"
 #~ msgstr "Unsaved changes"

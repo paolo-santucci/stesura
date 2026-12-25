@@ -18,6 +18,7 @@ mod row_menu;
 use super::accelerators::label_of;
 use super::chapter_label;
 use super::hosts::menu_host::MenuHost;
+use super::style;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -241,14 +242,7 @@ impl BookPane {
             widgets: RefCell::new(HashMap::new()),
         });
 
-        let heading = gtk::Label::builder()
-            .label(gettext("Book"))
-            .xalign(0.0)
-            .margin_start(12)
-            .margin_top(18)
-            .margin_bottom(6)
-            .build();
-        heading.add_css_class("heading");
+        let heading = style::pane_heading(&gettext("Book"));
 
         let scrolled = gtk::ScrolledWindow::builder()
             .child(&list)

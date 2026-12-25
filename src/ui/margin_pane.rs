@@ -4,6 +4,7 @@
 //! It takes plain values and reads no other module's widgets.
 
 use super::hosts::margin_host::MarginHost;
+use super::style;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 
@@ -45,14 +46,7 @@ pub(crate) struct MarginPane {
 impl MarginPane {
     /// Builds the pane with empty lines; call [`MarginPane::refresh`] to fill it.
     pub(crate) fn new() -> Self {
-        let heading = gtk::Label::builder()
-            .label(gettext("Margin"))
-            .xalign(0.0)
-            .margin_start(12)
-            .margin_top(18)
-            .margin_bottom(6)
-            .build();
-        heading.add_css_class("heading");
+        let heading = style::pane_heading(&gettext("Margin"));
         let title = gtk::Label::builder()
             .xalign(0.0)
             .wrap(true)

@@ -440,8 +440,10 @@ impl NavigationActions {
             }
         }
 
-        let project = editor.page().project.widget().clone();
-        self.go_to.popover().set_parent(&project);
+        // The popover points at its parent's lower edge: on the header it opens
+        // under the header centre (bible 6.1). On the whole page it would open
+        // below the window, off the screen of a maximised one.
+        self.go_to.popover().set_parent(&self.chrome.header);
         self.watch_popover(self.go_to.popover());
 
         self.connect_periphery(window, &editor);
@@ -620,7 +622,7 @@ impl NavigationActions {
     /// The widgets of the periphery: the ones that dim and, for focus, the
     /// ones that count as chrome. The save banner is never in it, so it is
     /// never dimmed (FR-55).
-    fn chrome_widgets(&self) -> Vec<gtk::Widget> {
+    pub(super) fn chrome_widgets(&self) -> Vec<gtk::Widget> {
         let mut widgets = vec![
             self.chrome.header.clone(),
             self.chrome.corner_status.clone(),
@@ -628,6 +630,10 @@ impl NavigationActions {
         if let Some(editor) = self.editor.upgrade() {
             widgets.push(editor.page().book_pane.widget().clone());
             widgets.push(editor.page().margin_pane.widget().clone());
+            widgets.push(editor.page().project.left_status().clone().upcast());
+            for footer in editor.page().project.pane_footers() {
+                widgets.push(footer.clone().upcast());
+            }
         }
         widgets
     }

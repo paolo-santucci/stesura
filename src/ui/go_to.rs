@@ -119,7 +119,10 @@ impl GoToPopover {
         content.set_width_request(280);
         content.append(&entry);
         content.append(&pages);
-        let popover = gtk::Popover::builder().child(&content).build();
+        let popover = gtk::Popover::builder()
+            .name("go-to")
+            .child(&content)
+            .build();
 
         let this = Self {
             popover,

@@ -31,6 +31,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gettextrs::gettext;
+use gtk::glib;
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditingSession, StorageFailure};
 use stesura_core::manuscript::ChapterLayout;
@@ -221,6 +222,10 @@ pub(super) struct BookEditor {
     pump: Rc<FlushPump<EditingSession>>,
     /// The save state the live region last announced.
     announced: Cell<SaveState>,
+    /// The chapter the panes show as the caret's; written by `refresh_chrome`.
+    shown_chapter: Cell<Uuid>,
+    /// True while an update of `follow_caret` waits for its idle.
+    caret_moved: Cell<bool>,
 }
 
 impl BookEditor {
@@ -267,6 +272,8 @@ impl BookEditor {
                 heads: RefCell::new(heads),
                 pump,
                 announced: Cell::new(SaveState::Saved),
+                shown_chapter: Cell::new(Uuid::nil()),
+                caret_moved: Cell::new(false),
             }
         });
 
@@ -284,6 +291,12 @@ impl BookEditor {
         editor.fill(&layouts);
         let buffer = editor.page.view.buffer();
         buffer.place_cursor(&buffer.start_iter());
+        let weak = Rc::downgrade(&editor);
+        buffer.connect_cursor_position_notify(move |_| {
+            if let Some(editor) = weak.upgrade() {
+                editor.follow_caret();
+            }
+        });
         editor.refresh_chrome();
         editor.pump.rearm();
         Ok(editor)
@@ -471,6 +484,32 @@ impl BookEditor {
         Some(CaretPlace { chapter, line })
     }
 
+    /// Asks for one update of the panes and the corner status after the caret
+    /// moved (UX-17): a click, an arrow key or a jump changes no text, so no
+    /// edit path refreshes them.
+    ///
+    /// The update runs on an idle. The buffer moves its caret in the middle of
+    /// an edit, when the registry does not match the text yet, and one edit or
+    /// one held arrow key moves it many times.
+    fn follow_caret(self: &Rc<Self>) {
+        if self.caret_moved.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            let Some(editor) = weak.upgrade() else {
+                return;
+            };
+            editor.caret_moved.set(false);
+            let chapter = editor.caret_place().map(|place| place.chapter);
+            if chapter == Some(editor.shown_chapter.get()) {
+                editor.refresh_status();
+            } else {
+                editor.refresh_chrome();
+            }
+        });
+    }
+
     /// Updates the corner status and the banner from the flush state, and
     /// announces a save error once (FR-52).
     ///
@@ -570,6 +609,7 @@ impl BookEditor {
         });
 
         // Borrows are gone: widgets may emit signals now.
+        self.shown_chapter.set(caret);
         self.heads.borrow_mut().set_titles(&titles);
         self.page.view.set_chapter_starts(marks);
         self.place_heads();

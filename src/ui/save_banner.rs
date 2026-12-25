@@ -56,14 +56,14 @@ impl BannerAction {
     /// The translated label, sentence case.
     pub(super) fn label(self) -> String {
         match self {
-            BannerAction::TryAgain => pgettext("save banner action", "Try again"),
-            BannerAction::KeepMine => pgettext("save banner action", "Keep my text"),
+            BannerAction::TryAgain => pgettext("save banner action", "Try Again"),
+            BannerAction::KeepMine => pgettext("save banner action", "Keep My Text"),
             BannerAction::ReloadAndReapply => {
-                pgettext("save banner action", "Load the file and reapply my edits")
+                pgettext("save banner action", "Load the File and Reapply My Edits")
             }
-            BannerAction::CopyAll => pgettext("save banner action", "Copy all text"),
-            BannerAction::Reopen => pgettext("save banner action", "Reopen book"),
-            BannerAction::ShowDetails => pgettext("save banner action", "Show details"),
+            BannerAction::CopyAll => pgettext("save banner action", "Copy All Text"),
+            BannerAction::Reopen => pgettext("save banner action", "Reopen Book"),
+            BannerAction::ShowDetails => pgettext("save banner action", "Show Details"),
         }
     }
 
@@ -87,7 +87,7 @@ pub(super) struct BannerModel {
     pub(super) heading: String,
     /// The banner text: that the text is not saved, and why in one sentence.
     pub(super) title: String,
-    /// The explanation shown by "Show details".
+    /// The explanation shown by "Show Details".
     pub(super) details: String,
     /// The actions in order: the first is the banner button, the rest sit in
     /// the menu button beside the text. Empty when hidden.
@@ -167,7 +167,7 @@ impl BannerModel {
 /// The banner widget. Clones share the same widgets and model.
 ///
 /// The root holds the `AdwBanner` and, beside it, a menu button with the other
-/// actions. <!-- CANON GAP: bible 6.8 names `AdwBanner` with a "Show details"
+/// actions. <!-- CANON GAP: bible 6.8 names `AdwBanner` with a "Show Details"
 /// action only; `AdwBanner` has one button, so the further actions of the
 /// external-change and unrecoverable cases sit in a menu button beside the
 /// text. -->
@@ -192,7 +192,7 @@ impl SaveBanner {
 
         let menu = gio::Menu::new();
         let menu_button = gtk::MenuButton::new();
-        menu_button.set_icon_name("view-more-symbolic");
+        menu_button.set_icon_name("pan-down-symbolic");
         menu_button.set_menu_model(Some(&menu));
         menu_button.set_valign(gtk::Align::Center);
         menu_button.set_tooltip_text(Some(&pgettext("save banner action", "More actions")));

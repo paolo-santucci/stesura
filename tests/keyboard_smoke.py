@@ -70,6 +70,9 @@ REGION_FOCUS_NAMES = ("corner-status", "book-pane", "margin-pane", "header-bar")
 # What the report names the focus on a MARGIN section row, one level inside
 # the pane that F6 reaches (FR-10, spec 5.1.11: the pane root stays the target).
 MARGIN_SECTION_FOCUS = "margin-section"
+# F6 lands on the first button of the header, Back to Library (bible 6.1), which
+# carries a name of its own.
+HEADER_FIRST_FOCUS = "library-button"
 
 
 class SmokeFailure(Exception):
@@ -442,7 +445,7 @@ def view_steps(keys):
     keys.act("win.zoom-out", "ctrl+minus")
     keys.act("win.zoom-reset", "ctrl+0")
     # A dialog takes the focus after the action ran; Escape before that is lost.
-    keys.act("win.go-to", "ctrl+l", "focus other", visible=False)
+    keys.act("win.go-to", "ctrl+l", "focus go-to", visible=False)
     keys.press("Escape closes Go to", "Escape", "focus editor", visible=False)
     keys.act("win.show-shortcuts", "ctrl+question", "focus other", visible=False)
     keys.press("Escape closes the shortcuts", "Escape", "focus editor", visible=False)
@@ -582,10 +585,11 @@ def region_steps(keys, library, fixture):
     keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.toggle-margin-pane", "shift+F9")
     for name in REGION_FOCUS_NAMES + ("editor",):
-        keys.act("win.next-region", "F6", f"focus {name}")
+        landing = HEADER_FIRST_FOCUS if name == "header-bar" else name
+        keys.act("win.next-region", "F6", f"focus {landing}")
         if name == "margin-pane" and fixture:
             keys.press("Tab to the MARGIN section row", "Tab", f"focus {MARGIN_SECTION_FOCUS}")
-    keys.act("win.previous-region", "shift+F6", "focus header-bar")
+    keys.act("win.previous-region", "shift+F6", f"focus {HEADER_FIRST_FOCUS}")
     keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.next-region", "F6", "focus corner-status")
     keys.act("win.next-region", "F6", "focus book-pane")
@@ -649,7 +653,7 @@ def retry_steps(keys, library):
     """A save refused after an external change waits for the author's choice.
 
     The refused save leaves the external bytes alone and starts no retry of its own
-    (FR-67). The author then chooses 'Keep my text' by keyboard (FR-64). That choice
+    (FR-67). The author then chooses 'Keep My Text' by keyboard (FR-64). That choice
     never overwrites the file changed outside Stesura: the session text is kept in the
     conflicts area of the book and the book continues from the disk (OQ-M5-26).
 
@@ -665,14 +669,14 @@ def retry_steps(keys, library):
         raise SmokeFailure("the refused save changed the external chapter")
     keys.activate("banner-action", "status saved")
     if chapter.read_bytes() != EXTERNAL:
-        raise SmokeFailure("Keep my text overwrote the external chapter")
+        raise SmokeFailure("Keep My Text overwrote the external chapter")
     kept = [
         path
         for path in library.glob("books/*/conflicts/**/*.md")
         if MARKER.encode() in path.read_bytes()
     ]
     if len(kept) != 1:
-        raise SmokeFailure(f"Keep my text: {len(kept)} retained copies hold {MARKER!r}")
+        raise SmokeFailure(f"Keep My Text: {len(kept)} retained copies hold {MARKER!r}")
 
 
 def focus_window():

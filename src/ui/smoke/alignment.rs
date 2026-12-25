@@ -4,10 +4,12 @@
 //! `--smoke`.
 
 mod corner;
+mod navigation;
 mod rename;
 
 /// Runs every alignment scenario.
 pub(super) fn run() {
+    navigation::run();
     corner::run();
     rename::run();
 }

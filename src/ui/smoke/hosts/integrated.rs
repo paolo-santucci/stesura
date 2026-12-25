@@ -128,6 +128,7 @@ fn menu_entry(id: &'static str, owner: Owner) -> HostItem {
         label: || "Test entry".to_owned(),
         action: "win.integrated-test",
         target: None,
+        accelerator: None,
         hide_when_disabled: false,
     })
 }

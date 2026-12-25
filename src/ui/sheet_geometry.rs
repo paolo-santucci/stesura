@@ -35,7 +35,7 @@ pub struct SheetMetrics {
     /// Head space below the head, before the first paragraph (2 em), 0 when untitled.
     pub head_below: f64,
     /// Narrow-window rule: below `width + narrow_extra` of window width the sheet
-    /// shrinks to `window - narrow_extra` (48 px, 24 px each side).
+    /// fills the window, with half of `narrow_extra` (24 px) as its padding.
     pub narrow_extra: f64,
 }
 
@@ -77,9 +77,8 @@ pub fn pad_x(metrics: &SheetMetrics, zoom: f64, viewport_width: f64) -> f64 {
 /// Sheet rectangle of one chapter from the extents of its first and last line.
 ///
 /// `zoom` is clamped to [0.5, 2.0]. A window narrower than the zoomed page
-/// plus `narrow_extra` gives a sheet `narrow_extra` narrower than the window,
-/// with half of it as margin on each side; otherwise the sheet is centred at
-/// its zoomed width. The sheet reaches `pad_top` plus `head_above` above the
+/// plus `narrow_extra` is filled by the sheet from side to side; otherwise the
+/// sheet is centred at its zoomed width. The sheet reaches `pad_top` plus `head_above` above the
 /// first line and `pad_bottom` plus `head_below` below the last one. For an
 /// empty chapter both extents are its single empty line.
 pub fn sheet_rect(
@@ -93,10 +92,7 @@ pub fn sheet_rect(
     let above = (metrics.head_above + metrics.pad_top) * zoom;
     let below = (metrics.pad_bottom + metrics.head_below) * zoom;
     let (x, width) = if is_narrow(metrics, zoom, viewport_width) {
-        (
-            metrics.narrow_extra / 2.0,
-            viewport_width - metrics.narrow_extra,
-        )
+        (0.0, viewport_width)
     } else {
         let width = metrics.width * zoom;
         ((viewport_width - width) / 2.0, width)
@@ -155,11 +151,11 @@ mod tests {
     }
 
     #[test]
-    fn window_below_width_plus_48_narrows_the_sheet_by_48() {
+    fn window_below_width_plus_48_is_filled_by_the_sheet() {
         let line = extent(0.0, 20.0);
         let rect = rect_at(&UNTITLED, line, line, 1.0, 700.0);
-        assert!(close(rect.width, 700.0 - 48.0), "{rect:?}");
-        assert!(close(rect.x, 24.0), "{rect:?}");
+        assert!(close(rect.width, 700.0), "{rect:?}");
+        assert!(close(rect.x, 0.0), "{rect:?}");
         assert!(close(pad_x(&METRICS, 1.0, 700.0), 24.0));
     }
 
@@ -170,7 +166,7 @@ mod tests {
         assert!(close(rect.x, 24.0) && close(rect.width, 720.0), "{rect:?}");
         assert!(close(pad_x(&METRICS, 1.0, 768.0), 72.0));
         let rect = rect_at(&UNTITLED, line, line, 1.0, 767.0);
-        assert!(close(rect.width, 719.0), "{rect:?}");
+        assert!(close(rect.width, 767.0), "{rect:?}");
     }
 
     #[test]

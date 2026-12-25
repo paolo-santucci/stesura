@@ -67,8 +67,15 @@ impl Corner {
         // The colour of the desk text token, defined under `.page-surface`.
         desk.add_css_class("page-muted");
 
+        // The footer keeps the text on the side its desk twin is on.
+        let (side, justify) = if halign == gtk::Align::End {
+            (1.0, gtk::Justification::Right)
+        } else {
+            (0.0, gtk::Justification::Left)
+        };
         let footer_label = gtk::Label::builder()
-            .xalign(0.0)
+            .xalign(side)
+            .justify(justify)
             .margin_start(DESK_LABEL_MARGIN)
             .margin_end(DESK_LABEL_MARGIN)
             .margin_top(6)

@@ -1,6 +1,6 @@
 //! What the buttons of the save banner do (FR-63 to FR-65).
 //!
-//! The banner only shows the state; each button that is not "Show details" asks
+//! The banner only shows the state; each button that is not "Show Details" asks
 //! the workspace for one session call, and the next poll of the flush pump
 //! shows the result (FR-62). No call here runs by itself: every one is the
 //! author's choice, and none is repeated automatically.
@@ -36,7 +36,7 @@ impl Workspace {
         }
     }
 
-    /// 'Reopen book': recovers the session, closes it once its text is durable
+    /// 'Reopen Book': recovers the session, closes it once its text is durable
     /// and opens the book again from disk. A recovery that fails keeps the book
     /// open, so the text can still be copied.
     fn reopen(self: &Rc<Self>, editor: &Rc<BookEditor>) {
@@ -52,7 +52,7 @@ impl Workspace {
     }
 }
 
-/// 'Keep my text' and 'Load the file and reapply my edits': asks the session
+/// 'Keep My Text' and 'Load the File and Reapply My Edits': asks the session
 /// to reconcile with the file that changed outside Stesura, then shows the text
 /// it continues with. A failure keeps the session as it was and says so.
 fn reconcile(editor: &Rc<BookEditor>, choice: Reconcile) {

@@ -74,6 +74,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             label: || "fixture-output".to_owned(),
             action: "win.fixture-first",
             target: None,
+            accelerator: None,
             hide_when_disabled: false,
         }),
     )?;
@@ -86,6 +87,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             label: || "fixture-export".to_owned(),
             action: "win.fixture-second",
             target: None,
+            accelerator: None,
             hide_when_disabled: false,
         }),
     )

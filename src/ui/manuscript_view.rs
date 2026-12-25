@@ -686,8 +686,8 @@ mod tests {
     fn column_margins_centre_the_text_in_the_sheet() {
         let metrics = sheet_metrics(&PageTheme::paper(), 0.0);
         assert_eq!(column_margins(&metrics, 1.0, 1000.0), (212, 212));
-        // Narrow window: 24 px each side of the sheet plus the reduced 24 px pad.
-        assert_eq!(column_margins(&metrics, 1.0, 400.0), (48, 48));
+        // Narrow window: the sheet fills it, so only the reduced 24 px pad is left.
+        assert_eq!(column_margins(&metrics, 1.0, 400.0), (24, 24));
         // Zoom scales the pad and the sheet.
         assert_eq!(column_margins(&metrics, 0.5, 1000.0), (320 + 36, 320 + 36));
     }

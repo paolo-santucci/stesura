@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 19:27+0000\n"
+"POT-Creation-Date: 2026-12-25 08:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -352,7 +352,7 @@ msgid "Book"
 msgstr ""
 
 #: src/ui/close_guard.rs
-msgid "Close without saving?"
+msgid "Close Without Saving?"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -366,7 +366,7 @@ msgid "Cancel"
 msgstr ""
 
 #: src/ui/close_guard.rs
-msgid "Close without saving"
+msgid "Close Without Saving"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -551,32 +551,32 @@ msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Try again"
+msgid "Try Again"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Keep my text"
+msgid "Keep My Text"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Load the file and reapply my edits"
+msgid "Load the File and Reapply My Edits"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Copy all text"
+msgid "Copy All Text"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Reopen book"
+msgid "Reopen Book"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Show details"
+msgid "Show Details"
 msgstr ""
 
 #: src/ui/save_banner.rs

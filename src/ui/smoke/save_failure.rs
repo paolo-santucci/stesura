@@ -298,7 +298,7 @@ fn assert_clean_words(texts: &[&str], secrets: &[&str]) {
     }
 }
 
-/// Opens "Show details", checks its words against the model and closes it.
+/// Opens "Show Details", checks its words against the model and closes it.
 fn check_details(rig: &Rig, secrets: &[&str]) {
     let editor = rig.editor();
     let model = failed_model(&editor);
@@ -579,7 +579,7 @@ fn nothing_written_banner_retry_and_prose() {
     assert_eq!(buffer_text(&editor), typed);
     assert_eq!(focused(&rig.window), focus);
 
-    // The fault is fixed: Try again writes the text and the banner goes.
+    // The fault is fixed: Try Again writes the text and the banner goes.
     rig.fix_disk();
     press(&editor, "try-again");
     wait_until("the banner to go", || {
@@ -655,7 +655,7 @@ fn external_change_banner(rig: &Rig, typed: &str, on_disk: &str) -> Rc<BookEdito
 }
 
 /// Whether some file under the book directory holds exactly `text`: the retained
-/// copy that 'Keep my text' writes.
+/// copy that 'Keep My Text' writes.
 fn some_file_holds(rig: &Rig, text: &str) -> bool {
     let mut pending = vec![rig.book_dir()];
     // Walks the book directory depth first, looking for one file of that text.
@@ -672,7 +672,7 @@ fn some_file_holds(rig: &Rig, text: &str) -> bool {
     false
 }
 
-/// FR-64: 'Keep my text' retains the typed text beside the book and continues
+/// FR-64: 'Keep My Text' retains the typed text beside the book and continues
 /// from the file that changed outside Stesura, which is never overwritten; the
 /// page shows the file, and the next flush writes what is typed from then on.
 fn external_change_keep_my_text() {
@@ -696,7 +696,7 @@ fn external_change_keep_my_text() {
     rig.finish();
 }
 
-/// FR-64: 'Load the file and reapply my edits' shows the file, with the edit of
+/// FR-64: 'Load the File and Reapply My Edits' shows the file, with the edit of
 /// a chapter that only this session changed put back on top, and writes it.
 fn external_change_reload_and_reapply() {
     let rig = Rig::new(&["uno", "due"]);
@@ -746,9 +746,9 @@ fn unrecoverable_banner(rig: &Rig) -> Rc<BookEditor> {
     editor
 }
 
-/// FR-65, FR-68: Copy all text puts the whole manuscript on the clipboard, and
+/// FR-65, FR-68: Copy All Text puts the whole manuscript on the clipboard, and
 /// a close with the failure up keeps the window, with Cancel as the default;
-/// only 'Close without saving' drops the book, and it writes nothing.
+/// only 'Close Without Saving' drops the book, and it writes nothing.
 fn unrecoverable_copy_and_guarded_close() {
     let rig = Rig::new(&["uno", "due"]);
     let editor = unrecoverable_banner(&rig);
@@ -787,7 +787,7 @@ fn unrecoverable_copy_and_guarded_close() {
     rig.window.close();
 }
 
-/// FR-65: 'Reopen book' keeps the banner and the text while recovery still
+/// FR-65: 'Reopen Book' keeps the banner and the text while recovery still
 /// fails; once the fault is fixed it reopens the book on the same id with the
 /// text.
 fn unrecoverable_reopen_after_the_fault_is_fixed() {
@@ -828,7 +828,7 @@ fn unrecoverable_reopen_after_the_fault_is_fixed() {
 
 /// An intent staged by the core fixture helper, with nothing published, is
 /// `RecoveryRequired`: the worker replays it, the typed text stays in the page,
-/// and 'Try again' writes that text.
+/// and 'Try Again' writes that text.
 #[cfg(feature = "fixture")]
 fn recovery_required_is_recovered_and_the_text_kept() {
     let rig = Rig::new(&[""]);
@@ -887,8 +887,8 @@ fn partial_publish_is_recovered_and_the_text_kept() {
     recovered_banner_then_try_again(&rig, &editor, "uno\ndueabc");
 }
 
-/// The part of S7 both recoveries share: the banner offers Try again, the page
-/// still holds `text`, and Try again leaves `text` on disk with no intent.
+/// The part of S7 both recoveries share: the banner offers Try Again, the page
+/// still holds `text`, and Try Again leaves `text` on disk with no intent.
 #[cfg(feature = "fixture")]
 fn recovered_banner_then_try_again(rig: &Rig, editor: &Rc<BookEditor>, text: &str) {
     let focus = focused(&rig.window);

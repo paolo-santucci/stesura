@@ -1675,3 +1675,23 @@ Requirement IDs: FR-18, FR-22, FR-27 (bible 4.4). Owner request in the project c
 ## Container correction: starting Docker in a cloud session (2026-12-25)
 
 Requirement IDs: CI-01, NFR-06 (documentation only). The "Cloud" block of `CONTAINER.md` started Docker with `service docker start`, which fails on the cloud VM (`ulimit: error setting limit (Operation not permitted)`); that path was recorded as not observed in the earlier container checkpoint. The block now starts `dockerd` directly and waits for it for up to 60 s. Evidence: the block, extracted from the file, was run on a resumed VM with Docker stopped: exit 0 in 15 s, bootstrap included, container running as `dev`. `docker pull` in the block is still not exercised.
+
+## Sheets as tall as the window, and a scene break that shows (2026-12-25)
+
+Requirement IDs: FR-16, FR-18, FR-24 (bible 4.3 `type.scene-break`, 4.4 `page.min-height`). Owner request in the project chat, 2026-12-25, after trying main on GNOME: a page takes the whole height of the window but for a strip of desk like the one at the top, and the scene break, which did not show, becomes three asterisks on one line as in NEO.
+
+**Changes.**
+- Defect: a scene break made while writing showed nothing. `buffer_render/apply.rs` wrote the U+FFFC of the projection as plain text, with no child anchor and no widget; only opening the book again made the mark appear. Undo, Redo and structural edits had the same path, and so had placeholders and kept blocks. All writes now go through `insert_pieces`, shared with `fill`.
+- The mark is `* * *` instead of `⁂`, which some fonts do not have.
+- New token `page.min-height` and new module `src/ui/sheet_fill.rs`: the blank paper of a short chapter is space below its last paragraph, one tag per short chapter (`sheet-fill-N`); the last chapter uses the bottom margin of the view, which now also shows `page.desk-top` of desk below the last sheet. It replaces `sync_trailing_gap` and the tag `trailing-gap`. A long chapter is recognised without laying out a line of it.
+- New module `src/ui/selection_rows.rs`: GTK paints a selection over the whole height of a line, spacing included, so a word selected on the first or last line of a chapter drew a bar across the chapter head, the desk and the blank paper. The first half of this was there before. The view now paints the selection itself, line by line.
+
+**Evidence.** Development container, debug build, synthetic data. Red first: `the break shows its mark, left: []`. `smoke/continuous_editor.rs` now checks the mark after the Enter gesture, Undo and Redo; the least height of every sheet and the desk below the last one at 50 %, 100 % and 150 %, with an empty last chapter too; and the height of a selection row. The sheet and selection checks were written with their change and were not seen failing; the selection bar was seen in a capture before the fix. The accessibility scenario goes from chapter to chapter, because three sheets no longer fit one window. A book of 90 chapters and 158,580 words was opened, and the process was idle five seconds later. Green: workspace tests (378, 951, 3 and 1 passed), Clippy with `-D warnings`, rustfmt, the English, fixture and Italian smokes (the first two equal to their golden files apart from the accessibility bus line), both keyboard smokes, the Python contract tests.
+
+**Mockups.** 01, 03 and 27 captured again with `tests/capture_mockups.py` and compared by eye. The page is unchanged but for the scene break, which is now `* * *` where the mockups draw `⁂`: an owner decision, recorded in the bible, and the mockups are left as they are. No mockup shows a short chapter; a book of three short chapters was captured at its top, after a live scene break and with text selected, and looked at. The other mockups were not captured again.
+
+**Open.** In a line that mixes left-to-right and right-to-left text the selection is painted as one block, not in pieces. Gelasio, the justification setting and hyphenation are as in the earlier checkpoints.
+
+**Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
+
+**Next step.** Milestone 7.

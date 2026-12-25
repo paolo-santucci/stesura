@@ -47,10 +47,10 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
-use super::format_tags::{
-    apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY, TRAILING_GAP,
-};
+use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
 use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
+use super::selection_rows::selection_rows;
+use super::sheet_fill::{self, FillSizes};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 
 /// `page.width + 2 x 24 px` rule of bible 4.4: extra window width the sheet needs.
@@ -125,19 +125,17 @@ pub(super) fn column_margins(metrics: &SheetMetrics, zoom: f64, width: f64) -> (
         top: 0.0,
         bottom: 0.0,
     };
-    let sheet = sheet_geometry::sheet_rect(origin, origin, metrics, zoom, width);
+    let sheet = sheet_geometry::sheet_rect(origin, origin, metrics, zoom, width, 0.0);
     let pad = sheet_geometry::pad_x(metrics, zoom, width);
     let left = (sheet.x + pad).round() as i32;
     let right = (width - (sheet.x + sheet.width) + pad).round() as i32;
     (left, right)
 }
 
-/// Top and bottom text margins: the reach of the first and last sheet beyond
-/// the text, and `desk_top` pixels of desk above the first one.
-pub(super) fn vertical_margins(metrics: &SheetMetrics, desk_top: f64, zoom: f64) -> (i32, i32) {
-    let above = (desk_top + metrics.head_above + metrics.pad_top) * zoom;
-    let below = (metrics.pad_bottom + metrics.head_below) * zoom;
-    (above.round() as i32, below.round() as i32)
+/// Top text margin: the reach of the first sheet above the text, and `desk_top`
+/// pixels of desk above that sheet.
+pub(super) fn top_margin(metrics: &SheetMetrics, desk_top: f64, zoom: f64) -> i32 {
+    ((desk_top + metrics.head_above + metrics.pad_top) * zoom).round() as i32
 }
 
 /// `color` as a GDK colour for the snapshot. `PageTheme`'s own accessor for it
@@ -286,6 +284,7 @@ mod imp {
         fn snapshot_layer(&self, layer: gtk::TextViewLayer, snapshot: gtk::Snapshot) {
             if layer == gtk::TextViewLayer::BelowText {
                 self.paint_desk_and_sheets(&snapshot);
+                self.paint_selection(&snapshot);
             }
             self.parent_snapshot_layer(layer, snapshot);
         }
@@ -355,13 +354,8 @@ mod imp {
                 &self.theme.get(),
                 TagMetrics::new(BODY_SIZE_PX, self.zoom.get()),
             );
-            let (above, below) = vertical_margins(
-                &self.metrics(),
-                f64::from(self.theme.get().desk_top),
-                self.zoom.get(),
-            );
-            view.set_top_margin(above);
-            view.set_bottom_margin(below);
+            let desk_top = f64::from(self.theme.get().desk_top);
+            view.set_top_margin(top_margin(&self.metrics(), desk_top, self.zoom.get()));
             self.apply_column_margins(f64::from(view.width()));
             view.queue_resize();
             view.queue_draw();
@@ -379,7 +373,7 @@ mod imp {
                 if let Some(view) = weak.upgrade() {
                     let imp = view.imp();
                     imp.layout_queued.set(false);
-                    imp.sync_trailing_gap();
+                    imp.sync_sheet_fill();
                     // The borrow ends before the listener runs: it may reach back.
                     let listener = imp.layout_listener.borrow().clone();
                     if let Some(listener) = listener {
@@ -390,32 +384,39 @@ mod imp {
             });
         }
 
-        /// Keeps the [`TRAILING_GAP`] tag on the paragraph before an empty last
-        /// chapter, and nowhere else. It writes only when that changed.
-        fn sync_trailing_gap(&self) {
-            let buffer = self.obj().buffer();
-            let Some(tag) = buffer.tag_table().lookup(TRAILING_GAP) else {
-                return;
+        /// Least height of a sheet: the viewport less the desk above and below.
+        pub(super) fn min_sheet_height(&self) -> f64 {
+            let desk = f64::from(self.theme.get().desk_top) * self.zoom.get();
+            f64::from(self.obj().height()) - 2.0 * desk
+        }
+
+        /// Gives short chapters their blank paper ([`sheet_fill`]). The last
+        /// one's is the bottom margin, with the desk below its sheet.
+        fn sync_sheet_fill(&self) {
+            let view = self.obj();
+            let (theme, zoom) = (self.theme.get(), self.zoom.get());
+            let metrics = self.metrics();
+            let above = (metrics.head_above + metrics.pad_top) * zoom;
+            let below = (metrics.pad_bottom + metrics.head_below) * zoom;
+            let sizes = FillSizes {
+                min_height: self.min_sheet_height(),
+                padding: above + below,
+                chapter_gap: TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme),
             };
-            let end = buffer.end_iter();
-            let starts = self.chapter_starts.borrow();
-            let wanted = match starts.last() {
-                Some(last) if starts.len() > 1 && buffer.iter_at_mark(last) == end => {
-                    let mut above = end;
-                    above.backward_line();
-                    Some(above)
+            // The iterators stay valid: tags do not change the text.
+            let starts: Vec<gtk::TextIter> = {
+                let marks = self.chapter_starts.borrow();
+                let buffer = view.buffer();
+                marks.iter().map(|mark| buffer.iter_at_mark(mark)).collect()
+            };
+            let blank = sheet_fill::sync(view.upcast_ref(), &starts, &sizes, |iter| {
+                view.chapter_gap_at(iter)
+            });
+            if let Some(blank) = blank {
+                let margin = (below + f64::from(theme.desk_top) * zoom + blank).round() as i32;
+                if view.bottom_margin() != margin {
+                    view.set_bottom_margin(margin);
                 }
-                _ => None,
-            };
-            // Where the tag is now: its first start, searched from the top.
-            let mut tagged = buffer.start_iter();
-            let present = tagged.starts_tag(Some(&tag)) || tagged.forward_to_tag_toggle(Some(&tag));
-            if present == wanted.is_some() && wanted.is_none_or(|above| above == tagged) {
-                return;
-            }
-            buffer.remove_tag(&tag, &buffer.start_iter(), &end);
-            if let Some(above) = wanted {
-                buffer.apply_tag(&tag, &above, &end);
             }
         }
 
@@ -441,6 +442,21 @@ mod imp {
             view.set_right_margin(right);
             view.queue_draw();
             self.queue_layout_notice();
+        }
+
+        /// BelowText layer, over the sheets: the selection, line by line.
+        fn paint_selection(&self, snapshot: &gtk::Snapshot) {
+            let view = self.obj();
+            let colour = page_theme::selection_colour(&self.theme.get(), view.has_focus());
+            for row in selection_rows(view.upcast_ref()) {
+                let area = graphene::Rect::new(
+                    row.x as f32,
+                    row.y as f32,
+                    row.width as f32,
+                    row.height as f32,
+                );
+                snapshot.append_color(&colour, &area);
+            }
         }
 
         /// BelowText layer: the desk, then the sheet of each visible chapter.
@@ -601,20 +617,19 @@ impl ManuscriptView {
             None => buffer.end_iter(),
         };
         // The space between two sheets belongs to the first paragraph of the
-        // lower one, so its text starts that much below its top; before an
-        // empty last chapter it belongs to the last paragraph of the upper one.
-        let table = buffer.tag_table();
-        let gap = table
-            .lookup(CHAPTER_GAP)
-            .filter(|tag| start.has_tag(tag))
-            .map_or(0, |tag| tag.pixels_above_lines());
-        let gap_below = table
-            .lookup(TRAILING_GAP)
-            .filter(|tag| end.has_tag(tag))
-            .map_or(0, |tag| tag.pixels_below_lines());
+        // lower one, so its text starts that much below its top; the blank
+        // paper of a short chapter belongs to its last paragraph.
+        let gap = self.chapter_gap_at(&start);
         let first = self.iter_location(&start);
         let last = self.iter_location(&end);
         let (last_y, last_height) = self.line_yrange(&end);
+        let text_bottom = if sheet_fill::tag_at(&end).is_some() {
+            // The height of the paragraph may still hold an older blank.
+            sheet_fill::text_height(self.upcast_ref(), &start, &end, gap)
+                .map(|height| f64::from(self.line_yrange(&start).0 + gap) + height)
+        } else {
+            Some(f64::from(last_y + last_height))
+        };
         Some((
             LineExtent {
                 top: f64::from(self.line_yrange(&start).0 + gap),
@@ -623,7 +638,9 @@ impl ManuscriptView {
             LineExtent {
                 top: f64::from(last.y()),
                 // GTK reports no height for a paragraph it has not laid out yet.
-                bottom: f64::from((last_y + last_height - gap_below).max(last.y() + last.height())),
+                bottom: text_bottom
+                    .unwrap_or_default()
+                    .max(f64::from(last.y() + last.height())),
             },
         ))
     }
@@ -638,7 +655,17 @@ impl ManuscriptView {
             &imp.metrics(),
             imp.zoom.get(),
             f64::from(self.width()),
+            imp.min_sheet_height(),
         ))
+    }
+
+    /// Space above the paragraph at `iter` when it opens a chapter after the first.
+    fn chapter_gap_at(&self, iter: &gtk::TextIter) -> i32 {
+        self.buffer()
+            .tag_table()
+            .lookup(CHAPTER_GAP)
+            .filter(|tag| iter.has_tag(tag))
+            .map_or(0, |tag| tag.pixels_above_lines())
     }
 
     /// Chapters whose sheet intersects the visible rectangle; only those and
@@ -732,7 +759,7 @@ mod tests {
     fn the_first_sheet_reaches_pad_top_plus_the_head_reserve_above_its_text() {
         // FR-22: pad-top, then 4 em, the number, the title line and 2 em, before the first line.
         let metrics = sheet_metrics(&PageTheme::paper(), head_reserve(BODY_SIZE_PX));
-        assert_eq!(vertical_margins(&metrics, 0.0, 1.0), (225, 90));
+        assert_eq!(top_margin(&metrics, 0.0, 1.0), 225);
     }
 
     #[test]
@@ -769,11 +796,11 @@ mod tests {
     }
 
     #[test]
-    fn vertical_margins_are_the_sheet_reach_and_the_desk_above() {
+    fn the_top_margin_is_the_sheet_reach_and_the_desk_above() {
         let metrics = sheet_metrics(&PageTheme::paper(), 129.0);
-        assert_eq!(vertical_margins(&metrics, 0.0, 1.0), (199, 90));
-        assert_eq!(vertical_margins(&metrics, 0.0, 2.0), (398, 180));
-        assert_eq!(vertical_margins(&metrics, 28.0, 2.0), (454, 180));
+        assert_eq!(top_margin(&metrics, 0.0, 1.0), 199);
+        assert_eq!(top_margin(&metrics, 0.0, 2.0), 398);
+        assert_eq!(top_margin(&metrics, 28.0, 2.0), 454);
     }
 
     fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {

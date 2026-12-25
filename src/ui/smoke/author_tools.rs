@@ -110,9 +110,20 @@ fn placeholders(app: &adw::Application) {
         )
     };
 
+    // The MARGIN section tells how to make a mark until the chapter has one.
+    let section = editor.page().margin_pane.host().widget().clone();
+    let hint = || {
+        descendants(section.upcast_ref())
+            .into_iter()
+            .filter(|widget| widget.is_visible())
+            .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+            .any(|label| label.label() == "Shift+Ctrl+X leaves a reminder at the caret")
+    };
+    assert!(hint(), "the hint of an empty section");
     place_caret(&editor, 4);
     act(&rig.window, "placeholder");
     answer(tools.popover(), "chi parla?");
+    assert!(!hint(), "no hint beside a mark");
     assert_eq!(buffer_text(&editor), format!("uno {MARK}due\ntre"));
     assert_eq!(reminders(&editor), ["chi parla?"]);
     assert_agree(&editor, "a new mark");

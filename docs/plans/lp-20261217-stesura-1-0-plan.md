@@ -445,7 +445,7 @@ lanes: [6A-A hosts, 6A-B preferences, 6A-C alignment, 6A-D mockup check]
 - **7-B — Placeholders, core** (wave A; G-10): anchored placeholders that follow moved text and never export.
 - **7-C — Darlings, core** (wave A; G-11): archive, restore, and deleted structural items with text.
 - **7-D — Notes interface** (after 7-A and 6A-A): Notes view, chapter note under each BOOK row; the view switcher becomes visible.
-- **7-E — Placeholders interface** (after 7-B and 6A-A): popover on the page, MARGIN section, New Placeholder.
+- **7-E — Placeholders interface** (after 7-B and 6A-A): popover on the page, MARGIN section, New Placeholder (its row in MARGIN was removed by the owner on 2026-12-26).
 - **7-F — Darlings interface** (after 7-C and 6A-A): Darlings view, MARGIN section with Restore, Move to Darlings in the row menu.
 
 **Phase transition criteria**:
@@ -487,7 +487,7 @@ lanes: [7-A notes core, 7-B placeholders core, 7-C Darlings core, 7-D notes inte
 - **8-A — Outline, core** (after M7; G-12, G-13): reorder, section and chapter conversion as single Undo steps through the session.
 - **8-B — Outline List** (after 8-A; parallel with 8-C): the always-present list view, registered in the view stack.
 - **8-C — Cards module** (after 8-A; parallel with 8-B): the card view as a Cargo feature, off by default, enabled from the Features page of 6A-B.
-- **8-D — Side cards** (after 8-C; G-26, OUT-08; moved here from M14 by the owner on 2026-12-26): in the manuscript view, the top of MARGIN shows the card of the caret's chapter and those of its sections, as NEO does (`sideCardsUpdate` in `app/cards.js`). Their text is edited in place and is the same note as on the card and in the BOOK pane; the card of the caret's section is outlined. The section exists only with the Cards feature on. Ghost and walking notes (the rest of OUT-08) are not part of it.
+- **8-D — Side cards** (after 8-C; G-26, OUT-08; moved here from M14 by the owner on 2026-12-26): in the manuscript view, the top of MARGIN shows the card of the caret's chapter and those of its sections, as NEO does (`sideCardsUpdate` in `app/cards.js`). Their text is edited in place and is the same note as on the card and in the BOOK pane; the card of the caret's section is outlined. A row at the bottom of the pane adds a card to the current chapter, in place of the removed "New Placeholder". Its label is open: the owner does not want the word "scheda" (card) in the interface. The section exists only with the Cards feature on. Ghost and walking notes (the rest of OUT-08) are not part of it.
 
 **Phase transition criteria**:
 - [ ] MC-01 — ROW-01 to ROW-05 checks pass at 1, 2, 4 and 8 columns; a reorder is one Undo step shared with the manuscript view.

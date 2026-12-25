@@ -841,7 +841,7 @@ msgstr "Titolo del capitolo"
 msgid "Rename chapter"
 msgstr "Rinomina capitolo"
 
-#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+#: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr "Nuovo segnaposto"
 
@@ -947,6 +947,10 @@ msgstr "Nota del segnaposto"
 #: src/ui/placeholder_tools.rs
 msgid "Placeholder resolved"
 msgstr "Segnaposto risolto"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} lascia un promemoria al cursore"
 
 #: src/ui/placeholder_tools.rs
 msgid "No open placeholders"

@@ -19,6 +19,7 @@ use stesura_core::manuscript::{Placeholder, PlaceholderId, Position};
 use stesura_core::Result;
 use uuid::Uuid;
 
+use super::accelerators::SHORTCUTS;
 use super::book_editor::BookEditor;
 use super::go_to_place::GoToPlace;
 use super::hosts::margin_host::MarginSection;
@@ -38,6 +39,8 @@ pub(super) struct PlaceholderTools {
     undo_toast: Rc<UndoToast>,
     popover: Rc<NotePopover>,
     list: gtk::ListBox,
+    /// Shown in place of the list while the chapter has no marks.
+    hint: gtk::Label,
     /// The marks the MARGIN section shows.
     shown: RefCell<Vec<Placeholder>>,
     actions: WindowActions,
@@ -104,25 +107,26 @@ impl PlaceholderTools {
                 undo_toast,
                 popover: NotePopover::new(editor.view(), true),
                 list,
+                hint: hint(),
                 shown: RefCell::new(Vec::new()),
                 actions: Self::add_actions(weak, editor, map),
             }
         });
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        body.append(&this.list);
+        body.append(&this.hint);
         let section = MarginSection {
             id: SECTION,
             owner: Owner::Shell,
             order: order_of(MARGIN_ORDER, SECTION),
             heading,
-            widget: this.list.clone().upcast(),
+            widget: body.upcast(),
         };
         editor
             .page()
             .hosts
             .register("margin", HostItem::Margin(section))
             .expect("the placeholders section is registered once per book");
-        let add = style::add_row(&gettext("New Placeholder"));
-        add.set_action_name(Some("win.placeholder"));
-        editor.page().margin_pane.add_bottom_row(&add);
 
         let weak = Rc::downgrade(&this);
         editor.connect_chrome_refreshed(move || {
@@ -405,6 +409,7 @@ impl PlaceholderTools {
         self.list.remove_all();
         let marks = self.shown.borrow().clone();
         self.list.set_visible(!marks.is_empty());
+        self.hint.set_visible(marks.is_empty());
         for mark in &marks {
             self.list.append(&row(mark));
         }
@@ -414,6 +419,24 @@ impl PlaceholderTools {
 /// The heading of the MARGIN section.
 fn heading() -> String {
     gettext("Placeholders")
+}
+
+/// What the section shows while the chapter has no marks: how to make one.
+fn hint() -> gtk::Label {
+    let keys = SHORTCUTS
+        .iter()
+        .find(|entry| entry.action == "win.placeholder")
+        .and_then(|entry| gtk::accelerator_parse(*entry.accelerators.first()?))
+        .map(|(key, modifiers)| gtk::accelerator_get_label(key, modifiers))
+        .unwrap_or_default();
+    let words = gettext("{keys} leaves a reminder at the caret").replace("{keys}", &keys);
+    let hint = gtk::Label::builder()
+        .label(words)
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    hint.add_css_class("dim-label");
+    hint
 }
 
 /// The reminder, or what the mark is when it has none.

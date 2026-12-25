@@ -805,7 +805,7 @@ msgstr "Chapter title"
 msgid "Rename chapter"
 msgstr "Rename chapter"
 
-#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+#: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr "New Placeholder"
 
@@ -911,6 +911,10 @@ msgstr "Placeholder note"
 #: src/ui/placeholder_tools.rs
 msgid "Placeholder resolved"
 msgstr "Placeholder resolved"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} leaves a reminder at the caret"
 
 #: src/ui/placeholder_tools.rs
 msgid "No open placeholders"

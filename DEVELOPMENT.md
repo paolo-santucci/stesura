@@ -1780,3 +1780,18 @@ Requirement IDs: NOT-02, BEN-05. Defect: after Shift+Ctrl+N, Shift+Ctrl+X opened
 **Not run.** Italian smoke, release-profile smoke and Flatpak (CI decides), real GNOME, Orca.
 
 **Next step.** Milestone 8, when the owner asks for it.
+
+## New Placeholder row removed from the MARGIN pane (2026-12-26)
+
+Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has no such button and wants the bottom of the pane to add a card to the chapter instead.
+
+**Changes.**
+- The row at the bottom of MARGIN is gone. Shift+Ctrl+X and New Placeholder in the context menu of the text stay.
+- A chapter with no placeholders shows one dim line with the shortcut under the Placeholders heading, as NEO does. The owner has not commented on this line; it is the label `hint` of `src/ui/placeholder_tools.rs` and can go on its own.
+- The button that adds a card to the current chapter is in the plan as part of lane 8-D. Its label is open.
+
+**Evidence.** Development container, debug build. The new check of the hint in `src/ui/smoke/author_tools.rs` failed on a first version that used the placeholder widget of the list, which `remove_all` takes away. Green afterwards: 391 application tests, the application and keyboard smokes in the plain and fixture builds, Clippy with `-D warnings`, rustfmt, the Python contract tests.
+
+**Mockups.** 01 captured again (Xvfb, 1440 x 900) and compared by eye: the link and the row are absent by the owner's decisions; no other new deviation. A chapter without placeholders was captured and looked at too; no mockup shows it.
+
+**Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca.

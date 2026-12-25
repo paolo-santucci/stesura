@@ -114,7 +114,11 @@ impl NoteTools {
         layer.widget().set_widget_name("notes-page");
         layer.content().append(&toggle);
         layer.content().append(&notes);
-        let link_label = gtk::Label::builder().xalign(0.0).hexpand(true).build();
+        let link_label = gtk::Label::builder()
+            .xalign(0.0)
+            .hexpand(true)
+            .wrap(true)
+            .build();
         let link = link_list(&link_label);
         let this = Rc::new(Self {
             editor: Rc::downgrade(editor),

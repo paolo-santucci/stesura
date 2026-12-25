@@ -1732,6 +1732,8 @@ Requirement IDs: FR-22, FR-23, FR-30, FR-38; NOT-01, NOT-02, NOT-04, NOT-05, BEN
 - The five assumed decisions above and in the design bible, and the header keys, wait for the owner.
 - No export exists yet, so "never exported" is proved on the reading text only (MC-01).
 
-**Not run.** The Italian smoke (its locale is not in the container shell; CI runs it), release-profile smoke, Android build and Flatpak (CI decides), real GNOME, Orca, high contrast, a real pointer drag.
+**Defect found by CI.** The Italian heading "Darlings di questo capitolo" made the MARGIN pane wider than its 260 px, and the Italian smoke timed out waiting for the default width. Pane headings and the notes link now wrap, and add rows can shrink. Reproduced and then seen passing in the container, with a locale built by `localedef` under `/tmp`.
+
+**Not run.** Release-profile smoke, Android build and Flatpak (CI decides), real GNOME, Orca, high contrast, a real pointer drag.
 
 **Next step.** Merge PR #42, then this work; then Milestone 8.

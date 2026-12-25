@@ -29,6 +29,8 @@ pub(super) fn pane_heading(text: &str) -> gtk::Label {
         .label(text)
         .attributes(&capitals)
         .xalign(0.0)
+        // A long translation must not make the pane wider.
+        .wrap(true)
         .margin_start(12)
         .margin_top(18)
         .margin_bottom(6)
@@ -92,6 +94,7 @@ pub(super) fn add_row(label: &str) -> gtk::Button {
         .icon_name("list-add-symbolic")
         .label(label)
         .halign(gtk::Align::Start)
+        .can_shrink(true)
         .build();
     let row = gtk::Button::builder()
         .child(&content)

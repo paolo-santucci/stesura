@@ -1755,3 +1755,23 @@ Requirement IDs: FR-22, FR-23, FR-30, FR-38; NOT-01, NOT-02, NOT-04, NOT-05, BEN
 **Not run.** Release-profile smoke, Android build and Flatpak (CI decides), real GNOME, Orca, high contrast, a real pointer drag.
 
 **Next step.** Merge PR #42, then this work; then Milestone 8.
+
+## The third Enter after a pause, and a chapter head that takes a click (2026-12-25)
+
+Requirement IDs: DOC-02, FR-16 (parent), BEN-03, TIT-02, BEN-04. Owner report in the project chat, 2026-12-25, after trying main with PR #42 and PR #43: the scene break appears, but the third Enter makes no chapter. The owner also asked where a chapter title is entered.
+
+**Changes.**
+- Defect: `enter_gesture.rs` forgot its count one second after a press (OQ-M6-08, an assumption of the M6 spec that the owner never confirmed). A writer who looked at the scene break before pressing Enter again got a plain paragraph. Time no longer counts, so the clock is gone from the gesture and its controller. Another key, a click, an edit from another source and an input method still restart the count.
+- The page had no visible way to a chapter title (TIT-02): only F2, the main menu and the row menu of the BOOK pane. A click on the chapter head now opens the same popover under the head. This is a commit of its own, because the owner has not chosen it yet.
+
+**Evidence.** Development container, debug build, synthetic data, real X11 keys and clicks under Xvfb. Red first: with 1.5 s between the presses the old build left one chapter with empty paragraphs; `tests/keyboard_smoke.py` failed on it with `0 new chapter files, wanted 1` and passes now, with 1.2 s between the presses. The cause of the owner's case is inferred from the same symptom; it was not observed on their computer. The scenario of the head in `smoke/alignment/rename.rs` was written after its code and was not seen failing; a real click was also driven once and its captures looked at. Green: workspace tests (389, 986, 3 and 1 passed), Clippy with `-D warnings`, rustfmt, the English application and keyboard smokes, the Python contract tests.
+
+**Mockups.** Not captured again: the page at rest draws the same head. No mockup shows the popover on the page (`CANON GAP` in the bible).
+
+**Open.**
+- Three Enters in the middle of a paragraph make empty paragraphs, as the M6 spec says (the second Enter needs an empty paragraph); Split Chapter is the command for that.
+- A placeholder inserted in a new, empty chapter after another one loses its popover at once under Xvfb. Found here, not caused by this change, and handed to the Milestone 7 work.
+
+**Not run.** Italian and fixture smokes, release-profile smoke, Flatpak (CI decides), real GNOME, Orca, a touch screen.
+
+**Next step.** The owner's opinion on the chapter head; then Milestone 8.

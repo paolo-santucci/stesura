@@ -356,6 +356,19 @@ impl ChapterActions {
                     }
                 }
             });
+        // A click on a chapter head is the same command for that chapter, and
+        // leaves the caret where it is (TIT-02).
+        editor.connect_head_clicked({
+            let weak = Rc::downgrade(&this);
+            move |chapter, place| {
+                let Some(this) = weak.upgrade() else {
+                    return;
+                };
+                if let Some(editor) = this.editor.upgrade() {
+                    this.ask_title(&editor, chapter, Some(&place));
+                }
+            }
+        });
         this.refresh_sensitivity();
         this
     }
@@ -474,6 +487,27 @@ impl ChapterActions {
         // The popover points at the head of the chapter on its sheet.
         editor.show_manuscript();
         let chapter = situation.caret.chapter;
+        let index = situation.chapters.iter().position(|id| *id == chapter);
+        let sheet = index.and_then(|index| editor.view().sheet_rect_of(index));
+        // The popover points at the top of the sheet, where the head is, or at the
+        // edge of the page while that is out of sight: GTK closes at once a
+        // popover that points outside its parent, and the title typed next would
+        // go to the text.
+        let bottom = (editor.view().height() - 1).max(0);
+        let place = sheet.map(|sheet| {
+            let (x, y) = editor.view().buffer_to_window_coords(
+                gtk::TextWindowType::Widget,
+                sheet.x as i32,
+                sheet.top as i32,
+            );
+            gtk::gdk::Rectangle::new(x, y.clamp(0, bottom), sheet.width as i32, 1)
+        });
+        self.ask_title(&editor, chapter, place.as_ref());
+    }
+
+    /// Opens the rename popover at `place` with the title `chapter` has now.
+    /// Without a place it points where it did the last time.
+    fn ask_title(&self, editor: &BookEditor, chapter: Uuid, place: Option<&gtk::gdk::Rectangle>) {
         let title = editor
             .session()
             .borrow()
@@ -483,18 +517,8 @@ impl ChapterActions {
             .find(|candidate| candidate.id == chapter)
             .and_then(|candidate| candidate.title.clone());
         self.renaming.set(Some(chapter));
-        let index = situation.chapters.iter().position(|id| *id == chapter);
-        let sheet = index.and_then(|index| editor.view().sheet_rect_of(index));
-        if let Some(sheet) = sheet {
-            // The popover points at the top of the sheet, where the head is.
-            let (x, y) = editor.view().buffer_to_window_coords(
-                gtk::TextWindowType::Widget,
-                sheet.x as i32,
-                sheet.top as i32,
-            );
-            self.popover
-                .popover()
-                .set_pointing_to(Some(&gtk::gdk::Rectangle::new(x, y, sheet.width as i32, 1)));
+        if let Some(place) = place {
+            self.popover.popover().set_pointing_to(Some(place));
         }
         self.popover.present(title.as_deref());
     }

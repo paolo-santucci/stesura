@@ -33,7 +33,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditOutcome, HistoryStep, Place, SessionError};
@@ -65,7 +64,6 @@ struct Shared {
     /// True between an Enter press left to GTK and the buffer change it makes.
     own_newline: Cell<bool>,
     render: StepRenderer,
-    now: Rc<dyn Fn() -> Duration>,
 }
 
 /// Classifies the paragraph that holds the caret at `offset` (a scalar offset
@@ -116,25 +114,13 @@ pub(super) fn is_enter_press(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) 
     enter && held.is_empty()
 }
 
-/// Connects the controller to the page of `editor`, timing presses with the
-/// monotonic clock.
+/// Connects the controller to the page of `editor`.
 pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterController {
-    let start = Instant::now();
-    connect_with_clock(editor, render, Rc::new(move || start.elapsed()))
-}
-
-/// [`connect`] with the clock given, so a test can move time.
-pub(super) fn connect_with_clock(
-    editor: &Rc<BookEditor>,
-    render: StepRenderer,
-    now: Rc<dyn Fn() -> Duration>,
-) -> EnterController {
     let shared = Rc::new(Shared {
         gesture: RefCell::new(EnterGesture::default()),
         preedit: Cell::new(false),
         own_newline: Cell::new(false),
         render,
-        now,
     });
     let view = editor.view().clone();
 
@@ -226,8 +212,7 @@ fn on_key_pressed(
         shared.gesture.borrow_mut().reset();
         return Proceed;
     };
-    let now = (shared.now)();
-    let action = shared.gesture.borrow_mut().press(at, context, now);
+    let action = shared.gesture.borrow_mut().press(at, context);
     if action == EnterAction::Newline {
         shared.own_newline.set(true);
         return Proceed;

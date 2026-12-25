@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 12:36+0000\n"
+"POT-Creation-Date: 2026-12-25 23:45+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -731,6 +731,10 @@ msgstr "“{title}” moved to Darlings"
 msgid "Chapter deleted"
 msgstr "Chapter deleted"
 
+#: src/ui/chapter_heads.rs src/ui/rename_popover.rs
+msgid "Rename chapter"
+msgstr "Rename chapter"
+
 #: src/ui/chapter_label.rs
 msgctxt "chapter heading, spoken"
 msgid "{chapter}: {title}"
@@ -801,10 +805,6 @@ msgstr "Manuscript"
 msgid "Chapter title"
 msgstr "Chapter title"
 
-#: src/ui/rename_popover.rs
-msgid "Rename chapter"
-msgstr "Rename chapter"
-
 #: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr "New Placeholder"
@@ -831,7 +831,8 @@ msgstr "Choose Where to Restore"
 
 #: src/ui/darling_tools.rs
 msgid "The text around this Darling has changed, so its place cannot be found."
-msgstr "The text around this Darling has changed, so its place cannot be found."
+msgstr ""
+"The text around this Darling has changed, so its place cannot be found."
 
 #: src/ui/darling_tools.rs
 msgid "At the End of Its Chapter"
@@ -913,16 +914,16 @@ msgid "Placeholder resolved"
 msgstr "Placeholder resolved"
 
 #: src/ui/placeholder_tools.rs
-msgid "{keys} leaves a reminder at the caret"
-msgstr "{keys} leaves a reminder at the caret"
-
-#: src/ui/placeholder_tools.rs
 msgid "No open placeholders"
 msgstr "No open placeholders"
 
 #: src/ui/placeholder_tools.rs
 msgid "Placeholders"
 msgstr "Placeholders"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} leaves a reminder at the caret"
 
 #: src/ui/placeholder_tools.rs
 msgctxt "state of a placeholder"

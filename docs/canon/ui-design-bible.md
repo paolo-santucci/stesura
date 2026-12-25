@@ -230,6 +230,9 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Saving error | Never on the page; see 6.8. |
 
+Chapter title (TIT-02): a click or a tap on the chapter head opens the rename popover under it, the same as F2, and leaves the caret where it is. The head shows the pointer cursor and the tooltip "Rename chapter".
+<!-- CANON GAP (TIT-02): no mockup shows how the page offers the chapter title. Decision: 2026-12-25, assumed: the head itself is the control. -->
+
 Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up; the first chapter head is not pulled up into the padding.
 
 Drop cap: the paginated page draws it on the first paragraph. The continuous editor does not draw it yet.

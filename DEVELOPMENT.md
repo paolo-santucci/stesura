@@ -1627,3 +1627,7 @@ Requirement IDs: FR-38, MC-03 (LP Milestone 6A), UX-17, FR-54, FR-55. The 13 res
 **Not run.** The release-profile smoke and the Android build (CI decides), the Flatpak workflow, real GNOME, Orca.
 
 **Next step.** Merge PR #38, then this work; then line height and justification; then Milestone 7.
+
+## Container correction: starting Docker in a cloud session (2026-12-25)
+
+Requirement IDs: CI-01, NFR-06 (documentation only). The "Cloud" block of `CONTAINER.md` started Docker with `service docker start`, which fails on the cloud VM (`ulimit: error setting limit (Operation not permitted)`); that path was recorded as not observed in the earlier container checkpoint. The block now starts `dockerd` directly and waits for it for up to 60 s. Evidence: the block, extracted from the file, was run on a resumed VM with Docker stopped: exit 0 in 15 s, bootstrap included, container running as `dev`. `docker pull` in the block is still not exercised.

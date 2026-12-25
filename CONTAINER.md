@@ -177,7 +177,10 @@ VM. It is safe to run again: it replaces the container and keeps the home
 volume.
 
 ```bash
-docker info >/dev/null 2>&1 || service docker start
+if ! docker info >/dev/null 2>&1; then
+    nohup dockerd >/tmp/dockerd.log 2>&1 &
+    timeout 60 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
+fi
 docker image inspect ghcr.io/paolo-santucci/stesura:latest >/dev/null 2>&1 \
     || docker pull ghcr.io/paolo-santucci/stesura:latest
 
@@ -208,6 +211,9 @@ docker exec stesura bash -lc 'cargo test --locked -p stesura-core'
 docker exec stesura bash -lc 'stesura-smoke-test --full'
 ```
 
+- **Docker:** a VM that was suspended comes back with Docker stopped. The block
+  starts `dockerd` directly, because `service docker start` fails there
+  (`ulimit: error setting limit`). Its log is `/tmp/dockerd.log`.
 - **Network:** the session proxy listens on the VM's loopback address, so the
   container needs `--network host` to reach it. The proxy address and the CA
   belong to the session: if they change, run the block again. Where there is no

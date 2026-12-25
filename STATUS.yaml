@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-25T03:00:00+00:00"
+last-updated: "2026-12-25T03:25:00.000Z"
 active-plan: null
 last-plan: "/home/stesura-dev/stesura/docs/plans/archive/sp-20261224-m6a-shell-hosts-mockup-alignment-plan.md"
 
@@ -63,6 +63,7 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-25, summary: "Development container verified in a cloud session (stesura-smoke-test --full: 74 passed, 0 failed); CONTAINER.md section Cloud and its AGENTS.md pointer proposed in a draft PR"}
   - {date: 2026-12-25, summary: "Merged PR #33 (db8e359): Milestone 6A shell hosts and mockup alignment; CI green on 8f8115d (checks, sandbox, changes); Italian and fixture smokes fixed along the way"}
   - {date: 2026-12-25, summary: "Merged PR #32 (85be16e): application ID renamed to io.github.paolosantucci.Stesura (owner decision)"}
   - {date: 2026-12-24, summary: "Merged PR #31: owner check 1 reported done by the owner; LP Milestone 6 closed"}

@@ -22,6 +22,10 @@ use super::hosts::{BookHosts, HostError, HostItem, Owner};
 /// The registry id of the feature and the owner of every item below.
 const FEATURE_ID: &str = "fixture";
 const OWNER: Owner = Owner::Feature(FEATURE_ID);
+/// The accessible names of the test controls (they never reach a user).
+const VIEW_NAME: &str = "fixture-view";
+const MARGIN_NAME: &str = "fixture-margin";
+
 /// The order of the test view: after the Manuscript view, before any later one.
 const VIEW_ORDER: u32 = 20;
 
@@ -34,7 +38,9 @@ pub(super) const UI: ModuleUi = ModuleUi {
 /// Registers the four contributions. The first refusal ends the call; the
 /// caller then removes whatever was already registered by owner.
 fn install(hosts: &BookHosts) -> Result<(), HostError> {
+    // Test-only controls: the tooltip is their accessible name (NFR-01).
     let view = gtk::Button::new();
+    view.set_tooltip_text(Some(VIEW_NAME));
     hosts.register(
         "view",
         HostItem::View(ViewItem {
@@ -47,6 +53,8 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             focus: Some(view.upcast()),
         }),
     )?;
+    let section = gtk::Button::new();
+    section.set_tooltip_text(Some(MARGIN_NAME));
     hosts.register(
         "margin",
         HostItem::Margin(MarginSection {
@@ -54,7 +62,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             owner: OWNER,
             order: order_of(MARGIN_ORDER, "fixture-margin"),
             heading: || "fixture-margin".to_owned(),
-            widget: gtk::Button::new().upcast(),
+            widget: section.upcast(),
         }),
     )?;
     hosts.register(

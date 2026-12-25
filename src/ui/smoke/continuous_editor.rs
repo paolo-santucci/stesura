@@ -1049,6 +1049,14 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
             .map(|index| (index, view.sheet_rect_of(index).expect("a sheet")))
             .collect();
         assert_eq!(rects.len(), 4, "{label}: every chapter is on screen");
+        // Bible 4.4 `page.desk-top`: buffer coordinates start at the first line,
+        // the top margin above it.
+        let desk = rects[0].1.top + f64::from(view.top_margin());
+        let expected = f64::from(view.theme().desk_top) * view.zoom();
+        assert!(
+            (desk - expected).abs() <= 1.0,
+            "{label}: {desk} px of desk above the first sheet, expected {expected}"
+        );
         for (index, rect) in &rects {
             let (first, last) = view.chapter_extents(*index).expect("extents");
             assert!(

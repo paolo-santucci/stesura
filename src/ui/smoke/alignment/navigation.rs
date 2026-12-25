@@ -69,12 +69,10 @@ pub(super) fn run() {
         });
         // Mockup 01: the jump shows the sheet from its top, heading included.
         wait_until("the top of the sheet after a jump", || {
-            let caret = page
-                .view
-                .buffer()
-                .iter_at_offset(page.view.buffer().cursor_position());
-            let line = page.view.iter_location(&caret).y() - page.view.visible_rect().y();
-            line >= page.view.top_margin()
+            let index = usize::try_from(expected).expect("a chapter index");
+            let sheet = page.view.sheet_rect_of(index).expect("the sheet");
+            let desk = sheet.top - f64::from(page.view.visible_rect().y());
+            desk >= f64::from(page.view.theme().desk_top) - 1.0
         });
     }
     let status = page.project.left_status().label();

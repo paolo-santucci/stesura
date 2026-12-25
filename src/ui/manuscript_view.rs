@@ -133,9 +133,9 @@ pub(super) fn column_margins(metrics: &SheetMetrics, zoom: f64, width: f64) -> (
 }
 
 /// Top and bottom text margins: the reach of the first and last sheet beyond
-/// the text.
-pub(super) fn vertical_margins(metrics: &SheetMetrics, zoom: f64) -> (i32, i32) {
-    let above = (metrics.head_above + metrics.pad_top) * zoom;
+/// the text, and `desk_top` pixels of desk above the first one.
+pub(super) fn vertical_margins(metrics: &SheetMetrics, desk_top: f64, zoom: f64) -> (i32, i32) {
+    let above = (desk_top + metrics.head_above + metrics.pad_top) * zoom;
     let below = (metrics.pad_bottom + metrics.head_below) * zoom;
     (above.round() as i32, below.round() as i32)
 }
@@ -355,7 +355,11 @@ mod imp {
                 &self.theme.get(),
                 TagMetrics::new(BODY_SIZE_PX, self.zoom.get()),
             );
-            let (above, below) = vertical_margins(&self.metrics(), self.zoom.get());
+            let (above, below) = vertical_margins(
+                &self.metrics(),
+                f64::from(self.theme.get().desk_top),
+                self.zoom.get(),
+            );
             view.set_top_margin(above);
             view.set_bottom_margin(below);
             self.apply_column_margins(f64::from(view.width()));
@@ -728,7 +732,7 @@ mod tests {
     fn the_first_sheet_reaches_pad_top_plus_the_head_reserve_above_its_text() {
         // FR-22: pad-top, then 4 em, the number, the title line and 2 em, before the first line.
         let metrics = sheet_metrics(&PageTheme::paper(), head_reserve(BODY_SIZE_PX));
-        assert_eq!(vertical_margins(&metrics, 1.0), (225, 90));
+        assert_eq!(vertical_margins(&metrics, 0.0, 1.0), (225, 90));
     }
 
     #[test]
@@ -765,10 +769,11 @@ mod tests {
     }
 
     #[test]
-    fn vertical_margins_are_the_sheet_reach_above_and_below() {
+    fn vertical_margins_are_the_sheet_reach_and_the_desk_above() {
         let metrics = sheet_metrics(&PageTheme::paper(), 129.0);
-        assert_eq!(vertical_margins(&metrics, 1.0), (199, 90));
-        assert_eq!(vertical_margins(&metrics, 2.0), (398, 180));
+        assert_eq!(vertical_margins(&metrics, 0.0, 1.0), (199, 90));
+        assert_eq!(vertical_margins(&metrics, 0.0, 2.0), (398, 180));
+        assert_eq!(vertical_margins(&metrics, 28.0, 2.0), (454, 180));
     }
 
     fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {

@@ -1662,9 +1662,11 @@ Requirement IDs: FR-18, FR-22, FR-27 (bible 4.4). Owner request in the project c
 
 **Evidence.** Development container, debug build, synthetic data. `smoke/continuous_editor.rs` checks the desk between every two sheets at 50 %, 100 % and 150 %, and with the last chapter emptied and written again at 100 % and 150 %; `smoke/alignment/page_text.rs` checks the indent at 100 % and 150 %. Both were seen failing with their change taken out. The accessibility scenario now runs at 50 % so that its three sheets fit the window. Green: workspace tests, Clippy with `-D warnings`, rustfmt, the English, fixture and Italian smokes, both keyboard smokes, the Python contract tests.
 
-**Mockups.** 03 and 27 captured again: a jump to a chapter now shows 28 px of desk above its sheet, as mockup 03 draws it. Also captured and looked at: 160 % and 50 % zoom, and an empty last chapter. No mockup shows two sheets, so the gap itself was compared with the owner's picture of NEO only.
+**Mockups.** 03 and 27 captured again: a jump to a chapter now shows desk above its sheet, as mockup 03 draws it. Also captured and looked at: 160 % and 50 % zoom, and an empty last chapter. No mockup shows two sheets, so the gap itself was compared with the owner's picture of NEO only.
 
-**Open.** The first sheet of the book still starts right under the header, with no desk above it. Gelasio, the justification setting and hyphenation are as in the checkpoint above.
+**Desk above the first sheet (owner request, same day).** New token `page.desk-top`, 28 px × zoom, the desk that mockups 01 and 03 draw above a sheet. It is part of the top margin of the view, and a jump to a chapter uses it too. The jump now computes its scroll from the sheet: before, only about 17 px of the 28 were shown, and they did not scale with the zoom. The check in `smoke/continuous_editor.rs` failed first (`0.3 px of desk above the first sheet, expected 28`) and passes at 50 %, 100 % and 150 %; `smoke/alignment/navigation.rs` checks the desk above a sheet after a jump. The top of the book and mockup 03 were captured and looked at.
+
+**Open.** Gelasio, the justification setting and hyphenation are as in the checkpoint above.
 
 **Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
 

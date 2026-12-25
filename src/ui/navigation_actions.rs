@@ -171,9 +171,6 @@ impl<T: Copy> ExcursionSlot<T> {
     }
 }
 
-/// Desk shown above the sheet of a chapter the author jumps to, in px (mockup 01).
-const DESK_ABOVE_SHEET: i32 = 28;
-
 /// What a key press means for the dimmed periphery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum KeyEffect {
@@ -827,19 +824,31 @@ impl NavigationActions {
         };
         let buffer = editor.view().buffer();
         buffer.place_cursor(&buffer.iter_at_mark(&start));
-        // The top margin is the reach of a sheet above its first line: that much
-        // room above the caret shows the chapter from the top of its sheet. A
-        // window too low for it keeps the first line at its middle.
+        // Show the chapter from the desk above its sheet (mockup 01). A window
+        // too low for it keeps the first line at its middle.
         let view = editor.view();
-        let room = f64::from(view.top_margin() + DESK_ABOVE_SHEET);
-        let height = f64::from(view.visible_rect().height().max(1));
-        view.scroll_to_mark(
-            &buffer.get_insert(),
-            0.0,
-            true,
-            0.0,
-            (room / height).min(0.5),
-        );
+        let index = editor
+            .session()
+            .borrow()
+            .manifest()
+            .chapters
+            .iter()
+            .position(|candidate| candidate.id == chapter);
+        if let Some(sheet) = index.and_then(|index| view.sheet_rect_of(index)) {
+            let line = view.iter_location(&buffer.iter_at_mark(&start));
+            let desk = f64::from(view.theme().desk_top) * view.zoom();
+            let room = f64::from(line.y()) - sheet.top + desk;
+            // GTK aligns a point of the line with the same point of the window, so
+            // the height that the fraction divides is the window's less the line's.
+            let height = f64::from((view.visible_rect().height() - line.height()).max(1));
+            view.scroll_to_mark(
+                &buffer.get_insert(),
+                0.0,
+                true,
+                0.0,
+                (room / height).min(0.5),
+            );
+        }
         editor.view().grab_focus();
         self.restore_chrome();
     }

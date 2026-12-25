@@ -224,6 +224,9 @@ pub(super) fn clamp_zoom(zoom: f64) -> f64 {
 /// [`BODY_LINE_HEIGHT`] times the body size whatever the font's own line gap.
 /// It is inherited as a length: the labels on the page (the chapter heads) set
 /// their own type sizes and take it back to `normal`.
+///
+/// GTK's own selection is transparent: the view paints it (`selection_rows`),
+/// in the colour of [`selection_colour`].
 pub(super) fn stylesheet(theme: &PageTheme) -> String {
     let desk = match theme.desk {
         Desk::Fixed(color) => color.css(),
@@ -241,6 +244,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
          textview.page-surface {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n  line-height: {line_height}em;\n}}\n\
+         textview.page-surface text selection {{\n  background-color: transparent;\n}}\n\
          textview.page-surface label {{\n  line-height: normal;\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n  padding: {top}px {x}px {bottom}px;\n{edge}}}\n\
          .page-surface .page-muted {{\n  color: {muted};\n}}\n\
@@ -256,6 +260,17 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
         dim = theme.ink_dim.css(),
         ornament = theme.ornament.css(),
     )
+}
+
+/// Colour of the selected text's background, as libadwaita has it: the system
+/// accent at 30 % while the page has the focus, the ink at 10 % otherwise.
+pub(super) fn selection_colour(theme: &PageTheme, focused: bool) -> gdk::RGBA {
+    if focused {
+        return adw::StyleManager::default()
+            .accent_color_rgba()
+            .with_alpha(0.3);
+    }
+    theme.ink.rgba().with_alpha(0.1)
 }
 
 /// The one zoom rule: the body size times `zoom` (clamped to 50 %..200 %).

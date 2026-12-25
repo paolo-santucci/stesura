@@ -90,7 +90,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.dropcap.scifi` | Jost |
 | `type.dropcap.lines` | 3 lines, first paragraph of prose only, never on boxes or verse |
 | `type.chapter-head` | body font, 1.6 em, `page.ink-muted`, centred, 4 em above, 2 em below |
-| `type.scene-break` | centred glyph `⁂` in `page.ornament`, 1.5 em above and below |
+| `type.scene-break` | three asterisks on one line, `* * *`, centred, in `page.ornament`, 1.5 em above and below |
 | `type.screenplay` | Courier Prime 12 pt equivalent, industry layout (SCR) |
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
@@ -108,10 +108,17 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `page.pad-top` / `pad-bottom` | 70 px / 90 px | same | same |
 | `page.gap` | 44 px | same | same |
 | `page.desk-top` | 28 px | same | same |
+| `page.min-height` | window height − 2 × `page.desk-top` | same | same |
 
 `page.gap` is the desk between the sheets of two chapters in the continuous view, × zoom. Owner decision of 25 December 2026: as in NEO, whose gap measures 44 px next to 17 px body text. No mockup shows it.
 
 `page.desk-top` is the desk above the first sheet of the book, and above the sheet of a chapter the author jumps to, × zoom. Owner decision of 25 December 2026; the size is that of mockups 01 and 03.
+
+`page.min-height` is the least height of a sheet in the continuous view, for the height of the text area: a chapter with little text still fills the window, with `page.desk-top` of desk showing below it as above it. The blank is below the text. The same desk ends the book. Owner decision of 25 December 2026, as in NEO.
+
+The scene break mark is an owner decision of 25 December 2026, as in NEO; it replaces the `⁂` that the mockups draw.
+
+The background of selected text is the system selection colour (the accent at 30 %, the ink at 10 % without focus) and is as tall as its line: it never covers the chapter head, the blank paper or the desk between sheets.
 
 Page views (off by default, decision of 15 December): sheet ratio A4 `1.4142` or US Letter `1.2941`, margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). Below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
 

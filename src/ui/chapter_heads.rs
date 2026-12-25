@@ -12,6 +12,11 @@
 //! [`chapter_label::heading`]: the number in words in small spaced capitals, and
 //! the title under it when the chapter has one (mockup 01).
 //!
+//! A click or a tap on a head asks for the title of its chapter (TIT-02): the
+//! head tells the listener of [`ChapterHeads::connect_clicked`] which chapter
+//! and where it is, and knows nothing of what happens then. F2 is the same
+//! command from the keyboard.
+//!
 //! The vertical rules are pure functions of the page tokens (bible 4.3
 //! `type.chapter-head`, 4.4): the head sits `page.pad-top` plus 4 em below the
 //! sheet top and the first paragraph starts 2 em below the head, `em` being the
@@ -21,8 +26,11 @@
 
 use super::chapter_label::{self, Heading};
 use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
-use gtk::pango;
+use gettextrs::gettext;
 use gtk::prelude::*;
+use gtk::{gdk, pango};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use uuid::Uuid;
 
 /// Space above the chapter head, in em of the body font (bible 4.3).
@@ -73,10 +81,20 @@ pub(super) struct Placement {
 /// that is not visible has no heading in the accessibility tree (FR-30).
 const PARKED_Y: i32 = -10_000;
 
+/// Told of a click on a head: its chapter and its area in the text view.
+type HeadClicked = Box<dyn Fn(Uuid, gdk::Rectangle)>;
+
+/// The overlay label of a head, and the chapter it stands for now. A label is
+/// used again for another chapter, so its click reads the chapter when it comes.
+struct HeadLabel {
+    label: gtk::Label,
+    chapter: Rc<Cell<Uuid>>,
+}
+
 struct Head {
     chapter: Uuid,
     heading: Heading,
-    label: gtk::Label,
+    label: HeadLabel,
     /// The overlay position last given to the view, to move it only on change.
     at: (i32, i32),
 }
@@ -92,7 +110,9 @@ pub(super) struct ChapterHeads {
     view: gtk::TextView,
     heads: Vec<Head>,
     /// Hidden overlay labels waiting for a chapter; see the type's note.
-    spare: Vec<gtk::Label>,
+    spare: Vec<HeadLabel>,
+    /// The listener of the clicks, shared with the gesture of every label.
+    clicked: Rc<RefCell<Option<HeadClicked>>>,
     ink_muted: Color,
     zoom: f64,
 }
@@ -104,9 +124,16 @@ impl ChapterHeads {
             view: view.clone(),
             heads: Vec::new(),
             spare: Vec::new(),
+            clicked: Rc::default(),
             ink_muted: theme.ink_muted,
             zoom: 1.0,
         }
+    }
+
+    /// Calls `listener` when a head is clicked. One listener: a later one
+    /// replaces it.
+    pub(super) fn connect_clicked(&self, listener: impl Fn(Uuid, gdk::Rectangle) + 'static) {
+        self.clicked.replace(Some(Box::new(listener)));
     }
 
     /// Makes the overlays match `chapters`, in order: removes the heads of
@@ -125,20 +152,23 @@ impl ChapterHeads {
                 None => match self.spare.pop() {
                     Some(label) => {
                         // A new label is visible and parked until `place`; so is a reused one.
-                        label.set_visible(true);
-                        self.view.move_overlay(&label, 0, PARKED_Y);
+                        label.label.set_visible(true);
+                        self.view.move_overlay(&label.label, 0, PARKED_Y);
                         (label, (0, PARKED_Y))
                     }
                     None => {
-                        let label = Self::new_label();
-                        self.view.add_overlay(&label, 0, PARKED_Y);
+                        let label = self.new_label(*chapter);
+                        self.view.add_overlay(&label.label, 0, PARKED_Y);
                         (label, (0, PARKED_Y))
                     }
                 },
             };
             let heading = chapter_label::heading(index + 1, title.as_deref());
-            label.set_label(&heading.text());
-            label.update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
+            label.chapter.set(*chapter);
+            label.label.set_label(&heading.text());
+            label
+                .label
+                .update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
             next.push(Head {
                 chapter: *chapter,
                 heading,
@@ -149,8 +179,8 @@ impl ChapterHeads {
         // What is left in `self.heads` belongs to removed chapters: park the
         // labels, hidden and empty, for the next chapter that needs one.
         for gone in self.heads.drain(..) {
-            gone.label.set_visible(false);
-            gone.label.set_label("");
+            gone.label.label.set_visible(false);
+            gone.label.label.set_label("");
             self.spare.push(gone.label);
         }
         self.heads = next;
@@ -179,14 +209,17 @@ impl ChapterHeads {
         for head in &mut self.heads {
             let target = match placements.iter().find(|p| p.chapter == head.chapter) {
                 Some(placement) => {
-                    head.label.set_width_request(placement.width.round() as i32);
+                    head.label
+                        .label
+                        .set_width_request(placement.width.round() as i32);
                     let top = head_top(placement.sheet_top, pad_top, em, self.zoom);
                     (placement.x.round() as i32, top.round() as i32)
                 }
                 None => (0, PARKED_Y),
             };
             if head.at != target {
-                self.view.move_overlay(&head.label, target.0, target.1);
+                self.view
+                    .move_overlay(&head.label.label, target.0, target.1);
                 head.at = target;
                 moved = true;
             }
@@ -198,8 +231,9 @@ impl ChapterHeads {
         }
     }
 
-    fn new_label() -> gtk::Label {
-        gtk::Label::builder()
+    /// A label for `chapter`, with the click that reports it.
+    fn new_label(&self, chapter: Uuid) -> HeadLabel {
+        let label = gtk::Label::builder()
             .accessible_role(gtk::AccessibleRole::Heading)
             .justify(gtk::Justification::Center)
             .halign(gtk::Align::Start)
@@ -207,7 +241,42 @@ impl ChapterHeads {
             .wrap_mode(pango::WrapMode::WordChar)
             .xalign(0.5)
             .selectable(false)
-            .build()
+            .tooltip_text(gettext("Rename chapter"))
+            .build();
+        label.set_cursor_from_name(Some("pointer"));
+        let chapter = Rc::new(Cell::new(chapter));
+        let click = gtk::GestureClick::new();
+        click.connect_pressed(|click, _, _, _| {
+            // The text view would move the caret to the first line of the chapter.
+            click.set_state(gtk::EventSequenceState::Claimed);
+        });
+        click.connect_released({
+            let (chapter, clicked) = (chapter.clone(), self.clicked.clone());
+            let view = self.view.downgrade();
+            move |click, _, x, y| {
+                let (Some(label), Some(view)) = (click.widget(), view.upgrade()) else {
+                    return;
+                };
+                // Released outside: the author changed their mind.
+                if !label.contains(x, y) {
+                    return;
+                }
+                let Some(area) = label.compute_bounds(&view) else {
+                    return;
+                };
+                let area = gdk::Rectangle::new(
+                    area.x() as i32,
+                    area.y() as i32,
+                    area.width() as i32,
+                    area.height() as i32,
+                );
+                if let Some(clicked) = clicked.borrow().as_ref() {
+                    clicked(chapter.get(), area);
+                }
+            }
+        });
+        label.add_controller(click);
+        HeadLabel { label, chapter }
     }
 
     /// Applies `type.chapter-head` to every label: the title at 1.6 times the
@@ -240,8 +309,9 @@ impl ChapterHeads {
             let mut title = pango::AttrFloat::new_scale(HEAD_SCALE);
             title.set_start_index(number_end);
             attributes.insert(title);
-            head.label.set_attributes(Some(&attributes));
+            head.label.label.set_attributes(Some(&attributes));
             head.label
+                .label
                 .update_property(&[gtk::accessible::Property::Level(HEADING_LEVEL)]);
         }
     }

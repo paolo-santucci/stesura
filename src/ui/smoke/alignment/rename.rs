@@ -132,6 +132,24 @@ pub(super) fn run() {
     assert_eq!(titles(&reader, book)[..2], before[..2]);
     settle_closed(&popover, &editor);
 
+    // A click on the head of chapter 2 asks for its title and leaves the caret.
+    select_row(&list, 0);
+    let caret = editor.view().buffer().cursor_position();
+    click_head(&editor, TITLES[1]);
+    let (popover, entry) = rename_popover(&editor);
+    assert_eq!(entry.text(), TITLES[1], "the entry holds the clicked title");
+    assert_eq!(editor.view().buffer().cursor_position(), caret);
+    entry.set_text("Secondo bis");
+    entry.emit_by_name::<()>("activate", &[]);
+    wait_until("the title of the clicked head in the manifest", || {
+        titles(&reader, book)[1].as_deref() == Some("Secondo bis")
+    });
+    assert_eq!(titles(&reader, book)[0], before[0]);
+    assert_eq!(titles(&reader, book)[2], untitled);
+    settle_closed(&popover, &editor);
+
+    rename_stays_open_with_the_head_out_of_sight(&window, &editor, &list);
+
     drop(editor);
     crate::ui::smoke::return_to_library(&state);
     window.close();
@@ -237,6 +255,56 @@ fn open_rename_on_row_3(
     // A popup is configured by the display server a few frames after it opens, and a
     // resize inside that window closes it under a bare Xvfb: the error label of the
     // refused-title step resizes the popover, so the step waits like a user would.
+    run_loop_for(POPUP_SETTLE);
+}
+
+/// With the page scrolled past the head of the caret's chapter, F2 still asks for
+/// the title: GTK closes at once a popover that points outside its parent, and
+/// the title would be typed into the text.
+fn rename_stays_open_with_the_head_out_of_sight(
+    window: &adw::ApplicationWindow,
+    editor: &crate::ui::book_editor::BookEditor,
+    list: &gtk::ListBox,
+) {
+    select_row(list, 0);
+    run_loop_for(POPUP_SETTLE);
+    let scroll = editor.view().vadjustment().expect("the page scrolls");
+    scroll.set_value(scroll.upper() - scroll.page_size());
+    run_loop_for(POPUP_SETTLE);
+    window
+        .lookup_action("rename-chapter")
+        .expect("the window renames chapters")
+        .activate(None);
+    run_loop_for(POPUP_SETTLE);
+    let (popover, _) = rename_popover(editor);
+    assert!(popover.is_visible(), "the rename popover stays open");
+    popover.popdown();
+    settle_closed(&popover, editor);
+}
+
+/// Clicks the chapter head that shows `title` and waits for the rename popover.
+fn click_head(editor: &crate::ui::book_editor::BookEditor, title: &str) {
+    let mut labels = Vec::new();
+    descendants::<gtk::Label>(editor.view().upcast_ref(), &mut labels);
+    let head = labels
+        .into_iter()
+        .find(|label| {
+            label.accessible_role() == gtk::AccessibleRole::Heading && label.text().contains(title)
+        })
+        .expect("the page has a head with the title");
+    let controllers = head.observe_controllers();
+    let click = (0..controllers.n_items())
+        .filter_map(|position| controllers.item(position))
+        .find_map(|object| object.downcast::<gtk::GestureClick>().ok())
+        .expect("the head has a click gesture");
+    let (x, y) = (
+        f64::from(head.width()) / 2.0,
+        f64::from(head.height()) / 2.0,
+    );
+    click.emit_by_name::<()>("released", &[&1_i32, &x, &y]);
+    wait_until("the rename popover", || {
+        rename_popover_of(editor).is_some_and(|(popover, _)| popover.is_visible())
+    });
     run_loop_for(POPUP_SETTLE);
 }
 

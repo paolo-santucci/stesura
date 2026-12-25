@@ -34,6 +34,9 @@ STARTUP_TIMEOUT = 10.0
 BUDGET = 60.0
 # How long a key that must do nothing is given to prove it (spec 7.3).
 QUIET = 2.0
+# A writer's look at the page between two Enter presses: longer than the second
+# after which typing starts a new Undo group.
+LOOK = 1.2
 TAB_LIMIT = 15
 # A single plain word: the chapter file that holds it is found byte for byte.
 MARKER = "Quercus"
@@ -440,6 +443,32 @@ def chapter_steps(keys):
     keys.act("win.next-chapter", "ctrl+Next")
 
 
+def chapter_files(library):
+    return set(library.glob("books/*/manuscript/*.md"))
+
+
+def enter_gesture_steps(keys, library):
+    """Enter three times makes a chapter, however long the writer looks (DOC-02).
+
+    In a book of its own, so that the other steps keep the chapters they expect.
+    """
+    keys.type("type the title of the Enter book", "Keyboard Enter")
+    keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
+    write_and_autosave(keys, "Alpha")
+    before = len(chapter_files(library))
+    for _ in range(3):
+        send_key("Return")
+        keys.report.sleep(LOOK)
+    made = len(chapter_files(library)) - before
+    if made != 1:
+        raise SmokeFailure(f"Enter three times: {made} new chapter files, wanted 1")
+    # The caret is in the new chapter: the next words are its text.
+    write_and_autosave(keys, "Gamma")
+    if chapter_holding(library, "Gamma").read_text(encoding="utf-8").strip() != "Gamma":
+        raise SmokeFailure("Enter three times: the text is not alone in the new chapter")
+    keys.press("Alt+Left leaves the Enter book", "alt+Left", "page library", "focus title-entry")
+
+
 def view_steps(keys):
     """Zoom, Go to, the shortcuts dialog and the panes (FR-27, FR-48, FR-54, FR-58)."""
     keys.act("win.zoom-in", "ctrl+plus")
@@ -757,6 +786,7 @@ def run_smoke(binary, library, report_path, fixture):
         create_and_open_steps(keys)
         fixture_steps(keys, fixture)
         action_steps(keys, library, fixture)
+        enter_gesture_steps(keys, library)
         retry_steps(keys, library)
         check_driven(keys.driven, fixture)
         check_accessible_names(report.lines_since(0))

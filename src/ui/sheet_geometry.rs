@@ -11,7 +11,8 @@
 //! The space between two sheets is not a parameter. It is the text layout
 //! itself: the bottom reach of one sheet (pad-bottom plus head space below)
 //! hangs on the last paragraph of the previous chapter, and the top reach of
-//! the next sheet (pad-top plus head space above) sits before its first line.
+//! the next sheet (pad-top plus head space above) sits before its first line,
+//! with the desk between the two (`page.gap`) in the middle.
 //! An empty chapter is one empty line high and gets a full sheet like any other.
 //!
 //! This module holds no GTK type and does no drawing.

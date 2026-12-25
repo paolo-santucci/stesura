@@ -26,6 +26,8 @@ pub(super) const ZOOM_DEFAULT: f64 = 1.0;
 /// em of the page: the head space, the indents and the scene breaks are
 /// multiples of it.
 pub(super) const BODY_SIZE_PX: f64 = 17.0;
+/// `type.body.line-height` of the page tokens (bible 4.3), in em.
+pub(super) const BODY_LINE_HEIGHT: f64 = 1.75;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
 const POINTS_PER_PX: f64 = 72.0 / 96.0;
 
@@ -105,6 +107,11 @@ pub(super) struct PageTheme {
     pub(super) pad_x: i32,
     pub(super) pad_top: i32,
     pub(super) pad_bottom: i32,
+    /// Desk between the sheets of two chapters (`page.gap`).
+    pub(super) page_gap: i32,
+    /// Desk above the first sheet of the book, and above the sheet of a chapter
+    /// the author jumps to (`page.desk-top`).
+    pub(super) desk_top: i32,
 }
 
 const PAPER_SHEET: Color = Color::rgb(0xfb, 0xfa, 0xf7);
@@ -171,6 +178,8 @@ impl PageTheme {
             pad_x: 72,
             pad_top: 70,
             pad_bottom: 90,
+            page_gap: 44,
+            desk_top: 28,
         };
         match contrast {
             Contrast::Standard => {}
@@ -210,6 +219,11 @@ pub(super) fn clamp_zoom(zoom: f64) -> f64 {
 /// The ink and the body font are set on the text view itself: GTK draws the
 /// text with the style of the view's own CSS node, and ignores the colour and
 /// the font of its `text` child node.
+///
+/// The line height is in em, not a bare factor, so that it is
+/// [`BODY_LINE_HEIGHT`] times the body size whatever the font's own line gap.
+/// It is inherited as a length: the labels on the page (the chapter heads) set
+/// their own type sizes and take it back to `normal`.
 pub(super) fn stylesheet(theme: &PageTheme) -> String {
     let desk = match theme.desk {
         Desk::Fixed(color) => color.css(),
@@ -226,12 +240,14 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     }
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
-         textview.page-surface {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n}}\n\
+         textview.page-surface {{\n  font-family: Gelasio, Georgia, serif;\n  color: {ink};\n  line-height: {line_height}em;\n}}\n\
+         textview.page-surface label {{\n  line-height: normal;\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n  padding: {top}px {x}px {bottom}px;\n{edge}}}\n\
          .page-surface .page-muted {{\n  color: {muted};\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
          .page-surface .page-ornament {{\n  color: {ornament};\n}}\n",
         ink = theme.ink.css(),
+        line_height = BODY_LINE_HEIGHT,
         sheet = theme.sheet.css(),
         top = theme.pad_top,
         x = theme.pad_x,
@@ -326,6 +342,8 @@ mod tests {
         assert_eq!(theme.pad_x, 72);
         assert_eq!(theme.pad_top, 70);
         assert_eq!(theme.pad_bottom, 90);
+        assert_eq!(theme.page_gap, 44);
+        assert_eq!(theme.desk_top, 28);
     }
 
     #[test]
@@ -424,6 +442,13 @@ mod tests {
                 "unscoped selector: {selector}"
             );
         }
+    }
+
+    #[test]
+    fn the_line_height_is_an_em_multiple_that_labels_do_not_inherit() {
+        let css = stylesheet(&PageTheme::paper());
+        assert!(css.contains("line-height: 1.75em;"));
+        assert!(css.contains("textview.page-surface label {\n  line-height: normal;"));
     }
 
     #[test]

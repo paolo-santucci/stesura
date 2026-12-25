@@ -1,11 +1,13 @@
 //! Alignment smoke scenario: the manuscript text wears the page tokens
-//! (`page.ink`, `type.body.default`, `type.body.size`, bible 4.1 and 4.3).
+//! (`page.ink` and the `type.body` tokens, bible 4.1 and 4.3).
 //!
 //! GTK draws the text of a `GtkTextView` with the style of the view's own CSS
 //! node, not with the style of its `text` child node. A rule on the child
 //! parses and matches but changes no glyph, so the scenario reads what the
-//! view itself resolved, in the light and the dark scheme and at two zooms.
-//! Nothing is printed.
+//! view itself resolved, in the light and the dark scheme and at two zooms. The
+//! line pitch and the justification are read from the laid out glyphs, because
+//! a resolved style does not prove that the text layout uses it. Nothing is
+//! printed.
 
 use std::time::{Duration, Instant};
 
@@ -14,9 +16,15 @@ use gtk::{gio, glib, pango};
 use stesura_core::storage::Library;
 
 use crate::ui::chapter_heads::HEAD_SCALE;
+use crate::ui::format_tags::INDENT;
 use crate::ui::manuscript_view::ManuscriptView;
-use crate::ui::page_theme::BODY_SIZE_PX;
+use crate::ui::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
 use crate::ui::window::build_window;
+
+/// A paragraph and a verse line, each long enough to wrap at every zoom checked.
+const LONG_LINE: &str = "The ferry left at nine, though nobody on the quay believed it would, \
+    and the lamp turned over the water while the ledger stayed closed on the desk, because \
+    counting the crates a second time was easier than deciding whether to be on board.";
 
 /// Runs the scenario.
 pub(super) fn run() {
@@ -34,6 +42,15 @@ pub(super) fn run() {
         .append_chapter(&mut opened, Some("Due"), "")
         .expect("a titled chapter");
     let book = opened.manifest.book.id;
+    // The library appends plain text, so the verse is written as Markdown.
+    let file = root
+        .path()
+        .join("books")
+        .join(book.to_string())
+        .join("manuscript")
+        .join(format!("{}.md", opened.manifest.chapters[1].id));
+    std::fs::write(file, format!("{LONG_LINE}\n\n| {LONG_LINE}\n"))
+        .expect("the second chapter is written");
     let (window, state) = build_window(&app, library);
     state.open_book(book);
     let editor = state.current.borrow().clone().expect("the book opened");
@@ -76,11 +93,77 @@ pub(super) fn run() {
             HEAD_SCALE * body,
             "a chapter head is 1.6 em and is zoomed once",
         );
+        // Line 0 is the empty first chapter; the paragraph and the verse follow.
+        for line in [1, 2] {
+            check_line_pitch(&view, line, BODY_LINE_HEIGHT * body);
+        }
+        let indent = view
+            .buffer()
+            .tag_table()
+            .lookup(INDENT)
+            .expect("the indent tag")
+            .indent();
+        assert_close(
+            f64::from(indent),
+            2.0 * BODY_SIZE_PX * zoom,
+            "the first-line indent is 2 em of the zoomed body",
+        );
+        assert!(
+            free_space_at_line_end(&view, 1).abs() <= 2,
+            "a wrapped line of prose reaches the right edge of the column"
+        );
+        assert!(
+            free_space_at_line_end(&view, 2) > 2,
+            "a wrapped line of verse keeps its natural width"
+        );
     }
 
     drop((head, view, editor));
     crate::ui::smoke::return_to_library(&state);
     window.close();
+}
+
+/// Checks that the display lines of buffer line `line` are `expected` pixels
+/// apart. GTK answers in whole pixels, so the pitch is averaged over the
+/// paragraph, which leaves one pixel of rounding for all of its lines.
+fn check_line_pitch(view: &ManuscriptView, line: i32, expected: f64) {
+    let start = view.buffer().iter_at_line(line).expect("the line exists");
+    let mut at = start;
+    let mut steps = 0;
+    // Walk down the wrapped lines of this paragraph, to its last one.
+    loop {
+        let mut next = at;
+        if !view.forward_display_line(&mut next) || next.line() != line {
+            break;
+        }
+        at = next;
+        steps += 1;
+    }
+    assert!(steps > 0, "buffer line {line} wraps");
+    let height = f64::from(view.iter_location(&at).y() - view.iter_location(&start).y());
+    assert!(
+        (height - expected * f64::from(steps)).abs() <= 1.0,
+        "buffer line {line}: {steps} line steps take {height} px, expected {expected} px each"
+    );
+}
+
+/// The pixels between the last word of the first display line of buffer line
+/// `line` and the right edge of its text column.
+fn free_space_at_line_end(view: &ManuscriptView, line: i32) -> i32 {
+    let mut end = view.buffer().iter_at_line(line).expect("the line exists");
+    let margin = end
+        .tags()
+        .iter()
+        .filter(|tag| tag.is_right_margin_set())
+        .map(gtk::TextTag::right_margin)
+        .next_back()
+        .unwrap_or_else(|| view.right_margin());
+    assert!(view.forward_display_line(&mut end), "the line wraps");
+    // The display line ends with the space the text wrapped at: step back over
+    // it to the last letter.
+    end.backward_chars(2);
+    let last = view.iter_location(&end);
+    view.width() - margin - (last.x() + last.width())
 }
 
 /// The colour the view draws its text with, written like a page token.

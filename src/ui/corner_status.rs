@@ -116,6 +116,9 @@ pub(super) fn corner_form(desk_margin_px: i32, full_label_px: i32) -> CornerForm
 /// The two corner labels, already translated.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct CornerText {
+    /// The chapter alone, for the header subtitle, which has no room for more
+    /// (mockup 27).
+    pub(super) chapter: String,
     /// Chapter and position, bottom left.
     pub(super) left: String,
     /// Total words and save state, bottom right.
@@ -129,28 +132,31 @@ pub(super) struct CornerText {
 impl CornerText {
     /// Builds both labels.
     ///
-    /// * `chapter`: the label of the caret's chapter, for example "2 - Title".
-    /// * `position`: the caret's line position within the chapter.
+    /// * `chapter`: the number of the caret's chapter, from 1.
+    /// * `percent`: how far into the chapter the caret is, 0 to 100.
     /// * `total_words`: the words of the whole book.
     /// * `state`: the durability of the text.
-    pub(super) fn new(chapter: &str, position: usize, total_words: u64, state: SaveState) -> Self {
-        let left = pgettext("corner status", "{chapter} · {position}")
-            .replace("{chapter}", chapter)
-            .replace("{position}", &position.to_string());
+    pub(super) fn new(chapter: usize, percent: u8, total_words: u64, state: SaveState) -> Self {
+        let chapter =
+            pgettext("corner status", "Ch. {number}").replace("{number}", &chapter.to_string());
+        let left = pgettext("corner status", "{chapter} · {percent} %")
+            .replace("{chapter}", &chapter)
+            .replace("{percent}", &percent.to_string());
         let right = pgettext("corner status", "{words} · {state}")
             .replace("{words}", &words_label(total_words))
             .replace("{state}", &state.label());
         CornerText {
+            chapter,
             left,
             right,
             right_short: state.label(),
         }
     }
 
-    /// Both labels in one line for the header subtitle.
+    /// The chapter and the right label in one line for the header subtitle.
     pub(super) fn subtitle(&self) -> String {
-        pgettext("corner status", "{left} · {right}")
-            .replace("{left}", &self.left)
+        pgettext("corner status", "{chapter} · {right}")
+            .replace("{chapter}", &self.chapter)
             .replace("{right}", &self.right)
     }
 }
@@ -197,13 +203,13 @@ mod tests {
     use stesura_core::editing_session::{FlushState, StorageFailure};
 
     fn text(state: SaveState) -> CornerText {
-        CornerText::new("Arrival", 3, 150_000, state)
+        CornerText::new(3, 42, 150_000, state)
     }
 
     #[test]
     fn saved_state_gives_both_corners() {
         let corner = text(SaveState::Saved);
-        assert_eq!(corner.left, "Arrival \u{b7} 3");
+        assert_eq!(corner.left, "Ch. 3 \u{b7} 42 %");
         assert_eq!(corner.right, "150,000 words \u{b7} Saved");
     }
 
@@ -230,17 +236,11 @@ mod tests {
 
     #[test]
     fn words_use_plural_forms_for_zero_one_and_two() {
-        let words = |n| CornerText::new("A", 1, n, SaveState::Saved).right;
+        let words = |n| CornerText::new(1, 0, n, SaveState::Saved).right;
         assert_eq!(words(0), "0 words \u{b7} Saved");
         assert_eq!(words(1), "1 word \u{b7} Saved");
         assert_eq!(words(2), "2 words \u{b7} Saved");
         assert_eq!(words(1_204), "1,204 words \u{b7} Saved");
-    }
-
-    #[test]
-    fn the_chapter_label_and_the_line_make_the_left_text() {
-        let corner = CornerText::new("Chapter 1", 1, 0, SaveState::Saved);
-        assert_eq!(corner.left, "Chapter 1 \u{b7} 1");
     }
 
     #[test]
@@ -263,12 +263,9 @@ mod tests {
     }
 
     #[test]
-    fn subtitle_joins_both_corners() {
+    fn subtitle_joins_the_chapter_and_the_right_corner() {
         let corner = text(SaveState::Saved);
-        assert_eq!(
-            corner.subtitle(),
-            "Arrival \u{b7} 3 \u{b7} 150,000 words \u{b7} Saved"
-        );
+        assert_eq!(corner.subtitle(), "Ch. 3 \u{b7} 150,000 words \u{b7} Saved");
     }
 
     #[test]

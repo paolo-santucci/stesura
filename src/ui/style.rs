@@ -36,3 +36,18 @@ pub(super) fn pane_heading(text: &str) -> gtk::Label {
     heading.add_css_class("caption-heading");
     heading
 }
+
+/// Width of the chapter number column, in characters: two digits, so the
+/// titles of a list line up up to chapter 99.
+const NUMBER_COLUMN_CHARS: i32 = 2;
+
+/// The label of the number column in a list of chapters.
+pub(super) fn chapter_number() -> gtk::Label {
+    let number = gtk::Label::builder()
+        .xalign(0.0)
+        .width_chars(NUMBER_COLUMN_CHARS)
+        .build();
+    number.add_css_class("numeric");
+    number.add_css_class("dim-label");
+    number
+}

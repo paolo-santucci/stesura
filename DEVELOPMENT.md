@@ -1536,22 +1536,22 @@ Documentation only: no code changed. Requirement IDs: FR-12 to FR-21, FR-30 (LP 
 
 Requirement IDs: FR-38 (mockup check), FR-39, FR-40, NFR-03 to NFR-05 (LP Milestone 6A, TASK-25). Candidate: worktree `feature/m6a-shell-hosts` at `ef77959` plus the TASK-25 test files, committed right after this entry was written.
 
-**Means of capture.** On 24 December 2026 none worked on the development host and all 13 rows were recorded as not made. On 25 December 2026 `tests/capture_mockups.py` made all 13 in the development container: the real debug binary (the fixture build for 21) on a synthetic seven-chapter book, under Xvfb at the mockup's size, driven by real key events, each screen read from the framebuffer. The rows below come from those captures, compared by eye with the mockups. They were taken on this work merged locally with the dark-style fix of PR #38, because manuscript text is unreadable in the dark style without it. The runs have no window manager and no Inter or Gelasio font, so fonts, accent colour, square popover corners and the window border are not judged. Real GNOME is not made (OQ-15, OQ-27).
+**Means of capture.** On 24 December 2026 none worked on the development host and all 13 rows were recorded as not made. On 25 December 2026 `tests/capture_mockups.py` made all 13 in the development container: the real debug binary (the fixture build for 21) on a synthetic seven-chapter book, under Xvfb at the mockup's size, driven by real key events, each screen read from the framebuffer. The rows below come from those captures, compared by eye with the mockups. This work includes the dark-style fix of PR #38, because manuscript text is unreadable in the dark style without it. The runs have no window manager and no Inter or Gelasio font, so fonts, accent colour, square popover corners and the window border are not judged. Real GNOME is not made (OQ-15, OQ-27).
 
 | Mockup | Result | Detail |
 |---|---|---|
-| 01 | deviation fixed | panes open: Back to Library now comes before the BOOK toggle, the pane headings are small capitals, both panes take 260 px so the sheet is centred, and BOOK, MARGIN and the corner status follow the caret; chapter naming awaits the owner; view tabs and MARGIN sections M7, drop cap and page kinds M13, "today" count M14 |
+| 01 | deviation fixed | panes open: Back to Library now comes before the BOOK toggle, the pane headings are small capitals, both panes take 260 px so the sheet is centred, and BOOK, MARGIN and the corner status follow the caret; chapters are named as in the mockup (owner decision of 25 December 2026); view tabs and MARGIN sections M7, drop cap and page kinds M13, "today" count M14 |
 | 02 | deviation fixed | dimmed after typing: the status in the pane footers now dims with the panes; the rest as in 01 |
-| 03 | deviation fixed | panes closed: header order as in 01; line height 1.75, justified text and chapter naming are still different (see the 2026-12-25 checkpoint) |
+| 03 | deviation fixed | panes closed: header order as in 01; line height 1.75 and justified text are still different (see the 2026-12-25 checkpoint) |
 | 08 | deviation fixed | row menu: Move Up and Move Down now show their keys; groups and order match; Page Kind… M13, Export Chapter… M15, Move to Darlings M7 |
-| 09 | deviation fixed | Go to: the popover opened below the window, off a full-size window's screen, and the letters typed went into the manuscript; it now opens under the header centre; it is narrower than the mockup and does not mark the matched letters; scene and note results M7 |
+| 09 | deviation fixed | Go to: the popover opened below the window, off a full-size window's screen, and the letters typed went into the manuscript; it now opens under the header centre; rows have a number column and bold matched letters; it is narrower than the mockup; scene and note results M7 |
 | 12 | CANON GAP | main menu: Format and Chapter sections stay in this menu, decision OQ-10 (assumed in the 6A spec, not yet confirmed by the owner); Keyboard Shortcuts and About Stesura absent, OQ-18 (assumed likewise); the page, focus, snapshot and export entries come with their milestones |
 | 21 | CANON GAP | Features page, fixture build: one Optional Features group with the installed modules only, decision OQ-09 (assumed in the 6A spec, not yet confirmed by the owner); the full list M14 |
 | 23 | CANON GAP | shortcuts window: grouped by the sections of the shortcut table, decision of the 6A spec under FR-35; the mockup groups by Moving Around, Chapters and Notes and shows a title |
 | 24 | matches | toast with Undo and close at the bottom centre, seen after Delete Chapter; the Move to Darlings toast of the mockup comes in M7 |
 | 25 | deviation fixed | save-error banner, from a real failed save: it now spans the window under the header, its menu button is a chevron and its labels use header capitalisation; the chevron still sits beside the strip of AdwBanner, not on it |
 | 26 | not delivered yet | deleting a book from the shelf is M13; the alert the build has, Close Without Saving?, was captured instead: heading, text, Cancel and a destructive button, now with header capitalisation |
-| 27 | deviation fixed | narrow, 400 x 860: the sheet now fills the window with 24 px of padding (bible 4.4); view tabs at the bottom M7; a long chapter heading that wraps touches the first line (open) |
+| 27 | deviation fixed | narrow, 400 x 860: the sheet now fills the window with 24 px of padding (bible 4.4); view tabs at the bottom M7; a long title that wraps comes close to the first line (open) |
 | 28 | deviation fixed | narrow with BOOK overlay, 400 x 860: the overlay is now 260 px wide with the heading in small capitals; parts, notes and the split button M13 |
 
 **Tests.** `MockupCheckTests` and `CaptureDimensionTests` in `tests/test_documentation.py` were written first. Observed red: `import mockup_capture` failed (module absent), then with the module present only `test_the_recorded_checkpoint_holds` failed ("6A mockup check heading missing"); this checkpoint turns it green. The fixture cases (12 rows, a row with two results, "matches" with no means, "not delivered yet" with no phase, "CANON GAP" with no decision) each fail naming the mockup number.
@@ -1614,15 +1614,16 @@ Requirement IDs: FR-38, MC-03 (LP Milestone 6A), UX-17, FR-54, FR-55. The 13 res
 
 **Other changes.** Header order (Back to Library, then BOOK; F6 into the header therefore lands on Back to Library), pane headings, pane width 260 px, footers that dim, MARGIN footer aligned to the end, key hints in the row menu, the save banner across the window, header capitalisation of the banner and close-alert labels (Italian text unchanged), and the narrow sheet that fills the window.
 
-**Open differences, not fixed here.**
-- Chapter naming. The mockups and bible 4.3 show "CHAPTER THREE" over the title, a number column in BOOK and Go to, "MARGIN · CHAPTER 3" and "Ch. 3 · 42 %"; the build shows "Chapter 3 - Title", "3 - Title" and a line number (PR #29). The owner has been asked.
-- Body text: line height 1.75 and justification (bible 4.3) are not applied.
-- A chapter heading that wraps in a narrow window touches the first line, because the space above the text is reserved for one line.
-- Moving to a chapter scrolls its heading to the top edge; the mockups show the top of the sheet.
-- Go to: width, matched letters in bold, result kind.
+**Chapter naming (owner decision, 25 December 2026: follow the mockups).** The page shows the number in words in small spaced capitals above the title; BOOK and Go to have a number column; MARGIN reads "Margin · Chapter 3" in capitals; the corner reads "Ch. 3 · 42 %", the share of the chapter before the caret, and the narrow subtitle leaves the percentage out as mockup 27 does. This replaces "Chapter 3 - Title" of PR #29 on screen. Numbers are words up to 99 in English and Italian and figures from 100. An untitled chapter shows only its number on the page and "Untitled chapter" in the lists. TIT-04 ("Capitolo N – Titolo") is unchanged in the specification: exports and the table of contents, which do not exist yet, still follow it. A jump to a chapter now shows the top of its sheet; the smoke check failed before that change and passes after.
 
-**Verified here (development container, debug build).** `cargo test --locked --workspace`: 368, 951, 3 and 1 passed, 0 failed; the 368 root tests ran again after the last source change. Clippy with `-D warnings` and `cargo fmt --check`. English, fixture and Italian smokes exit 0, the first two equal to their golden files apart from the accessibility bus line. Keyboard smokes, plain and fixture: all shell actions respond. The Python contract tests and the new `tests/test_capture_mockups.py`.
+**Open differences, not fixed here.**
+- Body text: line height 1.75 and justification (bible 4.3) are not applied.
+- A title that wraps grows towards the first line, because the space above the text is reserved for the number and one title line.
+- Go to: width and result kind.
+- Corner status: the figures are not bold.
+
+**Verified here (development container, debug build).** `cargo test --locked --workspace`: 368, 951, 3 and 1 passed, 0 failed; 370 root tests after the chapter naming. Clippy with `-D warnings` and `cargo fmt --check`. English, fixture and Italian smokes exit 0, the first two equal to their golden files apart from the accessibility bus line. Keyboard smokes, plain and fixture: all shell actions respond. The Python contract tests and the new `tests/test_capture_mockups.py`.
 
 **Not run.** The release-profile smoke and the Android build (CI decides), the Flatpak workflow, real GNOME, Orca.
 
-**Next step.** Merge PR #38 and this work, build the chapter naming the owner chooses, then line height and justification; then Milestone 7.
+**Next step.** Merge PR #38, then this work; then line height and justification; then Milestone 7.

@@ -28,12 +28,12 @@ pub(super) fn run() {
         .expect("the page text smoke application registers");
     let root = tempfile::tempdir().expect("a temporary library");
     let library = Library::open(root.path()).expect("the library opens");
-    let book = library
-        .create("Il faro", "it-IT")
-        .expect("a book")
-        .manifest
-        .book
-        .id;
+    let mut opened = library.create("Il faro", "it-IT").expect("a book");
+    // The first chapter has no title; the second gives a head at the title size.
+    library
+        .append_chapter(&mut opened, Some("Due"), "")
+        .expect("a titled chapter");
+    let book = opened.manifest.book.id;
     let (window, state) = build_window(&app, library);
     state.open_book(book);
     let editor = state.current.borrow().clone().expect("the book opened");
@@ -111,30 +111,43 @@ fn size_px(font: &pango::FontDescription) -> f64 {
 /// The size a chapter head is drawn at: its inherited font times the scale
 /// attribute of its label.
 fn head_size_px(view: &ManuscriptView) -> f64 {
-    let head = first_heading(view.upcast_ref()).expect("the chapter has a head");
-    let scale = head
-        .attributes()
-        .expect("a head has attributes")
-        .iterator()
-        .get(pango::AttrType::Scale)
-        .expect("a head has a scale attribute")
-        .downcast_ref::<pango::AttrFloat>()
-        .expect("a scale is a float")
-        .value();
-    size_px(&font_of(&head)) * scale
+    let head = heading_where(view.upcast_ref(), &|text| text.contains('\n'))
+        .expect("the titled chapter has a head of two lines");
+    let attributes = head.attributes().expect("a head has attributes");
+    let mut styles = attributes.iterator();
+    let mut scale = None;
+    // Walk the runs of the head to its end: the title is the last one that is
+    // scaled, after the small number.
+    loop {
+        if let Some(found) = styles.get(pango::AttrType::Scale) {
+            let found = found
+                .downcast_ref::<pango::AttrFloat>()
+                .expect("a scale is a float");
+            scale = Some(found.value());
+        }
+        if !styles.next_style_change() {
+            break;
+        }
+    }
+    size_px(&font_of(&head)) * scale.expect("a head has a scale attribute")
 }
 
 /// Depth-first search for the first label with the heading role.
 fn first_heading(root: &gtk::Widget) -> Option<gtk::Label> {
+    heading_where(root, &|_| true)
+}
+
+/// The first heading whose text `wanted` accepts.
+fn heading_where(root: &gtk::Widget, wanted: &dyn Fn(&str) -> bool) -> Option<gtk::Label> {
     let mut child = root.first_child();
     while let Some(widget) = child {
         let label = widget.downcast_ref::<gtk::Label>();
-        if let Some(head) =
-            label.filter(|label| label.accessible_role() == gtk::AccessibleRole::Heading)
-        {
+        if let Some(head) = label.filter(|label| {
+            label.accessible_role() == gtk::AccessibleRole::Heading && wanted(&label.label())
+        }) {
             return Some(head.clone());
         }
-        if let Some(found) = first_heading(&widget) {
+        if let Some(found) = heading_where(&widget, wanted) {
             return Some(found);
         }
         child = widget.next_sibling();

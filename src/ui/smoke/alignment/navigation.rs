@@ -67,10 +67,19 @@ pub(super) fn run() {
         wait_until("BOOK follows the caret", || {
             list.selected_row().map(|row| row.index()) == Some(expected)
         });
+        // Mockup 01: the jump shows the sheet from its top, heading included.
+        wait_until("the top of the sheet after a jump", || {
+            let caret = page
+                .view
+                .buffer()
+                .iter_at_offset(page.view.buffer().cursor_position());
+            let line = page.view.iter_location(&caret).y() - page.view.visible_rect().y();
+            line >= page.view.top_margin()
+        });
     }
     let status = page.project.left_status().label();
     assert!(
-        status.contains('3'),
+        status.contains("3 \u{b7} "),
         "the corner status names chapter 3: {status}"
     );
     let buffer = editor.view().buffer();
@@ -140,9 +149,13 @@ fn go_to_opens_under_the_header_centre(window: &adw::ApplicationWindow, project:
 fn seeded_library(root: &Path) -> (Library, uuid::Uuid) {
     let library = Library::open(root).expect("a library");
     let mut opened = library.create("Il ponte", "it-IT").expect("a book");
-    for title in ["Secondo", "Terzo"] {
+    // The last chapter is long, so a jump to the second one has room to scroll.
+    for (title, text) in [
+        ("Secondo", "due due".to_owned()),
+        ("Terzo", "tre tre\n\n".repeat(80)),
+    ] {
         library
-            .append_chapter(&mut opened, Some(title), "due due")
+            .append_chapter(&mut opened, Some(title), text.trim_end())
             .expect("a chapter");
     }
     let book = opened.manifest.book.id;

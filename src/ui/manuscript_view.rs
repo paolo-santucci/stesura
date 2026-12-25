@@ -657,9 +657,9 @@ mod tests {
 
     #[test]
     fn the_first_sheet_reaches_pad_top_plus_the_head_reserve_above_its_text() {
-        // FR-22: pad-top, then 4 em, the head line and 2 em, before the first line.
+        // FR-22: pad-top, then 4 em, the number, the title line and 2 em, before the first line.
         let metrics = sheet_metrics(&PageTheme::paper(), head_reserve(BODY_SIZE_PX));
-        assert_eq!(vertical_margins(&metrics, 1.0), (199, 90));
+        assert_eq!(vertical_margins(&metrics, 1.0), (225, 90));
     }
 
     #[test]

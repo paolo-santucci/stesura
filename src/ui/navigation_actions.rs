@@ -20,7 +20,6 @@ use uuid::Uuid;
 use super::accelerators::{Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
-use super::chapter_label;
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::GoToPopover;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
@@ -171,6 +170,9 @@ impl<T: Copy> ExcursionSlot<T> {
         }
     }
 }
+
+/// Desk shown above the sheet of a chapter the author jumps to, in px (mockup 01).
+const DESK_ABOVE_SHEET: i32 = 28;
 
 /// What a key press means for the dimmed periphery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -825,9 +827,19 @@ impl NavigationActions {
         };
         let buffer = editor.view().buffer();
         buffer.place_cursor(&buffer.iter_at_mark(&start));
-        editor
-            .view()
-            .scroll_to_mark(&buffer.get_insert(), 0.0, true, 0.0, 0.1);
+        // The top margin is the reach of a sheet above its first line: that much
+        // room above the caret shows the chapter from the top of its sheet. A
+        // window too low for it keeps the first line at its middle.
+        let view = editor.view();
+        let room = f64::from(view.top_margin() + DESK_ABOVE_SHEET);
+        let height = f64::from(view.visible_rect().height().max(1));
+        view.scroll_to_mark(
+            &buffer.get_insert(),
+            0.0,
+            true,
+            0.0,
+            (room / height).min(0.5),
+        );
         editor.view().grab_focus();
         self.restore_chrome();
     }
@@ -843,13 +855,7 @@ impl NavigationActions {
             .manifest()
             .chapters
             .iter()
-            .enumerate()
-            .map(|(index, chapter)| {
-                (
-                    chapter.id,
-                    chapter_label::list_label(index + 1, chapter.title.as_deref()),
-                )
-            })
+            .map(|chapter| (chapter.id, chapter.title.clone().unwrap_or_default()))
             .collect();
         self.go_to.set_chapters(chapters);
         self.go_to.popup();

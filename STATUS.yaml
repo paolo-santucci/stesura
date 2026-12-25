@@ -79,7 +79,7 @@ in-progress:
     blocker: null
 
 next-steps:
-  - "Build the chapter naming the owner chooses, then line height 1.75 and justified text (open differences of the mockup check in DEVELOPMENT.md)"
+  - "Apply line height 1.75 and justified text (open differences of the mockup check in DEVELOPMENT.md)"
   - "Milestone 7 and the other interface milestones now that the 6A hosts exist; core lanes of M7, M9, M10 and M11 can start"
   - "Owner fills docs/testing/owner-check-1.md rows, versions and sign-off; remove any development Flatpak installed under the old application ID by hand"
   - "6A follow-ups: choosing a chapter from the row menu does not update the MARGIN header; descriptor labels use dgettext, which the catalog scanner does not check; NFR-03 complexity unmeasured"

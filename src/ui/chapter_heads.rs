@@ -9,18 +9,18 @@
 //! [`ChapterHeads::place`]. Nothing here runs on a frame tick.
 //!
 //! Each label exposes the accessible role `heading` at level 1. Its text is
-//! [`chapter_label::heading`]: "Chapter 1" when untitled, "Chapter 1 - Title"
-//! otherwise.
+//! [`chapter_label::heading`]: the number in words in small spaced capitals, and
+//! the title under it when the chapter has one (mockup 01).
 //!
 //! The vertical rules are pure functions of the page tokens (bible 4.3
 //! `type.chapter-head`, 4.4): the head sits `page.pad-top` plus 4 em below the
 //! sheet top and the first paragraph starts 2 em below the head, `em` being the
 //! body font size. The text layout reserves that space with [`head_reserve`], a
-//! fixed height for a one-line head: a title that wraps grows into the
-//! reserved 2 em and, when long enough, over the first lines.
+//! fixed height for the number and a one-line title: a title that wraps grows
+//! into the reserved 2 em and, when long enough, over the first lines.
 
-use super::chapter_label;
-use super::page_theme::{Color, PageTheme};
+use super::chapter_label::{self, Heading};
+use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
 use gtk::pango;
 use gtk::prelude::*;
 use uuid::Uuid;
@@ -31,6 +31,14 @@ pub(super) const HEAD_ABOVE_EM: f64 = 4.0;
 pub(super) const HEAD_BELOW_EM: f64 = 2.0;
 /// Size of the head relative to the body font (bible 4.3).
 pub(super) const HEAD_SCALE: f64 = 1.6;
+/// Size of the number above the title, relative to the body font (mockup 01).
+const NUMBER_SCALE: f64 = 0.75;
+/// Height of the number and the gap under it, in em.
+const NUMBER_LINE_EM: f64 = 1.5;
+/// Line height of the number that makes that height out of its font.
+const NUMBER_LINE_HEIGHT: f64 = 1.6;
+/// Space between the letters of the number, in em.
+const NUMBER_SPACING_EM: f64 = 0.15;
 /// Accessible heading level of a chapter head.
 const HEADING_LEVEL: i32 = 1;
 
@@ -41,11 +49,11 @@ pub(super) fn head_top(sheet_top: f64, pad_top: f64, em: f64, zoom: f64) -> f64 
 }
 
 /// The height between `page.pad-top` and the first line of a chapter, at zoom
-/// 1.0, for a body font of `em` pixels: 4 em above the head, the head line
-/// (`type.chapter-head` is 1.6 em) and 2 em below it. An untitled chapter
-/// reserves the same space as a titled one (FR-20, FR-21, FR-22).
+/// 1.0, for a body font of `em` pixels: 4 em above the head, the number, the
+/// title line (`type.chapter-head` is 1.6 em) and 2 em below it. An untitled
+/// chapter reserves the same space as a titled one (FR-20, FR-21, FR-22).
 pub(super) fn head_reserve(em: f64) -> f64 {
-    (HEAD_ABOVE_EM + HEAD_SCALE + HEAD_BELOW_EM) * em
+    (HEAD_ABOVE_EM + NUMBER_LINE_EM + HEAD_SCALE + HEAD_BELOW_EM) * em
 }
 
 /// Where one head goes, in buffer coordinates at the current zoom.
@@ -67,6 +75,7 @@ const PARKED_Y: i32 = -10_000;
 
 struct Head {
     chapter: Uuid,
+    heading: Heading,
     label: gtk::Label,
     /// The overlay position last given to the view, to move it only on change.
     at: (i32, i32),
@@ -127,13 +136,12 @@ impl ChapterHeads {
                     }
                 },
             };
-            // The head reads "Chapter 1" or "Chapter 1 - Title"; the label text is also
-            // its accessible name.
             let heading = chapter_label::heading(index + 1, title.as_deref());
-            label.set_label(&heading);
-            label.update_property(&[gtk::accessible::Property::Label(&heading)]);
+            label.set_label(&heading.text());
+            label.update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
             next.push(Head {
                 chapter: *chapter,
+                heading,
                 label,
                 at,
             });
@@ -202,19 +210,36 @@ impl ChapterHeads {
             .build()
     }
 
-    /// Applies `type.chapter-head` to every label: 1.6 times the body size in
-    /// `page.ink-muted`, with the heading level. The labels inherit the zoomed
+    /// Applies `type.chapter-head` to every label: the title at 1.6 times the
+    /// body size, the number small and spaced, both in `page.ink-muted`, with
+    /// the heading level. The labels inherit the zoomed
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self) {
-        let attributes = pango::AttrList::new();
-        attributes.insert(pango::AttrFloat::new_scale(HEAD_SCALE));
         let channel = |value: u8| u16::from(value) * 257;
-        attributes.insert(pango::AttrColor::new_foreground(
-            channel(self.ink_muted.r),
-            channel(self.ink_muted.g),
-            channel(self.ink_muted.b),
-        ));
         for head in &self.heads {
+            // The attributes of the number stop at its last byte; the title and
+            // the line break before it take the head size.
+            let number_end = u32::try_from(head.heading.number.len()).unwrap_or(u32::MAX);
+            let attributes = pango::AttrList::new();
+            attributes.insert(pango::AttrColor::new_foreground(
+                channel(self.ink_muted.r),
+                channel(self.ink_muted.g),
+                channel(self.ink_muted.b),
+            ));
+            let spacing = NUMBER_SPACING_EM * BODY_SIZE_PX * self.zoom * f64::from(pango::SCALE);
+            let number: [pango::Attribute; 4] = [
+                pango::AttrFloat::new_scale(NUMBER_SCALE).into(),
+                pango::AttrFloat::new_line_height(NUMBER_LINE_HEIGHT).into(),
+                pango::AttrInt::new_letter_spacing(spacing.round() as i32).into(),
+                pango::AttrInt::new_text_transform(pango::TextTransform::Uppercase).into(),
+            ];
+            for mut attribute in number {
+                attribute.set_end_index(number_end);
+                attributes.insert(attribute);
+            }
+            let mut title = pango::AttrFloat::new_scale(HEAD_SCALE);
+            title.set_start_index(number_end);
+            attributes.insert(title);
             head.label.set_attributes(Some(&attributes));
             head.label
                 .update_property(&[gtk::accessible::Property::Level(HEADING_LEVEL)]);
@@ -239,8 +264,8 @@ mod tests {
     }
 
     #[test]
-    fn the_reserve_is_four_em_the_head_line_and_two_em() {
-        assert_eq!(head_reserve(EM), 68.0 + 1.6 * EM + 34.0);
+    fn the_reserve_is_four_em_the_number_the_title_line_and_two_em() {
+        assert_eq!(head_reserve(EM), 68.0 + 1.5 * EM + 1.6 * EM + 34.0);
     }
 
     #[test]
@@ -252,7 +277,7 @@ mod tests {
     fn the_first_line_starts_after_the_head_and_its_two_em() {
         // The head top is pad-top plus 4 em below the sheet top, so the reserve
         // leaves the head line and 2 em between the head and the first line.
-        let head_line = HEAD_SCALE * EM;
+        let head_line = (NUMBER_LINE_EM + HEAD_SCALE) * EM;
         assert_eq!(
             head_top(0.0, 70.0, EM, 1.0) + head_line + HEAD_BELOW_EM * EM,
             70.0 + head_reserve(EM)

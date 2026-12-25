@@ -5,3 +5,4 @@
 {"ts":"2026-12-23T02:00:04Z","plan-id":"sp-20261222-m4-adr15-rework-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
 {"ts":"2026-12-23T15:00:31.834Z","plan-id":"sp-20261223-m5-editing-session-m3-canon-decisions-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
 {"ts":"2026-12-23T22:49:57.138Z","plan-id":"sp-20261223-m6-continuous-editor-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
+{"ts":"2026-12-24T20:30:50Z","plan-id":"sp-20261224-m6a-shell-hosts-mockup-alignment-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}

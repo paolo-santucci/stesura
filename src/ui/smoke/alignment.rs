@@ -4,10 +4,12 @@
 //! `--smoke`.
 
 mod corner;
+mod page_text;
 mod rename;
 
 /// Runs every alignment scenario.
 pub(super) fn run() {
     corner::run();
+    page_text::run();
     rename::run();
 }

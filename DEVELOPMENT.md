@@ -1589,3 +1589,21 @@ Evidence, on a 4-CPU, 15 GB cloud VM with image `sha256:d26093bd60b5` (built fro
 Not observed: Docker was already running and the image already present, so `service docker start` and `docker pull` in the block were not exercised. The container workflow does not run for documentation changes.
 
 Next step: a new cloud thread runs the block by itself.
+
+## Page style fix: ink, body font and zoom of the manuscript text (2026-12-25)
+
+Requirement IDs: UX-05, EDT-06, FR-20 (bible 4.1, 4.3). Owner approval: given in the project chat, 2026-12-25.
+
+**Defect.** In the dark style the manuscript text was drawn white on the cream sheet. `page_theme.rs` set the ink, the body font and the zoomed size on the `text` child node of the text view, and GTK draws the text with the style of the view's own CSS node. The rules matched and changed nothing: the text kept the interface colour, font and size, in every style and at every zoom.
+
+**Changes.**
+- `src/ui/page_theme.rs`: the rules select `textview.page-surface`. The body size is the token's 17 px, written as 12.75 pt so that it still follows the system text scale, times the zoom.
+- `src/ui/chapter_heads.rs`: the heads inherit the zoomed body font, so they no longer apply the zoom themselves.
+- `src/ui/book_editor.rs`: the heads stay parked until the view has a width. Before, the first frame of a book drew the head one letter to a line at the left of the desk, and with the larger font a few of its pixels stayed there.
+- `src/ui/smoke/alignment/page_text.rs`: new scenario on the view's resolved colour (light and dark), font family and size, the head size at 100 % and 150 %, and the unplaced head.
+
+**Evidence.** Cloud container, synthetic data. Red first: `ForceLight: the text is drawn in page.ink`, `#000006` against `#1c1c1c`; then `no head is placed before the view has a column`. Green after the changes: English smoke, `cargo test --locked --workspace`, Clippy with default and with all features, rustfmt. Screen captures of the real binary at 1440 x 900 (Xvfb `-fbdir`, converted to PNG), dark and light: the text is dark on the sheet, in a serif face, and grows with the zoom.
+
+**Mockups.** 01 and 03 not compared here: the 6A comparison is made in its own task. This change only makes the text colour, face and size follow their tokens.
+
+**Gaps.** Gelasio is not bundled (bible 10, open point 1), so the fallback serif is what shows. The 1.75 line height and the justification of `type.body` are not rendered yet. The chapter gap still keeps its 100 % size at other zooms (smoke finding 3). Not checked on real GNOME, nor in high contrast.

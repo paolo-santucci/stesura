@@ -585,7 +585,8 @@ impl BookEditor {
     /// Puts every chapter head over the top of its sheet.
     ///
     /// Only the sheets that touch the viewport are measured
-    /// ([`ManuscriptView::sheet_rects`]); the other heads are parked. Runs on an
+    /// ([`ManuscriptView::sheet_rects`]); the other heads are parked, and so are
+    /// all of them until the view has a width and thus a column. Runs on an
     /// idle before the frame, never inside an allocation.
     fn place_heads(&self) {
         let order: Vec<Uuid> = self
@@ -603,6 +604,7 @@ impl BookEditor {
         let placements: Vec<Placement> = view
             .sheet_rects()
             .into_iter()
+            .filter(|_| column_width > 0.0)
             .filter_map(|(index, sheet)| {
                 order.get(index).map(|chapter| Placement {
                     chapter: *chapter,

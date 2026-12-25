@@ -128,6 +128,7 @@ mod tests {
             label: || String::from("Export"),
             action: "win.fixture-export",
             target: None,
+            accelerator: None,
             hide_when_disabled: false,
         }
     }

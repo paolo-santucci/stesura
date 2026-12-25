@@ -28,7 +28,7 @@ use super::save_banner::{BannerAction, SaveBanner};
 /// Builds the page widgets of one book, ready for `BookEditor::open`.
 ///
 /// * `callbacks`: what the BOOK pane asks of its owner.
-/// * `on_banner_action`: the banner buttons other than "Show details".
+/// * `on_banner_action`: the banner buttons other than "Show Details".
 /// * `toast`: shows one translated message to the author.
 ///
 /// The book title of the header is set by the caller once the session knows it.

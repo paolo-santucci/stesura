@@ -63,6 +63,7 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-25, summary: "Mockup capture driver written; the 13 screens of Milestone 6A captured, compared and recorded; Go to and caret-following defects fixed (draft PR)"}
   - {date: 2026-12-25, summary: "Development container verified in a cloud session (stesura-smoke-test --full: 74 passed, 0 failed); CONTAINER.md section Cloud and its AGENTS.md pointer proposed in a draft PR"}
   - {date: 2026-12-25, summary: "Merged PR #33 (db8e359): Milestone 6A shell hosts and mockup alignment; CI green on 8f8115d (checks, sandbox, changes); Italian and fixture smokes fixed along the way"}
   - {date: 2026-12-25, summary: "Merged PR #32 (85be16e): application ID renamed to io.github.paolosantucci.Stesura (owner decision)"}
@@ -74,11 +75,11 @@ in-progress:
   - title: "Status record after 6A"
     state: "This branch archives the 6A spec, plan and assessment and refreshes STATUS.yaml after PRs #32 and #33."
     touched: [STATUS.yaml, docs/_close-log.jsonl, docs/specs/archive/, docs/plans/archive/]
-    next-step: "Merge this docs-only PR; then write the mockup capture driver"
+    next-step: "Merge this docs-only PR"
     blocker: null
 
 next-steps:
-  - "Write the screenshot capture driver (Xvfb framebuffer grab and PNG conversion) and record the 13 mockup rows from real captures"
+  - "Apply line height 1.75 and justified text (open differences of the mockup check in DEVELOPMENT.md)"
   - "Milestone 7 and the other interface milestones now that the 6A hosts exist; core lanes of M7, M9, M10 and M11 can start"
   - "Owner fills docs/testing/owner-check-1.md rows, versions and sign-off; remove any development Flatpak installed under the old application ID by hand"
   - "6A follow-ups: choosing a chapter from the row menu does not update the MARGIN header; descriptor labels use dgettext, which the catalog scanner does not check; NFR-03 complexity unmeasured"
@@ -87,6 +88,6 @@ next-steps:
 
 known-issues:
   - {severity: warning, description: "Per-row results, versions and sign-off in docs/testing/owner-check-1.md are empty; UAT stays 0/6 until the owner records them", impact: low, workaround: "Owner fills the rows and sign-off"}
-  - {severity: warning, description: "All 13 mockup rows of the 6A check are recorded as not made: no screenshot tool on the development host", impact: medium, workaround: "Write the capture driver, then record real comparisons"}
+  - {severity: warning, description: "The 6A mockup check was made under Xvfb only; open differences are listed in the 2026-12-25 checkpoint of DEVELOPMENT.md", impact: low, workaround: "Fix them in the next interface increment; the owner looks at real GNOME"}
   - {severity: warning, description: "The GTK smoke on this host needs env -u WAYLAND_DISPLAY GDK_BACKEND=x11 GSK_RENDERER=cairo; without it layout waits time out", impact: low, workaround: "Run it with that environment; CI on the exact SHA decides"}
   - {severity: warning, description: "GTK does not register with AT-SPI while GDK_DEBUG=no-vsync keeps the frame clock busy", impact: low, workaround: "Unset GDK_DEBUG for accessibility readback"}

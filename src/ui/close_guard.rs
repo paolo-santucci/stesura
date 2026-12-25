@@ -3,7 +3,7 @@
 //! After [`FlushPump::wait_clean`](super::flush_pump::FlushPump::wait_clean)
 //! the window closes only when the text is durable. Otherwise it stays open and
 //! the author chooses in an `AdwAlertDialog`: 'Cancel' (the default and the
-//! close response) or 'Close without saving' (destructive) (FR-68, bible 6.8,
+//! close response) or 'Close Without Saving' (destructive) (FR-68, bible 6.8,
 //! irreversible action).
 
 use super::flush_pump::WaitOutcome;
@@ -32,20 +32,20 @@ const RESPONSE_CANCEL: &str = "cancel";
 const RESPONSE_DISCARD: &str = "discard";
 
 /// Asks whether to close with unsaved text. `on_discard` runs only for
-/// 'Close without saving'; Cancel, Escape and closing the dialog leave the
+/// 'Close Without Saving'; Cancel, Escape and closing the dialog leave the
 /// window open and call nothing.
 pub(super) fn present_discard_dialog(
     parent: &impl IsA<gtk::Widget>,
     on_discard: impl Fn() + 'static,
 ) {
     let dialog = adw::AlertDialog::new(
-        Some(&gettext("Close without saving?")),
+        Some(&gettext("Close Without Saving?")),
         Some(&gettext(
             "Your latest changes could not be saved. If you close now, they are lost.",
         )),
     );
     dialog.add_response(RESPONSE_CANCEL, &pgettext("dialog response", "Cancel"));
-    dialog.add_response(RESPONSE_DISCARD, &gettext("Close without saving"));
+    dialog.add_response(RESPONSE_DISCARD, &gettext("Close Without Saving"));
     dialog.set_response_appearance(RESPONSE_DISCARD, adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some(RESPONSE_CANCEL));
     dialog.set_close_response(RESPONSE_CANCEL);

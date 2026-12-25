@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 19:27+0000\n"
+"POT-Creation-Date: 2026-12-25 08:56+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -404,7 +404,7 @@ msgid "Book"
 msgstr "Libro"
 
 #: src/ui/close_guard.rs
-msgid "Close without saving?"
+msgid "Close Without Saving?"
 msgstr "Chiudere senza salvare?"
 
 #: src/ui/close_guard.rs
@@ -419,7 +419,7 @@ msgid "Cancel"
 msgstr "Annulla"
 
 #: src/ui/close_guard.rs
-msgid "Close without saving"
+msgid "Close Without Saving"
 msgstr "Chiudi senza salvare"
 
 #: src/ui/corner_status.rs
@@ -439,8 +439,13 @@ msgstr "Non salvato"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
-msgid "{chapter} · {position}"
-msgstr "{chapter} · {position}"
+msgid "Ch. {number}"
+msgstr "Cap. {number}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{chapter} · {percent} %"
+msgstr "{chapter} · {percent}%"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
@@ -449,8 +454,8 @@ msgstr "{words} · {state}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
-msgid "{left} · {right}"
-msgstr "{left} · {right}"
+msgid "{chapter} · {right}"
+msgstr "{chapter} · {right}"
 
 #: src/ui/corner_status.rs
 msgctxt "thousands separator"
@@ -605,10 +610,6 @@ msgstr[1] ""
 "entrambi i posti; il testo del libro è stato conservato e i tuoi sono stati "
 "salvati come copie separate."
 
-#: src/ui/go_to.rs src/ui/margin_pane.rs
-msgid "Untitled chapter"
-msgstr "Capitolo senza titolo"
-
 #: src/ui/go_to.rs
 msgid "Go to chapter"
 msgstr "Vai al capitolo"
@@ -639,37 +640,38 @@ msgstr ""
 "PROVA FILE-RAPPORTO]"
 
 #: src/ui/margin_pane.rs
-msgid "Margin"
-msgstr "Margine"
+msgctxt "pane heading"
+msgid "Margin · {chapter}"
+msgstr "Margine · {chapter}"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Try again"
+msgid "Try Again"
 msgstr "Riprova"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Keep my text"
+msgid "Keep My Text"
 msgstr "Conserva il mio testo"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Load the file and reapply my edits"
+msgid "Load the File and Reapply My Edits"
 msgstr "Carica il file e riapplica le mie modifiche"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Copy all text"
+msgid "Copy All Text"
 msgstr "Copia tutto il testo"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Reopen book"
+msgid "Reopen Book"
 msgstr "Riapri il libro"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Show details"
+msgid "Show Details"
 msgstr "Mostra dettagli"
 
 #: src/ui/save_banner.rs
@@ -723,16 +725,36 @@ msgid "Chapter deleted"
 msgstr "Capitolo eliminato"
 
 #: src/ui/chapter_label.rs
-msgid "Chapter {number} - {title}"
-msgstr "Capitolo {number} - {title}"
+msgctxt "chapter heading, spoken"
+msgid "{chapter}: {title}"
+msgstr "{chapter}: {title}"
 
 #: src/ui/chapter_label.rs
 msgid "Chapter {number}"
 msgstr "Capitolo {number}"
 
 #: src/ui/chapter_label.rs
-msgid "{number} - {title}"
-msgstr "{number} - {title}"
+msgid "Untitled chapter"
+msgstr "Capitolo senza titolo"
+
+#: src/ui/chapter_label.rs
+msgctxt "the numbers from 1 to 99 in words, separated by spaces"
+msgid ""
+"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
+"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
+"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
+"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
+"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
+"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
+"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
+"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
+"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
+"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
+"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
+msgstr "uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove venti ventuno ventidue ventitré ventiquattro venticinque ventisei ventisette ventotto ventinove trenta trentuno trentadue trentatré trentaquattro trentacinque trentasei trentasette trentotto trentanove quaranta quarantuno quarantadue quarantatré quarantaquattro quarantacinque quarantasei quarantasette quarantotto quarantanove cinquanta cinquantuno cinquantadue cinquantatré cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro sessantacinque sessantasei sessantasette sessantotto sessantanove settanta settantuno settantadue settantatré settantaquattro settantacinque settantasei settantasette settantotto settantanove ottanta ottantuno ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette ottantotto ottantanove novanta novantuno novantadue novantatré novantaquattro novantacinque novantasei novantasette novantotto novantanove"
 
 #: src/ui/hosts/slots.rs
 msgid "Page"
@@ -785,63 +807,3 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
-
-#~ msgid "Move chapter up"
-#~ msgstr "Sposta il capitolo in su"
-
-#~ msgid "Move chapter down"
-#~ msgstr "Sposta il capitolo in giù"
-
-#~ msgid "Show or hide the Book pane"
-#~ msgstr "Mostra o nascondi il pannello Libro"
-
-#~ msgid "Show or hide the Margin pane"
-#~ msgstr "Mostra o nascondi il pannello Margine"
-
-#~ msgctxt "save banner action"
-#~ msgid "Choose What to Keep"
-#~ msgstr "Scegli cosa conservare"
-
-#~ msgctxt "save banner action"
-#~ msgid "Try Again"
-#~ msgstr "Riprova"
-
-#~ msgctxt "save banner action"
-#~ msgid "Recover Book"
-#~ msgstr "Recupera il libro"
-
-#~ msgid "All changes are saved."
-#~ msgstr "Tutte le modifiche sono salvate."
-
-#~ msgid "Saving changes."
-#~ msgstr "Salvataggio delle modifiche in corso."
-
-#~ msgid ""
-#~ "This chapter changed here and in the book. The book's text was kept and "
-#~ "yours was saved as a separate copy."
-#~ msgstr ""
-#~ "Questo capitolo è cambiato sia qui sia nel libro. Il testo del libro è "
-#~ "stato conservato e il tuo è stato salvato come copia separata."
-
-#~ msgid ""
-#~ "Usage: stesura [--smoke [--expect-locale it] | --keyboard-smoke LIBRARY-"
-#~ "DIR REPORT-FILE]"
-#~ msgstr ""
-#~ "Uso: stesura [--smoke [--expect-locale it] | --keyboard-smoke CARTELLA-"
-#~ "LIBRERIA FILE-RAPPORTO]"
-
-#~ msgid "Retry save"
-#~ msgstr "Riprova salvataggio"
-
-#~ msgctxt "button"
-#~ msgid "_Library"
-#~ msgstr "_Libreria"
-
-#~ msgid "Saved"
-#~ msgstr "Salvato"
-
-#~ msgid "Unsaved changes"
-#~ msgstr "Modifiche da salvare"
-
-#~ msgid "Not saved: {reason}"
-#~ msgstr "Non salvato: {reason}"

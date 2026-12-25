@@ -33,6 +33,9 @@ pub(in crate::ui) struct MenuEntry {
     pub(in crate::ui) action: &'static str,
     /// The string target of the action, if it takes one.
     pub(in crate::ui) target: Option<&'static str>,
+    /// The accelerator shown beside the label, in GTK syntax. It is a hint: the
+    /// key itself is registered from the shortcut table.
+    pub(in crate::ui) accelerator: Option<&'static str>,
     /// Hide the item while its action is disabled (`hidden-when`).
     pub(in crate::ui) hide_when_disabled: bool,
 }
@@ -55,6 +58,9 @@ impl MenuEntry {
         let item = gio::MenuItem::new(Some(&(self.label)()), None);
         let target = self.target.map(|target| target.to_variant());
         item.set_action_and_target_value(Some(self.action), target.as_ref());
+        if let Some(accelerator) = self.accelerator {
+            item.set_attribute_value("accel", Some(&accelerator.to_variant()));
+        }
         if self.hide_when_disabled {
             item.set_attribute_value(
                 "hidden-when",
@@ -89,6 +95,7 @@ pub(in crate::ui) fn table_entry(
         label: row.label,
         action,
         target: None,
+        accelerator: row.accelerators.first().copied(),
         hide_when_disabled,
     }
 }
@@ -228,6 +235,7 @@ mod tests {
             label: || String::from("Label"),
             action: "win.test",
             target: None,
+            accelerator: None,
             hide_when_disabled: false,
         }
     }
@@ -344,6 +352,7 @@ mod tests {
             let made = table_entry(SHORTCUTS, row.action, 7, true);
             assert_eq!(made.action, row.action);
             assert_eq!((made.label)(), (row.label)());
+            assert_eq!(made.accelerator, row.accelerators.first().copied());
             assert_eq!(
                 (made.order, made.owner, made.hide_when_disabled),
                 (7, Owner::Shell, true)

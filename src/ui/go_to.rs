@@ -1,13 +1,16 @@
 //! Go to popover: a search entry over the list of chapter titles.
 //!
-//! The popover takes chapters as plain `(Uuid, String)` values and reports the
-//! chosen id through a callback; it reads no other module. Wiring the
+//! The popover takes chapters in book order as plain `(Uuid, String)` values,
+//! id and stored title, and reports the chosen id through a callback. Wiring the
 //! `win.go-to` action is done by the window.
 
+use super::{chapter_label, style};
 use gettextrs::gettext;
 use gtk::glib;
+use gtk::pango;
 use gtk::prelude::*;
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 use uuid::Uuid;
 
@@ -20,9 +23,13 @@ const COMBINING_MARKS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
 pub(crate) struct Match {
     /// The chapter the row jumps to.
     pub(crate) id: Uuid,
+    /// The number of the chapter, from 1.
+    pub(crate) number: usize,
     /// The text shown in the row; the translated "Untitled chapter" when the
     /// chapter has no title.
     pub(crate) title: String,
+    /// The letters of the title that match, in bytes.
+    pub(crate) matched: Option<Range<usize>>,
 }
 
 /// Case folds `text` and removes its accents, so "\u{c8}migrazione" and
@@ -35,30 +42,48 @@ fn fold(text: &str) -> String {
         .collect()
 }
 
-/// The chapters whose title contains `query`, ignoring case and accents.
+/// The part of `title` that matches the folded `needle`, as bytes, for the
+/// bold letters of the row. `None` when nothing is typed or nothing matches.
+fn matched_part(title: &str, needle: &str) -> Option<Range<usize>> {
+    if needle.is_empty() {
+        return None;
+    }
+    // Folding changes the length of the text, so no offset of the folded title
+    // is one of the title. From each letter, take letters until their folded
+    // form holds the needle; the first start whose form begins with it wins.
+    title.char_indices().find_map(|(start, _)| {
+        let rest = &title[start..];
+        rest.char_indices()
+            .map(|(at, letter)| start + at + letter.len_utf8())
+            .find(|end| fold(&title[start..*end]).starts_with(needle))
+            .map(|end| start..end)
+    })
+}
+
+/// The chapters whose title contains `query`, ignoring case and accents, and
+/// the chapter whose number is `query`.
 ///
-/// Titles that start with the query come first, then the others; each group
-/// keeps the order of `chapters`. An empty query matches every chapter. A
-/// chapter with an empty title is matched, and shown, as the translated
-/// "Untitled chapter".
+/// Titles that start with the query and the chapter with that number come
+/// first, then the others; each group keeps the order of `chapters`. An empty
+/// query matches every chapter. A chapter with an empty title is matched, and
+/// shown, as the translated "Untitled chapter".
 pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, String)]) -> Vec<Match> {
     let needle = fold(query.trim());
     let mut prefix_matches = Vec::new();
     let mut other_matches = Vec::new();
     // Walk the chapters once in book order, sorting each hit into the
     // prefix or the substring group so both groups stay stable.
-    for (id, title) in chapters {
-        let shown = if title.is_empty() {
-            gettext("Untitled chapter")
-        } else {
-            title.clone()
-        };
-        let folded = fold(&shown);
+    for (index, (id, title)) in chapters.iter().enumerate() {
+        let number = index + 1;
+        let title = chapter_label::list_title(Some(title));
+        let folded = fold(&title);
         let hit = Match {
             id: *id,
-            title: shown,
+            number,
+            matched: matched_part(&title, &needle),
+            title,
         };
-        if folded.starts_with(&needle) {
+        if folded.starts_with(&needle) || number.to_string() == needle {
             prefix_matches.push(hit);
         } else if folded.contains(&needle) {
             other_matches.push(hit);
@@ -119,7 +144,10 @@ impl GoToPopover {
         content.set_width_request(280);
         content.append(&entry);
         content.append(&pages);
-        let popover = gtk::Popover::builder().child(&content).build();
+        let popover = gtk::Popover::builder()
+            .name("go-to")
+            .child(&content)
+            .build();
 
         let this = Self {
             popover,
@@ -210,9 +238,24 @@ impl GoToPopover {
             let label = gtk::Label::builder()
                 .label(&hit.title)
                 .xalign(0.0)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .ellipsize(pango::EllipsizeMode::End)
                 .build();
-            self.list.append(&label);
+            if let Some(matched) = &hit.matched {
+                let mut bold = pango::AttrInt::new_weight(pango::Weight::Bold);
+                // An offset past u32 cannot come from a title; it would only
+                // leave the letters plain.
+                bold.set_start_index(u32::try_from(matched.start).unwrap_or(u32::MAX));
+                bold.set_end_index(u32::try_from(matched.end).unwrap_or(u32::MAX));
+                let attributes = pango::AttrList::new();
+                attributes.insert(bold);
+                label.set_attributes(Some(&attributes));
+            }
+            let number = style::chapter_number();
+            number.set_label(&hit.number.to_string());
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+            row.append(&number);
+            row.append(&label);
+            self.list.append(&row);
             ids.push(hit.id);
         }
         let page = if ids.is_empty() { "no-match" } else { "list" };
@@ -281,6 +324,26 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].id, source[1].0);
         assert_eq!(found[0].title, "Untitled chapter");
+    }
+
+    #[test]
+    fn the_matched_letters_are_found_in_the_title_as_written() {
+        let part = |title: &str, needle: &str| {
+            matched_part(title, needle).map(|range| title[range].to_owned())
+        };
+        assert_eq!(part("The Night Ferry", "ferr").as_deref(), Some("Ferr"));
+        assert_eq!(part("L'\u{c8}migrazione", "em").as_deref(), Some("\u{c8}m"));
+        assert_eq!(part("Stra\u{df}e", "sse").as_deref(), Some("\u{df}e"));
+        assert_eq!(part("Arrival", ""), None);
+        assert_eq!(part("Arrival", "zz"), None);
+    }
+
+    #[test]
+    fn a_chapter_is_found_by_its_number() {
+        let source = chapters(&["Arrival", "Middle", "End"]);
+        let found = match_titles("2", &source);
+        assert_eq!(titles_of(&found, &source), ["Middle"]);
+        assert_eq!((found[0].number, &found[0].matched), (2, &None));
     }
 
     #[test]

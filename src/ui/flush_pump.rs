@@ -208,7 +208,7 @@ impl<H: FlushHost + 'static> FlushPump<H> {
     }
 
     /// Makes a pending flush due now without blocking: window deactivation,
-    /// "Try again" (FR-16, FR-63).
+    /// "Try Again" (FR-16, FR-63).
     pub(super) fn request_flush(self: &Rc<Self>) {
         let state = self.host.borrow_mut().request_flush();
         (self.on_snapshot)(FlushSnapshot::from_state(&state));

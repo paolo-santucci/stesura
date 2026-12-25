@@ -353,6 +353,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 label: || TEST_LABEL.to_owned(),
                 action: TEST_ACTION,
                 target: None,
+                accelerator: None,
                 hide_when_disabled: false,
             }),
         )

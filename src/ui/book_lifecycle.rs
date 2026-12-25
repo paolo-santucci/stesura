@@ -6,7 +6,7 @@
 //! for the flush pump to report a clean session (at most
 //! [`CLOSE_BUDGET`]) while the page stays responsive. Only a durable text lets
 //! the book go; otherwise the window stays open and the author chooses between
-//! 'Cancel' and 'Close without saving' in an `AdwAlertDialog`
+//! 'Cancel' and 'Close Without Saving' in an `AdwAlertDialog`
 //! ([`close_guard`](super::close_guard)).
 
 use std::cell::Cell;
@@ -78,7 +78,7 @@ impl Workspace {
         self.contribute_to_hosts(&editor.page().hosts);
         let shell =
             BookShell::install(&editor, &window, &self.app, self.memory.clone(), show_toast);
-        editor.page().project.header().pack_start(&self.back);
+        editor.page().project.header_start().prepend(&self.back);
         self.stack
             .add_named(editor.page().project.widget(), Some("manuscript"));
         self.stack.set_visible_child_name("manuscript");
@@ -134,7 +134,7 @@ impl Workspace {
     /// reach `Clean` within [`CLOSE_BUDGET`], the editor is closed, and then the
     /// page is taken down. A failed or timed-out wait, or a close that the
     /// session refuses, keeps the book and the window open and asks the author
-    /// (FR-68); only 'Close without saving' drops the editor and runs `next`.
+    /// (FR-68); only 'Close Without Saving' drops the editor and runs `next`.
     pub(super) fn close_book(self: &Rc<Self>, next: impl FnOnce(&Rc<Workspace>) + 'static) {
         let open = self.current.borrow().clone();
         let Some(editor) = open else {
@@ -172,7 +172,7 @@ impl Workspace {
     }
 
     /// Asks whether to close with text that is not saved. Cancel leaves
-    /// everything as it is; 'Close without saving' drops the book and runs `next`.
+    /// everything as it is; 'Close Without Saving' drops the book and runs `next`.
     fn ask_discard(self: &Rc<Self>, next: Next) {
         let Some(window) = self.window.upgrade() else {
             return;
@@ -199,7 +199,7 @@ impl Workspace {
             shell.uninstall(&window, &self.app);
         }
         if let Some(editor) = &editor {
-            editor.page().project.header().remove(&self.back);
+            editor.page().project.header_start().remove(&self.back);
             self.stack.remove(editor.page().project.widget());
         }
     }

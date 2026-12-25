@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 19:27+0000\n"
+"POT-Creation-Date: 2026-12-25 08:56+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -352,7 +352,7 @@ msgid "Book"
 msgstr ""
 
 #: src/ui/close_guard.rs
-msgid "Close without saving?"
+msgid "Close Without Saving?"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -366,7 +366,7 @@ msgid "Cancel"
 msgstr ""
 
 #: src/ui/close_guard.rs
-msgid "Close without saving"
+msgid "Close Without Saving"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -386,7 +386,12 @@ msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
-msgid "{chapter} · {position}"
+msgid "Ch. {number}"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{chapter} · {percent} %"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -396,7 +401,7 @@ msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
-msgid "{left} · {right}"
+msgid "{chapter} · {right}"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -517,10 +522,6 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/go_to.rs src/ui/margin_pane.rs
-msgid "Untitled chapter"
-msgstr ""
-
 #: src/ui/go_to.rs
 msgid "Go to chapter"
 msgstr ""
@@ -546,37 +547,38 @@ msgid ""
 msgstr ""
 
 #: src/ui/margin_pane.rs
-msgid "Margin"
+msgctxt "pane heading"
+msgid "Margin · {chapter}"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Try again"
+msgid "Try Again"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Keep my text"
+msgid "Keep My Text"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Load the file and reapply my edits"
+msgid "Load the File and Reapply My Edits"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Copy all text"
+msgid "Copy All Text"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Reopen book"
+msgid "Reopen Book"
 msgstr ""
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
-msgid "Show details"
+msgid "Show Details"
 msgstr ""
 
 #: src/ui/save_banner.rs
@@ -630,7 +632,8 @@ msgid "Chapter deleted"
 msgstr ""
 
 #: src/ui/chapter_label.rs
-msgid "Chapter {number} - {title}"
+msgctxt "chapter heading, spoken"
+msgid "{chapter}: {title}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
@@ -638,7 +641,26 @@ msgid "Chapter {number}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
-msgid "{number} - {title}"
+msgid "Untitled chapter"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "the numbers from 1 to 99 in words, separated by spaces"
+msgid ""
+"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
+"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
+"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
+"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
+"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
+"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
+"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
+"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
+"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
+"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
+"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
 msgstr ""
 
 #: src/ui/hosts/slots.rs

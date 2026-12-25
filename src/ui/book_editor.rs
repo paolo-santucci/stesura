@@ -31,6 +31,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gettextrs::gettext;
+use gtk::glib;
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditingSession, StorageFailure};
 use stesura_core::manuscript::ChapterLayout;
@@ -42,7 +43,6 @@ use super::book_pane::BookPane;
 use super::book_pane::{Chapter, Snapshot};
 use super::buffer_render::{self, RenderTarget};
 use super::chapter_heads::{ChapterHeads, Placement};
-use super::chapter_label;
 use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::corner_status::{CornerText, SaveState};
 use super::error_text;
@@ -202,8 +202,17 @@ pub(super) struct CloseBlocked {
 /// Where the caret is, for the chrome.
 struct CaretPlace {
     chapter: Uuid,
-    /// One-based line of the caret within its chapter.
-    line: usize,
+    /// The number of the chapter, from 1.
+    number: usize,
+    /// How far into the chapter the caret is, 0 to 100.
+    percent: u8,
+}
+
+/// `offset` as a whole percentage of `len`, rounded down so that 100 is only
+/// the end. An empty chapter has no way to go and gives 0.
+fn percent_of(offset: usize, len: usize) -> u8 {
+    let percent = (offset.min(len) * 100).checked_div(len).unwrap_or(0);
+    u8::try_from(percent).unwrap_or(100)
 }
 
 /// The owner of one open book.
@@ -221,6 +230,10 @@ pub(super) struct BookEditor {
     pump: Rc<FlushPump<EditingSession>>,
     /// The save state the live region last announced.
     announced: Cell<SaveState>,
+    /// The chapter the panes show as the caret's; written by `refresh_chrome`.
+    shown_chapter: Cell<Uuid>,
+    /// True while an update of `follow_caret` waits for its idle.
+    caret_moved: Cell<bool>,
 }
 
 impl BookEditor {
@@ -267,6 +280,8 @@ impl BookEditor {
                 heads: RefCell::new(heads),
                 pump,
                 announced: Cell::new(SaveState::Saved),
+                shown_chapter: Cell::new(Uuid::nil()),
+                caret_moved: Cell::new(false),
             }
         });
 
@@ -284,6 +299,12 @@ impl BookEditor {
         editor.fill(&layouts);
         let buffer = editor.page.view.buffer();
         buffer.place_cursor(&buffer.start_iter());
+        let weak = Rc::downgrade(&editor);
+        buffer.connect_cursor_position_notify(move |_| {
+            if let Some(editor) = weak.upgrade() {
+                editor.follow_caret();
+            }
+        });
         editor.refresh_chrome();
         editor.pump.rearm();
         Ok(editor)
@@ -445,30 +466,51 @@ impl BookEditor {
     }
 
     /// Where the caret is, from the buffer and the registry. A caret the
-    /// registry cannot place (the two disagree) is reported in the first
-    /// chapter, and the next `verify_full` repairs the page.
+    /// registry cannot place (the two disagree) is reported at the start of the
+    /// first chapter, and the next `verify_full` repairs the page.
     fn caret_place(&self) -> Option<CaretPlace> {
-        let buffer = self.page.view.buffer();
-        let offset = usize::try_from(buffer.cursor_position()).unwrap_or(0);
-        let caret_line = buffer.iter_at_offset(buffer.cursor_position()).line();
-        let (chapter, start_mark) = {
-            let registry = self.registry.borrow();
-            let located = registry.tally().spans().position(offset);
-            let chapter = match located {
-                Ok(position) => position.chapter,
-                Err(_) => registry.tally().spans().chapters().next()?.0,
+        let caret = usize::try_from(self.page.view.buffer().cursor_position()).unwrap_or(0);
+        let registry = self.registry.borrow();
+        // Walk the chapters in book order to the one whose text, its end
+        // included, holds the caret; the walk also gives its number.
+        let (index, (chapter, text)) = registry
+            .tally()
+            .spans()
+            .chapters()
+            .enumerate()
+            .find(|(_, (_, text))| caret <= text.end)
+            .or_else(|| registry.tally().spans().chapters().enumerate().next())?;
+        Some(CaretPlace {
+            chapter,
+            number: index + 1,
+            percent: percent_of(caret.saturating_sub(text.start), text.len()),
+        })
+    }
+
+    /// Asks for one update of the panes and the corner status after the caret
+    /// moved (UX-17): a click, an arrow key or a jump changes no text, so no
+    /// edit path refreshes them.
+    ///
+    /// The update runs on an idle. The buffer moves its caret in the middle of
+    /// an edit, when the registry does not match the text yet, and one edit or
+    /// one held arrow key moves it many times.
+    fn follow_caret(self: &Rc<Self>) {
+        if self.caret_moved.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            let Some(editor) = weak.upgrade() else {
+                return;
             };
-            (
-                chapter,
-                registry.view(chapter).map(|view| view.start.clone()),
-            )
-        };
-        let start_line = match start_mark {
-            Some(mark) => buffer.iter_at_mark(&mark).line(),
-            None => caret_line,
-        };
-        let line = usize::try_from(caret_line - start_line).unwrap_or(0) + 1;
-        Some(CaretPlace { chapter, line })
+            editor.caret_moved.set(false);
+            let chapter = editor.caret_place().map(|place| place.chapter);
+            if chapter == Some(editor.shown_chapter.get()) {
+                editor.refresh_status();
+            } else {
+                editor.refresh_chrome();
+            }
+        });
     }
 
     /// Updates the corner status and the banner from the flush state, and
@@ -476,33 +518,21 @@ impl BookEditor {
     ///
     /// This is the part of the chrome that follows every poll of the pump.
     fn refresh_status(&self) {
-        let (flush, caret_title, book_title) = {
+        let (flush, book_title) = {
             let session = self.session.borrow();
-            let manifest = session.manifest();
-            let place = self.caret_place();
-            let title = place.as_ref().and_then(|place| {
-                let index = manifest
-                    .chapters
-                    .iter()
-                    .position(|chapter| chapter.id == place.chapter)?;
-                Some(chapter_label::list_label(
-                    index + 1,
-                    manifest.chapters[index].title.as_deref(),
-                ))
-            });
             (
                 session.flush_state().clone(),
-                (place, title),
-                manifest.book.title.clone(),
+                session.manifest().book.title.clone(),
             )
         };
-        let (place, title) = caret_title;
+        let (number, percent) = self
+            .caret_place()
+            .map_or((1, 0), |place| (place.number, place.percent));
         let total_words = self.registry.borrow().tally().total_words();
         let state = SaveState::from(&flush);
-        let line = place.as_ref().map_or(1, |place| place.line);
         let text = CornerText::new(
-            title.as_deref().unwrap_or_default(),
-            line,
+            number,
+            percent,
             u64::try_from(total_words).unwrap_or(u64::MAX),
             state,
         );
@@ -557,19 +587,13 @@ impl BookEditor {
             || titles.first().map_or(Uuid::nil(), |(id, _)| *id),
             |place| place.chapter,
         );
-        let caret_row = rows.iter().find(|row| row.id == caret);
-        let margin = caret_row.map(|row| {
-            let number = rows
-                .iter()
-                .position(|other| other.id == row.id)
-                .map_or(1, |i| i + 1);
-            (
-                chapter_label::list_label(number, Some(&row.title)),
-                row.words,
-            )
-        });
+        let margin = rows
+            .iter()
+            .position(|row| row.id == caret)
+            .map(|index| (index + 1, rows[index].title.clone(), rows[index].words));
 
         // Borrows are gone: widgets may emit signals now.
+        self.shown_chapter.set(caret);
         self.heads.borrow_mut().set_titles(&titles);
         self.page.view.set_chapter_starts(marks);
         self.place_heads();
@@ -577,8 +601,9 @@ impl BookEditor {
             chapters: rows,
             caret,
         });
-        let (margin_title, margin_words) = margin.unwrap_or_default();
-        self.page.margin_pane.refresh(&margin_title, margin_words);
+        if let Some((number, title, words)) = margin {
+            self.page.margin_pane.refresh(number, &title, words);
+        }
         self.refresh_status();
     }
 

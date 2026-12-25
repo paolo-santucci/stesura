@@ -3,13 +3,17 @@
 //! The pane holds no control for a feature that does not exist yet (FR-47).
 //! It takes plain values and reads no other module's widgets.
 
+use super::chapter_label;
 use super::hosts::margin_host::MarginHost;
-use gettextrs::{gettext, ngettext};
+use super::style;
+use gettextrs::{ngettext, pgettext};
 use gtk::prelude::*;
 
-/// The two lines the pane shows.
+/// The lines the pane shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MarginText {
+    /// The pane heading with the chapter, for example "Margin · Chapter 3".
+    pub(crate) heading: String,
     /// The chapter title; the translated "Untitled chapter" when empty.
     pub(crate) title: String,
     /// The word count with its unit, for example "10 words".
@@ -17,16 +21,14 @@ pub(crate) struct MarginText {
 }
 
 impl MarginText {
-    /// Builds the lines for a chapter with `title` and `words` words.
-    pub(crate) fn new(title: &str, words: usize) -> Self {
+    /// Builds the lines for chapter `number` with `title` and `words` words.
+    pub(crate) fn new(number: usize, title: &str, words: usize) -> Self {
         // The plural rule takes a u32; a larger count only needs the plural form.
         let plural_count = u32::try_from(words).unwrap_or(u32::MAX);
         Self {
-            title: if title.is_empty() {
-                gettext("Untitled chapter")
-            } else {
-                title.to_owned()
-            },
+            heading: pgettext("pane heading", "Margin · {chapter}")
+                .replace("{chapter}", &chapter_label::numbered(number)),
+            title: chapter_label::list_title(Some(title)),
             words: ngettext("{count} word", "{count} words", plural_count)
                 .replace("{count}", &words.to_string()),
         }
@@ -37,6 +39,7 @@ impl MarginText {
 #[derive(Clone)]
 pub(crate) struct MarginPane {
     root: gtk::Box,
+    heading: gtk::Label,
     title: gtk::Label,
     words: gtk::Label,
     host: MarginHost,
@@ -45,14 +48,7 @@ pub(crate) struct MarginPane {
 impl MarginPane {
     /// Builds the pane with empty lines; call [`MarginPane::refresh`] to fill it.
     pub(crate) fn new() -> Self {
-        let heading = gtk::Label::builder()
-            .label(gettext("Margin"))
-            .xalign(0.0)
-            .margin_start(12)
-            .margin_top(18)
-            .margin_bottom(6)
-            .build();
-        heading.add_css_class("heading");
+        let heading = style::pane_heading("");
         let title = gtk::Label::builder()
             .xalign(0.0)
             .wrap(true)
@@ -81,6 +77,7 @@ impl MarginPane {
         let host = MarginHost::new(&sections);
         Self {
             root,
+            heading,
             title,
             words,
             host,
@@ -98,9 +95,10 @@ impl MarginPane {
         &self.host
     }
 
-    /// Shows the caret chapter's `title` (empty for untitled) and `words`.
-    pub(crate) fn refresh(&self, title: &str, words: usize) {
-        let text = MarginText::new(title, words);
+    /// Shows the caret chapter's `number`, `title` (empty for untitled) and `words`.
+    pub(crate) fn refresh(&self, number: usize, title: &str, words: usize) {
+        let text = MarginText::new(number, title, words);
+        self.heading.set_label(&text.heading);
         self.title.set_label(&text.title);
         self.words.set_label(&text.words);
     }
@@ -112,14 +110,15 @@ mod tests {
 
     #[test]
     fn untitled_chapter_shows_the_placeholder_and_zero_words() {
-        let text = MarginText::new("", 0);
+        let text = MarginText::new(1, "", 0);
         assert_eq!(text.title, "Untitled chapter");
         assert_eq!(text.words, "0 words");
     }
 
     #[test]
     fn titled_chapter_shows_its_title_and_singular_words() {
-        let text = MarginText::new("Arrival", 1);
+        let text = MarginText::new(3, "Arrival", 1);
+        assert_eq!(text.heading, "Margin \u{b7} Chapter 3");
         assert_eq!(text.title, "Arrival");
         assert_eq!(text.words, "1 word");
     }

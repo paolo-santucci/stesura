@@ -72,7 +72,7 @@ fn heading_texts(widget: &gtk::Widget) -> Vec<String> {
 
 pub(super) fn run() {
     let pane = MarginPane::new();
-    pane.refresh("Arrival", 3);
+    pane.refresh(1, "Arrival", 3);
     let host = pane.host();
     let container = host.widget();
 

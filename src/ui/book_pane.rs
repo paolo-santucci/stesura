@@ -18,6 +18,7 @@ mod row_menu;
 use super::accelerators::label_of;
 use super::chapter_label;
 use super::hosts::menu_host::MenuHost;
+use super::style;
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -57,25 +58,31 @@ pub(crate) struct Snapshot {
 pub(crate) struct Row {
     /// Chapter identity.
     pub(crate) id: Uuid,
-    /// Shown label: "1 - Title", or "Chapter 1" for an empty title.
+    /// The number of the chapter, from 1, shown in its own column.
+    pub(crate) number: usize,
+    /// Shown title, or "Untitled chapter" for an empty one.
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
 }
 
 impl Row {
-    /// The row as one line, "title · words".
+    /// The row as one line, "number title · words".
     #[cfg(test)]
     pub(crate) fn text(&self) -> String {
-        format!("{} \u{b7} {}", self.title, self.words)
+        format!("{} {} \u{b7} {}", self.number, self.title, self.words)
     }
 
-    /// The spoken form of the row, "title, N words".
+    /// The spoken form of the row, "Chapter 3, title, N words".
     fn accessible_label(&self) -> String {
         let plural_count = u32::try_from(self.words).unwrap_or(u32::MAX);
         let count = ngettext("{count} word", "{count} words", plural_count)
             .replace("{count}", &self.words.to_string());
-        format!("{}, {count}", self.title)
+        format!(
+            "{}, {}, {count}",
+            chapter_label::numbered(self.number),
+            self.title
+        )
     }
 }
 
@@ -97,7 +104,8 @@ impl Snapshot {
             .enumerate()
             .map(|(index, chapter)| Row {
                 id: chapter.id,
-                title: chapter_label::list_label(index + 1, Some(&chapter.title)),
+                number: index + 1,
+                title: chapter_label::list_title(Some(&chapter.title)),
                 words: chapter.words,
             })
             .collect();
@@ -204,6 +212,7 @@ pub(crate) struct Callbacks {
 /// The widgets of one row, kept so an update touches only its labels.
 struct RowWidgets {
     row: gtk::ListBoxRow,
+    number: gtk::Label,
     title: gtk::Label,
     words: gtk::Label,
 }
@@ -241,14 +250,7 @@ impl BookPane {
             widgets: RefCell::new(HashMap::new()),
         });
 
-        let heading = gtk::Label::builder()
-            .label(gettext("Book"))
-            .xalign(0.0)
-            .margin_start(12)
-            .margin_top(18)
-            .margin_bottom(6)
-            .build();
-        heading.add_css_class("heading");
+        let heading = style::pane_heading(&gettext("Book"));
 
         let scrolled = gtk::ScrolledWindow::builder()
             .child(&list)
@@ -468,6 +470,7 @@ fn open_menu_on_row(
 
 /// Sets the labels of a row from its model.
 fn show_row(widgets: &RowWidgets, row: &Row) {
+    widgets.number.set_label(&row.number.to_string());
     widgets.title.set_label(&row.title);
     widgets.words.set_label(&row.words.to_string());
     widgets
@@ -482,11 +485,13 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
         .hexpand(true)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
+    let number = style::chapter_number();
     let words = gtk::Label::new(None);
     words.add_css_class("numeric");
     words.add_css_class("caption");
     words.add_css_class("dim-label");
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    content.append(&number);
     content.append(&title);
     content.append(&words);
     let list_row = gtk::ListBoxRow::builder()
@@ -495,6 +500,7 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
         .build();
     let widgets = RowWidgets {
         row: list_row,
+        number,
         title,
         words,
     };
@@ -565,9 +571,9 @@ mod tests {
         assert_eq!(
             texts,
             [
-                "1 - Arrival \u{b7} 10",
-                "Chapter 2 \u{b7} 0",
-                "3 - Middle \u{b7} 5"
+                "1 Arrival \u{b7} 10",
+                "2 Untitled chapter \u{b7} 0",
+                "3 Middle \u{b7} 5"
             ]
         );
         assert_eq!(model.selected, Some(1));
@@ -586,9 +592,10 @@ mod tests {
             caret: ids[0],
         };
         let edits = reconcile(&old, &reordered.rows().rows);
-        let relabelled = |id, title: &str, words| {
+        let relabelled = |id, number, title: &str, words| {
             RowEdit::Update(Row {
                 id,
+                number,
                 title: title.to_owned(),
                 words,
             })
@@ -597,8 +604,8 @@ mod tests {
             edits,
             [
                 RowEdit::Move { id: ids[1], to: 0 },
-                relabelled(ids[1], "Chapter 1", 0),
-                relabelled(ids[0], "2 - Arrival", 10),
+                relabelled(ids[1], 1, "Untitled chapter", 0),
+                relabelled(ids[0], 2, "Arrival", 10),
             ]
         );
     }
@@ -641,7 +648,8 @@ mod tests {
                 RowEdit::Remove(ids[1]),
                 RowEdit::Update(Row {
                     id: ids[2],
-                    title: "2 - Middle".to_owned(),
+                    number: 2,
+                    title: "Middle".to_owned(),
                     words: 5,
                 }),
             ]

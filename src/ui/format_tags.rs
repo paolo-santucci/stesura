@@ -375,8 +375,8 @@ mod tests {
     fn chapter_gap_is_the_paddings_plus_the_head_space() {
         let theme = PageTheme::paper();
         let metrics = TagMetrics::new(17.0, 1.0);
-        // 70 + 90 pad, then 4 em + a 1.6 em head line + 2 em at 17 px.
-        let expected = 289.2;
+        // 70 + 90 pad, then 4 em + the number (1.5 em) + a 1.6 em title line + 2 em at 17 px.
+        let expected = 314.7;
         assert!((metrics.chapter_gap_px(&theme) - expected).abs() < 1e-9);
         let zoomed = TagMetrics::new(17.0, 2.0);
         assert!((zoomed.chapter_gap_px(&theme) - expected * 2.0).abs() < 1e-9);

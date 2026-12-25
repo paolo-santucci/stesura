@@ -16,10 +16,10 @@
 //! <!-- CANON GAP: bible 6.1 puts the view switcher in the header centre and a
 //!      Back to Library button at the start; this milestone has one view and the
 //!      window task owns navigation, so the centre shows the book title (single
-//!      view) and the start holds only the BOOK toggle. -->
-//! <!-- CANON GAP: bible 5 gives pane.width 260 px, remembered; the split views
-//!      here use the 200 to 360 range with a width fraction, and remembering
-//!      the width is not part of this task. -->
+//!      view). The window composition puts Back to Library before the BOOK toggle. -->
+//! <!-- CANON GAP: bible 5 gives pane.width 260 px, 200 to 360 px and remembered;
+//!      the panes here stop at the default 260, because nothing lets the author
+//!      resize them yet. -->
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -46,7 +46,11 @@ use super::save_banner::SaveBanner;
 const NARROW_BREAKPOINT_SP: u32 = 720;
 /// Pane width range of bible 5, in sp.
 const PANE_MIN_WIDTH_SP: f64 = 200.0;
-const PANE_MAX_WIDTH_SP: f64 = 360.0;
+/// The default pane width of bible 5; a pane never grows past it until the
+/// author can resize it.
+const PANE_WIDTH_SP: f64 = 260.0;
+/// Space between two header buttons, as `AdwHeaderBar` sets it.
+const HEADER_SPACING: i32 = 6;
 /// Smallest window of bible 5: 360 sp wide.
 const WINDOW_MIN_WIDTH_SP: i32 = 360;
 const WINDOW_MIN_HEIGHT_SP: i32 = 294;
@@ -116,6 +120,7 @@ pub(super) struct ProjectPage {
     margin_split: adw::OverlaySplitView,
     scroller: gtk::ScrolledWindow,
     header: adw::HeaderBar,
+    header_start: gtk::Box,
     left: Corner,
     right: Corner,
     /// The full corner text and what the short form of the right label needs.
@@ -152,7 +157,7 @@ impl ProjectPage {
             .hexpand(true)
             .vexpand(true)
             .build();
-        let content = manuscript_content(banner, &scroller, &left, &right);
+        let content = manuscript_content(&scroller, &left, &right);
 
         let title = adw::WindowTitle::builder().title(book_title).build();
         let header = adw::HeaderBar::new();
@@ -166,8 +171,11 @@ impl ProjectPage {
 
         let (book_split, margin_split) = pane_splits(book, margin, views.stack(), &left, &right);
         let main_menu = MainMenu::new();
-        pack_header(&header, &book_split, &margin_split, &main_menu);
+        let header_start = pack_header(&header, &book_split, &margin_split, &main_menu);
         toolbar.add_top_bar(&header);
+        // Under the header across the whole window: a save error concerns the
+        // book, whichever panes and view are open (mockup 25).
+        toolbar.add_top_bar(banner.widget());
         toolbar.set_content(Some(&book_split));
         let root = adw::BreakpointBin::builder()
             .width_request(WINDOW_MIN_WIDTH_SP)
@@ -186,6 +194,7 @@ impl ProjectPage {
             margin_split,
             scroller,
             header,
+            header_start,
             left,
             right,
             status: Rc::new(StatusState::new()),
@@ -278,8 +287,20 @@ impl ProjectPage {
         &self.scroller
     }
 
-    /// The header bar, for the window composition: it packs the Back to Library
-    /// button at the start and hands the bar to the dimmed periphery.
+    /// The start side of the header: the BOOK toggle, before which the window
+    /// composition puts the Back to Library button (bible 6.1).
+    pub(super) fn header_start(&self) -> &gtk::Box {
+        &self.header_start
+    }
+
+    /// The footers of the two panes, which hold the corner status while the
+    /// pane on its side is open.
+    pub(super) fn pane_footers(&self) -> [&gtk::Box; 2] {
+        [&self.left.footer, &self.right.footer]
+    }
+
+    /// The header bar, for the window composition: it hands the bar to the
+    /// dimmed periphery.
     pub(super) fn header(&self) -> &adw::HeaderBar {
         &self.header
     }
@@ -394,14 +415,9 @@ impl ProjectPage {
     }
 }
 
-/// The Manuscript view's page: the banner above the desk, which overlays the
+/// The Manuscript view's page: the desk, which overlays the
 /// page scroller with the two corner status labels.
-fn manuscript_content(
-    banner: &SaveBanner,
-    scroller: &gtk::ScrolledWindow,
-    left: &Corner,
-    right: &Corner,
-) -> gtk::Box {
+fn manuscript_content(scroller: &gtk::ScrolledWindow, left: &Corner, right: &Corner) -> gtk::Box {
     // The overlay carries the desk token scope the corner labels read.
     let desk = gtk::Overlay::new();
     desk.add_css_class("page-surface");
@@ -409,7 +425,6 @@ fn manuscript_content(
     desk.add_overlay(&left.desk);
     desk.add_overlay(&right.desk);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    content.append(banner.widget());
     content.append(&desk);
     content
 }
@@ -452,26 +467,27 @@ fn pane_splits(
         .content(views)
         .show_sidebar(false)
         .min_sidebar_width(PANE_MIN_WIDTH_SP)
-        .max_sidebar_width(PANE_MAX_WIDTH_SP)
+        .max_sidebar_width(PANE_WIDTH_SP)
         .build();
     let book_split = adw::OverlaySplitView::builder()
         .sidebar(&book_sidebar)
         .content(&margin_split)
         .min_sidebar_width(PANE_MIN_WIDTH_SP)
-        .max_sidebar_width(PANE_MAX_WIDTH_SP)
+        .max_sidebar_width(PANE_WIDTH_SP)
         .build();
     (book_split, margin_split)
 }
 
 /// Packs the pane toggles and the main menu into `header`. The toggles follow
 /// `show-sidebar` of their split view both ways. The centre belongs to the
-/// view host.
+/// view host. Returns the start side, where the window composition puts what
+/// comes before the BOOK toggle.
 fn pack_header(
     header: &adw::HeaderBar,
     book_split: &adw::OverlaySplitView,
     margin_split: &adw::OverlaySplitView,
     main_menu: &MainMenu,
-) {
+) -> gtk::Box {
     let book_toggle = pane_toggle("sidebar-show-symbolic", &label_of("win.toggle-book-pane"));
     let margin_toggle = pane_toggle(
         "sidebar-show-right-symbolic",
@@ -484,9 +500,12 @@ fn pack_header(
             .sync_create()
             .build();
     }
-    header.pack_start(&book_toggle);
+    let start = gtk::Box::new(gtk::Orientation::Horizontal, HEADER_SPACING);
+    start.append(&book_toggle);
+    header.pack_start(&start);
     header.pack_end(main_menu.button());
     header.pack_end(&margin_toggle);
+    start
 }
 
 /// A flat toggle button for one pane, labelled for assistive technology.

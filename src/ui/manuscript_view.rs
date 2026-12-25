@@ -47,7 +47,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
-use super::format_tags::{poetry_margins, TagMetrics, POETRY};
+use super::format_tags::{poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
 use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 
@@ -198,6 +198,8 @@ mod imp {
             let view = self.obj();
             view.add_css_class("page-surface");
             view.set_wrap_mode(gtk::WrapMode::Word);
+            // `type.body.align`, for every paragraph whose tag does not say otherwise.
+            view.set_justification(gtk::Justification::Fill);
             // Tab leaves the text (WCAG 2.1.2, no keyboard trap) and never writes a tab
             // character into the prose, which the Markdown codec would refuse.
             view.set_accepts_tab(false);
@@ -531,8 +533,12 @@ impl ManuscriptView {
 
     /// First and last line extents of chapter `index` in buffer coordinates.
     ///
-    /// The last line is read at the end of the chapter, before the virtual
-    /// newline that follows it; an empty chapter has one line for both.
+    /// The extents are those of the line boxes, `type.body.line-height` tall,
+    /// and not of the glyphs that `iter_location` answers with: the sheets
+    /// meet only when they are measured from where the text layout starts and
+    /// ends a paragraph. The last line is read at the end of the chapter,
+    /// before the virtual newline that follows it; an empty chapter has one
+    /// line for both.
     pub(super) fn chapter_extents(&self, index: usize) -> Option<(LineExtent, LineExtent)> {
         let starts = self.imp().chapter_starts.borrow();
         let buffer = self.buffer();
@@ -545,14 +551,27 @@ impl ManuscriptView {
             }
             None => buffer.end_iter(),
         };
-        let extent = |at: &gtk::TextIter| {
-            let rect = self.iter_location(at);
+        // The space between two sheets belongs to the first paragraph of the
+        // lower one, so its text starts that much below its top.
+        let gap = buffer
+            .tag_table()
+            .lookup(CHAPTER_GAP)
+            .filter(|tag| start.has_tag(tag))
+            .map_or(0, |tag| tag.pixels_above_lines());
+        let first = self.iter_location(&start);
+        let last = self.iter_location(&end);
+        let (last_y, last_height) = self.line_yrange(&end);
+        Some((
             LineExtent {
-                top: f64::from(rect.y()),
-                bottom: f64::from(rect.y() + rect.height()),
-            }
-        };
-        Some((extent(&start), extent(&end)))
+                top: f64::from(self.line_yrange(&start).0 + gap),
+                bottom: f64::from(first.y() + first.height()),
+            },
+            LineExtent {
+                top: f64::from(last.y()),
+                // GTK reports no height for a paragraph it has not laid out yet.
+                bottom: f64::from((last_y + last_height).max(last.y() + last.height())),
+            },
+        ))
     }
 
     /// Sheet rectangle of chapter `index` in buffer coordinates.

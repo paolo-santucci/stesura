@@ -1074,6 +1074,12 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
                 pair[0].0,
                 pair[1].0
             );
+            assert!(
+                !no_overlap || pair[1].1.top - pair[0].1.bottom <= 0.5,
+                "{label}: the desk shows between sheets {} and {}",
+                pair[0].0,
+                pair[1].0
+            );
         }
         rects
     };

@@ -24,7 +24,8 @@ pub(super) const INDENT_NONE: &str = "indent-none";
 pub(super) const INDENT: &str = "indent";
 /// Tag of a flush paragraph: no indent.
 pub(super) const FLUSH: &str = "flush";
-/// Tag of a stanza line: `type.poetry.inset` on both sides, no indent.
+/// Tag of a stanza line: `type.poetry.inset` on both sides, no indent,
+/// not justified.
 pub(super) const POETRY: &str = "poetry";
 /// Tag of the scene break paragraph.
 pub(super) const SCENE_BREAK: &str = "scene-break";
@@ -187,6 +188,8 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
         &gtk::TextTag::builder()
             .name(POETRY)
             .indent(0)
+            // The view justifies its text; verse keeps its own line lengths.
+            .justification(gtk::Justification::Left)
             .left_margin(px(metrics.poetry_inset_px()))
             .right_margin(px(metrics.poetry_inset_px()))
             .build(),

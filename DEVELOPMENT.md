@@ -1542,7 +1542,7 @@ Requirement IDs: FR-38 (mockup check), FR-39, FR-40, NFR-03 to NFR-05 (LP Milest
 |---|---|---|
 | 01 | deviation fixed | panes open: Back to Library now comes before the BOOK toggle, the pane headings are small capitals, both panes take 260 px so the sheet is centred, and BOOK, MARGIN and the corner status follow the caret; chapters are named as in the mockup (owner decision of 25 December 2026); view tabs and MARGIN sections M7, drop cap and page kinds M13, "today" count M14 |
 | 02 | deviation fixed | dimmed after typing: the status in the pane footers now dims with the panes; the rest as in 01 |
-| 03 | deviation fixed | panes closed: header order as in 01; line height 1.75 and justified text are still different (see the 2026-12-25 checkpoint) |
+| 03 | deviation fixed | panes closed: header order as in 01; line height 1.75 and justified text fixed on 25 December 2026 (see the last checkpoint of that day) |
 | 08 | deviation fixed | row menu: Move Up and Move Down now show their keys; groups and order match; Page Kind… M13, Export Chapter… M15, Move to Darlings M7 |
 | 09 | deviation fixed | Go to: the popover opened below the window, off a full-size window's screen, and the letters typed went into the manuscript; it now opens under the header centre; rows have a number column and bold matched letters; it is narrower than the mockup; scene and note results M7 |
 | 12 | CANON GAP | main menu: Format and Chapter sections stay in this menu, decision OQ-10 (assumed in the 6A spec, not yet confirmed by the owner); Keyboard Shortcuts and About Stesura absent, OQ-18 (assumed likewise); the page, focus, snapshot and export entries come with their milestones |
@@ -1627,3 +1627,26 @@ Requirement IDs: FR-38, MC-03 (LP Milestone 6A), UX-17, FR-54, FR-55. The 13 res
 **Not run.** The release-profile smoke and the Android build (CI decides), the Flatpak workflow, real GNOME, Orca.
 
 **Next step.** Merge PR #38, then this work; then line height and justification; then Milestone 7.
+
+## Line height and justified text on the manuscript page (2026-12-25)
+
+Requirement IDs: FR-23, FR-18, FR-38 (bible 4.3 `type.body.line-height`, `type.body.align`). Owner approval: given in the project chat, 2026-12-25. Builds on PR #38 and PR #39, neither merged when this was written.
+
+**Changes.**
+- `src/ui/page_theme.rs`: `BODY_LINE_HEIGHT` (1.75) and `line-height: 1.75em` on the text view. In em the pitch is 1.75 times the body size whatever the font's own line gap, and it follows the zoom and the system text scale. The chapter heads are labels inside the view and would inherit it as a fixed length, so they go back to `normal`.
+- `src/ui/manuscript_view.rs`: the view justifies its text. The last line of a paragraph keeps its natural width.
+- `src/ui/format_tags.rs`: a stanza line is left-aligned. The bible does not say it; it is an implementation choice, because a justified verse line would lose its own length.
+- `src/ui/manuscript_view.rs`, `chapter_extents`: sheets are measured from the line boxes and no longer from the glyphs. With the taller lines the old measure left a 10 px strip of desk between two sheets.
+
+**Evidence.** Development container, debug build, synthetic data. Red first: `buffer line 1: 3 line steps take 59 px, expected 29.75 px each`. The new checks in `smoke/alignment/page_text.rs` read the laid out text at 100 % and 150 %: line pitch of prose and verse, a wrapped prose line that reaches the right edge, a wrapped verse line that does not. `smoke/continuous_editor.rs` now also fails when the desk shows between two sheets at 100 %. The verse check and the sheet check were each seen failing with their change taken out. Green after: workspace tests (371, 951, 3 and 1 passed), Clippy with `-D warnings`, rustfmt, the English, fixture and Italian smokes (the first two equal to their golden files apart from the accessibility bus line), both keyboard smokes, and the Python contract tests.
+
+**Mockups.** 01, 03 and 27 captured again with `tests/capture_mockups.py` and compared by eye. The line pitch and the justified column now match 01 and 03; 27 matches in line height and justification. The other results of the 6A table are unchanged. The mockups break one word with a hyphen: the editor does not hyphenate (`CANON GAP` OQ-M6-09), so some lines have wider word gaps, most of all in a narrow window. The other mockups were not captured again.
+
+**Open.**
+- At a zoom other than 100 % the chapter gap and the first-line indent keep their 100 % size (smoke finding 3). At 160 % the last line of a chapter was seen on the sheet of the next one. It was so before this change.
+- Gelasio is not bundled, so the fallback serif is what shows.
+- The choice to turn justification off (`type.body.align`) has no setting yet.
+
+**Not run.** Release-profile smoke and Android build (CI decides), the Flatpak workflow, real GNOME, Orca, high contrast.
+
+**Next step.** Merge PR #38, PR #39, then this work; then Milestone 7.

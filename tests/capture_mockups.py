@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Capture driver of the mockup check (AGENTS.md section 1, spec 5.4).
+
+Starts the real binary on a synthetic library under Xvfb, brings it into the
+state of each mockup with real key and pointer events, and saves the screen as
+NN.png at the mockup's window size. It judges nothing: a person or an agent
+compares the captures with `design/mockups/`, and `mockup_capture.py` only
+checks that each one exists at the right size.
+
+    dbus-run-session -- python3 tests/capture_mockups.py OUTPUT-DIR [--only 01,09]
+
+It needs Xvfb, dbus-run-session and xdotool, a plain build in target/debug
+and, for mockup 21, a build with `--features fixture` (see --fixture-binary).
+X11 without a window manager: it says nothing about Wayland, real GNOME, window
+shadows or focus handling by a shell.
+"""
+import argparse
+import contextlib
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keyboard_smoke  # noqa: E402
+from keyboard_smoke import send_key, xdotool  # noqa: E402
+import mockup_capture  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+XWD_HEADER_WORDS = 25
+XWD_COLOUR_BYTES = 12
+# How long the app gets to settle: page transitions, popovers and toasts animate.
+SETTLE = 1.0
+# Longer than the 1.5 s typing run and the 0.4 s fade of the dimmed periphery.
+DIM_KEYSTROKES = 30
+DIM_KEY_DELAY_MS = 100
+
+BOOK_TITLE = "The Lighthouse Keeper"
+# The prose of mockup 01, with synthetic filler so that the other chapters count words.
+FERRY = (
+    "The ferry left at nine, though nobody on the quay believed it would. Elio stood under "
+    "the harbour lamp with his collar up and counted the crates of paraffin a second time, "
+    "because counting was easier than deciding whether he wanted to be on board.\n\n"
+    "Behind him the office windows were already dark. Signora Ferri had locked the ledger in "
+    "the drawer and taken the key, as she did every night, and the key was the only thing in "
+    "Porto Alto that anyone had ever thought worth stealing.\n\n"
+    "“You’ll miss it,” said Marta, coming down the steps with a lantern she did not need. She "
+    "said it the way people talk about weather: a fact, faintly regretted, nobody’s fault.\n\n"
+    "He did not answer. Out past the breakwater the light turned, once, twice, and laid a pale "
+    "road across the water that led nowhere he could name.\n\n***\n\n"
+    "By midnight the sea had flattened into something like glass. The engine thudded under his "
+    "feet, patient as a heart, and the island fell away behind them until it was only a smudge "
+    "and then only a rumour.\n"
+)
+FILLER = "The lamp turned over the water and the ledger stayed closed on the desk.\n\n"
+CHAPTERS = (
+    ("The Harbour Office", FILLER * 40),
+    ("Salt and Paraffin", FILLER * 60),
+    ("The Night Ferry", FERRY),
+    ("A Letter from Genoa", ""),
+    ("Fog Signals", FILLER * 50),
+    ("What the Tide Kept", FILLER * 70),
+    ("The Inspector", FILLER * 20),
+)
+# The chapter the mockups show, counted from 1.
+CURRENT = 3
+
+
+def seed_library(library):
+    """Writes one book in format version 2 (docs/FILE-FORMAT.md) and returns its folder."""
+    book_id = uuid.uuid5(uuid.NAMESPACE_URL, BOOK_TITLE)
+    book = library / "books" / str(book_id)
+    (book / "manuscript").mkdir(parents=True)
+    lines = [
+        "schema_version = 2", "", "[book]", f'id = "{book_id}"', f'title = "{BOOK_TITLE}"',
+        'language = "en-US"', 'format = "novel"', "restart_numbering_by_part = false",
+    ]
+    for title, prose in CHAPTERS:
+        chapter = uuid.uuid5(book_id, title)
+        file = f"manuscript/{chapter}.md"
+        lines += ["", "[[chapters]]", f'id = "{chapter}"', 'kind = "chapter"',
+                  f'title = "{title}"', f'file = "{file}"']
+        (book / file).write_text(prose.rstrip("\n") + "\n" if prose else "", encoding="utf-8")
+    (book / "book.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return book
+
+
+def gtk_settings(config):
+    """GNOME's window buttons: without a desktop, GTK adds minimise and maximise."""
+    folder = config / "gtk-4.0"
+    folder.mkdir(parents=True)
+    (folder / "settings.ini").write_text(
+        "[Settings]\ngtk-decoration-layout=appmenu:close\n", encoding="utf-8"
+    )
+
+
+def png_from_xwd(data):
+    """Converts an XWD dump of a 24-bit little-endian TrueColor screen to PNG bytes.
+
+    # Raises
+    ValueError for any other pixel layout: a wrong guess would swap colours.
+    """
+    header = struct.unpack(f">{XWD_HEADER_WORDS}I", data[: 4 * XWD_HEADER_WORDS])
+    header_size, width, height = header[0], header[4], header[5]
+    byte_order, bits, stride = header[7], header[11], header[12]
+    masks, colours = header[14:17], header[19]
+    if (byte_order, bits, masks) != (0, 32, (0xFF0000, 0xFF00, 0xFF)):
+        raise ValueError(f"unsupported XWD layout: {byte_order}, {bits}, {masks}")
+    start = header_size + XWD_COLOUR_BYTES * colours
+    rows = bytearray()
+    # One pass over the scan lines: BGRX becomes RGB behind the "no filter" byte.
+    for y in range(height):
+        line = data[start + y * stride : start + y * stride + 4 * width]
+        rgb = bytearray(3 * width)
+        rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
+        rows += b"\0" + rgb
+
+    def chunk(kind, body):
+        checksum = zlib.crc32(kind + body)
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", checksum)
+
+    return (
+        mockup_capture.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows)))
+        + chunk(b"IEND", b"")
+    )
+
+
+@contextlib.contextmanager
+def screen(size):
+    """An Xvfb of exactly `size`; yields (display, file of its framebuffer)."""
+    with tempfile.TemporaryDirectory() as directory:
+        read_end, write_end = os.pipe()
+        command = ["Xvfb", "-displayfd", str(write_end), "-screen", "0",
+                   f"{size[0]}x{size[1]}x24", "-fbdir", directory, "-nolisten", "tcp"]
+        with subprocess.Popen(command, pass_fds=(write_end,)) as server:
+            os.close(write_end)
+            with os.fdopen(read_end) as reported:
+                display = f":{reported.readline().strip()}"
+            try:
+                yield display, Path(directory) / "Xvfb_screen0"
+            finally:
+                server.terminate()
+
+
+def press(*keys):
+    for key in keys:
+        send_key(key)
+        time.sleep(SETTLE)
+
+
+def open_book():
+    """Tabs from the title entry of the shelf to the book row and opens it."""
+    press("Tab", "Tab", "Return")
+
+
+def to_current_chapter():
+    press(*["ctrl+Next"] * (CURRENT - 1))
+
+
+def panes(book, margin):
+    """Opens or closes the panes; a wide window starts with BOOK open, MARGIN closed."""
+    if not book:
+        press("F9")
+    if margin:
+        press("shift+F9")
+
+
+def manuscript(book, margin):
+    open_book()
+    to_current_chapter()
+    panes(book, margin)
+
+
+def dimmed(_book):
+    manuscript(True, True)
+    press("Down", "End")
+    xdotool("type", "--delay", str(DIM_KEY_DELAY_MS), "x" * DIM_KEYSTROKES)
+    time.sleep(SETTLE)
+
+
+def row_menu(_book):
+    manuscript(True, True)
+    press("F6", "F6", "shift+F10")
+
+
+def go_to(_book):
+    manuscript(False, False)
+    press("ctrl+l")
+    xdotool("type", "--delay", "50", "ferr")
+    time.sleep(SETTLE)
+
+
+def main_menu(_book):
+    manuscript(False, False)
+    press("F10")
+
+
+def features(_book):
+    manuscript(False, False)
+    press("ctrl+comma")
+
+
+def shortcuts(_book):
+    manuscript(False, False)
+    press("ctrl+question")
+
+
+def fail_save(book):
+    """Makes the next save fail for real: the book folder becomes read-only."""
+    for folder in (book, book / "manuscript"):
+        folder.chmod(0o500)
+    press("Down", "End")
+    xdotool("type", "--delay", "50", " x")
+    # The flush waits for a quiet period before it tries to write.
+    time.sleep(3 * SETTLE)
+
+
+def delete_toast(_book):
+    manuscript(True, True)
+    # The last entry of the main menu is Delete Chapter: Up wraps to it.
+    press("F10", "Up", "Return")
+
+
+def save_error(book):
+    manuscript(True, True)
+    fail_save(book)
+
+
+def irreversible(book):
+    open_book()
+    fail_save(book)
+    press("alt+Left")
+    # The window waits for a clean session before it asks.
+    time.sleep(5 * SETTLE)
+
+
+def narrow(_book):
+    open_book()
+    to_current_chapter()
+
+
+def narrow_book_pane(_book):
+    narrow(_book)
+    press("F9")
+
+
+STATES = {
+    "01": lambda _book: manuscript(True, True),
+    "02": dimmed,
+    "03": lambda _book: manuscript(False, False),
+    "08": row_menu,
+    "09": go_to,
+    "12": main_menu,
+    "21": features,
+    "23": shortcuts,
+    "24": delete_toast,
+    "25": save_error,
+    "26": irreversible,
+    "27": narrow,
+    "28": narrow_book_pane,
+}
+# The mockup of the bookshelf is light; every other one of the check is dark.
+LIGHT = ("26",)
+
+
+def capture(number, binary, output, display, framebuffer):
+    """Runs the app once, brings it into the state of `number` and saves the screen."""
+    with tempfile.TemporaryDirectory() as home:
+        book = seed_library(Path(home) / "stesura-development" / "library")
+        config = Path(home) / "config"
+        gtk_settings(config)
+        env = {
+            **os.environ, "XDG_CONFIG_HOME": str(config),
+            "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
+            "GSK_RENDERER": "cairo", "LC_ALL": "C.UTF-8", "XDG_DATA_HOME": home,
+            "ADW_DEBUG_COLOR_SCHEME": "prefer-light" if number in LIGHT else "prefer-dark",
+        }
+        env.pop("WAYLAND_DISPLAY", None)
+        os.environ["DISPLAY"] = display
+        with keyboard_smoke.running_app([str(binary)], env):
+            width, height = mockup_capture.expected_size(number)
+            window = xdotool("search", "--sync", "--onlyvisible", "--name", "^Stesura$",
+                             timeout=keyboard_smoke.STARTUP_TIMEOUT).splitlines()[-1]
+            xdotool("windowsize", window, str(width), str(height))
+            xdotool("windowmove", window, "0", "0")
+            xdotool("windowfocus", "--sync", window)
+            # Out of the page: a pointer at rest in the corner covers and hovers nothing.
+            xdotool("mousemove", str(width - 1), str(height - 1))
+            time.sleep(SETTLE)
+            STATES[number](book)
+            (output / f"{number}.png").write_bytes(png_from_xwd(framebuffer.read_bytes()))
+        for folder in (book, book / "manuscript"):
+            folder.chmod(0o700)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Captures the screens of the mockup check")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--only", default=",".join(STATES), help="mockup numbers, comma separated")
+    parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
+    parser.add_argument(
+        "--fixture-binary", type=Path, default=ROOT / "target/fixture/debug/stesura",
+        help="a build with --features fixture: only it has a Preferences page (mockup 21)",
+    )
+    arguments = parser.parse_args(argv)
+    arguments.output.mkdir(parents=True, exist_ok=True)
+    for number in arguments.only.split(","):
+        binary = arguments.fixture_binary if number == "21" else arguments.binary
+        with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
+            capture(number, binary.resolve(), arguments.output, display, framebuffer)
+        print(f"{number}: {mockup_capture.capture_status(number, arguments.output / f'{number}.png')}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

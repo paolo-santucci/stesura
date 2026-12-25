@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:27+0000\n"
+"POT-Creation-Date: 2026-12-25 23:45+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -805,7 +805,7 @@ msgstr "Manuscript"
 msgid "Chapter title"
 msgstr "Chapter title"
 
-#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+#: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr "New Placeholder"
 
@@ -893,10 +893,6 @@ msgid "Show Chapter Notes"
 msgstr "Show Chapter Notes"
 
 #: src/ui/note_tools.rs
-msgid "{chapter} notes page"
-msgstr "{chapter} notes page"
-
-#: src/ui/note_tools.rs
 msgid "What happens here"
 msgstr "What happens here"
 
@@ -924,6 +920,10 @@ msgstr "No open placeholders"
 #: src/ui/placeholder_tools.rs
 msgid "Placeholders"
 msgstr "Placeholders"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} leaves a reminder at the caret"
 
 #: src/ui/placeholder_tools.rs
 msgctxt "state of a placeholder"

@@ -99,12 +99,8 @@ pub(in crate::ui) const VIEW_ORDER: &[(&str, u32)] = &[
 ];
 
 /// The MARGIN sections (bible 6.3).
-pub(in crate::ui) const MARGIN_ORDER: &[(&str, u32)] = &[
-    ("cards", 100),
-    ("placeholders", 200),
-    ("darlings", 300),
-    ("notes-link", 400),
-];
+pub(in crate::ui) const MARGIN_ORDER: &[(&str, u32)] =
+    &[("cards", 100), ("placeholders", 200), ("darlings", 300)];
 
 /// The pages of the Preferences window.
 pub(in crate::ui) const PREFERENCES_ORDER: &[(&str, u32)] = &[
@@ -142,11 +138,11 @@ mod tests {
     use crate::ui::accelerators::SHORTCUTS;
 
     #[test]
-    fn margin_order_ranks_cards_first_and_notes_link_last() {
+    fn margin_order_ranks_cards_first_and_darlings_last() {
         let rank = |id| order_of(MARGIN_ORDER, id);
         assert!(rank("cards") < rank("placeholders"));
         assert!(rank("placeholders") < rank("darlings"));
-        assert!(rank("darlings") < rank("notes-link"));
+        assert!(rank("darlings") < UNRANKED);
     }
 
     #[test]
@@ -154,7 +150,7 @@ mod tests {
         assert_eq!(order_of(MARGIN_ORDER, "zzz"), UNRANKED);
         assert_eq!(order_of(MARGIN_ORDER, ""), UNRANKED);
         assert_eq!(order_of(MARGIN_ORDER, "Cards"), UNRANKED);
-        assert!(order_of(MARGIN_ORDER, "notes-link") < UNRANKED);
+        assert!(order_of(MARGIN_ORDER, "cards") < UNRANKED);
     }
 
     #[test]

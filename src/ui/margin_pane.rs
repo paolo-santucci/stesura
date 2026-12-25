@@ -100,11 +100,6 @@ impl MarginPane {
         &self.host
     }
 
-    /// Puts `row` at the bottom of the pane, where the add actions are (bible 6.3).
-    pub(crate) fn add_bottom_row(&self, row: &impl IsA<gtk::Widget>) {
-        self.root.append(row);
-    }
-
     /// Shows the caret chapter's `number`, `title` (empty for untitled) and `words`.
     pub(crate) fn refresh(&self, number: usize, title: &str, words: usize) {
         let text = MarginText::new(number, title, words);

@@ -671,6 +671,11 @@ def wait_for_items(report, library, folder, text, action):
 def author_steps(keys, library, fixture):
     """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
     notes, darlings = view_keys(fixture)
+    # In a chapter just made, still empty: its popover stays open for the words.
+    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
+    keys.type("type a reminder in an empty chapter", "Later")
+    keys.press("Escape keeps that reminder", "Escape", "focus editor", visible=False)
     # A placeholder is three steps: the key, the words, Escape (BEN-05).
     keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
     keys.type("type the reminder", "Ask")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:27+0000\n"
+"POT-Creation-Date: 2026-12-25 23:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -733,7 +733,7 @@ msgstr ""
 msgid "Chapter title"
 msgstr ""
 
-#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+#: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr ""
 
@@ -820,10 +820,6 @@ msgid "Show Chapter Notes"
 msgstr ""
 
 #: src/ui/note_tools.rs
-msgid "{chapter} notes page"
-msgstr ""
-
-#: src/ui/note_tools.rs
 msgid "What happens here"
 msgstr ""
 
@@ -850,6 +846,10 @@ msgstr ""
 
 #: src/ui/placeholder_tools.rs
 msgid "Placeholders"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
 msgstr ""
 
 #: src/ui/placeholder_tools.rs

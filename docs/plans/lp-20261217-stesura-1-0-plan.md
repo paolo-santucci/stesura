@@ -209,7 +209,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-05 | 13-C; covers in M14 |
 | G-24 | No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, goals lane |
 | G-25 | No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, focus lane |
-| G-26 | No section cards at the top of MARGIN | 01 | OUT-08, D-12 | M14, cards lane |
+| G-26 | No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
 | G-27 | No loose cards pane | 15 | OUT-07 | M14, cards lane |
 | G-28 | No Export Chapter… item | 08 | EXP-02 | M15 |
 
@@ -431,21 +431,21 @@ lanes: [6A-A hosts, 6A-B preferences, 6A-C alignment, 6A-D mockup check]
 ### Milestone 7 — Notes, placeholders and Darlings
 
 **Target date**: none (D-10); core lanes after owner check 1, interface lanes after M6A lane A
-**Status**: [ ] built on 2026-12-25, not merged: see "Milestone 7 mockup check" in `DEVELOPMENT.md` for evidence and open points
+**Status**: [ ] built on 2026-12-25, merged as PR #43: see "Milestone 7 mockup check" in `DEVELOPMENT.md` for evidence and open points
 **Effort**: M
 **Spec phase**: Phase 7
 **FRs in scope**: FR-22, FR-23, FR-30
 
 **Description**: Book and chapter notes, placeholders and the Darlings archive are available with their views and pane contents, all recoverable.
 
-**Mockups**: 01 (BOOK chapter notes; MARGIN Placeholders, Darlings from this chapter, notes page link), 08 (Move to Darlings), 11, 14, 17.
+**Mockups**: 01 (BOOK chapter notes; MARGIN Placeholders, Darlings from this chapter; the notes page link was built and then removed by the owner on 2026-12-26), 08 (Move to Darlings), 11, 14, 17.
 
 **Lanes**:
 - **7-A — Notes, core** (wave A; G-09): book and chapter notes with their journaled files.
 - **7-B — Placeholders, core** (wave A; G-10): anchored placeholders that follow moved text and never export.
 - **7-C — Darlings, core** (wave A; G-11): archive, restore, and deleted structural items with text.
-- **7-D — Notes interface** (after 7-A and 6A-A): Notes view, notes page link in MARGIN, chapter note under each BOOK row; the view switcher becomes visible.
-- **7-E — Placeholders interface** (after 7-B and 6A-A): popover on the page, MARGIN section, New Placeholder.
+- **7-D — Notes interface** (after 7-A and 6A-A): Notes view, chapter note under each BOOK row; the view switcher becomes visible.
+- **7-E — Placeholders interface** (after 7-B and 6A-A): popover on the page, MARGIN section, New Placeholder (its row in MARGIN was removed by the owner on 2026-12-26).
 - **7-F — Darlings interface** (after 7-C and 6A-A): Darlings view, MARGIN section with Restore, Move to Darlings in the row menu.
 
 **Phase transition criteria**:
@@ -481,12 +481,13 @@ lanes: [7-A notes core, 7-B placeholders core, 7-C Darlings core, 7-D notes inte
 
 **Description**: Outline List and the Cards module show structure consistent with the manuscript and reorder through the shared session as one Undo step.
 
-**Mockups**: 15 (without the loose cards pane, which is M14), 16.
+**Mockups**: 01 (section cards in MARGIN), 15 (without the loose cards pane, which is M14), 16.
 
 **Lanes**:
 - **8-A — Outline, core** (after M7; G-12, G-13): reorder, section and chapter conversion as single Undo steps through the session.
 - **8-B — Outline List** (after 8-A; parallel with 8-C): the always-present list view, registered in the view stack.
 - **8-C — Cards module** (after 8-A; parallel with 8-B): the card view as a Cargo feature, off by default, enabled from the Features page of 6A-B.
+- **8-D — Side cards** (after 8-C; G-26, OUT-08; moved here from M14 by the owner on 2026-12-26): in the manuscript view, the top of MARGIN shows the card of the caret's chapter and those of its sections, as NEO does (`sideCardsUpdate` in `app/cards.js`). Their text is edited in place and is the same note as on the card and in the BOOK pane; the card of the caret's section is outlined. The group is headed Sections (Sezioni), and the row New Section (Nuova sezione) at the bottom of the pane adds an empty section to the current chapter, in place of the removed "New Placeholder". The note of a section is its Sketch (Traccia), with the prompt "What happens in this section?" ("Che cosa succede in questa sezione?"). These names are approved by the owner (2026-12-26). Open, to settle before the lane starts: the name of the chapter's own note; the name of the Cards view (also 8-C); and whether the sketch in grey on the page (ghost and walking notes, the rest of OUT-08) is part of this milestone, as was proposed to the owner, or stays later. The group exists only with the Cards feature on.
 
 **Phase transition criteria**:
 - [ ] MC-01 — ROW-01 to ROW-05 checks pass at 1, 2, 4 and 8 columns; a reorder is one Undo step shared with the manuscript view.
@@ -504,9 +505,9 @@ risks: [R-17]
 constraints: all from spec §5 + plan §3; Cards is a real module, off by default (OQ-09)
 input_from_previous: "Milestone 7 deliverables (Darlings for deleted items), Milestone 6 shell"
 canon: docs/canon/ui-design-bible.md (Outline and Cards sections)
-mockups: [15, 16]
-gaps: [G-12, G-13]
-lanes: [8-A outline core, 8-B outline list, 8-C cards module]
+mockups: [01, 15, 16]
+gaps: [G-12, G-13, G-26]
+lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 ```
 
 ---
@@ -715,9 +716,9 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Description**: The remaining optional features are delivered as independent modules until all 15 of OPT-01 exist.
 
-**Mockups**: 01 (section cards in MARGIN, "today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (covers).
+**Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (covers).
 
-**Lanes** (outline): one lane per module, all in parallel, because modules do not depend on each other (MOD-04). The modules the mockups already show are goals (G-24), focus modes (G-25), cards in MARGIN and loose cards (G-26, G-27) and covers (G-23).
+**Lanes** (outline): one lane per module, all in parallel, because modules do not depend on each other (MOD-04). The modules the mockups already show are goals (G-24), focus modes (G-25), loose cards (G-27) and covers (G-23).
 
 **Phase transition criteria**:
 - [ ] MC-01 — All 15 OPT-01 modules exist, each off by default, omittable and without dependency on another module.
@@ -734,7 +735,7 @@ risks: [R-17]
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
 mockups: [01, 04, 13, 15, 18, 19]
-gaps: [G-23, G-24, G-25, G-26, G-27]
+gaps: [G-23, G-24, G-25, G-27]
 lanes: one per OPT-01 module
 ```
 

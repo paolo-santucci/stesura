@@ -1778,3 +1778,43 @@ The first CI run of PR #45 failed in the keyboard smoke (`Escape leaves the titl
 **Not run.** Italian and fixture smokes, release-profile smoke, Flatpak (CI decides), real GNOME, Orca, a touch screen.
 
 **Next step.** The owner's opinion on the chapter head; then Milestone 8.
+
+## Notes link removed from the MARGIN pane (2026-12-26)
+
+Requirement IDs: UX-14, OUT-08; gaps G-09, G-26. The owner asked in the project chat what the link was for, since it showed nothing of the notes and the view switcher already opens them, and accepted the proposal to remove it and to bring NEO's cards beside the page with Milestone 8.
+
+**Changes.**
+- The MARGIN pane has only the sections Placeholders and Darlings from this chapter. The notes open from the view switcher or Ctrl+2.
+- UX-14, the glossary, the design bible 6.3 and the mockup index say so. The image of mockup 01 is unchanged and still draws the link.
+- The section cards of MARGIN (G-26) move from M14 to M8 as lane 8-D. Milestone 8 is not started.
+
+**Mockups.** 01 captured again with `tests/capture_mockups.py` (Xvfb, 1440 x 900, debug build) and compared by eye: the link is absent, by the owner's decision; no other new deviation seen. The other mockups were not captured again.
+
+## Placeholder popover in a new empty chapter (2026-12-26)
+
+Requirement IDs: NOT-02, BEN-05. Defect: after Shift+Ctrl+N, Shift+Ctrl+X opened the popover and it closed at once, so the words typed next went to the page.
+
+**Cause.** The page scrolls to the mark over several frames, and the blank paper of the new chapter is measured one frame later. When the popover opened, its mark was still 741 px below a window of 704 px, and GTK closes a popover that points outside its parent.
+
+**Fix.** The popover points at the nearest visible edge while its mark is out of sight, and follows the mark while the page scrolls (`src/ui/placeholder_tools.rs`).
+
+**Evidence.** Development container, debug build. Red first, twice: the new step of `tests/keyboard_smoke.py` failed with no `focus editor` after Escape. Green afterwards, in the plain and fixture builds. For this and the removal of the notes link: 391 application tests, both application smokes (equal to their golden files apart from the accessibility bus line), Clippy with `-D warnings`, rustfmt and the Python contract tests.
+
+**Not run.** Italian smoke, release-profile smoke and Flatpak (CI decides), real GNOME, Orca.
+
+**Next step.** Milestone 8, when the owner asks for it.
+
+## New Placeholder row removed from the MARGIN pane (2026-12-26)
+
+Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has no such button and wants the bottom of the pane to add a card to the chapter instead.
+
+**Changes.**
+- The row at the bottom of MARGIN is gone. Shift+Ctrl+X and New Placeholder in the context menu of the text stay.
+- A chapter with no placeholders shows one dim line with the shortcut under the Placeholders heading, as NEO does. The owner has not commented on this line; it is the label `hint` of `src/ui/placeholder_tools.rs` and can go on its own.
+- The button that adds a card to the current chapter is in the plan as part of lane 8-D. The owner then approved the names: Sections (Sezioni), New Section (Nuova sezione), Sketch (Traccia) and the prompt "What happens in this section?" ("Che cosa succede in questa sezione?"); they are in the design bible 6.3. The names of the chapter's own note and of the Cards view are open.
+
+**Evidence.** Development container, debug build. The new check of the hint in `src/ui/smoke/author_tools.rs` failed on a first version that used the placeholder widget of the list, which `remove_all` takes away. Green afterwards: 391 application tests, the application and keyboard smokes in the plain and fixture builds, Clippy with `-D warnings`, rustfmt, the Python contract tests.
+
+**Mockups.** 01 captured again (Xvfb, 1440 x 900) and compared by eye: the link and the row are absent by the owner's decisions; no other new deviation. A chapter without placeholders was captured and looked at too; no mockup shows it.
+
+**Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca.

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:27+0000\n"
+"POT-Creation-Date: 2026-12-25 23:45+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -841,7 +841,7 @@ msgstr "Manoscritto"
 msgid "Chapter title"
 msgstr "Titolo del capitolo"
 
-#: src/ui/book_shell.rs src/ui/placeholder_tools.rs
+#: src/ui/book_shell.rs
 msgid "New Placeholder"
 msgstr "Nuovo segnaposto"
 
@@ -930,10 +930,6 @@ msgid "Show Chapter Notes"
 msgstr "Mostra le note del capitolo"
 
 #: src/ui/note_tools.rs
-msgid "{chapter} notes page"
-msgstr "Pagina delle note · {chapter}"
-
-#: src/ui/note_tools.rs
 msgid "What happens here"
 msgstr "Che cosa succede qui"
 
@@ -961,6 +957,10 @@ msgstr "Nessun segnaposto aperto"
 #: src/ui/placeholder_tools.rs
 msgid "Placeholders"
 msgstr "Segnaposto"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} lascia un promemoria al cursore"
 
 #: src/ui/placeholder_tools.rs
 msgctxt "state of a placeholder"

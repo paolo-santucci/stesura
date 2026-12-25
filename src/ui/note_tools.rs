@@ -1,5 +1,5 @@
-//! The author's notes: the Notes view, the short notes under the chapter rows
-//! and the link in the MARGIN pane (NOT-01, bible 6.3, mockup 14).
+//! The author's notes: the Notes view and the short notes under the chapter rows
+//! (NOT-01, bible 6.7, mockup 14).
 //!
 //! The Notes view shows one page of notes: that of the caret's chapter, which it
 //! follows, or that of the book. Every note is an editor of its own, whose text
@@ -20,8 +20,7 @@ use uuid::Uuid;
 use super::book_editor::BookEditor;
 use super::edit_bridge::sanitize_paste;
 use super::go_to_place::GoToPlace;
-use super::hosts::margin_host::MarginSection;
-use super::hosts::slots::{order_of, MARGIN_ORDER, VIEW_ORDER};
+use super::hosts::slots::{order_of, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
 use super::hosts::{HostItem, Owner};
 use super::note_popover::{Answer, NotePopover};
@@ -31,8 +30,6 @@ use super::{chapter_label, error_text, style};
 
 /// The id of the view.
 const NOTES: &str = "notes";
-/// The id of the link in the MARGIN pane.
-const LINK: &str = "notes-link";
 /// Letters of a note that Go to shows.
 const PREVIEW_CHARS: usize = 60;
 /// Space between the notes of one page.
@@ -67,8 +64,6 @@ pub(super) struct NoteTools {
     book_page: Cell<bool>,
     /// The caret's chapter when the page was last brought up to date.
     chapter: Cell<Uuid>,
-    link: gtk::ListBox,
-    link_label: gtk::Label,
     outline: Rc<NotePopover>,
 }
 
@@ -103,7 +98,7 @@ fn slots_of(page: Option<Uuid>, notes: &[&Note]) -> Vec<NoteSlot> {
 }
 
 impl NoteTools {
-    /// Adds the view and the MARGIN link to the hosts of the book.
+    /// Adds the view to the hosts of the book.
     pub(super) fn install(editor: &Rc<BookEditor>, undo_toast: Rc<UndoToast>) -> Rc<Self> {
         let toggle = gtk::Button::builder().halign(gtk::Align::Center).build();
         toggle.add_css_class("flat");
@@ -114,12 +109,6 @@ impl NoteTools {
         layer.widget().set_widget_name("notes-page");
         layer.content().append(&toggle);
         layer.content().append(&notes);
-        let link_label = gtk::Label::builder()
-            .xalign(0.0)
-            .hexpand(true)
-            .wrap(true)
-            .build();
-        let link = link_list(&link_label);
         let this = Rc::new(Self {
             editor: Rc::downgrade(editor),
             undo_toast,
@@ -130,8 +119,6 @@ impl NoteTools {
             shown: RefCell::new(None),
             book_page: Cell::new(false),
             chapter: Cell::new(editor.shown_chapter()),
-            link,
-            link_label,
             outline: NotePopover::new(editor.page().book_pane.widget(), false),
         });
         this.connect(editor);
@@ -146,12 +133,6 @@ impl NoteTools {
             if let Some(this) = weak.upgrade() {
                 this.book_page.set(!this.book_page.get());
                 this.refresh();
-            }
-        });
-        let weak = Rc::downgrade(self);
-        self.link.connect_row_activated(move |_, _| {
-            if let Some(this) = weak.upgrade() {
-                this.show_page(Some(this.chapter.get()));
             }
         });
         let weak = Rc::downgrade(self);
@@ -182,22 +163,11 @@ impl NoteTools {
             focus: Some(self.layer.sheet().clone().upcast()),
             follows_caret: true,
         };
-        let section = MarginSection {
-            id: LINK,
-            owner: Owner::Shell,
-            order: order_of(MARGIN_ORDER, LINK),
-            heading: String::new,
-            widget: self.link.clone().upcast(),
-        };
-        let hosts = &editor.page().hosts;
-        for (slot, item) in [
-            ("view", HostItem::View(view)),
-            ("margin", HostItem::Margin(section)),
-        ] {
-            hosts
-                .register(slot, item)
-                .expect("the notes are registered once per book");
-        }
+        editor
+            .page()
+            .hosts
+            .register("view", HostItem::View(view))
+            .expect("the notes are registered once per book");
     }
 
     /// The notes of the whole book, for Go to.
@@ -295,7 +265,7 @@ impl NoteTools {
         editor.text.grab_focus();
     }
 
-    /// Brings the page, its heading and the MARGIN link up to date.
+    /// Brings the page and its heading up to date.
     fn refresh(self: &Rc<Self>) {
         let Some(editor) = self.editor.upgrade() else {
             return;
@@ -354,7 +324,7 @@ impl NoteTools {
         let number = chapter_label::numbered(index.unwrap_or(0) + 1);
         let title = index.and_then(|index| manifest.chapters[index].title.as_deref());
         let place = match page {
-            Some(_) => number.clone(),
+            Some(_) => number,
             None => gettext("Book"),
         };
         let heading = match page {
@@ -369,8 +339,6 @@ impl NoteTools {
             None => gettext("Show Chapter Notes"),
         };
         self.toggle.set_label(&other);
-        let link = gettext("{chapter} notes page").replace("{chapter}", &number);
-        self.link_label.set_label(&link);
     }
 
     fn build_editors(self: &Rc<Self>, slots: &[NoteSlot]) {
@@ -577,19 +545,6 @@ fn prompt_for(text: &gtk::TextView) -> gtk::Label {
     show(&buffer);
     buffer.connect_changed(show);
     prompt
-}
-
-/// The link to the notes page of the chapter, as a list of one row.
-fn link_list(label: &gtk::Label) -> gtk::ListBox {
-    let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    line.append(&gtk::Image::from_icon_name("text-x-generic-symbolic"));
-    line.append(label);
-    let item = style::section_item();
-    item.append(&line);
-    let list = style::section_list();
-    list.append(&item);
-    list.update_property(&[gtk::accessible::Property::Label(&view_title())]);
-    list
 }
 
 /// The first words of a note, on one line.

@@ -51,7 +51,7 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
 /// The views the shell registers for every book.
 pub(super) const SHELL_VIEWS: [&str; 3] = ["manuscript", "notes", "darlings"];
 /// The MARGIN sections the shell registers for every book.
-pub(super) const SHELL_MARGIN: [&str; 3] = ["placeholders", "darlings", "notes-link"];
+pub(super) const SHELL_MARGIN: [&str; 2] = ["placeholders", "darlings"];
 
 /// What a book without optional modules shows: a switcher for the views of the
 /// shell, and a main menu of exactly Format and Chapter.

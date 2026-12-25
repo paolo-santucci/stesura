@@ -312,14 +312,14 @@ A lane is a part of a phase that one contributor can build and test on its own b
 | Phase | Mockups checked (`design/mockups/`) | What the phase adds against them |
 |-------|--------------------------------------|----------------------------------|
 | 6A | 01, 02, 03, 09, 12, 21, 23 to 28 | Hosts (view stack, MARGIN sections, grouped menus, Preferences with Features); header capitalisation; Rename in the row menu (08); short corner status; first recorded check of every screen already built |
-| 7 | 01, 08, 11, 14, 17 | Notes view; chapter note under each BOOK row; placeholder popover; MARGIN sections Placeholders and Darlings from this chapter, with the notes page link; Darlings view; Move to Darlings in the row menu; view switcher becomes visible |
-| 8 | 15, 16 | Outline as list and as cards; Outline in the view switcher |
+| 7 | 01, 08, 11, 14, 17 | Notes view; chapter note under each BOOK row; placeholder popover; MARGIN sections Placeholders and Darlings from this chapter (the notes page link was removed by the owner on 2026-12-26); Darlings view; Move to Darlings in the row menu; view switcher becomes visible |
+| 8 | 01, 15, 16 | Outline as list and as cards; section cards in MARGIN with the Cards module on; Outline in the view switcher |
 | 9 | none | Spelling underline and suggestions menu, by the design bible |
 | 10 | none (22 for the page settings it needs) | Single and facing page views, by the design bible |
 | 11 | none | Preview and export, by the design bible; Export entry in the main menu (12) |
 | 12 | all delivered | One recorded check of every delivered screen on the candidate |
 | 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf |
-| 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; section cards in MARGIN; loose cards; covers |
+| 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; loose cards; covers |
 | 15 | 08 | Export Chapter… in the row menu |
 | 16 | all | Final check of every mockup as part of the parity audit |
 
@@ -436,7 +436,7 @@ Revision of 2026-12-24, requested by the owner after the mockup set and the comp
 | Change | Sections | Effect on phases |
 |--------|----------|------------------|
 | Mockups become the visual reference, with a recorded check per interface phase | D-11, FR-38, §5.1, §5.4, §6.1, R-21, R-23 | Every interface phase gains the check; phase 12 and phase 16 run it on everything delivered |
-| BOOK pane, MARGIN cards, split button, Page Kind…, short corner status and label capitalisation recorded | D-12, FR-31, FR-37 | The parts that need no new data move to phase 6A; page kinds stay in phase 13 (DOC-04), section cards in MARGIN in phase 14 (OUT-08) |
+| BOOK pane, MARGIN cards, split button, Page Kind…, short corner status and label capitalisation recorded | D-12, FR-31, FR-37 | The parts that need no new data move to phase 6A; page kinds stay in phase 13 (DOC-04), section cards in MARGIN in phase 8 (OUT-08; moved from phase 14 by the owner on 2026-12-26) |
 | New phase 6A, shell hosts and mockup alignment | FR-36, FR-37, §6, §6.1 | Runs right after owner check 1; the interface lanes of phases 7 to 11 depend on it; their core lanes do not |
 | Parallel lanes | §6.2, R-22, glossary | Phases are split into lanes in the plan; no requirement is added or removed |
 

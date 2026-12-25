@@ -1672,6 +1672,24 @@ Requirement IDs: FR-18, FR-22, FR-27 (bible 4.4). Owner request in the project c
 
 **Next step.** Merge PR #38, PR #39, then PR #40; then Milestone 7.
 
+## Faster pull request validation (2026-12-25)
+
+Requirement IDs: CI-01. Owner request, 2026-12-25: every week, make the actions faster and avoid duplicate runs, above all for pull requests.
+
+**Changes.**
+- `application.yml`: the single `checks` job is split into `lint`, `tests`, `tests-all-features`, `smoke`, `smoke-fixture` and `release`, which run in parallel. `checks` stays the required check: it always runs and passes only when all of them passed, or when `changes` found nothing for the application to check.
+- Compiled dependencies are cached per job (`actions/cache`), and Cargo uses every core of the runner instead of two.
+- Two repeated test runs are gone. "Core with fixture" is part of the workspace run with all features. "Workspace tests, no optional feature" is the two counted runs, because every feature is off by default (`tests/test_features.py`). The core crate with `fixture` is no longer compiled on its own.
+- `flatpak.yml` runs only when something that goes into the bundle changed, and the manifest no longer limits Cargo to two jobs.
+- `container.yml` no longer deletes preinstalled software to make space: 104 GB were free after the removal, for a 6.5 GB image, and it took 37 s to 141 s.
+- `native-pagination-spike.yml`: a new push cancels the older run.
+
+**Evidence.** Before: the ten successful pull request runs of 2026-12-25 that ran the checks took 568 s to 825 s, median 669 s. After, commit 57a4491, five jobs and an empty cache: application 301 s, all jobs green ([run](https://github.com/paolo-santucci/stesura/actions/runs/51831036358)); Flatpak 269 s, green ([run](https://github.com/paolo-santucci/stesura/actions/runs/51831036461)). `tests` was the longest job (247 s), so the run with all features then moved to a job of its own. Its first run, on 49998b7, failed because that job lacked Pandoc, which the core tests require in CI; `checks` turned red with it, as intended. The job now installs Pandoc and a contract test, seen failing first, requires it. The times of a green run with a filled cache are in PR #44. The contract tests in `tests/test_packaging.py` failed on the new layout first and now reject a job missing from `checks`, a job that may fail, and a `checks` that may be skipped.
+
+**Not done.** `main` still runs the checks after a merge, even when the pull request tested the same tree: the exact commit keeps its own evidence, and that run fills the cache that pull requests read.
+
+**Next step.** The weekly pass measures the last seven days again.
+
 ## Container correction: starting Docker in a cloud session (2026-12-25)
 
 Requirement IDs: CI-01, NFR-06 (documentation only). The "Cloud" block of `CONTAINER.md` started Docker with `service docker start`, which fails on the cloud VM (`ulimit: error setting limit (Operation not permitted)`); that path was recorded as not observed in the earlier container checkpoint. The block now starts `dockerd` directly and waits for it for up to 60 s. Evidence: the block, extracted from the file, was run on a resumed VM with Docker stopped: exit 0 in 15 s, bootstrap included, container running as `dev`. `docker pull` in the block is still not exercised.

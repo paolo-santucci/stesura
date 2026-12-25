@@ -88,10 +88,10 @@ jobs:
       - name: Lint container scripts
         run: shellcheck -x --source-path=container/common container/*.sh
 
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
+      # The runner has room for the image several times over, so nothing is
+      # removed to make space (that took up to 141 s). Kept as a diagnostic.
+      - name: Report disk space
+        run: df -h /
 
       # GHCR image names must be lowercase; repository owners need not be.
       - name: Resolve image name

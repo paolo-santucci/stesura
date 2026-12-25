@@ -55,64 +55,91 @@ fn section_title(section: Section) -> String {
     }
 }
 
-/// Groups the table by section for the dialog.
+/// A row that is not in the table: the accelerator of a feature action the
+/// registry offers. It has no action name, so `is_present` never sees it.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct ExtraShortcut {
+    pub(super) label: String,
+    /// GTK accelerator strings separated by a space, as `AdwShortcutsItem` expects.
+    pub(super) accelerator: String,
+    pub(super) section: Section,
+}
+
+/// Groups the table by section for the dialog, keeping what the window offers.
 ///
-/// Every entry is listed, including those with no accelerator, so that the
-/// list of actions equals the table; the dialog itself skips the rows without
-/// an accelerator (see `build`).
+/// A table entry stays when `is_present(entry.action)` holds, so no row lists an
+/// action the window lacks. Each extra is appended after the table rows of its
+/// section (its `ShortcutItem::action` is empty). A section left with no row is
+/// dropped. Entries with no accelerator are kept so that the list of actions
+/// equals the table; the dialog itself skips them (see `build`).
 ///
 /// # Errors
 ///
-/// `SectionsFault::MissingLabel` for the first entry, in table order, whose
+/// `SectionsFault::MissingLabel` for the first kept entry, in table order, whose
 /// label is empty.
-pub(super) fn sections(table: &[ShortcutEntry]) -> Result<Vec<ShortcutGroup>, SectionsFault> {
-    let mut items: Vec<(Section, ShortcutItem)> = Vec::with_capacity(table.len());
-    for entry in table {
-        let label = (entry.label)();
-        if label.is_empty() {
-            return Err(SectionsFault::MissingLabel(entry.action));
-        }
-        items.push((
-            entry.section,
-            ShortcutItem {
+pub(super) fn visible_rows(
+    table: &[ShortcutEntry],
+    extras: &[ExtraShortcut],
+    is_present: &dyn Fn(&str) -> bool,
+) -> Result<Vec<ShortcutGroup>, SectionsFault> {
+    // One pass per section keeps the table order inside each group; the table
+    // rows of a section are collected first, then its extras.
+    let mut groups = Vec::new();
+    for section in SECTION_ORDER {
+        let mut items = Vec::new();
+        for entry in table
+            .iter()
+            .filter(|entry| entry.section == section && is_present(entry.action))
+        {
+            let label = (entry.label)();
+            if label.is_empty() {
+                return Err(SectionsFault::MissingLabel(entry.action));
+            }
+            items.push(ShortcutItem {
                 action: entry.action,
                 label,
                 accelerators: entry.accelerators.join(" "),
-            },
-        ));
-    }
-
-    // One pass per section keeps the table order inside each group.
-    let mut groups = Vec::new();
-    for section in SECTION_ORDER {
-        let rows: Vec<ShortcutItem> = items
-            .iter()
-            .filter(|(owner, _)| *owner == section)
-            .map(|(_, item)| ShortcutItem {
-                action: item.action,
-                label: item.label.clone(),
-                accelerators: item.accelerators.clone(),
-            })
-            .collect();
-        if !rows.is_empty() {
-            groups.push(ShortcutGroup {
-                section,
-                items: rows,
             });
+        }
+        for extra in extras.iter().filter(|extra| extra.section == section) {
+            items.push(ShortcutItem {
+                action: "",
+                label: extra.label.clone(),
+                accelerators: extra.accelerator.clone(),
+            });
+        }
+        if !items.is_empty() {
+            groups.push(ShortcutGroup { section, items });
         }
     }
     Ok(groups)
 }
 
-/// Builds the dialog from `table`. Rows without an accelerator are left out:
-/// a shortcuts window lists keys, and those actions live in the primary menu.
+/// Groups the whole table by section, as if every action were present. Tests
+/// use it to check the table itself; the dialog goes through `visible_rows`.
 ///
 /// # Errors
 ///
-/// Propagates `sections`.
-pub(super) fn build(table: &[ShortcutEntry]) -> Result<adw::ShortcutsDialog, SectionsFault> {
+/// Propagates `visible_rows`.
+#[cfg(test)]
+pub(super) fn sections(table: &[ShortcutEntry]) -> Result<Vec<ShortcutGroup>, SectionsFault> {
+    visible_rows(table, &[], &|_| true)
+}
+
+/// Builds the dialog from `table` and `extras`, listing only the actions
+/// `is_present` accepts. Rows without an accelerator are left out: a shortcuts
+/// window lists keys, and those actions live in the primary menu.
+///
+/// # Errors
+///
+/// Propagates `visible_rows`.
+pub(super) fn build(
+    table: &[ShortcutEntry],
+    extras: &[ExtraShortcut],
+    is_present: &dyn Fn(&str) -> bool,
+) -> Result<adw::ShortcutsDialog, SectionsFault> {
     let dialog = adw::ShortcutsDialog::new();
-    for group in sections(table)? {
+    for group in visible_rows(table, extras, is_present)? {
         let section = adw::ShortcutsSection::new(Some(&section_title(group.section)));
         for item in group
             .items
@@ -203,6 +230,105 @@ mod tests {
 
         let order: Vec<Section> = groups.iter().map(|group| group.section).collect();
         assert_eq!(order, [Section::General, Section::View]);
+    }
+
+    /// Four entries over three sections; `win.d` is alone in its section.
+    fn fixture_table() -> [ShortcutEntry; 4] {
+        [
+            bare("win.preferences", || "Preferences".into(), Section::General),
+            bare("win.undo", || "Undo".into(), Section::Editing),
+            bare("win.redo", || "Redo".into(), Section::Editing),
+            bare("win.d", || "D".into(), Section::View),
+        ]
+    }
+
+    fn actions_of(groups: &[ShortcutGroup], section: Section) -> Vec<&'static str> {
+        groups
+            .iter()
+            .filter(|group| group.section == section)
+            .flat_map(|group| group.items.iter().map(|item| item.action))
+            .collect()
+    }
+
+    #[test]
+    fn an_absent_action_gets_no_row() {
+        let table = fixture_table();
+
+        let groups = visible_rows(&table, &[], &|name| name != "win.preferences").expect("labels");
+
+        assert!(actions_of(&groups, Section::General).is_empty());
+        assert!(groups.iter().all(|group| group.section != Section::General));
+    }
+
+    #[test]
+    fn a_present_action_keeps_its_row_in_its_section() {
+        let table = fixture_table();
+
+        let groups = visible_rows(&table, &[], &|_| true).expect("labels");
+
+        assert_eq!(actions_of(&groups, Section::General), ["win.preferences"]);
+    }
+
+    #[test]
+    fn an_extra_follows_the_table_rows_of_its_section() {
+        let table = fixture_table();
+        let extras = [ExtraShortcut {
+            label: "Extra".into(),
+            accelerator: "<Primary>e".into(),
+            section: Section::Editing,
+        }];
+
+        let groups = visible_rows(&table, &extras, &|_| true).expect("labels");
+
+        let editing = groups
+            .iter()
+            .find(|group| group.section == Section::Editing)
+            .expect("editing group");
+        let labels: Vec<&str> = editing
+            .items
+            .iter()
+            .map(|item| item.label.as_str())
+            .collect();
+        assert_eq!(labels, ["Undo", "Redo", "Extra"]);
+        assert_eq!(editing.items[2].accelerators, "<Primary>e");
+    }
+
+    #[test]
+    fn a_section_with_every_entry_absent_and_no_extra_is_dropped() {
+        let table = fixture_table();
+
+        let groups = visible_rows(&table, &[], &|name| name != "win.d").expect("labels");
+
+        assert!(groups.iter().all(|group| group.section != Section::View));
+    }
+
+    #[test]
+    fn an_extra_keeps_a_section_whose_entries_are_all_absent() {
+        let table = fixture_table();
+        let extras = [ExtraShortcut {
+            label: "Extra".into(),
+            accelerator: "<Primary>e".into(),
+            section: Section::View,
+        }];
+
+        let groups = visible_rows(&table, &extras, &|name| name != "win.d").expect("labels");
+
+        let view = groups
+            .iter()
+            .find(|group| group.section == Section::View)
+            .expect("view group");
+        assert_eq!(view.items.len(), 1);
+    }
+
+    #[test]
+    fn no_extras_and_everything_present_equals_the_shipped_sections() {
+        let all = visible_rows(SHORTCUTS, &[], &|_| true).expect("labels");
+
+        assert_eq!(all, sections(SHORTCUTS).expect("labels"));
+        assert_eq!(
+            all.iter().map(|group| group.items.len()).sum::<usize>(),
+            SHORTCUTS.len()
+        );
     }
 
     #[test]

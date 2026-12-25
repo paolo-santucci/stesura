@@ -40,19 +40,44 @@ impl FeatureAction {
     }
 }
 
-/// Registers `win.<name>` with its accelerator for each action in
-/// `registry.offered_actions(states, platform)` and nothing else.
+/// The names of the actions one call of [`register`] added to a window.
 ///
-/// Call it once when the window is built. A caller that later changes the
-/// states must first remove the actions registered here
-/// (`remove_action` and an empty accelerator list), then call it again.
+/// Keep the handle for as long as the actions may have to go: a caller that
+/// changes the feature states calls [`FeatureActions::unregister`], then
+/// `register` again with the new states.
+#[derive(Debug, Default)]
+pub(super) struct FeatureActions {
+    names: Vec<&'static str>,
+}
+
+impl FeatureActions {
+    /// Removes exactly the actions and accelerators this handle registered.
+    ///
+    /// It may be called any number of times: the first call removes, later ones
+    /// find nothing and change nothing. Actions and accelerators of the shell
+    /// are never touched, because only the names the handle holds are removed.
+    pub(super) fn unregister(&self, window: &adw::ApplicationWindow, app: &adw::Application) {
+        for name in &self.names {
+            window.remove_action(name);
+            app.set_accels_for_action(&format!("win.{name}"), &[]);
+        }
+    }
+}
+
+/// Registers `win.<name>` with its accelerator for each action in
+/// `registry.offered_actions(states, platform)` and nothing else, and returns
+/// the handle that removes them again.
+///
+/// Call it when the window is built. A caller that later changes the states
+/// calls `unregister` on the previous handle first, then this function again.
 pub(super) fn register(
     window: &adw::ApplicationWindow,
     app: &adw::Application,
     registry: &FeatureRegistry,
     states: &FeatureStates,
     platform: Platform,
-) {
+) -> FeatureActions {
+    let mut names = Vec::new();
     // Each offered action gets one GAction; one without a handler is skipped,
     // which the tests rule out for every compiled-in descriptor.
     for offered in registry.offered_actions(states, platform) {
@@ -63,7 +88,9 @@ pub(super) fn register(
         action.connect_activate(move |_, _| handler.activate());
         window.add_action(&action);
         app.set_accels_for_action(&format!("win.{}", offered.name), &[offered.accelerator]);
+        names.push(offered.name);
     }
+    FeatureActions { names }
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
 Launch: the shelf buttons work on an application started like the binary
+Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
 Continuous editor: open three chapters, buffer equals projection
 Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo
 Continuous editor: cross-chapter selection and boundary join
@@ -8,4 +9,5 @@ Continuous editor: sheets align with text
 Continuous editor: panes, status and caret return
 Continuous editor: chapter headings in the accessibility tree
 Save failure: banner, retry, reconcile, guarded close
+Preferences: absent with no optional module
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

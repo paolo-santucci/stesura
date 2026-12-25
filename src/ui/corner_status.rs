@@ -7,15 +7,18 @@
 //! polite live region: the presenter announces only what [`announcement`]
 //! returns (a save error, at once) and reads the counts on request.
 
-// The window composition arrives in a later M6 task; until then only the tests
-// call this module.
-
 use gettextrs::{ngettext, pgettext};
 use stesura_core::editing_session::FlushState;
 
 /// Width in sp below which both labels move into the header subtitle
-/// (`breakpoint.compact`, bible section 5).
-const COMPACT_BREAKPOINT_SP: u32 = 600;
+/// (`breakpoint.compact`, bible section 5). The only definition: the window
+/// builds its breakpoint from it.
+pub(super) const COMPACT_BREAKPOINT_SP: u32 = 600;
+
+/// Distance of the desk labels from the window edge (bible 5 `space.unit`
+/// steps). It also bounds the full right label: it needs that distance on
+/// both of its sides ([`corner_form`]).
+pub(super) const DESK_LABEL_MARGIN: i32 = 12;
 
 /// Digits per group of the total word count.
 const DIGIT_GROUP: usize = 3;
@@ -84,13 +87,43 @@ pub(super) fn placement(width_sp: u32, pane_open: bool) -> Placement {
     Placement::Desk
 }
 
+/// How much of the right label the desk shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CornerForm {
+    /// Total words and save state.
+    Full,
+    /// The save state alone (bible 6.2), when the desk margin is too narrow.
+    Short,
+}
+
+/// Chooses the form of the right desk label.
+///
+/// * `desk_margin_px`: the free desk width at the right of the visible sheet.
+/// * `full_label_px`: the text width of the full label.
+///
+/// The label is shown in full only when the margin holds it and
+/// [`DESK_LABEL_MARGIN`] on each side; a margin exactly that wide still
+/// keeps the full form, one pixel less gives the short one. The sum is
+/// taken in 64 bits so that no input overflows.
+pub(super) fn corner_form(desk_margin_px: i32, full_label_px: i32) -> CornerForm {
+    let needed = i64::from(full_label_px) + 2 * i64::from(DESK_LABEL_MARGIN);
+    if i64::from(desk_margin_px) < needed {
+        return CornerForm::Short;
+    }
+    CornerForm::Full
+}
+
 /// The two corner labels, already translated.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct CornerText {
     /// Chapter and position, bottom left.
     pub(super) left: String,
     /// Total words and save state, bottom right.
     pub(super) right: String,
+    /// The save state alone, the right label at a narrow desk margin. Until
+    /// the words written today exist (M14) it has no count: the book total is
+    /// not the figure bible 6.2 puts beside the state in its short form.
+    pub(super) right_short: String,
 }
 
 impl CornerText {
@@ -107,7 +140,11 @@ impl CornerText {
         let right = pgettext("corner status", "{words} · {state}")
             .replace("{words}", &words_label(total_words))
             .replace("{state}", &state.label());
-        CornerText { left, right }
+        CornerText {
+            left,
+            right,
+            right_short: state.label(),
+        }
     }
 
     /// Both labels in one line for the header subtitle.
@@ -232,6 +269,52 @@ mod tests {
             corner.subtitle(),
             "Arrival \u{b7} 3 \u{b7} 150,000 words \u{b7} Saved"
         );
+    }
+
+    #[test]
+    fn the_two_constants_have_their_bible_values() {
+        assert_eq!(COMPACT_BREAKPOINT_SP, 600);
+        assert_eq!(DESK_LABEL_MARGIN, 12);
+    }
+
+    #[test]
+    fn full_form_needs_the_label_plus_both_desk_margins() {
+        // Equality keeps the full form: the comparison is strict.
+        assert_eq!(corner_form(224, 200), CornerForm::Full);
+        assert_eq!(corner_form(223, 200), CornerForm::Short);
+        assert_eq!(corner_form(0, 200), CornerForm::Short);
+        assert_eq!(corner_form(-40, 200), CornerForm::Short);
+        assert_eq!(corner_form(10_000, 200), CornerForm::Full);
+        assert_eq!(corner_form(24, 0), CornerForm::Full);
+        assert_eq!(corner_form(23, 0), CornerForm::Short);
+    }
+
+    #[test]
+    fn corner_form_does_not_overflow_at_the_extremes() {
+        assert_eq!(corner_form(0, i32::MAX), CornerForm::Short);
+        assert_eq!(corner_form(i32::MAX - 1, i32::MAX), CornerForm::Short);
+        assert_eq!(corner_form(0, i32::MIN), CornerForm::Full);
+        assert_eq!(corner_form(i32::MIN, i32::MIN), CornerForm::Short);
+    }
+
+    #[test]
+    fn the_short_form_is_the_save_state_alone() {
+        use SaveState::*;
+        for state in [Saved, Saving, NotSaved] {
+            let corner = text(state);
+            assert_eq!(corner.right_short, state.label());
+            assert!(!corner.right_short.is_empty());
+            assert!(!corner.right_short.chars().any(|c| c.is_ascii_digit()));
+            assert_eq!(corner.left, text(Saved).left);
+        }
+        assert_ne!(text(Saved).right_short, text(NotSaved).right_short);
+    }
+
+    #[test]
+    fn the_subtitle_uses_the_full_right_text() {
+        let corner = text(SaveState::NotSaved);
+        assert!(corner.subtitle().contains("150,000 words"));
+        assert!(!corner.right.is_empty());
     }
 
     #[test]

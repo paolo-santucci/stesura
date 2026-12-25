@@ -12,6 +12,7 @@ The parsing, waiting and process tests of this file need no display:
     python3 -m unittest discover -s tests -p keyboard_smoke.py
 """
 import argparse
+import ast
 import contextlib
 import ctypes
 import ctypes.util
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP_TIMEOUT = 5.0
@@ -53,10 +55,21 @@ ACTIONS = (
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
+    "win.preferences", "win.show-view",
 )
+# Actions that exist only while an optional module is compiled in: the plain
+# build has neither (FR-18, HD-13), so its keys must stay quiet instead.
+FIXTURE_ONLY_ACTIONS = ("win.preferences", "win.show-view")
+# Actions the keys drive that the shortcut table does not list. A name here
+# needs a step that presses its key; the vocabulary test compares both lists.
+EXTRA_ACTIONS = ("win.show-view",)
+
 # The F6 regions besides the page, in bible 6.1 order (the page is "editor").
 # The app names their widgets so that a `focus` line can carry them.
 REGION_FOCUS_NAMES = ("corner-status", "book-pane", "margin-pane", "header-bar")
+# What the report names the focus on a MARGIN section row, one level inside
+# the pane that F6 reaches (FR-10, spec 5.1.11: the pane root stays the target).
+MARGIN_SECTION_FOCUS = "margin-section"
 
 
 class SmokeFailure(Exception):
@@ -72,6 +85,80 @@ def action_line(name):
     if name not in ACTIONS:
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
+
+
+def undriven_actions(driven, fixture, actions=ACTIONS):
+    """The actions of the build that no step drove, sorted.
+
+    The fixture-only actions are required only in the fixture build.
+    """
+    required = [
+        name for name in actions if fixture or name not in FIXTURE_ONLY_ACTIONS
+    ]
+    return sorted(name for name in required if name not in driven)
+
+
+def check_driven(driven, fixture, actions=ACTIONS):
+    """Fails naming every action no step of the run drove (NFR-01).
+
+    # Raises
+    SmokeFailure listing the actions that have no key path in the run.
+    """
+    missing = undriven_actions(driven, fixture, actions)
+    if missing:
+        raise SmokeFailure(f"no step drove the action(s): {', '.join(missing)}")
+
+
+def check_accessible_names(lines):
+    """Fails naming the type of every control the app reported without a name.
+
+    The app writes `unnamed <WidgetType>` for a control of the tree dump that
+    has no accessible name (NFR-01).
+
+    # Raises
+    SmokeFailure listing each widget type once, in first-seen order.
+    """
+    types = []
+    for line in lines:
+        kind = line.removeprefix("unnamed ") if line.startswith("unnamed ") else None
+        if kind is not None and kind not in types:
+            types.append(kind)
+    if types:
+        raise SmokeFailure(f"controls without an accessible name: {', '.join(types)}")
+
+
+def manifest_titles(library):
+    """Every title a `book.toml` of the library holds, books and chapters."""
+    titles = set()
+    for manifest in library.glob("books/*/book.toml"):
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            match = re.fullmatch(r'\s*title = "(.*)"', line)
+            if match:
+                titles.add(match.group(1))
+    return titles
+
+
+def wait_for_titles(report, library, wanted, action, timeout=STEP_TIMEOUT):
+    """Waits until the manifests hold exactly the titles `wanted`.
+
+    # Raises
+    SmokeFailure naming `action` and both title sets after `timeout`.
+    """
+    deadline = report.clock() + timeout
+    while True:
+        titles = manifest_titles(library)
+        if titles == wanted:
+            return
+        if report.clock() >= deadline:
+            raise SmokeFailure(
+                f"{action}: book.toml titles {sorted(titles)}, wanted {sorted(wanted)}"
+            )
+        report.sleep(0.02)
+
+
+def manifest_holds(library, title):
+    """True when a `book.toml` of the library holds exactly this title."""
+    return title in manifest_titles(library)
 
 
 def unmet(lines, expected, visible=True):
@@ -224,6 +311,8 @@ class Keyboard:
 
     def __init__(self, report):
         self.report = report
+        # The actions a step drove, for the check that none was left out.
+        self.driven = set()
 
     def press(self, action, key, *expected, visible=True):
         mark = self.report.mark()
@@ -232,9 +321,11 @@ class Keyboard:
 
     def act(self, name, key, *expected, visible=True):
         """Presses `key` and waits for the report of the action `name` (5.1.11)."""
-        return self.press(
+        lines = self.press(
             f"{key} {name}", key, action_line(name), *expected, visible=visible
         )
+        self.driven.add(name)
+        return lines
 
     def type(self, action, text, *expected):
         mark = self.report.mark()
@@ -361,49 +452,183 @@ def view_steps(keys):
         keys.act("win.toggle-margin-pane", "shift+F9")
 
 
-# How many Down presses reach each menu-only action from the first item of the
-# primary menu, with two chapters and the caret in the last one: the menu lists
-# the table's Format entries and then its Chapters entries, and a disabled item
-# (move down on the last chapter) is skipped by the arrow keys.
-MENU_DOWNS = (
-    ("win.strike", 3), ("win.flush", 4), ("win.poetry", 5), ("win.body-paragraph", 6),
-    ("win.split-chapter", 10), ("win.merge-previous", 11), ("win.delete-chapter", 12),
+# The menu-only actions, reached from the first item of the primary menu.
+MENU_ONLY_ACTIONS = (
+    "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+    "win.split-chapter", "win.merge-previous", "win.delete-chapter",
 )
 
 
-def menu_steps(keys):
-    """The actions that live in the primary menu only, reached with F10."""
-    for name, downs in MENU_DOWNS:
-        keys.press(f"F10 opens the menu for {name}", "F10", "focus header-bar", visible=False)
-        for _ in range(downs):
+def last_menu_line(lines, key):
+    """The last `menu` report line among `lines`, the menu `key` opened.
+
+    # Raises
+    SmokeFailure naming `key` when no menu was reported.
+    """
+    menus = [line for line in lines if line.startswith("menu ")]
+    if not menus:
+        raise SmokeFailure(f"{key}: no `menu` report line, so no menu opened")
+    return menus[-1]
+
+
+def menu_lists(line, action):
+    """True when the `menu` report line lists `action`, enabled or not."""
+    items = line.removeprefix("menu ").split(",")
+    return action in items or f"{action}!" in items
+
+
+def check_menu_lists(line, action, key):
+    """Fails naming `action` and `key` when the menu `key` opened lacks it.
+
+    # Raises
+    SmokeFailure when `line` does not list `action`.
+    """
+    if not menu_lists(line, action):
+        raise SmokeFailure(f"{key}: the menu does not list {action}; menu line {line!r}")
+
+
+def menu_down_count(line, action):
+    """The Down presses from the first item of a menu to `action`.
+
+    `line` is a report line `menu <action>[!],...` in display order, `!` marking
+    an item that is disabled or hidden: the arrow keys skip those, so the count is
+    the index of `action` among the enabled items.
+
+    # Raises
+    SmokeFailure naming `action` when the menu lacks it or lists it disabled.
+    """
+    items = line.removeprefix("menu ").split(",") if line != "menu " else []
+    enabled = [item for item in items if not item.endswith("!")]
+    if action not in enabled:
+        state = "disabled" if action + "!" in items else "not in the menu"
+        raise SmokeFailure(f"{action}: {state}; menu line {line!r}")
+    return enabled.index(action)
+
+
+# What the fixture module adds to the menus, by action (spec FR-33).
+FIXTURE_MAIN_ENTRY = "win.fixture-first"
+FIXTURE_ROW_ENTRY = "win.fixture-second"
+
+
+def menu_steps(keys, fixture):
+    """The actions that live in the primary menu only, reached with F10.
+
+    The Down counts come from the `menu` line the app reports as the menu opens,
+    so a section added to the menu moves them without a literal changing.
+    """
+    for name in MENU_ONLY_ACTIONS:
+        lines = keys.press(
+            f"F10 opens the menu for {name}", "F10",
+            "focus header-bar", "menu *", visible=False,
+        )
+        line = last_menu_line(lines, "F10")
+        if fixture:
+            check_menu_lists(line, FIXTURE_MAIN_ENTRY, "F10")
+        for _ in range(menu_down_count(line, name)):
             send_key("Down")
         # The menu closes on its own; the focus stays on its button in the header.
         keys.act(name, "Return", "focus header-bar", visible=False)
     keys.act("win.new-chapter", "ctrl+shift+n")
 
 
-def region_steps(keys):
+def row_menu_steps(keys):
+    """Shift+F10 on the focused chapter row opens its menu, Escape closes it."""
+    lines = keys.press("Shift+F10 opens the row menu", "shift+F10", "menu *", visible=False)
+    last_menu_line(lines, "Shift+F10")
+    keys.press("Escape closes the row menu", "Escape", visible=False)
+
+
+def to_book_pane(keys):
+    """From the page, F6 visits the corner status and then the BOOK pane."""
+    keys.act("win.next-region", "F6", "focus corner-status")
+    keys.act("win.next-region", "F6", "focus book-pane")
+
+
+# Presses after the row menu opens that reach Rename: Down to it, then Return.
+RENAME_PRESS_LIMIT = 2
+
+
+def rename_steps(keys, library, fixture):
+    """Rename from the row menu with keys alone (FR-29, FR-35, EC-23).
+
+    Escape leaves the title as it was; Return commits the typed one, and the
+    caret is back on the page in both cases.
+    """
+    for attempt, (title, leave) in enumerate((("Discarded", "Escape"), ("Renamed", "Return"))):
+        if attempt:
+            to_book_pane(keys)
+        before = manifest_titles(library)
+        lines = keys.press(
+            "Shift+F10 opens the row menu", "shift+F10", "menu *", visible=False
+        )
+        line = last_menu_line(lines, "Shift+F10")
+        if fixture:
+            check_menu_lists(line, FIXTURE_ROW_ENTRY, "Shift+F10")
+        downs = menu_down_count(line, "win.rename-chapter")
+        if downs + 1 > RENAME_PRESS_LIMIT:
+            raise SmokeFailure(f"Rename needs {downs + 1} presses after the menu opens")
+        for _ in range(downs):
+            send_key("Down")
+        keys.act("win.rename-chapter", "Return", visible=False)
+        keys.type(f"type {title}", title)
+        keys.press(f"{leave} leaves the title", leave, "focus editor", visible=False)
+        wanted = before | {title} if leave == "Return" else before
+        wait_for_titles(keys.report, library, wanted, f"{leave} on Rename")
+
+
+def region_steps(keys, library, fixture):
     """F6 visits the regions in bible 6.1 order; the BOOK pane moves chapters (FR-32, FR-49)."""
     # The menu left the focus on its header button: F6 wraps from there to the page.
     keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.toggle-margin-pane", "shift+F9")
     for name in REGION_FOCUS_NAMES + ("editor",):
         keys.act("win.next-region", "F6", f"focus {name}")
+        if name == "margin-pane" and fixture:
+            keys.press("Tab to the MARGIN section row", "Tab", f"focus {MARGIN_SECTION_FOCUS}")
     keys.act("win.previous-region", "shift+F6", "focus header-bar")
     keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.next-region", "F6", "focus corner-status")
     keys.act("win.next-region", "F6", "focus book-pane")
+    row_menu_steps(keys)
+    rename_steps(keys, library, fixture)
+    to_book_pane(keys)
     keys.act("win.move-chapter-up", "ctrl+shift+Up")
     keys.act("win.move-chapter-down", "ctrl+shift+Down")
 
 
-def action_steps(keys):
+def preferences_steps(keys, fixture):
+    """Ctrl+, opens Preferences only when a module offers a page; Escape closes it.
+
+    The plain build has no `win.preferences`, so the key stays quiet (FR-18, EC-04).
+    """
+    if not fixture:
+        must_stay_quiet(keys, "Ctrl+, without a Preferences page", "ctrl+comma")
+        return
+    keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
+    keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
+
+
+def view_switch_steps(keys, fixture):
+    """Ctrl+2 and Ctrl+1 switch views when a module adds one (FR-03, HD-13).
+
+    With one view `win.show-view` does not exist, so Ctrl+1 stays quiet.
+    """
+    if not fixture:
+        must_stay_quiet(keys, "Ctrl+1 with one view", "ctrl+1")
+        return
+    keys.act("win.show-view", "ctrl+2", "focus *", visible=False)
+    keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+
+
+def action_steps(keys, library, fixture):
     """Every action of spec 5.1.11 by keys alone; ends back in the library."""
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
-    menu_steps(keys)
-    region_steps(keys)
+    preferences_steps(keys, fixture)
+    view_switch_steps(keys, fixture)
+    menu_steps(keys, fixture)
+    region_steps(keys, library, fixture)
     keys.act(
         "win.library", "alt+Left", "page library", "focus title-entry"
     )
@@ -477,8 +702,10 @@ def run_smoke(binary, library, report_path, fixture):
         recovery_steps(keys)
         create_and_open_steps(keys)
         fixture_steps(keys, fixture)
-        action_steps(keys)
+        action_steps(keys, library, fixture)
         retry_steps(keys, library)
+        check_driven(keys.driven, fixture)
+        check_accessible_names(report.lines_since(0))
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
         raise SmokeFailure(f"run took {elapsed:.1f} s, budget {BUDGET:g} s")
@@ -605,7 +832,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted(ACTIONS), sorted(table))
+        self.assertEqual(sorted(ACTIONS), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):
@@ -623,11 +850,218 @@ class VocabularyTests(unittest.TestCase):
 
         self.assertEqual(set(REGION_FOCUS_NAMES) - names, set())
 
+    def test_should_find_the_margin_section_focus_name_in_the_app_report_source(self):
+        constant = re.search(r'MARGIN_SECTION_FOCUS: &str = "([a-z-]+)"', self.SOURCE.read_text())
+
+        self.assertEqual(constant.group(1), MARGIN_SECTION_FOCUS)
+
     def test_should_name_the_five_f6_regions_in_bible_order(self):
         self.assertEqual(
             REGION_FOCUS_NAMES,
             ("corner-status", "book-pane", "margin-pane", "header-bar"),
         )
+
+
+class MenuLinesTests(unittest.TestCase):
+    """A module's entry is found in the `menu` line without any literal count."""
+
+    def test_should_find_an_enabled_entry(self):
+        self.assertTrue(menu_lists("menu win.bold,win.fixture-first", "win.fixture-first"))
+
+    def test_should_find_a_disabled_entry_too(self):
+        self.assertTrue(menu_lists("menu win.bold,win.fixture-first!", "win.fixture-first"))
+
+    def test_should_not_find_an_entry_the_menu_lacks(self):
+        self.assertFalse(menu_lists("menu win.bold", "win.fixture-first"))
+
+    def test_should_not_match_a_longer_action_name(self):
+        self.assertFalse(menu_lists("menu win.fixture-first-more", "win.fixture-first"))
+
+
+class MenuDownCountTests(unittest.TestCase):
+    """The Down presses to a menu item are read from the `menu` line (no display)."""
+
+    # The main menu today: Format (7), Rename, New Chapter, Move Up, Move Down,
+    # Split Chapter, Merge With Previous Chapter, Delete Chapter; the caret is in
+    # the last chapter, so Move Down is disabled.
+    TODAY = "menu " + ",".join([
+        "win.bold", "win.italic", "win.underline", "win.strike", "win.flush",
+        "win.poetry", "win.body-paragraph",
+        "win.rename-chapter", "win.new-chapter", "win.move-chapter-up",
+        "win.move-chapter-down!",
+        "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+    ])
+
+    def test_should_count_the_enabled_items_before_the_action(self):
+        line = "menu win.bold,win.italic,win.strike!,win.flush"
+
+        self.assertEqual(menu_down_count(line, "win.flush"), 2)
+
+    def test_should_count_zero_for_the_first_item(self):
+        line = "menu win.bold,win.italic,win.strike!,win.flush"
+
+        self.assertEqual(menu_down_count(line, "win.bold"), 0)
+
+    def test_should_fail_naming_an_action_the_menu_does_not_list(self):
+        with self.assertRaisesRegex(SmokeFailure, "win.poetry"):
+            menu_down_count("menu win.bold,win.italic", "win.poetry")
+
+    def test_should_fail_naming_an_action_that_is_disabled(self):
+        with self.assertRaisesRegex(SmokeFailure, "win.strike"):
+            menu_down_count("menu win.bold,win.strike!", "win.strike")
+
+    def test_should_raise_the_count_by_the_enabled_items_of_an_inserted_section(self):
+        before = "menu win.bold,win.flush"
+        after = "menu win.new-a,win.new-b,win.off!,win.bold,win.flush"
+
+        self.assertEqual(
+            menu_down_count(after, "win.flush") - menu_down_count(before, "win.flush"), 2
+        )
+
+    def test_should_not_keep_the_hardcoded_down_counts(self):
+        self.assertFalse(hasattr(sys.modules[__name__], "MENU_DOWNS"))
+
+    def test_should_reproduce_the_counts_of_the_literal_table_it_replaces(self):
+        names = (
+            "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+            "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+        )
+
+        counts = [menu_down_count(self.TODAY, name) for name in names]
+
+        self.assertEqual(counts, [3, 4, 5, 6, 10, 11, 12])
+
+    def test_should_take_the_last_menu_line_of_the_lines_a_key_produced(self):
+        lines = ["menu win.old", "focus header-bar", "menu win.a,win.b"]
+
+        self.assertEqual(last_menu_line(lines, "F10"), "menu win.a,win.b")
+
+    def test_should_fail_naming_the_key_when_no_menu_line_was_reported(self):
+        with self.assertRaisesRegex(SmokeFailure, "Shift\\+F10"):
+            last_menu_line(["focus book-pane"], "Shift+F10")
+
+
+class StepCoverageTests(unittest.TestCase):
+    """Every action of the shell has a key path, and the run proves it (NFR-01)."""
+
+    def steps_literals(self):
+        tree = ast.parse(Path(__file__).read_text())
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name.endswith("_steps"):
+                found |= {
+                    part.value
+                    for part in ast.walk(node)
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str)
+                }
+        return found
+
+    def test_should_name_the_actions_of_milestone_6a_in_a_steps_function(self):
+        new = {"win.preferences", "win.show-view", "win.rename-chapter"}
+
+        self.assertEqual(new - self.steps_literals(), set())
+
+    def test_should_list_the_view_action_among_the_extra_actions(self):
+        self.assertEqual(EXTRA_ACTIONS, ("win.show-view",))
+
+    def test_should_pass_when_every_required_action_was_driven(self):
+        self.assertEqual(undriven_actions(set(ACTIONS), fixture=True), [])
+
+    def test_should_fail_naming_an_action_no_step_drove(self):
+        fake = (*ACTIONS, "win.fake-action")
+
+        with self.assertRaisesRegex(SmokeFailure, "win.fake-action"):
+            check_driven(set(ACTIONS), fixture=True, actions=fake)
+
+    def test_should_not_require_the_fixture_only_actions_in_the_plain_build(self):
+        driven = set(ACTIONS) - set(FIXTURE_ONLY_ACTIONS)
+
+        self.assertEqual(undriven_actions(driven, fixture=False), [])
+
+    def test_should_require_the_fixture_only_actions_in_the_fixture_build(self):
+        driven = set(ACTIONS) - set(FIXTURE_ONLY_ACTIONS)
+
+        self.assertEqual(
+            undriven_actions(driven, fixture=True), sorted(FIXTURE_ONLY_ACTIONS)
+        )
+
+    def test_should_record_the_action_a_key_drove(self):
+        report = Report(Path("unused"))
+        keys = Keyboard(report)
+        report.wait = lambda *arguments, **keywords: []
+
+        with unittest.mock.patch(f"{__name__}.send_key"):
+            keys.act("win.undo", "ctrl+z")
+
+        self.assertEqual(keys.driven, {"win.undo"})
+
+
+class AccessibleNameTests(unittest.TestCase):
+    """The app reports a control without an accessible name; the run fails on it."""
+
+    def test_should_accept_a_report_without_unnamed_lines(self):
+        check_accessible_names(["focus editor", "page manuscript"])
+
+    def test_should_fail_naming_the_widget_type_of_an_unnamed_control(self):
+        with self.assertRaisesRegex(SmokeFailure, "AdwSwitchRow"):
+            check_accessible_names(["focus editor", "unnamed AdwSwitchRow"])
+
+    def test_should_name_every_distinct_type_once(self):
+        lines = ["unnamed GtkButton", "unnamed GtkButton", "unnamed GtkModelButton"]
+
+        with self.assertRaisesRegex(SmokeFailure, "GtkButton, GtkModelButton"):
+            check_accessible_names(lines)
+
+
+class WaitForTitlesTests(unittest.TestCase):
+    """The titles a rename leaves in `book.toml` are awaited, not slept for."""
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.library = Path(work.name)
+        self.manifest = self.library / "books" / "b1" / "book.toml"
+        self.manifest.parent.mkdir(parents=True)
+        self.manifest.write_text('title = "Old"\n', encoding="utf-8")
+        self.clock = FakeClock()
+        self.report = Report(self.library / "report", self.clock, self.clock.sleep)
+
+    def test_should_return_when_the_titles_already_match(self):
+        wait_for_titles(self.report, self.library, {"Old"}, "Return on Rename")
+
+    def test_should_fail_naming_the_action_and_both_title_sets(self):
+        with self.assertRaisesRegex(SmokeFailure, "Return on Rename.*Old.*New"):
+            wait_for_titles(self.report, self.library, {"New"}, "Return on Rename")
+
+    def test_should_pick_up_a_title_written_while_waiting(self):
+        def write_later(seconds):
+            self.clock.now += seconds
+            self.manifest.write_text('title = "New"\n', encoding="utf-8")
+
+        self.report.sleep = write_later
+
+        wait_for_titles(self.report, self.library, {"New"}, "Return on Rename")
+
+
+class RenameTitleTests(unittest.TestCase):
+    """Reading a chapter title back from `book.toml` (no display)."""
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.library = Path(work.name)
+        manifest = self.library / "books" / "b1" / "book.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('[[chapters]]\ntitle = "Old"\n', encoding="utf-8")
+
+    def test_should_find_a_title_a_manifest_holds(self):
+        self.assertTrue(manifest_holds(self.library, "Old"))
+
+    def test_should_not_find_a_title_no_manifest_holds(self):
+        self.assertFalse(manifest_holds(self.library, "New"))
+
+    def test_should_not_match_a_title_that_is_only_part_of_another(self):
+        self.assertFalse(manifest_holds(self.library, "Ol"))
 
 
 class ChordTests(unittest.TestCase):

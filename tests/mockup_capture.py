@@ -1,0 +1,52 @@
+"""Capture-size contract for the mockup check (AGENTS.md section 1, spec 5.4).
+
+The mockup check compares a capture of a real run with each owner-approved mockup
+at the mockup's own window size: 1440 x 900, except 27 and 28 at 400 x 860. This
+module holds that contract as pure functions, and reports the state of a directory
+of captures named NN.png. It takes no screenshot itself: a missing capture is
+"not made", never a pass.
+
+    python3 tests/mockup_capture.py DIRECTORY
+"""
+import pathlib
+import sys
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+WIDE = (1440, 900)
+NARROW = (400, 860)
+MOCKUPS = ("01", "02", "03", "08", "09", "12", "21", "23", "24", "25", "26", "27", "28")
+NARROW_MOCKUPS = ("27", "28")
+
+
+def expected_size(number):
+    """The (width, height) a capture of this mockup must have."""
+    return NARROW if number in NARROW_MOCKUPS else WIDE
+
+
+def size_problem(number, data):
+    """None when the PNG bytes have the mockup's size, else the reason they do not."""
+    if data[:8] != PNG_SIGNATURE or data[12:16] != b"IHDR" or len(data) < 24:
+        return "not a PNG"
+    size = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+    if size != expected_size(number):
+        return f"{size[0]} x {size[1]}, expected {expected_size(number)[0]} x {expected_size(number)[1]}"
+    return None
+
+
+def capture_status(number, path):
+    """"made" for a capture of the right size, "wrong size", or "not made" when the file is absent."""
+    path = pathlib.Path(path)
+    if not path.is_file():
+        return "not made"
+    return "wrong size" if size_problem(number, path.read_bytes()) else "made"
+
+
+def main(argv):
+    directory = pathlib.Path(argv[1]) if len(argv) > 1 else pathlib.Path(".")
+    for number in MOCKUPS:
+        print(f"{number}: {capture_status(number, directory / f'{number}.png')}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

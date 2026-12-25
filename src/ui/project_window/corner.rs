@@ -1,0 +1,132 @@
+//! One corner status label of the project window: the desk label and its twin
+//! in the footer of the pane on the same side (FR-48, FR-49).
+//!
+//! The parent module decides where each label is shown (see
+//! [`layout`](super::layout)); this module only owns the widgets.
+
+use std::cell::{Cell, RefCell};
+
+use adw::prelude::*;
+
+use super::super::corner_status::{
+    corner_form, CornerForm, CornerText, Placement, DESK_LABEL_MARGIN,
+};
+
+/// The corner status as the shell last received it, and what the short form
+/// needs to decide: the full text, its width and the desk margin.
+///
+/// The full text stays here because the desk label may show the short form
+/// while the pane footer and the compact subtitle always use the full one.
+pub(super) struct StatusState {
+    /// The last text of both corners, in full.
+    pub(super) text: RefCell<CornerText>,
+    /// Width of the full right text on the desk label, measured once per text.
+    pub(super) full_px: Cell<i32>,
+    /// Free desk width at the right of the visible sheet. Before the first
+    /// layout nothing narrows the label, so it starts at the maximum.
+    pub(super) margin_px: Cell<i32>,
+    /// How many announcements the live region received (observed by the smoke).
+    pub(super) announced: Cell<usize>,
+}
+
+impl StatusState {
+    pub(super) fn new() -> Self {
+        StatusState {
+            text: RefCell::new(CornerText::default()),
+            full_px: Cell::new(0),
+            margin_px: Cell::new(i32::MAX),
+            announced: Cell::new(0),
+        }
+    }
+}
+
+/// One corner label on the desk and its twin in the footer of the pane on the
+/// same side. Cloning shares the widgets.
+#[derive(Clone)]
+pub(super) struct Corner {
+    pub(super) desk: gtk::Label,
+    pub(super) footer: gtk::Box,
+    pub(super) footer_label: gtk::Label,
+}
+
+impl Corner {
+    pub(super) fn new(halign: gtk::Align) -> Self {
+        let desk = gtk::Label::builder()
+            .halign(halign)
+            .valign(gtk::Align::End)
+            .margin_start(DESK_LABEL_MARGIN)
+            .margin_end(DESK_LABEL_MARGIN)
+            .margin_bottom(DESK_LABEL_MARGIN)
+            .build();
+        desk.add_css_class("numeric");
+        desk.add_css_class("caption");
+        // F6 lands on whichever of the two labels is on screen (FR-49). GtkLabel only
+        // takes the keyboard focus when it is selectable.
+        desk.set_focusable(true);
+        desk.set_selectable(true);
+        // The colour of the desk text token, defined under `.page-surface`.
+        desk.add_css_class("page-muted");
+
+        let footer_label = gtk::Label::builder()
+            .xalign(0.0)
+            .margin_start(DESK_LABEL_MARGIN)
+            .margin_end(DESK_LABEL_MARGIN)
+            .margin_top(6)
+            .margin_bottom(6)
+            .wrap(true)
+            .build();
+        footer_label.add_css_class("numeric");
+        footer_label.add_css_class("caption");
+        footer_label.set_focusable(true);
+        footer_label.set_selectable(true);
+        let footer = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        footer.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        footer.append(&footer_label);
+        footer.set_visible(false);
+        Corner {
+            desk,
+            footer,
+            footer_label,
+        }
+    }
+
+    /// Shows the label where `at` says; the others stay hidden.
+    pub(super) fn show_at(&self, at: Placement) {
+        self.desk.set_visible(at == Placement::Desk);
+        self.footer.set_visible(at == Placement::PaneFooter);
+    }
+
+    /// Sets the text of both twins, wherever the layout shows them.
+    pub(super) fn set_text(&self, text: &str) {
+        self.desk.set_label(text);
+        self.footer_label.set_label(text);
+    }
+
+    /// The width in px of the text the desk label shows now, without its margins.
+    ///
+    /// A measure first, so that the style (the caption font) is resolved and
+    /// the label's layout carries it; the width then is the label's own text
+    /// width whatever the allocation.
+    pub(super) fn desk_text_width(&self) -> i32 {
+        self.desk.measure(gtk::Orientation::Horizontal, -1);
+        self.desk.layout().pixel_size().0
+    }
+
+    /// Shows on the desk label the text of the form that fits `margin_px`.
+    /// The footer twin is not touched: it always has the full text.
+    pub(super) fn show_form(&self, state: &StatusState) {
+        let text = state.text.borrow();
+        let shown = match corner_form(state.margin_px.get(), state.full_px.get()) {
+            CornerForm::Full => &text.right,
+            CornerForm::Short => &text.right_short,
+        };
+        self.desk.set_label(shown);
+    }
+
+    /// Announces `message` politely from the desk label. The label is always
+    /// in the tree; the announcement is not tied to its visibility.
+    pub(super) fn announce(&self, message: &str) {
+        self.desk
+            .announce(message, gtk::AccessibleAnnouncementPriority::Low);
+    }
+}

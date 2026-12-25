@@ -107,6 +107,90 @@ const TABLE: &[Row] = &[
         msgid: "A file of this book changed outside Stesura. Nothing was changed.",
         italian: "Un file di questo libro è stato modificato fuori da Stesura. Non è stato modificato nulla.",
     },
+    Row::Plain {
+        msgid: "Rename",
+        italian: "Rinomina",
+    },
+    Row::Plain {
+        msgid: "Rename chapter",
+        italian: "Rinomina capitolo",
+    },
+    Row::Plain {
+        msgid: "New Chapter",
+        italian: "Nuovo capitolo",
+    },
+    Row::Plain {
+        msgid: "Move Up",
+        italian: "Sposta in su",
+    },
+    Row::Plain {
+        msgid: "Move Down",
+        italian: "Sposta in giù",
+    },
+    Row::Plain {
+        msgid: "Split Chapter",
+        italian: "Dividi capitolo",
+    },
+    Row::Plain {
+        msgid: "Merge With Previous Chapter",
+        italian: "Unisci al capitolo precedente",
+    },
+    Row::Plain {
+        msgid: "Delete Chapter",
+        italian: "Elimina capitolo",
+    },
+    Row::Plain {
+        msgid: "Strikethrough",
+        italian: "Barrato",
+    },
+    Row::Plain {
+        msgid: "Flush Paragraph",
+        italian: "Paragrafo senza rientro",
+    },
+    Row::Plain {
+        msgid: "Poetry",
+        italian: "Poesia",
+    },
+    Row::Plain {
+        msgid: "Body Paragraph",
+        italian: "Paragrafo di testo",
+    },
+    Row::Plain {
+        msgid: "Preferences",
+        italian: "Preferenze",
+    },
+    Row::Plain {
+        msgid: "Optional Features",
+        italian: "Funzionalità opzionali",
+    },
+    Row::Plain {
+        msgid: "Page",
+        italian: "Pagina",
+    },
+    Row::Plain {
+        msgid: "Format",
+        italian: "Formato",
+    },
+    Row::Plain {
+        msgid: "Chapter",
+        italian: "Capitolo",
+    },
+    Row::Plain {
+        msgid: "Manuscript",
+        italian: "Manoscritto",
+    },
+    Row::Plain {
+        msgid: "Main menu",
+        italian: "Menu principale",
+    },
+    Row::Plain {
+        msgid: "Show or hide the book pane",
+        italian: "Mostra o nascondi il pannello Libro",
+    },
+    Row::Plain {
+        msgid: "Show or hide the margin pane",
+        italian: "Mostra o nascondi il pannello Margine",
+    },
 ];
 
 /// Compares every row of the table with the catalog bound at start-up and

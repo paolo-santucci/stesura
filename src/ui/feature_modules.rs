@@ -1,0 +1,25 @@
+//! The optional feature modules compiled into this build, as the shell sees them.
+//!
+//! A module contributes its views, MARGIN sections and menu entries to the
+//! hosts of an open book through one function that only names slots, so the
+//! shell never knows a module's widgets. `MODULES` is the one list the window
+//! composition reads; a build without optional features has an empty one.
+
+use super::hosts::{BookHosts, HostError};
+
+/// The contribution of one optional feature to the hosts of a book.
+pub(super) struct ModuleUi {
+    /// The registry id of the feature; the module installs only while that
+    /// feature is enabled, and its items carry that id as their owner.
+    pub(super) feature_id: &'static str,
+    /// Registers every item of the module. A module that returns an error is
+    /// removed again by its owner id, so it contributes all or nothing.
+    pub(super) install: fn(&BookHosts) -> Result<(), HostError>,
+}
+
+/// The compiled modules in installation order. The fixture module is listed
+/// in the fixture build only; no other build has a module.
+pub(super) const MODULES: &[ModuleUi] = &[
+    #[cfg(feature = "fixture")]
+    super::fixture_module::UI,
+];

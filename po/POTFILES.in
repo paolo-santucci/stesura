@@ -24,6 +24,9 @@ src/ui/buffer_render.rs
 src/ui/chapter_actions.rs
 src/ui/chapter_heads.rs
 src/ui/chapter_label.rs
+src/ui/hosts/slots.rs
+src/ui/preferences/features_page.rs
+src/ui/project_window/main_menu.rs
 src/ui/project_window.rs
 src/ui/rename_popover.rs
 src/ui/smoke/locale_check.rs

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 14:08+0000\n"
+"POT-Creation-Date: 2026-12-24 19:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -250,7 +250,7 @@ msgid "Strikethrough"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Flush paragraph"
+msgid "Flush Paragraph"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -258,35 +258,35 @@ msgid "Poetry"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Body paragraph"
-msgstr ""
-
-#: src/ui/accelerators.rs src/ui/rename_popover.rs
-msgid "Rename chapter"
-msgstr ""
-
-#: src/ui/accelerators.rs src/ui/book_pane.rs
-msgid "New chapter"
+msgid "Body Paragraph"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Move chapter up"
+msgid "Rename"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Move chapter down"
+msgid "New Chapter"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Split chapter"
+msgid "Move Up"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Merge with previous chapter"
+msgid "Move Down"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Delete chapter"
+msgid "Split Chapter"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Merge With Previous Chapter"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Delete Chapter"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -330,6 +330,10 @@ msgid "Reset zoom"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Preferences"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -345,14 +349,6 @@ msgstr ""
 
 #: src/ui/book_pane.rs
 msgid "Book"
-msgstr ""
-
-#: src/ui/book_pane.rs
-msgid "Move up"
-msgstr ""
-
-#: src/ui/book_pane.rs
-msgid "Move down"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -601,7 +597,7 @@ msgstr ""
 msgid "Editing"
 msgstr ""
 
-#: src/ui/shortcuts_dialog.rs src/ui/project_window.rs
+#: src/ui/shortcuts_dialog.rs src/ui/hosts/slots.rs
 msgid "Format"
 msgstr ""
 
@@ -645,24 +641,32 @@ msgstr ""
 msgid "{number} - {title}"
 msgstr ""
 
-#: src/ui/project_window.rs
-msgid "Show or hide the Book pane"
+#: src/ui/hosts/slots.rs
+msgid "Page"
 msgstr ""
 
-#: src/ui/project_window.rs
-msgid "Show or hide the Margin pane"
-msgstr ""
-
-#: src/ui/project_window.rs
+#: src/ui/hosts/slots.rs
 msgid "Chapter"
 msgstr ""
 
-#: src/ui/project_window.rs
+#: src/ui/preferences/features_page.rs
+msgid "Optional Features"
+msgstr ""
+
+#: src/ui/project_window/main_menu.rs
 msgid "Main menu"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Manuscript"
 msgstr ""
 
 #: src/ui/rename_popover.rs
 msgid "Chapter title"
+msgstr ""
+
+#: src/ui/rename_popover.rs
+msgid "Rename chapter"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

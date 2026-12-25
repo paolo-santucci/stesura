@@ -14,7 +14,6 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::gio;
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
@@ -23,6 +22,8 @@ use super::chapter_actions::ChapterActions;
 use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::enter_controller::{self, EnterController};
+use super::hosts::menu_host::{table_entry, MenuHost};
+use super::hosts::BookHosts;
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::step_render;
 
@@ -34,6 +35,8 @@ pub(super) struct BookShell {
     edit_actions: Rc<EditActions>,
     chapter_actions: Rc<ChapterActions>,
     navigation: Rc<NavigationActions>,
+    /// The hosts of the page, kept to take the view actions away again.
+    hosts: BookHosts,
     // The bridge is kept alive by the buffer's handlers and the controller by the
     // view; the handles are kept so that the owner of the shell is visible.
     _enter: EnterController,
@@ -70,13 +73,16 @@ impl BookShell {
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
         navigation.install(window, app);
-        fill_menu(project.format_section(), Section::Format);
-        fill_menu(project.chapter_section(), Section::Chapters);
+        let hosts = editor.page().hosts.clone();
+        hosts.views.install_actions(window, app);
+        register_menu_section(&hosts.main_menu, "format", Section::Format);
+        register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
 
         Self {
             edit_actions,
             chapter_actions,
             navigation,
+            hosts,
             _enter: enter,
         }
     }
@@ -87,6 +93,7 @@ impl BookShell {
         self.edit_actions.uninstall(window);
         self.chapter_actions.uninstall(window);
         self.navigation.uninstall(window, app);
+        self.hosts.views.uninstall_actions(window, app);
     }
 
     /// The chapter actions, which the BOOK pane dispatches to.
@@ -120,10 +127,19 @@ pub(super) fn install_accelerators(app: &adw::Application) {
     }
 }
 
-/// Appends the entries of `section` to `menu`, labelled from the shortcut table.
-fn fill_menu(menu: &gio::Menu, section: Section) {
-    // Walks the table once, keeping the entries of one section in table order.
-    for entry in SHORTCUTS.iter().filter(|entry| entry.section == section) {
-        menu.append(Some(&(entry.label)()), Some(entry.action));
+/// Registers the entries of `section` into the main-menu section `slot`,
+/// labelled from the shortcut table and in table order.
+///
+/// # Panics
+///
+/// When the host refuses an entry: the slot id is a constant of the main-menu
+/// table and the actions of the shortcut table are unique, so a refusal is a
+/// programmer error found by every run.
+fn register_menu_section(host: &MenuHost, slot: &str, section: Section) {
+    // Walks the table once; the running order keeps the table order.
+    let entries = SHORTCUTS.iter().filter(|entry| entry.section == section);
+    for (order, entry) in (0..).zip(entries) {
+        host.add(slot, table_entry(SHORTCUTS, entry.action, order, false))
+            .expect("the main-menu slot exists and the table actions are unique");
     }
 }

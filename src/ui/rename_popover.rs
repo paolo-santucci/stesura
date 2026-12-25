@@ -66,10 +66,14 @@ impl RenamePopover {
             .build();
         entry.update_property(&[gtk::accessible::Property::Label(&gettext("Chapter title"))]);
 
+        // The label reserves room for three lines of its message: when the popover
+        // grows as the message appears, the X11 surface of a popover (no compositor,
+        // as under Xvfb) is dismissed, and the Italian wording is the longer one.
         let error = gtk::Label::builder()
             .wrap(true)
+            .max_width_chars(36)
             .xalign(0.0)
-            .visible(false)
+            .height_request(60)
             .build();
         error.add_css_class("error");
         error.add_css_class("caption");
@@ -98,7 +102,6 @@ impl RenamePopover {
                 Err(TitleError::Invalid) => {
                     this.error
                         .set_label(&error_text::message(&Error::InvalidTitle));
-                    this.error.set_visible(true);
                     entry.add_css_class("error");
                 }
             }
@@ -107,7 +110,7 @@ impl RenamePopover {
         this.entry.connect_changed({
             let this = this.clone();
             move |entry| {
-                this.error.set_visible(false);
+                this.error.set_label("");
                 entry.remove_css_class("error");
             }
         });
@@ -124,7 +127,7 @@ impl RenamePopover {
     /// An untitled chapter passes `None` and gets an empty entry.
     pub(super) fn present(&self, current: Option<&str>) {
         self.entry.set_text(current.unwrap_or(""));
-        self.error.set_visible(false);
+        self.error.set_label("");
         self.entry.remove_css_class("error");
         self.popover.popup();
         self.entry.grab_focus();

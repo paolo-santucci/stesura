@@ -1530,3 +1530,47 @@ Documentation only: no code changed. Requirement IDs: FR-12 to FR-21, FR-30 (LP 
 **Changed.** LP Milestone 6 is marked completed (MC-03 ticked) on the strength of the owner's report; `STATUS.yaml` follows. UAT stays 0/6 until the owner writes the rows and the sign-off.
 
 **Next step.** Milestone 6A, lanes 6A-A (hosts) and 6A-B (preferences) first.
+
+
+## Milestone 6A mockup check, deviation fixes and gates (2026-12-24)
+
+Requirement IDs: FR-38 (mockup check), FR-39, FR-40, NFR-03 to NFR-05 (LP Milestone 6A, TASK-25). Candidate: worktree `feature/m6a-shell-hosts` at `ef77959` plus the TASK-25 test files, committed right after this entry was written.
+
+**Means of capture.** None worked on this host, so no screen was captured. The host has `Xvfb`, `xdotool` and `dbus-run-session` but no screenshot tool (`import`, `xwd`, `grim` and PIL are absent), the `--smoke` run has no capture step, and it stops at `continuous_editor.rs:145` ("timed out waiting for below 720 sp the panes overlay the page") under bare Xvfb, so the narrow and overlay states are never reached. The size contract is authored and run: `tests/mockup_capture.py` (`size_problem`, `capture_status`, 1440 x 900, and 400 x 860 for 27 and 28) with `CaptureDimensionTests`; a missing capture reports "not made", never a pass. A driver that opens a book window in each state, grabs the Xvfb framebuffer (`-fbdir`) and feeds it to that checker is not written. Real GNOME is not made: the owner has not run it (OQ-15, OQ-27).
+
+Composition was therefore compared with no mockup. Per AGENTS.md section 1 a comparison not made is recorded as not made; no composition deviation was found or fixed, no `CANON GAP` was raised, and no `src/ui` file was edited by this task. When the comparison is made, parts the plan schedules later are recorded "not delivered yet" with their phase: 01 Notes tab and MARGIN sections M7, "today" count M14; 08 Page Kind… M13, Export Chapter… M15, Move to Darlings M7; 12 and 21 deviations OQ-09, OQ-10, OQ-18.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | not made | panes open: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 02 | not made | dimmed 1.5 s after typing: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 03 | not made | panes closed: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 08 | not made | row menu open: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 09 | not made | Go to, Ctrl+L: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 12 | not made | main menu: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 21 | not made | Features page, fixture build: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 23 | not made | shortcuts window: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 24 | not made | toast with Undo after a move: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 25 | not made | save-error banner: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 26 | not made | irreversible-action alert: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 27 | not made | narrow, 400 x 860: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 28 | not made | narrow with BOOK overlay, 400 x 860: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+
+**Tests.** `MockupCheckTests` and `CaptureDimensionTests` in `tests/test_documentation.py` were written first. Observed red: `import mockup_capture` failed (module absent), then with the module present only `test_the_recorded_checkpoint_holds` failed ("6A mockup check heading missing"); this checkpoint turns it green. The fixture cases (12 rows, a row with two results, "matches" with no means, "not delivered yet" with no phase, "CANON GAP" with no decision) each fail naming the mockup number.
+
+**Golden diffs against main (reviewed by hand).** `smoke-en.txt` gains, after the Launch line, `Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty` and, before the last line, `Preferences: absent with no optional module`. `smoke-en-fixture.txt` gains the same Shell hosts line and `Preferences: the Features page switches the fixture module and keeps unknown ids`. Nothing else changed. The English run printed the Launch and Shell hosts lines in that order and then died, so the full golden diff was not observed locally.
+
+**Measurements (stderr, recorded not gated, OQ-23).** NFR-04: window build p95 21.8 ms bare, 58.5 ms with 20 entries, difference 36.7 ms over 30 builds (debug build, Xvfb, this host). NFR-05: toggle to actions p95 30.3 ms over 30 flips (fixture smoke stderr, debug build, Xvfb, this host). NFR-03 complexity: unmeasured, no tool exists (OQ-26).
+
+**Local gates (CARGO_TARGET_DIR shared with the main checkout).**
+- `cargo test --locked -p stesura-core`, `--workspace --no-default-features`, `--workspace --all-features`: exit 0 each.
+- `cargo clippy --locked --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check`: exit 0.
+- Keyboard smoke (`tests/keyboard_smoke.py --binary <shared target>/debug/stesura`): "all shell actions respond" (20.8 s). Without `--binary` it looks in the worktree's own `target/`, which does not exist here.
+- `python3 -I` of `test_catalogs` (49), `test_packaging` (58, 1 skipped), `test_flatpak` (11), `test_features` (9), `test_shell_hosts` (20), `test_documentation`: all OK.
+- English smoke: exit 0 and stdout equal to `tests/golden/smoke-en.txt` (after removing the `SpiRegistry daemon` line the accessibility bus prints), run on this host as `env -u WAYLAND_DISPLAY GDK_BACKEND=x11 GSK_RENDERER=cairo xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke`. Fixture smoke (`--features fixture`): exit 0 and stdout equal to `tests/golden/smoke-en-fixture.txt`. The host exports a Wayland socket that GTK prefers, which made the first local runs fail at layout waits (`continuous_editor.rs:145`, `smoke/hosts/row_menu.rs:213`); those failures came from the display setup, not from the code, and the TASK-25 run above was made without this environment. The main-branch baseline passes the same command. Observed by the orchestrator after the wave 8 follow-up commit, not by the TASK-25 agent.
+- Italian smoke: not run in the TASK-25 pass. CI on `bcda38c` then failed in it (the corner scenario at 100 % on a small screen, fixed in `6dd9064`; then the Rename popover closing when its error text appeared, fixed by reserving room for the error label). Reproduced and fixed here by building the locale without root (`localedef -i it_IT -f UTF-8 <dir>` with `LOCPATH=<dir>`, `msgfmt` into `target/share/locale`): `LANGUAGE=it LANG=it_IT.UTF-8 ... --smoke --expect-locale it` exits 0. CI on `4221f48` then passed the Italian smoke and failed the fixture keyboard smoke ("controls without an accessible name: GtkButton"): the two test-only buttons of the fixture module (its view and its MARGIN section) had no accessible name. Fixed with tooltips, reproduced and checked here with `tests/keyboard_smoke.py --features fixture --binary <target>/debug/stesura` (the plain build's keyboard smoke also passes). CI on the next commit decides.
+- English-only check: no automated gate beyond the above; not run separately.
+
+**Not observed.** No candidate-SHA CI result exists; the Flatpak workflow runs in CI only, on the exact SHA, with the owner's authorization (it cannot be built on this host). Owner check 2 and real GNOME are not made.
+
+**Next step.** Push with the owner's authorization and read CI on the exact SHA; write the capture driver (book window states, Xvfb `-fbdir` grab, PNG conversion) in a task of its own, then record the 13 rows from real captures.

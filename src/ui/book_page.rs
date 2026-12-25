@@ -18,6 +18,7 @@ use super::book_editor::Page;
 use super::book_pane::{BookPane, Callbacks};
 use super::chapter_heads::ChapterHeads;
 use super::format_tags::{build_tag_table, TagMetrics};
+use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
 use super::page_theme::{PageTheme, BODY_SIZE_PX};
@@ -46,13 +47,23 @@ pub(super) fn build(
     let book_pane = BookPane::new(callbacks);
     let margin_pane = MarginPane::new();
     let banner = SaveBanner::new(on_banner_action);
-    let project = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
+    let (project, _) = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
+    let shell = project.hosts().clone();
+    // The shell owns the view and main-menu hosts, the panes own the other two;
+    // the book window sees all four through one handle.
+    let hosts = BookHosts {
+        views: shell.views,
+        margin: margin_pane.host().clone(),
+        main_menu: shell.main_menu,
+        row_menu: book_pane.row_menu_host().clone(),
+    };
     let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
     let page = Page {
         project,
         view,
         book_pane,
         margin_pane,
+        hosts,
         banner,
         toast,
     };

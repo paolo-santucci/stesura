@@ -489,14 +489,18 @@ impl ChapterActions {
         let chapter = situation.caret.chapter;
         let index = situation.chapters.iter().position(|id| *id == chapter);
         let sheet = index.and_then(|index| editor.view().sheet_rect_of(index));
-        // The popover points at the top of the sheet, where the head is.
+        // The popover points at the top of the sheet, where the head is, or at the
+        // edge of the page while that is out of sight: GTK closes at once a
+        // popover that points outside its parent, and the title typed next would
+        // go to the text.
+        let bottom = (editor.view().height() - 1).max(0);
         let place = sheet.map(|sheet| {
             let (x, y) = editor.view().buffer_to_window_coords(
                 gtk::TextWindowType::Widget,
                 sheet.x as i32,
                 sheet.top as i32,
             );
-            gtk::gdk::Rectangle::new(x, y, sheet.width as i32, 1)
+            gtk::gdk::Rectangle::new(x, y.clamp(0, bottom), sheet.width as i32, 1)
         });
         self.ask_title(&editor, chapter, place.as_ref());
     }

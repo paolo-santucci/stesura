@@ -148,6 +148,8 @@ pub(super) fn run() {
     assert_eq!(titles(&reader, book)[2], untitled);
     settle_closed(&popover, &editor);
 
+    rename_stays_open_with_the_head_out_of_sight(&window, &editor, &list);
+
     drop(editor);
     crate::ui::smoke::return_to_library(&state);
     window.close();
@@ -254,6 +256,30 @@ fn open_rename_on_row_3(
     // resize inside that window closes it under a bare Xvfb: the error label of the
     // refused-title step resizes the popover, so the step waits like a user would.
     run_loop_for(POPUP_SETTLE);
+}
+
+/// With the page scrolled past the head of the caret's chapter, F2 still asks for
+/// the title: GTK closes at once a popover that points outside its parent, and
+/// the title would be typed into the text.
+fn rename_stays_open_with_the_head_out_of_sight(
+    window: &adw::ApplicationWindow,
+    editor: &crate::ui::book_editor::BookEditor,
+    list: &gtk::ListBox,
+) {
+    select_row(list, 0);
+    run_loop_for(POPUP_SETTLE);
+    let scroll = editor.view().vadjustment().expect("the page scrolls");
+    scroll.set_value(scroll.upper() - scroll.page_size());
+    run_loop_for(POPUP_SETTLE);
+    window
+        .lookup_action("rename-chapter")
+        .expect("the window renames chapters")
+        .activate(None);
+    run_loop_for(POPUP_SETTLE);
+    let (popover, _) = rename_popover(editor);
+    assert!(popover.is_visible(), "the rename popover stays open");
+    popover.popdown();
+    settle_closed(&popover, editor);
 }
 
 /// Clicks the chapter head that shows `title` and waits for the rename popover.

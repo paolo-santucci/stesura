@@ -172,7 +172,8 @@ jobs:
       - *native-dependencies
       - *rust-toolchain
       - *cargo-cache
-      - name: Pandoc
+      - &pandoc
+        name: Pandoc
         shell: bash
         env:
           PANDOC_VERSION: '3.15'
@@ -226,6 +227,7 @@ jobs:
       - *native-dependencies
       - *rust-toolchain
       - *cargo-cache
+      - *pandoc
       - name: Workspace tests, all features
         run: cargo test --locked --workspace --all-features
   smoke:

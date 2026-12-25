@@ -712,7 +712,7 @@ class FlatpakWorkflowTests(unittest.TestCase):
 
 
 class PandocOracleWorkflowTests(unittest.TestCase):
-    """The tests job installs the pinned Pandoc the container pins and guards the oracle."""
+    """The jobs with core tests install the pinned Pandoc the container pins and guards the oracle."""
 
     GUARD_PHRASE = "conformance check not performed"
 
@@ -724,7 +724,7 @@ class PandocOracleWorkflowTests(unittest.TestCase):
 
     def step_index(self, name):
         for index, step in enumerate(self.steps):
-            if step.startswith(f"name: {name}\n"):
+            if re.match(rf"(?:&\S+\n\s+)?name: {re.escape(name)}\n", step):
                 return index
         self.fail(f"tests has no step named {name!r}")
 
@@ -745,6 +745,14 @@ class PandocOracleWorkflowTests(unittest.TestCase):
 
     def test_install_step_precedes_the_counted_core_tests(self):
         self.assertLess(self.step_index("Pandoc"), self.step_index("Core tests (counted)"))
+
+    def test_all_features_job_installs_pandoc_before_its_tests(self):
+        """The core tests need Pandoc in CI, whatever the features."""
+        steps = workflow_steps(workflow_jobs(self.workflow)["tests-all-features"])
+        install = [i for i, step in enumerate(steps) if step.strip() == "*pandoc"]
+        self.assertEqual(len(install), 1, "tests-all-features does not install Pandoc")
+        run = [i for i, step in enumerate(steps) if ALL_FEATURES_TESTS in step]
+        self.assertLess(install[0], run[0])
 
     def test_tests_job_never_sets_ci(self):
         self.assertIsNone(re.search(r"(?m)^\s*CI\s*:", self.job))

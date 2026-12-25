@@ -131,7 +131,7 @@ impl EditingSession {
     /// Records the replacement of one chapter by a version that differs only in
     /// block structure, as one closed history entry, and returns what the view
     /// needs. `new_len` scalars were inserted at `at`; the caret follows them.
-    fn record_block_edit(
+    pub(super) fn record_block_edit(
         &mut self,
         current: &Arc<ChapterDocument>,
         edited: ChapterDocument,

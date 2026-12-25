@@ -23,6 +23,7 @@
 //! may already contain a duplicate, which must survive byte for byte, so the
 //! later occurrence becomes an unknown node instead of an error.
 
+use super::items::ItemLists;
 use super::model::{Block, Body, ChapterDocument, Inline, SectionId, SectionMark};
 use super::records::{Darling, Note, SectionNote};
 use crate::markdown::demote::{demote_body, InTextId, Seen};
@@ -65,10 +66,8 @@ pub struct SectionIssues {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookDocument {
     chapters: Vec<Arc<ChapterDocument>>,
-    /// Sorted by `(order, id)`.
-    notes: Vec<Note>,
-    /// Sorted by `(order, id)`.
-    darlings: Vec<Darling>,
+    /// The notes and the Darlings, shared with the manuscript.
+    items: ItemLists,
     sections: Vec<SectionNote>,
 }
 
@@ -115,8 +114,8 @@ impl BookDocument {
 
     fn checked(
         chapters: Vec<ChapterDocument>,
-        mut notes: Vec<Note>,
-        mut darlings: Vec<Darling>,
+        notes: Vec<Note>,
+        darlings: Vec<Darling>,
         sections: Vec<SectionNote>,
         section_repeats: bool,
     ) -> Result<Self> {
@@ -125,12 +124,9 @@ impl BookDocument {
         let chapters: Vec<Arc<ChapterDocument>> = chapters.into_iter().map(Arc::new).collect();
         check_in_text_ids(&chapters, section_repeats)?;
         check_item_bodies(&notes, &darlings, &sections)?;
-        notes.sort_by_key(|note| (note.order, note.id));
-        darlings.sort_by_key(|darling| (darling.order, darling.id));
         Ok(Self {
             chapters,
-            notes,
-            darlings,
+            items: ItemLists::from_checked(notes, darlings),
             sections,
         })
     }
@@ -154,8 +150,8 @@ impl BookDocument {
     ///   stored text).
     pub(crate) fn assemble(
         chapters: Vec<ChapterDocument>,
-        mut notes: Vec<Note>,
-        mut darlings: Vec<Darling>,
+        notes: Vec<Note>,
+        darlings: Vec<Darling>,
         sections: Vec<SectionNote>,
     ) -> Result<Self> {
         check_chapter_ids(&chapters)?;
@@ -176,12 +172,9 @@ impl BookDocument {
                 None => assembled_chapters.push(Arc::new(chapter)),
             }
         }
-        notes.sort_by_key(|note| (note.order, note.id));
-        darlings.sort_by_key(|darling| (darling.order, darling.id));
         Ok(Self {
             chapters: assembled_chapters,
-            notes,
-            darlings,
+            items: ItemLists::from_checked(notes, darlings),
             sections,
         })
     }
@@ -243,8 +236,7 @@ impl BookDocument {
     pub(crate) fn from_chapters_keeping_duplicates(chapters: Vec<ChapterDocument>) -> Self {
         Self {
             chapters: chapters.into_iter().map(Arc::new).collect(),
-            notes: Vec::new(),
-            darlings: Vec::new(),
+            items: ItemLists::default(),
             sections: Vec::new(),
         }
     }
@@ -262,16 +254,26 @@ impl BookDocument {
         Some(Arc::make_mut(chapter))
     }
 
+    /// The notes and Darlings as one shared value.
+    pub(crate) fn items(&self) -> &ItemLists {
+        &self.items
+    }
+
+    /// Replaces the notes and the Darlings together.
+    pub(crate) fn set_items(&mut self, items: ItemLists) {
+        self.items = items;
+    }
+
     /// The notes, listed by `(order, id)`.
     #[must_use]
     pub fn notes(&self) -> &[Note] {
-        &self.notes
+        self.items.notes()
     }
 
     /// The Darlings, listed by `(order, id)`.
     #[must_use]
     pub fn darlings(&self) -> &[Darling] {
-        &self.darlings
+        self.items.darlings()
     }
 
     /// The section notes in stored order.
@@ -289,11 +291,8 @@ impl BookDocument {
     /// - [`Error::InvalidDocument`]: a note body holds a typed identifier.
     ///
     /// The book is left unchanged on error.
-    pub fn set_notes(&mut self, mut notes: Vec<Note>) -> Result<()> {
-        check_distinct(notes.iter().map(|note| note.id))?;
-        check_item_bodies(&notes, &[], &[])?;
-        notes.sort_by_key(|note| (note.order, note.id));
-        self.notes = notes;
+    pub fn set_notes(&mut self, notes: Vec<Note>) -> Result<()> {
+        self.items = self.items.with_notes(notes)?;
         Ok(())
     }
 
@@ -305,11 +304,8 @@ impl BookDocument {
     /// - [`Error::InvalidDocument`]: a Darling body holds a typed identifier.
     ///
     /// The book is left unchanged on error.
-    pub fn set_darlings(&mut self, mut darlings: Vec<Darling>) -> Result<()> {
-        check_distinct(darlings.iter().map(|darling| darling.id))?;
-        check_item_bodies(&[], &darlings, &[])?;
-        darlings.sort_by_key(|darling| (darling.order, darling.id));
-        self.darlings = darlings;
+    pub fn set_darlings(&mut self, darlings: Vec<Darling>) -> Result<()> {
+        self.items = self.items.with_darlings(darlings)?;
         Ok(())
     }
 
@@ -357,7 +353,7 @@ fn check_record_ids(
 }
 
 /// Fails with [`Error::DuplicateIdentifier`] when `ids` repeats a value.
-fn check_distinct<T: Hash + Eq>(ids: impl Iterator<Item = T>) -> Result<()> {
+pub(super) fn check_distinct<T: Hash + Eq>(ids: impl Iterator<Item = T>) -> Result<()> {
     let mut seen = HashSet::new();
     for id in ids {
         if !seen.insert(id) {
@@ -427,7 +423,11 @@ fn insert_inline_ids(content: &[Inline], seen: &mut HashSet<InTextId>) -> Result
 /// # Errors
 ///
 /// [`Error::InvalidDocument`] for the first body that does.
-fn check_item_bodies(notes: &[Note], darlings: &[Darling], sections: &[SectionNote]) -> Result<()> {
+pub(super) fn check_item_bodies(
+    notes: &[Note],
+    darlings: &[Darling],
+    sections: &[SectionNote],
+) -> Result<()> {
     let bodies = notes
         .iter()
         .map(|note| &note.body)
@@ -469,6 +469,7 @@ fn inlines_hold_typed_identifier(content: &[Inline]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::records::{DarlingKind, NoteRole};
     use super::*;
     use crate::document::model::{
         AnchorId, Body, DarlingId, LineEnding, Mark, NoteId, Paragraph, ParagraphStyle,
@@ -513,6 +514,7 @@ mod tests {
 
     fn note(order: i64) -> Note {
         Note {
+            role: NoteRole::Page,
             id: NoteId::new(),
             target: NoteTarget::Book,
             order,
@@ -522,6 +524,8 @@ mod tests {
 
     fn darling(order: i64) -> Darling {
         Darling {
+            kind: DarlingKind::Passage,
+            cut: None,
             id: DarlingId::new(),
             origin: None::<DarlingOrigin>,
             order,
@@ -840,10 +844,13 @@ mod tests {
     fn notes_and_darlings_are_listed_by_order_then_id_on_every_call() {
         let ids: Vec<Uuid> = (1..=4u128).map(Uuid::from_u128).collect();
         let note_with = |order: i64, uuid: Uuid| Note {
+            role: NoteRole::Page,
             id: NoteId::from_uuid(uuid),
             ..note(order)
         };
         let darling_with = |order: i64, uuid: Uuid| Darling {
+            kind: DarlingKind::Passage,
+            cut: None,
             id: DarlingId::from_uuid(uuid),
             ..darling(order)
         };

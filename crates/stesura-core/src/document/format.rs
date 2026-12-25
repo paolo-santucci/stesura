@@ -318,22 +318,9 @@ fn reached_items(items: &[Item], inside: &Range<usize>) -> Result<Vec<usize>> {
 
 /// The items with `mark` switched on or off at `reached`, rebuilt with canonical
 /// nesting; `None` when no scalar ends up with a different set of marks.
-fn remarked(mut items: Vec<Item>, reached: &[usize], mark: Mark, on: bool) -> Option<Vec<Item>> {
-    let mut sets = Vec::with_capacity(items.len());
-    let mut spans: Vec<Option<Enclosing>> = Vec::with_capacity(items.len());
-    for item in &items {
-        let mut set = 0;
-        let mut span = None;
-        for enclosing in &item.marks {
-            match &enclosing.wrapper {
-                Wrapper::Mark(mark) => set |= mark_bit(*mark),
-                Wrapper::Span(_) => span = Some(enclosing.clone()),
-            }
-        }
-        sets.push(set);
-        spans.push(span);
-    }
-    let original = sets.clone();
+fn remarked(items: Vec<Item>, reached: &[usize], mark: Mark, on: bool) -> Option<Vec<Item>> {
+    let original = mark_sets(&items);
+    let mut sets = original.clone();
     for &index in reached {
         if on {
             sets[index] |= mark_bit(mark);
@@ -341,38 +328,68 @@ fn remarked(mut items: Vec<Item>, reached: &[usize], mark: Mark, on: bool) -> Op
             sets[index] &= !mark_bit(mark);
         }
     }
-    // A run of one mark never crosses a span boundary: the span stays outermost.
-    let segments = span_segments(&spans);
-    for segment in &segments {
-        trim_blank_edges(&items[segment.clone()], &mut sets[segment.clone()]);
+    for segment in span_segments(&items) {
+        trim_blank_edges(&items[segment.clone()], &mut sets[segment]);
     }
-    if sets == original {
-        return None;
-    }
-    // Nesting takes the marks out of the sets it places, so it works on a copy.
-    let mut unplaced = sets;
+    (sets != original).then(|| nested(items, sets))
+}
+
+/// The items with the nesting of their marks rebuilt from the set each one
+/// carries, so runs of one mark that came from two places become one node. A
+/// passage put back in the middle of an italic run needs it, because the model
+/// refuses two neighbouring runs of one mark.
+pub(super) fn renested(items: Vec<Item>) -> Vec<Item> {
+    let sets = mark_sets(&items);
+    nested(items, sets)
+}
+
+/// The set of marks each item carries, whatever their nesting.
+fn mark_sets(items: &[Item]) -> Vec<u8> {
+    items
+        .iter()
+        .map(|item| {
+            item.marks
+                .iter()
+                .fold(0, |set, enclosing| match &enclosing.wrapper {
+                    Wrapper::Mark(mark) => set | mark_bit(*mark),
+                    Wrapper::Span(_) => set,
+                })
+        })
+        .collect()
+}
+
+/// The span enclosing an item, if any; an item is never in two.
+fn span_of(item: &Item) -> Option<&Enclosing> {
+    item.marks
+        .iter()
+        .find(|enclosing| matches!(enclosing.wrapper, Wrapper::Span(_)))
+}
+
+/// The items with canonical nesting of the marks in `sets`. A run of one mark
+/// never crosses a span boundary: the span stays outermost.
+fn nested(mut items: Vec<Item>, mut sets: Vec<u8>) -> Vec<Item> {
     let mut stacks: Vec<Vec<Enclosing>> = vec![Vec::new(); items.len()];
     let mut next_node = 0;
-    for segment in segments {
+    for segment in span_segments(&items) {
         nest(
-            &mut unplaced[segment.clone()],
+            &mut sets[segment.clone()],
             &mut stacks[segment],
             &mut next_node,
         );
     }
-    for ((item, span), stack) in items.iter_mut().zip(spans).zip(stacks) {
-        item.marks = span.into_iter().chain(stack).collect();
+    for (item, stack) in items.iter_mut().zip(stacks) {
+        item.marks = span_of(item).cloned().into_iter().chain(stack).collect();
     }
-    Some(items)
+    items
 }
 
 /// Maximal ranges of consecutive items that share one span, or none.
-fn span_segments(spans: &[Option<Enclosing>]) -> Vec<Range<usize>> {
-    let node = |index: usize| spans[index].as_ref().map(|span| span.node);
+fn span_segments(items: &[Item]) -> Vec<Range<usize>> {
+    let node = |index: usize| span_of(&items[index]).map(|span| span.node);
     let mut segments = Vec::new();
     let mut start = 0;
-    for index in 1..=spans.len() {
-        if index == spans.len() || node(index) != node(start) {
+    for index in 1..=items.len() {
+        if index == items.len() || node(index) != node(start) {
             segments.push(start..index);
             start = index;
         }

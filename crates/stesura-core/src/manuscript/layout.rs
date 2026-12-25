@@ -6,7 +6,7 @@
 //! pass, O(chapter), and never edits it.
 
 use super::Manuscript;
-use crate::document::model::{Block, Inline};
+use crate::document::model::{Block, Inline, PlaceholderId};
 pub use crate::document::model::{Mark, ParagraphStyle};
 use crate::{Error, Result};
 use std::ops::Range;
@@ -97,6 +97,8 @@ pub struct MarkRun {
 pub enum InlineAtom {
     /// A placeholder with the author's reminder.
     Placeholder {
+        /// Identity of the placeholder, stable while its text moves.
+        id: PlaceholderId,
         /// Offset of its scalar in the chapter text.
         at: usize,
         /// The reminder text.
@@ -161,8 +163,9 @@ impl Walk {
                 Inline::Text(value) => self.leaf(value.chars().count(), set),
                 Inline::Marked(mark, children) => self.inlines(children, set.with(*mark)),
                 Inline::Span(_, children) => self.inlines(children, set),
-                Inline::Placeholder { reminder, .. } => {
+                Inline::Placeholder { id, reminder } => {
                     self.atoms.push(InlineAtom::Placeholder {
+                        id: *id,
                         at: self.pos,
                         reminder: reminder.to_string(),
                     });
@@ -432,6 +435,7 @@ mod tests {
             layout.atoms,
             vec![
                 InlineAtom::Placeholder {
+                    id: placeholder,
                     at: 1,
                     reminder: "later".into()
                 },

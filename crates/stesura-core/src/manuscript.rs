@@ -21,11 +21,18 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 mod layout;
+mod notes;
+mod placeholders;
 mod words;
 
+pub use crate::document::model::{DarlingId, NoteId, PlaceholderId};
+pub use crate::document::{
+    CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists, Note, NoteRole, NoteTarget,
+};
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };
+pub use placeholders::Placeholder;
 pub use words::count_words;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,13 +109,16 @@ impl Projection {
     }
 }
 
-/// The chapters of a book, in order, as shared immutable documents.
+/// The chapters of a book, in order, as shared immutable documents, with its
+/// notes and Darlings.
 ///
-/// Cloning is cheap: it clones the `Arc` of each chapter, not its content.
-/// Equality compares the chapters by value.
+/// Cloning is cheap: it clones the `Arc` of each part, not its content.
+/// Equality compares the parts by value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Manuscript {
     chapters: Vec<Arc<ChapterDocument>>,
+    /// The notes and Darlings, part of the state every undo step holds.
+    items: ItemLists,
 }
 
 impl Manuscript {
@@ -127,7 +137,10 @@ impl Manuscript {
         if !chapters.iter().map(|chapter| chapter.id()).eq(listed) {
             return Err(Error::InvalidBook);
         }
-        Ok(Self { chapters })
+        Ok(Self {
+            chapters,
+            items: book.document().items().clone(),
+        })
     }
 
     /// Build a manuscript from ordered chapters, taking ownership of them.
@@ -141,7 +154,31 @@ impl Manuscript {
         }
         Ok(Self {
             chapters: chapters.into_iter().map(Arc::new).collect(),
+            items: ItemLists::default(),
         })
+    }
+
+    /// Whether every part of the two manuscripts is the same allocation, so no
+    /// edit lies between them.
+    pub(crate) fn shares(&self, other: &Self) -> bool {
+        self.chapters.len() == other.chapters.len()
+            && self.items.shares(&other.items)
+            && self
+                .chapters
+                .iter()
+                .zip(&other.chapters)
+                .all(|(one, two)| Arc::ptr_eq(one, two))
+    }
+
+    /// The notes and Darlings of the book.
+    #[must_use]
+    pub fn items(&self) -> &ItemLists {
+        &self.items
+    }
+
+    /// Replaces the notes and Darlings; the chapters keep their allocations.
+    pub(crate) fn set_items(&mut self, items: ItemLists) {
+        self.items = items;
     }
 
     /// The chapters in book order; never empty.

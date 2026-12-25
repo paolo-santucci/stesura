@@ -5,7 +5,9 @@
 use super::replay;
 use super::*;
 use crate::document::model::{DarlingId, NoteId, SectionId};
-use crate::document::{Darling, DarlingOrigin, Note, NoteTarget, SectionNote};
+use crate::document::{
+    Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+};
 use crate::markdown::{parse_item_body, serialise_chapter};
 use crate::storage::tests::snapshot;
 
@@ -22,6 +24,7 @@ fn book_dir(library: &Library, book: &OpenedBook) -> PathBuf {
 
 fn note(order: i64, text: &str) -> Note {
     Note {
+        role: NoteRole::Page,
         id: NoteId::new(),
         target: NoteTarget::Book,
         order,
@@ -31,8 +34,11 @@ fn note(order: i64, text: &str) -> Note {
 
 fn darling(order: i64, chapter: Uuid, text: &str) -> Darling {
     Darling {
+        kind: DarlingKind::Passage,
+        cut: None,
         id: DarlingId::new(),
         origin: Some(DarlingOrigin {
+            title: None,
             chapter,
             section: None,
             before: "prima".to_owned(),

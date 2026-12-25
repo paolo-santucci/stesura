@@ -12,6 +12,7 @@
 //! reader of the system time. Capabilities that belong to a submodule add their
 //! own `impl EditingSession` block there.
 
+use crate::document::model::PlaceholderId;
 use crate::manuscript::{Manuscript, Position, Projection};
 use crate::storage::{Library, Manifest, OpenedBook};
 use crate::{Error, Result};
@@ -23,12 +24,16 @@ use uuid::Uuid;
 mod boundary;
 mod change_report;
 mod clock;
+mod darlings;
 mod failure;
 mod flush_schedule;
 mod flush_worker;
 mod formatting;
 mod grouping;
 mod history;
+mod notes;
+mod passages;
+mod placeholders;
 mod projected_group;
 mod reconcile;
 mod scene_commands;
@@ -36,10 +41,13 @@ mod span_map;
 mod structure;
 mod user_action;
 pub use boundary::{BoundaryKey, BoundaryOutcome, BoundaryRefusal};
-pub use change_report::{ChangeReport, ChapterChange, HistoryStep, Place};
+pub use change_report::{ChangeReport, ChapterChange, HistoryStep, NotePlace, NoteSubject, Place};
 pub use clock::{Clock, SystemClock};
+pub use darlings::DarlingRestore;
 pub use failure::{FlushState, SessionError, StorageFailure};
 pub use formatting::{BlockLook, FormatRequest};
+pub use notes::{NoteOutcome, NoteSlot};
+pub use passages::Passage;
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
 pub use span_map::{SpanMap, SpanStep};
@@ -148,6 +156,9 @@ pub struct EditingSession {
     /// The instant of opening: history times are measured from here.
     origin: Instant,
     deletion_run: Option<DeletionRun>,
+    /// The placeholder inserted by the latest history entry, whose first
+    /// reminder belongs to that entry.
+    fresh_placeholder: Option<PlaceholderId>,
 }
 
 impl EditingSession {
@@ -185,6 +196,7 @@ impl EditingSession {
             clock,
             origin,
             deletion_run: None,
+            fresh_placeholder: None,
         })
     }
 
@@ -383,6 +395,7 @@ impl EditingSession {
                 caret_before,
                 caret_after: outcome.caret,
                 changes: outcome.changes,
+                note: None,
             },
         );
         self.mark_dirty();
@@ -490,6 +503,7 @@ impl EditingSession {
             caret,
             place,
             report,
+            note,
         }) = replay
         else {
             return Ok(None);
@@ -517,6 +531,9 @@ impl EditingSession {
                 self.identify.remove(&change.chapter);
             }
             self.mark_dirty();
+            if let Some(note) = note {
+                return Ok(Some(self.note_step(note, caret.offset)));
+            }
             return Ok(Some(step_of(caret, place, report)));
         }
         let BookSlot::Home(book) = &mut self.book else {
@@ -606,6 +623,7 @@ fn step_of(caret: Position, place: Option<Place>, report: ChangeReport) -> Histo
         caret,
         place,
         report,
+        note: None,
     }
 }
 

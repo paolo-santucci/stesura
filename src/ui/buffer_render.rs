@@ -137,7 +137,7 @@ fn chapter_pieces(layout: &ChapterLayout) -> Vec<Piece> {
     }
     for atom in &layout.atoms {
         match atom {
-            InlineAtom::Placeholder { at, reminder } => {
+            InlineAtom::Placeholder { at, reminder, .. } => {
                 kinds.insert(*at, AnchorKind::Placeholder(reminder.clone()));
             }
             InlineAtom::Anchor { at } => {
@@ -550,6 +550,7 @@ mod tests {
         );
         layout.atoms = vec![
             InlineAtom::Placeholder {
+                id: stesura_core::manuscript::PlaceholderId::new(),
                 at: 3,
                 reminder: "check".to_owned(),
             },

@@ -42,7 +42,7 @@ pub struct ChapterConflict {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reconciled {
     /// Every chapter the session changed was retained; the manuscript is the
-    /// disk text.
+    /// disk text. Notes and Darlings the session changed are put back.
     KeptMine {
         /// One copy per chapter changed since the last durable state, in
         /// manuscript order.
@@ -119,7 +119,8 @@ fn keep_mine(
     // Retain first: the session text is safe before anything is reloaded.
     let retained = library.retain_unsaved(opened, session)?;
     let book = library.load(opened.manifest.book.id)?;
-    let manuscript = Manuscript::from_book(&book)?;
+    let mut manuscript = Manuscript::from_book(&book)?;
+    reapply_items(opened, session, &mut manuscript)?;
     Ok(Reconciliation {
         book,
         manuscript,
@@ -173,6 +174,8 @@ fn reload_and_reapply(
         }
     }
 
+    reapply_items(opened, session, &mut merged)?;
+
     let copies = library.retain_unsaved(opened, &conflicted)?;
     let conflicts = conflict_chapters
         .into_iter()
@@ -184,6 +187,23 @@ fn reload_and_reapply(
         manuscript: merged,
         outcome: Reconciled::Reapplied { conflicts },
     })
+}
+
+/// Puts the notes and Darlings the session changed on top of those of `onto`.
+///
+/// Whatever the author chooses for the text, no note is a rival of another: an
+/// item changed on both sides is kept twice, so there is nothing to retain in
+/// the conflicts area and nothing is lost (see `ItemLists::reapplied`).
+fn reapply_items(opened: &OpenedBook, session: &Manuscript, onto: &mut Manuscript) -> Result<()> {
+    let known = opened.document().items();
+    if session.items().shares(known) {
+        return Ok(());
+    }
+    let merged = session.items().reapplied(known, onto.items())?;
+    if merged != *onto.items() {
+        onto.set_items(merged);
+    }
+    Ok(())
 }
 
 /// The session side of the choice after an external change (FR-26, M5D-09).

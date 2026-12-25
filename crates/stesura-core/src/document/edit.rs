@@ -116,7 +116,7 @@ impl BlockKind {
 
 /// The item between two lines of a stanza. It carries no mark, so a mark never
 /// spans a line.
-fn line_feed() -> Item {
+pub(super) fn line_feed() -> Item {
     Item {
         marks: Vec::new(),
         atom: Atom::Char('\n'),
@@ -124,7 +124,7 @@ fn line_feed() -> Item {
 }
 
 /// What remains of a block on one side of a cut.
-enum Edge {
+pub(super) enum Edge {
     /// Text content. The kind is `None` for the residue of an atomic block
     /// whose U+FFFC was removed: nothing of it survives, not even a kind.
     Items(Option<BlockKind>, Vec<Item>),
@@ -277,7 +277,7 @@ impl Body {
 
 /// Finds the block that holds `offset` and the offset inside it. The separator after
 /// a block belongs to that block, so the position just after it is the next block's start.
-fn locate_block(blocks: &[Block], offset: usize) -> Result<(usize, usize)> {
+pub(super) fn locate_block(blocks: &[Block], offset: usize) -> Result<(usize, usize)> {
     let mut start = 0;
     for (index, block) in blocks.iter().enumerate() {
         let len = block_len(block);
@@ -289,7 +289,7 @@ fn locate_block(blocks: &[Block], offset: usize) -> Result<(usize, usize)> {
     Err(Error::InvalidLocation)
 }
 
-fn block_len(block: &Block) -> usize {
+pub(super) fn block_len(block: &Block) -> usize {
     match block {
         Block::Paragraph(paragraph) => inline_len(paragraph.content()),
         // The lines, and one line feed between two of them.
@@ -387,7 +387,7 @@ pub(super) fn flatten(content: &[Inline], marks: &mut Vec<Enclosing>, items: &mu
 /// # Errors
 ///
 /// [`Error::ProtectedContent`]: the position falls inside an unknown inline.
-fn split_items(mut items: Vec<Item>, at: usize) -> Result<(Vec<Item>, Vec<Item>)> {
+pub(super) fn split_items(mut items: Vec<Item>, at: usize) -> Result<(Vec<Item>, Vec<Item>)> {
     let mut start = 0;
     let mut cut = items.len();
     // Walk the items until one starts at the position (the cut goes before it); an
@@ -413,7 +413,7 @@ fn split_items(mut items: Vec<Item>, at: usize) -> Result<(Vec<Item>, Vec<Item>)
 ///
 /// [`Error::ProtectedContent`]: a cut falls inside an unknown inline, or the gap
 /// covers an unknown inline or an unknown block whole.
-fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, Edge)> {
+pub(super) fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, Edge)> {
     let mut items = Vec::new();
     let kind = match block {
         Block::Paragraph(paragraph) => {
@@ -655,7 +655,7 @@ pub(super) fn verse_block(items: Vec<Item>) -> Result<Block> {
 
 /// The line ending the model accepts: a final empty body paragraph forbids
 /// [`LineEnding::Newline`].
-fn valid_ending(blocks: &[Block], ending: LineEnding) -> LineEnding {
+pub(super) fn valid_ending(blocks: &[Block], ending: LineEnding) -> LineEnding {
     let ends_in_empty_body_paragraph = matches!(
         blocks.last(),
         Some(Block::Paragraph(paragraph))

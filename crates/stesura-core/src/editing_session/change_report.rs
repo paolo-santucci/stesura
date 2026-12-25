@@ -7,6 +7,7 @@
 
 // Not yet read by the session; a later M5 task wires it in.
 
+use crate::document::{NoteRole, NoteTarget};
 use crate::manuscript::{Position, ReplaceOutcome};
 use std::ops::Range;
 use uuid::Uuid;
@@ -39,6 +40,25 @@ pub struct HistoryStep {
     pub caret: Position,
     pub place: Place,
     pub report: ChangeReport,
+    /// The note the step changed; the caret and the place then only name the
+    /// chapter it belongs to, and the text of the manuscript is as it was.
+    pub note: Option<NotePlace>,
+}
+
+/// Which note an edit is about, whether or not it exists at the moment: a note
+/// starts with its first character and goes with its last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteSubject {
+    pub target: NoteTarget,
+    pub role: NoteRole,
+}
+
+/// Where in a note a history step leaves the caret.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotePlace {
+    pub note: NoteSubject,
+    /// Unicode scalar offset in the text of the note.
+    pub offset: usize,
 }
 
 impl ChangeReport {
@@ -103,6 +123,7 @@ impl HistoryStep {
             caret,
             place,
             report,
+            note: None,
         })
     }
 }
@@ -268,8 +289,9 @@ mod tests {
                 caret,
                 place: Place {
                     chapter: id(1),
-                    range: 3..4
+                    range: 3..4,
                 },
+                note: None,
                 report,
             })
         );

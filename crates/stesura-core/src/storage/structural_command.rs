@@ -2,7 +2,8 @@
 //! durability, conflict detection and preservation of participating prose.
 
 use super::{
-    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterSplit, Library, OpenedBook,
+    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterRestoration, ChapterSplit,
+    Library, OpenedBook,
 };
 use crate::Result;
 
@@ -10,6 +11,7 @@ use crate::Result;
 pub enum StructuralCommand {
     Metadata(ChapterMetadataChange),
     Delete(ChapterDeletion),
+    Restore(ChapterRestoration),
     Split(ChapterSplit),
     Merge(ChapterMerge),
 }
@@ -19,6 +21,7 @@ impl StructuralCommand {
         match self {
             Self::Metadata(command) => command.apply(library, book),
             Self::Delete(command) => command.apply(library, book),
+            Self::Restore(command) => command.apply(library, book),
             Self::Split(command) => command.apply(library, book),
             Self::Merge(command) => command.apply(library, book),
         }
@@ -28,6 +31,7 @@ impl StructuralCommand {
         match self {
             Self::Metadata(command) => command.revert(library, book),
             Self::Delete(command) => command.revert(library, book),
+            Self::Restore(command) => command.revert(library, book),
             Self::Split(command) => command.revert(library, book),
             Self::Merge(command) => command.revert(library, book),
         }

@@ -318,6 +318,7 @@ fn show_edit(
                     caret,
                     place,
                     report,
+                    note: None,
                 },
             );
             true

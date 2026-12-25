@@ -102,7 +102,8 @@ impl Library {
 }
 
 /// A clone of the document of `opened` in which every chapter that
-/// `manuscript` edited is replaced by the edited one.
+/// `manuscript` edited is replaced by the edited one, with the notes and the
+/// Darlings of `manuscript` when an edit touched them.
 ///
 /// # Errors
 ///
@@ -120,6 +121,9 @@ pub(super) fn manuscript_document(
             .chapter_mut(chapter.id())
             .ok_or(Error::InvalidStructuralEdit)?;
         *current = ChapterDocument::clone(chapter);
+    }
+    if !manuscript.items().shares(baseline.items()) {
+        next.set_items(manuscript.items().clone());
     }
     Ok(next)
 }
@@ -428,6 +432,7 @@ pub(super) fn note_record(id: Uuid, text: &str) -> Result<Note> {
     let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
     let parsed = parse_note(parts.header).map_err(|_| Error::CorruptJournal)?;
     Ok(Note {
+        role: parsed.value.role,
         id: NoteId::from_uuid(id),
         target: parsed.value.target,
         order: parsed.value.order,
@@ -444,6 +449,8 @@ pub(super) fn darling_record(id: Uuid, text: &str) -> Result<Darling> {
     let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
     let parsed = parse_darling(parts.header).map_err(|_| Error::CorruptJournal)?;
     Ok(Darling {
+        kind: parsed.value.kind,
+        cut: parsed.value.cut,
         id: DarlingId::from_uuid(id),
         origin: parsed.value.origin,
         order: parsed.value.order,
@@ -602,7 +609,7 @@ mod document_intent_tests {
         AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, NoteId, Paragraph,
         ParagraphStyle, SectionMark,
     };
-    use crate::document::{Note, NoteTarget};
+    use crate::document::{Note, NoteRole, NoteTarget};
     use crate::markdown::{parse_body, serialise_chapter};
 
     /// A book of three chapters read back through `load`, so its document and
@@ -686,6 +693,7 @@ mod document_intent_tests {
         let mut next = opened.document().clone();
         *next.chapter_mut(id).unwrap() = chapter_with(id, None, prose("tre"));
         let note = Note {
+            role: NoteRole::Page,
             id: NoteId::new(),
             target: NoteTarget::Book,
             order: 0,

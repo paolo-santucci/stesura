@@ -19,7 +19,7 @@ mod text_flush;
 mod text_save;
 mod unsaved;
 
-pub(in crate::storage) mod fault;
+pub(crate) mod fault;
 #[cfg(test)]
 mod fault_matrix;
 pub(in crate::storage) mod record;
@@ -28,7 +28,7 @@ mod retained;
 use super::baseline::Baseline;
 use super::book_file::BookFile;
 pub(in crate::storage) use append::build_append_intent;
-pub use deletion::ChapterDeletion;
+pub use deletion::{ChapterDeletion, ChapterRestoration};
 pub use merge_change::{ChapterMerge, ChapterSplit};
 pub use replay::RecoveryOutcome;
 pub use retained::RetainedCopy;

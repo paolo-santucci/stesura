@@ -1536,25 +1536,23 @@ Documentation only: no code changed. Requirement IDs: FR-12 to FR-21, FR-30 (LP 
 
 Requirement IDs: FR-38 (mockup check), FR-39, FR-40, NFR-03 to NFR-05 (LP Milestone 6A, TASK-25). Candidate: worktree `feature/m6a-shell-hosts` at `ef77959` plus the TASK-25 test files, committed right after this entry was written.
 
-**Means of capture.** None worked on this host, so no screen was captured. The host has `Xvfb`, `xdotool` and `dbus-run-session` but no screenshot tool (`import`, `xwd`, `grim` and PIL are absent), the `--smoke` run has no capture step, and it stops at `continuous_editor.rs:145` ("timed out waiting for below 720 sp the panes overlay the page") under bare Xvfb, so the narrow and overlay states are never reached. The size contract is authored and run: `tests/mockup_capture.py` (`size_problem`, `capture_status`, 1440 x 900, and 400 x 860 for 27 and 28) with `CaptureDimensionTests`; a missing capture reports "not made", never a pass. A driver that opens a book window in each state, grabs the Xvfb framebuffer (`-fbdir`) and feeds it to that checker is not written. Real GNOME is not made: the owner has not run it (OQ-15, OQ-27).
-
-Composition was therefore compared with no mockup. Per AGENTS.md section 1 a comparison not made is recorded as not made; no composition deviation was found or fixed, no `CANON GAP` was raised, and no `src/ui` file was edited by this task. When the comparison is made, parts the plan schedules later are recorded "not delivered yet" with their phase: 01 Notes tab and MARGIN sections M7, "today" count M14; 08 Page Kind… M13, Export Chapter… M15, Move to Darlings M7; 12 and 21 deviations OQ-09, OQ-10, OQ-18.
+**Means of capture.** On 24 December 2026 none worked on the development host and all 13 rows were recorded as not made. On 25 December 2026 `tests/capture_mockups.py` made all 13 in the development container: the real debug binary (the fixture build for 21) on a synthetic seven-chapter book, under Xvfb at the mockup's size, driven by real key events, each screen read from the framebuffer. The rows below come from those captures, compared by eye with the mockups. They were taken on this work merged locally with the dark-style fix of PR #38, because manuscript text is unreadable in the dark style without it. The runs have no window manager and no Inter or Gelasio font, so fonts, accent colour, square popover corners and the window border are not judged. Real GNOME is not made (OQ-15, OQ-27).
 
 | Mockup | Result | Detail |
 |---|---|---|
-| 01 | not made | panes open: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 02 | not made | dimmed 1.5 s after typing: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 03 | not made | panes closed: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 08 | not made | row menu open: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 09 | not made | Go to, Ctrl+L: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 12 | not made | main menu: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 21 | not made | Features page, fixture build: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 23 | not made | shortcuts window: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 24 | not made | toast with Undo after a move: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 25 | not made | save-error banner: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 26 | not made | irreversible-action alert: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 27 | not made | narrow, 400 x 860: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
-| 28 | not made | narrow with BOOK overlay, 400 x 860: no screenshot of this state could be taken on this host; no capture step exists in the smoke run and the book window states cannot be reached there (see Means of capture) |
+| 01 | deviation fixed | panes open: Back to Library now comes before the BOOK toggle, the pane headings are small capitals, both panes take 260 px so the sheet is centred, and BOOK, MARGIN and the corner status follow the caret; chapter naming awaits the owner; view tabs and MARGIN sections M7, drop cap and page kinds M13, "today" count M14 |
+| 02 | deviation fixed | dimmed after typing: the status in the pane footers now dims with the panes; the rest as in 01 |
+| 03 | deviation fixed | panes closed: header order as in 01; line height 1.75, justified text and chapter naming are still different (see the 2026-12-25 checkpoint) |
+| 08 | deviation fixed | row menu: Move Up and Move Down now show their keys; groups and order match; Page Kind… M13, Export Chapter… M15, Move to Darlings M7 |
+| 09 | deviation fixed | Go to: the popover opened below the window, off a full-size window's screen, and the letters typed went into the manuscript; it now opens under the header centre; it is narrower than the mockup and does not mark the matched letters; scene and note results M7 |
+| 12 | CANON GAP | main menu: Format and Chapter sections stay in this menu, decision OQ-10 (assumed in the 6A spec, not yet confirmed by the owner); Keyboard Shortcuts and About Stesura absent, OQ-18 (assumed likewise); the page, focus, snapshot and export entries come with their milestones |
+| 21 | CANON GAP | Features page, fixture build: one Optional Features group with the installed modules only, decision OQ-09 (assumed in the 6A spec, not yet confirmed by the owner); the full list M14 |
+| 23 | CANON GAP | shortcuts window: grouped by the sections of the shortcut table, decision of the 6A spec under FR-35; the mockup groups by Moving Around, Chapters and Notes and shows a title |
+| 24 | matches | toast with Undo and close at the bottom centre, seen after Delete Chapter; the Move to Darlings toast of the mockup comes in M7 |
+| 25 | deviation fixed | save-error banner, from a real failed save: it now spans the window under the header, its menu button is a chevron and its labels use header capitalisation; the chevron still sits beside the strip of AdwBanner, not on it |
+| 26 | not delivered yet | deleting a book from the shelf is M13; the alert the build has, Close Without Saving?, was captured instead: heading, text, Cancel and a destructive button, now with header capitalisation |
+| 27 | deviation fixed | narrow, 400 x 860: the sheet now fills the window with 24 px of padding (bible 4.4); view tabs at the bottom M7; a long chapter heading that wraps touches the first line (open) |
+| 28 | deviation fixed | narrow with BOOK overlay, 400 x 860: the overlay is now 260 px wide with the heading in small capitals; parts, notes and the split button M13 |
 
 **Tests.** `MockupCheckTests` and `CaptureDimensionTests` in `tests/test_documentation.py` were written first. Observed red: `import mockup_capture` failed (module absent), then with the module present only `test_the_recorded_checkpoint_holds` failed ("6A mockup check heading missing"); this checkpoint turns it green. The fixture cases (12 rows, a row with two results, "matches" with no means, "not delivered yet" with no phase, "CANON GAP" with no decision) each fail naming the mockup number.
 
@@ -1589,3 +1587,24 @@ Evidence, on a 4-CPU, 15 GB cloud VM with image `sha256:d26093bd60b5` (built fro
 Not observed: Docker was already running and the image already present, so `service docker start` and `docker pull` in the block were not exercised. The container workflow does not run for documentation changes.
 
 Next step: a new cloud thread runs the block by itself.
+
+## Milestone 6A mockups captured and compared (2026-12-25)
+
+Requirement IDs: FR-38, MC-03 (LP Milestone 6A), UX-17, FR-54, FR-55. The 13 results are in the table of "Milestone 6A mockup check, deviation fixes and gates" above.
+
+**Two defects found by the captures.** Go to (Ctrl+L) opened below the window; with a window that fills the screen it was invisible and the typed letters went into the manuscript. BOOK, MARGIN and the corner status kept showing the old chapter after a caret move without an edit. `src/ui/smoke/alignment/navigation.rs` covers both; it failed on each before its fix and passes after.
+
+**Other changes.** Header order (Back to Library, then BOOK; F6 into the header therefore lands on Back to Library), pane headings, pane width 260 px, footers that dim, MARGIN footer aligned to the end, key hints in the row menu, the save banner across the window, header capitalisation of the banner and close-alert labels (Italian text unchanged), and the narrow sheet that fills the window.
+
+**Open differences, not fixed here.**
+- Chapter naming. The mockups and bible 4.3 show "CHAPTER THREE" over the title, a number column in BOOK and Go to, "MARGIN · CHAPTER 3" and "Ch. 3 · 42 %"; the build shows "Chapter 3 - Title", "3 - Title" and a line number (PR #29). The owner has been asked.
+- Body text: line height 1.75 and justification (bible 4.3) are not applied.
+- A chapter heading that wraps in a narrow window touches the first line, because the space above the text is reserved for one line.
+- Moving to a chapter scrolls its heading to the top edge; the mockups show the top of the sheet.
+- Go to: width, matched letters in bold, result kind.
+
+**Verified here (development container, debug build).** `cargo test --locked --workspace`: 368, 951, 3 and 1 passed, 0 failed; the 368 root tests ran again after the last source change. Clippy with `-D warnings` and `cargo fmt --check`. English, fixture and Italian smokes exit 0, the first two equal to their golden files apart from the accessibility bus line. Keyboard smokes, plain and fixture: all shell actions respond. The Python contract tests and the new `tests/test_capture_mockups.py`.
+
+**Not run.** The release-profile smoke and the Android build (CI decides), the Flatpak workflow, real GNOME, Orca.
+
+**Next step.** Merge PR #38 and this work, build the chapter naming the owner chooses, then line height and justification; then Milestone 7.

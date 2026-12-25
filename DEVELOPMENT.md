@@ -1755,3 +1755,14 @@ Requirement IDs: FR-22, FR-23, FR-30, FR-38; NOT-01, NOT-02, NOT-04, NOT-05, BEN
 **Not run.** Release-profile smoke, Android build and Flatpak (CI decides), real GNOME, Orca, high contrast, a real pointer drag.
 
 **Next step.** Merge PR #42, then this work; then Milestone 8.
+
+## Notes link removed from the MARGIN pane (2026-12-26)
+
+Requirement IDs: UX-14, OUT-08; gaps G-09, G-26. The owner asked in the project chat what the link was for, since it showed nothing of the notes and the view switcher already opens them, and accepted the proposal to remove it and to bring NEO's cards beside the page with Milestone 8.
+
+**Changes.**
+- The MARGIN pane has only the sections Placeholders and Darlings from this chapter. The notes open from the view switcher or Ctrl+2.
+- UX-14, the glossary, the design bible 6.3 and the mockup index say so. The image of mockup 01 is unchanged and still draws the link.
+- The section cards of MARGIN (G-26) move from M14 to M8 as lane 8-D. Milestone 8 is not started.
+
+**Mockups.** 01 captured again with `tests/capture_mockups.py` (Xvfb, 1440 x 900, debug build) and compared by eye: the link is absent, by the owner's decision; no other new deviation seen. The other mockups were not captured again.

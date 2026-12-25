@@ -2,7 +2,7 @@
 //!
 //! A section is a heading and a widget that a module registers by id and
 //! order. The shell offers the slot; the sections themselves (cards,
-//! placeholders, darlings, the notes link) arrive with later milestones. While
+//! placeholders, darlings) arrive with later milestones. While
 //! no section is registered the container is hidden, so the pane shows only its
 //! header and no empty list stands in for a feature that does not exist
 //! (FR-09, HD-06).

@@ -820,10 +820,6 @@ msgid "Show Chapter Notes"
 msgstr ""
 
 #: src/ui/note_tools.rs
-msgid "{chapter} notes page"
-msgstr ""
-
-#: src/ui/note_tools.rs
 msgid "What happens here"
 msgstr ""
 

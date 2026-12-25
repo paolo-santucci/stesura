@@ -63,7 +63,7 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
-  - {date: 2026-12-25, summary: "Milestone 7 built: notes, placeholders and Darlings, core and interface (draft PR, not merged)"}
+  - {date: 2026-12-25, summary: "Milestone 7 built: notes, placeholders and Darlings, core and interface (merged as PR #43)"}
   - {date: 2026-12-25, summary: "Mockup capture driver written; the 13 screens of Milestone 6A captured, compared and recorded; Go to and caret-following defects fixed (draft PR)"}
   - {date: 2026-12-25, summary: "Development container verified in a cloud session (stesura-smoke-test --full: 74 passed, 0 failed); CONTAINER.md section Cloud and its AGENTS.md pointer proposed in a draft PR"}
   - {date: 2026-12-25, summary: "Merged PR #33 (db8e359): Milestone 6A shell hosts and mockup alignment; CI green on 8f8115d (checks, sandbox, changes); Italian and fixture smokes fixed along the way"}

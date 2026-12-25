@@ -23,10 +23,6 @@ fn darlings_heading() -> String {
     String::from("darlings-heading")
 }
 
-fn notes_link_heading() -> String {
-    String::from("notes-link-heading")
-}
-
 fn unknown_heading() -> String {
     String::from("unknown-heading")
 }
@@ -100,18 +96,11 @@ pub(super) fn run() {
         .unwrap();
     host.add(section("cards", cards_heading)).unwrap();
     host.add(section("unknown-x", unknown_heading)).unwrap();
-    host.add(section("notes-link", notes_link_heading)).unwrap();
     host.add(section("darlings", darlings_heading)).unwrap();
     assert!(container.get_visible());
     assert_eq!(
         host.ids(),
-        [
-            "cards",
-            "placeholders",
-            "darlings",
-            "notes-link",
-            "unknown-x"
-        ]
+        ["cards", "placeholders", "darlings", "unknown-x"]
     );
     assert_eq!(
         heading_texts(container.upcast_ref()),
@@ -119,7 +108,6 @@ pub(super) fn run() {
             "cards-heading",
             "placeholders-heading",
             "darlings-heading",
-            "notes-link-heading",
             "unknown-heading"
         ]
     );
@@ -129,12 +117,12 @@ pub(super) fn run() {
         host.add(section("cards", cards_heading)),
         Err(HostError::DuplicateId("cards"))
     );
-    assert_eq!(host.ids().len(), 5);
-    assert_eq!(heading_texts(container.upcast_ref()).len(), 5);
+    assert_eq!(host.ids().len(), 4);
+    assert_eq!(heading_texts(container.upcast_ref()).len(), 4);
 
     // Removing the owner removes every section, hides the container and
     // leaves no gap; a second removal finds nothing.
-    assert_eq!(host.remove_owner(FEATURE), 5);
+    assert_eq!(host.remove_owner(FEATURE), 4);
     assert!(host.ids().is_empty());
     assert!(!container.get_visible());
     assert!(container.first_child().is_none());

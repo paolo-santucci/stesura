@@ -141,8 +141,8 @@ mod with_fixture {
             report.views,
             ["manuscript", "fixture-view", "notes", "darlings"]
         );
-        assert_eq!(report.margin[..3], SHELL_MARGIN);
-        assert_eq!(report.margin[3..], ["fixture-margin"]);
+        assert_eq!(report.margin[..SHELL_MARGIN.len()], SHELL_MARGIN);
+        assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
         assert_eq!(
             names(&report.main_menu),
             ["format", "chapter", "output", "app"]

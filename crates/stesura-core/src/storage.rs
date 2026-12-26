@@ -31,6 +31,7 @@ mod listing;
 mod load_report;
 mod manifest;
 mod metadata_change;
+mod spelling_file;
 mod structural_command;
 mod toml_doc;
 
@@ -52,6 +53,7 @@ pub use load_report::{
 };
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub use spelling_file::SpellingSettings;
 pub use structural_command::StructuralCommand;
 
 /// A book as read from disk: its manifest, its parsed document and the exact

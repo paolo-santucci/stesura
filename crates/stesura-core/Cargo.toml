@@ -20,3 +20,5 @@ toml_edit.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
 hypher = { version = "0.1.8", optional = true }
+spellbook.workspace = true
+unicode-normalization.workspace = true

@@ -1,0 +1,2 @@
+crates/stesura-core/dictionaries/** -text -diff linguist-vendored
+crates/stesura-core/dictionaries/README.md text diff

@@ -274,7 +274,7 @@ impl PagedView {
         let theme = PageTheme::of_system();
         imp.theme.set(theme);
         imp.spread.set(spread);
-        let page = PageSize::a4(f64::from(theme.page_width));
+        let page = PageSize::new(f64::from(theme.page_width), text.page_format.get());
         let context = view.create_pango_context();
         let typesetter = Typesetter::new(context, theme, page, &text.language);
         let pages = RefCell::new(BookPages::new(typesetter));
@@ -329,6 +329,15 @@ impl PagedView {
             });
             self.own_handler(&style, handler);
         }
+    }
+
+    /// Sets the pages again in the size the author chose, with the caret in sight.
+    pub(super) fn take_page_format(&self) {
+        let width = f64::from(self.imp().theme.get().page_width);
+        let page = PageSize::new(width, self.text().page_format.get());
+        self.pages().borrow_mut().set_page(page);
+        self.mark_stale();
+        self.reveal(Reveal::Caret);
     }
 
     fn connect_buffer(&self) {

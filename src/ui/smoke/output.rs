@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use adw::prelude::*;
+use stesura_core::page_format::PageFormat;
 
 use super::continuous_editor::{
     act, action_enabled, assert_no_toolkit_warnings, commit, place_caret, settle, wait_until, Rig,
@@ -94,6 +95,16 @@ fn preview_and_export(app: &adw::Application) {
     for part in ["/Count 3", "/FontFile3", "/ToUnicode"] {
         assert!(holds(&pdf, part), "the PDF has {part}");
     }
+    assert!(holds(&pdf, "382.67"), "a page is 13.5 cm wide");
+
+    // The size of the pages is the one in use when the export starts.
+    rig.state.page_format.set(PageFormat::In6x9);
+    let american = folder.path().join("american.pdf");
+    export.write_to(american.clone());
+    wait_until("the PDF of 6 by 9 inches", || !export.is_running());
+    let american = fs::read(&american).expect("the PDF");
+    assert!(holds(&american, "432 648"), "a page is 6 by 9 inches");
+    fs::remove_file(folder.path().join("american.pdf")).expect("one file is enough");
 
     // Cancel leaves the file the author wanted to replace as it was.
     export.write_to(path.clone());

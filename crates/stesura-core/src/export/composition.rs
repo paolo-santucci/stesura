@@ -9,6 +9,7 @@
 
 use crate::document::model::{Block, Body, Inline, Mark, ParagraphStyle};
 use crate::manuscript::Manuscript;
+use crate::page_format::PageFormat;
 
 /// The functions the generated source calls.
 const TEMPLATE: &str = include_str!("book.typ");
@@ -38,6 +39,7 @@ impl Composition {
     /// * `title`: the title of the book, for the title page and the metadata.
     /// * `language`: a language tag such as `it-IT`, which decides hyphenation;
     ///   one that Typst could not read is left out.
+    /// * `format`: the size of the pages.
     /// * `headings`: one per chapter, in the same order. A chapter past the end
     ///   of the list is a programming error of the caller, seen in debug builds;
     ///   its text is never left out.
@@ -46,11 +48,16 @@ impl Composition {
         manuscript: &Manuscript,
         title: &str,
         language: &str,
+        format: PageFormat,
         headings: &[ChapterHeading],
     ) -> Self {
         debug_assert_eq!(manuscript.chapters().len(), headings.len());
+        let (width, height) = format.size_mm();
         let mut composition = Self {
-            source: format!("{TEMPLATE}\n#show: book.with(title: {}", literal(title)),
+            source: format!(
+                "{TEMPLATE}\n#show: book.with(title: {}, width: {width}mm, height: {height}mm",
+                literal(title)
+            ),
             kept: 0,
         };
         if let Some((lang, region)) = typst_language(language) {
@@ -248,6 +255,7 @@ pub(super) mod tests {
             &Manuscript::new(chapters).unwrap(),
             title,
             language,
+            PageFormat::default(),
             &headings,
         )
     }
@@ -266,7 +274,8 @@ pub(super) mod tests {
         );
         assert_eq!(
             generated(&composition),
-            "#show: book.with(title: \"Il ponte\", lang: \"it\", region: \"IT\")\n\n\
+            "#show: book.with(title: \"Il ponte\", width: 135mm, height: 215mm, \
+             lang: \"it\", region: \"IT\")\n\n\
              #chapter(\"Capitolo 1\", \"Capitolo 1\", none)\n\
              #flush[#\"Uno \"#emph[#\"due\"]#\" \"#strong[#\"tre\"]#\".\"]\n\
              #prose[#\"Quattro.\"]\n\
@@ -284,12 +293,14 @@ pub(super) mod tests {
             &Manuscript::new(vec![chapter]).unwrap(),
             "Libro",
             "it",
+            PageFormat::In6x9,
             &[ChapterHeading {
                 bookmark: "Capitolo 1 – Il \"via\"".to_owned(),
                 number: "Capitolo uno".to_owned(),
                 title: Some("Il \"via\"".to_owned()),
             }],
         );
+        assert!(generated(&composition).contains("width: 152.4mm, height: 228.6mm"));
         assert!(generated(&composition)
             .contains(r#"#chapter("Capitolo 1 – Il \"via\"", "Capitolo uno", "Il \"via\"")"#));
     }

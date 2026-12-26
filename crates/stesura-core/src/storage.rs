@@ -31,6 +31,8 @@ mod listing;
 mod load_report;
 mod manifest;
 mod metadata_change;
+mod page_file;
+mod settings_file;
 mod spelling_file;
 mod structural_command;
 mod toml_doc;

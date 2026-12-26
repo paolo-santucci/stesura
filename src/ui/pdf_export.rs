@@ -7,7 +7,7 @@
 //! a failure is a banner that stays until the author has read it or exports
 //! again.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
@@ -15,6 +15,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use stesura_core::export::{CancelFlag, Destination, ExportError, Typst};
+use stesura_core::page_format::PageFormat;
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
@@ -30,6 +31,8 @@ pub(super) struct PdfExport {
     window: glib::WeakRef<adw::ApplicationWindow>,
     app: adw::Application,
     typst: Typst,
+    /// The size of the pages in use.
+    page_format: Rc<Cell<PageFormat>>,
     /// `win.export`, disabled while an export runs.
     action: gio::SimpleAction,
     show_toast: Rc<dyn Fn(&adw::Toast)>,
@@ -46,6 +49,7 @@ impl PdfExport {
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         typst: Typst,
+        page_format: Rc<Cell<PageFormat>>,
         action: gio::SimpleAction,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Rc<Self> {
@@ -60,6 +64,7 @@ impl PdfExport {
             window: window.downgrade(),
             app: app.clone(),
             typst,
+            page_format,
             action,
             show_toast,
             progress,
@@ -129,7 +134,7 @@ impl PdfExport {
         if self.running.borrow().is_some() {
             return;
         }
-        let book = BookSnapshot::of(&editor);
+        let book = BookSnapshot::of(&editor, self.page_format.get());
         let destination = Destination::chosen(path.clone());
         let cancel = CancelFlag::default();
         self.running.replace(Some(cancel.clone()));

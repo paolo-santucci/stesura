@@ -168,7 +168,7 @@ pub(super) fn run_loop_for(duration: Duration) {
 
 /// A window on a library in a temporary directory.
 pub(super) struct Rig {
-    root: tempfile::TempDir,
+    pub(super) root: tempfile::TempDir,
     pub(super) window: adw::ApplicationWindow,
     pub(super) state: Rc<Workspace>,
 }

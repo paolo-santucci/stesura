@@ -41,6 +41,9 @@ const CLOSE_WAIT: Duration = Duration::from_secs(10);
 /// Returns to the library and runs the main loop until the open book has
 /// closed, which waits for its text to be durable.
 ///
+/// On a slow disk the application stops waiting after `CLOSE_BUDGET` and asks
+/// whether to discard the text. The smoke then answers Cancel and asks again.
+///
 /// # Panics
 /// When the book is still open after [`CLOSE_WAIT`].
 pub(super) fn return_to_library(state: &Rc<Workspace>) {
@@ -49,6 +52,13 @@ pub(super) fn return_to_library(state: &Rc<Workspace>) {
     let started = Instant::now();
     while state.current.borrow().is_some() {
         assert!(started.elapsed() < CLOSE_WAIT, "the book did not close");
+        if !state.closing.get() {
+            let window = state.window.upgrade();
+            if let Some(question) = window.and_then(|window| window.visible_dialog()) {
+                question.force_close();
+            }
+            state.return_to_library();
+        }
         context.iteration(false);
         std::thread::sleep(Duration::from_millis(2));
     }

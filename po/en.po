@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:14+0000\n"
+"POT-Creation-Date: 2026-12-26 12:23+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -956,7 +956,7 @@ msgstr ""
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
 "Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
 
-#: src/ui/hosts/slots.rs
+#: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
 msgid "Page"
 msgstr "Page"
 
@@ -1003,6 +1003,30 @@ msgstr "Language"
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
 msgstr "Spelling"
+
+#: src/ui/preferences/page_page.rs
+msgid "13.5 × 21.5 cm"
+msgstr "13.5 × 21.5 cm"
+
+#: src/ui/preferences/page_page.rs
+msgid "5.3 × 8.5 inches"
+msgstr "5.3 × 8.5 inches"
+
+#: src/ui/preferences/page_page.rs
+msgid "6 × 9 inches"
+msgstr "6 × 9 inches"
+
+#: src/ui/preferences/page_page.rs
+msgid "15.2 × 22.9 cm"
+msgstr "15.2 × 22.9 cm"
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Size"
+msgstr "Page Size"
+
+#: src/ui/preferences/page_page.rs
+msgid "For single and facing pages, the preview and the PDF"
+msgstr "For single and facing pages, the preview and the PDF"
 
 #: src/ui/project_window/main_menu.rs
 msgid "Main menu"

@@ -44,6 +44,7 @@ fn text(view: &ManuscriptView, area: &PageArea) -> PageText {
     PageText {
         buffer: view.buffer(),
         language: "it-IT".to_owned(),
+        page_format: Rc::default(),
         book: Rc::new(|| None),
         copy: Rc::new(|_| false),
         paste: Rc::new(|_| ()),

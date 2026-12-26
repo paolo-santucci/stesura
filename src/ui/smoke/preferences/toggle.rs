@@ -72,7 +72,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
-    assert_eq!(rig.state.preferences.page_ids(), ["general"]);
+    assert_eq!(rig.state.preferences.page_ids(), ["general", "page"]);
     let hosts = open_book(&rig.state, "Il ponte");
     let report = hosts.describe();
     assert_eq!(
@@ -169,7 +169,10 @@ mod with_fixture {
     /// entry (FR-19, FR-20).
     fn toggle_before_a_book(app: &adw::Application) {
         let rig = rig(app);
-        assert_eq!(rig.state.preferences.page_ids(), ["general", "features"]);
+        assert_eq!(
+            rig.state.preferences.page_ids(),
+            ["general", "page", "features"]
+        );
         assert!(!actions_registered(&rig.window));
 
         flip(&rig, None, true);

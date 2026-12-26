@@ -3,7 +3,8 @@
     python3 tests/check_pdf.py EXPORT_BOOK
 
 EXPORT_BOOK is the built example `export_book` of `stesura-core`. The script writes
-a synthetic book in the documented file format, exports it, and reads the PDF with
+a synthetic book in the documented file format, exports it in every page format, and
+reads the PDFs with
 poppler (`pdfinfo`, `pdffonts`, `pdftotext`, `pdftoppm`): page count and size,
 embedded fonts, selectable text in order, bookmarks, and nothing the author keeps
 to themselves. The drawn pages of the preview are compared with the pages poppler
@@ -29,7 +30,11 @@ CHAPTERS = (
 )
 # Title page, two pages of long chapter at least, and one for each short chapter.
 FEWEST_PAGES = 5
-SIZE = "432 x 648 pts"
+# The text of `page.toml`, if any, and the page size it gives.
+FORMATS = (
+    (None, "382.677 x 609.449 pts"),
+    ('schema_version = 1\nformat = "6x9in"\n', "432 x 648 pts"),
+)
 PPI = 144
 # A page is compared as a grid of cells this many pixels wide, by their mean grey.
 CELL = 24
@@ -109,22 +114,26 @@ def cells(image):
 
 def difference(one, other):
     """The largest and the mean difference between the cells of two pages."""
-    assert one[:2] == other[:2], f"sizes differ: {one[:2]}, {other[:2]}"
-    gaps = [abs(a - b) for a, b in zip(cells(one), cells(other))]
+    # A page of a broken number of pixels is rounded by Typst and up by poppler.
+    assert all(abs(a - b) <= 1 for a, b in zip(one[:2], other[:2])), f"sizes differ: {one[:2]}, {other[:2]}"
+    size = min(one[0], other[0]), min(one[1], other[1])
+    gaps = [abs(a - b) for a, b in zip(cells((*size, one[2])), cells((*size, other[2])))]
     return max(gaps), sum(gaps) / len(gaps)
 
 
-def check(work, program):
+def check(work, program, settings, size):
     library, out = work / "library", work / "out"
     out.mkdir()
     seed_library(library)
+    if settings:
+        (library / "page.toml").write_text(settings, encoding="utf-8")
     print(tool(program, str(library), str(out)).strip())
     pdf = str(out / "book.pdf")
 
     info = tool("pdfinfo", pdf)
     pages = int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
     assert pages >= FEWEST_PAGES, info
-    assert SIZE in info and TITLE in info, info
+    assert size in info and TITLE in info, info
 
     fonts = [line.split() for line in tool("pdffonts", pdf).splitlines()[2:]]
     assert fonts
@@ -159,11 +168,12 @@ def check(work, program):
     # The comparison tells two pages apart, or it would prove nothing.
     largest, mean = difference(read_png(previews[1]), read_pgm(drawn[-1]))
     assert largest > MOST_CELL_DIFFERENCE and mean > MOST_MEAN_DIFFERENCE, (largest, mean)
-    print(f"PDF: {pages} pages of {SIZE}, fonts embedded, text in order, preview the same")
+    print(f"PDF: {pages} pages of {size}, fonts embedded, text in order, preview the same")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    with tempfile.TemporaryDirectory() as directory:
-        check(pathlib.Path(directory), str(pathlib.Path(sys.argv[1]).resolve()))
+    for page_settings, page_size in FORMATS:
+        with tempfile.TemporaryDirectory() as directory:
+            check(pathlib.Path(directory), str(pathlib.Path(sys.argv[1]).resolve()), page_settings, page_size)

@@ -72,6 +72,10 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 /// Format, Chapter and output sections in the main menu (FR-18, FR-32).
 #[cfg(not(feature = "fixture"))]
 fn without_modules(app: &adw::Application) {
+    // Another module offers the page.
+    if crate::ui::feature_modules::HAS_MODULES {
+        return;
+    }
     let rig = rig(app);
     assert!(!rig.state.preferences.has_content());
     let hosts = open_book(&rig.state, "Il ponte");

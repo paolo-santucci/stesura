@@ -500,7 +500,7 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("lint may fail without failing the workflow", found)
 
     def test_required_check_that_ignores_a_job_is_rejected(self):
-        found = self.violations_after("smoke-fixture, release]", "smoke-fixture]")
+        found = self.violations_after("smoke-page-views, release]", "smoke-page-views]")
         self.assertIn("checks does not wait for release", found)
 
     def test_required_check_that_may_be_skipped_is_rejected(self):
@@ -778,6 +778,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "tests-all-features": "Workspace tests, all features",
         "smoke": "Application smoke",
         "smoke-fixture": "Application smoke, fixture feature",
+        "smoke-page-views": "Application smoke, page views",
         "release": "Application smoke, release profile",
     }
 

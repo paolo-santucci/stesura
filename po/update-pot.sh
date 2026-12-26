@@ -33,7 +33,7 @@ grep -v -e '^#' -e '\.rs$' po/POTFILES.in >"$work/data"
 xgettext --files-from="$work/rust" --output="$work/stesura.pot" --force-po \
     --language="$rust_language" --from-code=UTF-8 --add-location=file \
     --package-name=stesura \
-    --keyword=gettext --keyword=ngettext:1,2 --keyword=pgettext:1c,2
+    --keyword=translatable --keyword=gettext --keyword=ngettext:1,2 --keyword=pgettext:1c,2
 # Desktop and AppStream templates are recognised by their file names, so this run
 # names no language and keeps the default keywords of those formats.
 xgettext --files-from="$work/data" --output="$work/stesura.pot" --join-existing \

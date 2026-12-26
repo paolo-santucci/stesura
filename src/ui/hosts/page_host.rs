@@ -32,6 +32,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) buffer: gtk::TextBuffer,
     /// The book as it is now; `None` while it cannot be read.
     pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
+    /// The tag of the book's language, such as `it-IT`.
+    pub(in crate::ui) language: String,
     /// Copies the selection, and cuts it for `true`; `false` when the text has to
     /// be copied in the plain way.
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,
@@ -107,7 +109,10 @@ impl PageHost {
         action.connect_activate(move |_, target| {
             let id = target.and_then(|value| value.str());
             if let (Some(inner), Some(id)) = (weak.upgrade(), id) {
+                let area = inner.area.clone();
                 Self { inner }.show(id);
+                // The author chose from a menu and goes on writing.
+                area.grab_focus();
             }
         });
         Self { inner }

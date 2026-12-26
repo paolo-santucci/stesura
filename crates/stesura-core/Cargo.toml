@@ -10,6 +10,8 @@ description = "GTK-free domain, storage and editing session of Stesura"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = []
+# Page views (FR-27): the hyphens of justified text.
+page-views = ["dep:hypher"]
 
 [dependencies]
 serde.workspace = true
@@ -17,3 +19,4 @@ toml.workspace = true
 toml_edit.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
+hypher = { version = "0.1.8", optional = true }

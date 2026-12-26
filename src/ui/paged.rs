@@ -1,0 +1,169 @@
+//! Page views: the book in pages, one under the other or two side by side
+//! (FR-27, FR-28, PAG-01 to PAG-03). An optional module, off by default.
+//!
+//! The module offers two layouts to the page host and three entries to the main
+//! menu, and nothing else of the application knows it. Both layouts are one
+//! widget, [`PagedView`], on the buffer that the continuous view has too: the
+//! text, the caret, the selection and the history are the same, and only the lines
+//! and the pages are its own.
+//!
+//! | File | What it owns |
+//! |---|---|
+//! | `geometry` | where the pages lie on the desk |
+//! | `display` | what a paragraph shows for each character of the text |
+//! | `typeset` | the lines of a paragraph, set with Pango |
+//! | `chapter`, `book` | the pages of a chapter and of the book |
+//! | `view` | the widget: its state, layout, scroll and headings |
+//! | `draw`, `input`, `pointer`, `compose`, `accessible` | what the widget does |
+
+mod accessible;
+mod book;
+mod chapter;
+mod compose;
+mod display;
+mod draw;
+mod geometry;
+mod input;
+mod pointer;
+mod typeset;
+mod view;
+
+use std::rc::Rc;
+
+use gettextrs::gettext;
+use gtk::gdk;
+use gtk::prelude::*;
+
+use super::feature_modules::ModuleUi;
+use super::hosts::menu_host::MenuEntry;
+use super::hosts::page_host::{PageItem, PageText, CONTINUOUS};
+use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::page_surface::PageSurface;
+use chapter::Spot;
+use geometry::Spread;
+pub(super) use view::PagedView;
+
+/// The registry id of the feature and the owner of what it registers.
+const FEATURE_ID: &str = "page-views";
+const OWNER: Owner = Owner::Feature(FEATURE_ID);
+/// The ids of the two layouts.
+pub(super) const SINGLE: &str = "single-page";
+pub(super) const FACING: &str = "facing-pages";
+
+/// The entry of this module in `MODULES`.
+pub(super) const UI: ModuleUi = ModuleUi {
+    feature_id: FEATURE_ID,
+    install,
+};
+
+fn install(hosts: &BookHosts) -> Result<(), HostError> {
+    let layout = |id, order, build| {
+        HostItem::Page(PageItem {
+            id,
+            owner: OWNER,
+            order,
+            build,
+        })
+    };
+    let single = layout(SINGLE, 0, |text| surface(text, Spread::Single));
+    hosts.register("page", single)?;
+    let facing = layout(FACING, 1, |text| surface(text, Spread::Facing));
+    hosts.register("page", facing)?;
+
+    let entry = |id, order, target, label| {
+        HostItem::Menu(MenuEntry {
+            id,
+            owner: OWNER,
+            order,
+            label,
+            action: "win.page-layout",
+            target: Some(target),
+            accelerator: None,
+            hide_when_disabled: false,
+        })
+    };
+    let slot = "main-menu.page";
+    let continuous = entry("page-continuous", 0, CONTINUOUS, || gettext("Continuous"));
+    hosts.register(slot, continuous)?;
+    let single = entry("page-single", 1, SINGLE, || gettext("Single Page"));
+    hosts.register(slot, single)?;
+    let facing = entry("page-facing", 2, FACING, || gettext("Facing Pages"));
+    hosts.register(slot, facing)
+}
+
+/// The pages in the window, in a scroller of their own.
+struct PagedSurface {
+    scroller: gtk::ScrolledWindow,
+    view: PagedView,
+}
+
+fn surface(text: &PageText, spread: Spread) -> Rc<dyn PageSurface> {
+    let view = PagedView::new(text, spread);
+    // The name the keyboard smoke reports for the focus of the page.
+    view.set_widget_name("pages");
+    let scroller = gtk::ScrolledWindow::builder()
+        .child(&view)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
+    Rc::new(PagedSurface { scroller, view })
+}
+
+impl PageSurface for PagedSurface {
+    fn widget(&self) -> gtk::Widget {
+        self.scroller.clone().upcast()
+    }
+
+    fn text(&self) -> gtk::Widget {
+        self.view.clone().upcast()
+    }
+
+    fn scroll(&self) -> gtk::Adjustment {
+        self.scroller.vadjustment()
+    }
+
+    fn zoom(&self) -> f64 {
+        self.view.zoom()
+    }
+
+    fn set_zoom(&self, zoom: f64) {
+        self.view.set_zoom(zoom);
+    }
+
+    fn reveal_caret(&self) {
+        self.view.show_caret();
+    }
+
+    fn show_chapter(&self, index: usize) {
+        self.view.show_chapter(index);
+    }
+
+    fn character_area(&self, offset: i32) -> Option<gdk::Rectangle> {
+        let spot = |offset: i32| Spot {
+            offset: usize::try_from(offset).unwrap_or(0),
+            upstream: false,
+        };
+        let start = self.view.area(spot(offset))?;
+        let end = self.view.area(spot(offset + 1))?;
+        // The character after a line break is on another line.
+        let width = if end.y > start.y {
+            1.0
+        } else {
+            end.x - start.x
+        };
+        Some(gdk::Rectangle::new(
+            start.x as i32,
+            start.y as i32,
+            width.max(1.0) as i32,
+            start.height as i32,
+        ))
+    }
+
+    fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {
+        self.view.heading_area(index)
+    }
+
+    fn book_changed(&self) {
+        self.view.mark_stale();
+    }
+}

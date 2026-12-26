@@ -1,0 +1,384 @@
+//! Smoke scenarios of the page views (FR-27, FR-28, PAG-01 to PAG-03), in builds
+//! that have the module.
+//!
+//! The real window shows a book on pages and is driven by the signals that real
+//! keys and input methods send. Each scenario looks at the shared buffer, at the
+//! session and at what the pages answer to assistive technologies. Nothing is
+//! printed, so the golden output of the build stays that of the shell; a failed
+//! check panics.
+
+use std::rc::Rc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use gtk::gdk::{Key, ModifierType};
+use gtk::glib::translate::IntoGlib;
+use gtk::subclass::accessible_text::AccessibleTextImpl;
+use gtk::subclass::prelude::*;
+use gtk::{gio, glib, AccessibleTextGranularity};
+
+use super::continuous_editor::{
+    act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
+    place_caret, run_loop_for, settle, wait_until, Rig,
+};
+use crate::ui::book_editor::BookEditor;
+use crate::ui::feature_state::ToggleContext;
+use crate::ui::hosts::page_host::CONTINUOUS;
+use crate::ui::paged::{PagedView, FACING, SINGLE};
+
+const FEATURE: &str = "page-views";
+const ACTION: &str = "page-layout";
+/// Synthetic prose, long enough for some pages when it is repeated.
+const PARAGRAPH: &str = "Elisa attraversò il ponte prima dell'alba, contando le \
+    lanterne «una per una», e la nebbia straordinariamente fitta copriva il fiume. 🌱";
+/// Paragraphs of the long chapter.
+const PARAGRAPHS: usize = 40;
+
+/// Runs the scenarios.
+///
+/// # Panics
+/// On the first failed check, and when GTK logged a warning.
+pub(super) fn run_all() {
+    let app = adw::Application::builder()
+        .application_id("io.github.paolosantucci.Stesura.SmokePageViews")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(None::<&gio::Cancellable>)
+        .expect("the smoke application registers");
+    offered_only_while_on(&app);
+    opens_where_the_caret_is(&app);
+    writing_and_history(&app);
+    moving_and_selecting(&app);
+    edited_pages_are_the_pages_of_the_text(&app);
+    accessible_text(&app);
+    assert_no_toolkit_warnings();
+}
+
+/// Turns the module on or off, as its switch in Preferences does.
+fn switch(rig: &Rig, editor: Option<&BookEditor>, on: bool) {
+    let hosts = editor.map(|editor| editor.page().hosts.clone());
+    let context = ToggleContext {
+        library: &rig.state.library,
+        window: &rig.window,
+        app: &rig.state.app,
+        hosts: hosts.as_ref(),
+    };
+    let saved = rig.state.features.set(FEATURE, on, &context);
+    saved.expect("the switch is saved");
+    settle();
+}
+
+fn choose(rig: &Rig, layout: &str) {
+    let action = rig.window.lookup_action(ACTION);
+    let action = action.expect("the module offers layouts");
+    action.activate(Some(&layout.to_variant()));
+    run_loop_for(Duration::from_millis(100));
+}
+
+fn long_chapter() -> String {
+    vec![PARAGRAPH; PARAGRAPHS].join("\n\n")
+}
+
+/// A window with the module on and the book of `texts` in `layout`.
+fn open(app: &adw::Application, texts: &[&str], layout: &str) -> (Rig, Rc<BookEditor>) {
+    let rig = Rig::new(app);
+    switch(&rig, None, true);
+    let (editor, _) = rig.open(texts);
+    choose(&rig, layout);
+    (rig, editor)
+}
+
+fn pages(editor: &BookEditor) -> PagedView {
+    let shown = editor.page().area.surface().text();
+    shown.downcast().expect("the pages are on screen")
+}
+
+fn key_controller(view: &PagedView) -> gtk::EventControllerKey {
+    let controllers = view.observe_controllers();
+    let mut keys = controllers.iter::<glib::Object>().flatten();
+    keys.find_map(|controller| controller.downcast().ok())
+        .expect("the pages listen to the keys")
+}
+
+/// Sends a key to the pages and says whether they took it.
+fn press(editor: &BookEditor, key: Key, state: ModifierType) -> bool {
+    let controller = key_controller(&pages(editor));
+    let signal = [&key.into_glib() as &dyn ToValue, &0_u32, &state];
+    let taken = controller.emit_by_name::<bool>("key-pressed", &signal);
+    settle();
+    taken
+}
+
+/// Text from the input method: the path of typing and of composed characters.
+fn commit(editor: &BookEditor, text: &str) {
+    let method = key_controller(&pages(editor)).im_context();
+    method
+        .expect("the pages have an input method")
+        .emit_by_name::<()>("commit", &[&text]);
+    settle();
+}
+
+fn caret(editor: &BookEditor) -> i32 {
+    editor.view().buffer().cursor_position()
+}
+
+fn selection(editor: &BookEditor) -> Option<(i32, i32)> {
+    let (start, end) = editor.view().buffer().selection_bounds()?;
+    Some((start.offset(), end.offset()))
+}
+
+/// The layouts are there only while the module is on; turning it off while its
+/// pages are on screen brings the continuous view back with the caret.
+fn offered_only_while_on(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["alfa", "beta"]);
+    assert!(rig.window.lookup_action(ACTION).is_none(), "off at first");
+    let sections = || editor.page().hosts.describe().main_menu;
+    assert!(!sections().iter().any(|(name, _)| *name == "page"));
+
+    switch(&rig, Some(&editor), true);
+    let page = sections().into_iter().find(|(name, _)| *name == "page");
+    let (_, entries) = page.expect("the menu has the layouts");
+    assert_eq!(entries.len(), 3);
+    place_caret(&editor, 6);
+    for layout in [SINGLE, FACING] {
+        choose(&rig, layout);
+        assert!(pages(&editor).has_focus(), "the author goes on writing");
+        assert_eq!(caret(&editor), 6, "the caret stays");
+    }
+    switch(&rig, Some(&editor), false);
+    assert!(rig.window.lookup_action(ACTION).is_none(), "off again");
+    let shown = editor.page().area.surface().text();
+    assert_eq!(shown, editor.view().clone().upcast::<gtk::Widget>());
+    assert_eq!(caret(&editor), 6);
+    drop(editor);
+    rig.finish();
+}
+
+/// The page of the caret is on screen at once, and stays there while the chapters
+/// before it are counted and turn out longer than they were taken for.
+fn opens_where_the_caret_is(app: &adw::Application) {
+    // Short paragraphs fill more pages than their characters let expect.
+    let before = vec!["Sì."; 200].join("\n\n");
+    let rig = Rig::new(app);
+    switch(&rig, None, true);
+    let (editor, _) = rig.open(&["alfa", &before, "Qui."]);
+    let caret = editor.view().buffer().char_count() - 4;
+    place_caret(&editor, caret);
+    for layout in [SINGLE, FACING] {
+        choose(&rig, layout);
+        run_loop_for(Duration::from_millis(400));
+        let surface = editor.page().area.surface();
+        let area = surface
+            .character_area(caret)
+            .expect("the caret has a place");
+        let bottom = f64::from(area.y() + area.height());
+        assert!(
+            area.y() > 0 && bottom < surface.scroll().page_size(),
+            "{layout}: the caret is on screen: {area:?}"
+        );
+    }
+    drop(editor);
+    rig.finish();
+}
+
+/// What is written on the pages is in the session, one history serves both ways to
+/// see the text, and Delete at the end of a chapter joins it to the next.
+fn writing_and_history(app: &adw::Application) {
+    let (rig, editor) = open(app, &["alfa", "beta"], SINGLE);
+    let none = ModifierType::empty();
+    place_caret(&editor, 4);
+    commit(&editor, "漢é🌱");
+    assert_eq!(buffer_text(&editor), "alfa漢é🌱\nbeta");
+    end_group(&editor);
+    assert!(press(&editor, Key::BackSpace, none));
+    assert_eq!(buffer_text(&editor), "alfa漢é\nbeta");
+    end_group(&editor);
+    assert_agree(&editor, "written on the pages");
+
+    assert!(press(&editor, Key::Delete, none));
+    assert_eq!(manifest_ids(&editor).len(), 1, "Delete joins two chapters");
+    act(&rig.window, "undo");
+    assert_eq!(manifest_ids(&editor).len(), 2);
+    act(&rig.window, "undo");
+    assert_eq!(buffer_text(&editor), "alfa漢é🌱\nbeta");
+    choose(&rig, CONTINUOUS);
+    act(&rig.window, "undo");
+    assert_eq!(buffer_text(&editor), "alfa\nbeta", "one history");
+    choose(&rig, FACING);
+    act(&rig.window, "redo");
+    act(&rig.window, "redo");
+    assert_eq!(buffer_text(&editor), "alfa漢é\nbeta");
+    assert_agree(&editor, "undone and redone on the pages");
+    drop(editor);
+    rig.finish();
+}
+
+/// The keys move and select by character, word, line, page and book, over the ends
+/// of pages and chapters. Enter and Tab are the window's to handle or to refuse.
+fn moving_and_selecting(app: &adw::Application) {
+    let chapter = long_chapter();
+    let (rig, editor) = open(app, &["alfa beta", &chapter, "e\u{301}x"], SINGLE);
+    let (none, shift) = (ModifierType::empty(), ModifierType::SHIFT_MASK);
+    let control = ModifierType::CONTROL_MASK;
+    place_caret(&editor, 0);
+    press(&editor, Key::Right, control);
+    assert_eq!(caret(&editor), 4, "to the end of the word");
+    press(&editor, Key::End, none);
+    assert_eq!(caret(&editor), 9, "to the end of the line");
+    press(&editor, Key::Right, none);
+    assert_eq!(caret(&editor), 10, "over the end of the chapter");
+    press(&editor, Key::Left, shift);
+    press(&editor, Key::Up, shift);
+    let (start, end) = selection(&editor).expect("a selection over two chapters");
+    assert!(start < 10 && end == 10, "{start}..{end}");
+
+    // Down, line by line, comes to every line of the book once.
+    place_caret(&editor, 0);
+    let mut last = -1;
+    let mut lines = 0;
+    while caret(&editor) != last {
+        assert!(caret(&editor) > last, "the caret goes down");
+        last = caret(&editor);
+        press(&editor, Key::Down, none);
+        lines += 1;
+    }
+    assert!(lines > PARAGRAPHS * 2, "{lines} lines");
+    let count = editor.view().buffer().char_count();
+    assert!(last >= count - 3, "Down stops in the last line");
+
+    press(&editor, Key::End, control);
+    assert_eq!(caret(&editor), count);
+    press(&editor, Key::Left, none);
+    press(&editor, Key::Left, none);
+    assert_eq!(caret(&editor), count - 3, "a letter and its accent are one");
+    let before = caret(&editor);
+    press(&editor, Key::Page_Up, none);
+    let up = caret(&editor);
+    assert!(up < before, "a page up");
+    press(&editor, Key::Home, control | shift);
+    assert_eq!(selection(&editor), Some((0, up)), "over all the pages");
+    press(&editor, Key::a, control);
+    assert_eq!(selection(&editor), Some((0, count)));
+    let surface = editor.page().area.surface();
+    assert!(surface.scroll().upper() > surface.scroll().page_size() * 2.0);
+    drop(editor);
+    rig.finish();
+}
+
+/// After many edits the pages are those a new view makes of the same text (R-06).
+fn edited_pages_are_the_pages_of_the_text(app: &adw::Application) {
+    let chapter = long_chapter();
+    let (rig, editor) = open(app, &["alfa", &chapter, "gamma"], SINGLE);
+    let none = ModifierType::empty();
+    for step in 1..20 {
+        place_caret(&editor, (step * 211) % 5000);
+        match step % 4 {
+            0 => {
+                press(&editor, Key::Up, ModifierType::SHIFT_MASK);
+                press(&editor, Key::Delete, none);
+            }
+            1 => commit(&editor, "una parola incomprensibilmente lunga "),
+            2 => commit(&editor, "\n"),
+            _ => {
+                press(&editor, Key::BackSpace, none);
+            }
+        }
+    }
+    assert_agree(&editor, "edited on the pages");
+    let edited = places(&editor);
+    choose(&rig, CONTINUOUS);
+    choose(&rig, SINGLE);
+    let fresh = places(&editor);
+    assert_eq!(edited.0, fresh.0, "as many pages");
+    assert_eq!(edited.1.len(), fresh.1.len());
+    for (one, other) in edited.1.iter().zip(&fresh.1) {
+        // Areas are whole pixels from the scroll of the moment.
+        let near = one.0.abs_diff(other.0) <= 1 && one.1.abs_diff(other.1) <= 1;
+        assert!(near, "{one:?} is at {other:?} on fresh pages");
+    }
+    drop(editor);
+    rig.finish();
+}
+
+/// The height of the desk, and where some characters are on it, once every page is
+/// counted.
+fn places(editor: &BookEditor) -> (f64, Vec<(i32, i32)>) {
+    let surface = editor.page().area.surface();
+    place_caret(editor, 0);
+    surface.reveal_caret();
+    run_loop_for(Duration::from_millis(400));
+    let count = editor.view().buffer().char_count();
+    let scroll = surface.scroll();
+    let found = (0..count).step_by(37).filter_map(|offset| {
+        let area = surface.character_area(offset)?;
+        Some((
+            area.x(),
+            (f64::from(area.y()) + scroll.value()).round() as i32,
+        ))
+    });
+    (scroll.upper(), found.collect())
+}
+
+/// A screen reader finds the text, the caret, the selection and the marks of the
+/// book, and can move them (NFR-04). The keyboard smoke asks the same over the bus.
+fn accessible_text(app: &adw::Application) {
+    let (rig, editor) = open(app, &["Una frase. Un'altra.", "beta"], FACING);
+    let view = pages(&editor);
+    let text = view.imp();
+    let read = |bytes: glib::Bytes| {
+        let (end, words) = bytes.split_last().expect("the null at the end");
+        assert_eq!(*end, 0);
+        String::from_utf8(words.to_vec()).expect("UTF-8")
+    };
+    assert_eq!(
+        text.contents(0, u32::MAX).map(read).as_deref(),
+        Some("Una frase. Un'altra.\nbeta")
+    );
+    for (granularity, expected) in [
+        (AccessibleTextGranularity::Character, "U"),
+        (AccessibleTextGranularity::Word, "Una"),
+        (AccessibleTextGranularity::Sentence, "Una frase."),
+        (AccessibleTextGranularity::Line, "Una frase. Un'altra.\n"),
+        (
+            AccessibleTextGranularity::Paragraph,
+            "Una frase. Un'altra.\n",
+        ),
+    ] {
+        let (start, _, found) = text.contents_at(0, granularity).expect("a unit");
+        assert_eq!(
+            (start, read(found).as_str()),
+            (0, expected),
+            "{granularity:?}"
+        );
+    }
+    assert!(text.set_caret_position(21), "to the second chapter");
+    assert_eq!(caret(&editor), 21);
+    assert_eq!(text.caret_position(), 21);
+    assert!(text.selection().is_empty());
+    press(&editor, Key::Right, ModifierType::SHIFT_MASK);
+    let selected = text.selection();
+    assert_eq!(selected.len(), 1);
+    assert_eq!((selected[0].start(), selected[0].length()), (21, 1));
+    assert!(!text.attributes(0).is_empty(), "GTK reads a null otherwise");
+    // One character: GTK names it as the first and the last.
+    let area = text.extents(21, 21).expect("the character is on a page");
+    assert!(area.width() > 2.0 && area.width() < 20.0, "{area:?}");
+    let line = text.extents(0, 20).expect("the first line");
+    assert!(line.width() > 200.0, "to the end of the line: {line:?}");
+    let centre = area.center();
+    let found = AccessibleTextImpl::offset(text, &centre);
+    assert!(matches!(found, Some(21 | 22)), "{found:?}");
+
+    // Every chapter has a heading an author can go to.
+    let mut child = view.first_child();
+    let mut headings = 0;
+    while let Some(widget) = child {
+        headings += usize::from(widget.accessible_role() == gtk::AccessibleRole::Heading);
+        child = widget.next_sibling();
+    }
+    assert_eq!(headings, 2);
+    wait_until("the pages to have the focus", || view.has_focus());
+    drop(editor);
+    rig.finish();
+}

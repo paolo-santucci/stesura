@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|page-views]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -66,6 +66,8 @@ ACTIONS = (
 # The action that exists only while an optional module is compiled in: the plain
 # build does not have it (FR-18), so its key must stay quiet instead.
 FIXTURE_ONLY_ACTIONS = ("win.preferences",)
+# The choice of a page view: three entries of the main menu, one action.
+PAGE_LAYOUT = "win.page-layout"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = ("win.show-view",)
@@ -91,7 +93,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in ACTIONS:
+    if name not in (*ACTIONS, PAGE_LAYOUT):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -652,6 +654,66 @@ def output_steps(keys):
     keys.press("Escape closes the file chooser", "Escape")
 
 
+def choose_layout(keys, entry, focus):
+    """Picks the entry `entry` of the page views, counted from 0, in the main menu."""
+    lines = keys.press(
+        "F10 opens the menu for a page view", "F10",
+        "focus header-bar", "menu *", visible=False,
+    )
+    first = menu_down_count(last_menu_line(lines, "F10"), PAGE_LAYOUT)
+    for _ in range(first + entry):
+        send_key("Down")
+    keys.act(PAGE_LAYOUT, "Return", focus, visible=False)
+
+
+def page_view_steps(keys, library):
+    """Writes, corrects and selects on pages by keys alone (FR-27, FR-28, KEY-05).
+
+    The accent comes from a dead key, which GTK's simple input method composes: the
+    letter reaches the book only when the composition ends.
+    """
+    keys.act("win.new-chapter", "ctrl+shift+n")
+    for entry in (1, 2):
+        choose_layout(keys, entry, "focus pages")
+        word = f"Pagina{entry}"
+        keys.type("type on the page", f"{word} perch", "status saved")
+        keys.press("a dead key", "dead_acute")
+        keys.press("the letter it waits for", "e")
+        keys.type("go on after the accent", " no")
+        wait_for_text(keys.report, library, f"{word} perché no")
+        keys.act("win.undo", "ctrl+z")
+        keys.act("win.redo", "ctrl+shift+z")
+        keys.press("select a word", "ctrl+shift+Left")
+        keys.press("write over it", "Delete")
+        wait_for_text(keys.report, library, f"{word} perché ")
+        keys.press("select the line", "shift+Home")
+        keys.act("win.bold", "ctrl+b")
+        keys.press("to the end", "ctrl+End")
+        keys.press("a new paragraph", "Return")
+        # The commands of the page work here too, and give the focus back.
+        keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
+        keys.type("type the reminder", "Ask")
+        keys.press("Escape keeps the reminder", "Escape", "focus pages", visible=False)
+        keys.act("win.zoom-in", "ctrl+plus")
+        keys.press("the menu of the text", "shift+F10")
+        keys.press("Escape closes it", "Escape", "focus pages", visible=False)
+        keys.act("win.previous-chapter", "ctrl+Prior")
+        keys.act("win.next-chapter", "ctrl+Next")
+        keys.press("to the end", "ctrl+End")
+    choose_layout(keys, 0, "focus editor")
+
+
+def wait_for_text(report, library, text):
+    """Waits until a chapter of any book holds `text`."""
+    deadline = report.clock() + STEP_TIMEOUT
+    while report.clock() < deadline:
+        files = library.glob("books/*/manuscript/*.md")
+        if any(text.encode() in path.read_bytes() for path in files):
+            return
+        report.sleep(0.05)
+    raise SmokeFailure(f"no chapter holds {text!r}")
+
+
 def view_keys(fixture):
     """The keys of the Notes and Darlings views: the fixture's view comes before them."""
     return ("ctrl+3", "ctrl+4") if fixture else ("ctrl+2", "ctrl+3")
@@ -716,15 +778,19 @@ def author_steps(keys, library, fixture):
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
-def action_steps(keys, library, fixture):
+def action_steps(keys, library, features):
     """Every action of spec 5.1.11 by keys alone; ends back in the library."""
+    fixture = features == "fixture"
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
-    preferences_steps(keys, fixture)
+    # Any module offers a page in Preferences.
+    preferences_steps(keys, features is not None)
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
+    if features == "page-views":
+        page_view_steps(keys, library)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(
@@ -781,7 +847,7 @@ def focus_window():
     xdotool("windowfocus", "--sync", found.splitlines()[-1])
 
 
-def run_smoke(binary, library, report_path, fixture):
+def run_smoke(binary, library, report_path, features):
     """Drives every action of the shell by key events (spec 5.1.6)."""
     started = time.monotonic()
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
@@ -799,11 +865,11 @@ def run_smoke(binary, library, report_path, fixture):
         focus_window()
         recovery_steps(keys)
         create_and_open_steps(keys)
-        fixture_steps(keys, fixture)
-        action_steps(keys, library, fixture)
+        fixture_steps(keys, features == "fixture")
+        action_steps(keys, library, features)
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
-        check_driven(keys.driven, fixture)
+        check_driven(keys.driven, features is not None)
         check_accessible_names(report.lines_since(0))
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
@@ -815,7 +881,7 @@ def parse_arguments(argv):
     parser = argparse.ArgumentParser(description="Keyboard smoke of Stesura")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--features", choices=["fixture"],
+        "--features", choices=["fixture", "page-views"],
         help="the binary was built with this feature: its keys must act",
     )
     parser.add_argument("--library-dir", type=Path, help="must not exist yet")
@@ -833,7 +899,7 @@ def main(argv=None, run=run_smoke):
         try:
             run(
                 arguments.binary.resolve(), library, Path(work) / "report",
-                arguments.features == "fixture",
+                arguments.features,
             )
         except SmokeFailure as failure:
             print(f"Keyboard smoke failed: {failure}", file=sys.stderr)

@@ -55,7 +55,7 @@ fn offered(registry: &FeatureRegistry) -> Vec<&'static FeatureDescriptor> {
 
 /// Looks `msgid` up in the application catalog. The msgids belong to the
 /// descriptors, which the core keeps free of translation, so the lookup cannot
-/// take a literal; a feature module extracts its own msgids into the catalog.
+/// take a literal; each descriptor marks its msgids for the template.
 fn translated(msgid: &str) -> String {
     gettextrs::dgettext(TEXT_DOMAIN, msgid)
 }
@@ -141,10 +141,13 @@ mod tests {
     use stesura_core::features::FeatureRegistry;
 
     /// A build without modules offers nothing, so `features_page` is `None`;
-    /// a build with the fixture offers it on the GNOME desktop.
+    /// a build with a module offers it on the GNOME desktop.
     #[test]
     fn offered_features_follow_the_compiled_modules() {
         let features = offered(&FeatureRegistry::compiled());
-        assert_eq!(features.is_empty(), !cfg!(feature = "fixture"));
+        assert_eq!(
+            features.is_empty(),
+            !crate::ui::feature_modules::HAS_MODULES
+        );
     }
 }

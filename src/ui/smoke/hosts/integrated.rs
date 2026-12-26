@@ -210,8 +210,8 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     let start = hosts.describe();
     assert_eq!(start.views, SHELL_VIEWS);
     assert_eq!(start.margin, SHELL_MARGIN);
-    // The fixture build offers Preferences, so its main menu also has the app section.
-    let app = usize::from(cfg!(feature = "fixture"));
+    // A build with a module offers Preferences, so its main menu also has the app section.
+    let app = usize::from(crate::ui::feature_modules::HAS_MODULES);
     let shell_sections = if app == 1 {
         vec!["format", "chapter", "output", "app"]
     } else {
@@ -244,8 +244,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         Some("manuscript"),
         "the page stack is found by name, whatever other stacks the window holds"
     );
-    #[cfg(not(feature = "fixture"))]
-    assert!(window.lookup_action("preferences").is_none());
+    assert_eq!(window.lookup_action("preferences").is_some(), app == 1);
 
     // A slot that names no host is refused and the hosts keep their state.
     assert_eq!(

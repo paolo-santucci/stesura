@@ -39,3 +39,7 @@ src/ui/undo_toast.rs
 src/ui/output_text.rs
 src/ui/pdf_export.rs
 src/ui/preview_dialog.rs
+crates/stesura-core/src/features/page_views.rs
+src/ui/paged.rs
+src/ui/paged/input.rs
+src/ui/paged/accessible.rs

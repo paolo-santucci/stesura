@@ -34,6 +34,8 @@ description = "Native GNOME writing application"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = ["stesura-core/fixture"]
+# Page views (FR-27): single and facing pages. Off in the Features page by default.
+page-views = ["stesura-core/page-views"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

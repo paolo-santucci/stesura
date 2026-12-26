@@ -1,0 +1,416 @@
+//! What a paragraph shows, and where each character of the text is in it.
+//!
+//! The text on a page is not the text of the book, letter for letter: a
+//! placeholder shows its reminder, a scene break its asterisks, a word can take a
+//! hyphen and the words of an input method are not in the book yet. A
+//! [`Paragraph`] is what the paragraph is made of, to know whether it changed; a
+//! [`Display`] is the string given to Pango, with the byte where each character of
+//! the book starts.
+
+use std::ops::Range;
+
+use gettextrs::gettext;
+use stesura_core::manuscript::{
+    BlockKind, ChapterLayout, InlineAtom, MarkRun, ParagraphStyle, PlaceholderId,
+};
+
+use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
+
+/// Where Pango can divide a word, with a hyphen that shows only there.
+const SOFT_HYPHEN: char = '\u{ad}';
+/// The space at each side of the words on a placeholder.
+const CHIP_PADDING: char = '\u{2009}';
+
+/// How the lines of a paragraph are set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Setting {
+    /// Justified, from the edge of the text.
+    Flush,
+    /// Justified, with the first line indented.
+    Indented,
+    /// A line of verse.
+    Verse,
+    /// The ornament between two scenes.
+    SceneBreak,
+    /// A block kept as it is in the file.
+    Kept,
+}
+
+/// A placeholder in a paragraph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Chip {
+    /// Its character in the paragraph.
+    pub(super) at: usize,
+    pub(super) id: PlaceholderId,
+    pub(super) reminder: String,
+}
+
+/// The words of an input method that are not in the text yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Preedit {
+    /// The character before which they show.
+    pub(super) at: usize,
+    pub(super) text: String,
+    /// The caret in them, in characters.
+    pub(super) cursor: usize,
+}
+
+/// One paragraph of a chapter. Every offset counts characters from its start, so
+/// a paragraph that only moved is equal to what it was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Paragraph {
+    pub(super) text: String,
+    pub(super) setting: Setting,
+    pub(super) marks: Vec<MarkRun>,
+    /// Text kept as it is in the file.
+    pub(super) kept: Vec<Range<usize>>,
+    pub(super) chips: Vec<Chip>,
+    /// Places in the text that show nothing.
+    pub(super) hidden: Vec<usize>,
+    pub(super) preedit: Option<Preedit>,
+}
+
+/// The part of `range` inside `block`, counted from the start of the block.
+fn within(range: &Range<usize>, block: &Range<usize>) -> Option<Range<usize>> {
+    let start = range.start.max(block.start);
+    let end = range.end.min(block.end);
+    (start < end).then(|| start - block.start..end - block.start)
+}
+
+/// The paragraphs of a chapter; `preedit` is placed in the chapter.
+pub(super) fn paragraphs(layout: &ChapterLayout, preedit: Option<&Preedit>) -> Vec<Paragraph> {
+    let mut scalars = layout.text.chars();
+    let mut taken = 0;
+    let mut found = Vec::with_capacity(layout.blocks.len());
+    // The lists of a layout are in text order, like the blocks: each block takes
+    // its part from the front, so the walk is linear in the chapter.
+    let (mut marks, mut kept) = (&layout.marks[..], &layout.kept_inlines[..]);
+    let mut atoms = &layout.atoms[..];
+    for block in &layout.blocks {
+        let range = &block.range;
+        scalars.by_ref().take(range.start - taken).for_each(drop);
+        let text: String = scalars.by_ref().take(range.len()).collect();
+        taken = range.end;
+        let setting = match block.kind {
+            BlockKind::Paragraph(ParagraphStyle::Body) if !block.opens_section => Setting::Indented,
+            BlockKind::Paragraph(_) => Setting::Flush,
+            BlockKind::StanzaLine { .. } => Setting::Verse,
+            BlockKind::SceneBreak => Setting::SceneBreak,
+            BlockKind::Kept => Setting::Kept,
+        };
+        let mut paragraph = Paragraph {
+            text,
+            setting,
+            marks: Vec::new(),
+            kept: Vec::new(),
+            chips: Vec::new(),
+            hidden: Vec::new(),
+            preedit: None,
+        };
+        while let Some((run, rest)) = marks.split_first() {
+            if run.range.start >= range.end {
+                break;
+            }
+            paragraph
+                .marks
+                .extend(within(&run.range, range).map(|range| MarkRun {
+                    range,
+                    marks: run.marks,
+                }));
+            if run.range.end > range.end {
+                break;
+            }
+            marks = rest;
+        }
+        while let Some((run, rest)) = kept.split_first() {
+            if run.start >= range.end {
+                break;
+            }
+            paragraph.kept.extend(within(run, range));
+            if run.end > range.end {
+                break;
+            }
+            kept = rest;
+        }
+        while let Some((atom, rest)) = atoms.split_first() {
+            let (InlineAtom::Placeholder { at, .. } | InlineAtom::Anchor { at }) = atom;
+            if *at >= range.end {
+                break;
+            }
+            match atom {
+                InlineAtom::Placeholder { id, at, reminder } => paragraph.chips.push(Chip {
+                    at: at - range.start,
+                    id: *id,
+                    reminder: reminder.clone(),
+                }),
+                InlineAtom::Anchor { at } => paragraph.hidden.push(at - range.start),
+            }
+            atoms = rest;
+        }
+        // The caret at the end of a paragraph is before its line break.
+        paragraph.preedit = preedit
+            .filter(|preedit| range.start <= preedit.at && preedit.at <= range.end)
+            .map(|preedit| Preedit {
+                at: preedit.at - range.start,
+                ..preedit.clone()
+            });
+        found.push(paragraph);
+    }
+    found
+}
+
+/// The string Pango sets for a paragraph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Display {
+    pub(super) text: String,
+    /// The byte where each character of the paragraph starts, and the end.
+    starts: Vec<usize>,
+    /// The bytes of the words of the input method, and of the caret in them.
+    preedit: Option<(Range<usize>, usize)>,
+}
+
+impl Display {
+    /// The string of `paragraph`, with a place to divide a word before each
+    /// character of `hyphens`.
+    pub(super) fn new(paragraph: &Paragraph, hyphens: &[usize]) -> Self {
+        let mut shown = Self {
+            text: String::with_capacity(paragraph.text.len() + 2 * hyphens.len()),
+            starts: Vec::with_capacity(paragraph.text.len() + 1),
+            preedit: None,
+        };
+        let mut hyphens = hyphens.iter().peekable();
+        let mut chips = paragraph.chips.iter().peekable();
+        for (at, scalar) in paragraph.text.chars().enumerate() {
+            if hyphens.next_if(|place| **place == at).is_some() {
+                shown.text.push(SOFT_HYPHEN);
+            }
+            shown.compose(paragraph, at);
+            shown.starts.push(shown.text.len());
+            if let Some(chip) = chips.next_if(|chip| chip.at == at) {
+                shown.text.push(CHIP_PADDING);
+                // One mark is on one line.
+                let words = chip_text(&chip.reminder).replace(char::is_whitespace, "\u{a0}");
+                shown.text.push_str(&words);
+                shown.text.push(CHIP_PADDING);
+            } else if paragraph.setting == Setting::SceneBreak {
+                shown.text.push_str(SCENE_BREAK_MARK);
+            } else if paragraph.setting == Setting::Kept {
+                shown.text.push_str(&gettext("Kept as in the file"));
+            } else if !paragraph.hidden.contains(&at) {
+                shown.text.push(scalar);
+            }
+        }
+        shown.compose(paragraph, shown.starts.len());
+        shown.starts.push(shown.text.len());
+        shown
+    }
+
+    /// Adds the words of the input method when they are before character `at`.
+    fn compose(&mut self, paragraph: &Paragraph, at: usize) {
+        let Some(preedit) = paragraph.preedit.as_ref().filter(|p| p.at == at) else {
+            return;
+        };
+        let start = self.text.len();
+        self.text.push_str(&preedit.text);
+        let caret: usize = preedit
+            .text
+            .chars()
+            .take(preedit.cursor)
+            .map(char::len_utf8)
+            .sum();
+        self.preedit = Some((start..self.text.len(), start + caret));
+    }
+
+    /// Characters of the paragraph.
+    pub(super) fn len(&self) -> usize {
+        self.starts.len() - 1
+    }
+
+    /// The byte where character `at` starts; the end for one past the last.
+    pub(super) fn byte(&self, at: usize) -> usize {
+        self.starts[at.min(self.len())]
+    }
+
+    /// The bytes that show the characters `range`.
+    pub(super) fn bytes(&self, range: &Range<usize>) -> Range<usize> {
+        self.byte(range.start)..self.byte(range.end)
+    }
+
+    /// The byte of the caret at character `at`: in the words of the input method
+    /// while it composes there.
+    pub(super) fn caret(&self, at: usize) -> usize {
+        match &self.preedit {
+            Some((words, caret)) if words.end == self.byte(at) => *caret,
+            _ => self.byte(at),
+        }
+    }
+
+    /// The bytes of the words of the input method.
+    pub(super) fn composed(&self) -> Option<Range<usize>> {
+        self.preedit.as_ref().map(|(words, _)| words.clone())
+    }
+
+    /// The first character that starts at `byte` or after it.
+    pub(super) fn character_from(&self, byte: usize) -> usize {
+        self.starts
+            .partition_point(|start| *start < byte)
+            .min(self.len())
+    }
+
+    /// The place between two characters nearest to `byte`: a point inside what one
+    /// character shows goes to the nearer end.
+    pub(super) fn nearest(&self, byte: usize) -> usize {
+        let after = self.character_from(byte);
+        let Some(before) = after.checked_sub(1).filter(|_| self.byte(after) != byte) else {
+            return after;
+        };
+        let start = self.byte(before);
+        // What follows a letter and belongs to none is past it.
+        let letter = self.text[start..].chars().next().map_or(0, char::len_utf8);
+        let is_letter = self.text[start + letter..].starts_with(SOFT_HYPHEN)
+            || self.composed().is_some_and(|words| words.start <= byte);
+        if is_letter || byte - start > (self.byte(after) - start) / 2 {
+            after
+        } else {
+            before
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stesura_core::manuscript::{BlockLayout, Mark, MarkSet};
+    use uuid::Uuid;
+
+    fn plain(text: &str) -> Paragraph {
+        Paragraph {
+            text: text.to_owned(),
+            setting: Setting::Flush,
+            marks: Vec::new(),
+            kept: Vec::new(),
+            chips: Vec::new(),
+            hidden: Vec::new(),
+            preedit: None,
+        }
+    }
+
+    fn chip(at: usize, reminder: &str) -> Chip {
+        Chip {
+            at,
+            id: PlaceholderId::from_uuid(Uuid::nil()),
+            reminder: reminder.to_owned(),
+        }
+    }
+
+    #[test]
+    fn plain_text_is_itself() {
+        let shown = Display::new(&plain("aè🌱b"), &[]);
+        assert_eq!(shown.text, "aè🌱b");
+        assert_eq!((shown.len(), shown.byte(2), shown.byte(9)), (4, 3, 8));
+        for at in 0..=4 {
+            assert_eq!(shown.nearest(shown.byte(at)), at);
+            assert_eq!(shown.character_from(shown.byte(at)), at);
+        }
+    }
+
+    #[test]
+    fn a_hyphen_belongs_to_no_character() {
+        let shown = Display::new(&plain("perché"), &[3]);
+        assert_eq!(shown.text, "per\u{ad}ché");
+        assert_eq!(shown.byte(3), 5, "the caret is after the hyphen");
+        assert_eq!(shown.nearest(3), 3, "the end of the first line");
+        assert_eq!(shown.nearest(2), 2);
+    }
+
+    #[test]
+    fn a_placeholder_shows_its_reminder_as_one_character() {
+        let mut paragraph = plain("a\u{fffc}b");
+        paragraph.chips = vec![chip(1, "the name")];
+        let shown = Display::new(&paragraph, &[]);
+        assert_eq!(shown.text, "a\u{2009}the\u{a0}name\u{2009}b");
+        let end = shown.byte(2);
+        assert_eq!(shown.nearest(4), 1);
+        assert_eq!(shown.nearest(end - 3), 2);
+        assert_eq!(shown.character_from(4), 2);
+    }
+
+    #[test]
+    fn the_words_of_an_input_method_show_before_the_caret_character() {
+        let mut paragraph = plain("ab");
+        paragraph.preedit = Some(Preedit {
+            at: 1,
+            text: "にほ".to_owned(),
+            cursor: 1,
+        });
+        let shown = Display::new(&paragraph, &[]);
+        assert_eq!(shown.text, "aにほb");
+        assert_eq!((shown.byte(1), shown.caret(1)), (7, 4));
+        assert_eq!((shown.caret(0), shown.caret(2)), (0, 8));
+        assert_eq!(shown.composed(), Some(1..7));
+        assert_eq!(shown.nearest(4), 1);
+        paragraph.preedit.as_mut().expect("composing").at = 2;
+        let shown = Display::new(&paragraph, &[]);
+        assert_eq!(shown.text, "abにほ");
+        assert_eq!((shown.byte(2), shown.caret(2)), (8, 5));
+    }
+
+    #[test]
+    fn an_anchor_shows_nothing() {
+        let mut paragraph = plain("a\u{fffc}b");
+        paragraph.hidden = vec![1];
+        let shown = Display::new(&paragraph, &[]);
+        assert_eq!(shown.text, "ab");
+        assert_eq!((shown.byte(1), shown.byte(2), shown.byte(3)), (1, 1, 2));
+    }
+
+    #[test]
+    fn each_paragraph_takes_its_part_of_the_chapter() {
+        let block = |range, opens_section| BlockLayout {
+            range,
+            kind: BlockKind::Paragraph(ParagraphStyle::Body),
+            opens_section,
+        };
+        let strong = MarkSet::default().with(Mark::Strong);
+        let layout = ChapterLayout {
+            chapter: Uuid::nil(),
+            title: None,
+            text: "one\n\ntwè \u{fffc}".to_owned(),
+            blocks: vec![block(0..3, true), block(4..4, false), block(5..10, false)],
+            marks: vec![
+                MarkRun {
+                    range: 1..3,
+                    marks: strong,
+                },
+                MarkRun {
+                    range: 5..7,
+                    marks: strong,
+                },
+            ],
+            kept_inlines: std::iter::once(7..8).collect(),
+            atoms: vec![InlineAtom::Placeholder {
+                id: PlaceholderId::from_uuid(Uuid::nil()),
+                at: 9,
+                reminder: "x".to_owned(),
+            }],
+        };
+        let preedit = Preedit {
+            at: 4,
+            text: "e".to_owned(),
+            cursor: 1,
+        };
+        let found = paragraphs(&layout, Some(&preedit));
+        assert_eq!(
+            found.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(),
+            ["one", "", "twè \u{fffc}"]
+        );
+        assert_eq!(found[0].setting, Setting::Flush);
+        assert_eq!(found[1].setting, Setting::Indented);
+        assert_eq!(found[0].marks[0].range, 1..3);
+        assert_eq!(found[2].marks[0].range, 0..2);
+        assert_eq!(found[2].kept.first(), Some(&(2..3)));
+        assert_eq!(found[2].chips, [chip(4, "x")]);
+        assert_eq!(found[0].preedit, None);
+        assert_eq!(found[1].preedit.as_ref().map(|p| p.at), Some(0));
+    }
+}

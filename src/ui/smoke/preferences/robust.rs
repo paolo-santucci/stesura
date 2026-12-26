@@ -187,10 +187,18 @@ mod scenarios {
         hosts
     }
 
-    /// The first switch row of a freshly built Features page.
+    /// The switch of the fixture module below `root`.
+    fn fixture_row(root: &gtk::Widget) -> adw::SwitchRow {
+        let descriptors = FeatureRegistry::compiled().descriptors();
+        let fixture = descriptors.iter().position(|found| found.id == "fixture");
+        descendants::<adw::SwitchRow>(root)
+            .remove(fixture.expect("this build has the fixture module"))
+    }
+
+    /// The switch of the fixture module on a freshly built Features page.
     fn first_row(rig: &Rig) -> adw::SwitchRow {
         let page = features_page(&rig.state.features, &rig.context).expect("a page");
-        descendants::<adw::SwitchRow>(page.upcast_ref()).remove(0)
+        fixture_row(page.upcast_ref())
     }
 
     /// How many actions of `window` carry `name`.
@@ -566,9 +574,7 @@ mod scenarios {
     fn switch_module_off_in_the_dialog(window: &adw::ApplicationWindow) -> adw::PreferencesDialog {
         act(window, "preferences");
         let dialog = visible_preferences(window);
-        descendants::<adw::SwitchRow>(dialog.upcast_ref())
-            .remove(0)
-            .set_active(false);
+        fixture_row(dialog.upcast_ref()).set_active(false);
         run_loop_for(Duration::from_millis(300));
         dialog
     }

@@ -17,9 +17,14 @@ pub(super) struct ModuleUi {
     pub(super) install: fn(&BookHosts) -> Result<(), HostError>,
 }
 
-/// The compiled modules in installation order. The fixture module is listed
-/// in the fixture build only; no other build has a module.
+/// Whether this build has a module: only then are there Preferences.
+pub(super) const HAS_MODULES: bool = !MODULES.is_empty();
+
+/// The compiled modules in installation order, each listed in the builds that have
+/// its Cargo feature.
 pub(super) const MODULES: &[ModuleUi] = &[
+    #[cfg(feature = "page-views")]
+    super::paged::UI,
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];

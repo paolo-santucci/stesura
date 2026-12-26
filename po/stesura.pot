@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:18+0000\n"
+"POT-Creation-Date: 2026-12-26 01:02+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -225,11 +225,11 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/accelerators.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/undo_toast.rs src/ui/paged/input.rs
 msgid "Undo"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/paged/input.rs
 msgid "Redo"
 msgstr ""
 
@@ -662,6 +662,7 @@ msgid "Placeholder"
 msgstr ""
 
 #: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+#: src/ui/paged/accessible.rs
 msgid "Placeholder: {note}"
 msgstr ""
 
@@ -986,6 +987,50 @@ msgstr ""
 
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
+msgstr ""
+
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Page Views"
+msgstr ""
+
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Write on single or facing pages, with page numbers"
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Continuous"
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Single Page"
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Facing Pages"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Cut"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Copy"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Paste"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Delete"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Select All"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Insert Emoji"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

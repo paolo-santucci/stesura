@@ -8,11 +8,22 @@ use std::collections::{BTreeMap, HashSet};
 
 #[cfg(feature = "fixture")]
 mod fixture;
+#[cfg(feature = "page-views")]
+mod page_views;
 
 const COMPILED: &[FeatureDescriptor] = &[
+    #[cfg(feature = "page-views")]
+    page_views::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
+
+/// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
+/// does not translate; the Features page looks the msgid up.
+#[cfg(feature = "page-views")]
+const fn translatable(msgid: &'static str) -> &'static str {
+    msgid
+}
 
 const MAX_NAME_BYTES: usize = 64;
 
@@ -272,7 +283,7 @@ mod tests {
             .collect()
     }
 
-    #[cfg(not(feature = "fixture"))]
+    #[cfg(not(any(feature = "fixture", feature = "page-views")))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
         let registry = FeatureRegistry::compiled();
@@ -287,16 +298,28 @@ mod tests {
 
     #[cfg(feature = "fixture")]
     #[test]
-    fn the_fixture_build_registers_the_fixture_only() {
+    fn the_fixture_build_registers_the_fixture() {
         let descriptors = FeatureRegistry::compiled().descriptors();
+        let fixture = descriptors.iter().find(|found| found.id == "fixture");
+        let fixture = fixture.expect("the fixture is registered");
 
-        assert_eq!(descriptors.len(), 1);
-        assert_eq!(descriptors[0].id, "fixture");
-        assert_eq!(descriptors[0].actions.len(), 2);
+        assert_eq!(fixture.actions.len(), 2);
         assert_eq!(
-            descriptors[0].platforms,
+            fixture.platforms,
             [Platform::GnomeDesktop, Platform::Android]
         );
+        assert_eq!(validate(descriptors, RESERVED), Ok(()));
+    }
+
+    #[cfg(feature = "page-views")]
+    #[test]
+    fn page_views_are_for_the_desktop_and_take_no_action_name() {
+        let descriptors = FeatureRegistry::compiled().descriptors();
+        let found = descriptors.iter().find(|found| found.id == "page-views");
+        let page_views = found.expect("the module is registered");
+
+        assert!(page_views.actions.is_empty());
+        assert_eq!(page_views.platforms, [Platform::GnomeDesktop]);
         assert_eq!(validate(descriptors, RESERVED), Ok(()));
     }
 

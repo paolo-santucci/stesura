@@ -147,6 +147,10 @@ fn finish(rig: Rig) {
 /// it in the shortcuts dialog, so Ctrl+comma does nothing (FR-18).
 #[cfg(not(feature = "fixture"))]
 fn without_modules(app: &adw::Application) {
+    // Another module offers the page.
+    if crate::ui::feature_modules::HAS_MODULES {
+        return;
+    }
     let rig = rig(app, None);
     assert!(!rig.state.preferences.has_content());
     assert!(
@@ -311,8 +315,10 @@ fn damaged_library(app: &adw::Application) {
             rig.window.visible_dialog().is_none()
         });
     }
-    #[cfg(not(feature = "fixture"))]
-    assert!(rig.window.lookup_action("preferences").is_none());
+    assert_eq!(
+        rig.window.lookup_action("preferences").is_some(),
+        crate::ui::feature_modules::HAS_MODULES
+    );
     assert_eq!(
         fs::read_to_string(&path).expect("the file"),
         DAMAGED,

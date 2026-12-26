@@ -194,6 +194,7 @@ fn page_text(
     let (book, rename) = (Rc::downgrade(editor), Rc::downgrade(editor));
     PageText {
         buffer: editor.view().buffer(),
+        language: editor.session().borrow().manifest().book.language.clone(),
         // The session is borrowed while it changes the text; a layout that asks
         // then has to ask again later.
         book: Rc::new(move || {

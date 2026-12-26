@@ -1,0 +1,16 @@
+Launch: the shelf buttons work on an application started like the binary
+Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
+Continuous editor: open three chapters, buffer equals projection
+Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo
+Continuous editor: cross-chapter selection and boundary join
+Continuous editor: structure (new, move, split, merge, rename, delete) with Undo
+Continuous editor: formatting and Enter gestures
+Continuous editor: sheets align with text
+Continuous editor: panes, status and caret return
+Continuous editor: chapter headings in the accessibility tree
+Placeholders: insert, remind, walk, follow cut text, resolve, never in the reading text
+Darlings: cut a selection, delete a chapter, restore, choose a place, Undo
+Notes: outline, chapter and book pages, Undo across views, kept on a move
+Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
+Save failure: banner, retry, reconcile, guarded close
+Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

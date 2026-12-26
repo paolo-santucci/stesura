@@ -6,7 +6,10 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
-RELEASE_BUILD = "cargo build --frozen --release"
+# The optional modules an author can turn on in the bundle, all off at first. The
+# test-only `fixture` never ships.
+SHIPPED_FEATURES = ["page-views"]
+RELEASE_BUILD = "cargo build --frozen --release --features " + ",".join(SHIPPED_FEATURES)
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [
     "rustc --version",
@@ -24,8 +27,9 @@ def build_command_violations(commands):
         found.append("build command lacks --release")
     if "--frozen" not in build.split():
         found.append("build command lacks --frozen")
-    if any(c.startswith("cargo build") and "features" in c for c in commands):
-        found.append("build command enables features")
+    enabled = re.findall(r"--features[ =](\S+)", build)
+    if enabled != [",".join(SHIPPED_FEATURES)] or "--all-features" in build.split():
+        found.append("build command does not enable exactly the shipped features")
     install = next((c for c in commands if "data/install.sh" in c), "")
     if "target/release/stesura" not in install.split():
         found.append("install does not take target/release/stesura")
@@ -103,11 +107,11 @@ class FlatpakTests(unittest.TestCase):
 
     def test_build_with_features_is_rejected(self):
         found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --features fixture")
-        self.assertIn("build command enables features", found)
+        self.assertIn("build command does not enable exactly the shipped features", found)
 
     def test_build_with_all_features_is_rejected(self):
         found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --all-features")
-        self.assertIn("build command enables features", found)
+        self.assertIn("build command does not enable exactly the shipped features", found)
 
     def test_install_from_the_debug_directory_is_rejected(self):
         found = self.mutated(RELEASE_INSTALL, "sh data/install.sh target/debug/stesura /app")

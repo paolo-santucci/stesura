@@ -19,7 +19,9 @@ use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
 use super::preferences::general_page::{general_page, GeneralContext};
 use super::preferences::page_page::{page_page, PageContext};
+use super::preferences::shortcuts_page::shortcuts_page;
 use super::preferences::{Preferences, PreferencesPageItem};
+use super::shortcuts_dialog::ShortcutGroup;
 use super::smoke::keyboard::{report, Line};
 use super::style::margin;
 use super::APP_ID;
@@ -102,6 +104,7 @@ pub(super) fn build_window_with(
             features_context(&library, &window, app, &toasts, weak.clone()),
             general_context(&library, &toasts, weak.clone()),
             page_context(&looks, &toasts),
+            shortcuts_source(&window, weak.clone()),
         ),
         features,
         library,
@@ -191,13 +194,29 @@ fn page_context(store: &LookStore, toasts: &adw::ToastOverlay) -> PageContext {
     }
 }
 
-/// The Preferences window of this build: the General and Page pages, and the Features
+/// What the Shortcuts page lists: read each time the page is built, because the keys
+/// follow the open book and the features that are on. Both are held weakly.
+fn shortcuts_source(
+    window: &adw::ApplicationWindow,
+    workspace: Weak<Workspace>,
+) -> impl Fn() -> Vec<ShortcutGroup> + 'static {
+    let window = window.downgrade();
+    move || {
+        let (Some(workspace), Some(window)) = (workspace.upgrade(), window.upgrade()) else {
+            return Vec::new();
+        };
+        app_actions::offered_shortcuts(&workspace, &window)
+    }
+}
+
+/// The Preferences window of this build: the General, Page and Shortcuts pages, and the Features
 /// page when the build offers a feature.
 fn build_preferences(
     features: &Rc<FeatureState>,
     context: FeaturesContext,
     general: GeneralContext,
     pages: PageContext,
+    shortcuts: impl Fn() -> Vec<ShortcutGroup> + 'static,
 ) -> Preferences {
     let mut preferences = Preferences::new();
     let general = Rc::new(general);
@@ -214,6 +233,13 @@ fn build_preferences(
             page_page(&pages)
         }))
         .expect("the Page page is registered once");
+    preferences
+        .add_page(PreferencesPageItem::new(
+            "shortcuts",
+            Owner::Shell,
+            move || shortcuts_page(&shortcuts()),
+        ))
+        .expect("the Shortcuts page is registered once");
     if features_page(features, &context).is_none() {
         return preferences;
     }

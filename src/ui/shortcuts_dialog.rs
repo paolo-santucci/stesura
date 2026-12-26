@@ -46,7 +46,7 @@ pub(super) enum SectionsFault {
 }
 
 /// The translated title of a section.
-fn section_title(section: Section) -> String {
+pub(super) fn section_title(section: Section) -> String {
     match section {
         Section::General => gettext("General"),
         Section::Editing => gettext("Editing"),

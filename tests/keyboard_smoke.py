@@ -481,8 +481,9 @@ def view_steps(keys):
     keys.press("Escape closes Go to", "Escape", "focus editor", visible=False)
     keys.act("win.show-shortcuts", "ctrl+question", "focus other", visible=False)
     keys.press("Escape closes the shortcuts", "Escape", "focus editor", visible=False)
-    for name in ("F11 fills the screen", "F11 leaves full screen"):
-        keys.press(name, "F11", "action win.fullscreen")
+    # There is no window manager here, so only that the key asks can be seen.
+    for _ in range(2):
+        keys.act("win.fullscreen", "F11")
     for _ in range(2):
         keys.act("win.toggle-book-pane", "F9")
     for _ in range(2):
@@ -494,8 +495,8 @@ MENU_ONLY_ACTIONS = (
     "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
     "win.split-chapter", "win.merge-previous", "win.delete-chapter",
 )
-# The menu-only action that opens a dialog, which Escape closes.
-MENU_ONLY_DIALOG = "win.about"
+# The entries of the menu that open a dialog, which Escape closes.
+MENU_DIALOGS = ("win.about", "win.preferences")
 
 
 def last_menu_line(lines, key):
@@ -568,7 +569,7 @@ def menu_steps(keys, fixture):
     The keys come from the `menu` line the app reports as the menu opens,
     so a section added to the menu moves them without a literal changing.
     """
-    for name in (MENU_ONLY_DIALOG,) + MENU_ONLY_ACTIONS:
+    for name in MENU_DIALOGS + MENU_ONLY_ACTIONS:
         lines = keys.press(
             f"F10 opens the menu for {name}", "F10",
             "focus header-bar", "menu *", visible=False,
@@ -578,9 +579,9 @@ def menu_steps(keys, fixture):
             check_menu_lists(line, FIXTURE_MAIN_ENTRY, "F10")
         for key in menu_keys(line, name):
             send_key(key)
-        if name == MENU_ONLY_DIALOG:
+        if name in MENU_DIALOGS:
             keys.act(name, "Return", "focus other", visible=False)
-            keys.press("Escape closes About", "Escape", "focus editor", visible=False)
+            keys.press(f"Escape closes {name}", "Escape", "focus editor", visible=False)
             continue
         # The menu closes on its own, and the author is back in the text (NAT-04).
         keys.act(name, "Return", "focus editor", visible=False)

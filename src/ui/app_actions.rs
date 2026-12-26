@@ -17,7 +17,7 @@ use super::hosts::{BookHosts, HostItem, Owner};
 use super::look;
 use super::look_store::LookStore;
 use super::preferences::page_page::profile_name;
-use super::shortcuts_dialog;
+use super::shortcuts_dialog::{self, ShortcutGroup};
 use super::window::Workspace;
 
 /// The target of the profile action for the page that follows the system.
@@ -48,11 +48,18 @@ pub(super) fn install(
     window.add_action(&shortcuts);
 
     let about = gio::SimpleAction::new("about", None);
-    let weak_window = window.downgrade();
+    let (weak, weak_window) = (Rc::downgrade(workspace), window.downgrade());
     about.connect_activate(move |_, _| {
-        if let Some(window) = weak_window.upgrade() {
-            about_dialog::build().present(Some(&window));
+        let (Some(workspace), Some(window)) = (weak.upgrade(), weak_window.upgrade()) else {
+            return;
+        };
+        let dialog = about_dialog::build();
+        // It opens from the menu, whose button would have the focus after it: the
+        // author goes back to the text (NAT-04).
+        if let Some(shell) = workspace.shell.borrow().as_ref() {
+            shell.navigation().watch_dialog(dialog.upcast_ref());
         }
+        dialog.present(Some(&window));
     });
     window.add_action(&about);
 }
@@ -111,6 +118,36 @@ fn profile_action(
     action
 }
 
+/// Whether `window`, or its application, has the action `name` now. A feature or a page
+/// that is not there has none, so no list shows a dead key.
+pub(super) fn is_offered(window: &adw::ApplicationWindow, name: &str) -> bool {
+    match name.split_once('.') {
+        Some(("win", own)) => window.lookup_action(own).is_some(),
+        Some(("app", own)) => window
+            .application()
+            .is_some_and(|app| app.lookup_action(own).is_some()),
+        _ => false,
+    }
+}
+
+/// The shortcuts that work now, for the Shortcuts page of Preferences.
+pub(super) fn offered_shortcuts(
+    workspace: &Workspace,
+    window: &adw::ApplicationWindow,
+) -> Vec<ShortcutGroup> {
+    let shell = workspace.shell.borrow();
+    let extras = shell
+        .as_ref()
+        .map(|shell| shell.navigation().extra_shortcuts());
+    let extras = extras.unwrap_or_default();
+    // The table is checked by its tests; a fault here is a build error.
+    shortcuts_dialog::visible_rows(SHORTCUTS, &extras, &|name| is_offered(window, name))
+        .unwrap_or_else(|fault| {
+            eprintln!("shortcuts page: {fault:?}");
+            Vec::new()
+        })
+}
+
 /// The shortcuts of what is on screen: those of the open book, or those the window has
 /// beside the shelf.
 fn show_shortcuts(workspace: &Workspace, window: &adw::ApplicationWindow) {
@@ -123,11 +160,7 @@ fn show_shortcuts(workspace: &Workspace, window: &adw::ApplicationWindow) {
         navigation.show_shortcuts();
         return;
     }
-    let is_present = |name: &str| {
-        let own = name.strip_prefix("win.");
-        own.is_some_and(|own| window.lookup_action(own).is_some())
-    };
-    match shortcuts_dialog::build(SHORTCUTS, &[], &is_present) {
+    match shortcuts_dialog::build(SHORTCUTS, &[], &|name| is_offered(window, name)) {
         Ok(dialog) => dialog.present(Some(window)),
         // The table is checked by its tests; a fault here is a build error.
         Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),

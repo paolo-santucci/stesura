@@ -14,6 +14,8 @@ use super::continuous_editor::{
 };
 use crate::ui::book_editor::BookEditor;
 
+/// What the author types in the popover.
+const QUESTION: &str = "chi parla?";
 const LINE: &str = "Fast typing: the next key finds the command done";
 
 /// Runs the scenario.
@@ -78,7 +80,7 @@ fn after_the_popover(app: &adw::Application, resolve: bool) -> String {
     if resolve {
         button.emit_clicked();
     } else {
-        field.buffer().set_text("chi parla?");
+        field.buffer().set_text(QUESTION);
         surface.popdown();
     }
     queue_keys(&editor);

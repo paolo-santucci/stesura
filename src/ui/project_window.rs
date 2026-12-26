@@ -123,6 +123,7 @@ pub(super) struct ProjectPage {
     desk: gtk::Overlay,
     header: adw::HeaderBar,
     header_start: gtk::Box,
+    menu_button: gtk::MenuButton,
     left: Corner,
     right: Corner,
     /// The full corner text and what the short form of the right label needs.
@@ -192,6 +193,7 @@ impl ProjectPage {
             desk,
             header,
             header_start,
+            menu_button: main_menu.button().clone(),
             left,
             right,
             status: Rc::new(StatusState::new()),
@@ -305,6 +307,11 @@ impl ProjectPage {
     /// dimmed periphery.
     pub(super) fn header(&self) -> &adw::HeaderBar {
         &self.header
+    }
+
+    /// The button of the main menu.
+    pub(super) fn menu_button(&self) -> &gtk::MenuButton {
+        &self.menu_button
     }
 
     /// The corner status label of the desk, the widget F6 can land on.

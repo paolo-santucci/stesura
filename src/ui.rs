@@ -70,6 +70,7 @@ mod preferences;
 mod preview_dialog;
 mod project_window;
 mod rename_popover;
+mod return_to_text;
 mod save_banner;
 mod section_pane;
 mod sections_face;

@@ -18,6 +18,7 @@ use stesura_core::features::FeatureRegistry;
 use uuid::Uuid;
 
 use super::accelerators::{page_shortcuts, Scope, Section, SHORTCUTS};
+use super::before_input;
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
@@ -237,6 +238,8 @@ impl Periphery {
 pub(super) struct Chrome {
     /// The `AdwHeaderBar` of the project window.
     pub(super) header: gtk::Widget,
+    /// The button of the main menu, in the header.
+    pub(super) menu_button: gtk::MenuButton,
     /// The corner status widget; it is made focusable here so F6 can land on it.
     pub(super) corner_status: gtk::Widget,
 }
@@ -458,6 +461,9 @@ impl NavigationActions {
         // below the window, off the screen of a maximised one.
         self.go_to.popover().set_parent(&self.chrome.header);
         self.watch_popover(self.go_to.popover());
+        if let Some(menu) = self.chrome.menu_button.popover() {
+            self.focus_text_after(&menu);
+        }
 
         self.connect_periphery(window, &editor);
         self.refresh_sensitivity();
@@ -584,6 +590,28 @@ impl NavigationActions {
             if let Some(this) = weak.upgrade() {
                 this.end_excursion(Outcome::Dismissed);
             }
+        });
+        self.focus_text_after(popover);
+    }
+
+    /// Gives the focus back to the text once `popover` has closed (NAT-04).
+    ///
+    /// GTK leaves it on the button that opened a menu. The command of an entry may
+    /// have opened a dialog or a popover of its own, which keeps the focus.
+    fn focus_text_after(self: &Rc<Self>, popover: &gtk::Popover) {
+        let weak = Rc::downgrade(self);
+        popover.connect_closed(move |popover| {
+            let (weak, opener) = (weak.clone(), popover.parent());
+            before_input::run(move || {
+                let on_opener = opener.is_some_and(|opener| {
+                    let focus = opener.root().and_then(|root| root.focus());
+                    focus.is_some_and(|focus| focus == opener || focus.is_ancestor(&opener))
+                });
+                let editor = weak.upgrade().and_then(|this| this.editor.upgrade());
+                if let (true, Some(editor)) = (on_opener, editor) {
+                    editor.page().hosts.views.focus_visible();
+                }
+            });
         });
     }
 

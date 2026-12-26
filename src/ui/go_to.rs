@@ -186,7 +186,9 @@ impl GoToPopover {
         };
         let on_chosen = Rc::new(on_chosen);
 
-        this.entry.connect_search_changed({
+        // Not `search-changed`, which waits for a pause: Enter right after the last
+        // letter would open the first place of the list for the words before.
+        this.entry.connect_changed({
             let this = this.clone();
             move |_| this.refresh()
         });

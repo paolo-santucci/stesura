@@ -75,6 +75,22 @@ pub(super) enum Edit {
     },
 }
 
+impl Edit {
+    /// The line whose text this edit carries somewhere else, or `None` when it
+    /// only adds a line.
+    pub(super) fn carried(self) -> Option<Line> {
+        match self {
+            Self::NewChapter { .. } | Self::NewSection(_) => None,
+            Self::MoveChapter { chapter, .. } | Self::ChapterToSection { chapter, .. } => {
+                Some(Line::Chapter(chapter))
+            }
+            Self::MoveSection { from: section, .. }
+            | Self::SectionToChapter(section)
+            | Self::SectionToOwnChapter { section, .. } => Some(Line::Section(section)),
+        }
+    }
+}
+
 /// What a command comes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Plan {

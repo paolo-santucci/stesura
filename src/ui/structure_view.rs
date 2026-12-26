@@ -70,6 +70,10 @@ pub(super) struct StructureTools {
     shown: RefCell<Option<Vec<OutlineChapter>>>,
     /// The line that last had the focus since the view was shown.
     current: Cell<Option<Line>>,
+    /// True from the moment the view leaves the screen until it is back. The
+    /// stack then gives the focus to the line that had it last, which is not a
+    /// choice of the author: the caret of the text must not follow it.
+    arriving: Cell<bool>,
 }
 
 fn view_title() -> String {
@@ -172,6 +176,7 @@ impl StructureTools {
             faces: RefCell::new(Vec::new()),
             shown: RefCell::new(None),
             current: Cell::new(None),
+            arriving: Cell::new(true),
         });
         this.connect(editor);
         this.register(editor);
@@ -299,7 +304,18 @@ impl StructureTools {
         self.root.connect_unmap(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.current.set(None);
+                this.arriving.set(true);
             }
+        });
+        let weak = Rc::downgrade(self);
+        self.root.connect_map(move |_| {
+            // Once the stack has shown the view, and before the author can act.
+            let weak = weak.clone();
+            before_input::run(move || {
+                if let Some(this) = weak.upgrade() {
+                    this.arriving.set(false);
+                }
+            });
         });
         let group = gio::SimpleActionGroup::new();
         for (name, key) in ACTIONS {
@@ -390,6 +406,9 @@ impl StructureTools {
 
     /// The focus entered `line`: the caret of the manuscript follows.
     fn line_entered(&self, line: Line) {
+        if self.arriving.get() {
+            return;
+        }
         self.current.set(Some(line));
         if let Some(editor) = self.editor.upgrade() {
             structure_writes::enter_line(&editor, line);

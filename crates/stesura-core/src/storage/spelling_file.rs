@@ -6,16 +6,13 @@
 //! Like that file it is read without a lock and replaced by an atomic rename,
 //! under the same library lock.
 
-use super::{prepared_file, sync_directory, Library};
+use super::{settings_file, Library};
 use crate::spelling::{Language, Speller};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::fs::{self, OpenOptions};
-use std::io;
 
 const FILE_NAME: &str = "custom-words.toml";
-const LOCK_NAME: &str = ".library-lock";
 const SCHEMA_VERSION: u32 = 1;
 
 /// The spelling settings of a library. The default is that of a library
@@ -81,18 +78,9 @@ impl Library {
     ///   unknown key. The file is not touched.
     /// - [`Error::Io`]: the read failed for another reason.
     pub fn spelling_settings(&self) -> Result<SpellingSettings> {
-        let path = self.root.join(FILE_NAME);
-        // Checked before opening: a symlink must not be followed and opening a
-        // FIFO would block.
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.file_type().is_file() => {}
-            Ok(_) => return Err(Error::InvalidRegistry),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Ok(SpellingSettings::default());
-            }
-            Err(error) => return Err(error.into()),
-        }
-        let source = String::from_utf8(fs::read(&path)?).map_err(|_| Error::InvalidRegistry)?;
+        let Some(source) = settings_file::read(&self.root, FILE_NAME)? else {
+            return Ok(SpellingSettings::default());
+        };
         let file: SpellingFile = toml::from_str(&source).map_err(|_| Error::InvalidRegistry)?;
         if file.schema_version != SCHEMA_VERSION {
             return Err(Error::InvalidRegistry);
@@ -120,40 +108,22 @@ impl Library {
         &self,
         change: impl FnOnce(&mut SpellingSettings),
     ) -> Result<SpellingSettings> {
-        let lock_path = self.root.join(LOCK_NAME);
-        match fs::symlink_metadata(&lock_path) {
-            Ok(metadata) if !metadata.file_type().is_file() => {
-                return Err(Error::InvalidRegistry);
+        let mut settings = SpellingSettings::default();
+        settings_file::replace(&self.root, FILE_NAME, || {
+            let before = self.spelling_settings()?;
+            settings = before.clone();
+            change(&mut settings);
+            if settings == before {
+                return Ok(None);
             }
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        // Held until the end of this function.
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(lock_path)?;
-        lock.lock()?;
-
-        let before = self.spelling_settings()?;
-        let mut settings = before.clone();
-        change(&mut settings);
-        if settings == before {
-            return Ok(settings);
-        }
-        let file = SpellingFile {
-            schema_version: SCHEMA_VERSION,
-            language: settings.language.clone(),
-            personal_words: settings.personal_words.clone(),
-        };
-        let source = toml::to_string_pretty(&file).map_err(|_| Error::Serialization)?;
-        prepared_file(&self.root, source.as_bytes())?
-            .persist(self.root.join(FILE_NAME))
-            .map_err(|error| error.error)?;
-        sync_directory(&self.root)?;
+            let file = SpellingFile {
+                schema_version: SCHEMA_VERSION,
+                language: settings.language.clone(),
+                personal_words: settings.personal_words.clone(),
+            };
+            let source = toml::to_string_pretty(&file).map_err(|_| Error::Serialization)?;
+            Ok(Some(source))
+        })?;
         Ok(settings)
     }
 }

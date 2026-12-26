@@ -325,7 +325,7 @@ def features(_book):
     manuscript(False, False)
     press("ctrl+comma")
     # The dialog opens on General, with the focus on its button in the switcher.
-    press("Right", "space")
+    press("Right", "Right", "space")
 
 
 def shortcuts(_book):

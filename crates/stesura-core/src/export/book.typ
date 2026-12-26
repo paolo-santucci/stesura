@@ -1,15 +1,16 @@
-// The look of a printed book: 6 x 9 in, one title page, a new page for each
-// chapter. The composition calls these functions and never sets a style itself.
+// The look of a printed book: one title page, a new page for each chapter. The
+// composition calls these functions, gives the size of the page and never sets a
+// style itself. The margins are the same for every size.
 // "Libertinus Serif" is part of the Typst binary, so every computer gives the
 // same pages; other fonts are used only for characters it does not have.
 
 #let ornament = [\* #h(0.6em) \* #h(0.6em) \*]
 
-#let book(title: "", lang: none, region: none, body) = {
+#let book(title: "", width: 0mm, height: 0mm, lang: none, region: none, body) = {
   set document(title: title, date: none)
   set page(
-    width: 6in,
-    height: 9in,
+    width: width,
+    height: height,
     margin: (x: 0.75in, top: 0.8in, bottom: 0.9in),
     footer: context {
       let number = counter(page).get().first()

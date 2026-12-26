@@ -6,6 +6,7 @@
 use std::ops::Range;
 
 use stesura_core::layout::{facing_position, Side};
+use stesura_core::page_format::PageFormat;
 
 /// Desk between two sheets, and around them, at zoom 1.
 pub(super) const SHEET_GAP: f64 = 28.0;
@@ -14,8 +15,6 @@ const SIDE_GAP: f64 = 24.0;
 /// The smallest the pages get to fit in the window, relative to the zoom. A
 /// narrower window scrolls to the side.
 const SMALLEST_FIT: f64 = 0.5;
-/// Height of an A4 sheet for its width: a sheet cut in two keeps its shape.
-const A4_RATIO: f64 = std::f64::consts::SQRT_2;
 /// Margin of a page, on every side, as a part of the sheet's width.
 const MARGIN_RATIO: f64 = 0.12;
 
@@ -39,11 +38,11 @@ pub(super) struct PageSize {
 }
 
 impl PageSize {
-    /// An A4 page `width` wide.
-    pub(super) fn a4(width: f64) -> Self {
+    /// A page `width` wide, of the shape of `format`.
+    pub(super) fn new(width: f64, format: PageFormat) -> Self {
         Self {
             width,
-            height: width * A4_RATIO,
+            height: width * format.height_ratio(),
             margin: width * MARGIN_RATIO,
         }
     }
@@ -232,12 +231,14 @@ mod tests {
     };
 
     #[test]
-    fn a4_pages_have_the_ratio_and_the_margins_of_the_bible() {
-        let page = PageSize::a4(720.0);
-        assert!((page.height - 1018.2).abs() < 0.1);
+    fn pages_have_the_shape_of_the_format_and_the_margins_of_the_bible() {
+        let page = PageSize::new(720.0, PageFormat::In6x9);
+        assert!((page.height - 1080.0).abs() < 1e-9);
+        let page = PageSize::new(720.0, PageFormat::Cm135x215);
+        assert!((page.height - 1146.7).abs() < 0.1);
         assert!((page.margin - 86.4).abs() < 1e-9);
         assert!((page.body_width() - 547.2).abs() < 1e-9);
-        assert!((page.body_height() - 845.4).abs() < 0.1);
+        assert!((page.body_height() - 973.9).abs() < 0.1);
     }
 
     #[test]

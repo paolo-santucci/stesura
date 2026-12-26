@@ -888,6 +888,7 @@ def turn_off_module(keys, library, name):
     """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
     # The dialog opens on General, with the focus on its button in the switcher.
+    keys.press("Right to Page", "Right", visible=False)
     keys.press("Right to Features", "Right", visible=False)
     keys.press("Space shows Features", "space", visible=False)
     keys.press("Tab to the switch", "Tab", "focus *", visible=False)

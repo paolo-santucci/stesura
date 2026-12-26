@@ -2332,3 +2332,31 @@ Requirement IDs: OUT-02, OUT-03, OUT-05, OUT-08, ROW-05. Owner requests, 2026-12
 **Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. Xvfb has no compositor, so the shadow of a dragged card over the board was not seen. Real GNOME on Wayland, Orca and a touch screen were not checked.
 
 **Next step.** The owner's review of the pull request, after PR #66. Its merge makes a new candidate commit.
+
+## The size of the page is a choice in Preferences (2026-12-26)
+
+Requirement IDs: EDT-06, PAG-04, OPT-04 (the page size only); FR-27, FR-28, FR-29. Owner request, 2026-12-26: a choice between 6 × 9 in and 13.5 × 21.5 cm in Preferences. The page views were A4 and the PDF 6 × 9 in, so the page on the screen was not the page of the PDF.
+
+**Changes.**
+- `page_format::PageFormat` in the core holds the two sizes. `Library::page_format` and `Library::set_page_format` keep the choice in `page.toml`, a file of its own: an older build refuses a `library.toml` with a key it does not know, and would lose the feature flags. Reading and replacing such a file is now in `storage/settings_file.rs`, which `custom-words.toml` uses too.
+- `Composition::new` takes the size, so the preview and the PDF have it. The margins of the PDF are the same for both sizes.
+- The page views take the shape of the size and stay as wide as `page.width`. A change sets the pages again at once and keeps the caret in sight.
+- Preferences has a new page, Page, between General and Features (bible 6.9).
+
+**Decisions assumed** (reversible): 13.5 × 21.5 cm is the default, so a PDF exported without a choice is no longer 6 × 9 in; the choice is one for the whole library, not for each book; it is stored in the library, where OPT-04 puts the pages among the settings of a device, because it also decides the PDF. A zoom that fits the page to the window was left out: the owner is not sure of it.
+
+**Evidence.** Development container, debug build, synthetic data. 1071 core and 446 application unit tests (`cards,page-views`), 0 failed. `tests/check_pdf.py` exports both sizes: 382.677 x 609.449 pt and 432 x 648 pt, fonts embedded, the preview the same as the PDF. The application smoke of the default, `fixture` and `cards,page-views` builds, the Italian smoke, the keyboard smoke of the default and `cards,page-views` builds, Clippy with `-D warnings`, rustfmt, the Python contract tests. A new smoke scenario chooses the size in Preferences with the pages on screen, and damages the file to see the choice go back. The tests were written with the code and not seen to fail for the lack of it.
+
+**Mockup check.** Xvfb, 1440 x 900, dark scheme, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 21 | Not captured again | The switcher has one more button, Page, as the mockup draws |
+| 22 | CANON GAP | The page and its place in the switcher match. It has the group Page Size, which the mockup does not have; the groups of the mockup are Milestone 13 |
+| none | Page views, preview | No mockup. Single pages, facing pages in both sizes and the preview were captured, the page views also in Italian |
+
+**Open.** At 100 % a page is 1147 px high (1080 px for 6 × 9 in), where A4 was 1018 px, so less of it fits in a low window. The screen and the PDF have the same shape but not the same line breaks: the font and the margins differ.
+
+**Not run.** The Flatpak build, the release profile, Orca, real GNOME on Wayland.
+
+**Next step.** The owner's review of the pull request.

@@ -81,6 +81,7 @@ impl Workspace {
             &window,
             &self.app,
             self.library.clone(),
+            Rc::clone(&self.page_format),
             self.memory.clone(),
             show_toast,
         );

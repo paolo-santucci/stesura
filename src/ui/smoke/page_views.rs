@@ -19,8 +19,8 @@ use gtk::{gio, glib, AccessibleTextGranularity};
 
 use super::author_tools::show_view;
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
-    place_caret, run_loop_for, settle, wait_until, Rig,
+    act, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, end_group,
+    manifest_ids, place_caret, run_loop_for, settle, wait_until, Rig,
 };
 use super::spelling::tagged;
 use super::structure::{come_back_from_the_structure, fields, new_section_row};
@@ -62,6 +62,7 @@ pub(super) fn run_all() {
     accessible_text(&app);
     sketches_on_the_pages(&app);
     spelling_on_the_pages(&app);
+    the_size_of_the_pages(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -84,6 +85,57 @@ fn choose(rig: &Rig, layout: &str) {
     let action = action.expect("the module offers layouts");
     action.activate(Some(&layout.to_variant()));
     run_loop_for(Duration::from_millis(100));
+}
+
+/// The size chosen in Preferences reaches the pages on screen at once and the
+/// pages opened later, is stored, and changes neither the text nor the caret. A
+/// size that cannot be stored is not taken.
+fn the_size_of_the_pages(app: &adw::Application) {
+    let (rig, editor) = open(app, &["alfa", "beta"], SINGLE);
+    place_caret(&editor, 7);
+    // The scale of the pages is not known here, so the desk is compared with itself.
+    let desk_of_two = |height: f64| 2.0 * (height + 28.0) + 28.0;
+    let upper = || editor.page().area.surface().scroll().upper();
+    wait_until("the pages", || upper() > 1000.0);
+    let (novel, six_by_nine) = (720.0 * 215.0 / 135.0, 720.0 * 1.5);
+    let scale = upper() / desk_of_two(novel);
+    let shows = |height: f64| (upper() - scale * desk_of_two(height)).abs() < 1.0;
+
+    act(&rig.window, "preferences");
+    wait_until("Preferences", || rig.window.visible_dialog().is_some());
+    let dialog = rig.window.visible_dialog().expect("Preferences");
+    let radios: Vec<gtk::CheckButton> = descendants(dialog.upcast_ref())
+        .into_iter()
+        .filter_map(|widget| widget.downcast().ok())
+        .collect();
+    let active = || {
+        radios
+            .iter()
+            .map(CheckButtonExt::is_active)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(active(), [true, false]);
+    radios[1].set_active(true);
+    wait_until("the pages of 6 by 9 inches", || shows(six_by_nine));
+    let settings = rig.root.path().join("page.toml");
+    let stored = std::fs::read_to_string(&settings).expect("the page settings");
+    assert!(stored.contains("6x9in"), "{stored}");
+
+    std::fs::write(&settings, "damaged").expect("the settings are damaged");
+    radios[0].set_active(true);
+    settle();
+    assert_eq!(active(), [false, true], "the choice goes back");
+    assert!(shows(six_by_nine));
+    dialog.force_close();
+    settle();
+
+    assert_eq!(caret(&editor), 7);
+    assert_eq!(buffer_text(&editor), "alfa\nbeta");
+    choose(&rig, CONTINUOUS);
+    choose(&rig, SINGLE);
+    wait_until("the same pages again", || shows(six_by_nine));
+    drop(editor);
+    rig.finish();
 }
 
 fn long_chapter() -> String {

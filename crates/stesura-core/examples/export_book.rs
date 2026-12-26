@@ -37,7 +37,13 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
         .collect();
     let book = &opened.manifest.book;
     let manuscript = Manuscript::from_book(&opened)?;
-    let composition = Composition::new(&manuscript, &book.title, &book.language, &headings);
+    let composition = Composition::new(
+        &manuscript,
+        &book.title,
+        &book.language,
+        library.page_format()?,
+        &headings,
+    );
 
     let typst = Typst::find().ok_or("typst is not installed")?;
     let cancel = CancelFlag::default();

@@ -13,6 +13,7 @@ pub mod features;
 pub mod layout;
 pub mod manuscript;
 pub mod markdown;
+pub mod page_format;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]

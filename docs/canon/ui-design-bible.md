@@ -123,13 +123,13 @@ The scene break mark is an owner decision of 25 December 2026, as in NEO; it rep
 
 The background of selected text is the system selection colour (the accent at 30 %, the ink at 10 % without focus) and is as tall as its line: it never covers the chapter head, the blank paper or the desk between sheets.
 
-Page views (off by default, decision of 15 December): sheet ratio A4 `1.4142` or US Letter `1.2941`, margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). In the continuous page, below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
+Page views (off by default, decision of 15 December): sheet ratio `1.5926` (13.5 × 21.5 cm, the default) or `1.5` (6 × 9 in), margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). In the continuous page, below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
 
-The module Page Views delivers A4 only; US Letter comes with the page settings (mockup 22, Milestone 13).
+The author chooses the size in Preferences, Page (6.9); the preview and the PDF have the same. Owner decision of 26 December 2026: the shape of a printed novel, in place of A4. US Letter is only for screenplays (SCR-01).
 
 | Page view | Rule |
 |---|---|
-| Sheet at zoom 100 % | as wide as `page.width`, A4 |
+| Sheet at zoom 100 % | as wide as `page.width`, whatever the size of the page; the height follows the ratio |
 | Window narrower than the sheets and 24 px on each side | the sheets shrink to fit, down to half their size; below that the desk scrolls sideways |
 | Line breaks | those of zoom 100 %, whatever the zoom or the window: drawing is scaled, the text is not laid out again |
 | Facing pages | page 1 is alone on the right, as in a book |
@@ -380,6 +380,10 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 ### 6.9 Preferences and onboarding
 
 `AdwPreferencesDialog` with pages General, Page, Features, Shortcuts. Features lists the 15 optional features (OPT-01) as `AdwSwitchRow`s in NEO's groups, each with a one-line subtitle. Onboarding (LIB-01) is an `AdwNavigationView` of at most four pages; the font and drop-cap page shows a live page preview using the page tokens.
+
+The Page page has, for now, the group Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more. The choice belongs to the library (`page.toml`), like the language of the spell check. It takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
+
+<!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. The other rows of mockup 22 come with Milestone 13. -->
 
 ## 7. Motion
 

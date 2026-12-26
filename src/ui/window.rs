@@ -14,6 +14,7 @@ use super::hosts::{BookHosts, Owner};
 use super::library_view::ShelfWidgets;
 use super::preferences::features_page::{features_page, FeaturesContext};
 use super::preferences::general_page::{general_page, GeneralContext};
+use super::preferences::page_page::{page_page, PageContext};
 use super::preferences::{Preferences, PreferencesPageItem};
 use super::smoke::keyboard::{report, Line};
 use super::style::margin;
@@ -24,6 +25,7 @@ use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+use stesura_core::page_format::PageFormat;
 use stesura_core::storage::Library;
 use uuid::Uuid;
 
@@ -53,6 +55,8 @@ pub(super) struct Workspace {
     /// `library.toml` could not be read, and then nothing is written over it)
     /// and the actions registered for them.
     pub(super) features: Rc<FeatureState>,
+    /// The size of the pages in use, chosen in Preferences.
+    pub(super) page_format: Rc<Cell<PageFormat>>,
     /// The Preferences window.
     pub(super) preferences: Preferences,
 }
@@ -72,6 +76,11 @@ pub(super) fn build_window(
     if let Some(error) = features_error {
         eprintln!("{}", message(&error));
     }
+    // The same for the page settings.
+    let page_format = Rc::new(Cell::new(library.page_format().unwrap_or_else(|error| {
+        eprintln!("{}", message(&error));
+        PageFormat::default()
+    })));
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
     back.set_widget_name("library-button");
     back.set_tooltip_text(Some(&gettext("Back to the library")));
@@ -83,7 +92,9 @@ pub(super) fn build_window(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
             general_context(&library, &toasts, weak.clone()),
+            page_context(&library, &page_format, &toasts, weak.clone()),
         ),
+        page_format,
         features,
         library,
         current: RefCell::new(None),
@@ -161,12 +172,38 @@ fn general_context(
     }
 }
 
-/// The Preferences window of this build: the General page, and the Features
+/// What the Page page needs from the window. The pages on screen are looked up when
+/// their size changes, and the workspace is held weakly, as in
+/// [`features_context`].
+fn page_context(
+    library: &Library,
+    format: &Rc<Cell<PageFormat>>,
+    toasts: &adw::ToastOverlay,
+    workspace: Weak<Workspace>,
+) -> PageContext {
+    let toasts = toasts.clone();
+    PageContext {
+        library: library.clone(),
+        format: Rc::clone(format),
+        show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
+        format_changed: Rc::new(move || {
+            let editor = workspace
+                .upgrade()
+                .and_then(|state| state.current.borrow().clone());
+            if let Some(editor) = editor {
+                editor.page().area.surface().page_format_changed();
+            }
+        }),
+    }
+}
+
+/// The Preferences window of this build: the General and Page pages, and the Features
 /// page when the build offers a feature.
 fn build_preferences(
     features: &Rc<FeatureState>,
     context: FeaturesContext,
     general: GeneralContext,
+    pages: PageContext,
 ) -> Preferences {
     let mut preferences = Preferences::new();
     let general = Rc::new(general);
@@ -177,6 +214,12 @@ fn build_preferences(
             move || general_page(&general),
         ))
         .expect("the General page is registered once");
+    let pages = Rc::new(pages);
+    preferences
+        .add_page(PreferencesPageItem::new("page", Owner::Shell, move || {
+            page_page(&pages)
+        }))
+        .expect("the Page page is registered once");
     if features_page(features, &context).is_none() {
         return preferences;
     }

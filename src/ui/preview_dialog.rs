@@ -30,8 +30,6 @@ const DIALOG_HEIGHT: i32 = 820;
 const SPACING: i32 = 12;
 /// Desk around the page.
 const PAGE_MARGIN: i32 = 24;
-/// Width over height of the 6 x 9 in page of the export.
-const PAGE_RATIO: f32 = 6.0 / 9.0;
 
 const PAGE: &str = "page";
 const LOADING: &str = "loading";
@@ -98,7 +96,7 @@ impl PreviewDialog {
         picture.add_css_class("page-sheet");
         // Gives the picture the shape of a page, so that its edge is the page's.
         let sheet = gtk::AspectFrame::builder()
-            .ratio(PAGE_RATIO)
+            .ratio((1.0 / book.format.height_ratio()) as f32)
             .obey_child(false)
             .child(&picture)
             .margin_top(PAGE_MARGIN)

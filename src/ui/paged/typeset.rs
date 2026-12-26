@@ -197,6 +197,11 @@ impl Typesetter {
         pixels(metrics.ascent() + metrics.descent())
     }
 
+    /// Takes sheets of the size of `page`; what is already set keeps the old one.
+    pub(super) fn set_page(&mut self, page: PageSize) {
+        self.page = page;
+    }
+
     /// Takes the colours of `theme`; what is already set keeps the old ones.
     pub(super) fn set_theme(&mut self, theme: PageTheme) {
         self.theme = theme;

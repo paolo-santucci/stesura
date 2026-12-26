@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::chapter::{log_refusal, ChapterPages, Piece, Place, Spot};
 use super::display::{paragraphs, Chip, Preedit, Sketch};
+use super::geometry::PageSize;
 use super::sketches::NamedSketch;
 use super::typeset::Typesetter;
 use crate::ui::chapter_label::{heading, section_name, sketch_name, Heading};
@@ -231,6 +232,17 @@ impl BookPages {
     /// Sets the text again in the colours of `theme`.
     pub(super) fn set_theme(&mut self, theme: PageTheme) {
         self.typesetter.set_theme(theme);
+        self.forget_lines();
+    }
+
+    /// Sets the text again on sheets of the size of `page`.
+    pub(super) fn set_page(&mut self, page: PageSize) {
+        self.typesetter.set_page(page);
+        self.forget_lines();
+    }
+
+    /// Lets go every line: what they were set with has changed.
+    fn forget_lines(&mut self) {
         for slot in &mut self.slots {
             slot.pages = None;
             slot.stale = true;

@@ -54,6 +54,10 @@ pub(super) trait PageSurface {
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
+
+    /// Tells the surface that the author chose another size for the pages. A
+    /// surface without pages does nothing.
+    fn page_format_changed(&self) {}
 }
 
 impl PageSurface for ManuscriptView {

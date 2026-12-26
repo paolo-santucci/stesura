@@ -523,7 +523,7 @@ impl PagedView {
                 None => kept,
                 Some(Reveal::Chapter(index)) => {
                     moved |= pages.set(index);
-                    desk.sheet(pages.first_page(index)).y - desk.sheet(0).y
+                    desk.top_showing(pages.first_page(index), height)
                 }
                 Some(Reveal::Caret) => match pages.place(caret) {
                     Some(place) => {
@@ -673,7 +673,8 @@ impl PagedView {
         self.reveal(Reveal::Caret);
     }
 
-    /// Brings the first page of chapter `index` to the top.
+    /// Brings the first page of chapter `index` to the middle of the window, or to
+    /// its top when the page is taller.
     pub(super) fn show_chapter(&self, index: usize) {
         self.reveal(Reveal::Chapter(index));
     }

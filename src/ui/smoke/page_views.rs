@@ -23,12 +23,14 @@ use super::continuous_editor::{
     manifest_ids, place_caret, run_loop_for, settle, wait_until, Rig,
 };
 use super::new_page::{assert_glide, scroll_values};
+use super::page_look::type_keys;
 use super::spelling::tagged;
 use super::structure::{come_back_from_the_structure, fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::CONTINUOUS;
+use crate::ui::look;
 use crate::ui::page_place;
 use crate::ui::paged::{PagedView, FACING, SINGLE};
 
@@ -64,6 +66,8 @@ pub(super) fn run_all() {
     sketches_on_the_pages(&app);
     spelling_on_the_pages(&app);
     the_size_of_the_pages(&app);
+    the_large_initial(&app);
+    typing_help(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -425,6 +429,62 @@ fn edited_pages_are_the_pages_of_the_text(app: &adw::Application) {
     rig.finish();
 }
 
+/// The first paragraph of a chapter stands beside its initial for three lines, on one
+/// page, and the caret goes everywhere in it.
+fn the_large_initial(app: &adw::Application) {
+    let (rig, editor) = open(app, &[&long_chapter()], SINGLE);
+    run_loop_for(Duration::from_millis(200));
+    let surface = editor.page().area.surface();
+    let area = |offset| surface.character_area(offset).expect("on screen");
+    // The left edge of each of the first lines.
+    let mut starts: Vec<(i32, i32)> = Vec::new();
+    for offset in 1..200 {
+        let place = area(offset);
+        if starts.last().is_none_or(|(_, y)| *y != place.y()) {
+            starts.push((place.x(), place.y()));
+        }
+    }
+    assert!(starts.len() > 3, "{starts:?}");
+    let edge = starts[3].0;
+    let beside: Vec<bool> = starts[..3].iter().map(|(x, _)| *x > edge + 20).collect();
+    assert_eq!(beside, [true; 3], "{starts:?}");
+    assert_eq!(starts[1].0, starts[2].0, "both start after the initial");
+    let pitch = |line: usize| starts[line + 1].1 - starts[line].1;
+    assert!(pitch(0).abs_diff(pitch(2)) <= 1, "{starts:?}");
+
+    // From the start, each key moves the caret by one character.
+    place_caret(&editor, 0);
+    let _ = pages(&editor).grab_focus();
+    for expected in 1..200 {
+        press(&editor, Key::Right, ModifierType::empty());
+        assert_eq!(caret(&editor), expected);
+    }
+    place_caret(&editor, 0);
+    commit(&editor, "«");
+    assert_agree(&editor, "a mark before the initial");
+    drop(editor);
+    rig.finish();
+}
+
+/// The help with typing is the same on the pages.
+fn typing_help(app: &adw::Application) {
+    let (rig, editor) = open(app, &[""], SINGLE);
+    let mut look = look::current();
+    look.device.smart_typography = true;
+    look.device.markdown_emphasis = true;
+    look::set(look);
+    type_keys("\"è *sì*\" --", |key| {
+        commit(&editor, key);
+        settle();
+    });
+    assert_eq!(buffer_text(&editor), "«È sì» —");
+    act(&rig.window, "undo");
+    assert_eq!(buffer_text(&editor), "«È sì» --");
+    assert_agree(&editor, "typed with help on the pages");
+    drop(editor);
+    rig.finish();
+}
+
 /// The height of the desk, and where some characters are on it, once every page is
 /// counted.
 fn places(editor: &BookEditor) -> (f64, Vec<(i32, i32)>) {
@@ -485,14 +545,15 @@ fn accessible_text(app: &adw::Application) {
     assert_eq!(selected.len(), 1);
     assert_eq!((selected[0].start(), selected[0].length()), (21, 1));
     assert!(!text.attributes(0).is_empty(), "GTK reads a null otherwise");
-    // One character: GTK names it as the first and the last.
-    let area = text.extents(21, 21).expect("the character is on a page");
+    // One character: GTK names it as the first and the last. The one before it is the
+    // large initial of its chapter.
+    let area = text.extents(22, 22).expect("the character is on a page");
     assert!(area.width() > 2.0 && area.width() < 20.0, "{area:?}");
     let line = text.extents(0, 20).expect("the first line");
     assert!(line.width() > 200.0, "to the end of the line: {line:?}");
     let centre = area.center();
     let found = AccessibleTextImpl::offset(text, &centre);
-    assert!(matches!(found, Some(21 | 22)), "{found:?}");
+    assert!(matches!(found, Some(22 | 23)), "{found:?}");
 
     // Every chapter has a heading an author can go to.
     let mut child = view.first_child();

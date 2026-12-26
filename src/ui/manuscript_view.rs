@@ -49,6 +49,7 @@ use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
+use super::break_marks;
 use super::chapter_heads::head_reserve;
 use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
 use super::look;
@@ -386,6 +387,9 @@ mod imp {
             if layer == gtk::TextViewLayer::BelowText {
                 self.paint_desk_and_sheets(&snapshot);
                 self.paint_selection(&snapshot);
+                if let Some(colour) = self.theme.get().break_mark_colour() {
+                    break_marks::paint(self.obj().upcast_ref(), &snapshot, &colour);
+                }
             }
             self.parent_snapshot_layer(layer, snapshot);
         }

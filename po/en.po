@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:56+0000\n"
+"POT-Creation-Date: 2026-12-26 19:00+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -1513,6 +1513,14 @@ msgstr "Markdown Emphasis"
 #: src/ui/preferences/page_page.rs
 msgid "Type *word* for italics and **word** for bold"
 msgstr "Type *word* for italics and **word** for bold"
+
+#: src/ui/preferences/page_page.rs
+msgid "Smart Typography"
+msgstr "Smart Typography"
+
+#: src/ui/preferences/page_page.rs
+msgid "Quotation marks, dashes and capitals in the language of the book"
+msgstr "Quotation marks, dashes and capitals in the language of the book"
 
 #: src/ui/preferences/page_page.rs
 msgid "Show Non-Breaking Marks"

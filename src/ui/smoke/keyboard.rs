@@ -406,8 +406,6 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             report(Line::FocusVisible(shows_focus(&focused)));
         }
     });
-    // A property action has no activation to report: what it changes is reported.
-    window.connect_fullscreened_notify(|_| report(Line::Action("win.fullscreen")));
     state.stack.connect_visible_child_name_notify(|stack| {
         if let Some(name) = stack.visible_child_name() {
             report(Line::Page(&name));

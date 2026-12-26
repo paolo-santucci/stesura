@@ -20,4 +20,5 @@ Sketch on the page: in place of the text, under it, dismissed, Undo, never in th
 Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
 Spelling: off at first, underline, suggest, replace with Undo, personal words, another language
 Save failure: banner, retry, reconcile, guarded close
+Page look: profile kept and shown, a refused save goes back, typing help with Undo, About
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

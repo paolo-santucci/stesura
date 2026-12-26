@@ -14,6 +14,7 @@ mod book_pane;
 mod book_shell;
 mod book_watch;
 mod bookshelf;
+mod break_marks;
 mod brighter;
 mod buffer_render;
 #[cfg(feature = "cards")]
@@ -106,6 +107,7 @@ mod structure_view;
 mod structure_writes;
 mod style;
 mod title_field;
+mod typing_correction;
 mod undo_toast;
 mod welcome;
 mod window;

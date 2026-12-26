@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:56+0000\n"
+"POT-Creation-Date: 2026-12-26 19:00+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -38,7 +38,7 @@ msgstr ""
 
 #: src/ui/about_dialog.rs
 msgid "The page fills the whole screen with F11."
-msgstr "La pagina riempie tutto lo schermo con F11."
+msgstr "La pagina occupa tutto lo schermo con F11."
 
 #: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
@@ -1441,7 +1441,7 @@ msgstr "Chiaro"
 #: src/ui/preferences/page_page.rs
 msgctxt "drop cap"
 msgid "Off"
-msgstr "No"
+msgstr "Nessuno"
 
 #: src/ui/preferences/page_page.rs
 msgctxt "drop cap"
@@ -1495,7 +1495,7 @@ msgstr "Profilo"
 
 #: src/ui/preferences/page_page.rs
 msgid "Follows the system style unless you choose one"
-msgstr "Segue lo stile del sistema se non ne scegli uno"
+msgstr "Segue lo stile del sistema finché non ne scegli uno"
 
 #: src/ui/preferences/page_page.rs src/ui/welcome.rs
 msgid "Body Font"
@@ -1523,7 +1523,7 @@ msgstr "Larghezza della pagina"
 
 #: src/ui/preferences/page_page.rs
 msgid "Brighter Interface"
-msgstr "Interfaccia più leggibile"
+msgstr "Interfaccia più luminosa"
 
 #: src/ui/preferences/page_page.rs
 msgid "Writing and Library"
@@ -1531,11 +1531,11 @@ msgstr "Scrittura e libreria"
 
 #: src/ui/preferences/page_page.rs
 msgid "Make the quiet text of these views easier to read"
-msgstr "Rende più leggibile il testo tenue di queste viste"
+msgstr "Rende più leggibile il testo attenuato di queste viste"
 
 #: src/ui/preferences/page_page.rs
 msgid "Outline, Notes and Darlings"
-msgstr "Scaletta, note e Darlings"
+msgstr "Scaletta, Note e Darlings"
 
 #: src/ui/preferences/page_page.rs
 msgid "The same for these views and for the side panes"
@@ -1554,6 +1554,14 @@ msgid "Type *word* for italics and **word** for bold"
 msgstr "Scrivi *parola* per il corsivo e **parola** per il grassetto"
 
 #: src/ui/preferences/page_page.rs
+msgid "Smart Typography"
+msgstr "Tipografia intelligente"
+
+#: src/ui/preferences/page_page.rs
+msgid "Quotation marks, dashes and capitals in the language of the book"
+msgstr "Virgolette, lineette e maiuscole nella lingua del libro"
+
+#: src/ui/preferences/page_page.rs
 msgid "Show Non-Breaking Marks"
 msgstr "Mostra i segni non separabili"
 
@@ -1567,11 +1575,11 @@ msgstr "Anteprima e PDF"
 
 #: src/ui/preferences/page_page.rs
 msgid "Chapter Titles Only"
-msgstr "Solo titoli dei capitoli"
+msgstr "Solo i titoli dei capitoli"
 
 #: src/ui/preferences/page_page.rs
 msgid "Leave the chapter number out where a chapter has a title"
-msgstr "Omette il numero dove il capitolo ha un titolo"
+msgstr "Omette il numero nei capitoli che hanno un titolo"
 
 #: src/ui/preferences/page_page.rs
 msgid "Page Size"

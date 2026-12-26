@@ -507,14 +507,14 @@ impl Typesetter {
     }
 }
 
+/// A flat letter, as high as the capitals of a font.
+const CAPITAL: &str = "H";
 /// The size at which the font of the initial is measured, to find the one it needs.
 const TRIAL_SIZE: f64 = 100.0;
 /// Space between the initial and the text beside it, as in the PDF.
 const INITIAL_GAP_EM: f64 = 0.35;
 /// Size of a page number, in em of the text.
 const NUMBER_SIZE_EM: f64 = 0.75;
-/// A letter as tall as the capitals, to measure them.
-const CAPITAL: &str = "H";
 
 /// The lines of `layout`, with `around` empty space over the first and under the
 /// last. Together they hold every character of the paragraph and its line break.

@@ -199,6 +199,9 @@ fn measure_window_build(state: &std::rc::Rc<Workspace>) {
     );
 }
 
+/// The main-menu sections the shell fills by itself.
+const SHELL_SECTIONS: [&str; 5] = ["view", "format", "chapter", "output", "app"];
+
 /// The scenario: hosts of a book, registration effects, F6 and the next book.
 fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     window.set_default_size(1400, 800);
@@ -210,15 +213,8 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     let start = hosts.describe();
     assert_eq!(start.views, SHELL_VIEWS);
     assert_eq!(start.margin, SHELL_MARGIN);
-    // A build with an optional feature offers Preferences, so its main menu also has the app section.
-    let app = usize::from(cfg!(any(feature = "cards", feature = "fixture")));
-    let shell_sections = if app == 1 {
-        vec!["format", "chapter", "output", "app"]
-    } else {
-        vec!["format", "chapter", "output"]
-    };
-    assert_eq!(names(&start.main_menu), shell_sections);
-    assert_eq!(start.main_menu[2].1, launch::OUTPUT);
+    assert_eq!(names(&start.main_menu), SHELL_SECTIONS);
+    assert_eq!(start.main_menu[3].1, launch::OUTPUT);
     assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
@@ -244,8 +240,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         Some("manuscript"),
         "the page stack is found by name, whatever other stacks the window holds"
     );
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
-    assert!(window.lookup_action("preferences").is_none());
+    assert!(window.lookup_action("preferences").is_some());
 
     // A slot that names no host is refused and the hosts keep their state.
     assert_eq!(
@@ -263,19 +258,18 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
             .and_then(|button| button.menu_model())
             .expect("the main menu has a model")
     };
-    assert_eq!(main_menu().n_items() as usize, 3 + app);
+    assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
     hosts
         .register("main-menu.output", menu_entry("t-output", MENU_OWNER))
         .expect("an entry joins the output section");
     hosts
         .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
         .expect("an entry joins the page section");
-    let mut with_entries = vec!["page", "format", "chapter", "output"];
-    with_entries.extend(&shell_sections[3..]);
+    let with_entries = ["page", "view", "format", "chapter", "output", "app"];
     assert_eq!(names(&hosts.describe().main_menu), with_entries);
-    assert_eq!(main_menu().n_items() as usize, 4 + app);
+    assert_eq!(main_menu().n_items() as usize, with_entries.len());
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);
-    assert_eq!(main_menu().n_items() as usize, 3 + app);
+    assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
     assert_eq!(hosts.describe(), start);
 
     // Another view brings one row more; removing it takes the row.

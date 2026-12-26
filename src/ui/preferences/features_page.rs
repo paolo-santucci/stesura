@@ -80,7 +80,10 @@ pub(in crate::ui) fn features_page(
     for feature in features {
         group.add(&feature_row(state, context, feature));
     }
-    let page = adw::PreferencesPage::new();
+    let page = adw::PreferencesPage::builder()
+        .title(gettext("Features"))
+        .icon_name("application-x-addon-symbolic")
+        .build();
     page.add(&group);
     Some(page)
 }

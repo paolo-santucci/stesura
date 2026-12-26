@@ -60,7 +60,8 @@ pub(super) enum ShortcutFault {
 }
 
 /// Accelerators the platform owns: the IBus Unicode entry and the emoji chooser.
-const RESERVED: &[&str] = &["<Primary><Shift>u", "<Primary>period", "<Primary>semicolon"];
+/// The other key of that chooser, Ctrl+;, belongs to the spell check (LNG-03).
+const RESERVED: &[&str] = &["<Primary><Shift>u", "<Primary>period"];
 
 /// The default bindings of the GTK 4 text view that a window action could
 /// shadow. Kept by hand: GTK offers no list of them.
@@ -90,6 +91,8 @@ const TEXT_VIEW_BINDINGS: &[&str] = &[
     "<Primary>Page_Down",
     "<Primary>Delete",
     "<Primary>BackSpace",
+    "<Primary>semicolon",
+    "F7",
 ];
 
 /// The table of spec 5.1.11. The order is the order of the shortcuts dialog.
@@ -107,6 +110,16 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         accelerators: &["<Primary><Shift>z"],
         scope: Scope::PageCaptureAndWindow,
         label: || gettext("Redo"),
+        section: Section::Editing,
+        overrides_text_view: true,
+    },
+    ShortcutEntry {
+        action: "win.check-spelling",
+        // F7 beside the key of LNG-03: on many layouts, the Italian one among
+        // them, the semicolon needs Shift.
+        accelerators: &["<Primary>semicolon", "F7"],
+        scope: Scope::PageCaptureAndWindow,
+        label: || gettext("Check Spelling"),
         section: Section::Editing,
         overrides_text_view: true,
     },
@@ -399,6 +412,19 @@ pub(super) fn label_of(action: &str) -> String {
     (entry.label)()
 }
 
+/// The shortcuts of the table entry of `action` for the capture phase of the
+/// page, one per accelerator: what a [`Scope::PageCaptureAndWindow`] entry needs
+/// to run ahead of the text view's own binding.
+pub(super) fn page_shortcuts(action: &str) -> Vec<gtk::Shortcut> {
+    let entry = SHORTCUTS.iter().find(|entry| entry.action == action);
+    let accelerators = entry.map_or(&[][..], |entry| entry.accelerators);
+    accelerators
+        .iter()
+        .filter_map(|accelerator| gtk::ShortcutTrigger::parse_string(accelerator))
+        .map(|trigger| gtk::Shortcut::new(Some(trigger), Some(gtk::NamedAction::new(action))))
+        .collect()
+}
+
 /// Checks the table against the clash rule of spec 5.1.11 (FR-59).
 ///
 /// Order of the checks: a reserved accelerator is rejected first, whatever its
@@ -618,11 +644,7 @@ mod tests {
 
     #[test]
     fn reserved_accelerators_are_rejected_even_when_marked_as_override() {
-        const CASES: [&[&str]; 3] = [
-            &["<Primary><Shift>u"],
-            &["<Primary>period"],
-            &["<Primary>semicolon"],
-        ];
+        const CASES: [&[&str]; 2] = [&["<Primary><Shift>u"], &["<Primary>period"]];
 
         for accelerators in CASES {
             let table = [ShortcutEntry {
@@ -642,6 +664,7 @@ mod tests {
         const NAMES: &[&str] = &[
             "win.undo",
             "win.redo",
+            "win.check-spelling",
             "win.bold",
             "win.italic",
             "win.underline",
@@ -733,10 +756,11 @@ mod tests {
     }
 
     #[test]
-    fn the_undo_and_chapter_navigation_overrides_are_flagged() {
+    fn the_undo_spelling_and_chapter_navigation_overrides_are_flagged() {
         for action in [
             "win.undo",
             "win.redo",
+            "win.check-spelling",
             "win.previous-chapter",
             "win.next-chapter",
         ] {

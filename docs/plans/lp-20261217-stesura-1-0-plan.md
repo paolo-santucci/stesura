@@ -197,7 +197,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-11 | Closed by M7. No Darlings view, "Darlings from this chapter" section or Move to Darlings | 01, 08, 17 | NOT-04, NOT-05 | 7-C, 7-F |
 | G-12 | Closed by M8. No Outline list | 16 | OUT-01, OUT-03, OUT-04 | 8-A, 8-B |
 | G-13 | Closed by M8. No Outline cards | 15 | OUT-02, OUT-05, ROW-01 to ROW-05 | 8-A, 8-C |
-| G-14 | Spelling interface: nothing built and no mockup | none | LNG-03 | 9-B |
+| G-14 | Closed by M9. Spelling interface; no mockup | none | LNG-03 | 9-B |
 | G-15 | Page views: nothing built and no mockup | none | PAG-01, PAG-02 | 10-B to 10-D |
 | G-16 | Preview and PDF export: nothing built and no mockup | none (12 for the menu entry) | PAG-04, EXP-01 | 11-B, 11-C |
 | G-17 | No page kinds or Parts in the core; plain "New chapter" row instead of the split button and its menu; no app-chosen placement | 06, 07 | DOC-04, D-12 | 13-D |
@@ -516,7 +516,7 @@ lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 ### Milestone 9 — Italian spellcheck
 
 **Target date**: none (D-10); after owner check 1
-**Status**: [ ] not started
+**Status**: [x] completed on 2026-12-26: see "Milestone 9, lane 9-B" in `DEVELOPMENT.md` for evidence and open points
 **Effort**: S
 **Spec phase**: Phase 9
 **FRs in scope**: FR-26, FR-30
@@ -530,10 +530,10 @@ lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 - **9-B — Spelling interface** (after 9-A and 6A-A; G-14): on-demand underline, suggestions and personal words by keyboard, menu entry through the main menu host.
 
 **Phase transition criteria**:
-- [ ] MC-01 — The offline Flatpak test passes with Italian fixtures (accents, elisions, personal words).
-- [ ] MC-02 — No underline appears before the author asks, and spelling is off at every launch.
-- [ ] MC-03 — Suggestions and personal words are reachable by keyboard with an automated test.
-- [ ] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.
+- [x] MC-01 — The offline Flatpak test passes with Italian fixtures (accents, elisions, personal words). Seen on e3db349: the build without downloads, then the smoke in the sandbox, which has no network permission, in English and in Italian ([run](https://github.com/paolo-santucci/stesura/actions/runs/51876033263)).
+- [x] MC-02 — No underline appears before the author asks, and spelling is off at every launch.
+- [x] MC-03 — Suggestions and personal words are reachable by keyboard with an automated test.
+- [x] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.
 
 **SP generation brief**:
 ```yaml

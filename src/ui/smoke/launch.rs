@@ -83,15 +83,10 @@ pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
         .collect();
     let format = gettextrs::gettext("Format");
     let chapter = gettextrs::gettext("Chapter");
-    // Preview and Export… have no label. The fixture build offers Preferences,
-    // which adds the app section, also without one.
-    let mut expected = vec![Some(format), Some(chapter), None];
-    if cfg!(any(feature = "cards", feature = "fixture")) {
-        expected.push(None);
-    }
+    let expected = [None, Some(format), Some(chapter), None, None];
     assert_eq!(
         sections, expected,
-        "the main menu lists the Format, Chapter and output sections, and the app section only where Preferences exists"
+        "the main menu lists Format and Chapter between the unlabelled view, output and app sections"
     );
 }
 

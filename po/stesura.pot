@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 01:16+0000\n"
+"POT-Creation-Date: 2026-12-26 01:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -225,12 +225,16 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/accelerators.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Redo"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Check Spelling"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -631,7 +635,7 @@ msgctxt "save banner action"
 msgid "Close"
 msgstr ""
 
-#: src/ui/shortcuts_dialog.rs
+#: src/ui/shortcuts_dialog.rs src/ui/preferences/general_page.rs
 msgid "General"
 msgstr ""
 
@@ -874,6 +878,42 @@ msgstr ""
 msgid "Optional Features"
 msgstr ""
 
+#: src/ui/preferences/features_page.rs
+msgid "Features"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (US)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (UK)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Canada)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Australia)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Same as the Book"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Language"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Spelling"
+msgstr ""
+
 #: src/ui/project_window/main_menu.rs
 msgid "Main menu"
 msgstr ""
@@ -884,6 +924,14 @@ msgstr ""
 
 #: src/ui/rename_popover.rs
 msgid "Chapter title"
+msgstr ""
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Add to Personal Words"
+msgstr ""
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Remove From Personal Words"
 msgstr ""
 
 #: src/ui/book_shell.rs
@@ -1008,6 +1056,26 @@ msgstr ""
 #: src/ui/placeholder_tools.rs
 msgctxt "state of a placeholder"
 msgid "Open"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking off"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking on"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "No dictionary for the language of this book. Choose one in Preferences."
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” added to personal words"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” removed from personal words"
 msgstr ""
 
 #: src/ui/output_text.rs

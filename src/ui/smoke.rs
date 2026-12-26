@@ -16,6 +16,7 @@ mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
+mod spelling;
 mod structure;
 
 use super::window::{build_window, Workspace};
@@ -99,6 +100,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "cards")]
     cards::run_all();
     output::run_all();
+    spelling::run_all();
     save_failure::run_all();
     preferences::run_all();
     window.close();

@@ -17,7 +17,7 @@ use gtk::{gdk, gio, glib};
 use stesura_core::features::FeatureRegistry;
 use uuid::Uuid;
 
-use super::accelerators::{Scope, Section, SHORTCUTS};
+use super::accelerators::{page_shortcuts, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
@@ -443,10 +443,7 @@ impl NavigationActions {
             if entry.scope != Scope::PageCaptureAndWindow {
                 continue;
             }
-            for accelerator in entry.accelerators {
-                let trigger = gtk::ShortcutTrigger::parse_string(accelerator);
-                let shortcut =
-                    gtk::Shortcut::new(trigger, Some(gtk::NamedAction::new(entry.action)));
+            for shortcut in page_shortcuts(entry.action) {
                 editor
                     .page()
                     .area

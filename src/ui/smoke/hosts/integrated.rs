@@ -200,7 +200,7 @@ fn measure_window_build(state: &std::rc::Rc<Workspace>) {
 }
 
 /// The main-menu sections the shell fills by itself.
-const SHELL_SECTIONS: [&str; 5] = ["view", "format", "chapter", "output", "app"];
+const SHELL_SECTIONS: [&str; 6] = ["page", "view", "format", "chapter", "output", "app"];
 
 /// The scenario: hosts of a book, registration effects, F6 and the next book.
 fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
@@ -214,7 +214,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     assert_eq!(start.views, SHELL_VIEWS);
     assert_eq!(start.margin, SHELL_MARGIN);
     assert_eq!(names(&start.main_menu), SHELL_SECTIONS);
-    assert_eq!(start.main_menu[3].1, launch::OUTPUT);
+    assert_eq!(start.main_menu[4].1, launch::OUTPUT);
     assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
@@ -265,9 +265,8 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     hosts
         .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
         .expect("an entry joins the page section");
-    let with_entries = ["page", "view", "format", "chapter", "output", "app"];
-    assert_eq!(names(&hosts.describe().main_menu), with_entries);
-    assert_eq!(main_menu().n_items() as usize, with_entries.len());
+    assert_eq!(names(&hosts.describe().main_menu), SHELL_SECTIONS);
+    assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);
     assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
     assert_eq!(hosts.describe(), start);

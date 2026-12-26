@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn table_covers_plain_the_library_context_and_the_plural_counts() {
         assert!(TABLE.iter().any(|row| matches!(row, Row::Plain { .. })));
-        let wanted = ("window subtitle", "Library");
+        let wanted = ("window title", "Library");
         assert!(
             TABLE.iter().any(|row| matches!(
                 row,

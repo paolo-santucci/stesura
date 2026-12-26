@@ -77,9 +77,9 @@ fn without_modules(app: &adw::Application) {
     let report = hosts.describe();
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
-    assert_eq!(hosts.main_menu.model().n_items(), 5);
+    assert_eq!(hosts.main_menu.model().n_items(), 6);
     crate::ui::smoke::return_to_library(&rig.state);
     rig.window.close();
     println!("Preferences: no Features page with no optional module");
@@ -130,7 +130,7 @@ mod with_fixture {
         assert_eq!(report.margin, SHELL_MARGIN);
         assert_eq!(
             names(&report.main_menu),
-            ["view", "format", "chapter", "output", "app"]
+            ["page", "view", "format", "chapter", "output", "app"]
         );
         assert_eq!(report.main_menu[3].1, OUTPUT);
         assert_eq!(report.main_menu[4].1, ["win.preferences"]);
@@ -150,7 +150,7 @@ mod with_fixture {
         assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
         assert_eq!(
             names(&report.main_menu),
-            ["view", "format", "chapter", "output", "app"]
+            ["page", "view", "format", "chapter", "output", "app"]
         );
         assert_eq!(
             report.main_menu[3].1,
@@ -185,7 +185,7 @@ mod with_fixture {
 
         let hosts = open_book(&rig.state, "Il ponte");
         assert_with_fixture(&hosts.describe());
-        assert_eq!(hosts.main_menu.model().n_items(), 5);
+        assert_eq!(hosts.main_menu.model().n_items(), 6);
 
         // Toggle off with the book open: its four contributions and the actions go.
         flip(&rig, Some(&hosts), false);

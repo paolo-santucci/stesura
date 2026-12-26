@@ -73,7 +73,7 @@ fn assert_shell_only(report: &HostsReport) {
     assert_eq!(report.margin, SHELL_MARGIN);
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
     assert_eq!(report.main_menu[3].1, OUTPUT);
     assert!(
@@ -92,7 +92,7 @@ fn assert_with_fixture(report: &HostsReport) {
     assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
     assert_eq!(
         report.main_menu[3].1,

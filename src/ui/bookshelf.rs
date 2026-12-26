@@ -224,6 +224,13 @@ impl Bookshelf {
         };
     }
 
+    /// The first book that the search leaves on the shelves.
+    fn first_visible(&self) -> Option<Uuid> {
+        let tiles = self.tiles.borrow();
+        let mut visible = tiles.iter().filter(|tile| tile.button.is_visible());
+        visible.next().map(|tile| tile.id)
+    }
+
     fn tile_button(&self, id: Uuid) -> Option<gtk::Button> {
         let tiles = self.tiles.borrow();
         let tile = tiles.iter().find(|tile| tile.id == id);
@@ -398,9 +405,16 @@ pub(super) fn connect(state: &Rc<Workspace>, window: &adw::ApplicationWindow) {
     });
     let weak = Rc::downgrade(state);
     let bar = &state.shelf.search_bar;
-    bar.connect_search_mode_enabled_notify(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.shelf.filter();
+    bar.connect_search_mode_enabled_notify(move |bar| {
+        let Some(state) = weak.upgrade() else {
+            return;
+        };
+        let found = state.shelf.first_visible();
+        state.shelf.filter();
+        // The entry is about to hide: the author goes on from the book it found.
+        let focus = bar.root().and_then(|root| root.focus());
+        if !bar.is_search_mode() && focus.is_some_and(|widget| widget.is_ancestor(bar)) {
+            state.shelf.focus_book(found);
         }
     });
     // Enter in the search opens the first book it found.
@@ -409,12 +423,7 @@ pub(super) fn connect(state: &Rc<Workspace>, window: &adw::ApplicationWindow) {
         let Some(state) = weak.upgrade() else {
             return;
         };
-        let first = {
-            let tiles = state.shelf.tiles.borrow();
-            let mut visible = tiles.iter().filter(|tile| tile.button.is_visible());
-            visible.next().map(|tile| tile.id)
-        };
-        if let Some(id) = first {
+        if let Some(id) = state.shelf.first_visible() {
             state.open_book(id);
         }
     });

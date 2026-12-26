@@ -8,7 +8,7 @@ const RULES: &str = "
 .book-tile { padding: 8px; border-radius: 12px; font-weight: inherit; }
 .book-tile:drop(active) { box-shadow: inset 3px 0 var(--accent-color); }
 .book-cover, .new-book-cover { border-radius: 6px; }
-.book-cover { box-shadow: 0 1px 2px rgb(0 0 0 / 22%), 0 5px 14px rgb(0 0 0 / 20%); }
+.book-cover { box-shadow: 0 1px 2px var(--shade-color), 0 5px 14px var(--shade-color); }
 .new-book-cover { border: 2px dashed color-mix(in srgb, currentColor 30%, transparent); }
 .shelf-heading > button { padding: 4px 8px; }
 ";

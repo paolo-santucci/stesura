@@ -37,8 +37,8 @@ pub(super) enum Chosen {
 }
 
 /// What `chosen` means: a library in it, or in its `Stesura` folder, is opened; an
-/// folder that is empty or not there yet becomes the library; any other gets a `Stesura` folder, so that
-/// choosing Documents gives `Documents/Stesura`. Creates nothing.
+/// folder that is empty or not there yet becomes the library; any other gets a
+/// `Stesura` folder, so that choosing Documents gives `Documents/Stesura`. Creates nothing.
 ///
 /// # Errors
 /// The folder cannot be read.
@@ -210,11 +210,13 @@ mod tests {
     }
 
     #[test]
-    fn a_file_in_the_place_of_the_stesura_folder_or_no_folder_is_refused() {
+    fn a_file_in_the_place_of_the_stesura_folder_is_refused_and_a_missing_folder_is_new() {
         let root = tempfile::tempdir().unwrap();
         fs::write(root.path().join("Stesura"), "").unwrap();
         assert_eq!(meaning_of(root.path()).unwrap(), Chosen::Occupied);
-        assert!(meaning_of(&root.path().join("missing")).is_err());
+        let missing = root.path().join("missing");
+        assert_eq!(meaning_of(&missing).unwrap(), Chosen::New(missing.clone()));
+        assert!(!missing.exists());
     }
 
     #[test]

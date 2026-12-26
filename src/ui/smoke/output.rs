@@ -94,7 +94,7 @@ fn preview_and_export(app: &adw::Application) {
     assert!(action_enabled(&rig.window, "export"));
     let pdf = fs::read(&path).expect("the PDF");
     assert!(pdf.starts_with(b"%PDF-"));
-    for part in ["/Count 3", "/FontFile3", "/ToUnicode"] {
+    for part in ["/Count 3", "/FontFile2", "/ToUnicode"] {
         assert!(holds(&pdf, part), "the PDF has {part}");
     }
     assert!(holds(&pdf, "382.67"), "a page is 13.5 cm wide");

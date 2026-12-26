@@ -309,7 +309,7 @@ fn delete_forward(editor: &BookEditor) {
     settle();
 }
 
-fn backspace(editor: &BookEditor) {
+pub(super) fn backspace(editor: &BookEditor) {
     editor.view().emit_by_name::<()>("backspace", &[]);
     settle();
 }

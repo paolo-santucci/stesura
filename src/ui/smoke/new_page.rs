@@ -13,8 +13,8 @@ use gtk::gio;
 
 use super::author_tools::show_view;
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, buffer_text, commit, enter, manifest_ids,
-    place_caret, run_loop_for, wait_until, Rig,
+    act, assert_agree, assert_no_toolkit_warnings, backspace, buffer_text, commit, enter,
+    manifest_ids, place_caret, run_loop_for, wait_until, Rig,
 };
 use super::launch::find_named;
 use crate::ui::book_editor::BookEditor;
@@ -40,6 +40,9 @@ pub(super) fn run_all() {
         by_the_third_enter(&app, first);
         by_a_split(&app, first);
         behind_the_outline(&app, first);
+    }
+    for first in ["uno due", &long] {
+        stays_still_under_the_first_letter(&app, first);
     }
     glides_to_the_page(&app, &long);
     assert_no_toolkit_warnings();
@@ -68,6 +71,55 @@ fn glides_to_the_page(app: &adw::Application, first: &str) {
     let sheet = editor.view().sheet_rect_of(1).expect("a sheet");
     let above = sheet.top - f64::from(editor.view().visible_rect().y());
     assert!(above.abs() < 60.0, "typing brings the page: {above} px off");
+    drop(editor);
+    rig.finish();
+}
+
+/// The page does not move when the author writes the first letter of a new chapter,
+/// takes it back, and goes through both in the history: neither the scroll nor the
+/// place of the line in the window is another in any frame.
+fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&[first]);
+    go_to_the_end(&editor);
+    act(&rig.window, "new-chapter");
+    assert_new_page(&editor, 1, "before the first letter");
+    let line = || {
+        let start = editor.view().chapter_start(1).expect("the new chapter");
+        let area = editor.surface().character_area(start.offset());
+        area.expect("the line has a place").y()
+    };
+    let place = line();
+    let edits: [(&str, &dyn Fn()); 5] = [
+        ("the first letter", &|| commit(&editor, "Q")),
+        ("the second letter", &|| commit(&editor, "u")),
+        ("both letters deleted", &|| {
+            backspace(&editor);
+            backspace(&editor);
+        }),
+        ("Undo", &|| act(&rig.window, "undo")),
+        ("Redo", &|| act(&rig.window, "redo")),
+    ];
+    // What the author sees: GTK may move the scroll and go back before it draws.
+    let clock = rig.window.frame_clock().expect("the window is drawn");
+    let drawn = Rc::new(RefCell::new(Vec::new()));
+    let (seen, scroll) = (drawn.clone(), editor.surface().scroll());
+    let handler = clock.connect_after_paint(move |_| seen.borrow_mut().push(scroll.value()));
+    let kept = editor.surface().scroll().value();
+    for (how, edit) in edits {
+        drawn.borrow_mut().clear();
+        edit();
+        run_loop_for(SETTLE);
+        let drawn = drawn.borrow();
+        assert!(!drawn.is_empty(), "{how}: the window was drawn");
+        assert!(
+            drawn.iter().all(|value| (value - kept).abs() <= 1.0),
+            "{how}, after {} characters: the page moved from {kept}: {drawn:?}",
+            first.len()
+        );
+        assert!((line() - place).abs() <= 1, "{how}: {} for {place}", line());
+    }
+    clock.disconnect(handler);
     drop(editor);
     rig.finish();
 }

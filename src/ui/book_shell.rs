@@ -164,7 +164,7 @@ impl BookShell {
         hosts.views.install_actions(window, app);
         hosts
             .pages
-            .set_text(page_text(editor, copy, paste, context_menu));
+            .set_text(page_text(editor, &sketches, copy, paste, context_menu));
         hosts.pages.install_action(window);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
@@ -251,16 +251,19 @@ impl BookShell {
 }
 
 /// The text of `editor` as the layouts of the modules need it. It holds the editor
-/// weakly.
+/// and `sketches` weakly.
 fn page_text(
     editor: &Rc<BookEditor>,
+    sketches: &Rc<SketchPage>,
     copy: CopyHandler,
     paste: PasteHandler,
     menu: gio::Menu,
 ) -> PageText {
     let (book, rename) = (Rc::downgrade(editor), Rc::downgrade(editor));
+    let sketches = Rc::downgrade(sketches);
     PageText {
         buffer: editor.view().buffer(),
+        language: editor.session().borrow().manifest().book.language.clone(),
         // The session is borrowed while it changes the text; a layout that asks
         // then has to ask again later.
         book: Rc::new(move || {
@@ -273,6 +276,11 @@ fn page_text(
         rename: Rc::new(move |chapter, area| {
             if let Some(editor) = rename.upgrade() {
                 editor.head_clicked(chapter, area);
+            }
+        }),
+        dismiss_sketch: Rc::new(move |section| {
+            if let Some(sketches) = sketches.upgrade() {
+                sketches.close(section);
             }
         }),
         menu,

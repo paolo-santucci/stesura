@@ -20,6 +20,8 @@
 //!   node; that runs the drawing of desk and sheets and of the visible text
 //!   (the text view keeps its own line layout cache, so this is the cost of a
 //!   redraw, not of a first layout);
+//! * the time to show each layout of the page views, where the build has them,
+//!   until its first frame; the typing is then measured in it too;
 //! * closing-flush time: the close request until the book is closed, after
 //!   the typing, with the flush pump waiting for a clean session;
 //! * resident memory (`VmRSS`) after open and at the end.
@@ -42,9 +44,11 @@ use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::{gio, glib};
+use stesura_core::features::FeatureRegistry;
 use stesura_core::storage::Library;
 
-use super::manuscript_view::ManuscriptView;
+use super::hosts::page_host::CONTINUOUS;
+use super::page_surface::PageSurface;
 use super::window::build_window;
 
 /// Characters typed at each place of the book.
@@ -235,6 +239,15 @@ pub(super) fn not_measured(reason: &str) -> String {
     format!("== Measurements ==\nnot measured: {reason}\n")
 }
 
+/// The figures of one layout of the book.
+struct LayoutFigures {
+    /// The id the page host knows it by.
+    id: &'static str,
+    /// From the choice to the first frame; `None` for the layout the book opens in.
+    shown: Option<Duration>,
+    places: Vec<PlaceFigures>,
+}
+
 /// The figures of typing at one place.
 struct PlaceFigures {
     place: Place,
@@ -254,7 +267,7 @@ struct Measured {
     words: usize,
     open: Duration,
     open_painted: bool,
-    places: Vec<PlaceFigures>,
+    layouts: Vec<LayoutFigures>,
     closing: Duration,
     resident_open_kib: Option<u64>,
     resident_end_kib: Option<u64>,
@@ -278,7 +291,33 @@ fn measured_block(measured: &Measured) -> String {
             " (no frame was painted within the wait)"
         }
     );
-    for figures in &measured.places {
+    for layout in &measured.layouts {
+        layout_block(&mut text, layout);
+    }
+    let _ = writeln!(text, "closing flush: {} ms", millis(measured.closing));
+    for (label, value) in [
+        ("after open", measured.resident_open_kib),
+        ("at the end", measured.resident_end_kib),
+    ] {
+        match value {
+            Some(kib) => {
+                let _ = writeln!(text, "resident memory {label}: {kib} KiB");
+            }
+            None => {
+                let _ = writeln!(text, "resident memory {label}: not measured (no /proc)");
+            }
+        }
+    }
+    text
+}
+
+/// Appends the lines of one layout to `text`.
+fn layout_block(text: &mut String, layout: &LayoutFigures) {
+    let _ = writeln!(text, "layout: {}", layout.id);
+    if let Some(shown) = layout.shown {
+        let _ = writeln!(text, "time to show it: {} ms", millis(shown));
+    }
+    for figures in &layout.places {
         let name = figures.place.name();
         let _ = writeln!(
             text,
@@ -301,21 +340,6 @@ fn measured_block(measured: &Measured) -> String {
             figures.attempted, figures.applied, figures.missed_frames
         );
     }
-    let _ = writeln!(text, "closing flush: {} ms", millis(measured.closing));
-    for (label, value) in [
-        ("after open", measured.resident_open_kib),
-        ("at the end", measured.resident_end_kib),
-    ] {
-        match value {
-            Some(kib) => {
-                let _ = writeln!(text, "resident memory {label}: {kib} KiB");
-            }
-            None => {
-                let _ = writeln!(text, "resident memory {label}: not measured (no /proc)");
-            }
-        }
-    }
-    text
 }
 
 /// The first value of `key` in a `/proc` style file: the text after the colon.
@@ -360,7 +384,8 @@ fn build_block() -> String {
     };
     let flags = option_env!("RUSTFLAGS").unwrap_or("none in the build environment");
     format!(
-        "== Build ==\nrustc at run time: {toolchain}\nprofile: {profile}\nflags: RUSTFLAGS={flags}; features=fixture\ntarget: {} {}\n",
+        "== Build ==\nrustc at run time: {toolchain}\nprofile: {profile}\nflags: RUSTFLAGS={flags}; features={}\ntarget: {} {}\n",
+        if cfg!(feature = "page-views") { "fixture,page-views" } else { "fixture" },
         std::env::consts::ARCH,
         std::env::consts::OS
     )
@@ -439,7 +464,7 @@ fn settle(widget: &impl IsA<gtk::Widget>) {
 /// `queue_draw` marks the view as needing a draw, which makes
 /// `snapshot_child` call the view's drawing code; without it GTK would append
 /// the render node of the last frame and the time would be that of a copy.
-fn snapshot_time(view: &ManuscriptView) -> Option<Duration> {
+fn snapshot_time(view: &gtk::Widget) -> Option<Duration> {
     let parent = view.parent()?;
     let snapshot = gtk::Snapshot::new();
     view.queue_draw();
@@ -450,10 +475,10 @@ fn snapshot_time(view: &ManuscriptView) -> Option<Duration> {
 }
 
 /// Types `EDITS_PER_PLACE` characters at `place` and takes the snapshots.
-fn type_at(view: &ManuscriptView, place: Place) -> PlaceFigures {
-    let buffer = view.buffer();
+fn type_at(surface: &dyn PageSurface, buffer: &gtk::TextBuffer, place: Place) -> PlaceFigures {
+    let view = &surface.text();
     buffer.place_cursor(&buffer.iter_at_offset(place.offset(buffer.char_count())));
-    view.scroll_mark_onscreen(&buffer.get_insert());
+    surface.reveal_caret();
     settle(view);
 
     let mut handler = Vec::with_capacity(EDITS_PER_PLACE);
@@ -492,6 +517,19 @@ fn type_at(view: &ManuscriptView, place: Place) -> PlaceFigures {
     }
 }
 
+/// Turns on the modules of the copy, whose layouts are measured too. The fixture
+/// module has none.
+fn enable_layouts(library: &Library) -> stesura_core::Result<()> {
+    let registry = FeatureRegistry::compiled();
+    let mut state = library.library_state()?;
+    for feature in registry.descriptors() {
+        if feature.id != "fixture" {
+            state.features_mut().set(&registry, feature.id, true)?;
+        }
+    }
+    library.save_library_state(&mut state)
+}
+
 /// Opens the first book of the copy, types at three places and closes it.
 fn measure(copy: &Path) -> Result<Measured, Stop> {
     adw::init().map_err(|error| Stop::NoDisplay(error.to_string()))?;
@@ -513,6 +551,7 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
         .build();
     app.register(None::<&gio::Cancellable>)
         .map_err(|error| Stop::Failed(error.to_string()))?;
+    enable_layouts(&library).map_err(|error| Stop::Failed(error.to_string()))?;
     let (window, state) = build_window(&app, library);
     window.set_default_size(WINDOW_SIZE.0, WINDOW_SIZE.1);
     window.present();
@@ -539,10 +578,24 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
         .split_whitespace()
         .count();
 
-    let places = Place::ALL
-        .iter()
-        .map(|place| type_at(editor.view(), *place))
-        .collect();
+    let page = editor.page();
+    let mut layouts = Vec::new();
+    // The layout the book opens in, and then those of the modules.
+    for id in std::iter::once(CONTINUOUS).chain(page.hosts.pages.ids()) {
+        let shown = (id != page.hosts.pages.shown()).then(|| {
+            let watch = PaintWatch::start(&window);
+            let started = Instant::now();
+            page.hosts.pages.show(id);
+            let _ = watch.is_some_and(PaintWatch::finish);
+            started.elapsed()
+        });
+        let surface = page.area.surface();
+        let places = Place::ALL
+            .iter()
+            .map(|place| type_at(surface.as_ref(), &buffer, *place))
+            .collect();
+        layouts.push(LayoutFigures { id, shown, places });
+    }
     let resident_end_kib = resident_kib();
 
     drop(buffer);
@@ -562,7 +615,7 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
         words,
         open,
         open_painted,
-        places,
+        layouts,
         closing,
         resident_open_kib,
         resident_end_kib,
@@ -753,18 +806,22 @@ mod tests {
             words: 150_000,
             open: Duration::from_millis(900),
             open_painted: true,
-            places: Place::ALL
-                .iter()
-                .map(|place| PlaceFigures {
-                    place: *place,
-                    attempted: 3,
-                    applied: 3,
-                    missed_frames: 0,
-                    handler: Series::of(millis(&[1, 2, 3])),
-                    render: Series::of(millis(&[10, 20, 30])),
-                    snapshot: Series::of(millis(&[4, 5, 6])),
-                })
-                .collect(),
+            layouts: vec![LayoutFigures {
+                id: "single-page",
+                shown: Some(Duration::from_millis(70)),
+                places: Place::ALL
+                    .iter()
+                    .map(|place| PlaceFigures {
+                        place: *place,
+                        attempted: 3,
+                        applied: 3,
+                        missed_frames: 0,
+                        handler: Series::of(millis(&[1, 2, 3])),
+                        render: Series::of(millis(&[10, 20, 30])),
+                        snapshot: Series::of(millis(&[4, 5, 6])),
+                    })
+                    .collect(),
+            }],
             closing: Duration::from_millis(40),
             resident_open_kib: Some(1_000),
             resident_end_kib: Some(2_000),
@@ -774,6 +831,7 @@ mod tests {
 
         for needle in [
             "open time: 900.000 ms",
+            "layout: single-page\ntime to show it: 70.000 ms",
             "input-to-render, start of the book: p50 20.000 ms",
             "edit handler, middle of the book: p50 2.000 ms",
             "sheet snapshot, end of the book: p50 5.000 ms",

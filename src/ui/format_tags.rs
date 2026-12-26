@@ -48,11 +48,11 @@ pub(super) const STRIKE: &str = "strike";
 pub(super) const SPELLING: &str = "spelling";
 
 /// `type.body.indent`, in em.
-const BODY_INDENT_EM: f64 = 2.0;
+pub(super) const BODY_INDENT_EM: f64 = 2.0;
 /// `type.poetry.inset` per side, in em.
-const POETRY_INSET_EM: f64 = 2.5;
+pub(super) const POETRY_INSET_EM: f64 = 2.5;
 /// `type.scene-break` space above and below, in em.
-const SCENE_BREAK_SPACE_EM: f64 = 1.5;
+pub(super) const SCENE_BREAK_SPACE_EM: f64 = 1.5;
 
 /// A tag to apply over a range of a chapter's scalars.
 #[derive(Clone, Debug, PartialEq, Eq)]

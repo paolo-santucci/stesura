@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
-use stesura_core::manuscript::Manuscript;
+use stesura_core::manuscript::{Manuscript, SectionId};
 use uuid::Uuid;
 
 use super::ordered::{Keyed, Ordered};
@@ -32,6 +32,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) buffer: gtk::TextBuffer,
     /// The book as it is now; `None` while it cannot be read.
     pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
+    /// The tag of the book's language, such as `it-IT`.
+    pub(in crate::ui) language: String,
     /// Copies the selection, and cuts it for `true`; `false` when the text has to
     /// be copied in the plain way.
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,
@@ -39,6 +41,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) paste: Rc<dyn Fn(Result<String, glib::Error>)>,
     /// Asks for the title of a chapter; the area is that of its heading.
     pub(in crate::ui) rename: Rc<dyn Fn(Uuid, gdk::Rectangle)>,
+    /// Takes the sketch of a section off the page.
+    pub(in crate::ui) dismiss_sketch: Rc<dyn Fn(SectionId)>,
     /// What the context menu has after the entries of every text.
     pub(in crate::ui) menu: gio::Menu,
     /// Where the layout is shown.
@@ -107,7 +111,10 @@ impl PageHost {
         action.connect_activate(move |_, target| {
             let id = target.and_then(|value| value.str());
             if let (Some(inner), Some(id)) = (weak.upgrade(), id) {
+                let area = inner.area.clone();
                 Self { inner }.show(id);
+                // The author chose from a menu and goes on writing.
+                area.grab_focus();
             }
         });
         Self { inner }

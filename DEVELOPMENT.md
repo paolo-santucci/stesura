@@ -2023,6 +2023,45 @@ Requirement IDs: OUT-08, UX-14, UX-17, KEY-06; FR-05, FR-25, FR-30; MC-02 to MC-
 
 **Not run.** Orca, real GNOME on Wayland, a touch screen, a real input method; the Italian smoke; Flatpak (CI decides).
 
-**Open.** The page layouts of Milestone 10 draw their own text and do not show the sketch; `Manuscript::page_sketches` gives them what they need.
+**Open.** Closed by Milestone 10: the page layouts show the sketch too, from `Manuscript::page_sketches`.
 
 **Next step.** Milestone 8 has no lane left. Milestone 12 follows when Milestones 9, 10 and 11 are closed.
+
+## Milestone 10, lanes 10-B to 10-D: page views (2026-12-26)
+
+Requirement IDs: FR-27, FR-28, FR-05, FR-30, FR-38; PAG-01 to PAG-03, EDT-06 (partial), UX-09, KEY-05, MOD-03, MOD-04; NFR-01, NFR-02, NFR-04, NFR-05; MC-01, MC-02; gap G-15; risks R-06, R-15, R-17.
+
+**Changes.**
+- New optional module Page Views (Viste a pagine), Cargo feature `page-views`, off until the author turns it on in Preferences, page Features. The main menu then has Continuous, Single Page and Facing Pages.
+- `src/ui/paged/` is a new widget on the layout of lane 10-A. It holds no text: it draws the shared buffer and writes through the same bridge as the continuous page, so session, history, save, notes and placeholders are the same objects.
+  - `geometry` places the sheets, `typeset` and `display` turn a chapter into lines and pages, `chapter` and `book` count them, again only where the text changed; `draw` paints; `sketches` places the sketches; `input`, `pointer` and `compose` take keys, mouse and input method; `accessible` answers to assistive technologies.
+- Text is measured once at zoom 100 % and drawn scaled, so a zoom or a narrow window never moves a line break. Pages before the one on screen are counted when the application is idle; until then their number is not shown.
+- Hyphenation by language in `stesura_core::layout::hyphens`, on the crate `hypher` 0.1.8 (MIT or Apache-2.0, no dependency), compiled only with the module.
+- The sketch of a section stands on the page as on the continuous view (OUT-08): in place of an empty text, or under the text with Dismiss. On a page it is cut after 10 lines.
+- The misspelled words are underlined on the pages, told to assistive technologies, and have their suggestions in the context menu (LNG-03). A long press fills that menu too.
+- Fixed: writing at the end of a chapter moved the pages to the start of the next one.
+- The Flatpak bundle is built with `--features cards,page-views`, so that the owner can turn both modules on. `tests/test_flatpak.py` pins the list of shipped modules and still refuses the test-only `fixture`.
+- CI has the job `smoke-page-views`: Clippy, application smoke and keyboard smoke of a build with the module alone. The jobs `smoke`, `lint` and `release` stay without any module.
+- `--measure-editor` measures every layout of the build.
+
+**Decisions assumed** (reversible, for the owner to confirm): the table in design bible 4.4, `CANON GAP`. A chapter starts on a new page. Turning the module off with pages on screen brings the continuous page back. The drop cap goes to lane 13-F, US Letter and the page settings to Milestone 13.
+
+**Evidence.** Development container, debug build, synthetic data, after the merge with main at 80dd322 (Milestones 8, 9 and 11). Green: 408 and 1062 unit tests of the default build and 451 and 1071 with all features; the application smoke of five builds (no module, `fixture`, `cards`, `page-views`, and `cards,page-views` as in the bundle), each equal to its golden file; the keyboard smoke of the builds with no module, `cards` and `page-views`, which on the pages writes with a dead key, corrects, selects, formats and uses Undo on both layouts and checks the saved files; Clippy with `-D warnings` for those builds and for all features; the Python contract tests. Incremental layout equals full layout in the tests of the core and, on the real widget, in `src/ui/smoke/page_views.rs`. The tests were written with their code; those seen failing first are the ones for the page of the caret and for the extents of a character.
+
+On the accessibility bus of the container a script found the page as a text, with its caret, selection, words, lines, attributes and headings, could move the caret, and received the events of typing. This is not a test with Orca.
+
+**Measurements.** [docs/testing/m10-measurements.md](docs/testing/m10-measurements.md): on 150,000 words the page views take at most 20.061 ms (p95) from a key to the screen, against a limit of 50 ms. On the same machine the continuous editor takes 95 to 99 ms and does not meet NFR-01. The build before Milestone 10 is as slow there, so this is an open point of the continuous editor and not of the pages.
+
+**Mockup check.** No mockup exists for the page views: recorded as "no mockup". Looked at from a real run under Xvfb: single and facing pages, light and dark, zoom, a narrow window, a selection by mouse, text being composed, the context menu, a sketch in place of the text and under it, a misspelled word. The side-by-side look at the mockups of the delivered screens is row OC-10 of owner check 2: not made.
+
+**Owner check 2: not done.** The checklist is [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md). MC-03 and MC-04 stay open until the owner fills it.
+
+**Open.**
+- The layout is not remembered: a book opens in the continuous page.
+- On pages there is no drag and drop of text, no paste with the middle button and no selection handles for touch.
+- Home and End, and the arrows, assume text from left to right.
+- The continuous page is hidden, not removed, while pages are on screen; it sends its own events on the accessibility bus from an object without the focus. Orca must show whether that is heard twice (row OC-06).
+
+**Not run.** Orca, IBus, real GNOME Wayland, fractional scaling, a touch screen, Flatpak (CI decides).
+
+**Next step.** Owner check 2.

@@ -69,7 +69,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 
 /// A build with no optional module: Preferences has no Features page, and the
 /// main menu holds what the shell puts there and nothing else (FR-18, FR-32).
-#[cfg(not(any(feature = "cards", feature = "fixture")))]
+#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
     assert_eq!(rig.state.preferences.page_ids(), ["general"]);
@@ -252,7 +252,7 @@ pub(super) fn run() {
         .build();
     app.register(None::<&gio::Cancellable>)
         .expect("the preferences toggle smoke application registers");
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
+    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
     without_modules(&app);
     #[cfg(feature = "fixture")]
     with_fixture::run(&app);

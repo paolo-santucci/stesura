@@ -156,7 +156,7 @@ pub(super) fn wait_until(what: &str, done: impl Fn() -> bool) {
 }
 
 /// Runs the main loop for `duration`: layout and drawing need real frames.
-fn run_loop_for(duration: Duration) {
+pub(super) fn run_loop_for(duration: Duration) {
     let context = glib::MainContext::default();
     let started = Instant::now();
     while started.elapsed() < duration {

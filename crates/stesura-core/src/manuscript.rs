@@ -13,7 +13,6 @@
 //! chapter and its title (see [`Manuscript::replace`]); structural merge and
 //! split are separate operations.
 
-use crate::document::model::ChapterDocument;
 use crate::storage::OpenedBook;
 use crate::{Error, Result};
 use std::ops::Range;
@@ -26,7 +25,7 @@ mod outline;
 mod placeholders;
 mod words;
 
-pub use crate::document::model::{DarlingId, NoteId, PlaceholderId, SectionId};
+pub use crate::document::model::{ChapterDocument, DarlingId, NoteId, PlaceholderId, SectionId};
 pub use crate::document::{
     CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists, Note, NoteRole, NoteTarget,
     SectionNote,

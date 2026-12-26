@@ -28,6 +28,8 @@ pub(super) const ZOOM_DEFAULT: f64 = 1.0;
 pub(super) const BODY_SIZE_PX: f64 = 17.0;
 /// `type.body.line-height` of the page tokens (bible 4.3), in em.
 pub(super) const BODY_LINE_HEIGHT: f64 = 1.75;
+/// The font of the text on the page, and what stands in for it (bible 4.3).
+pub(super) const BODY_FONTS: &str = "Gelasio, Georgia, serif";
 /// Size of the title of a page view, in em of the body: that of a chapter title.
 const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
@@ -75,6 +77,17 @@ pub(super) enum Contrast {
     Standard,
     /// System high contrast: black on white (white on black for Night).
     High,
+}
+
+impl Contrast {
+    /// The contrast of the system setting.
+    pub(super) fn of_system() -> Self {
+        if adw::StyleManager::default().is_high_contrast() {
+            Self::High
+        } else {
+            Self::Standard
+        }
+    }
 }
 
 /// What lies around the sheet.
@@ -164,6 +177,12 @@ const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 const BLACK: Color = Color::rgb(0x00, 0x00, 0x00);
 
 impl PageTheme {
+    /// Paper as the system settings of the moment have it.
+    pub(super) fn of_system() -> Self {
+        let style = adw::StyleManager::default();
+        Self::new(Profile::Paper, Contrast::of_system(), style.is_dark())
+    }
+
     /// The colours of a card. High contrast has the ink on the sheet, with the
     /// edge as the only shape.
     #[cfg(feature = "cards")]
@@ -351,7 +370,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
          .page-surface.preview-pages:focus-visible {{\n  outline: 2px solid alpha(@accent_color, 0.5);\n  outline-offset: -2px;\n}}\n\
-         textview.page-surface, .page-surface .page-text, .page-surface .page-title {{\n  font-family: Gelasio, Georgia, serif;\n}}\n\
+         textview.page-surface, .page-surface .page-text, .page-surface .page-title {{\n  font-family: {fonts};\n}}\n\
          textview.page-surface, .page-surface .page-sheet, .page-surface .page-text {{\n  color: {ink};\n}}\n\
          textview.page-surface, .page-surface .page-text {{\n  line-height: {line_height}em;\n}}\n\
          .page-surface textview.page-text {{\n  background-color: transparent;\n}}\n\
@@ -370,6 +389,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
         mark_background = mark.background.css(),
         mark_text = mark.text.css(),
         ink = theme.ink.css(),
+        fonts = BODY_FONTS,
         line_height = BODY_LINE_HEIGHT,
         sheet = theme.sheet.css(),
         muted = theme.ink_muted.css(),

@@ -28,6 +28,8 @@ const FOCUS_NAMES: &[&str] = &[
     "recover",
     "cancel-recovery",
     "editor",
+    // The text in one of the page views.
+    "pages",
     "banner-action",
     "library-button",
     // The popover hangs from the header, whose name its entry must not take.
@@ -201,10 +203,12 @@ fn report_actions(window: &adw::ApplicationWindow) {
 }
 
 /// The window actions the keys drive that the shortcut table does not list:
-/// the view host owns `win.show-view` and its Primary+digit accelerators, and
-/// the context menu of the text has the commands of a misspelled word.
+/// the view host owns `win.show-view` and its Primary+digit accelerators, the page
+/// host `win.page-layout`, which is in the main menu, and the context menu of the
+/// text has the commands of a misspelled word.
 const EXTRA_REPORTED_ACTIONS: &[&str] = &[
     "win.show-view",
+    "win.page-layout",
     "win.replace-misspelling",
     "win.add-personal-word",
     "win.remove-personal-word",

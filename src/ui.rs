@@ -59,6 +59,8 @@ mod page_place;
 mod page_spelling;
 mod page_surface;
 mod page_theme;
+#[cfg(feature = "page-views")]
+mod paged;
 mod paragraph_space;
 mod passage_clipboard;
 mod pdf_export;

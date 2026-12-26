@@ -1,8 +1,8 @@
 # Install the release-profile test build
 
-This is a development, not release build. It exists so the owner can run owner check 1 (see [owner-check-1.md](owner-check-1.md)) on real GNOME. It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
+This is a development, not release build. It exists so the owner can run owner check 1 ([owner-check-1.md](owner-check-1.md)) and owner check 2 ([owner-check-2.md](owner-check-2.md)) on real GNOME. It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
 
-The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release`, see `flatpak/io.github.paolosantucci.Stesura.json`). Nothing in this document is built or installed by the repository's own tests.
+The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,page-views`, see `flatpak/io.github.paolosantucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
 
 ## What you need
 
@@ -61,7 +61,7 @@ Start the application again with the command of step 4. The long book is in the 
 
 ## 6. Run the checklist
 
-Follow [owner-check-1.md](owner-check-1.md). Every result field is yours to fill. The build does not fill any of them and owner check 1 stays open until you record an outcome.
+Follow [owner-check-1.md](owner-check-1.md) and [owner-check-2.md](owner-check-2.md). Every result field is yours to fill. The build does not fill any of them and each owner check stays open until you record an outcome.
 
 ## 7. Uninstall
 

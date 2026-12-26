@@ -1,0 +1,278 @@
+//! Paints the pages in the window: sheets, selection, placeholders, text and caret.
+
+use std::ops::Range;
+
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+use gtk::{graphene, gsk};
+
+use super::chapter::Piece;
+use super::geometry::{Area, Desk};
+use super::typeset::{pixels, Typesetter};
+use super::view::PagedView;
+use crate::ui::format_tags::SPELLING;
+use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
+use crate::ui::page_theme::{self, PageTheme};
+
+/// Width of the caret, in page units, and at least one pixel.
+const CARET_WIDTH: f64 = 1.0;
+/// The zigzag under a misspelled word, in page units: its thickness, its height
+/// and the width of one stroke of it (`mark.spelling`, bible 4.2).
+const SPELLING_LINE: f32 = 1.0;
+const SPELLING_HEIGHT: f64 = 2.0;
+const SPELLING_STEP: f64 = 2.0;
+/// The line at the bottom of a placeholder and the border it has in high
+/// contrast (bible 4.2).
+const CHIP_EDGE: f64 = 2.0;
+const CHIP_BORDER: f32 = 1.0;
+/// Corner radius of a placeholder (bible 4.2).
+const CHIP_RADIUS: f32 = 2.0;
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> graphene::Rect {
+    graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
+}
+
+impl PagedView {
+    /// Paints what the window shows of the desk. The desk itself is the background
+    /// of the page style.
+    pub(super) fn paint(&self, snapshot: &gtk::Snapshot) {
+        let Some(desk) = self.imp().desk.get() else {
+            return;
+        };
+        let (left, top) = self.scroll_offset();
+        let theme = self.imp().theme.get();
+        let pages = self.pages().borrow();
+        let height = f64::from(self.height());
+        // The shadow of a sheet reaches out of its row.
+        let visible = desk.pages_in(top..top + height, pages.page_count());
+        snapshot.save();
+        snapshot.translate(&graphene::Point::new(-left as f32, -top as f32));
+        for page in visible.clone() {
+            let Area {
+                x,
+                y,
+                width,
+                height,
+            } = desk.sheet(page);
+            paint_sheet(snapshot, &theme, &rect(x, y, width, height));
+        }
+        let selection = self.selection().unwrap_or(0..0);
+        for page in visible {
+            snapshot.save();
+            let (x, y) = desk.body_origin(page);
+            snapshot.translate(&graphene::Point::new(x as f32, y as f32));
+            snapshot.scale(desk.scale() as f32, desk.scale() as f32);
+            let (start, pieces) = pages.pieces(page);
+            for piece in &pieces {
+                self.paint_piece(
+                    snapshot,
+                    &theme,
+                    pages.typesetter(),
+                    piece,
+                    start,
+                    &selection,
+                );
+            }
+            if let Some(number) = pages.number_of(page) {
+                paint_number(snapshot, &theme, pages.typesetter(), number);
+            }
+            snapshot.restore();
+        }
+        drop(pages);
+        snapshot.restore();
+        self.paint_caret(snapshot, &theme, &desk);
+    }
+
+    /// Paints a part of a paragraph: `start` is the first character of its chapter.
+    fn paint_piece(
+        &self,
+        snapshot: &gtk::Snapshot,
+        theme: &PageTheme,
+        typesetter: &Typesetter,
+        piece: &Piece<'_>,
+        start: usize,
+        selection: &Range<usize>,
+    ) {
+        let right = typesetter.page().body_width();
+        let colour = page_theme::selection_colour(theme, self.has_focus());
+        let start = start + piece.start;
+        let selected = selection.start.saturating_sub(start)..selection.end.saturating_sub(start);
+        for line in piece.lines.clone() {
+            let (y, height) = piece.line_box(line);
+            for chip in &piece.set.paragraph.chips {
+                for (from, to) in piece.set.spans(line, &(chip.at..chip.at + 1)) {
+                    paint_chip(snapshot, theme, typesetter, (from, to), (y, height));
+                }
+            }
+            for (from, to) in selected_spans(piece, line, &selected, right) {
+                snapshot.append_color(&colour, &rect(from, y, to - from, height));
+            }
+        }
+        // Lines of the paragraph on other pages are cut away.
+        let cut = piece.lines.len() < piece.set.lines.len();
+        if cut {
+            let (top, _) = piece.line_box(piece.lines.start);
+            let (last, height) = piece.line_box(piece.lines.end - 1);
+            let margin = typesetter.page().margin;
+            let area = rect(-margin, top, right + 2.0 * margin, last + height - top);
+            snapshot.push_clip(&area);
+        }
+        snapshot.save();
+        let origin = graphene::Point::new(piece.set.inset as f32, piece.origin as f32);
+        snapshot.translate(&origin);
+        snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
+        snapshot.restore();
+        if cut {
+            snapshot.pop();
+        }
+        self.paint_misspellings(snapshot, theme, typesetter, piece, start);
+    }
+
+    /// Paints the lines under the misspelled words of `piece`, whose first
+    /// character is `start` in the buffer.
+    fn paint_misspellings(
+        &self,
+        snapshot: &gtk::Snapshot,
+        theme: &PageTheme,
+        typesetter: &Typesetter,
+        piece: &Piece<'_>,
+        start: usize,
+    ) {
+        let first = piece.set.lines[piece.lines.start].source.start;
+        let last = piece.set.lines[piece.lines.end - 1].source.end;
+        let words = self.misspelled(start + first..start + last);
+        if words.is_empty() {
+            return;
+        }
+        let letters = typesetter.letter_height();
+        for word in words {
+            let word = word.start.saturating_sub(start)..word.end - start;
+            for line in piece.lines.clone() {
+                let (y, height) = piece.line_box(line);
+                let letters_end = y + (height + letters) / 2.0;
+                for span in piece.set.spans(line, &word) {
+                    paint_spelling_line(snapshot, theme, span, letters_end);
+                }
+            }
+        }
+    }
+
+    /// The parts of `shown` that the spelling check marked, in buffer offsets.
+    fn misspelled(&self, shown: Range<usize>) -> Vec<Range<usize>> {
+        let buffer = self.buffer();
+        let Some(tag) = buffer.tag_table().lookup(SPELLING) else {
+            return Vec::new();
+        };
+        let place = |offset: usize| buffer.iter_at_offset(i32::try_from(offset).unwrap_or(-1));
+        let offset = |iter: &gtk::TextIter| usize::try_from(iter.offset()).unwrap_or(0);
+        let (mut from, end) = (place(shown.start), place(shown.end));
+        let mut found = Vec::new();
+        // From one end of a marked part to the next, up to the end of `shown`.
+        while from < end {
+            let mut to = from;
+            to.forward_to_tag_toggle(Some(&tag));
+            if from.has_tag(&tag) {
+                found.push(offset(&from)..offset(&to));
+            }
+            from = to;
+        }
+        found
+    }
+
+    fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme, desk: &Desk) {
+        let hidden = !self.has_focus() || !self.imp().caret_on.get();
+        if hidden || self.selection().is_some() {
+            return;
+        }
+        let Some(area) = self.area(self.caret_spot()) else {
+            return;
+        };
+        // The line is higher than its letters: the caret is as high as these.
+        let letters = self.pages().borrow().typesetter().letter_height() * desk.scale();
+        let height = letters.min(area.height);
+        let width = (CARET_WIDTH * desk.scale()).max(1.0);
+        let top = area.y + (area.height - height) / 2.0;
+        snapshot.append_color(&gdk_colour(theme.ink), &rect(area.x, top, width, height));
+    }
+}
+
+/// The selected parts of `line`. When the selection goes on after the line, the
+/// last part reaches the edge of the text.
+fn selected_spans(
+    piece: &Piece<'_>,
+    line: usize,
+    selected: &Range<usize>,
+    right: f64,
+) -> Vec<(f64, f64)> {
+    let source = &piece.set.lines[line].source;
+    if selected.start >= source.end || selected.end <= source.start {
+        return Vec::new();
+    }
+    let mut spans = piece.set.spans(line, selected);
+    if selected.end >= source.end {
+        let from = piece.set.right_edge(line);
+        spans.push((from, right.max(from)));
+    }
+    spans
+}
+
+/// Paints the line under a misspelled word, over the bottom of its letters.
+fn paint_spelling_line(
+    snapshot: &gtk::Snapshot,
+    theme: &PageTheme,
+    (from, to): (f64, f64),
+    bottom: f64,
+) {
+    let path = gsk::PathBuilder::new();
+    let (low, high) = (bottom as f32, (bottom - SPELLING_HEIGHT) as f32);
+    path.move_to(from as f32, low);
+    let mut x = from + SPELLING_STEP;
+    let mut is_high = true;
+    while x <= to {
+        path.line_to(x as f32, if is_high { high } else { low });
+        is_high = !is_high;
+        x += SPELLING_STEP;
+    }
+    let stroke = gsk::Stroke::new(SPELLING_LINE);
+    snapshot.append_stroke(&path.to_path(), &stroke, &gdk_colour(theme.spelling));
+}
+
+fn paint_chip(
+    snapshot: &gtk::Snapshot,
+    theme: &PageTheme,
+    typesetter: &Typesetter,
+    (from, to): (f64, f64),
+    (y, height): (f64, f64),
+) {
+    let letters = typesetter.letter_height();
+    let top = y + (height - letters) / 2.0;
+    let area = rect(from, top, to - from, letters + CHIP_EDGE);
+    let mark = theme.placeholder;
+    let shape = gsk::RoundedRect::from_rect(area, CHIP_RADIUS);
+    snapshot.push_rounded_clip(&shape);
+    snapshot.append_color(&gdk_colour(mark.background), &area);
+    if !mark.bordered {
+        let edge = rect(from, top + letters, to - from, CHIP_EDGE);
+        snapshot.append_color(&gdk_colour(mark.edge), &edge);
+    }
+    snapshot.pop();
+    if mark.bordered {
+        snapshot.append_border(&shape, &[CHIP_BORDER; 4], &[gdk_colour(mark.edge); 4]);
+    }
+}
+
+/// Paints the number of a page in the middle of its bottom margin.
+fn paint_number(
+    snapshot: &gtk::Snapshot,
+    theme: &PageTheme,
+    typesetter: &Typesetter,
+    number: usize,
+) {
+    let layout = typesetter.page_number(number);
+    let page = typesetter.page();
+    let y = page.body_height() + (page.margin - pixels(layout.size().1)) / 2.0;
+    snapshot.save();
+    snapshot.translate(&graphene::Point::new(0.0, y as f32));
+    snapshot.append_layout(&layout, &gdk_colour(theme.ink_muted));
+    snapshot.restore();
+}

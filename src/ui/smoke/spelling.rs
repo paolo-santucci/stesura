@@ -36,7 +36,7 @@ pub(super) fn run_all() {
 }
 
 /// The parts of the page that carry the tag `name`, in order.
-fn tagged(editor: &BookEditor, name: &str) -> Vec<String> {
+pub(super) fn tagged(editor: &BookEditor, name: &str) -> Vec<String> {
     let buffer = editor.view().buffer();
     let tag = buffer.tag_table().lookup(name).expect("the tag");
     let mut found = Vec::new();

@@ -64,6 +64,54 @@ pub(super) fn head_reserve(em: f64) -> f64 {
     (HEAD_ABOVE_EM + NUMBER_LINE_EM + HEAD_SCALE + HEAD_BELOW_EM) * em
 }
 
+/// A label for the head of a chapter: a heading for assistive technologies, and a
+/// name to click for the author.
+pub(super) fn heading_label() -> gtk::Label {
+    let label = gtk::Label::builder()
+        .accessible_role(gtk::AccessibleRole::Heading)
+        .justify(gtk::Justification::Center)
+        .halign(gtk::Align::Start)
+        .wrap(true)
+        .wrap_mode(pango::WrapMode::WordChar)
+        .xalign(0.5)
+        .selectable(false)
+        .tooltip_text(gettext("Rename chapter"))
+        .build();
+    label.set_cursor_from_name(Some("pointer"));
+    label.update_property(&[gtk::accessible::Property::Level(HEADING_LEVEL)]);
+    label
+}
+
+/// How a head is drawn, for a font of `em` pixels that the attributes do not name:
+/// the title at 1.6 times its size, the `number` over it small and spaced.
+pub(super) fn head_attributes(number: &str, colour: Color, em: f64) -> pango::AttrList {
+    let channel = |value: u8| u16::from(value) * 257;
+    // The attributes of the number stop at its last byte; the title and
+    // the line break before it take the head size.
+    let number_end = u32::try_from(number.len()).unwrap_or(u32::MAX);
+    let attributes = pango::AttrList::new();
+    attributes.insert(pango::AttrColor::new_foreground(
+        channel(colour.r),
+        channel(colour.g),
+        channel(colour.b),
+    ));
+    let spacing = NUMBER_SPACING_EM * em * f64::from(pango::SCALE);
+    let number: [pango::Attribute; 4] = [
+        pango::AttrFloat::new_scale(NUMBER_SCALE).into(),
+        pango::AttrFloat::new_line_height(NUMBER_LINE_HEIGHT).into(),
+        pango::AttrInt::new_letter_spacing(spacing.round() as i32).into(),
+        pango::AttrInt::new_text_transform(pango::TextTransform::Uppercase).into(),
+    ];
+    for mut attribute in number {
+        attribute.set_end_index(number_end);
+        attributes.insert(attribute);
+    }
+    let mut title = pango::AttrFloat::new_scale(HEAD_SCALE);
+    title.set_start_index(number_end);
+    attributes.insert(title);
+    attributes
+}
+
 /// Where one head goes, in buffer coordinates at the current zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Placement {
@@ -238,17 +286,7 @@ impl ChapterHeads {
 
     /// A label for `chapter`, with the click that reports it.
     fn new_label(&self, chapter: Uuid) -> HeadLabel {
-        let label = gtk::Label::builder()
-            .accessible_role(gtk::AccessibleRole::Heading)
-            .justify(gtk::Justification::Center)
-            .halign(gtk::Align::Start)
-            .wrap(true)
-            .wrap_mode(pango::WrapMode::WordChar)
-            .xalign(0.5)
-            .selectable(false)
-            .tooltip_text(gettext("Rename chapter"))
-            .build();
-        label.set_cursor_from_name(Some("pointer"));
+        let label = heading_label();
         let chapter = Rc::new(Cell::new(chapter));
         let click = gtk::GestureClick::new();
         click.connect_pressed(|click, _, _, _| {
@@ -289,35 +327,10 @@ impl ChapterHeads {
     /// the heading level. The labels inherit the zoomed
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self) {
-        let channel = |value: u8| u16::from(value) * 257;
         for head in &self.heads {
-            // The attributes of the number stop at its last byte; the title and
-            // the line break before it take the head size.
-            let number_end = u32::try_from(head.heading.number.len()).unwrap_or(u32::MAX);
-            let attributes = pango::AttrList::new();
-            attributes.insert(pango::AttrColor::new_foreground(
-                channel(self.ink_muted.r),
-                channel(self.ink_muted.g),
-                channel(self.ink_muted.b),
-            ));
-            let spacing = NUMBER_SPACING_EM * BODY_SIZE_PX * self.zoom * f64::from(pango::SCALE);
-            let number: [pango::Attribute; 4] = [
-                pango::AttrFloat::new_scale(NUMBER_SCALE).into(),
-                pango::AttrFloat::new_line_height(NUMBER_LINE_HEIGHT).into(),
-                pango::AttrInt::new_letter_spacing(spacing.round() as i32).into(),
-                pango::AttrInt::new_text_transform(pango::TextTransform::Uppercase).into(),
-            ];
-            for mut attribute in number {
-                attribute.set_end_index(number_end);
-                attributes.insert(attribute);
-            }
-            let mut title = pango::AttrFloat::new_scale(HEAD_SCALE);
-            title.set_start_index(number_end);
-            attributes.insert(title);
+            let em = BODY_SIZE_PX * self.zoom;
+            let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
             head.label.label.set_attributes(Some(&attributes));
-            head.label
-                .label
-                .update_property(&[gtk::accessible::Property::Level(HEADING_LEVEL)]);
         }
     }
 }

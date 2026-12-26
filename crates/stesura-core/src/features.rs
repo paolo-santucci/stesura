@@ -10,13 +10,24 @@ use std::collections::{BTreeMap, HashSet};
 mod cards;
 #[cfg(feature = "fixture")]
 mod fixture;
+#[cfg(feature = "page-views")]
+mod page_views;
 
 const COMPILED: &[FeatureDescriptor] = &[
     #[cfg(feature = "cards")]
     cards::DESCRIPTOR,
+    #[cfg(feature = "page-views")]
+    page_views::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
+
+/// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
+/// does not translate; the Features page looks the msgid up.
+#[cfg(feature = "page-views")]
+const fn translatable(msgid: &'static str) -> &'static str {
+    msgid
+}
 
 const MAX_NAME_BYTES: usize = 64;
 
@@ -276,7 +287,7 @@ mod tests {
             .collect()
     }
 
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
+    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
         let registry = FeatureRegistry::compiled();
@@ -295,6 +306,7 @@ mod tests {
         let ids: Vec<_> = descriptors.iter().map(|feature| feature.id).collect();
         let built = [
             ("cards", cfg!(feature = "cards")),
+            ("page-views", cfg!(feature = "page-views")),
             ("fixture", cfg!(feature = "fixture")),
         ];
         let expected: Vec<_> = built.iter().filter(|(_, is)| *is).map(|b| b.0).collect();
@@ -326,6 +338,18 @@ mod tests {
             fixture.platforms,
             [Platform::GnomeDesktop, Platform::Android]
         );
+    }
+
+    #[cfg(feature = "page-views")]
+    #[test]
+    fn page_views_are_for_the_desktop_and_take_no_action_name() {
+        let descriptors = FeatureRegistry::compiled().descriptors();
+        let found = descriptors.iter().find(|found| found.id == "page-views");
+        let page_views = found.expect("the module is registered");
+
+        assert!(page_views.actions.is_empty());
+        assert_eq!(page_views.platforms, [Platform::GnomeDesktop]);
+        assert_eq!(validate(descriptors, RESERVED), Ok(()));
     }
 
     #[cfg(feature = "fixture")]

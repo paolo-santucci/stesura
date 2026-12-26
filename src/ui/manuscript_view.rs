@@ -50,7 +50,7 @@ use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
 use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
-use super::page_theme::{self, Color, Contrast, Desk, PageTheme, Profile, BODY_SIZE_PX};
+use super::page_theme::{self, Color, Desk, PageTheme, BODY_SIZE_PX};
 use super::selection_rows::selection_rows;
 use super::sheet_fill::{self, FillSizes};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
@@ -96,15 +96,6 @@ pub(super) fn visible_chapters(
     first..end
 }
 
-/// The one-pixel sheet border of the system high-contrast variant (bible 4.5):
-/// the ink colour in `Contrast::High`, none otherwise.
-pub(super) fn high_contrast_edge(theme: &PageTheme, contrast: Contrast) -> Option<Color> {
-    if contrast == Contrast::High {
-        return Some(theme.ink);
-    }
-    None
-}
-
 /// Page geometry for `theme` at zoom 1.0. `head_above` is the space the chapter
 /// head takes between `page.pad-top` and the first line in pixels (4 em, the
 /// head line and 2 em: [`head_reserve`]); no head space hangs below the sheet.
@@ -143,7 +134,7 @@ pub(super) fn top_margin(metrics: &SheetMetrics, desk_top: f64, zoom: f64) -> i3
 /// `color` as a GDK colour for the snapshot. `PageTheme`'s own accessor for it
 /// is not used here because `page_theme::tests::colour_literals_live_only_in_page_theme`
 /// scans every other file for the substring of its name.
-fn gdk_colour(color: Color) -> gdk::RGBA {
+pub(super) fn gdk_colour(color: Color) -> gdk::RGBA {
     let channel = |value: u8| f32::from(value) / 255.0;
     gdk::RGBA::new(channel(color.r), channel(color.g), channel(color.b), 1.0)
 }
@@ -153,6 +144,25 @@ pub(super) type PasteHandler = Rc<dyn Fn(Result<String, glib::Error>)>;
 /// Copies the selection, and cuts it for `true`. `false` leaves it to GTK.
 pub(super) type CopyHandler = Rc<dyn Fn(bool) -> bool>;
 
+/// Paints a sheet of paper on the desk, with its shadow or its border.
+pub(super) fn paint_sheet(snapshot: &gtk::Snapshot, theme: &PageTheme, bounds: &graphene::Rect) {
+    let shape = gsk::RoundedRect::from_rect(*bounds, 0.0);
+    if let Some(alpha) = theme.sheet_edge.shadow_alpha {
+        snapshot.append_outset_shadow(
+            &shape,
+            &gdk::RGBA::new(0.0, 0.0, 0.0, alpha),
+            0.0,
+            SHADOW_DY_PX,
+            0.0,
+            SHADOW_BLUR_PX,
+        );
+    }
+    snapshot.append_color(&gdk_colour(theme.sheet), bounds);
+    if let Some(border) = theme.sheet_edge.border {
+        snapshot.append_border(&shape, &[EDGE_BORDER_PX; 4], &[gdk_colour(border); 4]);
+    }
+}
+
 mod imp {
     use super::*;
 
@@ -161,7 +171,6 @@ mod imp {
         pub(super) chapter_starts: RefCell<Vec<gtk::TextMark>>,
         pub(super) zoom: Cell<f64>,
         pub(super) theme: Cell<PageTheme>,
-        pub(super) contrast: Cell<Contrast>,
         pub(super) paste_handler: RefCell<Option<PasteHandler>>,
         pub(super) copy_handler: RefCell<Option<CopyHandler>>,
         /// The adjustment whose `value-changed` and `changed` are connected, with
@@ -181,7 +190,6 @@ mod imp {
                 chapter_starts: RefCell::default(),
                 zoom: Cell::new(page_theme::ZOOM_DEFAULT),
                 theme: Cell::new(PageTheme::paper()),
-                contrast: Cell::new(Contrast::Standard),
                 paste_handler: RefCell::default(),
                 copy_handler: RefCell::default(),
                 vadjustment: RefCell::default(),
@@ -352,14 +360,7 @@ mod imp {
         /// Rebuilds the theme from the system settings, reloads the page
         /// stylesheet and redraws.
         pub(super) fn refresh_theme(&self) {
-            let style = adw::StyleManager::default();
-            let contrast = if style.is_high_contrast() {
-                Contrast::High
-            } else {
-                Contrast::Standard
-            };
-            let theme = PageTheme::new(Profile::Paper, contrast, style.is_dark());
-            self.contrast.set(contrast);
+            let theme = PageTheme::of_system();
             self.theme.set(theme);
             page_theme::install(&theme, self.zoom.get());
             self.apply_layout();
@@ -504,8 +505,6 @@ mod imp {
                 );
                 snapshot.append_color(&gdk_colour(desk), &area);
             }
-            let border =
-                high_contrast_edge(&theme, self.contrast.get()).or(theme.sheet_edge.border);
             for (_, rect) in view.sheet_rects() {
                 let bounds = graphene::Rect::new(
                     rect.x as f32,
@@ -513,24 +512,7 @@ mod imp {
                     rect.width as f32,
                     (rect.bottom - rect.top) as f32,
                 );
-                if let Some(alpha) = theme.sheet_edge.shadow_alpha {
-                    snapshot.append_outset_shadow(
-                        &gsk::RoundedRect::from_rect(bounds, 0.0),
-                        &gdk::RGBA::new(0.0, 0.0, 0.0, alpha),
-                        0.0,
-                        SHADOW_DY_PX,
-                        0.0,
-                        SHADOW_BLUR_PX,
-                    );
-                }
-                snapshot.append_color(&gdk_colour(theme.sheet), &bounds);
-                if let Some(border) = border {
-                    snapshot.append_border(
-                        &gsk::RoundedRect::from_rect(bounds, 0.0),
-                        &[EDGE_BORDER_PX; 4],
-                        &[gdk_colour(border); 4],
-                    );
-                }
+                paint_sheet(snapshot, &theme, &bounds);
             }
         }
     }
@@ -732,6 +714,7 @@ impl ManuscriptView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::page_theme::{Contrast, Profile};
     use std::cell::Cell;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -777,9 +760,9 @@ mod tests {
     #[test]
     fn edge_is_the_ink_colour_only_in_high_contrast() {
         let paper = PageTheme::paper();
-        assert_eq!(high_contrast_edge(&paper, Contrast::Standard), None);
+        assert_eq!(paper.sheet_edge.border, None);
         let high = PageTheme::new(Profile::Paper, Contrast::High, false);
-        assert_eq!(high_contrast_edge(&high, Contrast::High), Some(high.ink));
+        assert_eq!(high.sheet_edge.border, Some(high.ink));
     }
 
     #[test]

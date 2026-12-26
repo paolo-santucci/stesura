@@ -83,7 +83,7 @@ fn rig(text: &str) -> Rig {
 }
 
 /// A build without modules offers no page (FR-17).
-#[cfg(not(any(feature = "cards", feature = "fixture")))]
+#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn no_module_no_page() {
     let rig = rig(WITH_UNKNOWN);
     assert!(
@@ -94,7 +94,7 @@ fn no_module_no_page() {
 }
 
 pub(super) fn run() {
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
+    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
     no_module_no_page();
     #[cfg(feature = "fixture")]
     with_module::run();
@@ -126,6 +126,12 @@ mod with_module {
         descendants::<adw::SwitchRow>(page.upcast_ref())
     }
 
+    fn fixture_row(page: &adw::PreferencesPage) -> adw::SwitchRow {
+        let descriptors = FeatureRegistry::compiled().descriptors();
+        let fixture = descriptors.iter().position(|found| found.id == "fixture");
+        rows(page).remove(fixture.expect("this build has the fixture module"))
+    }
+
     /// One group, one row per descriptor, texts from the descriptor, no
     /// "All Features" row and none for an id the build does not know (OQ-09).
     fn page_shape() {
@@ -137,17 +143,11 @@ mod with_module {
         let descriptors = FeatureRegistry::compiled().descriptors();
         let rows = rows(&page);
         assert_eq!(rows.len(), descriptors.len(), "one row per offered feature");
-        assert_eq!(rows[0].title(), descriptors[0].label);
-        assert_eq!(
-            rows[0].subtitle().as_deref(),
-            Some(descriptors[0].description)
-        );
-        assert!(
-            !rows[0].title().is_empty(),
-            "the accessible name is the title"
-        );
-        assert!(!rows[0].is_active(), "the fixture feature starts off");
-        for row in &rows {
+        for (row, descriptor) in rows.iter().zip(descriptors) {
+            assert_eq!(row.title(), descriptor.label);
+            assert_eq!(row.subtitle().as_deref(), Some(descriptor.description));
+            assert!(!row.title().is_empty(), "the accessible name is the title");
+            assert!(!row.is_active(), "every feature starts off");
             assert_ne!(row.title(), "All Features");
             assert!(!row.title().contains("zz-"), "no row for an unknown id");
         }
@@ -159,7 +159,7 @@ mod with_module {
     fn flips_save() {
         let rig = rig(WITH_UNKNOWN);
         let page = features_page(&rig.state, &rig.context).expect("a page");
-        let row = rows(&page).remove(0);
+        let row = fixture_row(&page);
 
         row.set_active(true);
         let stored = fs::read_to_string(library_file(rig.root.path())).expect("the file");
@@ -183,7 +183,7 @@ mod with_module {
     fn failed_save_reverts() {
         let rig = rig(WITH_UNKNOWN);
         let page = features_page(&rig.state, &rig.context).expect("a page");
-        let row = rows(&page).remove(0);
+        let row = fixture_row(&page);
         let external = format!("{WITH_UNKNOWN}# edited elsewhere\n");
         fs::write(library_file(rig.root.path()), &external).expect("an outside edit");
 

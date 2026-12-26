@@ -43,10 +43,12 @@ fn item(id: &'static str) -> PageItem {
 fn text(view: &ManuscriptView, area: &PageArea) -> PageText {
     PageText {
         buffer: view.buffer(),
+        language: "it-IT".to_owned(),
         book: Rc::new(|| None),
         copy: Rc::new(|_| false),
         paste: Rc::new(|_| ()),
         rename: Rc::new(|_, _| ()),
+        dismiss_sketch: Rc::new(|_| ()),
         menu: gio::Menu::new(),
         area: area.clone(),
     }

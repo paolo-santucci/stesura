@@ -8,9 +8,16 @@
 //! [`Pagination::reflow`] gives the same result as [`Pagination::full`] on the
 //! same lines, and reuses the pages before and after an edit to get there
 //! (NFR-01, risk R-06).
+//!
+//! With the `page-views` feature, `hyphenation` says where a word can be divided
+//! at the end of a line.
 
+#[cfg(feature = "page-views")]
+mod hyphens;
 mod incremental;
 mod line_pages;
 
+#[cfg(feature = "page-views")]
+pub use hyphens::{hyphenation, language, HyphenationLanguage};
 pub use incremental::{Pagination, Reuse};
 pub use line_pages::{facing_position, LayoutError, Line, PlacedLine, Side};

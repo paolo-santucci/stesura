@@ -7,8 +7,8 @@
 //!
 //! [`Manuscript::page_sketches`]: stesura_core::manuscript::Manuscript::page_sketches
 //!
-//! <!-- CANON GAP (M8): only the continuous view shows the sketches; the page
-//!      layouts draw their own text. -->
+//! The layouts of a module draw the sketches on their own pages and close them
+//! through [`SketchPage::close`].
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
@@ -127,7 +127,7 @@ impl SketchPage {
     }
 
     /// Takes the sketch of `section` off the page, as one step that Undo reverts.
-    fn close(&self, section: SectionId) {
+    pub(super) fn close(&self, section: SectionId) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };

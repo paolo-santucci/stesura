@@ -168,6 +168,20 @@ impl SpellingTools {
         });
         area.add_controller(click);
 
+        // A long press opens the menu of the pages on a touch screen.
+        let press = gtk::GestureLongPress::builder()
+            .touch_only(true)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        let weak = Rc::downgrade(self);
+        press.connect_pressed(move |gesture, x, y| {
+            let area = gesture.widget().and_downcast::<PageArea>();
+            if let (Some(this), Some(area)) = (weak.upgrade(), area) {
+                this.fill_menu(area.surface().offset_at(x, y));
+            }
+        });
+        area.add_controller(press);
+
         let keys = gtk::EventControllerKey::builder()
             .propagation_phase(gtk::PropagationPhase::Capture)
             .build();

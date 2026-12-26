@@ -52,7 +52,7 @@ const OWNED_TAGS: [&str; 11] = [
 
 /// The mark of a scene break (bible §4.3 `type.scene-break`): plain asterisks,
 /// which every font has.
-const SCENE_BREAK_MARK: &str = "* * *";
+pub(super) const SCENE_BREAK_MARK: &str = "* * *";
 
 /// What one U+FFFC of the projection is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,7 +255,7 @@ const CHIP_CHARS: usize = 32;
 /// The words on the mark of a placeholder: its reminder, shortened, or what it
 /// is when it has none. A widget in the text cannot shorten its own label,
 /// because the text gives it all the width it asks for.
-fn chip_text(reminder: &str) -> String {
+pub(super) fn chip_text(reminder: &str) -> String {
     if reminder.trim().is_empty() {
         return gettext("Placeholder");
     }

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -67,6 +67,8 @@ ACTIONS = (
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
+# The choice of a page view: three entries of the main menu, one action.
+PAGE_LAYOUT = "win.page-layout"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -95,7 +97,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in ACTIONS:
+    if name not in (*ACTIONS, PAGE_LAYOUT):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -644,6 +646,66 @@ def output_steps(keys):
     keys.press("Escape closes the file chooser", "Escape")
 
 
+def choose_layout(keys, entry, focus):
+    """Picks the entry `entry` of the page views, counted from 0, in the main menu."""
+    lines = keys.press(
+        "F10 opens the menu for a page view", "F10",
+        "focus header-bar", "menu *", visible=False,
+    )
+    first = menu_down_count(last_menu_line(lines, "F10"), PAGE_LAYOUT)
+    for _ in range(first + entry):
+        send_key("Down")
+    keys.act(PAGE_LAYOUT, "Return", focus, visible=False)
+
+
+def page_view_steps(keys, library):
+    """Writes, corrects and selects on pages by keys alone (FR-27, FR-28, KEY-05).
+
+    The accent comes from a dead key, which GTK's simple input method composes: the
+    letter reaches the book only when the composition ends.
+    """
+    keys.act("win.new-chapter", "ctrl+shift+n")
+    for entry in (1, 2):
+        choose_layout(keys, entry, "focus pages")
+        word = f"Pagina{entry}"
+        keys.type("type on the page", f"{word} perch", "status saved")
+        keys.press("a dead key", "dead_acute")
+        keys.press("the letter it waits for", "e")
+        keys.type("go on after the accent", " no")
+        wait_for_text(keys.report, library, f"{word} perché no")
+        keys.act("win.undo", "ctrl+z")
+        keys.act("win.redo", "ctrl+shift+z")
+        keys.press("select a word", "ctrl+shift+Left")
+        keys.press("write over it", "Delete")
+        wait_for_text(keys.report, library, f"{word} perché ")
+        keys.press("select the line", "shift+Home")
+        keys.act("win.bold", "ctrl+b")
+        keys.press("to the end", "ctrl+End")
+        keys.press("a new paragraph", "Return")
+        # The commands of the page work here too, and give the focus back.
+        keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
+        keys.type("type the reminder", "Ask")
+        keys.press("Escape keeps the reminder", "Escape", "focus pages", visible=False)
+        keys.act("win.zoom-in", "ctrl+plus")
+        keys.press("the menu of the text", "shift+F10")
+        keys.press("Escape closes it", "Escape", "focus pages", visible=False)
+        keys.act("win.previous-chapter", "ctrl+Prior")
+        keys.act("win.next-chapter", "ctrl+Next")
+        keys.press("to the end", "ctrl+End")
+    choose_layout(keys, 0, "focus editor")
+
+
+def wait_for_text(report, library, text):
+    """Waits until a chapter of any book holds `text`."""
+    deadline = report.clock() + STEP_TIMEOUT
+    while report.clock() < deadline:
+        files = library.glob("books/*/manuscript/*.md")
+        if any(text.encode() in path.read_bytes() for path in files):
+            return
+        report.sleep(0.05)
+    raise SmokeFailure(f"no chapter holds {text!r}")
+
+
 def view_keys(fixture):
     """The keys of Notes, Structure and Darlings: the fixture's view comes before them."""
     return ("ctrl+3", "ctrl+4", "ctrl+5") if fixture else ("ctrl+2", "ctrl+3", "ctrl+4")
@@ -941,6 +1003,8 @@ def action_steps(keys, library, feature):
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
+    if feature == "page-views":
+        page_view_steps(keys, library)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(
@@ -1031,7 +1095,7 @@ def parse_arguments(argv):
     parser = argparse.ArgumentParser(description="Keyboard smoke of Stesura")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--features", choices=["fixture", "cards"],
+        "--features", choices=["fixture", "cards", "page-views"],
         help="the binary was built with this feature: its keys must act",
     )
     parser.add_argument("--library-dir", type=Path, help="must not exist yet")

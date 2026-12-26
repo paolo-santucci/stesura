@@ -54,3 +54,7 @@ src/ui/preview_dialog.rs
 src/ui/section_pane.rs
 src/ui/cards/side.rs
 src/ui/sketch_notes.rs
+crates/stesura-core/src/features/page_views.rs
+src/ui/paged.rs
+src/ui/paged/input.rs
+src/ui/paged/accessible.rs

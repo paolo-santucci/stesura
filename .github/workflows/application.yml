@@ -333,6 +333,30 @@ jobs:
         run: |
           cargo build --locked -p stesura --features cards
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features cards
+  # The shell with one optional module; `smoke` is the shell without any (R-17).
+  smoke-page-views:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - name: Strict Clippy, page views
+        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/page-views -- -D warnings
+      - name: Application smoke, page views
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features page-views -- --smoke > "$RUNNER_TEMP/smoke-en-page-views.txt"'
+          diff -u tests/golden/smoke-en-page-views.txt "$RUNNER_TEMP/smoke-en-page-views.txt"
+      - name: Keyboard smoke, page views
+        run: |
+          cargo build --locked -p stesura --features page-views
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features page-views
   release:
     needs: changes
     if: needs.changes.outputs.application == 'true'
@@ -374,7 +398,7 @@ jobs:
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, release]
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-page-views, release]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -386,7 +410,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

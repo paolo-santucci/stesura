@@ -1,6 +1,6 @@
 # Owner check 1: continuous editor on real GNOME Wayland
 
-> Not done, and superseded on 2026-12-26: its rows are in the one list, [owner-check-2.md](owner-check-2.md).
+> Run by the owner on 2026-12-24, who reported every row run and Orca fine; the result fields below were not filled. Superseded on 2026-12-26 for the user-test candidate, which has new features: its rows are in the one list, [owner-check-2.md](owner-check-2.md).
 
 Owner-run checklist for the release-profile test build (milestone 6, MC-03). Install the build and the synthetic long book first: [install-test-build.md](install-test-build.md). This build is development, not release.
 

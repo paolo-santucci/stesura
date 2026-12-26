@@ -2121,7 +2121,7 @@ Not drawn in any mockup, so not compared: the page views, Preview, the export di
 
 Requirement IDs: MC-01 to MC-04 (LP Milestone 12); NFR-01 to NFR-09; NAT-04, NAT-09; FR-80; CI-06; R-18.
 
-**Not accepted.** This checkpoint prepares the candidate. It does not declare it: owner check 1, owner check 2 and the acceptance of MC-03 are open. The commit and its runs are recorded after the merge.
+**Not accepted.** This checkpoint prepares the candidate. Owner check 2 and the acceptance of MC-03 are open. The commit and its runs are in "The candidate commit" below.
 
 **Changes.**
 - *A key lost after a command.* The keyboard smoke failed once at the Darlings step. Cause: some commands ran in an idle callback, after the keys already in the queue, and the focus went back to the page before the answer of a popover. `src/ui/before_input.rs` runs them before the next key. `src/ui/smoke/fast_input.rs` types without pauses and covers it.
@@ -2143,7 +2143,7 @@ Requirement IDs: MC-01 to MC-04 (LP Milestone 12); NFR-01 to NFR-09; NAT-04, NAT
 | Input method and accessible text, with local checks listed | Interface checks in the smoke; rows OC of the checklist | Automated part met; Orca, IBus and Wayland not checked |
 | Structure, chapter navigation, notes, Darlings, formatting, Italian spelling | Milestones 7 to 9; `reference_tasks.py` | Met by automated checks |
 | Preview and PDF export | Milestone 11; sandbox smoke | Met on x86_64; absent on aarch64; the document portal not checked |
-| All CI on the exact commit, coverage of gaps | Recorded after the merge | Open until then |
+| All CI on the exact commit, coverage of gaps | The checkpoint "The candidate commit" below; known-limitations.md | Met |
 | Install steps, checklist, limitations | The three documents above | Written; acceptance open |
 
 **Measurements.** [docs/testing/m12-measurements.md](docs/testing/m12-measurements.md).
@@ -2157,3 +2157,26 @@ Requirement IDs: MC-01 to MC-04 (LP Milestone 12); NFR-01 to NFR-09; NAT-04, NAT
 **Not run.** Real GNOME on Wayland, Orca, IBus, a touch screen, fractional scaling, the document portal, owner hardware, aarch64.
 
 **Next step.** Merge, record the exact commit and its runs, then the owner checklist.
+
+## The candidate commit (2026-12-26)
+
+Requirement IDs: MC-01, MC-02, MC-04 (LP Milestone 12); NFR-07, NFR-08, NFR-09.
+
+**Commit: `a54f75a520e71ed156f1386c64d029d62da97eee`** on `main`, the merge of PR #60. It is ready for the owner to test. It is **not accepted**, and it is not a release.
+
+| Gate on that commit | Run | Result |
+|---|---|---|
+| Format, Clippy, Rust tests, Python contracts, catalogs, licence inventory, dependency audit, five application smokes, keyboard smokes; in the release profile also the application and keyboard smokes and the reference tasks | [application](https://github.com/paolo-santucci/stesura/actions/runs/51890470958) | success, every job |
+| Offline build in the release profile, isolated installation, sandbox smoke in English and Italian, bundle | [Flatpak](https://github.com/paolo-santucci/stesura/actions/runs/51890470966) | success |
+
+The bundle is the artifact `stesura-development-flatpak` of the Flatpak run. GitHub keeps it until 2027-03-26.
+
+**Mockup check on the commit (MC-04).** The 18 captures were taken again from a build of this commit and compared with those of the table, pixel by pixel: the same, apart from the blinking caret and a fading scroll bar.
+
+**Corrected in the documents after the commit.** At the candidate commit the test documents and this file said that owner check 1 was not done. That was wrong: the owner ran it on 2026-12-24 (see "Owner check 1 reported done"), and only its written rows are empty. Three rows of the owner checklist also promised what the known limitations exclude: Orca does not read the text of the preview, a personal word is taken away from its context menu, and the module is called Corkboard. No code changed.
+
+**Not done.** The bundle was not downloaded or installed here: the network of the cloud machine does not reach the storage of the artifacts. Everything under "Not run" above.
+
+**Open.** Milestone 12 MC-03 and Milestone 10 MC-03 and MC-04, all with the owner through [owner-check-2.md](docs/testing/owner-check-2.md); the rare failure of the application smoke.
+
+**Next step.** The review of Milestones 8 to 12, then the owner checklist. A fix that changes the code makes a new candidate commit.

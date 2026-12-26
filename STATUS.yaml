@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-25T03:25:00.000Z"
+last-updated: "2026-12-26T03:40:00.000Z"
 active-plan: null
 last-plan: "/home/stesura-dev/stesura/docs/plans/archive/sp-20261224-m6a-shell-hosts-mockup-alignment-plan.md"
 
@@ -63,6 +63,7 @@ pending-consolidation: []
 
 # Content sections (owned by update-status).
 recently-completed:
+  - {date: 2026-12-26, summary: "Milestone 12: first user-test candidate a54f75a on main (PR #60), CI and Flatpak green on it; not accepted, owner check 2 open"}
   - {date: 2026-12-25, summary: "Milestone 7 built: notes, placeholders and Darlings, core and interface (merged as PR #43)"}
   - {date: 2026-12-25, summary: "Mockup capture driver written; the 13 screens of Milestone 6A captured, compared and recorded; Go to and caret-following defects fixed (draft PR)"}
   - {date: 2026-12-25, summary: "Development container verified in a cloud session (stesura-smoke-test --full: 74 passed, 0 failed); CONTAINER.md section Cloud and its AGENTS.md pointer proposed in a draft PR"}
@@ -82,13 +83,14 @@ in-progress:
 next-steps:
   - "Owner looks at Milestone 7 on GNOME and confirms its assumed decisions (Milestone 7 mockup check in DEVELOPMENT.md)"
   - "Milestone 8 is built (lanes 8-A to 8-D, 2026-12-26): owner looks at the Structure view, the Corkboard and the sketch on the page on GNOME"
-  - "Owner fills docs/testing/owner-check-1.md rows, versions and sign-off; remove any development Flatpak installed under the old application ID by hand"
+  - "Owner runs the one checklist, docs/testing/owner-check-2.md, on the user-test candidate (a54f75a) and accepts or refuses it: Milestone 10 MC-03 and MC-04, Milestone 12 MC-03"
+  - "Owner removes any development Flatpak installed under the old application ID by hand"
   - "6A follow-ups: choosing a chapter from the row menu does not update the MARGIN header; descriptor labels use dgettext, which the catalog scanner does not check; NFR-03 complexity unmeasured"
   - "Owner decisions: 6A [ASSUMED] items (F6 into an empty MARGIN, Rename via RenamePopover as CANON GAP at mockup 08, Ctrl+, for Preferences), OQ-M5-26, OQ-M5-24, OQ-M5-27, OQ-27"
   - "M3 leftovers not performed: IBus checks (A-IME-MANUAL, C-MANUAL), AT-SPI readback"
 
 known-issues:
-  - {severity: warning, description: "Per-row results, versions and sign-off in docs/testing/owner-check-1.md are empty; UAT stays 0/6 until the owner records them", impact: low, workaround: "Owner fills the rows and sign-off"}
+  - {severity: warning, description: "Owner check 1 was reported done without written rows; owner check 2, which repeats them on the candidate, is not done; UAT stays 0/6 until the owner records it", impact: low, workaround: "Owner fills the rows and sign-off"}
   - {severity: warning, description: "The 6A mockup check was made under Xvfb only; open differences are listed in the 2026-12-25 checkpoint of DEVELOPMENT.md", impact: low, workaround: "Fix them in the next interface increment; the owner looks at real GNOME"}
   - {severity: warning, description: "The GTK smoke on this host needs env -u WAYLAND_DISPLAY GDK_BACKEND=x11 GSK_RENDERER=cairo; without it layout waits time out", impact: low, workaround: "Run it with that environment; CI on the exact SHA decides"}
   - {severity: warning, description: "GTK does not register with AT-SPI while GDK_DEBUG=no-vsync keeps the frame clock busy", impact: low, workaround: "Unset GDK_DEBUG for accessibility readback"}

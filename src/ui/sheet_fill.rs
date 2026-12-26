@@ -77,6 +77,39 @@ pub(super) fn text_height(
     Some(f64::from(last.y() + last.height() + leading - top))
 }
 
+/// Moves the chapter gap of the last chapter to where it belongs, after an edit of
+/// text wrote its first character or took its last: under the chapter before, or
+/// off it when the first paragraph has the gap itself.
+///
+/// [`sync`] would do it too, but only on an idle. Until then the gap would be there
+/// twice or not at all, and GTK would scroll the page to make up for it.
+///
+/// `starts` are those of the last [`sync`]; `was_empty` tells whether the last
+/// chapter was empty then. Returns whether it is empty now.
+pub(super) fn pass_last_gap(
+    buffer: &gtk::TextBuffer,
+    starts: &[gtk::TextIter],
+    was_empty: bool,
+    chapter_gap: f64,
+) -> bool {
+    let [.., _, last] = starts else {
+        return false;
+    };
+    let is_empty = *last == buffer.end_iter();
+    if is_empty == was_empty {
+        return is_empty;
+    }
+    let mut paragraph = *last;
+    paragraph.backward_char();
+    paragraph.set_line_offset(0);
+    let name = format!("{TAG_PREFIX}{}", starts.len() - 2);
+    let held = tag_at(&paragraph).map_or(0, |tag| tag.pixels_below_lines());
+    let gap = chapter_gap.round() as i32;
+    let pixels = if is_empty { held + gap } else { held - gap };
+    paragraph_space::set_below(buffer, &name, &paragraph, last, pixels.max(0));
+    is_empty
+}
+
 /// Gives every chapter but the last the space its blank paper needs, and
 /// returns the blank below the last one, which the caller sets.
 ///

@@ -190,6 +190,19 @@ pub(super) fn paint_sheet(snapshot: &gtk::Snapshot, theme: &PageTheme, bounds: &
     }
 }
 
+/// How long the scroll is held after an edit that moved the gap above the last
+/// chapter: GTK lays the text out within some frames.
+const HOLD_TIME: Duration = Duration::from_millis(250);
+
+/// A scroll value to go back to when the layout moves it.
+#[derive(Clone, Copy, Debug)]
+struct HeldScroll {
+    value: f64,
+    since: Instant,
+    /// Whether one allocation went back to it.
+    is_kept: bool,
+}
+
 mod imp {
     use super::*;
 
@@ -216,6 +229,10 @@ mod imp {
         pub(super) glide: PageGlide,
         /// Whether every sheet had its blank paper at the last layout notice.
         pub(super) sheets_settled: Cell<bool>,
+        /// Whether the chapter before the last holds the gap of an empty last one.
+        pub(super) last_is_empty: Cell<bool>,
+        /// The scroll to keep while GTK lays out an edit that moved that gap.
+        pub(super) held_scroll: Cell<Option<HeldScroll>>,
     }
 
     impl Default for ManuscriptView {
@@ -233,6 +250,8 @@ mod imp {
                 wanted_chapter: Cell::new(None),
                 glide: PageGlide::default(),
                 sheets_settled: Cell::new(false),
+                last_is_empty: Cell::new(false),
+                held_scroll: Cell::new(None),
             }
         }
     }
@@ -278,6 +297,7 @@ mod imp {
             wheel.connect_scroll(move |_, _, _| {
                 if let Some(view) = weak.upgrade() {
                     view.imp().wanted_chapter.set(None);
+                    view.imp().held_scroll.set(None);
                     view.imp().glide.stop();
                 }
                 glib::Propagation::Proceed
@@ -315,6 +335,7 @@ mod imp {
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
             self.apply_column_margins(f64::from(width));
             self.parent_size_allocate(width, height, baseline);
+            self.keep_held_scroll();
         }
 
         /// A system style setting (font, icon theme, DPI) changed: redraw the
@@ -487,6 +508,77 @@ mod imp {
             f64::from(self.obj().height()) - 2.0 * desk
         }
 
+        fn start_iters(&self) -> Vec<gtk::TextIter> {
+            let buffer = self.obj().buffer();
+            let marks = self.chapter_starts.borrow();
+            marks.iter().map(|mark| buffer.iter_at_mark(mark)).collect()
+        }
+
+        /// Keeps the page still when an edit of the last chapter changes what holds
+        /// the gap above it ([`sheet_fill::pass_last_gap`]).
+        ///
+        /// Every line stays at its place in the text, but GTK holds the scroll by the
+        /// top of a paragraph, and the gap goes from one paragraph to the next: the
+        /// page would go down by the gap. So the scroll value is put back.
+        pub(super) fn pass_last_gap(&self) {
+            let view = self.obj();
+            let scroll = view.vadjustment().map(|scroll| scroll.value());
+            let zoom = self.zoom.get();
+            let gap = TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&self.theme.get());
+            let starts = self.start_iters();
+            let was_empty = self.last_is_empty.get();
+            let is_empty = sheet_fill::pass_last_gap(&view.buffer(), &starts, was_empty, gap);
+            self.last_is_empty.set(is_empty);
+            if is_empty == was_empty || !view.is_mapped() {
+                return;
+            }
+            if self.glide.is_running() {
+                // The page is still on its way: its place is the end of the way.
+                self.wanted_chapter.set(Some(Wanted {
+                    index: starts.len() - 1,
+                    travel: Travel::AtOnce,
+                    asked: Instant::now(),
+                }));
+            } else {
+                self.held_scroll.set(scroll.map(|value| HeldScroll {
+                    value,
+                    since: Instant::now(),
+                    is_kept: false,
+                }));
+            }
+        }
+
+        /// Puts the scroll back after a layout that [`Self::pass_last_gap`] started,
+        /// unless GTK went to a caret that is out of sight from there. GTK can take
+        /// more than one allocation, so the scroll is held for [`HOLD_TIME`], and for
+        /// one allocation at least, however late it comes.
+        fn keep_held_scroll(&self) {
+            let Some(held) = self.held_scroll.get() else {
+                return;
+            };
+            if held.is_kept && held.since.elapsed() > HOLD_TIME {
+                self.held_scroll.set(None);
+                return;
+            }
+            let view = self.obj();
+            let Some(scroll) = view.vadjustment() else {
+                return;
+            };
+            self.held_scroll.set(Some(HeldScroll {
+                is_kept: true,
+                ..held
+            }));
+            let buffer = view.buffer();
+            let caret = view.iter_location(&buffer.iter_at_mark(&buffer.get_insert()));
+            // Buffer coordinates start below the top margin of the view.
+            let above = scroll.value() - f64::from(view.visible_rect().y());
+            let top = f64::from(caret.y()) + above;
+            let bottom = top + f64::from(caret.height());
+            if top >= held.value && bottom <= held.value + scroll.page_size() {
+                scroll.set_value(held.value);
+            }
+        }
+
         /// Gives short chapters their blank paper ([`sheet_fill`]). The last
         /// one's is the bottom margin, with the desk below its sheet.
         fn sync_sheet_fill(&self) {
@@ -501,11 +593,10 @@ mod imp {
                 chapter_gap: TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme),
             };
             // The iterators stay valid: tags do not change the text.
-            let starts: Vec<gtk::TextIter> = {
-                let marks = self.chapter_starts.borrow();
-                let buffer = view.buffer();
-                marks.iter().map(|mark| buffer.iter_at_mark(mark)).collect()
-            };
+            let starts = self.start_iters();
+            let last_is_empty =
+                starts.len() > 1 && starts.last() == Some(&view.buffer().end_iter());
+            self.last_is_empty.set(last_is_empty);
             let gap_above = |iter: &gtk::TextIter| view.chapter_gap_at(iter);
             let note_below = |index| view.end_space(index);
             let filled =
@@ -736,6 +827,13 @@ impl ManuscriptView {
         self.imp().queue_layout_notice();
     }
 
+    /// Tells the view that the text of chapters changed, and nothing else. Called
+    /// inside the edit, before GTK lays the text out and scrolls to the caret.
+    pub(super) fn text_applied(&self) {
+        self.imp().pass_last_gap();
+        self.buffer_applied();
+    }
+
     /// Tells the view that a buffer apply ended: text, marks or heads moved.
     pub(super) fn buffer_applied(&self) {
         self.queue_draw();
@@ -751,6 +849,7 @@ impl ManuscriptView {
     /// author is not waiting for either.
     pub(super) fn show_chapter(&self, index: usize, travel: Travel) {
         let imp = self.imp();
+        imp.held_scroll.set(None);
         let is_on_the_way = imp.glide.is_running() || imp.wanted_chapter.get().is_some();
         imp.glide.stop();
         imp.wanted_chapter.set(Some(Wanted {

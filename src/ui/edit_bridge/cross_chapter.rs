@@ -107,6 +107,7 @@ pub(super) fn follow(editor: &Rc<BookEditor>, report: &ChangeReport) {
             return;
         }
     }
+    editor.view().text_applied();
     editor.verify_edit(report);
     editor.pump().rearm();
 }

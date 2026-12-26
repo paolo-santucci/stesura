@@ -2439,3 +2439,15 @@ Requirement IDs: EDT-06, PAG-04, OPT-04 (the page size only); FR-27, FR-28, FR-2
 **Not run.** The Flatpak build, the release profile, Orca, real GNOME on Wayland.
 
 **Next step.** The owner's review of the pull request.
+
+## The page stays still under the first letter of a new chapter (2026-12-26)
+
+Requirement IDs: DOC-04, UX-17. Found by the owner in the build with PR #72: the page of a new chapter came to its place, then went down a little when writing started.
+
+**Cause.** An empty last chapter has no character to tag, so the space above it is held by the chapter before. The first letter gives the chapter a paragraph of its own, which takes that space over. Every line stays at its place in the text, but GTK holds the scroll by the top of a paragraph, so the page went down by the space: 359 px at 100 %, 537 px at 150 %. With real keys (xdotool) in the continuous view it happened in 23 of 24 runs, for a short and a long chapter before it. The fault is older than PR #72, whose check typed only during the glide.
+
+**Change.** `sheet_fill::pass_last_gap` moves the space from one paragraph to the other inside the edit, not on a later idle, so that it is never there twice. `ManuscriptView` then keeps the scroll value while GTK lays the edit out (250 ms, one allocation at least). It lets go when the author turns the wheel, when a chapter is asked for, or when the caret would be out of sight. The same holds when the last letter is deleted, and for Undo and Redo.
+
+**Red, then green.** `stays_still_under_the_first_letter` in `smoke/new_page.rs` reads the scroll at each frame drawn, for the first two letters, their deletion, Undo and Redo. Without the change it failed (333 for 692); with it, eight copies at once passed. With real keys, 96 of 96 runs ended where they started, in the continuous, single-page and facing-page views, in windows from 1100 x 700 to 2560 x 1500. The page views were still before the change too.
+
+**Limits.** Checked under Xvfb, not on real GNOME on Wayland. Input methods that compose (IBus) were not tried.

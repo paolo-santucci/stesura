@@ -89,7 +89,11 @@ pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
         view: Some(editor.view().upcast_ref::<gtk::TextView>()),
     };
     let applied = buffer_render::apply(&buffer, editor.applying(), editor.registry(), &request);
-    editor.view().buffer_applied();
+    if step.report.structure_changed {
+        editor.view().buffer_applied();
+    } else {
+        editor.view().text_applied();
+    }
     if is_new_page {
         editor.show_new_page(caret_chapter);
     } else {

@@ -86,7 +86,7 @@ pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
     // Preview and Export… have no label. The fixture build offers Preferences,
     // which adds the app section, also without one.
     let mut expected = vec![Some(format), Some(chapter), None];
-    if cfg!(feature = "fixture") {
+    if cfg!(any(feature = "cards", feature = "fixture")) {
         expected.push(None);
     }
     assert_eq!(

@@ -1,5 +1,7 @@
-//! The Structure view: the book from above, as the Outline (OUT-01 to OUT-04,
-//! mockup 16).
+//! The Structure view: the book from above (OUT-01 to OUT-05, mockups 15, 16).
+//!
+//! The view shows one of the faces its host offers: the Outline, which is always
+//! there, or one a module adds. With more than one, a switch chooses.
 //!
 //! The view is another way to edit the manuscript, so its edits are steps of the
 //! one Undo history and are saved with the text. While it is on screen the line
@@ -10,7 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use stesura_core::editing_session::StructuralRequest;
 use stesura_core::editing_session::{EditingSession, HistoryStep, SessionError, SketchOf};
@@ -19,15 +21,14 @@ use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::edit_bridge::sanitize_paste;
-use super::hosts::slots::{order_of, VIEW_ORDER};
+use super::hosts::slots::{order_of, STRUCTURE_HOST, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
 use super::hosts::{HostItem, Owner};
-use super::outline_list::{Callbacks, OutlineList};
-use super::page_layer::PageLayer;
-use super::structure_edit::{apply, line_at, plan, section_of, Command, Line, Plan};
+use super::structure_edit::{apply, line_at, plan, section_of, Command, Edit, Line, Plan};
+use super::structure_face::{Callbacks, Menus, StructureFace};
 use super::structure_keys::StructureKey;
 use super::undo_toast::UndoToast;
-use super::{error_text, failure_text, page_place, step_render};
+use super::{error_text, failure_text, outline_face, page_place, step_render};
 
 /// The id of the view.
 const STRUCTURE: &str = "outline";
@@ -44,14 +45,30 @@ const ACTIONS: [(&str, StructureKey); 7] = [
     ("move-down", StructureKey::Run(Command::MoveDown)),
 ];
 
+/// Space around the switch of the faces, on the desk.
+const SWITCH_MARGIN: i32 = 14;
+
+/// A face that was built from an offer of the host.
+#[derive(Clone)]
+struct Built {
+    id: &'static str,
+    face: Rc<dyn StructureFace>,
+}
+
 /// The structure tools of one open book.
 pub(super) struct StructureTools {
     editor: Weak<BookEditor>,
     undo_toast: Rc<UndoToast>,
-    layer: PageLayer,
-    list: Rc<OutlineList>,
-    /// The outline on screen.
-    shown: RefCell<Vec<OutlineChapter>>,
+    /// The view. It takes the focus and hands it to the line of the caret.
+    root: gtk::Overlay,
+    stack: gtk::Stack,
+    /// The switch of the faces, then the zoom.
+    controls: gtk::Box,
+    switch: adw::ToggleGroup,
+    zoom: gtk::MenuButton,
+    faces: RefCell<Vec<Built>>,
+    /// The outline the visible face shows, or `None` when it is out of date.
+    shown: RefCell<Option<Vec<OutlineChapter>>>,
     /// The line that last had the focus since the view was shown.
     current: Cell<Option<Line>>,
 }
@@ -96,47 +113,165 @@ fn same_structure(one: &[OutlineChapter], other: &[OutlineChapter]) -> bool {
     one.len() == other.len() && one.iter().zip(other).all(same)
 }
 
+fn menus() -> Menus {
+    Menus {
+        chapter: line_menu((&gettext("Make It a Section"), "to-section")),
+        section: line_menu((&gettext("Make It a Chapter"), "to-chapter")),
+    }
+}
+
+fn zoom_button() -> gtk::MenuButton {
+    let menu = gio::Menu::new();
+    for (label, action) in [
+        (gettext("Zoom In"), "win.zoom-in"),
+        (gettext("Zoom Out"), "win.zoom-out"),
+        (gettext("Reset Zoom"), "win.zoom-reset"),
+    ] {
+        menu.append(Some(&label), Some(action));
+    }
+    let button = gtk::MenuButton::builder()
+        .menu_model(&menu)
+        .tooltip_text(gettext("Zoom"))
+        .build();
+    for class in ["flat", "numeric"] {
+        button.add_css_class(class);
+    }
+    button
+}
+
 impl StructureTools {
     /// Adds the view to the hosts of the book.
     pub(super) fn install(editor: &Rc<BookEditor>, undo_toast: Rc<UndoToast>) -> Rc<Self> {
-        let layer = PageLayer::new();
-        layer.widget().set_widget_name("structure-page");
-        layer.hide_heading(&view_title());
-        let this = Rc::new_cyclic(|weak: &Weak<Self>| {
-            let list = OutlineList::new(
-                callbacks(weak),
-                line_menu((&gettext("Make It a Section"), "to-section")),
-                line_menu((&gettext("Make It a Chapter"), "to-chapter")),
-            );
-            Self {
-                editor: Rc::downgrade(editor),
-                undo_toast,
-                layer,
-                list,
-                shown: RefCell::new(Vec::new()),
-                current: Cell::new(None),
-            }
+        let stack = gtk::Stack::new();
+        let switch = adw::ToggleGroup::builder().name("structure-faces").build();
+        let zoom = zoom_button();
+        let controls = gtk::Box::builder()
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .margin_top(SWITCH_MARGIN)
+            .margin_end(SWITCH_MARGIN)
+            .build();
+        // The desk is dark in the light scheme too: the controls bring their ground.
+        controls.add_css_class("card");
+        controls.append(&switch);
+        controls.append(&zoom);
+        let root = gtk::Overlay::builder()
+            .child(&stack)
+            .focusable(true)
+            .name("structure-page")
+            .build();
+        root.update_property(&[gtk::accessible::Property::Label(&view_title())]);
+        root.add_overlay(&controls);
+        let this = Rc::new(Self {
+            editor: Rc::downgrade(editor),
+            undo_toast,
+            root,
+            stack,
+            controls,
+            switch,
+            zoom,
+            faces: RefCell::new(Vec::new()),
+            shown: RefCell::new(None),
+            current: Cell::new(None),
         });
-        this.fill();
         this.connect(editor);
         this.register(editor);
+        this.offer_faces(editor);
         this
     }
 
-    fn fill(&self) {
-        let hint = gtk::Label::builder()
-            .label(gettext(
-                "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter",
-            ))
-            .wrap(true)
-            .justify(gtk::Justification::Center)
-            .build();
-        for class in ["caption", "page-muted"] {
-            hint.add_css_class(class);
+    /// Adds the Outline to the offers and follows the offers of the modules.
+    fn offer_faces(self: &Rc<Self>, editor: &BookEditor) {
+        let hosts = &editor.page().hosts;
+        hosts
+            .register(STRUCTURE_HOST, HostItem::Face(outline_face::item()))
+            .expect("the list is registered once per book");
+        let weak = Rc::downgrade(self);
+        hosts.faces.connect_offers(move || {
+            if let Some(this) = weak.upgrade() {
+                this.follow_offers();
+            }
+        });
+        self.follow_offers();
+        let weak = Rc::downgrade(self);
+        self.switch.connect_active_name_notify(move |switch| {
+            if let (Some(this), Some(id)) = (weak.upgrade(), switch.active_name()) {
+                this.show_face(&id);
+            }
+        });
+        if let Some(id) = self.switch.active_name() {
+            self.show_face(&id);
         }
-        let content = self.layer.content();
-        content.append(self.list.widget());
-        content.append(&hint);
+    }
+
+    /// Builds a face for each new offer and drops those whose offer is gone. The
+    /// face on screen stays while it is offered.
+    fn follow_offers(self: &Rc<Self>) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let offers = editor.page().hosts.faces.items();
+        // A title that is typed on a face that goes away is still the author's.
+        self.commit_fields();
+        let visible = self.switch.active_name();
+        let old = self.faces.take();
+        let mut faces = Vec::with_capacity(offers.len());
+        for offer in &offers {
+            let kept = old.iter().find(|built| built.id == offer.id).cloned();
+            let built = kept.unwrap_or_else(|| {
+                let face = (offer.build)(callbacks(&Rc::downgrade(self)), menus());
+                self.stack.add_named(&face.widget(), Some(offer.id));
+                Built { id: offer.id, face }
+            });
+            faces.push(built);
+        }
+        self.faces.replace(faces);
+        self.switch.remove_all();
+        for offer in &offers {
+            let toggle = adw::Toggle::builder()
+                .name(offer.id)
+                .label((offer.title)())
+                .build();
+            self.switch.add(toggle);
+        }
+        let stays = offers
+            .iter()
+            .find(|offer| Some(offer.id) == visible.as_deref());
+        let next = stays.or(offers.first()).map(|offer| offer.id);
+        self.switch.set_active_name(next);
+        for built in old {
+            if !offers.iter().any(|offer| offer.id == built.id) {
+                self.stack.remove(&built.face.widget());
+            }
+        }
+        self.switch.set_visible(offers.len() > 1);
+        self.follow_controls();
+    }
+
+    fn face(&self) -> Option<Rc<dyn StructureFace>> {
+        let id = self.stack.visible_child_name()?;
+        let faces = self.faces.borrow();
+        let mut same = faces.iter().filter(|built| built.id == id);
+        same.next().map(|built| built.face.clone())
+    }
+
+    fn show_face(&self, id: &str) {
+        if self.stack.visible_child_name().as_deref() == Some(id) && self.shown.borrow().is_some() {
+            return;
+        }
+        self.commit_fields();
+        self.stack.set_visible_child_name(id);
+        self.shown.replace(None);
+        self.follow_controls();
+        self.refresh();
+    }
+
+    /// Shows the controls that have something to control.
+    fn follow_controls(&self) {
+        let zooms = self.face().is_some_and(|face| face.offers_zoom());
+        self.zoom.set_visible(zooms);
+        self.controls
+            .set_visible(zooms || self.faces.borrow().len() > 1);
     }
 
     fn connect(self: &Rc<Self>, editor: &BookEditor) {
@@ -146,23 +281,23 @@ impl StructureTools {
                 this.refresh();
             }
         });
-        // The sheet has the focus when the view is shown, when the BOOK pane goes
-        // to a chapter and when F6 comes back: the caret then goes to its line.
+        // The view gets the focus when it is shown, when the BOOK pane goes to a
+        // chapter and when F6 comes back: the caret then goes to its line. Coming
+        // from a line, backwards, it keeps the focus, so that the next step leaves.
+        let focus = gtk::EventControllerFocus::new();
         let weak = Rc::downgrade(self);
-        self.layer.sheet().connect_has_focus_notify(move |sheet| {
-            if !sheet.has_focus() {
-                return;
-            }
+        focus.connect_enter(move |_| {
             let weak = weak.clone();
             glib::idle_add_local_once(move || {
-                if let Some(this) = weak.upgrade() {
+                if let Some(this) = weak.upgrade().filter(|this| this.root.has_focus()) {
                     this.refresh();
                     this.focus_caret_line();
                 }
             });
         });
+        self.root.add_controller(focus);
         let weak = Rc::downgrade(self);
-        self.layer.widget().connect_unmap(move |_| {
+        self.root.connect_unmap(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.current.set(None);
             }
@@ -180,7 +315,7 @@ impl StructureTools {
             });
             group.add_action(&action);
         }
-        self.layer.widget().insert_action_group(GROUP, Some(&group));
+        self.root.insert_action_group(GROUP, Some(&group));
     }
 
     fn register(&self, editor: &BookEditor) {
@@ -190,8 +325,8 @@ impl StructureTools {
             order: order_of(VIEW_ORDER, STRUCTURE),
             title: view_title,
             icon: "view-grid-symbolic",
-            widget: self.layer.widget().clone().upcast(),
-            focus: Some(self.layer.sheet().clone().upcast()),
+            widget: self.root.clone().upcast(),
+            focus: Some(self.root.clone().upcast()),
             follows_caret: true,
         };
         editor
@@ -205,7 +340,7 @@ impl StructureTools {
         editor.page().hosts.views.visible() == STRUCTURE
     }
 
-    /// Brings the list up to date while the view is on screen.
+    /// Brings the face up to date while the view is on screen.
     fn refresh(&self) {
         let Some(editor) = self.editor.upgrade() else {
             return;
@@ -213,11 +348,18 @@ impl StructureTools {
         if !self.is_shown(&editor) {
             return;
         }
-        self.layer.set_zoom(editor.view().zoom());
+        let Some(face) = self.face() else {
+            return;
+        };
+        let zoom = editor.view().zoom();
+        face.set_zoom(zoom);
+        let percent = format!("{:.0}", zoom * 100.0);
+        let label = pgettext("zoom", "{percent} %").replace("{percent}", &percent);
+        self.zoom.set_label(&label);
         let outline = editor.session().borrow().manuscript().outline();
-        if *self.shown.borrow() != outline || self.list.fields().is_empty() {
-            self.list.show(&outline);
-            self.shown.replace(outline);
+        if self.shown.borrow().as_ref() != Some(&outline) {
+            face.show(&outline);
+            self.shown.replace(Some(outline));
         }
     }
 
@@ -238,7 +380,13 @@ impl StructureTools {
             _ if caret.offset == 0 => Line::Chapter(caret.chapter),
             _ => at,
         };
-        self.list.focus_line(line, None);
+        self.focus_line(line, None);
+    }
+
+    fn focus_line(&self, line: Line, offset: Option<usize>) {
+        if let Some(face) = self.face() {
+            face.focus_line(line, offset);
+        }
     }
 
     /// The focus entered `line`: the caret of the manuscript goes there, unless it
@@ -269,7 +417,7 @@ impl StructureTools {
             Line::Chapter(chapter) => (chapter, 0),
             Line::Section(place) => {
                 let shown = self.shown.borrow();
-                (place.chapter, section_of(&shown, place)?.start)
+                (place.chapter, section_of(shown.as_ref()?, place)?.start)
             }
         };
         Some(Position { chapter, offset })
@@ -296,7 +444,7 @@ impl StructureTools {
         }
     }
 
-    /// Runs `command` on `line` and leaves the caret in the line it changed.
+    /// Runs `command` on `line`, or tells why it does not apply.
     fn run(&self, line: Line, command: Command) {
         let Some(editor) = self.editor.upgrade() else {
             return;
@@ -306,7 +454,14 @@ impl StructureTools {
         if let Some(reason) = plan.refusal() {
             (editor.page().toast)(&reason);
         }
-        let Plan::Run(edit) = plan else {
+        if let Plan::Run(edit) = plan {
+            self.run_edit(edit);
+        }
+    }
+
+    /// Makes `edit` and leaves the caret in the line it changed.
+    fn run_edit(&self, edit: Edit) {
+        let Some(editor) = self.editor.upgrade() else {
             return;
         };
         self.undo_toast.dismiss();
@@ -314,7 +469,7 @@ impl StructureTools {
         match result {
             Ok(Some(applied)) => {
                 step_render::present_behind(&editor, &applied.step);
-                self.list.focus_line(applied.line, None);
+                self.focus_line(applied.line, None);
             }
             Ok(None) => {}
             Err(error) => show_failure(&editor, &error),
@@ -365,7 +520,7 @@ impl StructureTools {
             Err(error) => {
                 (editor.page().toast)(&error_text::message(&error));
                 // The field shows the sketch again: what is shown is stale.
-                self.shown.borrow_mut().clear();
+                self.shown.replace(None);
                 editor.queue_chrome();
             }
         }
@@ -373,7 +528,9 @@ impl StructureTools {
 
     /// Writes a title that is still being typed into the book.
     pub(super) fn commit_fields(&self) {
-        self.list.commit_title();
+        if let Some(face) = self.face() {
+            face.commit_title();
+        }
     }
 
     /// Whether the change of `step`, which Undo or Redo has just made, shows here:
@@ -394,7 +551,10 @@ impl StructureTools {
             return place.note.role == NoteRole::Outline && here;
         }
         let outline = editor.session().borrow().manuscript().outline();
-        self.is_shown(&editor) && !same_structure(&outline, &self.shown.borrow())
+        self.is_shown(&editor) && {
+            let shown = self.shown.borrow();
+            !same_structure(&outline, shown.as_deref().unwrap_or_default())
+        }
     }
 
     /// Shows the view with the caret where `step` changed something.
@@ -419,19 +579,20 @@ impl StructureTools {
         glib::idle_add_local_once(move || {
             if let (Some(this), Some(line)) = (weak.upgrade(), line) {
                 this.refresh();
-                this.list.focus_line(line, offset);
+                this.focus_line(line, offset);
             }
         });
     }
 
-    /// The fields on screen, for the smoke.
-    pub(super) fn list(&self) -> &OutlineList {
-        &self.list
+    /// The face on screen, for the smoke.
+    pub(super) fn visible_face(&self) -> Option<Rc<dyn StructureFace>> {
+        self.face()
     }
 }
 
 fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
     let (title, sketch, key, line) = (weak.clone(), weak.clone(), weak.clone(), weak.clone());
+    let edit = weak.clone();
     Callbacks {
         on_title: Box::new(move |chapter, text| {
             if let Some(this) = title.upgrade() {
@@ -447,6 +608,16 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
             if let Some(this) = key.upgrade() {
                 this.dispatch(line, pressed);
             }
+        }),
+        on_edit: Box::new(move |dropped| {
+            // After the drop has ended, which the change of the lines would break.
+            let edit = edit.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(this) = edit.upgrade() {
+                    this.commit_fields();
+                    this.run_edit(dropped);
+                }
+            });
         }),
         on_line: Box::new(move |entered| {
             if let Some(this) = line.upgrade() {

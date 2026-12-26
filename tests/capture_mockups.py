@@ -67,6 +67,8 @@ CHAPTERS = (
     ("What the Tide Kept", FILLER * 70),
     ("The Inspector", FILLER * 20),
 )
+# The Outline in the switch of mockups 15 and 16.
+LIST_SWITCH = ("1298", "82")
 # The chapter the mockups show, counted from 1.
 CURRENT = 3
 # The short notes under the chapter rows of mockup 14.
@@ -301,6 +303,14 @@ def outline(_book):
     press("ctrl+3")
 
 
+def outline_list(_book):
+    outline(_book)
+    # The switch of the two ways to show the structure, at the end of the desk.
+    xdotool("mousemove", *LIST_SWITCH, "click", "1")
+    time.sleep(SETTLE)
+    press("F6", "F6", "F6", "F6")
+
+
 def darlings(_book):
     manuscript(False, False)
     press("ctrl+4")
@@ -369,7 +379,8 @@ STATES = {
     "11": placeholder,
     "12": main_menu,
     "14": notes,
-    "16": outline,
+    "15": outline,
+    "16": outline_list,
     "17": darlings,
     "21": features,
     "23": shortcuts,
@@ -381,12 +392,17 @@ STATES = {
 }
 # The mockup of the bookshelf is light; every other one of the check is dark.
 LIGHT = ("26",)
+# The mockups drawn with the Corkboard enabled; they need a build that has it.
+CARDS = ("15", "16")
 
 
 def capture(number, binary, output, display, framebuffer):
     """Runs the app once, brings it into the state of `number` and saves the screen."""
     with tempfile.TemporaryDirectory() as home:
         book = seed_library(Path(home) / "stesura-development" / "library")
+        if number in CARDS:
+            enabled = "schema_version = 1\n\n[features]\ncards = true\n"
+            (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
         config = Path(home) / "config"
         gtk_settings(config)
         env = {
@@ -422,10 +438,16 @@ def main(argv=None):
         "--fixture-binary", type=Path, default=ROOT / "target/fixture/debug/stesura",
         help="a build with --features fixture: only it has a Preferences page (mockup 21)",
     )
+    parser.add_argument(
+        "--cards-binary", type=Path, default=ROOT / "target/cards/debug/stesura",
+        help="a build with --features cards, for the mockups with the Corkboard",
+    )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)
     for number in arguments.only.split(","):
-        binary = arguments.fixture_binary if number == "21" else arguments.binary
+        builds = {"21": arguments.fixture_binary}
+        builds.update(dict.fromkeys(CARDS, arguments.cards_binary))
+        binary = builds.get(number, arguments.binary)
         with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
             capture(number, binary.resolve(), arguments.output, display, framebuffer)
         print(f"{number}: {mockup_capture.capture_status(number, arguments.output / f'{number}.png')}")

@@ -328,6 +328,10 @@ GOLDEN_DIFFS = {
         "smoke-en-fixture",
         "cargo run --locked -p stesura --features fixture -- --smoke",
     ),
+    "cards application smoke": (
+        "smoke-en-cards",
+        "cargo run --locked -p stesura --features cards -- --smoke",
+    ),
 }
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
 KEYBOARD_BUILD = "cargo build --locked -p stesura"
@@ -388,7 +392,11 @@ def smoke_violations(workflow):
         *gate_violations(workflow, "catalogs", [CATALOG_COMMAND]),
         *gate_violations(workflow, "italian smoke", [LOCALE_CHECK, CATALOG_BUILD, ITALIAN_SMOKE]),
     ]
-    for name, flag in (("keyboard smoke", ""), ("fixture keyboard smoke", " --features fixture")):
+    for name, flag in (
+        ("keyboard smoke", ""),
+        ("fixture keyboard smoke", " --features fixture"),
+        ("cards keyboard smoke", " --features cards"),
+    ):
         commands = [KEYBOARD_BUILD + flag, KEYBOARD_SMOKE + flag]
         found += gate_violations(workflow, name, commands)
     # update-pot.sh rewrites the template, so a later gate would compare it with itself.
@@ -500,7 +508,7 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("lint may fail without failing the workflow", found)
 
     def test_required_check_that_ignores_a_job_is_rejected(self):
-        found = self.violations_after("smoke-fixture, release]", "smoke-fixture]")
+        found = self.violations_after("smoke-cards, release]", "smoke-cards]")
         self.assertIn("checks does not wait for release", found)
 
     def test_required_check_that_may_be_skipped_is_rejected(self):
@@ -778,6 +786,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "tests-all-features": "Workspace tests, all features",
         "smoke": "Application smoke",
         "smoke-fixture": "Application smoke, fixture feature",
+        "smoke-cards": "Application smoke, cards feature",
         "release": "Application smoke, release profile",
     }
 

@@ -60,6 +60,15 @@ pub(super) enum Edit {
         to: SectionPlace,
     },
     SectionToChapter(SectionPlace),
+    /// The section alone becomes the chapter after `above`.
+    #[cfg_attr(
+        not(feature = "cards"),
+        allow(dead_code, reason = "only the Corkboard has places between chapters")
+    )]
+    SectionToOwnChapter {
+        section: SectionPlace,
+        above: Uuid,
+    },
     ChapterToSection {
         chapter: Uuid,
         into: Uuid,
@@ -265,6 +274,11 @@ pub(super) fn apply(
         Edit::SectionToChapter(place) => {
             let step = session.section_to_chapter(place)?;
             let made = step.as_ref().map_or(place.chapter, |s| s.caret.chapter);
+            (step, Line::Chapter(made))
+        }
+        Edit::SectionToOwnChapter { section, above } => {
+            let step = session.section_to_own_chapter(section, above)?;
+            let made = step.as_ref().map_or(above, |s| s.caret.chapter);
             (step, Line::Chapter(made))
         }
         Edit::ChapterToSection { chapter, into } => {

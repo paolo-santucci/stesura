@@ -6,7 +6,10 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
-RELEASE_BUILD = "cargo build --frozen --release"
+# The optional modules of a shipped build, each off until the author turns it on
+# (FR-20). The test-only fixture is never one of them.
+SHIPPED_FEATURES = "cards"
+RELEASE_BUILD = f"cargo build --frozen --release --features {SHIPPED_FEATURES}"
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [
     "rustc --version",
@@ -24,8 +27,8 @@ def build_command_violations(commands):
         found.append("build command lacks --release")
     if "--frozen" not in build.split():
         found.append("build command lacks --frozen")
-    if any(c.startswith("cargo build") and "features" in c for c in commands):
-        found.append("build command enables features")
+    if build.partition(" --features ")[2] != SHIPPED_FEATURES:
+        found.append("build command does not enable the shipped features only")
     install = next((c for c in commands if "data/install.sh" in c), "")
     if "target/release/stesura" not in install.split():
         found.append("install does not take target/release/stesura")
@@ -101,13 +104,17 @@ class FlatpakTests(unittest.TestCase):
         found = self.mutated(RELEASE_BUILD, "cargo build --release")
         self.assertIn("build command lacks --frozen", found)
 
-    def test_build_with_features_is_rejected(self):
+    def test_build_with_another_feature_is_rejected(self):
         found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --features fixture")
-        self.assertIn("build command enables features", found)
+        self.assertIn("build command does not enable the shipped features only", found)
+
+    def test_build_without_the_shipped_features_is_rejected(self):
+        found = self.mutated(RELEASE_BUILD, "cargo build --frozen --release")
+        self.assertIn("build command does not enable the shipped features only", found)
 
     def test_build_with_all_features_is_rejected(self):
         found = self.mutated(RELEASE_BUILD, RELEASE_BUILD + " --all-features")
-        self.assertIn("build command enables features", found)
+        self.assertIn("build command does not enable the shipped features only", found)
 
     def test_install_from_the_debug_directory_is_rejected(self):
         found = self.mutated(RELEASE_INSTALL, "sh data/install.sh target/debug/stesura /app")

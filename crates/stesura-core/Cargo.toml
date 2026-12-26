@@ -10,6 +10,8 @@ description = "GTK-free domain, storage and editing session of Stesura"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = []
+# The Corkboard: chapters and sections as cards.
+cards = []
 
 [dependencies]
 serde.workspace = true

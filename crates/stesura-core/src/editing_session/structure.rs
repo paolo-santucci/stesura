@@ -13,11 +13,11 @@
 use super::change_report::{ChangeReport, HistoryStep};
 use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
-use super::outline::sketch_to_chapter;
+use super::outline::{section_moved, sketch_to_chapter};
 use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
 use crate::document::model::{Body, ChapterDocument, SectionId};
 use crate::document::{ItemLists, NoteTarget};
-use crate::manuscript::{ChapterChange, Manuscript, Position};
+use crate::manuscript::{ChapterChange, Manuscript, Position, SectionPlace};
 use crate::storage::{
     ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterRestoration, ChapterSplit,
     Library, OpenedBook, StructuralCommand,
@@ -68,6 +68,11 @@ pub enum CompositeStep {
     /// chapter. The chapter is looked up when the step runs, because a split
     /// just before it names the new chapter.
     SketchToChapter(SectionId),
+    /// Move a section, as [`EditingSession::move_section`].
+    MoveSection {
+        from: SectionPlace,
+        to: SectionPlace,
+    },
     /// A structural edit, prepared after the preceding text is durable.
     Structure(StructuralRequest),
 }
@@ -169,6 +174,20 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                     before,
                     after,
                     changes: outcome.changes,
+                });
+                self.unflushed = true;
+            }
+            CompositeStep::MoveSection { from, to } => {
+                let moved =
+                    section_moved(self.live, *from, *to).map_err(CompositeFailure::Rejected)?;
+                let Some((after, changes)) = moved else {
+                    return Ok(());
+                };
+                let before = std::mem::replace(self.live, after.clone());
+                self.applied.push(AppliedStep::Text {
+                    before,
+                    after,
+                    changes,
                 });
                 self.unflushed = true;
             }

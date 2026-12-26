@@ -17,7 +17,12 @@ src/ui/margin_pane.rs
 src/ui/save_banner.rs
 src/ui/shortcuts_dialog.rs
 src/ui/smoke.rs
+src/ui/outline_face.rs
 src/ui/outline_list.rs
+src/ui/title_field.rs
+src/ui/cards.rs
+src/ui/cards/board.rs
+src/ui/cards/card.rs
 src/ui/structure_edit.rs
 src/ui/structure_keys.rs
 src/ui/structure_view.rs

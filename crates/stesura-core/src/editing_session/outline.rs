@@ -124,7 +124,7 @@ impl EditingSession {
             chapter: place.chapter,
             offset: 0,
         };
-        if self.is_undivided_blank(&sections) {
+        if is_undivided_blank(&self.live, &sections) {
             let place = SectionPlace { index: 0, ..place };
             let (id, mut live) = self.with_identity(place)?;
             let mut records = live.items().sections().to_vec();
@@ -156,38 +156,9 @@ impl EditingSession {
     /// # Errors
     /// [`Error::InvalidLocation`] for an unknown chapter, section or destination.
     pub fn move_section(&mut self, from: SectionPlace, to: SectionPlace) -> Result<EditOutcome> {
-        let source = Arc::clone(self.chapter_at(from.chapter)?);
-        let target = Arc::clone(self.chapter_at(to.chapter)?);
-        let mut left = source.section_blocks();
-        if from.index >= left.len() {
-            return Err(Error::InvalidLocation);
-        }
         let caret_before = self.start_of(from)?;
-        let moved = left.remove(from.index);
-        let mut live = self.live.clone();
-        let changes = if source.id() == target.id() {
-            if to.index > left.len() {
-                return Err(Error::InvalidLocation);
-            }
-            left.insert(to.index, moved);
-            if left == source.section_blocks() {
-                return Ok(EditOutcome::Unchanged);
-            }
-            vec![replace_sections(&mut live, &source, left)?]
-        } else {
-            let mut sections = target.section_blocks();
-            if to.index > sections.len() {
-                return Err(Error::InvalidLocation);
-            }
-            if self.is_undivided_blank(&sections) {
-                sections = vec![moved];
-            } else {
-                sections.insert(to.index, moved);
-            }
-            vec![
-                replace_sections(&mut live, &source, left)?,
-                replace_sections(&mut live, &target, sections)?,
-            ]
+        let Some((live, changes)) = section_moved(&self.live, from, to)? else {
+            return Ok(EditOutcome::Unchanged);
         };
         let caret =
             start_in(&live, to).or_else(|_| start_in(&live, SectionPlace { index: 0, ..to }))?;
@@ -236,6 +207,78 @@ impl EditingSession {
             });
             (before, after)
         })
+    }
+
+    /// Makes the section at `place` alone a new untitled chapter right after
+    /// chapter `above`; the sections around it stay in their chapter. The sketch of
+    /// the section becomes the sketch of the chapter.
+    ///
+    /// # Errors
+    /// [`SessionError::Rejected`] with [`Error::InvalidLocation`] for an unknown
+    /// place or chapter and [`Error::InvalidStructuralEdit`] when the section would
+    /// leave no text above it to be a chapter of its own: the only section of
+    /// `above`, or a blank `above`. Otherwise as
+    /// [`EditingSession::run_composite`].
+    pub fn section_to_own_chapter(
+        &mut self,
+        place: SectionPlace,
+        above: Uuid,
+    ) -> std::result::Result<Option<HistoryStep>, SessionError> {
+        let before = self.start_of(place).map_err(SessionError::Rejected)?;
+        self.close_group();
+        self.flush_and_wait().map_err(SessionError::Storage)?;
+        let steps = self
+            .own_chapter_steps(place, above)
+            .map_err(SessionError::Rejected)?;
+        self.run_steps(&steps, |after| {
+            let chapters = after.chapters();
+            let index = chapters.iter().position(|c| c.id() == above);
+            let opened = index.and_then(|index| chapters.get(index + 1));
+            let after = opened.map_or(before, |chapter| Position {
+                chapter: chapter.id(),
+                offset: 0,
+            });
+            (before, after)
+        })
+    }
+
+    /// The steps of [`EditingSession::section_to_own_chapter`]: the section goes
+    /// to the end of `above`, which is then split before it.
+    fn own_chapter_steps(&self, from: SectionPlace, above: Uuid) -> Result<Vec<CompositeStep>> {
+        let count = self.chapter_at(above)?.section_starts().len();
+        let last = if above == from.chapter {
+            count - 1
+        } else {
+            count
+        };
+        let to = SectionPlace {
+            chapter: above,
+            index: last,
+        };
+        let moved = section_moved(&self.live, from, to)?;
+        let mut steps = Vec::new();
+        if moved.is_some() {
+            steps.push(CompositeStep::MoveSection { from, to });
+        }
+        let live = moved.map_or_else(|| self.live.clone(), |(live, _)| live);
+        let mut chapters = live.chapters().iter();
+        let chapter = chapters
+            .find(|chapter| chapter.id() == above)
+            .ok_or(Error::InvalidLocation)?;
+        let starts = chapter.section_starts();
+        let [_, .., (opened, mark)] = starts.as_slice() else {
+            return Err(Error::InvalidStructuralEdit);
+        };
+        steps.push(CompositeStep::Structure(StructuralRequest::Split {
+            chapter: above,
+            offset: opened - 1,
+        }));
+        if let SectionMark::Marked(id) = mark {
+            if live.items().section(*id).is_some() {
+                steps.push(CompositeStep::SketchToChapter(*id));
+            }
+        }
+        Ok(steps)
     }
 
     /// Makes `chapter` the last section, or sections, of chapter `into`. Its title
@@ -316,19 +359,6 @@ impl EditingSession {
         Ok((steps, first))
     }
 
-    /// Whether `sections` are those of a blank chapter the author has not divided:
-    /// one empty section without a record.
-    fn is_undivided_blank(&self, sections: &[SectionBlocks]) -> bool {
-        let [only] = sections else {
-            return false;
-        };
-        let recorded = match only.mark {
-            SectionMark::Marked(id) => self.live.items().section(id).is_some(),
-            SectionMark::Unmarked => false,
-        };
-        only.is_blank() && !recorded
-    }
-
     fn chapter_at(&self, id: Uuid) -> Result<&Arc<ChapterDocument>> {
         let mut chapters = self.live.chapters().iter();
         chapters
@@ -357,6 +387,69 @@ impl EditingSession {
         replace_sections(&mut live, chapter, sections)?;
         Ok((id, live))
     }
+}
+
+/// Whether `sections` are those of a blank chapter the author has not divided:
+/// one empty section without a record.
+fn is_undivided_blank(live: &Manuscript, sections: &[SectionBlocks]) -> bool {
+    let [only] = sections else {
+        return false;
+    };
+    let recorded = match only.mark {
+        SectionMark::Marked(id) => live.items().section(id).is_some(),
+        SectionMark::Unmarked => false,
+    };
+    only.is_blank() && !recorded
+}
+
+/// The text after the section at `from` went to `to`, as in
+/// [`EditingSession::move_section`], and the chapters that changed. `None` when
+/// the section is there already.
+///
+/// # Errors
+/// [`Error::InvalidLocation`] for an unknown chapter, section or destination.
+pub(super) fn section_moved(
+    live: &Manuscript,
+    from: SectionPlace,
+    to: SectionPlace,
+) -> Result<Option<(Manuscript, Vec<ChapterChange>)>> {
+    let chapter = |id| {
+        let mut chapters = live.chapters().iter();
+        let found = chapters.find(|chapter| chapter.id() == id);
+        found.cloned().ok_or(Error::InvalidLocation)
+    };
+    let (source, target) = (chapter(from.chapter)?, chapter(to.chapter)?);
+    let mut left = source.section_blocks();
+    if from.index >= left.len() {
+        return Err(Error::InvalidLocation);
+    }
+    let moved = left.remove(from.index);
+    let mut after = live.clone();
+    if source.id() == target.id() {
+        if to.index > left.len() {
+            return Err(Error::InvalidLocation);
+        }
+        left.insert(to.index, moved);
+        if left == source.section_blocks() {
+            return Ok(None);
+        }
+        let change = replace_sections(&mut after, &source, left)?;
+        return Ok(Some((after, vec![change])));
+    }
+    let mut sections = target.section_blocks();
+    if to.index > sections.len() {
+        return Err(Error::InvalidLocation);
+    }
+    if is_undivided_blank(live, &sections) {
+        sections = vec![moved];
+    } else {
+        sections.insert(to.index, moved);
+    }
+    let changes = vec![
+        replace_sections(&mut after, &source, left)?,
+        replace_sections(&mut after, &target, sections)?,
+    ];
+    Ok(Some((after, changes)))
 }
 
 fn sketch_subject(id: SectionId) -> NoteSubject {

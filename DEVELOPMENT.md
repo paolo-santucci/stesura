@@ -1868,11 +1868,13 @@ Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; M
 
 | Mockup | Result | Detail |
 |---|---|---|
+| 15 | CANON GAP | Lane 8-C, build with the Cards feature. A section has no title, so its card shows its first words; a button Go to Text is on every card; the zoom button shows the zoom of the page (100 % here, 90 % in the mockup); decisions assumed 2026-12-26, design bible 6.5. Loose cards pane and its toggle: not delivered yet, M14. The first card is highlighted instead of a section because the capture focuses the chapter. The rest matches: a group for each chapter, indented continuation rows, number, title, sketch, count, switch at the top right. |
 | 16 | CANON GAP | A section has no title in the format, so its line is its sketch; decision assumed 2026-12-26, design bible 6.5.1. The switch Cards / List comes with lane 8-C, parts and the dedication with M13. The rest matches: number, title, sketch, words, highlighted line, hint. |
 
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
 
 **Next step.** Lane 8-C, the Corkboard.
+
 ## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
 
 Requirement IDs: FR-29 (PAG-04, PAG-05, EXP-01 PDF, EXP-08), NFR-08. Milestone 11, lanes 11-A and 11-B. The interface is lane 11-C, in the next pull request.
@@ -1922,3 +1924,25 @@ Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-
 - The chooser does not remember the last folder by itself; the portal of the desktop may.
 
 **Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.
+
+## The Corkboard, lane 8-C (2026-12-26)
+
+Requirement IDs: OUT-02, OUT-03, OUT-05, ROW-01 to ROW-05, KEY-04, KEY-06; FR-05, FR-25, FR-30; R-17; MC-01 to MC-04; gap G-13.
+
+**Changes.**
+- New Cargo feature `cards`, off until the author turns it on in Preferences. The module `src/ui/cards.rs` offers one face of the Structure view through a new host slot, `structure`; it has no editor and no session, and every change goes through the commands and edits of the Outline (`src/ui/structure_edit.rs`), each one Undo step.
+- `src/ui/cards/geometry.rs` places the cards and `src/ui/cards/drop.rs` decides what a drop does, both without GTK. `layout.rs` is the GTK layout manager around the first.
+- The Outline is now a face too (`src/ui/outline_face.rs`); with one face the view shows no switch. The face can be turned on and off with a book open.
+- `EditingSession::section_to_own_chapter` in the core, for a section dropped between two chapters.
+- Ctrl+] and Ctrl+[ convert between chapter and section in both faces, because Tab goes to the next card on the Corkboard.
+- The Flatpak build enables `cards`; `tests/test_flatpak.py` pins the list of shipped features, and the fixture can still not be shipped. CI has the job `smoke-cards`: Clippy, application smoke and keyboard smoke with the feature alone. The jobs without it are the proof of the build that omits it.
+
+**Decisions assumed** (reversible): design bible 6.5 records three gaps (sections without a title, the button Go to Text, one zoom for page and cards) and the rules of dropping. The Corkboard comes first in the switch; the choice of the author lasts while the book is open. A section cannot be dropped above the first chapter.
+
+**Mockup check.** Mockups 15 and 16, in the table of lane 8-B above, captured in the same way with the `cards` build. The comparison found and fixed the controls (black box over the desk) and a long chapter title that was cut.
+
+**Evidence.** Development container, debug build, synthetic data. Green: core tests, application tests without optional features (403) and with `cards` (418), Clippy with `-D warnings` for both, rustfmt, the Python contract tests; the application smoke of the `cards` build, whose new scenario `src/ui/smoke/cards.rs` turns the feature on and off with a book open and compares the book with the Outline; the keyboard smoke of the same build, which drags a card onto another with a real pointer, undoes it, uses every key of the board, checks the saved files and turns the feature off in Preferences. The layout is tested at 1, 2, 4 and 8 columns. The tests were written with their code; the only failures seen were wrong expectations and rules of the repository (colours outside `page_theme.rs`).
+
+**Not run.** Orca, real GNOME on Wayland, a touch screen, real input methods; Italian smoke of the `cards` build; Flatpak (CI decides).
+
+**Next step.** Lane 8-D: the sections in MARGIN and the sketch on the page.

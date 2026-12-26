@@ -60,6 +60,21 @@ const BINDINGS: &[Binding] = &[
         means: StructureKey::Run(Command::ToChapter),
         label: || gettext("Make a section a chapter"),
     },
+    // The two conversions once more, for the cards, where Tab goes to the next one.
+    Binding {
+        key: Key::bracketright,
+        held: ModifierType::CONTROL_MASK,
+        accelerator: "<Primary>bracketright",
+        means: StructureKey::Run(Command::ToSection),
+        label: || gettext("Make a chapter a section"),
+    },
+    Binding {
+        key: Key::bracketleft,
+        held: ModifierType::CONTROL_MASK,
+        accelerator: "<Primary>bracketleft",
+        means: StructureKey::Run(Command::ToChapter),
+        label: || gettext("Make a section a chapter"),
+    },
     Binding {
         key: Key::Up,
         held: SHIFT_CONTROL,

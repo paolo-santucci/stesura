@@ -70,7 +70,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 
 /// A build with no optional module: no Preferences entry, and exactly the
 /// Format, Chapter and output sections in the main menu (FR-18, FR-32).
-#[cfg(not(feature = "fixture"))]
+#[cfg(not(any(feature = "cards", feature = "fixture")))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
     assert!(!rig.state.preferences.has_content());
@@ -251,7 +251,7 @@ pub(super) fn run() {
         .build();
     app.register(None::<&gio::Cancellable>)
         .expect("the preferences toggle smoke application registers");
-    #[cfg(not(feature = "fixture"))]
+    #[cfg(not(any(feature = "cards", feature = "fixture")))]
     without_modules(&app);
     #[cfg(feature = "fixture")]
     with_fixture::run(&app);

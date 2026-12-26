@@ -244,6 +244,50 @@ fn a_section_becomes_a_chapter_and_a_chapter_a_section_in_one_step_each() {
 }
 
 #[test]
+fn a_section_alone_becomes_a_chapter_after_any_other_in_one_step() {
+    let mut book = fixture(&[(Some("First"), THREE), (Some("Last"), "four")]);
+    book.sketch(0, 0, "He arrives");
+    let before = shape(&book.saved());
+    let (first, last) = (book.ids[0], book.ids[1]);
+
+    // Out of the start of a chapter, which keeps its title and the rest.
+    let step = book
+        .session
+        .section_to_own_chapter(book.at(0, 0), last)
+        .unwrap()
+        .unwrap();
+    let outline = book.saved();
+    assert_eq!(
+        openings(&outline),
+        [vec!["two", "three"], vec!["four"], vec!["one"]]
+    );
+    assert_eq!(outline[0].title.as_deref(), Some("First"));
+    assert_eq!(outline[2].sketch, "He arrives");
+    assert_eq!(step.caret.chapter, outline[2].id);
+    book.session.undo().unwrap();
+    assert_eq!(shape(&book.saved()), before);
+
+    // Right after its own chapter: the sections after it stay behind.
+    book.session
+        .section_to_own_chapter(book.at(0, 1), first)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        openings(&book.saved()),
+        [vec!["one", "three"], vec!["two"], vec!["four"]]
+    );
+    book.session.undo().unwrap();
+    assert_eq!(shape(&book.saved()), before);
+
+    // The only section of a chapter is that chapter.
+    assert!(matches!(
+        book.session.section_to_own_chapter(book.at(1, 0), last),
+        Err(SessionError::Rejected(Error::InvalidStructuralEdit))
+    ));
+    assert_eq!(shape(&book.saved()), before);
+}
+
+#[test]
 fn a_chapter_joins_any_other_and_loses_nothing() {
     let mut book = fixture(&[
         (Some("A"), "a"),

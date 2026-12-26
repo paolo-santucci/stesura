@@ -68,6 +68,24 @@ impl SketchField {
         &self.text
     }
 
+    /// Lets the words in place of the text take more than one line. For a field
+    /// that is high enough for them from the start.
+    #[cfg(feature = "cards")]
+    pub(super) fn wrap_prompt(&self) {
+        self.prompt.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        self.prompt.set_wrap(true);
+    }
+
+    /// Whether the caret is at the start and at the end of the text, with nothing
+    /// selected, so that an arrow key leaves the field.
+    #[cfg(feature = "cards")]
+    pub(super) fn caret_ends(&self) -> (bool, bool) {
+        let buffer = self.text.buffer();
+        let caret = buffer.iter_at_mark(&buffer.get_insert());
+        let alone = !buffer.has_selection();
+        (alone && caret.is_start(), alone && caret.is_end())
+    }
+
     /// Names the field for assistive technology.
     pub(super) fn set_name(&self, name: &str) {
         let label = gtk::accessible::Property::Label(name);

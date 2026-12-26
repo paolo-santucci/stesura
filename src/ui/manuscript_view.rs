@@ -51,8 +51,9 @@ use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
 use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
+use super::look;
 use super::page_glide::{PageGlide, Travel};
-use super::page_theme::{self, Color, Desk, PageTheme, BODY_SIZE_PX};
+use super::page_theme::{self, Color, Desk, PageTheme};
 use super::selection_rows::selection_rows;
 use super::sheet_fill::{self, FillSizes};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
@@ -324,6 +325,7 @@ mod imp {
                     view.imp().refresh_theme();
                 }
             });
+            look::connect_changed(&*view, |view| view.imp().refresh_theme());
             self.refresh_theme();
         }
     }
@@ -452,14 +454,14 @@ mod imp {
         /// Rebuilds the theme from the system settings, reloads the page
         /// stylesheet and redraws.
         pub(super) fn refresh_theme(&self) {
-            let theme = PageTheme::of_system();
+            let theme = PageTheme::current();
             self.theme.set(theme);
             page_theme::install(&theme, self.zoom.get());
             self.apply_layout();
         }
 
         pub(super) fn metrics(&self) -> SheetMetrics {
-            sheet_metrics(&self.theme.get(), head_reserve(BODY_SIZE_PX))
+            sheet_metrics(&self.theme.get(), head_reserve(self.theme.get().body_px))
         }
 
         /// Re-reads every margin and the sizes of the paragraph tags for the
@@ -469,7 +471,7 @@ mod imp {
             apply_metrics(
                 &view.buffer().tag_table(),
                 &self.theme.get(),
-                TagMetrics::new(BODY_SIZE_PX, self.zoom.get()),
+                TagMetrics::new(self.theme.get().body_px, self.zoom.get()),
             );
             let desk_top = f64::from(self.theme.get().desk_top);
             view.set_top_margin(top_margin(&self.metrics(), desk_top, self.zoom.get()));
@@ -524,7 +526,8 @@ mod imp {
             let view = self.obj();
             let scroll = view.vadjustment().map(|scroll| scroll.value());
             let zoom = self.zoom.get();
-            let gap = TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&self.theme.get());
+            let gap =
+                TagMetrics::new(self.theme.get().body_px, zoom).chapter_gap_px(&self.theme.get());
             let starts = self.start_iters();
             let was_empty = self.last_is_empty.get();
             let is_empty = sheet_fill::pass_last_gap(&view.buffer(), &starts, was_empty, gap);
@@ -590,7 +593,7 @@ mod imp {
             let sizes = FillSizes {
                 min_height: self.min_sheet_height(),
                 padding: above + below,
-                chapter_gap: TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme),
+                chapter_gap: TagMetrics::new(self.theme.get().body_px, zoom).chapter_gap_px(&theme),
             };
             // The iterators stay valid: tags do not change the text.
             let starts = self.start_iters();
@@ -737,7 +740,7 @@ mod imp {
             let (left, right) = column_margins(&self.metrics(), self.zoom.get(), width);
             // A stanza tag replaces the view's side margins, so it carries them too.
             if let Some(poetry) = view.buffer().tag_table().lookup(POETRY) {
-                let metrics = TagMetrics::new(BODY_SIZE_PX, self.zoom.get());
+                let metrics = TagMetrics::new(self.theme.get().body_px, self.zoom.get());
                 let (tag_left, tag_right) = poetry_margins(metrics, left, right);
                 poetry.set_left_margin(tag_left);
                 poetry.set_right_margin(tag_right);
@@ -1025,10 +1028,11 @@ impl ManuscriptView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::page_theme::{Contrast, Profile};
+    use crate::ui::page_theme::Contrast;
     use std::cell::Cell;
     use std::fs;
     use std::path::{Path, PathBuf};
+    use stesura_core::page_look::PageProfile as Profile;
 
     /// Sheet extents of `count` chapters, each 500 px tall on a 600 px pitch.
     fn span(index: usize) -> (f64, f64) {
@@ -1088,7 +1092,10 @@ mod tests {
     #[test]
     fn the_first_sheet_reaches_pad_top_plus_the_head_reserve_above_its_text() {
         // FR-22: pad-top, then 4 em, the number, the title line and 2 em, before the first line.
-        let metrics = sheet_metrics(&PageTheme::paper(), head_reserve(BODY_SIZE_PX));
+        let metrics = sheet_metrics(
+            &PageTheme::paper(),
+            head_reserve(PageTheme::paper().body_px),
+        );
         assert_eq!(top_margin(&metrics, 0.0, 1.0), 225);
     }
 
@@ -1099,9 +1106,9 @@ mod tests {
         // them, at every zoom.
         use crate::ui::format_tags::TagMetrics;
         let theme = PageTheme::paper();
-        let metrics = sheet_metrics(&theme, head_reserve(BODY_SIZE_PX));
+        let metrics = sheet_metrics(&theme, head_reserve(PageTheme::paper().body_px));
         for zoom in [0.5, 1.0, 2.0] {
-            let gap = TagMetrics::new(BODY_SIZE_PX, zoom).chapter_gap_px(&theme);
+            let gap = TagMetrics::new(PageTheme::paper().body_px, zoom).chapter_gap_px(&theme);
             let reach = (metrics.pad_bottom
                 + metrics.head_below
                 + metrics.head_above

@@ -178,8 +178,4 @@ impl PageSurface for PagedSurface {
     fn book_changed(&self) {
         self.view.mark_stale();
     }
-
-    fn page_format_changed(&self) {
-        self.view.take_page_format();
-    }
 }

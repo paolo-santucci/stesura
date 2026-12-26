@@ -32,7 +32,9 @@ mod main_menu;
 use self::corner::{Corner, StatusState};
 use self::main_menu::MainMenu;
 use super::accelerators::label_of;
+use super::app_actions;
 use super::book_pane::BookPane;
+use super::brighter;
 use super::corner_status::{placement, CornerText, Placement, COMPACT_BREAKPOINT_SP};
 use super::hosts::menu_host::MenuHost;
 use super::hosts::slots::{order_of, MANUSCRIPT_VIEW, VIEW_ORDER};
@@ -467,6 +469,9 @@ fn pane_splits(
     book.widget().set_vexpand(true);
     book_sidebar.append(book.widget());
     book_sidebar.append(&left.footer);
+    for pane in [&book_sidebar, &margin_sidebar] {
+        pane.add_css_class(brighter::PANE_CLASS);
+    }
 
     let margin_split = adw::OverlaySplitView::builder()
         .sidebar_position(gtk::PackType::End)
@@ -510,6 +515,7 @@ fn pack_header(
     let start = gtk::Box::new(gtk::Orientation::Horizontal, HEADER_SPACING);
     start.append(&book_toggle);
     header.pack_start(&start);
+    header.pack_end(&app_actions::leave_full_screen_button());
     header.pack_end(main_menu.button());
     header.pack_end(&margin_toggle);
     start

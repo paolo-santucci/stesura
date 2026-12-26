@@ -15,7 +15,7 @@ use super::geometry::PageSize;
 use crate::ui::chapter_heads::{head_attributes, HEAD_ABOVE_EM, HEAD_BELOW_EM};
 use crate::ui::chapter_label::Heading;
 use crate::ui::format_tags::{BODY_INDENT_EM, POETRY_INSET_EM, SCENE_BREAK_SPACE_EM};
-use crate::ui::page_theme::{Color, PageTheme, BODY_FONTS, BODY_LINE_HEIGHT, BODY_SIZE_PX};
+use crate::ui::page_theme::{Color, PageTheme, BODY_LINE_HEIGHT};
 
 /// Page units as Pango units.
 pub(super) fn units(value: f64) -> i32 {
@@ -52,6 +52,8 @@ pub(super) struct SetParagraph {
     pub(super) lines: Vec<SetLine>,
     /// Left edge of the layout from that of the text.
     pub(super) inset: f64,
+    /// Space between the last line and the sketch under it.
+    sketch_gap: i32,
 }
 
 impl SetParagraph {
@@ -59,7 +61,7 @@ impl SetParagraph {
     pub(super) fn sketch_top(&self) -> f64 {
         let last = self.lines.last().map_or(0, |line| line.box_height);
         match &self.paragraph.sketch {
-            Some(sketch) if !sketch.is_blank => pixels(last) + SKETCH_GAP,
+            Some(sketch) if !sketch.is_blank => pixels(last + self.sketch_gap),
             _ => 0.0,
         }
     }
@@ -144,23 +146,24 @@ fn ink(colour: Color) -> pango::Attribute {
     pango::AttrColor::new_foreground(channel(colour.r), channel(colour.g), channel(colour.b)).into()
 }
 
-/// Width at the right of a sketch under the text, for the button that closes it.
-pub(super) const DISMISS_WIDTH: f64 = 6.0 * BODY_SIZE_PX;
+/// Width at the right of a sketch under the text, for the button that closes it, in
+/// em of the text.
+const DISMISS_WIDTH_EM: f64 = 6.0;
 /// Space between the text and the sketch under it, as on the continuous page.
-const SKETCH_GAP: f64 = 0.5 * BODY_SIZE_PX;
+const SKETCH_GAP_EM: f64 = 0.5;
 /// Lines of the longest sketch on a page: with a chapter head and a line of text it
 /// takes less than the page. The Structure view and MARGIN have all of it.
 const SKETCH_LINES: usize = 10;
 
-/// The font of the text, `size` page units high.
-fn font(size: f64) -> pango::FontDescription {
-    let mut font = pango::FontDescription::new();
-    font.set_family(BODY_FONTS);
-    font.set_absolute_size(size * f64::from(pango::SCALE));
-    font
-}
-
 impl Typesetter {
+    /// The font of the text, `size` page units high.
+    fn font(&self, size: f64) -> pango::FontDescription {
+        let mut font = pango::FontDescription::new();
+        font.set_family(&self.theme.font_families());
+        font.set_absolute_size(size * f64::from(pango::SCALE));
+        font
+    }
+
     /// Sets text on `page` with the fonts of `context`; `language` is the tag of
     /// the book's language.
     pub(super) fn new(
@@ -193,24 +196,27 @@ impl Typesetter {
     /// Height of the letters of the text, from the top of the highest to the bottom
     /// of the lowest, in page units.
     pub(super) fn letter_height(&self) -> f64 {
-        let metrics = self.context.metrics(Some(&font(BODY_SIZE_PX)), None);
+        let metrics = self
+            .context
+            .metrics(Some(&self.font(self.theme.body_px)), None);
         pixels(metrics.ascent() + metrics.descent())
     }
 
-    /// Takes sheets of the size of `page`; what is already set keeps the old one.
-    pub(super) fn set_page(&mut self, page: PageSize) {
+    /// Takes the look of `theme` and sheets of the size of `page`; what is already set
+    /// keeps the old ones.
+    pub(super) fn set_look(&mut self, theme: PageTheme, page: PageSize) {
+        self.theme = theme;
         self.page = page;
     }
 
-    /// Takes the colours of `theme`; what is already set keeps the old ones.
-    pub(super) fn set_theme(&mut self, theme: PageTheme) {
-        self.theme = theme;
+    fn sketch_gap(&self) -> i32 {
+        units(SKETCH_GAP_EM * self.theme.body_px)
     }
 
     /// The text of a chapter head, set at zoom 1.
     pub(super) fn head_attributes(&self, heading: &Heading) -> pango::AttrList {
-        let attributes = head_attributes(&heading.number, self.theme.ink_muted, BODY_SIZE_PX);
-        attributes.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
+        let attributes = head_attributes(&heading.number, self.theme.ink_muted, self.theme.body_px);
+        attributes.insert(pango::AttrFontDesc::new(&self.font(self.theme.body_px)));
         attributes
     }
 
@@ -223,14 +229,14 @@ impl Typesetter {
         layout.set_width(units(self.page.body_width()));
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_attributes(Some(&self.head_attributes(heading)));
-        let space = units((HEAD_ABOVE_EM + HEAD_BELOW_EM) * BODY_SIZE_PX);
+        let space = units((HEAD_ABOVE_EM + HEAD_BELOW_EM) * self.theme.body_px);
         (space + layout.size().1).min(self.body() / 2)
     }
 
     /// The text of a page number, centred on the page.
     pub(super) fn page_number(&self, number: usize) -> pango::Layout {
         let layout = pango::Layout::new(&self.context);
-        layout.set_font_description(Some(&font(NUMBER_SIZE_EM * BODY_SIZE_PX)));
+        layout.set_font_description(Some(&self.font(NUMBER_SIZE_EM * self.theme.body_px)));
         layout.set_text(&number.to_string());
         layout.set_width(units(self.page.body_width()));
         layout.set_alignment(pango::Alignment::Center);
@@ -240,17 +246,21 @@ impl Typesetter {
     /// The look of a sketch, set at zoom 1.
     pub(super) fn sketch_attributes(&self) -> pango::AttrList {
         let list = pango::AttrList::new();
-        list.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
+        list.insert(pango::AttrFontDesc::new(&self.font(self.theme.body_px)));
         list.insert(pango::AttrInt::new_style(pango::Style::Italic));
         list.insert(ink(self.theme.ink_muted));
-        let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        let line_height = units(BODY_LINE_HEIGHT * self.theme.body_px);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
         list
     }
 
     /// The width a sketch has on the page.
     pub(super) fn sketch_width(&self, is_blank: bool) -> f64 {
-        let side = if is_blank { 0.0 } else { DISMISS_WIDTH };
+        let side = if is_blank {
+            0.0
+        } else {
+            DISMISS_WIDTH_EM * self.theme.body_px
+        };
         self.page.body_width() - side
     }
 
@@ -286,13 +296,13 @@ impl Typesetter {
             None => Vec::new(),
         };
         let display = Display::new(&paragraph, &hyphens);
-        let em = BODY_SIZE_PX;
+        let em = self.theme.body_px;
         let inset = match paragraph.setting {
             Setting::Verse => POETRY_INSET_EM * em,
             _ => 0.0,
         };
         let layout = pango::Layout::new(&self.context);
-        layout.set_font_description(Some(&font(em)));
+        layout.set_font_description(Some(&self.font(em)));
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_width(units(self.page.body_width() - 2.0 * inset));
         layout.set_justify(justified);
@@ -314,7 +324,7 @@ impl Typesetter {
             last.height += if sketch.is_blank {
                 (height - last.box_height).max(0)
             } else {
-                height + units(SKETCH_GAP)
+                height + self.sketch_gap()
             };
         }
         SetParagraph {
@@ -323,12 +333,13 @@ impl Typesetter {
             layout,
             lines,
             inset,
+            sketch_gap: self.sketch_gap(),
         }
     }
 
     fn attributes(&self, paragraph: &Paragraph, display: &Display) -> pango::AttrList {
         let list = pango::AttrList::new();
-        let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        let line_height = units(BODY_LINE_HEIGHT * self.theme.body_px);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
         let over = |mut attribute: pango::Attribute, bytes: Range<usize>| {
             attribute.set_start_index(u32::try_from(bytes.start).unwrap_or(u32::MAX));

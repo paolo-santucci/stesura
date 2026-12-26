@@ -96,7 +96,7 @@ impl PreviewDialog {
         picture.add_css_class("page-sheet");
         // Gives the picture the shape of a page, so that its edge is the page's.
         let sheet = gtk::AspectFrame::builder()
-            .ratio((1.0 / book.format.height_ratio()) as f32)
+            .ratio((1.0 / book.settings.format.height_ratio()) as f32)
             .obey_child(false)
             .child(&picture)
             .margin_top(PAGE_MARGIN)

@@ -24,6 +24,7 @@ use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::{Choice, GoToPopover};
 use super::go_to_place::GoToPlace;
+use super::look;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
@@ -246,7 +247,7 @@ pub(super) struct Chrome {
 
 /// The action names this module owns, without the `win.` prefix, in the order of
 /// spec 5.1.11. Each one reports `Line::Action` when it runs.
-const OWN_ACTIONS: [&str; 11] = [
+const OWN_ACTIONS: [&str; 10] = [
     "toggle-book-pane",
     "toggle-margin-pane",
     "next-region",
@@ -257,13 +258,12 @@ const OWN_ACTIONS: [&str; 11] = [
     "zoom-in",
     "zoom-out",
     "zoom-reset",
-    "show-shortcuts",
 ];
 
 /// An action name and what it does.
 type Handler = (&'static str, fn(&Rc<NavigationActions>));
 
-/// The 11 actions, kept so their sensitivity can follow the caret and the zoom.
+/// The 10 actions, kept so their sensitivity can follow the caret and the zoom.
 struct Actions {
     previous_chapter: gio::SimpleAction,
     next_chapter: gio::SimpleAction,
@@ -306,8 +306,7 @@ fn current_policy() -> DimPolicy {
         high_contrast: adw::StyleManager::default().is_high_contrast(),
         animations: gtk::Settings::default()
             .is_none_or(|settings| settings.is_gtk_enable_animations()),
-        // CANON GAP: bible 5 names Brighter Interface but no setting reads it yet.
-        brighter: false,
+        brighter: look::current().device.brighter_writing,
     }
 }
 
@@ -377,7 +376,7 @@ impl NavigationActions {
     /// Creates the 11 actions. Each activation reports its name to the
     /// keyboard smoke after the handler ran, so a report line proves the effect.
     fn build_actions(weak: &Weak<NavigationActions>) -> Actions {
-        let handlers: [Handler; 11] = [
+        let handlers: [Handler; 10] = [
             ("toggle-book-pane", |this| this.toggle_pane(true)),
             ("toggle-margin-pane", |this| this.toggle_pane(false)),
             ("next-region", |this| this.move_region(true)),
@@ -388,7 +387,6 @@ impl NavigationActions {
             ("zoom-in", |this| this.change_zoom(zoom_in)),
             ("zoom-out", |this| this.change_zoom(zoom_out)),
             ("zoom-reset", |this| this.change_zoom(|_| ZOOM_DEFAULT)),
-            ("show-shortcuts", |this| this.show_shortcuts()),
         ];
         let mut all = Vec::with_capacity(handlers.len());
         for (name, handler) in handlers {
@@ -924,7 +922,8 @@ impl NavigationActions {
 
     /// Ctrl+question (FR-58): the shortcuts dialog, built from the table. The
     /// dialog is an excursion: the caret and scroll return when it closes (FR-50).
-    fn show_shortcuts(self: &Rc<Self>) {
+    /// Lists the shortcuts of the open book and of the features it has on.
+    pub(super) fn show_shortcuts(self: &Rc<Self>) {
         // A row is listed only for an action the window or the application
         // has, so a feature or page that is not built adds no dead key.
         let window = self.window();

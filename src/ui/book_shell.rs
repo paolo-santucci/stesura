@@ -11,13 +11,11 @@
 //! set once for the window by [`install_accelerators`]; only the navigation
 //! actions clear and set their own per book.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::gio;
-use stesura_core::page_format::PageFormat;
 use stesura_core::storage::Library;
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
@@ -72,7 +70,6 @@ impl BookShell {
     /// Connects the book's page and installs its actions on `window`.
     ///
     /// * `library`: where the spelling settings are.
-    /// * `page_format`: the size of the pages in use, which can change later.
     /// * `memory`: the caret memory of the whole run, shared by every book.
     /// * `show_toast`: presents a toast in the window's overlay.
     pub(super) fn install(
@@ -80,7 +77,6 @@ impl BookShell {
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         library: Library,
-        page_format: Rc<Cell<PageFormat>>,
         memory: Rc<CaretMemory>,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Self {
@@ -171,18 +167,13 @@ impl BookShell {
         return_to_text::install(editor);
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
-        hosts.pages.set_text(page_text(
-            editor,
-            &sketches,
-            &page_format,
-            copy,
-            paste,
-            context_menu,
-        ));
+        hosts
+            .pages
+            .set_text(page_text(editor, &sketches, copy, paste, context_menu));
         hosts.pages.install_action(window);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
-        let output = OutputTools::install(editor, window, app, page_format, show_toast);
+        let output = OutputTools::install(editor, window, app, show_toast);
 
         Self {
             edit_actions,
@@ -269,7 +260,6 @@ impl BookShell {
 fn page_text(
     editor: &Rc<BookEditor>,
     sketches: &Rc<SketchPage>,
-    page_format: &Rc<Cell<PageFormat>>,
     copy: CopyHandler,
     paste: PasteHandler,
     menu: gio::Menu,
@@ -279,7 +269,6 @@ fn page_text(
     PageText {
         buffer: editor.view().buffer(),
         language: editor.session().borrow().manifest().book.language.clone(),
-        page_format: Rc::clone(page_format),
         // The session is borrowed while it changes the text; a layout that asks
         // then has to ask again later.
         book: Rc::new(move || {

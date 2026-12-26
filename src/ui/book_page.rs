@@ -24,7 +24,7 @@ use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
 use super::page_area::PageArea;
-use super::page_theme::{PageTheme, BODY_SIZE_PX};
+use super::page_theme::PageTheme;
 use super::project_window::ProjectPage;
 use super::save_banner::{BannerAction, SaveBanner};
 
@@ -40,11 +40,11 @@ pub(super) fn build(
     on_banner_action: impl Fn(BannerAction) + 'static,
     toast: Rc<dyn Fn(&str)>,
 ) -> (Page, ChapterHeads) {
-    let theme = PageTheme::paper();
+    let theme = PageTheme::current();
     let view = ManuscriptView::new();
     // The name the keyboard smoke reports for the focus of the page.
     view.set_widget_name("editor");
-    let tags = build_tag_table(&theme, TagMetrics::new(BODY_SIZE_PX, 1.0));
+    let tags = build_tag_table(&theme, TagMetrics::new(theme.body_px, 1.0));
     view.set_buffer(Some(&gtk::TextBuffer::new(Some(&tags))));
 
     let area = PageArea::new(&view);

@@ -20,6 +20,7 @@ use crate::document::fragment::with_fresh_identifiers;
 use crate::document::model::{Body, ChapterDocument, DarlingId, SectionId, SectionMark};
 use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists};
 use crate::markdown::{parse_body, parse_item_body, serialise_body};
+use std::ops::Range;
 
 /// How many scalars of the text on each side of a cut its origin keeps.
 const CONTEXT: usize = 40;
@@ -57,26 +58,10 @@ impl EditingSession {
         let known = darlings.len();
         for (index, range) in self.chapter_ranges(start, end)? {
             let chapter = &self.live.chapters()[index];
-            let fragment = chapter.fragment(range.clone())?;
-            if !holds_text(&fragment) {
-                continue;
+            if let Some(darling) = passage_darling(chapter, range, order, cut)? {
+                darlings.push(darling);
+                order = order.saturating_add(1);
             }
-            let text: Vec<char> = chapter.body().visible_text().chars().collect();
-            darlings.push(Darling {
-                id: DarlingId::new(),
-                kind: DarlingKind::Passage,
-                cut,
-                origin: Some(DarlingOrigin {
-                    chapter: chapter.id(),
-                    title: chapter.title().map(str::to_owned),
-                    section: section_at(chapter, range.start),
-                    before: words_before(&text[..range.start]),
-                    after: words_after(&text[range.end..]),
-                }),
-                order,
-                body: item_body(&fragment),
-            });
-            order = order.saturating_add(1);
         }
         if darlings.len() == known {
             return Ok(EditOutcome::Unchanged);
@@ -204,6 +189,39 @@ impl EditingSession {
             CompositeStep::Structure(request),
         ])
     }
+}
+
+/// The Darling that keeps the text of `range` in `chapter`, dated `cut`; `None` for
+/// a passage without a word in it.
+///
+/// # Errors
+/// [`Error::InvalidLocation`] for a range past the text, and
+/// [`Error::ProtectedContent`] for one with content this build does not edit.
+pub(super) fn passage_darling(
+    chapter: &ChapterDocument,
+    range: Range<usize>,
+    order: i64,
+    cut: Option<CutDate>,
+) -> Result<Option<Darling>> {
+    let fragment = chapter.fragment(range.clone())?;
+    if !holds_text(&fragment) {
+        return Ok(None);
+    }
+    let text: Vec<char> = chapter.body().visible_text().chars().collect();
+    Ok(Some(Darling {
+        id: DarlingId::new(),
+        kind: DarlingKind::Passage,
+        cut,
+        origin: Some(DarlingOrigin {
+            chapter: chapter.id(),
+            title: chapter.title().map(str::to_owned),
+            section: section_at(chapter, range.start),
+            before: words_before(&text[..range.start]),
+            after: words_after(&text[range.end..]),
+        }),
+        order,
+        body: item_body(&fragment),
+    }))
 }
 
 /// The Darling that keeps the text of a chapter leaving the book, dated `cut` and

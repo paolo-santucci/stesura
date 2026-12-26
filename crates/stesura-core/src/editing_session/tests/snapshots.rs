@@ -53,6 +53,13 @@ impl Rig {
         edit(&mut self.session, point, point, text);
     }
 
+    /// What Take Snapshot does: save, then the library alone.
+    fn take(&mut self) -> Option<SnapshotInfo> {
+        self.session.flush_and_wait().unwrap();
+        let now = self.days.now().unwrap();
+        self.library.take_manual_snapshot(self.id, now).unwrap()
+    }
+
     fn list(&self) -> Vec<SnapshotInfo> {
         self.library.snapshots(self.id).unwrap().snapshots
     }
@@ -144,18 +151,18 @@ fn a_day_snapshot_that_fails_does_not_hold_back_the_text() {
 fn a_snapshot_the_author_asks_for_holds_what_is_not_saved_yet() {
     let mut rig = rig(&["one"]);
     rig.type_at(0, "A ");
-    let taken = rig.session.take_snapshot().unwrap().unwrap();
+    let taken = rig.take().unwrap();
     assert_eq!(taken.kind, SnapshotKind::Manual);
     assert_eq!(taken.words, 2);
     assert_eq!(old_texts(&rig.read(0)), ["A one"]);
-    assert_eq!(rig.session.take_snapshot().unwrap(), None);
+    assert_eq!(rig.take(), None);
     assert_eq!(rig.kinds(), [SnapshotKind::Manual, SnapshotKind::Daily]);
 }
 
 #[test]
 fn restoring_the_book_is_one_step_with_a_snapshot_before_it() {
     let mut rig = rig(&["one", "two"]);
-    let _ = rig.session.take_snapshot().unwrap().unwrap();
+    let _ = rig.take().unwrap();
     let snapshot = rig.read(0);
     rig.type_at(0, "A ");
     let first = rig.chapters[0];
@@ -203,7 +210,7 @@ fn editing_after_a_restore_and_undoing_it_all_returns_to_the_start() {
     fs::write(&file, "a\n\n***\n\nb").unwrap();
     rig.session = EditingSession::open(rig.library.clone(), rig.id).unwrap();
     rig.session.set_calendar(rig.days.clone());
-    let _ = rig.session.take_snapshot().unwrap().unwrap();
+    let _ = rig.take().unwrap();
     let snapshot = rig.read(0);
     rig.type_at(0, "X");
     let edited = rig.saved();
@@ -225,7 +232,7 @@ fn editing_after_a_restore_and_undoing_it_all_returns_to_the_start() {
 #[test]
 fn restoring_what_is_already_there_does_nothing() {
     let mut rig = rig(&["one", "two"]);
-    let _ = rig.session.take_snapshot().unwrap().unwrap();
+    let _ = rig.take().unwrap();
     let snapshot = rig.read(0);
     for scope in [RestoreScope::Book, RestoreScope::Chapter(rig.chapters[1])] {
         let restored = rig.session.restore_snapshot(&snapshot, scope, None);
@@ -238,7 +245,7 @@ fn restoring_what_is_already_there_does_nothing() {
 #[test]
 fn nothing_is_restored_without_a_snapshot_of_now() {
     let mut rig = rig(&["one", "two"]);
-    let _ = rig.session.take_snapshot().unwrap().unwrap();
+    let _ = rig.take().unwrap();
     let snapshot = rig.read(0);
     rig.type_at(0, "A ");
     rig.session.flush_and_wait().unwrap();
@@ -254,4 +261,26 @@ fn nothing_is_restored_without_a_snapshot_of_now() {
         Err(SessionError::Rejected(Error::InvalidSnapshot))
     ));
     assert_eq!(rig.saved(), ["A one", "two"]);
+}
+
+#[test]
+fn a_passage_of_a_snapshot_goes_to_the_darlings_and_the_text_stays() {
+    let mut rig = rig(&["one two three"]);
+    let _ = rig.take().unwrap();
+    let snapshot = rig.read(0);
+    let chapter = snapshot.chapter(rig.chapters[0]).unwrap();
+    rig.type_at(0, "A ");
+    let words = rig.session.keep_in_darlings(&chapter, 4..7, None).unwrap();
+    assert!(matches!(words, EditOutcome::Applied { .. }));
+    assert_eq!(rig.saved(), ["A one two three"]);
+    let darlings = rig.session.manuscript().items().darlings().to_vec();
+    assert_eq!(darlings[0].reading_text(), "two");
+    assert!(undo(&mut rig.session));
+    assert!(rig.session.manuscript().items().darlings().is_empty());
+    assert_eq!(rig.saved(), ["A one two three"]);
+
+    let nothing = rig.session.keep_in_darlings(&chapter, 3..4, None);
+    assert_eq!(nothing.unwrap(), EditOutcome::Unchanged);
+    let past = rig.session.keep_in_darlings(&chapter, 4..99, None);
+    assert!(matches!(past, Err(Error::InvalidLocation)));
 }

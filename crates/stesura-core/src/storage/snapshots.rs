@@ -469,6 +469,17 @@ impl Library {
         Ok(Some(info))
     }
 
+    /// Takes a manual snapshot of book `id` as it is on disk, which it reads for
+    /// that. It needs no session, so it can run off the main thread; text the
+    /// session has not saved yet is not in it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Library::load`] and [`Library::take_snapshot`].
+    pub fn take_manual_snapshot(&self, id: Uuid, moment: Moment) -> Result<Option<SnapshotInfo>> {
+        self.take_snapshot(&self.load(id)?, SnapshotKind::Manual, moment)
+    }
+
     /// Takes the snapshot of the day of `moment`, unless the book has one, and
     /// then lets the ones go whose time is over (STO-08). Call it before the first
     /// change of the day is written: `opened` is the book as it was until then.

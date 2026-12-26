@@ -6,11 +6,13 @@
 //! holds back the text; the application asks for it with
 //! [`EditingSession::take_day_failure`] and tells the author.
 
-use super::darlings::chapter_darling;
+use super::darlings::{chapter_darling, passage_darling};
 use super::*;
 use crate::calendar::Calendar;
+use crate::document::model::ChapterDocument;
 use crate::document::CutDate;
 use crate::storage::{ChapterReplacement, Snapshot, SnapshotInfo, SnapshotKind};
+use std::ops::Range;
 
 /// The daily snapshot as the session follows it.
 #[derive(Default)]
@@ -78,17 +80,35 @@ impl EditingSession {
         Ok(())
     }
 
-    /// Takes a snapshot of the book as it is now, saving it first. `None` when the
-    /// last snapshot was manual too and nothing has changed since.
+    /// Copies the text of `range` in `chapter`, a chapter of a snapshot, to the
+    /// Darlings, dated `cut`, as one history entry. The book keeps its text. Memory
+    /// only, like a cut.
+    ///
+    /// A passage without a word in it is [`EditOutcome::Unchanged`].
     ///
     /// # Errors
-    /// [`SessionError::Storage`] when the text cannot be saved, and
-    /// [`SessionError::Rejected`] when the snapshot cannot be written or the system
-    /// has no clock. The text and the history are untouched.
-    pub fn take_snapshot(&mut self) -> std::result::Result<Option<SnapshotInfo>, SessionError> {
-        self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
-        self.snapshot_now(SnapshotKind::Manual)
+    /// [`Error::InvalidLocation`] for a range past the text, and
+    /// [`Error::ProtectedContent`] for one with content this build does not edit.
+    pub fn keep_in_darlings(
+        &mut self,
+        chapter: &ChapterDocument,
+        range: Range<usize>,
+        cut: Option<CutDate>,
+    ) -> Result<EditOutcome> {
+        let items = self.live.items();
+        let order = items.next_darling_order();
+        let Some(darling) = passage_darling(chapter, range, order, cut)? else {
+            return Ok(EditOutcome::Unchanged);
+        };
+        let mut darlings = items.darlings().to_vec();
+        darlings.push(darling);
+        let mut live = self.live.clone();
+        live.set_items(items.with_darlings(darlings)?);
+        let caret = Position {
+            chapter: live.chapters()[0].id(),
+            offset: 0,
+        };
+        Ok(self.record_passage_edit(live, caret, caret, Vec::new()))
     }
 
     fn snapshot_now(

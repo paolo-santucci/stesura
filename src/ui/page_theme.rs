@@ -12,6 +12,7 @@
 //! (`zoom_rule`) in the same provider.
 
 use std::cell::RefCell;
+use std::thread::LocalKey;
 
 use gtk::gdk;
 use stesura_core::page_look::{PageProfile as Profile, PageWidth};
@@ -544,22 +545,31 @@ fn action_rule(theme: &PageTheme) -> String {
     format!(".page-surface .page-action {{\n  color: {colour};\n}}\n")
 }
 
-/// The one zoom rule: the body size times `zoom` (clamped to 50 %..200 %).
+/// The zoom rule of the Manuscript: the body size times `zoom` (clamped to
+/// 50 %..200 %).
 ///
 /// The size is in points, which GTK scales with the system text scale; at
 /// scale 1 it is the size of `theme` in pixels. Only the text matches, not the desk around
 /// it, so the zoom is applied once and every widget on the page inherits the
-/// zoomed size. The title of a page view is [`TITLE_SCALE`] times that.
+/// zoomed size.
 pub(super) fn zoom_rule(theme: &PageTheme, zoom: f64) -> String {
     let size = theme.body_px * POINTS_PER_PX * clamp_zoom(zoom);
-    format!(
-        "textview.page-surface, .page-surface .page-text {{\n  font-size: {:.3}pt;\n}}\n\
-         .page-surface .page-list {{\n  font-size: {:.3}pt;\n}}\n\
-         .page-surface .page-title {{\n  font-size: {:.3}pt;\n}}\n",
-        size,
-        size,
-        TITLE_SCALE * size
-    )
+    format!("textview.page-surface {{\n  font-size: {size:.3}pt;\n}}\n")
+}
+
+/// The sizes of the views that are not the Manuscript, for the zoom of the one on
+/// screen: those of [`zoom_rule`], and the title [`TITLE_SCALE`] times as large.
+pub(super) fn view_stylesheet(theme: &PageTheme, zoom: f64) -> String {
+    let size = theme.body_px * POINTS_PER_PX * clamp_zoom(zoom);
+    let title = TITLE_SCALE * size;
+    let mut css = String::new();
+    #[cfg(feature = "cards")]
+    css.push_str(&super::cards::rules(theme, zoom));
+    css.push_str(&format!(
+        ".page-surface .page-text, .page-surface .page-list {{\n  font-size: {size:.3}pt;\n}}\n\
+         .page-surface .page-title {{\n  font-size: {title:.3}pt;\n}}\n"
+    ));
+    css
 }
 
 /// The whole text of the page provider: theme rules, then the zoom rule.
@@ -567,8 +577,6 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
     css.push_str(&outline_rules(theme));
     css.push_str(&desk_message_rule(theme));
-    #[cfg(feature = "cards")]
-    css.push_str(&super::cards::rules(theme, zoom));
     css.push_str(&pane_muted_rule(theme));
     css.push_str(&zoom_rule(theme, zoom));
     css
@@ -578,6 +586,9 @@ thread_local! {
     /// The one display-level provider of the page stylesheet (GTK objects
     /// stay on the main thread).
     static PAGE_PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
+    /// That of the sizes of the other views, apart so that their zoom does not lay
+    /// out the text of the book again.
+    static VIEW_PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
 }
 
 /// Loads the page stylesheet into the one display-level provider. The first
@@ -587,17 +598,28 @@ thread_local! {
 pub(super) fn install(theme: &PageTheme, zoom: f64) {
     let mut css = page_stylesheet(theme, zoom);
     css.push_str(&action_rule(theme));
-    PAGE_PROVIDER.with(|slot| {
+    load(&PAGE_PROVIDER, &css);
+}
+
+/// Loads [`view_stylesheet`] into a provider of its own, in the same way.
+pub(super) fn install_view(theme: &PageTheme, zoom: f64) {
+    load(&VIEW_PROVIDER, &view_stylesheet(theme, zoom));
+}
+
+/// Loads `css` into the provider of `provider`, which the first call creates and adds
+/// to the default display. Does nothing without a display.
+fn load(provider: &'static LocalKey<RefCell<Option<gtk::CssProvider>>>, css: &str) {
+    provider.with(|slot| {
         let mut slot = slot.borrow_mut();
         if let Some(provider) = slot.as_ref() {
-            provider.load_from_string(&css);
+            provider.load_from_string(css);
             return;
         }
         let Some(display) = gdk::Display::default() else {
             return;
         };
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(&css);
+        provider.load_from_string(css);
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
@@ -864,10 +886,10 @@ mod tests {
             zoom_rule(&PageTheme::paper(), 1.5),
             zoom_rule(&PageTheme::paper(), 1.0)
         );
-        assert!(zoom_rule(&PageTheme::paper(), 1.0)
-            .starts_with("textview.page-surface, .page-surface .page-text {"));
+        assert!(zoom_rule(&PageTheme::paper(), 1.0).starts_with("textview.page-surface {"));
         // The title of a page view: 1.6 times the body.
-        assert!(zoom_rule(&PageTheme::paper(), 1.0).contains("font-size: 20.400pt;"));
+        assert!(view_stylesheet(&PageTheme::paper(), 1.0).contains("font-size: 20.400pt;"));
+        assert!(view_stylesheet(&PageTheme::paper(), 2.0).contains("font-size: 25.500pt;"));
         // 17 px are 12.75 pt.
         assert!(zoom_rule(&PageTheme::paper(), 1.0).contains("font-size: 12.750pt;"));
         assert!(zoom_rule(&PageTheme::paper(), 0.5).contains("font-size: 6.375pt;"));

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:58+0000\n"
+"POT-Creation-Date: 2026-12-26 19:33+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1084,6 +1084,23 @@ msgstr "Lingua"
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
 msgstr "Ortografia"
+
+#: src/ui/preferences/general_page.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface Size"
+msgstr "Dimensione dell’interfaccia"
+
+#: src/ui/preferences/general_page.rs
+msgid "On top of the text size of the system"
+msgstr "In aggiunta alla dimensione del testo del sistema"
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface"
+msgstr "Interfaccia"
 
 #: src/ui/preferences/page_page.rs
 msgid "Follow System"

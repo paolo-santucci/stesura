@@ -46,6 +46,7 @@ mod go_to;
 mod go_to_place;
 mod hosts;
 mod i18n;
+mod interface_size;
 mod layout_memory;
 mod library_dir;
 mod library_text;
@@ -105,6 +106,7 @@ mod style;
 mod title_field;
 mod typing_correction;
 mod undo_toast;
+mod view_zoom;
 mod window;
 mod window_actions;
 

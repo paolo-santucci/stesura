@@ -1,5 +1,5 @@
 //! The General page of Preferences: the language of the spell check (LNG-03,
-//! LNG-04, bible 6.9).
+//! LNG-04, bible 6.9) and the size of the interface (OPT-02).
 //!
 //! The list holds the dictionaries of this build and nothing else, so a language
 //! that can be chosen always works. A choice that cannot be saved goes back to
@@ -8,16 +8,22 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
+use stesura_core::page_look::InterfaceSize;
 use stesura_core::spelling::Language;
 use stesura_core::storage::Library;
 
+use super::setting_rows::{choice_row, Setting};
 use crate::ui::error_text;
+use crate::ui::look;
+use crate::ui::look_store::LookStore;
 
 /// What the page needs to store the language and to tell about it.
 pub(in crate::ui) struct GeneralContext {
     /// The library whose `custom-words.toml` holds the language.
     pub(in crate::ui) library: Library,
+    /// Where the size of the interface is kept, on this computer.
+    pub(in crate::ui) looks: LookStore,
     /// Presents a toast; the window shows it over the dialog.
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
     /// Runs after another language was stored.
@@ -66,6 +72,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .model(&gtk::StringList::new(&names))
         .selected(row_of(stored(&context.library)))
         .build();
+    let interface = interface_group(context);
     let context = context.clone();
     row.connect_selected_notify(move |row| {
         let chosen = language_of(row.selected());
@@ -97,7 +104,32 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .icon_name("preferences-system-symbolic")
         .build();
     page.add(&group);
+    page.add(&interface);
     page
+}
+
+/// CANON GAP (OPT-02): no mockup shows the General page. Decision, assumed: a list of
+/// five sizes in a group of its own, on top of the text size of the system.
+fn interface_group(context: &GeneralContext) -> adw::PreferencesGroup {
+    let name = |size: InterfaceSize| {
+        pgettext("interface size", "{percent} %").replace("{percent}", &size.percent().to_string())
+    };
+    let store = context.looks.clone();
+    let row = choice_row(
+        &gettext("Interface Size"),
+        InterfaceSize::ALL.map(|size| (size, name(size))).into(),
+        Setting {
+            current: || look::current().device.interface_size,
+            store: Rc::new(move |size| store.change_device(|look| look.interface_size = size)),
+        },
+        &context.show_toast,
+    );
+    row.set_subtitle(&gettext("On top of the text size of the system"));
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Interface"))
+        .build();
+    group.add(&row);
+    group
 }
 
 #[cfg(test)]

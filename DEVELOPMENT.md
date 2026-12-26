@@ -2511,3 +2511,20 @@ Requirement IDs: UX-05, UX-06, UX-07, UX-10, EDT-01, EDT-02, EDT-04, EDT-06, EDT
 **Limits.** Many corrections while typing use the 50 steps of Undo faster. A selection over the drop cap is painted on its first line only.
 
 **Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
+
+## Milestone 13, lane 13-F: the size of the interface and the zoom of each view (2026-12-26)
+
+Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that the checkpoint above lists as not done.
+
+**Changes.**
+- *Interface Size.* Preferences, General: 90, 100, 110, 125 or 150 % of the text size of the system, kept on the computer (`page-look.toml`). `src/ui/interface_size.rs` multiplies the resolution of the type that GTK has from the system, so every window and dialog follows at once.
+- *Zoom of each view.* `src/ui/view_zoom.rs` keeps one zoom for Notes, Structure and Darlings each, beside the one that each page layout has. The zoom keys and buttons act on the view on screen. The next book opens with the same zooms (`window.toml`).
+- *One file, several writers.* `DeviceSettings::change_window_layout` reads, changes and writes under one lock, so a book that closes no longer puts back what another part of the application wrote, such as the zoom of the library (LIB-06, lane 13-C).
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the five sizes and their place; the page grows with the interface, as it does with the text size of the system; the cards have the zoom of Structure, between 50 and 150 %.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1120 plus 4 integration tests and 459 application unit tests with `cards,page-views`, 0 failed. The application smoke and the keyboard smoke of the default, `cards`, `fixture` and `page-views` builds; each application smoke equals its golden file apart from the accessibility line. Clippy with `-D warnings`, rustfmt and the Python contract tests. New checks in the smoke: each view keeps its own zoom and the next book has the same; a size chosen in Preferences changes the resolution, and 100 % gives back that of the system. They were written with the code and not seen to fail for the lack of it. Not run: CI, the Flatpak, the release profile, real GNOME, Orca.
+
+**Mockup check.** No mockup shows the General page: recorded as "no mockup". `tests/capture_mockups.py --only preferences-general` captured it from the debug build under Xvfb, and it was looked at. Mockup 22 was captured again and has not changed.
+
+**Limits.** While the size is not 100 %, a change of the text size in the system settings is taken at the next start or at the next choice in Preferences.

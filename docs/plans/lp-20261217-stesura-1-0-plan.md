@@ -206,7 +206,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-18 | No Page Kind… item | 08 | DOC-04 | 13-D |
 | G-19 | No Find and Replace or header search button | 10 | FIND-01 | 13-E |
 | G-20 | Closed by 13-F, except the drop cap in the continuous view (T-3, `CANON GAP`) | 04, 05, 22 | UX-05, UX-06, EDT-04 | 13-F |
-| G-21 | Closed by 13-F for the pages General, Page and Shortcuts, except the language and the size of the interface (OPT-02; the language comes with LNG-01) and the opening of new books (13-B) | 21, 22 | OPT-02, OPT-04, UX-10 | 13-F |
+| G-21 | Closed by 13-F for the pages General, Page and Shortcuts, except the language of the interface (OPT-02; it comes with LNG-01) and the opening of new books (13-B) | 21, 22 | OPT-02, OPT-04, UX-10 | 13-F |
 | G-22 | No onboarding | 20 | LIB-01 | 13-B |
 | G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-04, COV-01 | 13-C, with generated covers; imported and painted covers in 14-3 |
 | G-24 | No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, wave 14-1 |

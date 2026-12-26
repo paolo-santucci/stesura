@@ -57,6 +57,7 @@ use super::page_surface::PageSurface;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
 use super::smoke::keyboard::{report, Line, Status};
+use super::view_zoom::ViewZoom;
 
 /// How the buffer and the projection disagree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -231,6 +232,7 @@ pub(super) struct BookEditor {
     applying: Cell<bool>,
     stats: ConsistencyStats,
     page: Page,
+    zoom: ViewZoom,
     heads: RefCell<ChapterHeads>,
     pump: Rc<FlushPump<EditingSession>>,
     /// The save state the live region last announced.
@@ -275,6 +277,7 @@ impl BookEditor {
         let tally = ChapterTally::from_manuscript(session.manuscript());
         let layouts = chapter_layouts(&session)?;
         let session = Rc::new(RefCell::new(session));
+        let zoom = ViewZoom::new(&page.hosts.views, &page.area);
 
         let editor = Rc::new_cyclic(|weak: &Weak<BookEditor>| {
             let weak = weak.clone();
@@ -294,6 +297,7 @@ impl BookEditor {
                 applying: Cell::new(false),
                 stats: ConsistencyStats::default(),
                 page,
+                zoom,
                 heads: RefCell::new(heads),
                 pump,
                 announced: Cell::new(SaveState::Saved),
@@ -366,6 +370,11 @@ impl BookEditor {
     /// The consistency counters.
     pub(super) fn stats(&self) -> &ConsistencyStats {
         &self.stats
+    }
+
+    /// The zoom of each view.
+    pub(super) fn zoom(&self) -> &ViewZoom {
+        &self.zoom
     }
 
     /// The widget that shows the text now.

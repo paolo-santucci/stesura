@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 19:29+0000\n"
+"POT-Creation-Date: 2026-12-26 19:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -969,6 +969,23 @@ msgstr ""
 
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface Size"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "On top of the text size of the system"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs

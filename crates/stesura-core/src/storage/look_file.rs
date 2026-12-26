@@ -2,7 +2,7 @@
 //! application (OPT-04). It is never in a library.
 
 use super::settings_file;
-use crate::page_look::{PageLook, PageProfile, PageWidth, TextSize};
+use crate::page_look::{InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -33,6 +33,8 @@ struct LookFile {
     smart_typography: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     show_marks: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interface_size: Option<u8>,
 }
 
 impl From<LookFile> for PageLook {
@@ -49,6 +51,10 @@ impl From<LookFile> for PageLook {
             markdown_emphasis: file.markdown_emphasis.unwrap_or(plain.markdown_emphasis),
             smart_typography: file.smart_typography.unwrap_or(plain.smart_typography),
             show_marks: file.show_marks.unwrap_or(plain.show_marks),
+            interface_size: file
+                .interface_size
+                .and_then(InterfaceSize::from_percent)
+                .unwrap_or(plain.interface_size),
         }
     }
 }
@@ -65,6 +71,7 @@ impl From<PageLook> for LookFile {
             markdown_emphasis: Some(look.markdown_emphasis),
             smart_typography: Some(look.smart_typography),
             show_marks: Some(look.show_marks),
+            interface_size: Some(look.interface_size.percent()),
         }
     }
 }
@@ -127,7 +134,7 @@ impl DeviceSettings {
 #[cfg(test)]
 mod tests {
     use super::DeviceSettings;
-    use crate::page_look::{PageLook, PageProfile, PageWidth, TextSize};
+    use crate::page_look::{InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
     use crate::Error;
     use std::fs;
 
@@ -150,6 +157,7 @@ mod tests {
                 look.markdown_emphasis = false;
                 look.smart_typography = false;
                 look.show_marks = true;
+                look.interface_size = InterfaceSize::ALL[3];
             })
             .unwrap();
         assert_eq!(written.profile, Some(PageProfile::Night));

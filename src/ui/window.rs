@@ -14,6 +14,7 @@ use super::error_text::message;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
+use super::interface_size;
 use super::layout_memory::LayoutMemory;
 use super::library_view::ShelfWidgets;
 use super::look_store::{self, LookStore};
@@ -105,7 +106,7 @@ pub(super) fn build_window_with(
         preferences: build_preferences(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
-            general_context(&library, &toasts, weak.clone()),
+            general_context(&library, &looks, &toasts, weak.clone()),
             page_context(&looks, &toasts),
             shortcuts_source(&window, weak.clone()),
         ),
@@ -129,6 +130,7 @@ pub(super) fn build_window_with(
     install_library_action(&window, &state);
     app_actions::install(&window, &state, &looks);
     brighter::follow(&window);
+    interface_size::follow(&window);
     book_shell::install_accelerators(app);
     install_preferences_action(&window, &state);
     connect_close_request(&window, &state);
@@ -170,12 +172,14 @@ fn features_context(
 /// [`features_context`].
 fn general_context(
     library: &Library,
+    looks: &LookStore,
     toasts: &adw::ToastOverlay,
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
     GeneralContext {
         library: library.clone(),
+        looks: looks.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
         language_changed: Rc::new(move || {
             let spelling = workspace.upgrade().and_then(|state| {

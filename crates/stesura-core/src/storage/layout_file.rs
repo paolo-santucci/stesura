@@ -76,21 +76,34 @@ impl DeviceSettings {
         Ok(file.into())
     }
 
-    /// Writes `layout`, atomically and durably.
+    /// Reads how the window was left, lets `change` alter it and writes it back,
+    /// atomically and durably, all under one lock: what `change` leaves alone keeps
+    /// the value another window wrote. Returns what is stored. Nothing is written
+    /// when nothing changed.
     ///
     /// # Errors
     ///
     /// Those of [`DeviceSettings::window_layout`]: a file that cannot be trusted is
     /// not replaced. [`Error::Serialization`], and [`Error::Io`] when the folder or
     /// the file could not be written. The old file or the complete new one is on disk.
-    pub fn set_window_layout(&self, layout: &WindowLayout) -> Result<()> {
+    pub fn change_window_layout(
+        &self,
+        change: impl FnOnce(&mut WindowLayout),
+    ) -> Result<WindowLayout> {
         fs::create_dir_all(&self.folder)?;
+        let mut layout = WindowLayout::default();
         settings_file::replace(&self.folder, FILE_NAME, || {
-            self.window_layout()?;
-            let file = LayoutFile::from(layout);
+            let before = self.window_layout()?;
+            layout = before.clone();
+            change(&mut layout);
+            if layout == before {
+                return Ok(None);
+            }
+            let file = LayoutFile::from(&layout);
             let source = toml::to_string_pretty(&file).map_err(|_| Error::Serialization)?;
             Ok(Some(source))
-        })
+        })?;
+        Ok(layout)
     }
 }
 
@@ -115,8 +128,26 @@ mod tests {
             page_layout: Some("facing".to_owned()),
             zooms: BTreeMap::from([("facing".to_owned(), Zoom::new(0.625))]),
         };
-        device.set_window_layout(&layout).unwrap();
+        let saved = device.change_window_layout(|stored| *stored = layout.clone());
+        assert_eq!(saved.unwrap(), layout);
         assert_eq!(device.window_layout().unwrap(), layout);
+    }
+
+    #[test]
+    fn a_change_keeps_what_another_window_wrote() {
+        let root = tempfile::tempdir().unwrap();
+        let device = DeviceSettings::at(root.path().to_path_buf());
+        let other = DeviceSettings::at(root.path().to_path_buf());
+        let zoom = |id: &'static str, factor| {
+            move |layout: &mut WindowLayout| {
+                layout.zooms.insert(id.to_owned(), Zoom::new(factor));
+            }
+        };
+        other.change_window_layout(zoom("library", 1.5)).unwrap();
+        device.change_window_layout(zoom("notes", 0.5)).unwrap();
+        let zooms = device.window_layout().unwrap().zooms;
+        assert_eq!(zooms.get("library"), Some(&Zoom::new(1.5)));
+        assert_eq!(zooms.get("notes"), Some(&Zoom::new(0.5)));
     }
 
     #[test]
@@ -143,7 +174,7 @@ mod tests {
                 device.window_layout(),
                 Err(Error::InvalidRegistry)
             ));
-            let saved = device.set_window_layout(&WindowLayout::default());
+            let saved = device.change_window_layout(|layout| layout.margin_pane = true);
             assert!(matches!(saved, Err(Error::InvalidRegistry)));
             assert_eq!(fs::read_to_string(&path).unwrap(), source);
         }

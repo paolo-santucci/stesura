@@ -24,7 +24,7 @@ Out of scope: the cover designer's templates (they are content, not UI) and expo
 | Icons | Symbolic icons from the Adwaita icon theme; app-specific symbolic icons drawn on the 16 px GNOME grid and shipped as resources. |
 | Contrast settings | Respect `prefers-contrast: more` (GNOME high contrast) in both layers; see §4.4. |
 | Motion settings | Respect `gtk-enable-animations` / reduced motion; see §7. |
-| Text scaling | Chrome follows the system text scale. The page has its own size and zoom (EDT-06) on top of it. |
+| Text scaling | Chrome follows the system text scale, times the Interface Size of Preferences (OPT-02). The page follows both, with its own size and zoom (EDT-06) on top. |
 
 ## 3. Brand
 
@@ -331,7 +331,7 @@ Drop: a section beside a section goes there, on a chapter card to the end of tha
 
 <!-- CANON GAP (M8, mockup 15): Go to Text (OUT-02) is a button of the open card, as in NEO, and in the context menu of every card. Decision: 2026-12-26, assumed. The buttons do not have the outlined pill of NEO: the HIG keeps the pill for the primary action of a view and gives neighbours one width. Decision: 2026-12-26, assumed, pending the owner's review. -->
 
-<!-- CANON GAP (M8, mockup 15): the zoom of the cards is the zoom of the page, held between 50 and 150 %, so Ctrl++ and Ctrl+- act in both. Decision: 2026-12-26, assumed. -->
+<!-- CANON GAP (M8, mockup 15): the zoom of the cards is that of the Structure view, held between 50 and 150 %. Manuscript (each page layout), Notes, Structure and Darlings each keep their own zoom, and Ctrl++, Ctrl+- and Ctrl+0 act on the view on screen (EDT-06). Decision: 2026-12-26, assumed. -->
 
 ### 6.5.1 Outline list (OUT-04, mockup 16)
 
@@ -405,6 +405,8 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 
 `AdwPreferencesDialog` with pages General, Page, Features, Shortcuts. Features lists the 15 optional features (OPT-01) as `AdwSwitchRow`s in NEO's groups, each with a one-line subtitle. Onboarding (LIB-01) is an `AdwNavigationView` of at most four pages; the font and drop-cap page shows a live page preview using the page tokens.
 
+The General page has Spelling (Language) and Interface (Interface Size, an `AdwComboRow`: 90, 100, 110, 125 and 150 % of the text size of the system).
+
 The Page page has these groups, in this order. Every choice takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
 
 - Page: Profile, Body Font, Drop Cap, Text Size and Page Width, as `AdwComboRow`s.
@@ -413,10 +415,11 @@ The Page page has these groups, in this order. Every choice takes effect at once
 - Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
 - Preview and PDF: Chapter Titles Only, which leaves the number out where a chapter has a title.
 
-Body font, drop cap, page size and headings belong to the library (`page.toml`), because the PDF uses them. The others belong to the computer (`page-look.toml`), like the panes, the page layout and the zoom of each layout (`window.toml`), which the next book opens with.
+Body font, drop cap, page size and headings belong to the library (`page.toml`), because the PDF uses them. The others belong to the computer (`page-look.toml`), like the panes, the page layout and the zoom of each layout and view (`window.toml`), which the next book opens with.
 
 The Shortcuts page lists the keys of what is on screen, from the table of the shortcuts window. It changes nothing.
 
+<!-- CANON GAP (OPT-02): no mockup shows the General page or a size of the interface. Decision: 2026-12-26, assumed: five sizes, kept on the computer; the page grows with the interface, as it does with the text size of the system. -->
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
 <!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. Typewriter Scrolling comes with Milestone 14 and is absent. -->
 <!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->

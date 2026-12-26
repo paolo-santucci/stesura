@@ -417,6 +417,7 @@ EXTRA = {
     "about": about,
     "fullscreen": full_screen,
     "pages": single_pages,
+    "preferences-general": lambda _book: preferences_page(0),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.

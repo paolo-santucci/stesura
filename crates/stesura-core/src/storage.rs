@@ -32,6 +32,7 @@ mod item_file;
 mod item_headers;
 mod items;
 mod journal;
+mod layout_file;
 mod library_state;
 mod listing;
 mod load_report;

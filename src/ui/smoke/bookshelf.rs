@@ -8,12 +8,14 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use gettextrs::pgettext;
 use gtk::glib;
-use stesura_core::storage::{DeviceSettings, Library};
+use stesura_core::storage::Library;
+use stesura_core::window_layout::Zoom;
 use uuid::Uuid;
 
 use super::launch::find_named;
+use super::scenario_window;
 use crate::ui::book_watch;
-use crate::ui::window::{build_window_with, Workspace};
+use crate::ui::window::Workspace;
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -60,10 +62,7 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     let root = tempfile::tempdir()?;
     let library = Library::open(root.path())?;
     library.change_shelves(&[], |shelves| shelves.set_author(Some("E. Marini")))?;
-    // The size of the covers is a setting of the computer: not of this one.
-    let config = tempfile::tempdir()?;
-    let device = DeviceSettings::at(config.path().to_path_buf());
-    let (window, state) = build_window_with(app, library.clone(), device);
+    let (window, state) = scenario_window(app, library.clone());
 
     // One click, no question asked, and the book has a page (BEN-01).
     let new_book = find_named(window.upcast_ref(), "new-book").and_downcast::<gtk::Button>();
@@ -177,8 +176,8 @@ fn zooms(state: &Rc<Workspace>) {
     wait_until("larger covers", || {
         widths().iter().zip(&usual).all(|(now, was)| now > was)
     });
-    let kept = state.device.start().expect("the settings").shelf_zoom;
-    assert_eq!(kept.percent(), 125);
+    let kept = state.device.window_layout().expect("the settings").zooms;
+    assert_eq!(kept.get("library"), Some(&Zoom::new(1.25)));
     state.refresh_library();
     wait_until("the size stays when the shelf is read again", || {
         widths().iter().zip(&usual).all(|(now, was)| now > was)

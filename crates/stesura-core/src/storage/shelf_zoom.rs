@@ -1,5 +1,7 @@
 //! How large the covers of the library are (LIB-06).
 
+use crate::window_layout::Zoom;
+
 /// The sizes the author can choose, in percent of the usual one.
 const STEPS: [u16; 6] = [75, 100, 125, 150, 175, 200];
 
@@ -19,6 +21,19 @@ impl ShelfZoom {
     pub fn nearest(percent: u16) -> Self {
         let step = STEPS.into_iter().min_by_key(|step| step.abs_diff(percent));
         step.map_or_else(Self::default, Self)
+    }
+
+    /// The step nearest to a zoom that this computer keeps.
+    #[must_use]
+    pub fn of(zoom: Zoom) -> Self {
+        // At most 200, so the cast keeps the value.
+        Self::nearest((zoom.factor() * 100.0).round() as u16)
+    }
+
+    /// This step as this computer keeps it.
+    #[must_use]
+    pub fn zoom(self) -> Zoom {
+        Zoom::new(f64::from(self.0) / 100.0)
     }
 
     #[must_use]
@@ -50,6 +65,7 @@ mod tests {
         while let Some(larger) = zoom.larger() {
             assert_eq!(larger.smaller(), Some(zoom));
             zoom = larger;
+            assert_eq!(ShelfZoom::of(zoom.zoom()), zoom);
             seen.push(zoom.percent());
         }
         assert_eq!(seen, STEPS);

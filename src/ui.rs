@@ -50,6 +50,7 @@ mod go_to;
 mod go_to_place;
 mod hosts;
 mod i18n;
+mod layout_memory;
 mod library_dir;
 mod library_folder;
 mod library_text;

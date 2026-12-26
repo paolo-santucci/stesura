@@ -23,5 +23,6 @@ pub mod storage;
 #[cfg(test)]
 mod testing;
 pub mod typing;
+pub mod window_layout;
 
 pub use error::{Error, Result};

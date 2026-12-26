@@ -446,7 +446,7 @@ STATES = {
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
     "04": lambda _book: manuscript(False, False),
-    "05": lambda _book: manuscript(False, False),
+    "05": lambda _book: manuscript(True, True),
     "08": row_menu,
     "09": go_to,
     "11": placeholder,
@@ -476,9 +476,14 @@ def single_pages(_book):
 
 
 # Screens without a mockup, captured only when `--only` names them.
-EXTRA = {"about": about, "fullscreen": full_screen, "pages": single_pages}
-# Mockups 18, 20 and 26 are light; every other one of the check is dark.
-LIGHT = ("18", "20", "26")
+EXTRA = {
+    "about": about,
+    "fullscreen": full_screen,
+    "pages": single_pages,
+    "preferences-shortcuts": lambda _book: preferences_page(3),
+}
+# The mockups with a light window; every other one of the check is dark.
+LIGHT = ("05", "18", "20", "26")
 # The mockups of the bookshelf, which holds more than one book.
 SHELVES = ("18", "19")
 # The mockup of the first start, and where its window is on the screen.

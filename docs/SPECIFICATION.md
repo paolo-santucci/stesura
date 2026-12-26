@@ -388,7 +388,7 @@ library/
   library.toml              # funzionalità facoltative accese
   shelves.toml              # scaffali, ordine dei libri e nome dell’autore dei nuovi libri
   custom-words.toml         # parole personali e lingua scelta per l’ortografia
-  page.toml                 # formato della pagina a schermo, in anteprima e nel PDF
+  page.toml                 # formato della pagina, font del corpo, capolettera e titoli, a schermo, in anteprima e nel PDF
   books/<book-uuid>/
     book.toml               # titolo, autore, lingua, capitoli ordinati, opzioni export
     manuscript/<chapter-uuid>.md

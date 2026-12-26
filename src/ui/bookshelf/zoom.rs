@@ -5,10 +5,14 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use stesura_core::storage::ShelfZoom;
+use stesura_core::window_layout::WindowLayout;
 
 use crate::ui::cover::{HEIGHT, WIDTH};
 use crate::ui::error_text::message;
 use crate::ui::window::Workspace;
+
+/// The name of the shelf among the zooms that this computer keeps.
+const VIEW: &str = "library";
 
 /// The step a command goes to; `None` when there is none, or it is the one in use.
 type Next = fn(ShelfZoom) -> Option<ShelfZoom>;
@@ -37,11 +41,16 @@ pub(super) fn install(state: &Rc<Workspace>) {
         });
         state.shelf.actions.add_action(&action);
     }
-    // Settings that cannot be read were already told at the start.
-    let start = state.device.start().unwrap_or_default();
-    state.shelf.zoom.set(start.shelf_zoom);
+    // Settings that cannot be read must not stop the library: the size is the usual one.
+    let layout = state.device.window_layout().unwrap_or_else(|error| {
+        eprintln!("{}", message(&error));
+        WindowLayout::default()
+    });
+    let kept = layout.zooms.get(VIEW).copied();
+    let zoom = kept.map_or_else(ShelfZoom::default, ShelfZoom::of);
+    state.shelf.zoom.set(zoom);
     state.shelf.offer_zoom_steps();
-    resize(&state.shelf.new_book, start.shelf_zoom);
+    resize(&state.shelf.new_book, zoom);
 }
 
 /// Gives the cover of `tile` the size of `zoom`.
@@ -94,7 +103,10 @@ impl Workspace {
                 view.scroll_to(&tile, None);
             }
         });
-        if let Err(error) = self.device.change_start(|start| start.shelf_zoom = zoom) {
+        let written = self.device.change_window_layout(|layout| {
+            layout.zooms.insert(VIEW.to_owned(), zoom.zoom());
+        });
+        if let Err(error) = written {
             self.tell(&message(&error));
         }
     }

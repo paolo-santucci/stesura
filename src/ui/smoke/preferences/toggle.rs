@@ -19,7 +19,8 @@ use gtk::{gio, glib};
 use stesura_core::storage::Library;
 
 use crate::ui::hosts::BookHosts;
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// A window over a temporary library, and what is needed to look into it.
 struct Rig {
@@ -42,7 +43,7 @@ fn run_loop_for(duration: Duration) {
 fn rig(app: &adw::Application) -> Rig {
     let root = tempfile::tempdir().expect("a temporary library");
     let library = Library::open(root.path()).expect("the library opens");
-    let (window, state) = build_window(app, library);
+    let (window, state) = scenario_window(app, library);
     window.set_default_size(1400, 800);
     Rig {
         _root: root,

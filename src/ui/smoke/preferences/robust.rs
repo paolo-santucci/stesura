@@ -39,7 +39,8 @@ mod scenarios {
     use crate::ui::hosts::BookHosts;
     use crate::ui::preferences::features_page::{features_page, FeaturesContext};
     use crate::ui::smoke::launch;
-    use crate::ui::window::{build_window, Workspace};
+    use crate::ui::smoke::scenario_window;
+    use crate::ui::window::Workspace;
 
     /// A library file with the fixture feature absent and two unknown ids.
     const WITH_UNKNOWN: &str =
@@ -135,7 +136,7 @@ mod scenarios {
         let root = tempfile::tempdir().expect("a temporary library");
         fs::write(library_file(root.path()), file).expect("the library file");
         let library = Library::open(root.path()).expect("the library opens");
-        let (window, state) = build_window(app, library);
+        let (window, state) = scenario_window(app, library);
         window.set_default_size(1000, 600);
         let toasts = Rc::new(RefCell::new(Vec::new()));
         let shown = Rc::clone(&toasts);

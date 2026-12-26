@@ -16,6 +16,7 @@ use super::error_text::message;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
+use super::layout_memory::LayoutMemory;
 use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
 use super::preferences::general_page::{general_page, GeneralContext};
@@ -57,6 +58,8 @@ pub(super) struct Workspace {
     pub(super) toasts: adw::ToastOverlay,
     /// The caret of every book left during this run (FR-57).
     pub(super) memory: Rc<CaretMemory>,
+    /// The panes, the page layout and the zoom of the last book on this computer.
+    pub(super) layout: LayoutMemory,
     /// True from a close request until the wait for a clean session ends: the
     /// pump waits for one caller at a time.
     pub(super) closing: Cell<bool>,
@@ -117,12 +120,13 @@ pub(super) fn build_window_with(
         stack,
         recovery_id: Cell::new(None),
         shelf,
-        device,
+        device: device.clone(),
         back,
         app: app.clone(),
         window: window.downgrade(),
         toasts,
         memory: Rc::new(CaretMemory::default()),
+        layout: LayoutMemory::new(device),
         closing: Cell::new(false),
     });
     bookshelf::connect(&state, &window);

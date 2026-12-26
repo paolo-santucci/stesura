@@ -58,7 +58,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 | `page.sheet-edge` | shadow `0 4px 30px rgb(0 0 0 / .45)` | shadow `0 4px 30px rgb(0 0 0 / .7)` + 1 px `#2e2d2b` | 1 px `#e2dfd8`, no shadow |
 | `page.selection` | system selection colour | system selection colour | system selection colour |
 
-Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04). Until the author chooses one, the page follows the system style: Night with the dark style, Light with the light one. A chosen profile, Paper included, is independent of the chrome's colour scheme (owner decision of 26 December 2026; Milestone 13, until then the build shows Paper).
+Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04). Until the author chooses one, the page follows the system style: Night with the dark style, Light with the light one. A chosen profile, Paper included, is independent of the chrome's colour scheme (owner decision of 26 December 2026).
 
 ### 4.2 Marks on the page
 
@@ -69,7 +69,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.placeholder.radius` | 2 px | |
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
 | `mark.footnote` | superscript numeral, `page.ornament` | |
-| `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Non-breaking marks and soft-hyphen ticks, only when the option is on (OPT-02). |
+| `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % | |
 | `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
@@ -95,6 +95,10 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.screenplay` | Courier Prime 12 pt equivalent, industry layout (SCR) |
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
+
+iA Writer Quattro is shipped under the name Stesura Quattro and listed as "Quattro": two of its files declare a wrong weight and were corrected, and a changed file may not keep the reserved name (OFL).
+
+The drop cap stands on the text of the page views, the preview and the PDF. The continuous view does not draw it.
 
 `type.body.align` in the continuous editor: justification is on (`GtkJustification::Fill`); hyphenation is not rendered, because `GtkTextView` offers no guarantee of it. Lines may therefore show wider word gaps than the paginated page will. The values of the token do not change.
 
@@ -137,13 +141,13 @@ The author chooses the size in Preferences, Page (6.9); the preview and the PDF 
 | Page number | centred in the bottom margin, 0.75 em, `page.ink-muted`; absent until the pages before it are counted, never provisional |
 | Sketch of a section | as in 6.4, but cut after 10 lines with "…"; its lines end before "Dismiss" |
 | Misspelled word | `mark.spelling`, drawn by the page itself |
-| Choice of the layout | main menu, section Page: Continuous, Single Page, Facing Pages; there only while the module is on |
+| Choice of the layout | main menu, section Layout: Continuous, Single Page, Facing Pages; there only while the module is on. The next book opens in the last one |
 
 <!-- CANON GAP (M10, PAG-01, PAG-02): no mockup shows the page views. Decision: 2026-12-26, assumed: the table above. The layouts have no shortcut of their own: the HIG names none for them, and the menu is reached with F10. -->
 
 ### 4.5 Contrast variants
 
-- **Brighter Interface** (UX-06): `page.ink-muted` becomes `#5f5a4f` (Paper/Light, 6.6:1) and `#a39d8f` (Night, 5.9:1); chrome secondary labels use `.dim-label` replaced by full opacity.
+- **Brighter Interface** (UX-06), one switch for writing and the library and one for Structure, Notes, Darlings and the panes: `page.ink-muted` becomes `#5f5a4f` (Paper/Light, 6.6:1) and `#a39d8f` (Night, 5.9:1); chrome secondary labels use `.dim-label` replaced by full opacity.
 - **High contrast** (system): the sheet becomes `#ffffff` / ink `#000000` (Paper, Light) or `#000000` / `#ffffff` (Night); muted ink equals ink; focus-mode dimming is replaced by a 3 px margin bar beside the active paragraph or sentence; placeholder marks get a 1 px full border in the ink colour.
 
 ## 5. Chrome tokens
@@ -180,6 +184,10 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 
 - Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
 - **One view only.** While Manuscript is the only built view, the header centre shows the book title (`AdwWindowTitle`) and no `AdwViewSwitcher`: no control is shown for a view that does not exist. The switcher appears when a second view exists.
+
+The main menu has these sections: Page (Follow System, Paper, Night, Light), Layout while the page views are on, then Fullscreen and Check Spelling with the submenus Format and Chapter, then Preview and Export…, then Preferences, Keyboard Shortcuts and About Stesura.
+
+<!-- CANON GAP (mockup 12): it has no Follow System, no Preview, no Check Spelling and no entries for the text and the chapters. Decision: 2026-12-26, assumed: Follow System is the way back from a chosen profile; Format and Chapter, which were sections, are submenus, so that the whole menu fits a window 768 px high. Focus Mode and Typewriter Scrolling (Milestone 14) and Snapshots… (lane 13-G) are absent until they exist. -->
 
 The third view is the Outline of the specification; its name in the interface is Structure (owner decision of 26 December 2026; mockups 01, 14 to 17 still write "Outline"). Until M8 the build had three views and Darlings was Ctrl+3.
 
@@ -254,6 +262,7 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Default | Sheet on the desk, caret in `page.ink`. |
 | Focus mode Paragraph / Sentence (EDT-08) | Text outside the active unit uses `page.ink-dim`; transition 150 ms. High contrast: margin bar instead. |
 | Typewriter scrolling | Active line held at 45 % of the viewport height. |
+| Fullscreen (UX-07) | F11 or the main menu, in and out. The header stays, with a button that leaves full screen; caret and scroll keep their place. |
 | Read-only content (unsupported inline elements, §14.2) | Shown as an inline block with `page.ink-muted` label "Kept as in the file" and a dashed 1 px edge; focusable, announced as read-only. |
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Empty section with a sketch (OUT-08) | The sketch stands on the empty line: body font italic, `page.ink-muted`, `type.body.line-height`; the caret is in front of it. Hidden while an input method composes there. |
@@ -268,7 +277,7 @@ Chapter title (TIT-02): a click or a tap on the chapter head opens the rename po
 
 Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up; the first chapter head is not pulled up into the padding.
 
-Drop cap: designed for the first paragraph on the paginated page. Neither the continuous editor nor the page views draw it yet.
+Drop cap (EDT-04): the first letter of the first paragraph of prose of a chapter, with an opening quotation mark before it, three lines high. Single pages, facing pages, the preview and the PDF draw it; it stays one letter for the caret, the selection and Orca.
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 
@@ -278,7 +287,10 @@ Spelling (LNG-03): "Check Spelling" is a check item of the main menu, on Ctrl+; 
 
 <!-- CANON GAP (M7, mockup 11): the mockup marks words of the text ("a lantern"); the format of ADR-15 has a placeholder at one point, with a reminder and no covered words. Decision: 2026-12-25, assumed: the mark shows the reminder. -->
 
-<!-- CANON GAP (FR-82, section 10 point 5): drop cap on the first paragraph is not drawn by the continuous editor. Decision: 2026-12-23, deferred to the paginated widget; no token changes. Decision: 2026-12-26, assumed: the page views of Milestone 10 leave it out too; it comes with the drop cap of Milestone 13 (lane 13-F), so that the page and the PDF get it together. -->
+<!-- CANON GAP (FR-82, T-3): the continuous view does not draw the drop cap, which mockups 04, 05 and 12 show there. `GtkTextView` has no text that flows around an initial. Decision: 2026-12-26, foreseen in the clarification of Milestone 13 (T-3): page views, preview and PDF only, and Preferences says so under the row. -->
+
+Typing help (EDT-01, EDT-02): as the author types, `*word*` becomes italic and `**word**` bold, and quotation marks, apostrophes, dashes, ellipses and the capital after a full stop follow the language of the book. The marks a book already uses win over the language. Each correction is one Undo step, which gives back what was typed. Imported and pasted text keeps its characters.
+<!-- CANON GAP (EDT-02): mockup 22 has no switch for smart typography. Decision: 2026-12-26, assumed: "Smart Typography" in the group Typing, on by default. A language without known rules keeps straight quotation marks. -->
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
@@ -390,7 +402,7 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 
 <!-- CANON GAP (FR-29, FR-30, Milestone 11): the bible has no preview and does not say where the progress sits beside the save state. Decision: 2026-12-26, assumed. The preview is an `AdwDialog` titled "Preview": one page on the desk with the sheet shadow, a page number field between Previous page and Next page at the bottom, Export… at the start of the header. The progress is an `.osd.toolbar` box right above the corner status, with a spinner, "Exporting…" and Cancel. An export failure is an `AdwBanner` with "Show Details", gone once the details are read or another export starts. A finished export is a toast with Open. -->
 <!-- CANON GAP (FR-29, Milestone 11): the bible had no colour for a message on the desk, such as the wait for the preview; the chrome's colour is dark on dark in the light scheme. Decision: 2026-12-26, assumed. `page.desk-ink` (4.1) takes the value of a token that the profile already has. -->
-<!-- CANON GAP (FR-29, PAG-04, Milestone 11): the PDF and the preview use Libertinus Serif, not Gelasio (4.3), until the application ships Gelasio, and have no drop cap. Decision: 2026-12-26, assumed. -->
+<!-- Closed on 2026-12-26 (Milestone 13): the PDF and the preview use the body font and the drop cap of 4.3. -->
 <!-- CANON GAP (OQ-M6-14, FR-35, FR-82): 6.8 has no pattern for a refused action. Decision: 2026-12-23, short AdwToast without Undo, announced politely, wording per refusal. -->
 <!-- CANON GAP (OQ-M6-QA-14, FR-63, FR-82): 6.8 gives AdwBanner one "Show details" action, and the failure classes need up to three (Keep my text, Load the file and reapply my edits, Show details). Decision: 2026-12-23, first action as the banner button, the others in a menu button beside it. -->
 
@@ -398,9 +410,21 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 
 `AdwPreferencesDialog` with pages General, Page, Features, Shortcuts. Features lists the 15 optional features (OPT-01) as `AdwSwitchRow`s in NEO's groups, each with a one-line subtitle. Onboarding (LIB-01) is an `AdwNavigationView` of at most four pages; the font and drop-cap page shows a live page preview using the page tokens.
 
-The Page page has, for now, the group Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more. The choice belongs to the library (`page.toml`), like the language of the spell check. It takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
+The Page page has these groups, in this order. Every choice takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
 
-<!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. The other rows of mockup 22 come with Milestone 13. -->
+- Page: Profile, Body Font, Drop Cap, Text Size and Page Width, as `AdwComboRow`s.
+- Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more.
+- Brighter Interface: Writing and Library; Outline, Notes and Darlings.
+- Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
+- Preview and PDF: Chapter Titles Only, which leaves the number out where a chapter has a title.
+
+Body font, drop cap, page size and headings belong to the library (`page.toml`), because the PDF uses them. The others belong to the computer (`page-look.toml`), like the panes, the page layout and the zoom of each layout (`window.toml`), which the next book opens with.
+
+The Shortcuts page lists the keys of what is on screen, from the table of the shortcuts window. It changes nothing.
+
+<!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
+<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. Typewriter Scrolling comes with Milestone 14 and is absent. -->
+<!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->
 
 <!-- CANON GAP (LIB-01, mockup 20): the mockup shows one of the four pages. Decision: 2026-12-26, assumed: name, first view, look of the page and folder, in this order, each with Continue and the dots; the fonts are the six of Preferences cut to three, and the last page has Choose Later in the sandbox only. -->
 <!-- CANON GAP (LIB-01, LIB-06, mockup 21): the rows of the first start in Preferences. Decision: 2026-12-26, assumed: General has the group Books with Library Folder and Begin New Books in the Outline. -->
@@ -456,8 +480,8 @@ The full rule is `docs/specs/lp-20261217-stesura-1-0-spec.md` §5.4, and the sch
 
 ## 10. Open points
 
-1. Gelasio and TeX Gyre (GUST Font License) need the SEC-02 licence check before bundling.
+1. Closed on 2026-12-26: the fonts are bundled with their licences and sources (`data/fonts/README.md`).
 2. Card surface colours in Night are a new value (NEO has no dark cards); confirm on screen.
 3. Periphery dimming needs a usability check against NAT-02: dimmed chrome must never read as disabled.
 4. The symbolic app icon is a first version; check it and the full-colour icon in App Icon Preview (contexts, uniqueness, nightly variant) before the first release.
-5. Drop cap on the first paragraph of a chapter (6.4): not drawn yet. The page views of Milestone 10 leave it out; owner: lane 13-F, with the PDF.
+5. Closed on 2026-12-26 (6.4): the page views, the preview and the PDF draw the drop cap.

@@ -2466,6 +2466,52 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.
 
+## Milestone 13 mockup check: the look of the page (2026-12-26)
+
+Requirement IDs: UX-05, UX-06, UX-10, UX-14, EDT-04, EDT-06, EDT-07, OPT-02, OPT-05, KEY-06.
+
+**Means of capture.** `tests/capture_mockups.py --only 04,05,12,21,22,23` ran the debug build with `cards,page-views` (21 with `fixture`) under Xvfb at 1440 x 900 and drove it with the keyboard, on synthetic data. Each capture was compared with its mockup by eye. Under Xvfb there is no compositor and no Inter: square popovers and the typeface of the interface are the environment, not the application. The captures `about`, `pages`, `fullscreen` and `preferences-shortcuts` have no mockup and were looked at too.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04 | CANON GAP | Night sheet, desk, ink and Gelasio match. The drop cap is only in the page views (T-3). Sentence focus is Milestone 14, so the text is not dimmed. |
+| 05 | CANON GAP | Light sheet and desk, light window and both panes match. The drop cap is only in the page views (T-3). Parts and Dedication are lane 13-D; the panes keep the deviations recorded for mockup 01. |
+| 12 | CANON GAP | The groups and their order match. Added: Follow System, Check Spelling, Format, Chapter, Preview. Absent: Focus Mode and Typewriter Scrolling (Milestone 14), Snapshots… (lane 13-G). |
+| 21 | CANON GAP | The four pages of the switcher match in name and order. One group with the modules that exist (OQ-09). |
+| 22 | CANON GAP | Profile, Body Font, Drop Cap, Text Size and the group Typing match. Added: Page Width, Page Size, Brighter Interface, Smart Typography, Preview and PDF. The drop cap has the names of EDT-04 instead of the name of a font. Typewriter Scrolling is Milestone 14. |
+| 23 | CANON GAP | The standard shortcuts dialog of Libadwaita with its own grouping, as in Milestone 12. |
+
+## Milestone 13, lanes 13-F and 13-H: the page, Preferences, full screen and About (2026-12-26)
+
+Requirement IDs: UX-05, UX-06, UX-07, UX-10, EDT-01, EDT-02, EDT-04, EDT-06, EDT-07, OPT-02, OPT-04, OPT-05, KEY-06, SEC-02; FR-31. Gaps G-20 and G-21 of the plan.
+
+**The owner check of Milestone 12 on real GNOME is open.** The plan puts it before this milestone. The owner chose on 26 December 2026 to go ahead with all the remaining milestones without it. It stays open and is not counted as passed.
+
+**Changes.**
+- *The page.* Until the author chooses, the page follows the system style; Paper, Night and Light are in the main menu and in Preferences. Brighter Interface has two switches, one for writing and the library, one for the other views and the panes. Text size and page width are choices.
+- *Fonts.* Six body fonts and the fonts of the drop cap are in `data/fonts`, with licences, sources and checksums. The page, the preview and the PDF use the same files. iA Writer Quattro is shipped as Stesura Quattro: two of its files declare a wrong weight and were corrected, and its licence keeps the name for unchanged files.
+- *Drop cap.* Three styles, on single and facing pages, in the preview and in the PDF. The lines beside it are typeset for their width, and the first lines stay on one page.
+- *Typing.* Markdown emphasis, and smart typography by language (`stesura_core::typing`). Each correction is one Undo step that gives back what was typed. The habits of the book win over the language. Non-breaking marks can be shown.
+- *Preferences.* The pages General, Page, Features and Shortcuts.
+- *Window.* Full screen with F11, Keyboard Shortcuts and About in the main menu. About has the release notes and the licences of the fonts. A dialog opened from the menu gives the keyboard back to the text.
+- *Where settings are.* Font, drop cap, page size and chapter headings are in the library (`page.toml`). The look of the page (`page-look.toml`) and the panes, the page layout and the zoom of each layout (`window.toml`) are in the settings folder of the computer. A damaged file is left alone and the defaults are used. `src/ui/layout_memory.rs` writes the last one when a book is left.
+- *Word count.* An elision is one word with the next, by the rules of 26 December 2026.
+- *Tests.* The smoke scenarios and the keyboard smoke have settings folders of their own, so that a run neither reads nor changes those of the person who starts it.
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the drop cap is not drawn in the continuous view; Smart Typography has a switch, on by default; Format and Chapter are submenus, because the menu had become too long; Follow System is an entry of the menu; the Shortcuts page is a list to read; the next book opens in the page layout of the last one, a new book included.
+
+**Evidence.** Development container, debug build, synthetic data. 1122 core and 459 application unit tests with `cards,page-views`, 0 failed. The application smoke of the default, `cards`, `fixture` and `page-views` builds, each equal to its golden file apart from the accessibility line, and the keyboard smoke of the same four (`cards` and `fixture` before the last change, the memory of the window). Clippy with `-D warnings` for the four builds and with both modules, rustfmt, the Python contract tests, `tests/check_pdf.py`, the reference tasks of the debug build, the check of the licence lists. The tests were written with the code, and most were not seen to fail for the lack of it.
+
+**Mockup check.** The section above.
+
+**Not done.** The link for donations in About and in AppStream: its address is not known, and the owner must give it (UX-10). The language and the size of the interface (OPT-02): the language comes with LNG-01 in lane 15-E, the size has no lane. The opening of new books (OPT-02) is lane 13-B. The zoom of the views other than the page follows the page and is not kept apart (EDT-06). Focus Mode and Typewriter Scrolling are Milestone 14.
+
+**Not run.** The Italian smoke, because the container has no Italian locale; CI runs it. The Flatpak and the release profile here. Real GNOME on Wayland, Orca, IBus. Full screen was asked for with the key, but Xvfb has no window manager, so the result was not seen.
+
+**Limits.** Many corrections while typing use the 50 steps of Undo faster. A selection over the drop cap is painted on its first line only.
+
+**Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
+
 ## Milestone 13 library mockup check: the folder, the first start and the bookshelf (2026-12-26)
 
 Requirement IDs: LIB-01, LIB-02, LIB-03, LIB-04 (without Duplicate), LIB-06, COV-01, STO-04, STO-12, PKG-04, OPT-02, OPT-04, UX-11 (LP Milestone 13, lanes 13-A, 13-B and 13-C; gaps G-22 and G-23). The owner asked to implement the remaining milestones directly (2026-12-26). The owner's check of Milestone 12 on real GNOME was not made and stays open.
@@ -2474,7 +2520,7 @@ Requirement IDs: LIB-01, LIB-02, LIB-03, LIB-04 (without Duplicate), LIB-06, COV
 
 **The first start (13-B).** Four pages: name, first view of a new book, look of the page with a live sample, folder. Every page can be passed with Enter. The choices are in Preferences afterwards.
 
-**The bookshelf (13-C).** Shelves with names, search by title and author, details, rename, a new cover, a deletion with Undo. Books and shelves move by drag, by menu and by key. A new book opens at once, untitled. Ctrl+Plus, Ctrl+Minus and Ctrl+0, also in the main menu, give the covers one of six sizes from 75 % to 200 %, which `start.toml` keeps for this computer; no milestone had this part of LIB-06. The covers are a port of `covers.js` of NEO at `f559fd1` (MIT): the same seed gives the same cover, and the title is real text. `shelves.toml` keeps the shelves; `docs/FILE-FORMAT.md` describes it, `author`, `cover_seed` and `deleted-books/`.
+**The bookshelf (13-C).** Shelves with names, search by title and author, details, rename, a new cover, a deletion with Undo. Books and shelves move by drag, by menu and by key. A new book opens at once, untitled. Ctrl+Plus, Ctrl+Minus and Ctrl+0, also in the main menu, give the covers one of six sizes from 75 % to 200 %, which `window.toml` keeps for this computer, beside the zoom of the page layouts; no milestone had this part of LIB-06. The covers are a port of `covers.js` of NEO at `f559fd1` (MIT): the same seed gives the same cover, and the title is real text. `shelves.toml` keeps the shelves; `docs/FILE-FORMAT.md` describes it, `author`, `cover_seed` and `deleted-books/`.
 
 **Point T-1, the portal.** Observed in the installed Flatpak in CI ([run](https://github.com/paolo-santucci/stesura/actions/runs/51989274931), commit `cd5b364`, `flatpak/check-portal-folder.py`): in a folder of the document portal an atomic replacement works, a saved book is read back, and a change from outside is seen. Read in the source of xdg-desktop-portal and GLib, versions 1.18 to 1.22 of the first: `flock` answers ENOSYS there, so the lock of a book falls back to a local one, which does not hold against another computer; inotify does not see a change from outside, hence the 10 seconds; the trash portal refuses such a folder. The deleted book then goes to `deleted-books` in the library, and a toast says so.
 

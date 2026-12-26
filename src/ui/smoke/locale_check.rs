@@ -61,15 +61,16 @@ const KEPT_MANY: &str = "The book changed after the interrupted save, so the sav
 
 const TABLE: &[Row] = &[
     Row::Plain {
-        msgid: "Your books",
-        italian: "I tuoi libri",
-    },
-    Row::Plain {
-        msgid: "_New book",
-        italian: "_Nuovo libro",
+        msgid: "Create your first book.",
+        italian: "Crea il tuo primo libro.",
     },
     Row::Context {
-        context: "window subtitle",
+        context: "bookshelf",
+        msgid: "New book",
+        italian: "Nuovo libro",
+    },
+    Row::Context {
+        context: "window title",
         msgid: "Library",
         italian: "Libreria",
     },
@@ -243,7 +244,7 @@ mod tests {
     #[test]
     fn table_covers_plain_the_library_context_and_the_plural_counts() {
         assert!(TABLE.iter().any(|row| matches!(row, Row::Plain { .. })));
-        let wanted = ("window subtitle", "Library");
+        let wanted = ("window title", "Library");
         assert!(
             TABLE.iter().any(|row| matches!(
                 row,

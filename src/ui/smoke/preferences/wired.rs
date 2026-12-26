@@ -17,7 +17,8 @@ use gettextrs::gettext;
 use gtk::{gio, glib};
 use stesura_core::storage::Library;
 
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// A `library.toml` the core cannot parse.
 const DAMAGED: &str = "schema_version = 1\n\n[features\nfixture = tru";
@@ -64,7 +65,7 @@ fn rig(app: &adw::Application, file: Option<&str>) -> Rig {
         fs::write(root.path().join("library.toml"), text).expect("the library file");
     }
     let library = Library::open(root.path()).expect("the library opens");
-    let (window, state) = build_window(app, library);
+    let (window, state) = scenario_window(app, library);
     window.set_default_size(1000, 700);
     Rig {
         root,

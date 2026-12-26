@@ -10,6 +10,8 @@ use std::path::Path;
 use adw::prelude::*;
 use stesura_core::page_format::PageFormat;
 
+use crate::ui::look;
+
 use super::continuous_editor::{
     act, action_enabled, assert_no_toolkit_warnings, commit, place_caret, settle, wait_until, Rig,
 };
@@ -92,13 +94,15 @@ fn preview_and_export(app: &adw::Application) {
     assert!(action_enabled(&rig.window, "export"));
     let pdf = fs::read(&path).expect("the PDF");
     assert!(pdf.starts_with(b"%PDF-"));
-    for part in ["/Count 3", "/FontFile3", "/ToUnicode"] {
+    for part in ["/Count 3", "/FontFile2", "/ToUnicode"] {
         assert!(holds(&pdf, part), "the PDF has {part}");
     }
     assert!(holds(&pdf, "382.67"), "a page is 13.5 cm wide");
 
     // The size of the pages is the one in use when the export starts.
-    rig.state.page_format.set(PageFormat::In6x9);
+    let mut american = look::current();
+    american.library.format = PageFormat::In6x9;
+    look::set(american);
     let american = folder.path().join("american.pdf");
     export.write_to(american.clone());
     wait_until("the PDF of 6 by 9 inches", || !export.is_running());

@@ -1,4 +1,6 @@
 Launch: the shelf buttons work on an application started like the binary
+Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo
+Start: first start, next start, missing library and another folder
 Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
 Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen
 Continuous editor: open three chapters, buffer equals projection
@@ -21,4 +23,5 @@ Spelling: off at first, underline, suggest, replace with Undo, personal words, a
 Save failure: banner, retry, reconcile, guarded close
 Save failure: partial publish recovered, text kept
 Preferences: the Features page switches the fixture module and keeps unknown ids
+Page look: profile kept and shown, a refused save goes back, panes and zoom of the last book, typing help with Undo, About
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

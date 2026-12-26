@@ -130,6 +130,44 @@ def seed_library(library):
     return book
 
 
+# The other books of mockups 18 and 19, with the shelf they stand on and their words.
+# Night Ferry is a screenplay, which Milestone 14S brings.
+SHELF = (
+    ("Salt Roads", 0, 12904), ("The Glass Cartographer", 0, 2180),
+    ("Short Stories 2025", 1, 31050), ("Notes on Tides", 1, 4210),
+    ("Winter Orchard", 1, 71480), ("A Map of Small Hours", 1, 55902),
+)
+AUTHOR = "E. Marini"
+
+
+def seed_shelves(library, first):
+    """Adds the books of SHELF beside `first`, on the two shelves of the mockup."""
+    shelves = [[first.name], []]
+    for title, shelf, words in SHELF:
+        book_id, chapter = (uuid.uuid5(uuid.NAMESPACE_URL, title + part) for part in ("", " 1"))
+        book = library / "books" / str(book_id)
+        (book / "manuscript").mkdir(parents=True)
+        file = f"manuscript/{chapter}.md"
+        (book / "book.toml").write_text(
+            f'schema_version = 2\n\n[book]\nid = "{book_id}"\ntitle = "{title}"\n'
+            f'author = "{AUTHOR}"\nlanguage = "en-US"\nformat = "novel"\n'
+            f'restart_numbering_by_part = false\n\n[[chapters]]\nid = "{chapter}"\n'
+            f'kind = "chapter"\ntitle = "One"\nfile = "{file}"\n', encoding="utf-8")
+        (book / file).write_text(("lamp " * words).strip() + "\n", encoding="utf-8")
+        shelves[shelf].append(str(book_id))
+    manifest = first / "book.toml"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(
+        text.replace("language =", f'author = "{AUTHOR}"\nlanguage =', 1), encoding="utf-8"
+    )
+    lines = ["schema_version = 1", f'author = "{AUTHOR}"']
+    for name, books in zip((None, "Finished and set aside"), shelves):
+        lines += ["", "[[shelves]]", f'id = "{uuid.uuid5(uuid.NAMESPACE_URL, str(name))}"']
+        lines += [f'name = "{name}"'] if name else []
+        lines += [f"books = {books}".replace("'", '"')]
+    (library / "shelves.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def section_id(book_id, title, index):
     return uuid.uuid5(book_id, f"section {title} {index}")
 
@@ -178,6 +216,16 @@ def seed_items(book, book_id):
     for order, (title, day, text) in enumerate(DARLINGS):
         origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
         item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
+
+
+def remember_library(config, library):
+    """The settings of a computer whose author has been through the first start."""
+    folder = config / "stesura-development"
+    folder.mkdir(parents=True)
+    (folder / "start.toml").write_text(
+        f'schema_version = 1\nlibrary = "{library}"\nwelcomed = true\nfirst_view = "page"\n',
+        encoding="utf-8",
+    )
 
 
 def gtk_settings(config):
@@ -246,8 +294,18 @@ def press(*keys):
 
 
 def open_book():
-    """Tabs from the title entry of the shelf to the book row and opens it."""
-    press("Tab", "Tab", "Return")
+    """Opens the first book of the shelf, which has the focus."""
+    press("Return")
+
+
+def welcome(_book):
+    """The third page of the first start: the window is small, on the screen of the mockup."""
+    press("Return", "Return")
+
+
+def shelf(_book):
+    """The bookshelf with the words of its books counted."""
+    time.sleep(SETTLE)
 
 
 def to_current_chapter():
@@ -321,11 +379,22 @@ def main_menu(_book):
     press("F10")
 
 
-def features(_book):
+def preferences_page(steps):
+    """Opens Preferences on the page `steps` after General."""
     manuscript(False, False)
     press("ctrl+comma")
     # The dialog opens on General, with the focus on its button in the switcher.
-    press("Right", "Right", "space")
+    press(*["Right"] * steps, "space")
+
+
+def about(_book):
+    manuscript(False, False)
+    press("F10", "Up", "Return")
+
+
+def full_screen(_book):
+    manuscript(False, False)
+    press("F11")
 
 
 def shortcuts(_book):
@@ -376,6 +445,8 @@ STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
+    "04": lambda _book: manuscript(False, False),
+    "05": lambda _book: manuscript(True, True),
     "08": row_menu,
     "09": go_to,
     "11": placeholder,
@@ -384,7 +455,11 @@ STATES = {
     "15": outline,
     "16": outline_list,
     "17": darlings,
-    "21": features,
+    "18": shelf,
+    "19": shelf,
+    "20": welcome,
+    "21": lambda _book: preferences_page(2),
+    "22": lambda _book: preferences_page(1),
     "23": shortcuts,
     "24": delete_toast,
     "25": save_error,
@@ -392,8 +467,30 @@ STATES = {
     "27": narrow,
     "28": narrow_book_pane,
 }
-# The mockup of the bookshelf is light; every other one of the check is dark.
-LIGHT = ("26",)
+
+
+def single_pages(_book):
+    manuscript(False, False)
+    # After the four profiles of the page and Continuous.
+    press("F10", *["Down"] * 5, "Return", "ctrl+Prior", "ctrl+Next")
+
+
+# Screens without a mockup, captured only when `--only` names them.
+EXTRA = {
+    "about": about,
+    "fullscreen": full_screen,
+    "pages": single_pages,
+    "preferences-shortcuts": lambda _book: preferences_page(3),
+}
+# The mockups with a light window; every other one of the check is dark.
+LIGHT = ("05", "18", "20", "26")
+# The mockups of the bookshelf, which holds more than one book.
+SHELVES = ("18", "19")
+# The mockup of the first start, and where its window is on the screen.
+FIRST_START = "20"
+FIRST_START_PLACE = ("390", "130")
+# The mockups with another page than Paper.
+PROFILES = {"04": "night", "05": "light"}
 # The mockups drawn with the Corkboard enabled; they need a build that has it.
 CARDS = ("01", "15", "16")
 
@@ -401,14 +498,26 @@ CARDS = ("01", "15", "16")
 def capture(number, binary, output, display, framebuffer):
     """Runs the app once, brings it into the state of `number` and saves the screen."""
     with tempfile.TemporaryDirectory() as home:
-        book = seed_library(Path(home) / "stesura-development" / "library")
-        if number in CARDS:
-            enabled = "schema_version = 1\n\n[features]\ncards = true\n"
+        # The library is in the documents of the author, as after the first start.
+        documents = Path(home) / "Documents"
+        book = seed_library(documents / "Stesura")
+        if number in SHELVES:
+            seed_shelves(book.parent.parent, book)
+        optional = {**dict.fromkeys(CARDS, "cards"), "pages": "page-views"}.get(number)
+        if optional:
+            enabled = f"schema_version = 1\n\n[features]\n{optional} = true\n"
             (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
         config = Path(home) / "config"
         gtk_settings(config)
+        if number != FIRST_START:
+            remember_library(config, documents / "Stesura")
+        profile = PROFILES.get(number, "paper")
+        (config / "stesura-development").mkdir(exist_ok=True)
+        (config / "stesura-development" / "page-look.toml").write_text(
+            f'schema_version = 1\nprofile = "{profile}"\n', encoding="utf-8"
+        )
         env = {
-            **os.environ, "XDG_CONFIG_HOME": str(config),
+            **os.environ, "HOME": home, "XDG_CONFIG_HOME": str(config),
             "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
             "GSK_RENDERER": "cairo", "LC_ALL": "C.UTF-8", "XDG_DATA_HOME": home,
             "ADW_DEBUG_COLOR_SCHEME": "prefer-light" if number in LIGHT else "prefer-dark",
@@ -417,15 +526,19 @@ def capture(number, binary, output, display, framebuffer):
         os.environ["DISPLAY"] = display
         with keyboard_smoke.running_app([str(binary)], env):
             width, height = mockup_capture.expected_size(number)
-            window = xdotool("search", "--sync", "--onlyvisible", "--name", "^Stesura$",
+            title = "^Welcome to Stesura$" if number == FIRST_START else "^Stesura$"
+            window = xdotool("search", "--sync", "--onlyvisible", "--name", title,
                              timeout=keyboard_smoke.STARTUP_TIMEOUT).splitlines()[-1]
-            xdotool("windowsize", window, str(width), str(height))
-            xdotool("windowmove", window, "0", "0")
+            if number == FIRST_START:
+                xdotool("windowmove", window, *FIRST_START_PLACE)
+            else:
+                xdotool("windowsize", window, str(width), str(height))
+                xdotool("windowmove", window, "0", "0")
             xdotool("windowfocus", "--sync", window)
             # Out of the page: a pointer at rest in the corner covers and hovers nothing.
             xdotool("mousemove", str(width - 1), str(height - 1))
             time.sleep(SETTLE)
-            STATES[number](book)
+            (STATES | EXTRA)[number](book)
             (output / f"{number}.png").write_bytes(png_from_xwd(framebuffer.read_bytes()))
         for folder in (book, book / "manuscript"):
             folder.chmod(0o700)

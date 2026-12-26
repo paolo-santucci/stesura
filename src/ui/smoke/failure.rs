@@ -3,11 +3,10 @@
 //! nothing, so the smoke output lines stay as they are.
 
 use crate::ui::library_text;
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 use adw::prelude::*;
 use gettextrs::gettext;
-#[cfg(feature = "fixture")]
-use gettextrs::pgettext;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
@@ -18,9 +17,8 @@ use uuid::Uuid;
 
 pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
-    let (window, state) = build_window(app, Library::open(root.path())?);
+    let (window, state) = scenario_window(app, Library::open(root.path())?);
     assert_status(&state, &gettext("Create your first book."));
-    rejects_blank_title(&state);
     reports_missing_chapter_file(&state, root.path())?;
     reports_corrupt_journal(&state, root.path())?;
     window.close();
@@ -39,18 +37,6 @@ fn assert_not_entered(state: &Workspace) {
 
 fn book_directory(root: &Path, id: Uuid) -> std::path::PathBuf {
     root.join("books").join(id.to_string())
-}
-
-fn rejects_blank_title(state: &Rc<Workspace>) {
-    state.shelf.entry.set_text("   ");
-    state.create_book();
-    assert_status(
-        state,
-        &gettext("Enter a nonempty title without control characters."),
-    );
-    assert_eq!(state.shelf.entry.text(), "   ");
-    assert_not_entered(state);
-    state.shelf.entry.set_text("");
 }
 
 fn reports_missing_chapter_file(
@@ -77,7 +63,7 @@ fn reports_corrupt_journal(
     let journal = book_directory(root, id).join(".pending-save.toml");
     fs::write(&journal, "SEGRETO-7f3a = [")?;
     state.open_book(id);
-    state.shelf.confirm_recovery.emit_clicked();
+    state.shelf.recovery.confirm.emit_clicked();
     assert_status(
         state,
         &gettext("Recovery stopped. The recovery record is retained: {reason}").replace(
@@ -89,7 +75,7 @@ fn reports_corrupt_journal(
     );
     assert_eq!(fs::read_to_string(&journal)?, "SEGRETO-7f3a = [");
     assert_not_entered(state);
-    state.shelf.cancel_recovery.emit_clicked();
+    state.shelf.recovery.cancel.emit_clicked();
     fs::remove_file(journal)?;
     Ok(())
 }
@@ -177,31 +163,29 @@ fn pending_book(
     Ok((id, path, before))
 }
 
-/// What one row of the library list is, read back from the widget tree.
+/// What one entry of the shelf is, read back from the widget tree.
 #[derive(Debug, PartialEq, Eq)]
 enum Row {
-    Button(String),
-    Label(String),
+    Book(String),
+    #[cfg(feature = "fixture")]
+    Recover(String),
+    Damaged(String),
 }
 
 fn rows(state: &Workspace) -> Vec<Row> {
-    let mut rows = Vec::new();
-    let mut child = state.shelf.list.first_child();
-    // Walks the list top to bottom, so the vector keeps the display order.
-    while let Some(widget) = child {
-        rows.push(match widget.downcast_ref::<gtk::Button>() {
-            Some(button) => Row::Button(button.label().unwrap_or_default().to_string()),
-            None => Row::Label(
-                widget
-                    .downcast_ref::<gtk::Label>()
-                    .expect("a library row is a button or a label")
-                    .text()
-                    .to_string(),
-            ),
-        });
-        child = widget.next_sibling();
-    }
-    rows
+    let read = |widget: gtk::Widget| {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            return Row::Damaged(label.text().into());
+        }
+        // The tooltip of a tile is the whole title.
+        let title = widget.tooltip_text().unwrap_or_default().into();
+        #[cfg(feature = "fixture")]
+        if widget.widget_name() == "recovery-tile" {
+            return Row::Recover(title);
+        }
+        Row::Book(title)
+    };
+    state.shelf.rows().into_iter().map(read).collect()
 }
 
 /// FR-25 to FR-27 and NFR-11 on a library holding a healthy, a version 1, a
@@ -212,7 +196,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let library = Library::open(root.path())?;
-    let (window, state) = build_window(app, library.clone());
+    let (window, state) = scenario_window(app, library.clone());
 
     library.create("Healthy", "it-IT")?;
     #[cfg(feature = "fixture")]
@@ -243,13 +227,14 @@ pub(super) fn lists_damaged_and_recoverable_books(
         }
     };
     // Books first (sorted by title), then damaged directories (sorted by ID).
-    let mut expected = vec![Row::Button("Healthy".to_owned())];
+    let mut expected = vec![Row::Book("Healthy".to_owned())];
     #[cfg(feature = "fixture")]
-    expected.push(Row::Button(
-        pgettext("book row", "{title} · Recovery required").replace("{title}", "Pending"),
-    ));
-    expected.push(Row::Label(library_text::damage_text(first, reason(first))));
-    expected.push(Row::Label(library_text::damage_text(
+    expected.push(Row::Recover("Pending".to_owned()));
+    expected.push(Row::Damaged(library_text::damage_text(
+        first,
+        reason(first),
+    )));
+    expected.push(Row::Damaged(library_text::damage_text(
         second,
         reason(second),
     )));
@@ -262,8 +247,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
     // widget and the list order is the Tab order.
     // <!-- CANON GAP: library-row states (damaged, recovery pending) have no canon IDs (spec 6.1). -->
     let root_text = root.path().to_string_lossy().into_owned();
-    let mut child = state.shelf.list.first_child();
-    while let Some(widget) = child {
+    for widget in state.shelf.rows() {
         if let Some(label) = widget.downcast_ref::<gtk::Label>() {
             let text = label.text().to_string();
             assert!(!text.is_empty());
@@ -274,7 +258,6 @@ pub(super) fn lists_damaged_and_recoverable_books(
         } else {
             assert!(widget.is_focusable() && widget.is_sensitive());
         }
-        child = widget.next_sibling();
     }
     // A damaged book cannot be opened: the typed message is shown, nothing is
     // entered and the files stay as they were.
@@ -298,9 +281,9 @@ pub(super) fn lists_damaged_and_recoverable_books(
         // The recoverable button starts the prompt; confirming replays the intent
         // and the outcome message replaces the prompt text.
         state.open_book(pending);
-        assert!(state.shelf.recovery.is_visible());
-        state.shelf.confirm_recovery.emit_clicked();
-        assert!(!state.shelf.recovery.is_visible());
+        assert!(state.shelf.recovery.widget().is_visible());
+        state.shelf.recovery.confirm.emit_clicked();
+        assert!(!state.shelf.recovery.widget().is_visible());
         assert_status(
             &state,
             &library_text::recovery_text(RecoveryOutcome::Replayed),
@@ -310,8 +293,8 @@ pub(super) fn lists_damaged_and_recoverable_books(
         assert_eq!(
             rows(&state)[..2],
             [
-                Row::Button("Healthy".to_owned()),
-                Row::Button("Pending".to_owned())
+                Row::Book("Healthy".to_owned()),
+                Row::Book("Pending".to_owned())
             ]
         );
 
@@ -319,7 +302,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
         let (diverged, chapter, _) = pending_book(&library, root.path(), "Diverged", "Mio testo.")?;
         fs::write(&chapter, "external")?;
         state.open_book(diverged);
-        state.shelf.confirm_recovery.emit_clicked();
+        state.shelf.recovery.confirm.emit_clicked();
         assert_status(
             &state,
             &library_text::recovery_text(RecoveryOutcome::KeptBoth { retained: 1 }),

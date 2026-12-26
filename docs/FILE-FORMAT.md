@@ -12,6 +12,27 @@ book without Stesura.
 > migration: do not keep real manuscripts in it. From then on it is frozen, and every
 > later change converts the books by itself after a backup (owner, 2026-12-26). If this page and ADR-15 disagree, ADR-15 decides.
 
+## The library folder
+
+```text
+<library>/
+  library.toml          the optional features that are on
+  shelves.toml          the shelves, their books in order, and the name on new books
+  page.toml             the size of the page
+  custom-words.toml     the words you added to the spell check, and its language
+  books/<book-uuid>/    one folder for each book
+  deleted-books/        books you deleted that the system trash did not take
+```
+
+You choose the folder at the first start; Stesura proposes `Stesura` in your
+documents. Everything except `books/` is optional. `shelves.toml` has
+`schema_version = 1`, an optional `author`, and one `[[shelves]]` entry for each shelf,
+in order, with its `id`, its `name` (missing for the first shelf until you name it) and
+`books`, the identifiers in order. A book that no shelf names is on the first shelf, so
+a book folder that you copy in by hand appears by itself.
+
+A folder in `deleted-books/` is a whole book. Move it back to `books/` to have it again.
+
 ## A book folder
 
 ```text
@@ -289,6 +310,10 @@ the only place that records chapter titles and order.
 
 Every TOML document in a book has `schema_version = 2`. Stesura refuses to write
 to a document with another version. It keeps keys it does not know.
+
+Under `[book]`, `author` is the name on the cover, and `cover_seed` is the number the
+generated cover is drawn from. Both may be missing: a book without an author is
+anonymous, and one without a seed has the cover of its identifier.
 
 ## Reading a book without Stesura
 

@@ -21,7 +21,8 @@ use crate::ui::hosts::slots::{order_of, MARGIN_ORDER};
 use crate::ui::hosts::view_host::ViewItem;
 use crate::ui::hosts::{HostItem, Owner};
 use crate::ui::smoke::launch::{self, SHELL_MARGIN, SHELL_VIEWS};
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// The id of the view a module registers in this scenario.
 const TEST_VIEW: &str = "test-view";
@@ -51,7 +52,7 @@ pub(super) fn run() {
     app.register(None::<&gio::Cancellable>)
         .expect("the joined hosts smoke application registers");
     let root = tempfile::tempdir().expect("a temporary library");
-    let (window, state) = build_window(&app, Library::open(root.path()).expect("a library"));
+    let (window, state) = scenario_window(&app, Library::open(root.path()).expect("a library"));
     joined(&window, &state);
     super::row_menu::run(&window, &state);
     measure_window_build(&state);
@@ -200,7 +201,7 @@ fn measure_window_build(state: &std::rc::Rc<Workspace>) {
 }
 
 /// The main-menu sections the shell fills by itself.
-const SHELL_SECTIONS: [&str; 5] = ["view", "format", "chapter", "output", "app"];
+const SHELL_SECTIONS: [&str; 6] = ["page", "view", "format", "chapter", "output", "app"];
 
 /// The scenario: hosts of a book, registration effects, F6 and the next book.
 fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
@@ -214,7 +215,8 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     assert_eq!(start.views, SHELL_VIEWS);
     assert_eq!(start.margin, SHELL_MARGIN);
     assert_eq!(names(&start.main_menu), SHELL_SECTIONS);
-    assert_eq!(start.main_menu[3].1, launch::OUTPUT);
+    assert_eq!(start.main_menu[4].1, launch::OUTPUT);
+    assert_eq!(start.main_menu[5].1, launch::APP);
     assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
@@ -263,9 +265,11 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         .register("main-menu.output", menu_entry("t-output", MENU_OWNER))
         .expect("an entry joins the output section");
     hosts
-        .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
-        .expect("an entry joins the page section");
-    let with_entries = ["page", "view", "format", "chapter", "output", "app"];
+        .register("main-menu.layout", menu_entry("t-layout", MENU_OWNER))
+        .expect("an entry joins the layout section");
+    let with_entries = [
+        "page", "layout", "view", "format", "chapter", "output", "app",
+    ];
     assert_eq!(names(&hosts.describe().main_menu), with_entries);
     assert_eq!(main_menu().n_items() as usize, with_entries.len());
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);

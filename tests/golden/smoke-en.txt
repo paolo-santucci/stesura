@@ -1,4 +1,6 @@
 Launch: the shelf buttons work on an application started like the binary
+Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo
+Start: first start, next start, missing library and another folder
 Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
 Continuous editor: open three chapters, buffer equals projection
 Continuous editor: typing, cut, paste, drag, delete, IME commit, Undo, Redo
@@ -19,4 +21,5 @@ Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
 Spelling: off at first, underline, suggest, replace with Undo, personal words, another language
 Save failure: banner, retry, reconcile, guarded close
 Preferences: no Features page with no optional module
+Page look: profile kept and shown, a refused save goes back, panes and zoom of the last book, typing help with Undo, About
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

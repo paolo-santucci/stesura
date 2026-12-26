@@ -62,7 +62,7 @@ ACTIONS = (
     "win.placeholder", "win.move-to-darlings", "win.dismiss-sketch",
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
-    "win.show-shortcuts", "win.library",
+    "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
     "win.preview", "win.export",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
@@ -357,14 +357,14 @@ class Keyboard:
 
 def recovery_steps(keys):
     """Postpones the interrupted save of the seeded book, then recovers it."""
-    keys.activate("recovery-row", "focus cancel-recovery")
+    keys.activate("recovery-tile", "focus cancel-recovery")
     keys.press(
         "Alt+C postpone recovery", "alt+c",
-        "status recovery-postponed", "focus title-entry",
+        "status recovery-postponed", "focus recovery-tile",
     )
-    keys.activate("recovery-row", "focus cancel-recovery")
+    keys.press("Enter on recovery-tile", "Return", "focus cancel-recovery")
     keys.press(
-        "Alt+R recover", "alt+r", "status recovered", "focus title-entry", "books 2"
+        "Alt+R recover", "alt+r", "status recovered", "focus book-tile", "books 2"
     )
 
 
@@ -377,19 +377,24 @@ def write_and_autosave(keys, text):
 
 
 def create_and_open_steps(keys):
-    """Creates a book by Enter and by Alt+N, leaves by both keys, opens one."""
+    """Creates a book by the button and by Ctrl+N, leaves both, opens one (LIB-01)."""
     in_manuscript = ("page manuscript", "focus editor")
-    in_library = ("page library", "focus title-entry")
-    keys.type("type first title", "Keyboard one")
-    keys.press("Enter creates a book", "Return", *in_manuscript)
+    in_library = ("page library", "focus book-tile")
+    keys.activate("new-book", *in_manuscript)
     write_and_autosave(keys, "Elisa")
     keys.press("Alt+Left back", "alt+Left", *in_library, "books 3")
-    keys.type("type second title", "Keyboard two")
-    keys.press("Alt+N creates a book", "alt+n", *in_manuscript)
+    keys.press("Ctrl+N creates a book", "ctrl+n", *in_manuscript)
     # The back button has no mnemonic since M6 (icon only): Alt+Left is the key.
     keys.press("Alt+Left back again", "alt+Left", *in_library, "books 4")
-    keys.activate("book-row", *in_manuscript)
+    keys.press("Enter opens the book in focus", "Return", *in_manuscript)
     keys.press("Alt+Left after opening", "alt+Left", *in_library)
+    for key in ("ctrl+plus", "ctrl+minus", "ctrl+0"):
+        keys.press(f"{key} on the shelf", key)
+    keys.press("Ctrl+F searches the library", "ctrl+f", "focus library-search")
+    keys.type("search for a book", "key")
+    # The writer looks at what it found.
+    keys.report.sleep(LOOK)
+    keys.press("Escape closes the search", "Escape", "focus book-tile", visible=False)
 
 
 def fixture_steps(keys, enabled):
@@ -420,7 +425,7 @@ def must_stay_quiet(keys, action, *keys_pressed):
 
 def edit_steps(keys):
     """Undo, Redo and the marks of an open book (FR-02, FR-11, FR-42)."""
-    keys.activate("book-row", "page manuscript", "focus editor")
+    keys.activate("book-tile", "page manuscript", "focus editor")
     must_stay_quiet(keys, "Ctrl+Z with nothing to undo", "ctrl+z")
     keys.type("type a word", "Alpha", "status unsaved", "status saved")
     keys.act("win.undo", "ctrl+z")
@@ -453,8 +458,7 @@ def enter_gesture_steps(keys, library):
 
     In a book of its own, so that the other steps keep the chapters they expect.
     """
-    keys.type("type the title of the Enter book", "Keyboard Enter")
-    keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
+    keys.press("Ctrl+N creates the Enter book", "ctrl+n", "page manuscript", "focus editor")
     write_and_autosave(keys, "Alpha")
     before = len(chapter_files(library))
     for _ in range(3):
@@ -467,7 +471,7 @@ def enter_gesture_steps(keys, library):
     write_and_autosave(keys, "Gamma")
     if chapter_holding(library, "Gamma").read_text(encoding="utf-8").strip() != "Gamma":
         raise SmokeFailure("Enter three times: the text is not alone in the new chapter")
-    keys.press("Alt+Left leaves the Enter book", "alt+Left", "page library", "focus title-entry")
+    keys.press("Alt+Left leaves the Enter book", "alt+Left", "page library", "focus book-tile")
 
 
 def view_steps(keys):
@@ -481,6 +485,9 @@ def view_steps(keys):
     keys.press("Escape closes Go to", "Escape", "focus editor", visible=False)
     keys.act("win.show-shortcuts", "ctrl+question", "focus other", visible=False)
     keys.press("Escape closes the shortcuts", "Escape", "focus editor", visible=False)
+    # There is no window manager here, so only that the key asks can be seen.
+    for _ in range(2):
+        keys.act("win.fullscreen", "F11")
     for _ in range(2):
         keys.act("win.toggle-book-pane", "F9")
     for _ in range(2):
@@ -492,6 +499,8 @@ MENU_ONLY_ACTIONS = (
     "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
     "win.split-chapter", "win.merge-previous", "win.delete-chapter",
 )
+# The entries of the menu that open a dialog, which Escape closes.
+MENU_DIALOGS = ("win.about", "win.preferences")
 
 
 def last_menu_line(lines, key):
@@ -522,22 +531,35 @@ def check_menu_lists(line, action, key):
         raise SmokeFailure(f"{key}: the menu does not list {action}; menu line {line!r}")
 
 
-def menu_down_count(line, action):
-    """The Down presses from the first item of a menu to `action`.
+def menu_keys(line, action):
+    """The keys from the first item of a menu to `action`.
 
     `line` is a report line `menu <action>[!],...` in display order, `!` marking
-    an item that is disabled or hidden: the arrow keys skip those, so the count is
-    the index of `action` among the enabled items.
+    an item that is disabled or hidden, which the arrow keys skip. `[` is an item
+    that opens a submenu and the items up to `]` are in it; the submenu opens with
+    the focus on its title, one Down before its first item.
 
     # Raises
     SmokeFailure naming `action` when the menu lacks it or lists it disabled.
     """
     items = line.removeprefix("menu ").split(",") if line != "menu " else []
-    enabled = [item for item in items if not item.endswith("!")]
-    if action not in enabled:
-        state = "disabled" if action + "!" in items else "not in the menu"
-        raise SmokeFailure(f"{action}: {state}; menu line {line!r}")
-    return enabled.index(action)
+    # One pass that keeps the keys to the item at hand, outside and inside a submenu.
+    outer, inner = 0, None
+    for item in items:
+        if item == "[":
+            inner = 1
+        elif item == "]":
+            outer, inner = outer + 1, None
+        elif item == action:
+            return ["Down"] * outer + (["Return"] + ["Down"] * inner if inner else [])
+        elif item.endswith("!"):
+            continue
+        elif inner:
+            inner += 1
+        else:
+            outer += 1
+    state = "disabled" if action + "!" in items else "not in the menu"
+    raise SmokeFailure(f"{action}: {state}; menu line {line!r}")
 
 
 # What the fixture module adds to the menus, by action (spec FR-33).
@@ -548,10 +570,10 @@ FIXTURE_ROW_ENTRY = "win.fixture-second"
 def menu_steps(keys, fixture):
     """The actions that live in the primary menu only, reached with F10.
 
-    The Down counts come from the `menu` line the app reports as the menu opens,
+    The keys come from the `menu` line the app reports as the menu opens,
     so a section added to the menu moves them without a literal changing.
     """
-    for name in MENU_ONLY_ACTIONS:
+    for name in MENU_DIALOGS + MENU_ONLY_ACTIONS:
         lines = keys.press(
             f"F10 opens the menu for {name}", "F10",
             "focus header-bar", "menu *", visible=False,
@@ -559,8 +581,12 @@ def menu_steps(keys, fixture):
         line = last_menu_line(lines, "F10")
         if fixture:
             check_menu_lists(line, FIXTURE_MAIN_ENTRY, "F10")
-        for _ in range(menu_down_count(line, name)):
-            send_key("Down")
+        for key in menu_keys(line, name):
+            send_key(key)
+        if name in MENU_DIALOGS:
+            keys.act(name, "Return", "focus other", visible=False)
+            keys.press(f"Escape closes {name}", "Escape", "focus editor", visible=False)
+            continue
         # The menu closes on its own, and the author is back in the text (NAT-04).
         keys.act(name, "Return", "focus editor", visible=False)
     keys.act("win.new-chapter", "ctrl+shift+n")
@@ -599,7 +625,7 @@ def rename_steps(keys, library, fixture):
         line = last_menu_line(lines, "Shift+F10")
         if fixture:
             check_menu_lists(line, FIXTURE_ROW_ENTRY, "Shift+F10")
-        downs = menu_down_count(line, "win.rename-chapter")
+        downs = len(menu_keys(line, "win.rename-chapter"))
         if downs + 1 > RENAME_PRESS_LIMIT:
             raise SmokeFailure(f"Rename needs {downs + 1} presses after the menu opens")
         for _ in range(downs):
@@ -650,9 +676,8 @@ def choose_layout(keys, entry, focus):
         "F10 opens the menu for a page view", "F10",
         "focus header-bar", "menu *", visible=False,
     )
-    first = menu_down_count(last_menu_line(lines, "F10"), PAGE_LAYOUT)
-    for _ in range(first + entry):
-        send_key("Down")
+    for key in menu_keys(last_menu_line(lines, "F10"), PAGE_LAYOUT) + ["Down"] * entry:
+        send_key(key)
     keys.act(PAGE_LAYOUT, "Return", focus, visible=False)
 
 
@@ -1004,7 +1029,7 @@ def action_steps(keys, library, features):
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(
-        "win.library", "alt+Left", "page library", "focus title-entry"
+        "win.library", "alt+Left", "page library", "focus book-tile"
     )
 
 
@@ -1029,8 +1054,7 @@ def retry_steps(keys, library):
 
     Runs last: the book stays open with its banner.
     """
-    keys.type("type third title", "Keyboard three")
-    keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
+    keys.press("Ctrl+N creates the last book", "ctrl+n", "page manuscript", "focus editor")
     write_and_autosave(keys, MARKER)
     chapter = chapter_holding(library, MARKER)
     chapter.write_bytes(EXTERNAL)
@@ -1063,6 +1087,8 @@ def run_smoke(binary, library, report_path, features):
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
     env = {
         **os.environ,
+        # The settings of a first start, not those of the person who runs it.
+        "XDG_CONFIG_HOME": str(report_path.parent / "config"),
         "GDK_BACKEND": "x11",
         "GTK_IM_MODULE": "simple",
         "LC_ALL": "C.UTF-8",
@@ -1155,7 +1181,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("'status unsaved'", str(failure.exception))
 
     def test_should_find_expected_line_after_repeated_focus_lines(self):
-        self.append("focus title-entry\nfocus title-entry\npage library\nbooks 2\n")
+        self.append("focus book-tile\nfocus book-tile\npage library\nbooks 2\n")
 
         lines = self.report.wait("start", 0, ["books 2"])
 
@@ -1196,11 +1222,11 @@ class ReportTests(unittest.TestCase):
             self.report.wait("Tab", 0, ["focus banner-action"])
 
     def test_should_not_require_focus_visible_when_told_so(self):
-        self.append("focus title-entry\n")
+        self.append("focus book-tile\n")
 
-        lines = self.report.wait("start", 0, ["focus title-entry"], visible=False)
+        lines = self.report.wait("start", 0, ["focus book-tile"], visible=False)
 
-        self.assertEqual(lines, ["focus title-entry"])
+        self.assertEqual(lines, ["focus book-tile"])
 
 
 class VocabularyTests(unittest.TestCase):
@@ -1272,51 +1298,47 @@ class MenuDownCountTests(unittest.TestCase):
     # Split Chapter, Merge With Previous Chapter, Delete Chapter; the caret is in
     # the last chapter, so Move Down is disabled.
     TODAY = "menu " + ",".join([
-        "win.bold", "win.italic", "win.underline", "win.strike", "win.flush",
-        "win.poetry", "win.body-paragraph",
-        "win.rename-chapter", "win.new-chapter", "win.move-chapter-up",
+        "win.fullscreen",
+        "[", "win.bold", "win.italic", "win.underline", "win.strike", "win.flush",
+        "win.poetry", "win.body-paragraph", "]",
+        "[", "win.rename-chapter", "win.new-chapter", "win.move-chapter-up",
         "win.move-chapter-down!",
-        "win.split-chapter", "win.merge-previous", "win.delete-chapter",
+        "win.split-chapter", "win.merge-previous", "win.delete-chapter", "]",
     ])
 
     def test_should_count_the_enabled_items_before_the_action(self):
         line = "menu win.bold,win.italic,win.strike!,win.flush"
 
-        self.assertEqual(menu_down_count(line, "win.flush"), 2)
+        self.assertEqual(menu_keys(line, "win.flush"), ["Down"] * 2)
 
     def test_should_count_zero_for_the_first_item(self):
         line = "menu win.bold,win.italic,win.strike!,win.flush"
 
-        self.assertEqual(menu_down_count(line, "win.bold"), 0)
+        self.assertEqual(menu_keys(line, "win.bold"), [])
 
     def test_should_fail_naming_an_action_the_menu_does_not_list(self):
         with self.assertRaisesRegex(SmokeFailure, "win.poetry"):
-            menu_down_count("menu win.bold,win.italic", "win.poetry")
+            menu_keys("menu win.bold,win.italic", "win.poetry")
 
     def test_should_fail_naming_an_action_that_is_disabled(self):
         with self.assertRaisesRegex(SmokeFailure, "win.strike"):
-            menu_down_count("menu win.bold,win.strike!", "win.strike")
+            menu_keys("menu win.bold,win.strike!", "win.strike")
 
     def test_should_raise_the_count_by_the_enabled_items_of_an_inserted_section(self):
         before = "menu win.bold,win.flush"
         after = "menu win.new-a,win.new-b,win.off!,win.bold,win.flush"
 
         self.assertEqual(
-            menu_down_count(after, "win.flush") - menu_down_count(before, "win.flush"), 2
+            menu_keys(after, "win.flush"), menu_keys(before, "win.flush") + ["Down"] * 2
         )
 
     def test_should_not_keep_the_hardcoded_down_counts(self):
         self.assertFalse(hasattr(sys.modules[__name__], "MENU_DOWNS"))
 
-    def test_should_reproduce_the_counts_of_the_literal_table_it_replaces(self):
-        names = (
-            "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
-            "win.split-chapter", "win.merge-previous", "win.delete-chapter",
-        )
-
-        counts = [menu_down_count(self.TODAY, name) for name in names]
-
-        self.assertEqual(counts, [3, 4, 5, 6, 10, 11, 12])
+    def test_should_open_the_submenu_of_the_action_and_pass_its_title(self):
+        for name, outer, inner in (("win.strike", 1, 4), ("win.split-chapter", 2, 4)):
+            keys = ["Down"] * outer + ["Return"] + ["Down"] * inner
+            self.assertEqual(menu_keys(self.TODAY, name), keys)
 
     def test_should_take_the_last_menu_line_of_the_lines_a_key_produced(self):
         lines = ["menu win.old", "focus header-bar", "menu win.a,win.b"]

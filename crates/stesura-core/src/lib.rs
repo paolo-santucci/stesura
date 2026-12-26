@@ -5,18 +5,24 @@
 //! Failures are reported as [`Error`]; each public fallible item documents its
 //! variants under `# Errors`.
 
+pub mod cover;
 mod document;
 pub mod editing_session;
 mod error;
 pub mod export;
 pub mod features;
+pub mod fonts;
 pub mod layout;
 pub mod manuscript;
 pub mod markdown;
 pub mod page_format;
+pub mod page_look;
+pub mod page_style;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]
 mod testing;
+pub mod typing;
+pub mod window_layout;
 
 pub use error::{Error, Result};

@@ -5,13 +5,14 @@
 //! the groups is pure and tested without a display; only `build` touches
 //! libadwaita. Installing `win.show-shortcuts` belongs to the window.
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 
 use super::accelerators::{Section, ShortcutEntry};
 
 /// The order of the groups in the dialog; a section without entries is skipped.
-const SECTION_ORDER: [Section; 8] = [
+const SECTION_ORDER: [Section; 9] = [
     Section::General,
+    Section::Library,
     Section::Editing,
     Section::Format,
     Section::Chapters,
@@ -46,9 +47,10 @@ pub(super) enum SectionsFault {
 }
 
 /// The translated title of a section.
-fn section_title(section: Section) -> String {
+pub(super) fn section_title(section: Section) -> String {
     match section {
         Section::General => gettext("General"),
+        Section::Library => pgettext("shortcuts", "Library"),
         Section::Editing => gettext("Editing"),
         Section::Format => gettext("Format"),
         Section::Chapters => gettext("Chapters"),

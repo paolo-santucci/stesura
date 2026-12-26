@@ -41,6 +41,7 @@ use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
 use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::PageText;
+use crate::ui::look;
 use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
 use crate::ui::page_theme::{clamp_zoom, PageTheme, ZOOM_DEFAULT};
@@ -271,10 +272,10 @@ impl PagedView {
     pub(super) fn new(text: &PageText, spread: Spread) -> Self {
         let view: Self = glib::Object::new();
         let imp = view.imp();
-        let theme = PageTheme::of_system();
+        let theme = PageTheme::current();
         imp.theme.set(theme);
         imp.spread.set(spread);
-        let page = PageSize::new(f64::from(theme.page_width), text.page_format.get());
+        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
         let context = view.create_pango_context();
         let typesetter = Typesetter::new(context, theme, page, &text.language);
         let pages = RefCell::new(BookPages::new(typesetter));
@@ -319,25 +320,26 @@ impl PagedView {
                 let Some(view) = weak.upgrade() else {
                     return;
                 };
-                let theme = PageTheme::of_system();
-                view.imp().theme.set(theme);
-                view.pages().borrow_mut().set_theme(theme);
-                for head in view.imp().heads.borrow_mut().iter_mut() {
-                    head.heading = None;
-                }
-                view.mark_stale();
+                view.take_look();
             });
             self.own_handler(&style, handler);
         }
+        look::connect_changed(self, |view| {
+            view.take_look();
+            view.reveal(Reveal::Caret);
+        });
     }
 
-    /// Sets the pages again in the size the author chose, with the caret in sight.
-    pub(super) fn take_page_format(&self) {
-        let width = f64::from(self.imp().theme.get().page_width);
-        let page = PageSize::new(width, self.text().page_format.get());
-        self.pages().borrow_mut().set_page(page);
+    /// Sets the pages again in the look of the moment.
+    fn take_look(&self) {
+        let theme = PageTheme::current();
+        self.imp().theme.set(theme);
+        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
+        self.pages().borrow_mut().set_look(theme, page);
+        for head in self.imp().heads.borrow_mut().iter_mut() {
+            head.heading = None;
+        }
         self.mark_stale();
-        self.reveal(Reveal::Caret);
     }
 
     fn connect_buffer(&self) {
@@ -900,7 +902,7 @@ impl PagedView {
         let (left, top) = self.scroll_offset();
         let pages = self.pages().borrow();
         let width = pages.typesetter().page().body_width();
-        let above = crate::ui::chapter_heads::HEAD_ABOVE_EM * crate::ui::page_theme::BODY_SIZE_PX;
+        let above = crate::ui::chapter_heads::HEAD_ABOVE_EM * self.imp().theme.get().body_px;
         for (index, head) in self.imp().heads.borrow().iter().enumerate() {
             let (x, y) = desk.body_origin(pages.first_page(index));
             let at =

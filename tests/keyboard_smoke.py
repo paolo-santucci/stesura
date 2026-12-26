@@ -30,6 +30,8 @@ import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP_TIMEOUT = 5.0
+# Report lines a failed wait for a file shows.
+REPORTS_SHOWN = 12
 STARTUP_TIMEOUT = 10.0
 # NFR-09: the whole run, so that it stays cheap enough for every CI run.
 BUDGET = 60.0
@@ -664,7 +666,12 @@ def wait_for_items(report, library, folder, text, action):
         if sum(text.encode() in path.read_bytes() for path in files) == 1:
             return
         report.sleep(0.05)
-    raise SmokeFailure(f"{action}: no file of {folder} holds {text!r}")
+    # What is there instead tells a lost key from a save that did not come.
+    held = [path.read_text(encoding="utf-8") for path in sorted(library.glob(f"books/*/{folder}/*.md"))]
+    raise SmokeFailure(
+        f"{action}: not one file of {folder} holds {text!r}, but {held}; "
+        f"last reports {report.lines_since(0)[-REPORTS_SHOWN:]}"
+    )
 
 
 def author_steps(keys, library, fixture):
@@ -952,6 +959,18 @@ class ReportTests(unittest.TestCase):
     def append(self, text):
         with self.path.open("a", encoding="utf-8") as stream:
             stream.write(text)
+
+    def test_should_say_what_the_folder_holds_when_the_text_is_missing(self):
+        book = self.path.parent / "library/books/one/darlings"
+        book.mkdir(parents=True)
+        (book / "cut.md").write_text("lantern", encoding="utf-8")
+        self.append("action win.move-to-darlings\nstatus unsaved\n")
+
+        with self.assertRaises(SmokeFailure) as failure:
+            wait_for_items(self.report, self.path.parent / "library", "darlings", "Lantern", "cut")
+
+        self.assertIn("['lantern']", str(failure.exception))
+        self.assertIn("'status unsaved'", str(failure.exception))
 
     def test_should_find_expected_line_after_repeated_focus_lines(self):
         self.append("focus title-entry\nfocus title-entry\npage library\nbooks 2\n")

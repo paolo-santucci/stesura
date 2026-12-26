@@ -12,6 +12,10 @@ use gtk::prelude::*;
 
 use super::style;
 
+/// Lines that the first words of a section may take on a card, above its foot.
+#[cfg(feature = "cards")]
+const PROMPT_LINES: i32 = 3;
+
 /// The field. Cloning shares it.
 #[derive(Clone)]
 pub(super) struct SketchField {
@@ -96,12 +100,13 @@ impl SketchField {
         &self.text
     }
 
-    /// Lets the words in place of the text take more than one line. For a field
-    /// that is high enough for them from the start.
+    /// Lets the words in place of the text take up to [`PROMPT_LINES`] lines. For
+    /// a field that is high enough for them from the start: it does not grow for
+    /// them.
     #[cfg(feature = "cards")]
     pub(super) fn wrap_prompt(&self) {
-        self.prompt.set_ellipsize(gtk::pango::EllipsizeMode::None);
         self.prompt.set_wrap(true);
+        self.prompt.set_lines(PROMPT_LINES);
     }
 
     /// Whether the caret is at the start and at the end of the text, with nothing

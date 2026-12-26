@@ -91,8 +91,7 @@ impl SideCard {
         self.line.set(Line::Section(section.place));
         self.number.set_visible(false);
         let name = if section.opening.is_empty() {
-            let number = (section.place.index + 1).to_string();
-            gettext("Section {number}").replace("{number}", &number)
+            chapter_label::section_alone(section.place.index)
         } else {
             quoted(&section.opening)
         };

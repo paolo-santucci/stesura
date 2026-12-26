@@ -315,7 +315,7 @@ fn outline_rules(theme: &PageTheme) -> String {
     format!(
         ".page-surface .outline-line {{\n  margin: 0 -10px;\n  padding: 4px 10px;\n  border-radius: 6px;\n}}\n\
          .page-surface .outline-line:focus-within {{\n  background-color: alpha(@accent_bg_color, 0.15);\n}}\n\
-         .page-surface .outline-title, .page-surface .outline-number, .page-surface .sketch, .page-surface .sketch-prompt {{\n  \
+         .page-surface .outline-title, .page-surface .outline-number, .page-surface .outline-mark .section-letter, .page-surface .sketch, .page-surface .sketch-prompt {{\n  \
          font-family: Gelasio, Georgia, serif;\n}}\n\
          .page-surface .outline-title, .page-surface .sketch, .page-surface .sketch text {{\n  \
          color: {ink};\n  background-color: transparent;\n}}\n\
@@ -325,7 +325,8 @@ fn outline_rules(theme: &PageTheme) -> String {
          .page-surface .sketch {{\n  min-height: 1.6em;\n}}\n\
          .page-surface .outline-mark {{\n  min-width: 24px;\n  min-height: 24px;\n  padding: 0;\n  \
          font-weight: normal;\n}}\n\
-         .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n",
+         .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n\
+         .page-surface .outline-mark .section-letter {{\n  font-size: 0.88em;\n}}\n",
         ink = theme.ink.css(),
         muted = theme.ink_muted.css(),
     )

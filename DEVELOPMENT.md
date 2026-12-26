@@ -2275,3 +2275,30 @@ Requirement IDs: DOC-04, UX-17, PAG-01. Found by the owner in the second candida
 **First-line indent.** The owner confirmed it on 2026-12-26: every paragraph but the first of a chapter or scene is indented (`type.body.indent`), as in NEO.
 
 **Next step.** CI on the pull request. The merge changes the code, so it makes a new candidate commit.
+
+## Sections have letters in the Structure view (2026-12-26)
+
+Requirement IDs: OUT-01, OUT-02, OUT-04. Owner request, 2026-12-26: as in NEO, the sections of a chapter are marked with letters in place of names.
+
+**Changes.**
+- The Outline shows A, B, C… where it had a bullet. On the Corkboard the head of a section card is its letter, and the first words of the text move to the body, where they stand until there is a sketch, on three lines at most.
+- `chapter_label::section_letter` gives the letter from the place of the section. Nothing is stored, so a move or Undo gives the letters again.
+- The names for assistive technology say "Section B of Chapter 3", and an empty section in MARGIN is "Section B". The other section names in MARGIN are still the first words of the text.
+
+**Differences from NEO** (`docs/references/neo.md`). After Z come AA, AB, where NEO starts from A again. The text before the first scene break is section A, where NEO counts it with the chapter card.
+
+**Red, then green.** The unit test of the letters failed on figures, and the application smoke failed with no letter on screen; both pass. The first capture of the Corkboard showed the first words of a long section over the word count; the limit of three lines corrects it, and only the capture shows it, no test.
+
+**Verified here** (development container, debug build). 410 application unit tests, 0 failed; Clippy with `-D warnings`, default and `cards`; `cargo fmt --check`; the application smoke and the keyboard smoke of the default and `cards` builds, equal to the golden files apart from the accessibility line; the Python contract tests except Flatpak.
+
+**Mockup check.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, `cards` build, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | Unchanged by this work; the gaps of the Milestone 8 table stand |
+| 15 | CANON GAP | The mockup gives a section a title; its card has a letter (owner decision, 2026-12-26). The other gaps of the Milestone 8 table stand |
+| 16 | CANON GAP | The mockup draws a bullet and a title; the line has a letter and the sketch (owner decision, 2026-12-26). The other gaps of the Milestone 8 table stand |
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. Orca and real GNOME were not checked.
+
+**Next step.** The owner's review of the pull request. Its merge makes a new candidate commit.

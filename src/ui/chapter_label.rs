@@ -54,10 +54,35 @@ pub(super) fn numbered(number: usize) -> String {
     gettext("Chapter {number}").replace("{number}", &number.to_string())
 }
 
-/// "Section 2 of Chapter 3".
+/// The letter of the section at `index`, which starts at 0: A to Z as in NEO,
+/// then AA, AB, so that no two sections of a chapter share one.
+pub(super) fn section_letter(index: usize) -> String {
+    let mut letters = Vec::new();
+    // From the last letter to the first; past Z each place counts from A again.
+    let mut rest = Some(index);
+    while let Some(value) = rest {
+        letters.extend(char::from_digit((value % 26) as u32 + 10, 36));
+        rest = (value / 26).checked_sub(1);
+    }
+    letters.iter().rev().map(char::to_ascii_uppercase).collect()
+}
+
+/// "Section B".
+#[cfg_attr(
+    not(feature = "cards"),
+    allow(
+        dead_code,
+        reason = "only the cards name a section without its chapter"
+    )
+)]
+pub(super) fn section_alone(index: usize) -> String {
+    gettext("Section {letter}").replace("{letter}", &section_letter(index))
+}
+
+/// "Section B of Chapter 3".
 pub(super) fn section_name(chapter: usize, index: usize) -> String {
     gettext("Section {section} of {chapter}")
-        .replace("{section}", &(index + 1).to_string())
+        .replace("{section}", &section_letter(index))
         .replace("{chapter}", &numbered(chapter))
 }
 
@@ -123,6 +148,16 @@ mod tests {
         assert_eq!(heading(1, Some("a\nb")).text(), "Chapter One\na b");
         let odd = heading(1, Some("{chapter}"));
         assert_eq!(odd.spoken(), "Chapter One: {chapter}");
+    }
+
+    #[test]
+    fn the_sections_have_letters_that_never_repeat_in_a_chapter() {
+        let letters = [0, 1, 25, 26, 27, 51, 52, 701, 702].map(section_letter);
+        assert_eq!(
+            letters,
+            ["A", "B", "Z", "AA", "AB", "AZ", "BA", "ZZ", "AAA"]
+        );
+        assert_eq!(section_name(3, 1), "Section B of Chapter 3");
     }
 
     #[test]

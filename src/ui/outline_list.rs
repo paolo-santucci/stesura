@@ -20,9 +20,9 @@ use super::structure_keys::{key_of, StructureKey};
 use super::title_field::TitleField;
 use super::{chapter_label, corner_status};
 
-/// Width of the number column and of the bullet column under the titles.
+/// Width of the number column and of the letter column under the titles.
 const NUMBER_WIDTH: i32 = 30;
-const BULLET_WIDTH: i32 = 24;
+const LETTER_WIDTH: i32 = 24;
 /// Space above a chapter.
 const CHAPTER_SPACE: i32 = 12;
 /// Space between a mark and its line.
@@ -32,7 +32,7 @@ struct Row {
     line: Cell<Line>,
     root: gtk::Box,
     mark: gtk::Button,
-    /// The number of a chapter; a section has a bullet.
+    /// The number of a chapter or the letter of a section.
     number: gtk::Label,
     title: Option<TitleField>,
     sketch: SketchField,
@@ -382,8 +382,10 @@ impl Row {
                 body.append(sketch.widget());
             }
             None => {
-                number.set_width_request(BULLET_WIDTH);
-                number.set_label("•");
+                number.set_width_request(LETTER_WIDTH);
+                number.add_css_class("section-letter");
+                // The button is higher than a line; the letter stands on the line.
+                number.set_valign(gtk::Align::Start);
                 root.set_margin_start(NUMBER_WIDTH);
                 head.append(sketch.widget());
                 head.append(&words);
@@ -416,6 +418,8 @@ impl Row {
 
     fn show_section(&self, chapter: usize, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
+        let letter = chapter_label::section_letter(section.place.index);
+        self.number.set_label(&letter);
         self.words.set_label(&number(section.words));
         self.sketch.load(&section.sketch, &section_prompt(section));
         self.name(&chapter_label::section_name(chapter, section.place.index));

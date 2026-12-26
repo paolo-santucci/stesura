@@ -13,6 +13,8 @@ Fast typing: the next key finds the command done
 Placeholders: insert, remind, walk, follow cut text, resolve, never in the reading text
 Darlings: cut a selection, delete a chapter, restore, choose a place, Undo
 Notes: outline, chapter and book pages, Undo across views, kept on a move
+Snapshots: take, read beside the Darlings, keep a passage, restore with Undo, delete
+Backups: a folder of the author, the last one in Preferences
 Outline: write in place, new, tuck, promote, move, go to the text, Undo in the view
 New Section: a section after the caret's, one Undo step, no group in MARGIN without cards
 Sketch on the page: in place of the text, under it, dismissed, Undo, never in the text

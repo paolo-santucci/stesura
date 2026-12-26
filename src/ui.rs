@@ -3,6 +3,8 @@
 //! tested spike.
 
 mod accelerators;
+mod backup_settings;
+mod backups;
 mod banner_actions;
 mod before_input;
 mod book_editor;
@@ -86,6 +88,8 @@ mod sketch_field;
 mod sketch_notes;
 mod sketch_page;
 mod smoke;
+mod snapshot_page;
+mod snapshot_tools;
 mod spelling_tools;
 mod step_render;
 mod structure_edit;
@@ -98,6 +102,7 @@ mod title_field;
 mod undo_toast;
 mod window;
 mod window_actions;
+mod writing_day;
 
 pub(crate) use i18n::init;
 pub(crate) use library_dir::{parse as parse_launch, usage as usage_text, LaunchOptions};

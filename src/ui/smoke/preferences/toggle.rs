@@ -154,7 +154,7 @@ mod with_fixture {
         );
         assert_eq!(
             report.main_menu[3].1,
-            [OUTPUT[0], OUTPUT[1], "fixture-output"]
+            [OUTPUT[0], OUTPUT[1], OUTPUT[2], "fixture-output"]
         );
         assert_eq!(report.main_menu[4].1, ["win.preferences"]);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");

@@ -107,8 +107,12 @@ pub(in crate::ui) const VIEW_ORDER: &[(&str, u32)] = &[
 ];
 
 /// The MARGIN sections (bible 6.3).
-pub(in crate::ui) const MARGIN_ORDER: &[(&str, u32)] =
-    &[("cards", 100), ("placeholders", 200), ("darlings", 300)];
+pub(in crate::ui) const MARGIN_ORDER: &[(&str, u32)] = &[
+    ("cards", 100),
+    ("placeholders", 200),
+    ("darlings", 300),
+    ("snapshots", 400),
+];
 
 /// The faces of the structure view (mockups 15 and 16): the first one is shown
 /// until the author chooses.

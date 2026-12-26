@@ -22,6 +22,13 @@ pub(crate) enum FaultPoint {
     RetainedWritten(usize),
     RetainedRecorded,
     IntentCleared,
+    SnapshotTextWritten,
+    SnapshotRecorded,
+    SnapshotTextCopied,
+    SnapshotRecordRemoved,
+    SnapshotRemoved,
+    BackupWritten,
+    BackupPublished,
 }
 
 #[cfg(test)]

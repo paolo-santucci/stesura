@@ -30,7 +30,7 @@ use super::{
 };
 
 /// The id of the view and of the MARGIN section.
-const DARLINGS: &str = "darlings";
+pub(super) const DARLINGS: &str = "darlings";
 /// Lines of a Darling that the MARGIN section shows.
 const SECTION_LINES: i32 = 4;
 /// Space above and below an entry of the view.
@@ -50,6 +50,8 @@ pub(super) struct DarlingTools {
     editor: Weak<BookEditor>,
     undo_toast: Rc<UndoToast>,
     layer: PageLayer,
+    /// The pages of the view: the Darlings, and what a module puts in their place.
+    pages: gtk::Stack,
     section: gtk::ListBox,
     shown: RefCell<Option<Shown>>,
     actions: WindowActions,
@@ -67,6 +69,12 @@ impl DarlingTools {
             let layer = PageLayer::new();
             layer.widget().set_widget_name("darlings-page");
             layer.set_heading(&view_title(), &gettext("Cut, not lost"));
+            // Each page has the size it needs: one that is not shown asks for nothing.
+            let pages = gtk::Stack::builder()
+                .hhomogeneous(false)
+                .vhomogeneous(false)
+                .build();
+            pages.add_named(layer.widget(), Some(DARLINGS));
             let section = style::section_list();
             section.update_property(&[gtk::accessible::Property::Label(&section_heading())]);
             let mut actions = WindowActions::default();
@@ -81,6 +89,7 @@ impl DarlingTools {
                 editor: Rc::downgrade(editor),
                 undo_toast,
                 layer,
+                pages,
                 section,
                 shown: RefCell::new(None),
                 actions,
@@ -105,7 +114,7 @@ impl DarlingTools {
             order: order_of(VIEW_ORDER, DARLINGS),
             title: view_title,
             icon: "starred-symbolic",
-            widget: self.layer.widget().clone().upcast(),
+            widget: self.pages.clone().upcast(),
             focus: Some(self.layer.sheet().clone().upcast()),
             follows_caret: false,
         };
@@ -166,6 +175,12 @@ impl DarlingTools {
         let buffer = self.editor.upgrade()?.view().buffer();
         let (start, end) = buffer.selection_bounds()?;
         Some(buffer.text(&start, &end, true).into())
+    }
+
+    /// The pages of the view. A module that reads beside the Darlings adds its own,
+    /// and shows [`DARLINGS`] again when it is done.
+    pub(super) fn pages(&self) -> &gtk::Stack {
+        &self.pages
     }
 
     /// Removes the action from `map`.

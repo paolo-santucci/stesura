@@ -202,6 +202,34 @@ impl Manifest {
         Ok(document.to_string())
     }
 
+    /// The text `current` with the chapters of the manifest text `source`, entry
+    /// for entry as they stand there, and everything else as it is.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidBook`] when either text is not a manifest.
+    pub(super) fn with_chapters_of(current: &str, source: &str) -> Result<String> {
+        let parse = |text: &str| text.parse::<DocumentMut>().map_err(|_| Error::InvalidBook);
+        let (mut document, source) = (parse(current)?, parse(source)?);
+        let wanted = source
+            .get("chapters")
+            .and_then(Item::as_array_of_tables)
+            .ok_or(Error::InvalidBook)?;
+        let listed = document
+            .get_mut("chapters")
+            .and_then(Item::as_array_of_tables_mut)
+            .ok_or(Error::InvalidBook)?;
+        let mut entries: Vec<Table> = wanted.iter().map(detached).collect();
+        // The entries take the places of the present ones in the file, and those
+        // beyond them follow the last.
+        let placed: Vec<bool> = (0..entries.len())
+            .map(|index| index < listed.len())
+            .collect();
+        assign_positions(listed, &mut entries, &placed);
+        *listed = entries.into_iter().collect();
+        Ok(document.to_string())
+    }
+
     /// The `[[chapters]]` array for this manifest, built from the baseline's
     /// entries, the restored entries and fresh ones, in manifest order.
     fn chapter_entries(&self, baseline: &ArrayOfTables, restored: &[Table]) -> ArrayOfTables {

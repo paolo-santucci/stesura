@@ -185,7 +185,7 @@ impl EditingSession {
             return Err(SessionError::Rejected(Error::InvalidStructuralEdit));
         }
         self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         let chapter = self
             .chapter_at(place.chapter)
             .map_err(SessionError::Rejected)?;
@@ -229,7 +229,7 @@ impl EditingSession {
     ) -> std::result::Result<Option<HistoryStep>, SessionError> {
         let before = self.start_of(place).map_err(SessionError::Rejected)?;
         self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         let steps = self
             .own_chapter_steps(place, above)
             .map_err(SessionError::Rejected)?;
@@ -303,7 +303,7 @@ impl EditingSession {
             return Err(SessionError::Rejected(Error::InvalidStructuralEdit));
         }
         self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         let (steps, first) = self
             .section_steps(chapter, into)
             .map_err(SessionError::Rejected)?;

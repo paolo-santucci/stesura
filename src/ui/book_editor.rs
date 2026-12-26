@@ -236,6 +236,9 @@ pub(super) struct BookEditor {
     pump: Rc<FlushPump<EditingSession>>,
     /// The save state the live region last announced.
     announced: Cell<SaveState>,
+    /// Whether the author knows that the snapshot of the day fails: every save tries
+    /// it again.
+    day_failure_told: Cell<bool>,
     /// The chapter the panes show as the caret's; written by `refresh_chrome`.
     shown_chapter: Cell<Uuid>,
     /// True while an update of `follow_caret` waits for its idle.
@@ -298,6 +301,7 @@ impl BookEditor {
                 heads: RefCell::new(heads),
                 pump,
                 announced: Cell::new(SaveState::Saved),
+                day_failure_told: Cell::new(false),
                 shown_chapter: Cell::new(Uuid::nil()),
                 caret_moved: Cell::new(false),
                 chrome_queued: Cell::new(false),
@@ -845,6 +849,13 @@ impl BookEditor {
     /// The pump's callback: the flush state changed.
     fn show_flush(&self, _snapshot: &FlushSnapshot) {
         self.refresh_status();
+        let failure = self.session.borrow_mut().take_day_failure();
+        if let Some(error) = failure {
+            if !self.day_failure_told.replace(true) {
+                let about = gettext("The snapshot of the day could not be taken.");
+                (self.page.toast)(&format!("{about} {}", error_text::message(&error)));
+            }
+        }
     }
 
     /// Ends the editor after the pump reported `Clean`.

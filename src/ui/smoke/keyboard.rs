@@ -38,6 +38,7 @@ const FOCUS_NAMES: &[&str] = &[
     "notes-page",
     "structure-page",
     "darlings-page",
+    "snapshot-page",
     "note-popover",
     "preview-page",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their

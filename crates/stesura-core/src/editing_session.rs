@@ -12,6 +12,7 @@
 //! reader of the system time. Capabilities that belong to a submodule add their
 //! own `impl EditingSession` block there.
 
+use crate::calendar::Moment;
 use crate::document::model::PlaceholderId;
 use crate::manuscript::{Manuscript, Position, Projection};
 use crate::storage::{Library, Manifest, OpenedBook};
@@ -38,6 +39,7 @@ mod placeholders;
 mod projected_group;
 mod reconcile;
 mod scene_commands;
+mod snapshots;
 mod span_map;
 mod structure;
 mod user_action;
@@ -52,6 +54,7 @@ pub use outline::SketchOf;
 pub use passages::Passage;
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
+pub use snapshots::RestoreScope;
 pub use span_map::{SpanMap, SpanStep};
 pub use structure::{CompositeStep, StructuralRequest};
 pub use user_action::UserActionEnd;
@@ -60,6 +63,7 @@ use flush_schedule::FlushSchedule;
 use flush_worker::FlushWorker;
 use grouping::{EditIntent, EditShape};
 use history::{History, Replay, Step, TextRecord};
+use snapshots::DaySnapshot;
 
 /// Where an edit came from. A deletion and a paragraph break are derived from
 /// the edit itself.
@@ -161,6 +165,8 @@ pub struct EditingSession {
     /// The placeholder inserted by the latest history entry, whose first
     /// reminder belongs to that entry.
     fresh_placeholder: Option<PlaceholderId>,
+    /// The snapshot before the first change of a writing day.
+    day: DaySnapshot,
 }
 
 impl EditingSession {
@@ -199,6 +205,7 @@ impl EditingSession {
             origin,
             deletion_run: None,
             fresh_placeholder: None,
+            day: DaySnapshot::default(),
         })
     }
 
@@ -494,7 +501,7 @@ impl EditingSession {
             return Ok(None);
         };
         if structural {
-            self.flush_and_wait().map_err(SessionError::Storage)?;
+            self.barrier()?;
         }
         let replay = match direction {
             Direction::Undo => self.history.undo(),

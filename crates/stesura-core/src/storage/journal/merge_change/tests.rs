@@ -799,3 +799,35 @@ fn marker_free_chapters_split_and_merge_as_before() {
     assert_eq!(after_of(&intent, BookFile::Chapter(first)), "ab\n\n");
     assert_eq!(after_of(&intent, BookFile::Chapter(new_id)), "cd");
 }
+
+#[test]
+fn unknown_keys_of_the_book_survive_split_merge_and_their_undo() {
+    let root = tempfile::tempdir().unwrap();
+    let library = Library::open(root.path()).unwrap();
+    let mut book = library.create("Journal", "it-IT").unwrap();
+    library.save(&mut book, "one two").unwrap();
+    let id = book.manifest.book.id;
+    let path = library.books.join(id.to_string()).join("book.toml");
+    let source = fs::read_to_string(&path).unwrap();
+    let marked = source.replacen("title = ", "# mine\npen = \"red\"\ntitle = ", 1);
+    fs::write(&path, &marked).unwrap();
+    let mut book = library.load(id).unwrap();
+    let check = |step: &str| {
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# mine\npen = \"red\""), "{step}:\n{text}");
+    };
+
+    let first = book.manifest.chapters[0].id;
+    let split = ChapterSplit::prepare(&book, first, 4).unwrap();
+    split.apply(&library, &mut book).unwrap();
+    check("split");
+    split.revert(&library, &mut book).unwrap();
+    check("split undone");
+    split.apply(&library, &mut book).unwrap();
+    let second = book.manifest.chapters[1].id;
+    let merge = ChapterMerge::prepare(&book, first, second).unwrap();
+    merge.apply(&library, &mut book).unwrap();
+    check("merge");
+    merge.revert(&library, &mut book).unwrap();
+    check("merge undone");
+}

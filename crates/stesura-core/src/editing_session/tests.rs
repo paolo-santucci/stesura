@@ -1448,5 +1448,6 @@ mod flush;
 mod measure;
 mod reconcile;
 mod recording;
+mod snapshots;
 mod structural;
 mod writing_tools;

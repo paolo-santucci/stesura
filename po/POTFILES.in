@@ -2,6 +2,7 @@
 data/io.github.paolosantucci.Stesura.desktop
 data/io.github.paolosantucci.Stesura.metainfo.xml
 src/main.rs
+src/ui/backups.rs
 src/ui/library_view.rs
 src/ui/window.rs
 src/ui/error_text.rs
@@ -34,6 +35,7 @@ src/ui/chapter_actions.rs
 src/ui/chapter_heads.rs
 src/ui/chapter_label.rs
 src/ui/hosts/slots.rs
+src/ui/preferences/backup_group.rs
 src/ui/preferences/features_page.rs
 src/ui/preferences/general_page.rs
 src/ui/preferences/page_page.rs
@@ -47,6 +49,8 @@ src/ui/darling_tools.rs
 src/ui/note_popover.rs
 src/ui/note_tools.rs
 src/ui/placeholder_tools.rs
+src/ui/snapshot_page.rs
+src/ui/snapshot_tools.rs
 src/ui/spelling_tools.rs
 src/ui/undo_toast.rs
 src/ui/output_text.rs

@@ -22,6 +22,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+pub(super) mod backup_group;
 pub(super) mod features_page;
 pub(super) mod general_page;
 pub(super) mod page_page;

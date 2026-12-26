@@ -78,6 +78,9 @@ pub enum Error {
     /// The library settings file is damaged, of an unsupported version or not
     /// a regular file. It is left on disk.
     InvalidRegistry,
+    /// A snapshot is incomplete or damaged, or the history of the book is not a
+    /// folder.
+    InvalidSnapshot,
     /// The feature is not compiled into this build.
     UnknownFeature,
 }
@@ -116,6 +119,7 @@ impl fmt::Display for Error {
             Self::UnsupportedVersion => "the format version is not supported",
             Self::InvalidItem => "an item file of the book cannot be trusted",
             Self::InvalidRegistry => "the library settings file cannot be trusted",
+            Self::InvalidSnapshot => "a snapshot of the book cannot be trusted",
             Self::UnknownFeature => "the feature is not part of this build",
         };
         formatter.write_str(message)
@@ -167,6 +171,7 @@ mod tests {
             Error::CorruptJournal,
             Error::Serialization,
             Error::InvalidRegistry,
+            Error::InvalidSnapshot,
             Error::UnknownFeature,
         ];
 
@@ -202,6 +207,7 @@ mod tests {
             Error::UnsupportedVersion => "unsupported-version",
             Error::InvalidItem => "invalid-item",
             Error::InvalidRegistry => "invalid-registry",
+            Error::InvalidSnapshot => "invalid-snapshot",
             Error::UnknownFeature => "unknown-feature",
         }
     }
@@ -217,6 +223,7 @@ mod tests {
             Error::UnsupportedVersion,
             Error::InvalidItem,
             Error::InvalidRegistry,
+            Error::InvalidSnapshot,
             Error::UnknownFeature,
         ];
 
@@ -257,6 +264,7 @@ mod tests {
             Error::UnsupportedVersion,
             Error::InvalidItem,
             Error::InvalidRegistry,
+            Error::InvalidSnapshot,
             Error::UnknownFeature,
         ];
 

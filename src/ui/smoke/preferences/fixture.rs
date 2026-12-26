@@ -96,7 +96,7 @@ fn assert_with_fixture(report: &HostsReport) {
     );
     assert_eq!(
         report.main_menu[3].1,
-        [OUTPUT[0], OUTPUT[1], "fixture-output"]
+        [OUTPUT[0], OUTPUT[1], OUTPUT[2], "fixture-output"]
     );
     let export = report.row_menu.iter().find(|(name, _)| *name == "export");
     assert_eq!(

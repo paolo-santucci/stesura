@@ -705,7 +705,7 @@ Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa
 | Q-02 | In parte risolta il 26/12: il giorno comincia alle 4:00 ora locale. Resta aperta l’unione dei conteggi tra dispositivi su libreria sincronizzata. | GOA-01…03, STO-07 |
 | Q-03 | Ambito e durata della cronologia Undo: una per libro attraverso tutte le viste? Sopravvive al riavvio? | STO-10, DOC-07 |
 | Q-04 | Risolta il 26/12: nella 1.0 una finestra e un libro alla volta. | UX-01, STO-04 |
-| Q-05 | In parte risolta il 26/12: backup nella libreria, cartella modificabile. Restano aperti: identificativo del dispositivo per evitare snapshot/ZIP concorrenti; protezione degli snapshot esclusi dal backup. | STO-06…08, STO-11 |
+| Q-05 | Risolta nel lane 13-G, salvo l’ultimo punto. Backup nella libreria, cartella modificabile (26/12). Il nome dello ZIP porta un identificativo del dispositivo e ogni dispositivo ruota solo i propri; la cartella di uno snapshot porta l’ora UTC e un codice casuale. Resta aperta la protezione degli snapshot, che per STO-06 sono esclusi dal backup: una copia della cartella della libreria li comprende. | STO-06…08, STO-11 |
 | Q-06 | Rilevamento dei file di conflitto degli strumenti di sincronizzazione (es. `*.sync-conflict-*` di Syncthing). | STO-05, STO-11 |
 | Q-07 | Risolta il 26/12: nessuna stampa diretta; si esporta il PDF e si stampa dal visualizzatore. | §12, KEY-07 |
 | Q-08 | In parte risolta il 26/12: Look Up apre la parola nel browser tramite portale. Resta da scegliere il sito. | LNG-07, PKG-06 |

@@ -277,7 +277,7 @@ fn manifest_write(book: &OpenedBook, next: &Manifest) -> Result<FileWrite> {
     Ok(FileWrite {
         file: BookFile::Manifest,
         before: Some(before.to_owned()),
-        after: Some(toml::to_string_pretty(next).map_err(|_| Error::Serialization)?),
+        after: Some(next.render(before, &[])?),
     })
 }
 
@@ -352,7 +352,7 @@ pub(super) fn build_split(
     writes.push(FileWrite {
         file: BookFile::Manifest,
         before: Some(manifest.text.to_owned()),
-        after: Some(toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?),
+        after: Some(next.render(manifest.text, &[])?),
     });
     let intent = Record::new(OperationKind::Split, writes);
     validate_split(&intent)?;
@@ -407,7 +407,7 @@ pub(super) fn build_merge(
         FileWrite {
             file: BookFile::Manifest,
             before: Some(manifest.text.to_owned()),
-            after: Some(toml::to_string_pretty(&next).map_err(|_| Error::Serialization)?),
+            after: Some(next.render(manifest.text, &[])?),
         },
     ];
     let intent = Record::new(OperationKind::Merge, writes);

@@ -63,7 +63,7 @@ ACTIONS = (
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
-    "win.preview", "win.export",
+    "win.take-snapshot", "win.snapshots", "win.preview", "win.export",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -773,6 +773,27 @@ def author_steps(keys, library, fixture):
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
+def snapshot_steps(keys, library):
+    """A snapshot is one key; the menu opens the list, and Return reads and restores (BEN-15)."""
+    snapshots = lambda: len(list(library.glob("books/*/history/*/snapshot.toml")))
+    keys.type("type before the snapshot", " Compass", "status saved")
+    before = snapshots()
+    keys.act("win.take-snapshot", "ctrl+s")
+    wait_for_book(keys, "Ctrl+S", lambda: snapshots() > before)
+    lines = keys.press(
+        "F10 opens the menu for the snapshots", "F10",
+        "focus header-bar", "menu *", visible=False,
+    )
+    for _ in range(menu_down_count(last_menu_line(lines, "F10"), "win.snapshots")):
+        send_key("Down")
+    keys.act("win.snapshots", "Return", "focus margin-section", visible=False)
+    keys.press("Return reads the snapshot", "Return", "focus snapshot-page", visible=False)
+    keys.press("Escape goes back to the list", "Escape", "focus margin-section", visible=False)
+    keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+    # Snapshots… opened the pane; the later steps start with it closed.
+    keys.act("win.toggle-margin-pane", "shift+F9")
+
+
 def sketch_holds(library, folder, text):
     return any(
         text.encode() in path.read_bytes() for path in library.glob(f"books/*/{folder}/*.md")
@@ -995,6 +1016,7 @@ def action_steps(keys, library, features):
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
+    snapshot_steps(keys, library)
     if "cards" in features:
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)

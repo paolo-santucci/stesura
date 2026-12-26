@@ -113,7 +113,8 @@ impl OutputTools {
                 actions,
             }
         });
-        for (order, action) in (0..).zip(["win.preview", "win.export"]) {
+        // After Snapshots…, which the group opens with (mockup 12).
+        for (order, action) in (1..).zip(["win.preview", "win.export"]) {
             let entry = table_entry(SHORTCUTS, action, order, false);
             editor
                 .page()

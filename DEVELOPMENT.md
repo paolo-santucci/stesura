@@ -2465,3 +2465,42 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 **Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.
+
+## Snapshots and backups (2026-12-26)
+
+Requirement IDs: STO-06, STO-07, STO-08, STO-09, NOT-06, BEN-15; FR-31 in part. Lane 13-G. Owner request, 2026-12-26: implement the remaining milestones.
+
+**Order of the gates.** The plan puts the owner's check of Milestone 12 on real GNOME before Milestone 13. It has not been made. The owner chose to go ahead, so it stays open here, and MC-01 of Milestone 13 with it.
+
+**What it does.**
+- `storage/snapshots.rs` keeps a snapshot of the manuscript in the `history/` folder of the book: `book.toml`, a SHA-256 for every chapter, and only the texts no other snapshot holds. The record is written last. Before a snapshot goes, the texts only it holds are copied into one that needs them, so the others stay whole.
+- Ctrl+S takes one. The session takes one before the first change of a writing day, which starts at four in the morning (`writing_day.rs`), and one before each restore. Those two kinds go after 30 days; the manual ones stay until the author deletes them.
+- A restore is one entry of the history, for a chapter or for the book. It goes through a new journal operation, `replace`. A chapter that the snapshot does not have goes to the Darlings.
+- The list is beside the Darlings. A snapshot is read on the sheet with the words the book has lost marked (`comparison.rs`), and a passage of it can go to the Darlings.
+- `storage/backup.rs` writes one ZIP a day of the library without the snapshots, reads it back before it gets its name and keeps 14 for each device. A file that does not answer within 20 seconds is left out and the archive is named incomplete. `backups.rs` runs it off the main thread, two minutes after the start and then every hour. Preferences, General, choose the folder.
+- Splitting and merging chapters lost the keys of `book.toml` that this build does not know. They keep them now, like every other change.
+
+**Decisions assumed** (reversible): the name of an archive has a random code for each device, kept in the configuration of the application; a snapshot holds the manuscript and not the notes, the Darlings or the sketches; a snapshot that the trash refuses is deleted for good only after an alert; a library opened with `--library-dir` gets no backups. New dependencies: `sha2` and `zip` (deflate only, in Rust).
+
+**Evidence.** Development container, debug build, synthetic data. 1130 core tests (1126 of them unit tests) and 418 application unit tests, 0 failed. The application smoke of the default, `fixture`, `cards` and `page-views` builds, equal to the golden files apart from the accessibility line, with two new scenarios for the snapshots and the backups; the keyboard smoke of the default build, with a new step; Clippy with `-D warnings` for the default, `cards` and `page-views` features; rustfmt; the Python contract tests.
+
+BEN-15 is one step: Ctrl+S, pressed by the keyboard smoke. A test unpacks an archive and opens the library in it. Tests interrupt a snapshot, a removal, a restore and a backup at each of their steps. The tests were written with the code; only that of a restore with nothing to do was seen to fail first.
+
+**Mockup check.** `tests/capture_mockups.py` and a script on the same functions, on Xvfb, dark scheme, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 12 | CANON GAP | "Snapshots…" is the first entry of its group, without a key, as drawn. The other gaps of the checkpoints above stand |
+| 17 | Matches as before | With the MARGIN pane closed nothing changed. Open, it has the section Snapshots |
+| 22 | CANON GAP | The group Backups is not in the mockup (bible 6.9) |
+| none | The list, the reading page | No mockup (CANON GAP, bible 6.7). Captured at 1440 x 900, and the reading page at 360 x 760 without overflow |
+
+**Open.**
+- The folder chooser was not used through the document portal, and the trash was not seen to work: the container has none, so the smoke took the way of the alert.
+- Q-05: snapshots are outside the backup, as STO-06 says, so losing the library folder loses them.
+- MC-04, the freeze of the file format, belongs to no lane.
+- Pull request #76 brings its own locks and folder chooser: the second of the two to merge takes them over.
+
+**Not run.** Flatpak, the release profile, the licence audit (`cargo deny`), the Android build, Orca, real GNOME on Wayland: the first four are left to CI.
+
+**Next step.** The owner's review of the pull request.

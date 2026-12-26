@@ -634,7 +634,7 @@ lanes: [11-A composition core, 11-B Typst process and export, 11-C preview inter
 ### Milestone 12 — First user-test candidate
 
 **Target date**: none (D-10); after M6A, M8, M9, M11 and owner check 2
-**Status**: [ ] not started
+**Status**: [ ] candidate a54f75a ready for the owner's test on 2026-12-26, not accepted; evidence in `DEVELOPMENT.md`
 **Effort**: M
 **Spec phase**: Phase 12
 **FRs in scope**: FR-01 to FR-30, FR-36 to FR-38 (verification)
@@ -644,10 +644,10 @@ lanes: [11-A composition core, 11-B Typst process and export, 11-C preview inter
 **Mockups**: every mockup with a screen delivered by M6 to M11, checked once more on the candidate.
 
 **Phase transition criteria**:
-- [ ] MC-01 — Every item of the `docs/IMPLEMENTATION.md` candidate bar is evidenced in `DEVELOPMENT.md`, and delivered BEN task limits are met in keyboard tests.
-- [ ] MC-02 — Licence inventory, dependency audit and all `AGENTS.md` §5 gates are green on the exact candidate commit, built offline in release profile.
+- [x] MC-01 — Every item of the `docs/IMPLEMENTATION.md` candidate bar is evidenced in `DEVELOPMENT.md`, and delivered BEN task limits are met in keyboard tests.
+- [x] MC-02 — Licence inventory, dependency audit and all `AGENTS.md` §5 gates are green on the exact candidate commit, built offline in release profile.
 - [ ] MC-03 — Install and isolation steps, the manual acceptance checklist and known limitations are written; no known critical defect; the owner accepts the candidate.
-- [ ] MC-04 — One mockup check of spec §5.4 on the exact candidate covers every delivered screen; every element still missing against the mockups is listed in the known limitations with the milestone that delivers it.
+- [x] MC-04 — One mockup check of spec §5.4 on the exact candidate covers every delivered screen; every element still missing against the mockups is listed in the known limitations with the milestone that delivers it.
 
 **SP generation brief**:
 ```yaml

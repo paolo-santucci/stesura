@@ -1,6 +1,6 @@
 # Owner check 2 and acceptance of the first user-test candidate
 
-The one list of what only the owner can check, on real GNOME on Wayland. It is owner check 2 of Milestone 10 (MC-03 and MC-04) and the manual acceptance checklist of Milestone 12 (MC-03). It also holds what [owner-check-1.md](owner-check-1.md) asks, which was not done either: there is no need to run that list. What the candidate cannot do is in [known-limitations.md](known-limitations.md). Install the build and the synthetic long book first: [install-test-build.md](install-test-build.md). This build is development, not release.
+The one list of what only the owner can check, on real GNOME on Wayland. It is owner check 2 of Milestone 10 (MC-03 and MC-04) and the manual acceptance checklist of Milestone 12 (MC-03). It also repeats what [owner-check-1.md](owner-check-1.md) asks, because the editor changed after the owner ran that list on 2026-12-24: there is no need to run or fill that one. What the candidate cannot do is in [known-limitations.md](known-limitations.md). Install the build and the synthetic long book first: [install-test-build.md](install-test-build.md). This build is development, not release.
 
 **Status: not done.** Owner check 2 stays open after the build, and the candidate is not accepted until the owner signs below. The build, the automated smokes and the CI runs do not fill any field below, and no row in this document records an outcome until the owner writes one.
 
@@ -114,7 +114,7 @@ How to use it: do the rows in order, write what you observed in the empty result
 
 ### OC-15 Structure and Corkboard (Milestone 8)
 
-- **Step:** Turn on Cards in Preferences, page Features. With the keyboard, then with the pointer: rename, move, split, merge and delete chapters in BOOK, write titles and sketches, make a chapter into a section and back, move and drag cards, also between chapters. Use the sections in MARGIN and the sketch on the page. Repeat a drag on a touch screen if you have one.
+- **Step:** Turn on Corkboard in Preferences, page Features. With the keyboard, then with the pointer: rename, move, split, merge and delete chapters in BOOK, write titles and sketches, make a chapter into a section and back, move and drag cards, also between chapters. Use the sections in MARGIN and the sketch on the page. Repeat a drag on a touch screen if you have one.
 - **Expected:** The text follows its card. Every drag has a way by keys. One Undo takes back one move.
 - **Result:**
 
@@ -126,14 +126,14 @@ How to use it: do the rows in order, write what you observed in the empty result
 
 ### OC-17 Spelling (Milestone 9)
 
-- **Step:** In an Italian book press F7, then Ctrl+;. Correct a word from the context menu by keys and by pointer. Add a word to the personal dictionary and remove it in Preferences. Repeat in an English book. Hear a misspelled word with Orca.
+- **Step:** In an Italian book press F7, then Ctrl+;. Correct a word from the context menu by keys and by pointer. Add a word to the personal dictionary, then take it away from the context menu of that word. Repeat in an English book. Hear a misspelled word with Orca.
 - **Expected:** Underlines only while the check is on and never under the word being typed. The menu opens on the first suggestion. Orca says that the word is misspelled.
 - **Result:**
 
 ### OC-18 Preview, with Orca
 
-- **Step:** Open Preview from the main menu, on a short book and on the long one. Turn the pages by keys. Read a page with Orca. Close it with Esc.
-- **Expected:** The pages look like the PDF of row OC-19. Orca reads the text of the page and its number. The keyboard is back in the text. On an ARM computer Preview and Export are absent.
+- **Step:** Open Preview from the main menu, on a short book and on the long one. Turn the pages by keys, with Orca on. Close it with Esc.
+- **Expected:** The pages look like the PDF of row OC-19. Orca says the number of the page; its text is a picture and is not read, a known limitation. The keyboard is back in the text. On an ARM computer Preview and Export are absent.
 - **Result:**
 
 ### OC-19 Export through the portal

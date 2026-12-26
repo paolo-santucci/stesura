@@ -4,7 +4,7 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 
 ## Before you start
 
-- **Not checked on real GNOME.** Wayland, Orca, IBus, a touch screen, fractional scaling and the document portal were never tried by a person. Owner check 1 and owner check 2 are open.
+- **This candidate was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
 - **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
 - **The data format is not frozen.** Use synthetic books only.
 - **The optional modules Corkboard and Page Views are off** until you turn them on in Preferences, page Features.
@@ -57,5 +57,5 @@ Built, with automated checks: FR-01 to FR-30 and FR-36 to FR-38, within the limi
 ## The project
 
 - **Branch protection (R-18).** `main` requires the check `checks`, but the rule does not bind the administrators, and the Flatpak workflow is not required. A merge by the owner can pass both. To be settled before the release (M16).
-- **Rare failures of the application smoke.** See the last checkpoint of [DEVELOPMENT.md](../../DEVELOPMENT.md).
+- **Rare failures of the application smoke.** A stray line at the start of a text, seen in 2 of 45 runs on one machine and in none of 48 on another. The cause is not known. See Milestone 12 in [DEVELOPMENT.md](../../DEVELOPMENT.md).
 - **Complexity.** No tool measures the cyclomatic complexity limit of `AGENTS.md`.

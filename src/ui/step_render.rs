@@ -93,6 +93,38 @@ pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
 /// changed the text and is not typing.
 pub(super) fn present(editor: &Rc<BookEditor>, step: &HistoryStep) {
     editor.show_manuscript();
+    present_behind(editor, step);
+}
+
+/// The step that `outcome` is for the page, or `None` when it changed nothing.
+pub(super) fn step_of(outcome: EditOutcome) -> Option<HistoryStep> {
+    let EditOutcome::Applied { caret, report } = outcome else {
+        return None;
+    };
+    let place = report.place().unwrap_or(Place {
+        chapter: caret.chapter,
+        range: caret.offset..caret.offset,
+    });
+    Some(HistoryStep {
+        caret,
+        place,
+        report,
+        note: None,
+    })
+}
+
+/// [`present`] for the outcome of an edit; `false` when it changed nothing.
+pub(super) fn present_edit(editor: &Rc<BookEditor>, outcome: EditOutcome) -> bool {
+    let Some(step) = step_of(outcome) else {
+        return false;
+    };
+    present(editor, &step);
+    true
+}
+
+/// Writes `step` into the page behind the view on screen, for a view that shows
+/// the change itself.
+pub(super) fn present_behind(editor: &Rc<BookEditor>, step: &HistoryStep) {
     if render(editor, step) {
         editor.verify_edit(&step.report);
     } else {
@@ -100,23 +132,4 @@ pub(super) fn present(editor: &Rc<BookEditor>, step: &HistoryStep) {
     }
     editor.pump().rearm();
     editor.refresh_chrome();
-}
-
-/// [`present`] for the outcome of an edit; `false` when it changed nothing.
-pub(super) fn present_edit(editor: &Rc<BookEditor>, outcome: EditOutcome) -> bool {
-    let EditOutcome::Applied { caret, report } = outcome else {
-        return false;
-    };
-    let place = report.place().unwrap_or(Place {
-        chapter: caret.chapter,
-        range: caret.offset..caret.offset,
-    });
-    let step = HistoryStep {
-        caret,
-        place,
-        report,
-        note: None,
-    };
-    present(editor, &step);
-    true
 }

@@ -52,7 +52,7 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
 pub(super) const OUTPUT: [&str; 2] = ["win.preview", "win.export"];
 
 /// The views the shell registers for every book.
-pub(super) const SHELL_VIEWS: [&str; 3] = ["manuscript", "notes", "darlings"];
+pub(super) const SHELL_VIEWS: [&str; 4] = ["manuscript", "notes", "outline", "darlings"];
 /// The MARGIN sections the shell registers for every book.
 pub(super) const SHELL_MARGIN: [&str; 2] = ["placeholders", "darlings"];
 

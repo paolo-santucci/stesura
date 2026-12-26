@@ -13,6 +13,7 @@
 //! chapter and its title (see [`Manuscript::replace`]); structural merge and
 //! split are separate operations.
 
+use crate::page_kind::{page_roles, PageRole};
 use crate::storage::OpenedBook;
 use crate::{Error, Result};
 use std::ops::Range;
@@ -121,6 +122,9 @@ pub struct Manuscript {
     chapters: Vec<Arc<ChapterDocument>>,
     /// The notes and Darlings, part of the state every undo step holds.
     items: ItemLists,
+    /// The book numbers its chapters from 1 in each Part; mirrored from the
+    /// manifest.
+    restart_by_part: bool,
 }
 
 impl Manuscript {
@@ -142,6 +146,7 @@ impl Manuscript {
         Ok(Self {
             chapters,
             items: book.document().items().clone(),
+            restart_by_part: book.manifest.book.restart_numbering_by_part,
         })
     }
 
@@ -157,7 +162,24 @@ impl Manuscript {
         Ok(Self {
             chapters: chapters.into_iter().map(Arc::new).collect(),
             items: ItemLists::default(),
+            restart_by_part: false,
         })
+    }
+
+    /// The role of every page, in the order of the book.
+    #[must_use]
+    pub fn page_roles(&self) -> Vec<PageRole> {
+        page_roles(
+            self.chapters.iter().map(|page| page.kind()),
+            self.restart_by_part,
+        )
+    }
+
+    /// The role of one page, or `None` when the book does not hold it.
+    #[must_use]
+    pub fn role_of(&self, page: Uuid) -> Option<PageRole> {
+        let index = self.chapters.iter().position(|own| own.id() == page)?;
+        self.page_roles().get(index).copied()
     }
 
     /// Whether every part of the two manuscripts is the same allocation, so no

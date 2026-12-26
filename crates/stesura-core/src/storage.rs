@@ -37,6 +37,7 @@ mod spelling_file;
 mod structural_command;
 mod toml_doc;
 
+pub use crate::page_kind::ChapterKind;
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
 #[cfg(test)]
@@ -53,7 +54,7 @@ pub use load_report::{
     DamagedItem, ItemDamage, ItemKind, LoadReport, ReportedDuplicate, SectionReassignment,
     TomlSource, UnknownKeys,
 };
-pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
+pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use spelling_file::SpellingSettings;
 pub use structural_command::StructuralCommand;
@@ -140,7 +141,7 @@ impl OpenedBook {
         Ok(chapter.body().visible_text())
     }
 
-    fn chapter_index(&self, id: Uuid) -> Result<usize> {
+    pub(crate) fn chapter_index(&self, id: Uuid) -> Result<usize> {
         self.manifest
             .chapters
             .iter()
@@ -491,7 +492,8 @@ fn read_chapters(
         #[cfg(test)]
         CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
         let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
-        chapters.push(parse_chapter(chapter.id, chapter.title.clone(), &source));
+        chapters
+            .push(parse_chapter(chapter.id, chapter.title.clone(), &source).of_kind(chapter.kind));
         baseline.record(file, Some(source));
     }
     let names = BookDir::Manuscript.read_names(book_dir)?;

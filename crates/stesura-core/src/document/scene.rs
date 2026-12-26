@@ -142,7 +142,7 @@ impl ChapterDocument {
             self.body().ending()
         };
         let body = Body::new(self.body().first_section(), blocks, ending)?;
-        Ok(Self::new(self.id(), self.title().map(str::to_owned), body))
+        self.with_body(body)
     }
 }
 

@@ -2484,6 +2484,7 @@ Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/s
 - The first fix for it, no transition, left 80 px of empty room under the header with the bar closed. The keyboard smoke of the `cards` build found it, by a drag that missed. Seen red in the window smoke, then fixed with a slide of zero length.
 - With the focus in the text, the next hit was shown but not selected: the caret was placed first and the selection made after, and X11 told of the dropped selection late. The hit is now selected in one step. Seen red.
 - With minimise and maximise buttons the header with the search button needed 395 px, more than a narrow window has, and Libadwaita warned. The button now goes away below `breakpoint.compact`, as in mockup 27; the keys stay. Seen red in a new smoke step.
+- The Flatpak run in Italian failed at the first push ([job](https://github.com/paolo-santucci/stesura/actions/runs/51993469965/job/160756872537)): the page scenario of the smoke waited for a heading with the English words "Chapter Two". The same failure was seen here with a `page-views` build in Italian, which passes after the correction. The application was right.
 - The test that pins the list of actions, and the smoke that kept Find out until this milestone, were changed on purpose.
 
 **Performance.** Release profile, 1,203,960 characters, 28,000 hits: find 11.7 ms, replace all 400 ms, in memory. No baseline: the function is new. The search runs at each letter without a delay.

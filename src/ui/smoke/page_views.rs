@@ -643,9 +643,11 @@ fn finds_on_the_pages(app: &adw::Application) {
         assert_eq!(count(&rig), "1/3");
         act(&rig.window, "find-next");
         assert_eq!(count(&rig), "2/3");
-        wait_until("the hit in the heading", || {
-            marked() == ["Chapter Two\nIl segnale"]
-        });
+        // The number above the title is in the language of the interface.
+        wait_until(
+            "the hit in the heading",
+            || matches!(marked().as_slice(), [heading] if heading.ends_with("\nIl segnale")),
+        );
         act(&rig.window, "find-next");
         assert_eq!(count(&rig), "3/3");
         wait_until("the page of the hit", || scroll() > before + 1000.0);

@@ -121,6 +121,15 @@ impl PagedView {
         let origin = graphene::Point::new(piece.set.inset as f32, piece.origin as f32);
         snapshot.translate(&origin);
         snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
+        if let Some(initial) = piece
+            .set
+            .initial
+            .as_ref()
+            .filter(|_| piece.lines.start == 0)
+        {
+            snapshot.translate(&graphene::Point::new(0.0, initial.top as f32));
+            snapshot.append_layout(&initial.layout, &gdk_colour(theme.ink));
+        }
         snapshot.restore();
         if cut {
             snapshot.pop();
@@ -146,7 +155,13 @@ impl PagedView {
         }
         let letters = typesetter.letter_height();
         for word in words {
-            let word = word.start.saturating_sub(start)..word.end - start;
+            // The line does not go across the large initial.
+            let initial = piece
+                .set
+                .initial
+                .as_ref()
+                .map_or(0, |initial| initial.shown);
+            let word = word.start.saturating_sub(start).max(initial)..word.end - start;
             for line in piece.lines.clone() {
                 let (y, height) = piece.line_box(line);
                 let letters_end = y + (height + letters) / 2.0;

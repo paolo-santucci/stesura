@@ -1,7 +1,7 @@
 //! The generated cover of a book: an abstract picture and its lettering (COV-01).
 //!
 //! A port of `covers.js` of NEO (`paolo-santucci/neo` at `f559fd1`), under the MIT
-//! licence; its notice is in `data/licenses/README.md`. As there, a seed decides the
+//! licence; its notice is `data/licenses/neo.txt`. As there, a seed decides the
 //! picture and the type layout, so the same seed gives the same cover on every
 //! device, offline, and a new title sets only the text again. The two differences
 //! are those of the design bible 6.6: the picture is 2:3, and the framed layout

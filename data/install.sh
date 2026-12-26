@@ -34,6 +34,16 @@ dictionaries=crates/stesura-core/dictionaries
 licenses="$2/share/licenses/$id/dictionaries"
 install -Dm644 "$root/$dictionaries/README.md" "$licenses/README.md"
 install -Dm644 -t "$licenses" "$root/$dictionaries"/licenses/*
+# The fonts of the page. Typst and Pango read the same files (data/fonts/README.md).
+fonts=data/fonts
+install -Dm644 "$root/$fonts/README.md" "$2/share/licenses/$id/fonts/README.md"
+for licence in "$root/$fonts"/*/LICENSE.txt; do
+    family=$(basename "$(dirname "$licence")")
+    install -Dm644 "$licence" "$2/share/licenses/$id/fonts/$family/LICENSE.txt"
+    for file in "$root/$fonts/$family"/*.[ot]tf; do
+        install -Dm644 -t "$2/share/stesura/fonts/$family" "$file"
+    done
+done
 # The inventory of what the bundle contains, with the texts of each part.
 install -Dm644 "$root/LICENSE" "$2/share/licenses/$id/LICENSE"
 install -Dm644 -t "$2/share/licenses/$id" "$root"/data/licenses/README.md "$root"/data/licenses/*.txt

@@ -48,6 +48,8 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
     false
 }
 
+/// The entries of the application section of every book.
+pub(super) const APP: [&str; 3] = ["win.preferences", "win.show-shortcuts", "win.about"];
 /// The output entries of the main menu, in order.
 pub(super) const OUTPUT: [&str; 2] = ["win.preview", "win.export"];
 
@@ -57,7 +59,7 @@ pub(super) const SHELL_VIEWS: [&str; 4] = ["manuscript", "notes", "outline", "da
 pub(super) const SHELL_MARGIN: [&str; 2] = ["placeholders", "darlings"];
 
 /// What a book without optional modules shows: a switcher for the views of the
-/// shell, and a main menu of exactly Format, Chapter and the output entries.
+/// shell, and a main menu with the sections every book has.
 ///
 /// # Panics
 /// When the chrome or the menu differs from that.
@@ -87,7 +89,7 @@ pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
     let expected = [Some(page), None, Some(format), Some(chapter), None, None];
     assert_eq!(
         sections, expected,
-        "the main menu lists Page, then Format and Chapter between the unlabelled view, output and app sections"
+        "the main menu lists Page, Format and Chapter around the unlabelled sections"
     );
 }
 

@@ -19,7 +19,6 @@ use super::look;
 use super::look_store::LookStore;
 use super::preferences::page_page::profile_name;
 use super::shortcuts_dialog;
-use super::smoke::keyboard::{report, Line};
 use super::window::Workspace;
 
 /// The target of the profile action for the page that follows the system.
@@ -51,7 +50,6 @@ pub(super) fn install(
             return;
         };
         show_shortcuts(&workspace, &window);
-        report(Line::Action("show-shortcuts"));
     });
     window.add_action(&shortcuts);
 

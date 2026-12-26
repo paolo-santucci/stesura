@@ -215,6 +215,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     assert_eq!(start.margin, SHELL_MARGIN);
     assert_eq!(names(&start.main_menu), SHELL_SECTIONS);
     assert_eq!(start.main_menu[4].1, launch::OUTPUT);
+    assert_eq!(start.main_menu[5].1, launch::APP);
     assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
@@ -263,10 +264,13 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         .register("main-menu.output", menu_entry("t-output", MENU_OWNER))
         .expect("an entry joins the output section");
     hosts
-        .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
-        .expect("an entry joins the page section");
-    assert_eq!(names(&hosts.describe().main_menu), SHELL_SECTIONS);
-    assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
+        .register("main-menu.layout", menu_entry("t-layout", MENU_OWNER))
+        .expect("an entry joins the layout section");
+    let with_entries = [
+        "page", "layout", "view", "format", "chapter", "output", "app",
+    ];
+    assert_eq!(names(&hosts.describe().main_menu), with_entries);
+    assert_eq!(main_menu().n_items() as usize, with_entries.len());
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);
     assert_eq!(main_menu().n_items() as usize, SHELL_SECTIONS.len());
     assert_eq!(hosts.describe(), start);

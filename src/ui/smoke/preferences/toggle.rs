@@ -94,7 +94,7 @@ mod with_fixture {
     use super::*;
     use crate::ui::feature_state::ToggleContext;
     use crate::ui::hosts::{HostsReport, Owner};
-    use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
+    use crate::ui::smoke::launch::{APP, OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
 
     /// The owner of every contribution of the fixture module.
     const OWNER: Owner = Owner::Feature("fixture");
@@ -132,8 +132,8 @@ mod with_fixture {
             names(&report.main_menu),
             ["page", "view", "format", "chapter", "output", "app"]
         );
-        assert_eq!(report.main_menu[3].1, OUTPUT);
-        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[4].1, OUTPUT);
+        assert_eq!(report.main_menu[5].1, APP);
         assert!(
             !names(&report.row_menu).contains(&"export"),
             "no export group without the module"
@@ -153,10 +153,10 @@ mod with_fixture {
             ["page", "view", "format", "chapter", "output", "app"]
         );
         assert_eq!(
-            report.main_menu[3].1,
+            report.main_menu[4].1,
             [OUTPUT[0], OUTPUT[1], "fixture-output"]
         );
-        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[5].1, APP);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
         assert_eq!(
             export.map(|(_, ids)| ids.as_slice()),

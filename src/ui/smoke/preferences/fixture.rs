@@ -75,7 +75,7 @@ fn assert_shell_only(report: &HostsReport) {
         names(&report.main_menu),
         ["page", "view", "format", "chapter", "output", "app"]
     );
-    assert_eq!(report.main_menu[3].1, OUTPUT);
+    assert_eq!(report.main_menu[4].1, OUTPUT);
     assert!(
         !names(&report.row_menu).contains(&"export"),
         "no export group without the module"
@@ -95,7 +95,7 @@ fn assert_with_fixture(report: &HostsReport) {
         ["page", "view", "format", "chapter", "output", "app"]
     );
     assert_eq!(
-        report.main_menu[3].1,
+        report.main_menu[4].1,
         [OUTPUT[0], OUTPUT[1], "fixture-output"]
     );
     let export = report.row_menu.iter().find(|(name, _)| *name == "export");

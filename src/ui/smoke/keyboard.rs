@@ -293,19 +293,29 @@ const ROW_MENU_POPOVER: &str = "row-menu-popover";
 /// an item hidden while disabled is not in the menu at all, so both count the
 /// same for the script that presses Down to reach an item.
 ///
-/// Sections are walked in place, so the order is the one the author sees.
+/// Sections are walked in place, so the order is the one the author sees. A submenu
+/// is one item, written `[`; its own items follow it, up to a `]`.
 fn menu_items(model: &gio::MenuModel, is_enabled: &dyn Fn(&str) -> bool) -> String {
     let mut items = Vec::new();
     // Depth-first over the model: an item is either an action or a link to a
     // section whose items are listed where the section sits.
     let mut pending = vec![(model.clone(), 0)];
+    let mut submenus: Vec<gio::MenuModel> = Vec::new();
     while let Some((menu, index)) = pending.pop() {
         if index >= menu.n_items() {
+            if submenus.last() == Some(&menu) {
+                submenus.pop();
+                items.push("]".to_owned());
+            }
             continue;
         }
         pending.push((menu.clone(), index + 1));
         if let Some(section) = menu.item_link(index, "section") {
             pending.push((section, 0));
+        } else if let Some(submenu) = menu.item_link(index, "submenu") {
+            items.push("[".to_owned());
+            submenus.push(submenu.clone());
+            pending.push((submenu, 0));
         } else if let Some(action) = menu
             .item_attribute_value(index, "action", None)
             .and_then(|value| value.str().map(str::to_owned))
@@ -396,6 +406,8 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             report(Line::FocusVisible(shows_focus(&focused)));
         }
     });
+    // A property action has no activation to report: what it changes is reported.
+    window.connect_fullscreened_notify(|_| report(Line::Action("win.fullscreen")));
     state.stack.connect_visible_child_name_notify(|stack| {
         if let Some(name) = stack.visible_child_name() {
             report(Line::Page(&name));
@@ -593,6 +605,21 @@ mod tests {
         let items = menu_items(model.upcast_ref(), &|action| action != "win.strike");
 
         assert_eq!(items, "win.bold,win.strike!,win.delete-chapter");
+    }
+
+    #[test]
+    fn menu_items_puts_a_submenu_in_brackets() {
+        let model = two_section_model();
+        let submenu = gio::Menu::new();
+        submenu.append(Some("Rename"), Some("win.rename-chapter"));
+        model.insert_submenu(1, Some("Chapter"), &submenu);
+
+        let items = menu_items(model.upcast_ref(), &|_| true);
+
+        assert_eq!(
+            items,
+            "win.bold,win.strike,[,win.rename-chapter,],win.delete-chapter"
+        );
     }
 
     #[test]

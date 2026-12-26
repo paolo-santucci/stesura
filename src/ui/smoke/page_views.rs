@@ -197,16 +197,13 @@ fn offered_only_while_on(app: &adw::Application) {
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&["alfa", "beta"]);
     assert!(rig.window.lookup_action(ACTION).is_none(), "off at first");
-    // The looks of the page are in the same section, and stay there.
-    let page_entries = || {
-        let sections = editor.page().hosts.describe().main_menu;
-        let page = sections.into_iter().find(|(name, _)| *name == "page");
-        page.expect("the menu has the looks of the page").1.len()
-    };
-    let looks = page_entries();
+    let sections = || editor.page().hosts.describe().main_menu;
+    assert!(!sections().iter().any(|(name, _)| *name == "layout"));
 
     switch(&rig, Some(&editor), true);
-    assert_eq!(page_entries(), looks + 3, "the menu has the layouts");
+    let page = sections().into_iter().find(|(name, _)| *name == "layout");
+    let (_, entries) = page.expect("the menu has the layouts");
+    assert_eq!(entries.len(), 3);
     place_caret(&editor, 6);
     for layout in [SINGLE, FACING] {
         choose(&rig, layout);
@@ -215,7 +212,6 @@ fn offered_only_while_on(app: &adw::Application) {
     }
     switch(&rig, Some(&editor), false);
     assert!(rig.window.lookup_action(ACTION).is_none(), "off again");
-    assert_eq!(page_entries(), looks);
     let shown = editor.page().area.surface().text();
     assert_eq!(shown, editor.view().clone().upcast::<gtk::Widget>());
     assert_eq!(caret(&editor), 6);

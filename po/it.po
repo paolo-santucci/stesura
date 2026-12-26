@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:43+0000\n"
+"POT-Creation-Date: 2026-12-26 18:56+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1020,6 +1020,10 @@ msgstr "Nessun risultato"
 #: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
 msgid "Page"
 msgstr "Pagina"
+
+#: src/ui/hosts/slots.rs
+msgid "Layout"
+msgstr "Disposizione"
 
 #: src/ui/hosts/slots.rs src/ui/shortcuts_dialog.rs
 msgid "Format"

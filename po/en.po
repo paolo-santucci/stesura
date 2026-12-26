@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:23+0000\n"
+"POT-Creation-Date: 2026-12-26 18:29+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -163,6 +163,12 @@ msgstr ""
 
 #: src/ui/error_text.rs
 msgid ""
+"The Contents are made from the titles of the chapters and cannot be typed. "
+"Nothing was changed."
+msgstr "The Contents are made from the titles of the chapters and cannot be typed. Nothing was changed."
+
+#: src/ui/error_text.rs
+msgid ""
 "The text of this book does not form a valid document. Nothing was changed."
 msgstr ""
 "The text of this book does not form a valid document. Nothing was changed."
@@ -300,6 +306,14 @@ msgstr "Body Paragraph"
 msgid "Rename"
 msgstr "Rename"
 
+#: src/ui/accelerators.rs
+msgid "Page Kind…"
+msgstr "Page Kind…"
+
+#: src/ui/accelerators.rs
+msgid "Restart Chapter Numbers in Each Part"
+msgstr "Restart Chapter Numbers in Each Part"
+
 #: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "New Chapter"
 msgstr "New Chapter"
@@ -420,6 +434,10 @@ msgstr "Chapters"
 #: src/ui/book_pane.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr "Book"
+
+#: src/ui/book_pane.rs
+msgid "Add Another Kind of Page"
+msgstr "Add Another Kind of Page"
 
 #: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/side.rs
 msgid "What happens here…"
@@ -593,6 +611,10 @@ msgid ""
 msgstr ""
 "This chapter starts with a marked section, so it cannot be joined to the one "
 "before it."
+
+#: src/ui/failure_text.rs
+msgid "These two pages are not of the same kind, so they cannot be joined."
+msgstr "These two pages are not of the same kind, so they cannot be joined."
 
 #: src/ui/failure_text.rs
 #, c-format
@@ -802,6 +824,10 @@ msgstr ""
 msgid "The first section already starts its chapter."
 msgstr "The first section already starts its chapter."
 
+#: src/ui/structure_edit.rs
+msgid "Only a chapter, a prologue or an epilogue can hold sections."
+msgstr "Only a chapter, a prologue or an epilogue can hold sections."
+
 #: src/ui/structure_keys.rs
 msgid "New chapter"
 msgstr "New chapter"
@@ -897,6 +923,14 @@ msgstr "“{title}” moved to Darlings"
 msgid "Chapter deleted"
 msgstr "Chapter deleted"
 
+#: src/ui/chapter_actions.rs
+msgid "Page deleted"
+msgstr "Page deleted"
+
+#: src/ui/chapter_actions.rs
+msgid "Page Kind"
+msgstr "Page Kind"
+
 #: src/ui/chapter_heads.rs src/ui/rename_popover.rs
 msgid "Rename chapter"
 msgstr "Rename chapter"
@@ -909,6 +943,65 @@ msgstr "{chapter}: {title}"
 #: src/ui/chapter_label.rs
 msgid "Chapter {number}"
 msgstr "Chapter {number}"
+
+#: src/ui/chapter_label.rs
+msgid "Part {number}"
+msgstr "Part {number}"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Chapter"
+msgstr "Chapter"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Unnumbered Chapter"
+msgstr "Unnumbered Chapter"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Part"
+msgstr "Part"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Prologue"
+msgstr "Prologue"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Epilogue"
+msgstr "Epilogue"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Copyright"
+msgstr "Copyright"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Dedication"
+msgstr "Dedication"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Epigraph"
+msgstr "Epigraph"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Contents"
+msgstr "Contents"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Acknowledgments"
+msgstr "Acknowledgments"
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "About the Author"
+msgstr "About the Author"
 
 #: src/ui/chapter_label.rs
 msgid "Section {letter}"
@@ -961,6 +1054,7 @@ msgid "Page"
 msgstr "Page"
 
 #: src/ui/hosts/slots.rs
+msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Chapter"
 
@@ -1376,6 +1470,110 @@ msgstr "Select All"
 #: src/ui/paged/input.rs
 msgid "Insert Emoji"
 msgstr "Insert Emoji"
+
+#: src/ui/page_menu.rs
+msgid "Front of the Book"
+msgstr "Front of the Book"
+
+#: src/ui/page_menu.rs
+msgid "Back of the Book"
+msgstr "Back of the Book"
+
+#: src/ui/page_menu.rs
+msgid "Prologue added"
+msgstr "Prologue added"
+
+#: src/ui/page_menu.rs
+msgid "Epilogue added"
+msgstr "Epilogue added"
+
+#: src/ui/page_menu.rs
+msgid "Copyright added"
+msgstr "Copyright added"
+
+#: src/ui/page_menu.rs
+msgid "Dedication added"
+msgstr "Dedication added"
+
+#: src/ui/page_menu.rs
+msgid "Epigraph added"
+msgstr "Epigraph added"
+
+#: src/ui/page_menu.rs
+msgid "Contents added"
+msgstr "Contents added"
+
+#: src/ui/page_menu.rs
+msgid "Acknowledgments added"
+msgstr "Acknowledgments added"
+
+#: src/ui/page_menu.rs
+msgid "About the Author added"
+msgstr "About the Author added"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "C_hapter"
+msgstr "C_hapter"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Unnumbered Chapter"
+msgstr "_Unnumbered Chapter"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Part"
+msgstr "_Part"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "P_rologue"
+msgstr "P_rologue"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Epilogue"
+msgstr "_Epilogue"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Copyright"
+msgstr "_Copyright"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Dedication"
+msgstr "_Dedication"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "Ep_igraph"
+msgstr "Ep_igraph"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "C_ontents"
+msgstr "C_ontents"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Acknowledgments"
+msgstr "_Acknowledgments"
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "About the Au_thor"
+msgstr "About the Au_thor"
+
+#: src/ui/page_stand_in.rs
+msgctxt "the start of a dedication"
+msgid "For…"
+msgstr "For…"
+
+#: src/ui/page_stand_in.rs
+msgid "The titles of the chapters appear here."
+msgstr "The titles of the chapters appear here."
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

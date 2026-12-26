@@ -60,8 +60,10 @@ mod output_tools;
 mod page_area;
 mod page_glide;
 mod page_layer;
+mod page_menu;
 mod page_place;
 mod page_spelling;
+mod page_stand_in;
 mod page_surface;
 mod page_theme;
 #[cfg(feature = "page-views")]

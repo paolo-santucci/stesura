@@ -374,7 +374,8 @@ pub(super) fn build_split(
 ///
 /// - [`Error::InvalidLocation`]: either chapter is not in the manifest.
 /// - [`Error::InvalidStructuralEdit`]: the chapters are not adjacent in that
-///   order, or the second one is titled (its title could not be recovered).
+///   order, the second one is titled or not a plain chapter (its title or kind
+///   could not be recovered), or the first one does not tell the story.
 /// - [`Error::Serialization`]: the manifest cannot be written.
 /// - [`Error::CorruptJournal`]: the intent did not pass [`validate_merge`].
 pub(super) fn build_merge(
@@ -391,7 +392,11 @@ pub(super) fn build_merge(
         .iter()
         .position(|entry| entry.id == removed.id())
         .ok_or(Error::InvalidLocation)?;
-    if second != first + 1 || chapters[second].title.is_some() {
+    if second != first + 1
+        || chapters[second].title.is_some()
+        || chapters[second].kind != ChapterKind::Chapter
+        || !chapters[first].kind.tells_story()
+    {
         return Err(Error::InvalidStructuralEdit);
     }
     let merged = merge_sections(retained.chapter.body(), removed.body())?;
@@ -619,7 +624,7 @@ pub(super) fn validate_split(intent: &Record) -> Result<()> {
 ///
 /// Accepts exactly: the structural rules of [`Record::validate`]; the operation
 /// `Merge`; the retained chapter's write (optional) then the manifest; a manifest
-/// after-text equal to its before-text without one untitled entry, which is not
+/// after-text equal to its before-text without one plain untitled entry, which is not
 /// the first; that retained chapter is the one right before the dropped entry; and
 /// conservation by visible text: the retained chapter's new visible text begins
 /// with its old one. The removed chapter's text is not in the intent (its file is
@@ -657,7 +662,10 @@ pub(super) fn validate_merge(intent: &Record) -> Result<()> {
         .iter()
         .position(|entry| after.chapters.iter().all(|kept| kept.id != entry.id))
         .ok_or(Error::CorruptJournal)?;
-    if dropped == 0 || before.chapters[dropped].title.is_some() {
+    if dropped == 0
+        || before.chapters[dropped].title.is_some()
+        || before.chapters[dropped].kind != ChapterKind::Chapter
+    {
         return Err(Error::CorruptJournal);
     }
     let mut expected = before.clone();

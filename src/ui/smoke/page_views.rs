@@ -16,6 +16,7 @@ use gtk::glib::translate::IntoGlib;
 use gtk::subclass::accessible_text::AccessibleTextImpl;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib, AccessibleTextGranularity};
+use stesura_core::page_kind::ChapterKind;
 
 use super::author_tools::show_view;
 use super::continuous_editor::{
@@ -23,6 +24,7 @@ use super::continuous_editor::{
     manifest_ids, place_caret, run_loop_for, settle, wait_until, Rig,
 };
 use super::new_page::{assert_glide, scroll_values};
+use super::page_kinds::{self, prompt, titles};
 use super::spelling::tagged;
 use super::structure::{come_back_from_the_structure, fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
@@ -62,6 +64,7 @@ pub(super) fn run_all() {
     edited_pages_are_the_pages_of_the_text(&app);
     accessible_text(&app);
     sketches_on_the_pages(&app);
+    kinds_on_the_pages(&app);
     spelling_on_the_pages(&app);
     the_size_of_the_pages(&app);
     assert_no_toolkit_warnings();
@@ -573,6 +576,28 @@ fn sketches_on_the_pages(app: &adw::Application) {
     settle();
     wait_until("Undo shows it again", || shown().len() == 1);
     assert_agree(&editor, "a sketch on the pages");
+    drop(editor);
+    rig.finish();
+}
+
+/// A dedication has its prompt and no heading, and the Contents their list; both
+/// are left out of the text (DOC-04).
+fn kinds_on_the_pages(app: &adw::Application) {
+    let (rig, editor) = open(app, &["uno", "due"], SINGLE);
+    let shown = || -> Vec<String> {
+        let found = pages(&editor).sketches_shown().into_iter();
+        found.map(|(label, _)| label.text().into()).collect()
+    };
+    page_kinds::add(&rig, ChapterKind::Dedication);
+    wait_until("the prompt", || shown() == [prompt()]);
+    let area = editor.page().area.surface().heading_area(0);
+    assert!(area.is_some(), "a menu has a place on it");
+    commit(&editor, "Per Elio");
+    wait_until("no prompt", || shown().is_empty());
+    page_kinds::add(&rig, ChapterKind::Contents);
+    wait_until("the list", || shown() == [titles()]);
+    assert_eq!(buffer_text(&editor), "Per Elio\n\nuno\ndue");
+    assert_agree(&editor, "kinds on the pages");
     drop(editor);
     rig.finish();
 }

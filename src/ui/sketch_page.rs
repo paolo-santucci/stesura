@@ -19,6 +19,7 @@ use stesura_core::editing_session::SessionError;
 use stesura_core::manuscript::{PageSketch, Position, SectionId};
 
 use super::book_editor::BookEditor;
+use super::page_stand_in::{stand_ins, NoteKey, NoteLook};
 use super::sketch_notes::{PageNote, SketchNotes};
 use super::undo_toast::UndoToast;
 use super::window_actions::WindowActions;
@@ -119,7 +120,9 @@ impl SketchPage {
         };
         let section = section_at_caret(&editor).filter(|section| {
             let notes = self.notes.notes();
-            notes.iter().any(|note| note.section == *section)
+            notes
+                .iter()
+                .any(|note| note.key == NoteKey::Section(*section))
         });
         self.at_caret.set(section);
         self.dismiss
@@ -156,8 +159,9 @@ fn section_at_caret(editor: &BookEditor) -> Option<SectionId> {
     chapter.section_at(caret.offset)?.id
 }
 
-/// The sketches that stand on the page, with their places in the buffer. A place
-/// the registry does not know, in the middle of an edit, leaves its sketch out.
+/// The sketches that stand on the page and the words in the place of an empty one,
+/// with their places in the buffer. A place the registry does not know, in the
+/// middle of an edit, leaves its sketch out.
 fn notes_of(editor: &BookEditor) -> Vec<PageNote> {
     let session = editor.session().borrow();
     let manuscript = session.manuscript();
@@ -172,19 +176,35 @@ fn notes_of(editor: &BookEditor) -> Vec<PageNote> {
             chapter: sketch.chapter,
             offset: sketch.end,
         });
-        let index = manuscript
-            .outline_of(sketch.chapter)?
-            .section_at(sketch.start)?
-            .ordinal;
+        let outline = manuscript.outline_of(sketch.chapter)?;
+        let (role, index) = (outline.role, outline.section_at(sketch.start)?.ordinal);
         Some(PageNote {
-            section: sketch.section,
+            key: NoteKey::Section(sketch.section),
+            look: NoteLook::Sketch,
             chapter,
             end: i32::try_from(end.ok()?).ok()?,
             is_blank: sketch.is_blank,
             ends_chapter: manuscript.chapter_len(sketch.chapter).ok()? == sketch.end,
             text: sketch.text,
-            name: chapter_label::sketch_name(&chapter_label::section_name(chapter + 1, index)),
+            name: chapter_label::sketch_name(&chapter_label::section_name(role, index)),
         })
     };
-    sketches.into_iter().filter_map(note).collect()
+    let mut notes: Vec<PageNote> = sketches.into_iter().filter_map(note).collect();
+    notes.extend(stand_ins(manuscript).into_iter().filter_map(|own| {
+        let chapter = chapters.iter().position(|page| page.id() == own.page)?;
+        let place = spans.span(own.page)?;
+        Some(PageNote {
+            key: NoteKey::Page(own.page),
+            look: own.look,
+            chapter,
+            end: i32::try_from(place.start).ok()?,
+            is_blank: true,
+            ends_chapter: true,
+            text: own.text,
+            name: own.name,
+        })
+    }));
+    // In reading order.
+    notes.sort_by_key(|note| note.end);
+    notes
 }

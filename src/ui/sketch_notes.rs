@@ -19,6 +19,7 @@ use gtk::prelude::*;
 use stesura_core::manuscript::SectionId;
 
 use super::manuscript_view::ManuscriptView;
+use super::page_stand_in::{NoteKey, NoteLook};
 use super::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
 use super::paragraph_space;
 
@@ -30,10 +31,12 @@ const GAP_EM: f64 = 0.5;
 /// GTK cannot take an overlay child out of a text view (see `chapter_heads`).
 const PARKED: (i32, i32) = (0, -10_000);
 
-/// One sketch and its place, in characters of the buffer.
+/// One sketch, or the words in the place of a page, and where it is in characters
+/// of the buffer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct PageNote {
-    pub(super) section: SectionId,
+    pub(super) key: NoteKey,
+    pub(super) look: NoteLook,
     /// The chapter by its place in the book.
     pub(super) chapter: usize,
     /// The end of the text of the section; the place of the text in a blank one.
@@ -92,7 +95,7 @@ struct NoteWidget {
     root: gtk::Box,
     label: gtk::Label,
     dismiss: gtk::Button,
-    section: Rc<Cell<Option<SectionId>>>,
+    key: Rc<Cell<Option<NoteKey>>>,
     /// The place last given to the view, to move it only on change.
     at: Cell<(i32, i32)>,
 }
@@ -124,11 +127,11 @@ impl NoteWidget {
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         root.append(&label);
         root.append(&dismiss);
-        let section: Rc<Cell<Option<SectionId>>> = Rc::default();
+        let key: Rc<Cell<Option<NoteKey>>> = Rc::default();
         dismiss.connect_clicked({
-            let (section, dismissed) = (section.clone(), dismissed.clone());
+            let (key, dismissed) = (key.clone(), dismissed.clone());
             move |_| {
-                if let Some(section) = section.get() {
+                if let Some(NoteKey::Section(section)) = key.get() {
                     dismissed(section);
                 }
             }
@@ -137,13 +140,24 @@ impl NoteWidget {
             root,
             label,
             dismiss,
-            section,
+            key,
             at: Cell::new(PARKED),
         }
     }
 
     fn show(&self, note: &PageNote) {
-        self.section.set(Some(note.section));
+        self.key.set(Some(note.key));
+        let (align, justify) = match note.look {
+            NoteLook::Prompt => (0.5, gtk::Justification::Center),
+            NoteLook::Sketch | NoteLook::Contents => (0.0, gtk::Justification::Left),
+        };
+        self.label.set_xalign(align);
+        self.label.set_justify(justify);
+        if note.look == NoteLook::Contents {
+            self.label.add_css_class("page-contents");
+        } else {
+            self.label.remove_css_class("page-contents");
+        }
         self.label.set_label(&note.text);
         self.label
             .update_property(&[gtk::accessible::Property::Description(&note.name)]);
@@ -194,7 +208,7 @@ impl SketchNotes {
         }
         for spare in &widgets[notes.len()..] {
             spare.root.set_visible(false);
-            spare.section.set(None);
+            spare.key.set(None);
             spare.move_to(&self.view, PARKED);
         }
         self.notes.replace(notes);

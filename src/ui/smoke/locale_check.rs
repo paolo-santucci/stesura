@@ -171,7 +171,8 @@ const TABLE: &[Row] = &[
         msgid: "Format",
         italian: "Formato",
     },
-    Row::Plain {
+    Row::Context {
+        context: "section of the main menu",
         msgid: "Chapter",
         italian: "Capitolo",
     },

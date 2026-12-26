@@ -8,6 +8,7 @@
 use super::Manuscript;
 use crate::document::model::{Block, Inline, PlaceholderId};
 pub use crate::document::model::{Mark, ParagraphStyle};
+use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::ops::Range;
 use uuid::Uuid;
@@ -118,6 +119,8 @@ pub struct ChapterLayout {
     pub chapter: Uuid,
     /// The chapter title, which occupies no offsets.
     pub title: Option<String>,
+    /// What the page is in the book.
+    pub kind: ChapterKind,
     /// The chapter's visible text; equal to its span of the projection.
     pub text: String,
     /// The blocks in order; a stanza contributes one entry per line.
@@ -263,6 +266,7 @@ impl Manuscript {
         Ok(ChapterLayout {
             chapter,
             title: document.title().map(str::to_owned),
+            kind: document.kind(),
             text: document.body().visible_text(),
             blocks,
             marks: walk.marks,

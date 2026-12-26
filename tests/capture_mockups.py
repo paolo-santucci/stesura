@@ -69,6 +69,11 @@ CHAPTERS = (
 )
 # The Outline in the switch of mockups 15 and 16.
 LIST_SWITCH = ("1298", "82")
+# The arrow of the split button under the chapters, of mockups 06 and 07.
+OTHER_PAGES = ("247", "848")
+# The mockups whose book has Parts, and the chapter each Part comes before.
+PARTED = ("06", "07", "08")
+PARTS = {"The Harbour Office": "The Mainland", "Fog Signals": "The Island"}
 # The chapter the mockups show, counted from 1.
 CURRENT = 3
 # The short notes under the chapter rows of mockup 14.
@@ -109,7 +114,7 @@ MARKED_WORDS = "the steps with a lantern"
 REMINDER = "Check the ferry timetable for 1958: did it still stop at Capraia?"
 
 
-def seed_library(library):
+def seed_library(library, parted=False):
     """Writes one book in format version 2 (docs/FILE-FORMAT.md) and returns its folder."""
     book_id = uuid.uuid5(uuid.NAMESPACE_URL, BOOK_TITLE)
     book = library / "books" / str(book_id)
@@ -118,10 +123,15 @@ def seed_library(library):
         "schema_version = 2", "", "[book]", f'id = "{book_id}"', f'title = "{BOOK_TITLE}"',
         'language = "en-US"', 'format = "novel"', "restart_numbering_by_part = false",
     ]
+    pages = []
     for title, prose in CHAPTERS:
+        if parted and title in PARTS:
+            pages.append(("part", PARTS[title], ""))
+        pages.append(("chapter", title, prose))
+    for kind, title, prose in pages:
         chapter = uuid.uuid5(book_id, title)
         file = f"manuscript/{chapter}.md"
-        lines += ["", "[[chapters]]", f'id = "{chapter}"', 'kind = "chapter"',
+        lines += ["", "[[chapters]]", f'id = "{chapter}"', f'kind = "{kind}"',
                   f'title = "{title}"', f'file = "{file}"']
         prose = divided(book_id, title, prose)
         (book / file).write_text(prose.rstrip("\n") + "\n" if prose else "", encoding="utf-8")
@@ -280,6 +290,32 @@ def row_menu(_book):
     press("F6", "F6", "shift+F10")
 
 
+def of_a_parted_book(state):
+    """The state, which goes to a chapter by its number, one page later: a Part."""
+    def reach(book):
+        manuscript(True, True)
+        press("ctrl+Next")
+        state(book)
+    return reach
+
+
+def row_menu_on_page(_book):
+    press("F6", "F6", "shift+F10")
+
+
+def add_menu(_book):
+    xdotool("mousemove", *OTHER_PAGES, "click", "1")
+    time.sleep(SETTLE)
+
+
+def dedication(_book):
+    add_menu(_book)
+    # Past Unnumbered Chapter, Part, Prologue, Epilogue and Copyright.
+    press(*["Down"] * 5, "Return")
+    xdotool("mousemove", "1439", "899")
+    time.sleep(SETTLE)
+
+
 def go_to(_book):
     manuscript(False, False)
     press("ctrl+l")
@@ -376,7 +412,9 @@ STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
-    "08": row_menu,
+    "06": of_a_parted_book(add_menu),
+    "07": of_a_parted_book(dedication),
+    "08": of_a_parted_book(row_menu_on_page),
     "09": go_to,
     "11": placeholder,
     "12": main_menu,
@@ -401,7 +439,9 @@ CARDS = ("01", "15", "16")
 def capture(number, binary, output, display, framebuffer):
     """Runs the app once, brings it into the state of `number` and saves the screen."""
     with tempfile.TemporaryDirectory() as home:
-        book = seed_library(Path(home) / "stesura-development" / "library")
+        book = seed_library(
+            Path(home) / "stesura-development" / "library", parted=number in PARTED,
+        )
         if number in CARDS:
             enabled = "schema_version = 1\n\n[features]\ncards = true\n"
             (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")

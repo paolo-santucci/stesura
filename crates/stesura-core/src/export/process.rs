@@ -289,8 +289,9 @@ fn tail(messages: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::composition::tests::compose;
+    use super::super::composition::tests::{compose, compose_kinds};
     use super::*;
+    use crate::page_kind::ChapterKind;
     use std::io::Write;
 
     /// A compiler that is a shell script: `$out` is the output path.
@@ -522,5 +523,19 @@ mod tests {
         assert_eq!(part.pages, all.pages[2..4]);
         let past = typst.render_pages(&book, all.total + 1, 2, &cancel);
         assert!(matches!(past, Err(ExportError::Compiler(_))), "{past:?}");
+    }
+
+    #[test]
+    fn a_book_with_every_kind_of_page_has_one_page_for_each() {
+        let Some(typst) = real() else { return };
+        // At the front, inside the story and at the back.
+        let mut kinds = vec![ChapterKind::Contents];
+        kinds.extend(ChapterKind::ALL);
+        let book = compose_kinds(&kinds);
+        let drawn = typst
+            .render_pages(&book, 1, 50, &CancelFlag::default())
+            .unwrap();
+        // The title page comes first.
+        assert_eq!(drawn.total, kinds.len() + 1);
     }
 }

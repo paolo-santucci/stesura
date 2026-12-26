@@ -9,6 +9,7 @@ use stesura_core::editing_session::{
     EditOutcome, EditingSession, HistoryStep, SessionError, StructuralRequest,
 };
 use stesura_core::manuscript::{OutlineChapter, OutlineSection, Position, SectionPlace};
+use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::step_render::step_of;
@@ -101,6 +102,8 @@ pub(super) enum Plan {
     FirstChapter,
     /// The first section of a chapter is where the chapter starts.
     FirstSection,
+    /// A Part and the pages at the front and at the back have no sections.
+    NoSections,
 }
 
 impl Plan {
@@ -112,6 +115,9 @@ impl Plan {
                 "The first chapter cannot become a section: there is no chapter above it.",
             )),
             Self::FirstSection => Some(gettext("The first section already starts its chapter.")),
+            Self::NoSections => Some(gettext(
+                "Only a chapter, a prologue or an epilogue can hold sections.",
+            )),
         }
     }
 }
@@ -146,7 +152,8 @@ fn start_of(chapter: &OutlineChapter) -> SectionPlace {
 
 /// Whether the author has put nothing in `chapter` yet.
 fn is_untouched(chapter: &OutlineChapter) -> bool {
-    chapter.title.is_none()
+    chapter.role.kind == ChapterKind::Chapter
+        && chapter.title.is_none()
         && chapter.sketch.is_empty()
         && chapter.words == 0
         && chapter.sections.is_empty()
@@ -163,6 +170,11 @@ pub(super) fn plan(outline: &[OutlineChapter], line: Line, command: Command) -> 
         // An untouched chapter ends the run of new ones.
         (Command::NewChapter, _) if is_untouched(own) => Plan::Nothing,
         (Command::NewChapter, _) => Plan::Run(Edit::NewChapter { after: chapter }),
+        (Command::NewSection | Command::Indent | Command::ToSection, _)
+            if !own.role.kind.tells_story() =>
+        {
+            Plan::NoSections
+        }
         (Command::NewSection, Line::Chapter(_)) => Plan::Run(Edit::NewSection(end_of(own))),
         (Command::NewSection | Command::Indent, Line::Section(place)) => {
             Plan::Run(Edit::NewSection(SectionPlace {
@@ -170,13 +182,16 @@ pub(super) fn plan(outline: &[OutlineChapter], line: Line, command: Command) -> 
                 ..place
             }))
         }
-        (Command::Indent | Command::ToSection, Line::Chapter(_)) => match index.checked_sub(1) {
-            Some(above) => Plan::Run(Edit::ChapterToSection {
-                chapter,
-                into: outline[above].id,
-            }),
-            None => Plan::FirstChapter,
-        },
+        (Command::Indent | Command::ToSection, Line::Chapter(_)) => {
+            let above = index.checked_sub(1).map(|above| &outline[above]);
+            match above.filter(|above| above.role.kind.tells_story()) {
+                Some(above) => Plan::Run(Edit::ChapterToSection {
+                    chapter,
+                    into: above.id,
+                }),
+                None => Plan::FirstChapter,
+            }
+        }
         (Command::ToChapter, Line::Section(place)) => match place.index {
             0 => Plan::FirstSection,
             _ => Plan::Run(Edit::SectionToChapter(place)),
@@ -190,14 +205,18 @@ pub(super) fn plan(outline: &[OutlineChapter], line: Line, command: Command) -> 
 }
 
 /// One place towards the start: the first section of a chapter goes to the end
-/// of the chapter above.
+/// of the chapter above, over any page that has no sections.
 fn step_up(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
-    let above = index.checked_sub(1);
+    let mut above = outline[..index].iter();
+    let above = above.rfind(|chapter| chapter.role.kind.tells_story());
     match (line, above) {
-        (Line::Chapter(chapter), Some(destination)) => Plan::Run(Edit::MoveChapter {
-            chapter,
-            destination,
-        }),
+        (Line::Chapter(chapter), _) => match index.checked_sub(1) {
+            Some(destination) => Plan::Run(Edit::MoveChapter {
+                chapter,
+                destination,
+            }),
+            None => Plan::Nothing,
+        },
         (Line::Section(from), _) if from != start_of(&outline[index]) => {
             Plan::Run(Edit::MoveSection {
                 from,
@@ -209,18 +228,19 @@ fn step_up(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
         }
         (Line::Section(from), Some(above)) => Plan::Run(Edit::MoveSection {
             from,
-            to: end_of(&outline[above]),
+            to: end_of(above),
         }),
         (_, None) => Plan::Nothing,
     }
 }
 
 /// One place towards the end: the last section of a chapter goes to the start of
-/// the chapter below.
+/// the chapter below, over any page that has no sections.
 fn step_down(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
-    let below = outline.get(index + 1);
+    let mut below = outline[index + 1..].iter();
+    let below = below.find(|chapter| chapter.role.kind.tells_story());
     match (line, below) {
-        (Line::Chapter(chapter), Some(_)) => Plan::Run(Edit::MoveChapter {
+        (Line::Chapter(chapter), _) if index + 1 < outline.len() => Plan::Run(Edit::MoveChapter {
             chapter,
             destination: index + 1,
         }),
@@ -237,7 +257,7 @@ fn step_down(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
             from,
             to: start_of(below),
         }),
-        (_, None) => Plan::Nothing,
+        (Line::Chapter(_), _) | (_, None) => Plan::Nothing,
     }
 }
 
@@ -258,16 +278,9 @@ pub(super) fn apply(
 ) -> Result<Option<Applied>, SessionError> {
     let (step, line) = match edit {
         Edit::NewChapter { after } => {
-            let offset = session.manuscript().chapter_len(after);
-            let step = session.execute(StructuralRequest::Split {
-                chapter: after,
-                offset: offset.map_err(SessionError::Rejected)?,
-            })?;
-            let chapters = session.manuscript().chapters();
-            let index = chapters.iter().position(|chapter| chapter.id() == after);
-            let made = index.and_then(|index| chapters.get(index + 1));
-            let line = made.map_or(after, |chapter| chapter.id());
-            (step, Line::Chapter(line))
+            let step = session.add_page(ChapterKind::Chapter, after)?;
+            let made = step.as_ref().map_or(after, |step| step.caret.chapter);
+            (step, Line::Chapter(made))
         }
         Edit::NewSection(place) => {
             let (place, outcome) = session
@@ -406,6 +419,35 @@ mod tests {
         assert_eq!(
             indent(Line::Section(at(second, 0))),
             Plan::Run(Edit::NewSection(at(second, 1)))
+        );
+    }
+
+    #[test]
+    fn a_part_has_no_sections_and_the_ones_around_it_step_over_it() {
+        let (_root, mut session, [first, second, third]) = session();
+        let part = session.add_page(ChapterKind::Part, second).unwrap();
+        let part = part.unwrap().caret.chapter;
+        let outline = session.manuscript().outline();
+        let order: Vec<Uuid> = outline.iter().map(|page| page.id).collect();
+        assert_eq!(order, [first, part, second, third]);
+        for command in [Command::NewSection, Command::Indent, Command::ToSection] {
+            let refused = plan(&outline, Line::Chapter(part), command);
+            assert_eq!(refused, Plan::NoSections);
+            assert!(refused.refusal().is_some());
+        }
+        // The chapter under it is the first of its Part.
+        assert_eq!(
+            plan(&outline, Line::Chapter(second), Command::Indent),
+            Plan::FirstChapter
+        );
+        assert_eq!(
+            plan(&outline, Line::Chapter(part), Command::NewChapter),
+            Plan::Run(Edit::NewChapter { after: part })
+        );
+        let up = plan(&outline, Line::Section(at(second, 1)), Command::MoveUp);
+        assert!(
+            matches!(up, Plan::Run(Edit::MoveSection { to, .. }) if to.chapter == first),
+            "{up:?}"
         );
     }
 

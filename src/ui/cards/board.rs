@@ -161,12 +161,12 @@ impl Cards {
         let cards = self.cards.borrow().clone();
         let mut cards = cards.into_iter();
         // One card per line, in the order of `lines_of`.
-        for (index, chapter) in outline.iter().enumerate() {
+        for chapter in outline {
             if let Some(card) = cards.next() {
-                card.show_chapter(index + 1, chapter);
+                card.show_chapter(chapter);
             }
             for (section, card) in chapter.sections.iter().zip(cards.by_ref()) {
-                card.show_section(index + 1, section);
+                card.show_section(chapter.role, section);
             }
         }
         self.outline.replace(outline.to_vec());

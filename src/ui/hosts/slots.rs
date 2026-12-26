@@ -3,7 +3,7 @@
 //! The tables are canon data (UI design bible 6.1, 6.3, 6.9 and mockups 08, 12,
 //! 21), not host logic: they change only with an owner-approved canon change.
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 
 /// One section of a menu host, in canonical order.
 pub(in crate::ui) struct Slot {
@@ -57,7 +57,7 @@ pub(in crate::ui) const MAIN_MENU: &[Slot] = &[
     Slot {
         id: "chapter",
         order: 400,
-        heading: Some(|| gettext("Chapter")),
+        heading: Some(|| pgettext("section of the main menu", "Chapter")),
     },
     Slot {
         id: "output",

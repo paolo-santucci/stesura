@@ -2,6 +2,7 @@
 
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use super::{chapter_file, chapter_title};
+use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -15,13 +16,6 @@ pub(super) const SCHEMA_VERSION: u32 = 2;
 pub enum BookFormat {
     #[serde(rename = "novel")]
     Novel,
-}
-
-/// Kind of a manifest chapter entry. Only plain chapters exist in format version 2.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ChapterKind {
-    #[serde(rename = "chapter")]
-    Chapter,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,7 +60,7 @@ fn entry_id(entry: &Table) -> Option<&str> {
 fn fresh_entry(chapter: &Chapter) -> Table {
     let mut entry = Table::new();
     entry.insert("id", value(chapter.id.to_string()));
-    entry.insert("kind", value("chapter"));
+    entry.insert("kind", value(chapter.kind.key()));
     entry.insert("file", value(chapter.file.as_str()));
     entry
 }
@@ -223,6 +217,7 @@ impl Manifest {
                 (None, None) => fresh_entry(chapter),
             };
             from_baseline.push(found.is_some());
+            set_string(&mut entry, "kind", chapter.kind.key());
             set_string(&mut entry, "file", &chapter.file);
             match &chapter.title {
                 Some(title) => set_string(&mut entry, "title", title),
@@ -339,11 +334,11 @@ mod tests {
     }
 
     #[test]
-    fn format_and_kind_accept_only_their_one_value() {
+    fn format_and_kind_accept_only_their_values() {
         let valid = manifest_source("2", "");
         for (from, to) in [
             ("format = \"novel\"", "format = \"essay\""),
-            ("kind = \"chapter\"", "kind = \"part\""),
+            ("kind = \"chapter\"", "kind = \"appendix\""),
             ("format = \"novel\"", "format = \"Novel\""),
             ("kind = \"chapter\"", "kind = \"\""),
         ] {
@@ -353,6 +348,18 @@ mod tests {
                 matches!(Manifest::parse(&source), Err(Error::InvalidBook)),
                 "{to}"
             );
+        }
+    }
+
+    #[test]
+    fn a_new_kind_is_written_in_place_and_reads_back() {
+        let (_root, _library, book, source) = annotated();
+        for kind in ChapterKind::ALL {
+            let mut next = book.manifest.clone();
+            next.chapters[1].kind = kind;
+            let text = next.render(&source, &[]).unwrap();
+            assert!(text.contains("extra = \"kept\""), "{text}");
+            assert_eq!(Manifest::parse(&text).unwrap(), next);
         }
     }
 

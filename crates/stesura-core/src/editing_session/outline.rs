@@ -17,6 +17,7 @@ use crate::document::section_blocks::SectionBlocks;
 use crate::document::{ItemLists, Note, NoteRole, NoteTarget, SectionNote};
 use crate::manuscript::SectionPlace;
 use crate::markdown::parse_item_body;
+use crate::page_kind::ChapterKind;
 
 /// Whose sketch an edit writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,9 +117,13 @@ impl EditingSession {
     /// chapter that is not divided yet becomes the section itself. Memory only.
     ///
     /// # Errors
-    /// [`Error::InvalidLocation`] for an unknown chapter or an index past the end.
+    /// [`Error::InvalidLocation`] for an unknown chapter or an index past the end,
+    /// [`Error::InvalidStructuralEdit`] for a page that does not tell the story.
     pub fn insert_section(&mut self, place: SectionPlace) -> Result<(SectionPlace, EditOutcome)> {
         let chapter = Arc::clone(self.chapter_at(place.chapter)?);
+        if !chapter.kind().tells_story() {
+            return Err(Error::InvalidStructuralEdit);
+        }
         let mut sections = chapter.section_blocks();
         if place.index > sections.len() {
             return Err(Error::InvalidLocation);
@@ -157,7 +162,9 @@ impl EditingSession {
     /// is not divided takes the section as its text.
     ///
     /// # Errors
-    /// [`Error::InvalidLocation`] for an unknown chapter, section or destination.
+    /// [`Error::InvalidLocation`] for an unknown chapter, section or destination,
+    /// [`Error::InvalidStructuralEdit`] for another page that does not tell the
+    /// story, such as a dedication.
     pub fn move_section(&mut self, from: SectionPlace, to: SectionPlace) -> Result<EditOutcome> {
         let caret_before = self.start_of(from)?;
         let Some((live, changes)) = section_moved(&self.live, from, to)? else {
@@ -284,22 +291,24 @@ impl EditingSession {
         Ok(steps)
     }
 
-    /// Makes `chapter` the last section, or sections, of chapter `into`. Its title
+    /// Makes `chapter` the last section, or sections, of chapter `into`. A prologue
+    /// or an epilogue becomes a plain part of the text like any other. Its title
     /// and its sketch become the sketch of its first section, and its other notes
     /// go to `into`, so nothing the author wrote is lost.
     ///
     /// # Errors
     /// [`SessionError::Rejected`] with [`Error::InvalidLocation`] for an unknown
-    /// chapter and [`Error::InvalidStructuralEdit`] when the two are one.
+    /// chapter and [`Error::InvalidStructuralEdit`] when the two are one or when
+    /// one of them does not tell the story.
     /// Otherwise as [`EditingSession::run_composite`].
     pub fn chapter_to_section(
         &mut self,
         chapter: Uuid,
         into: Uuid,
     ) -> std::result::Result<Option<HistoryStep>, SessionError> {
-        self.chapter_at(chapter).map_err(SessionError::Rejected)?;
-        self.chapter_at(into).map_err(SessionError::Rejected)?;
-        if chapter == into {
+        let page = self.chapter_at(chapter).map_err(SessionError::Rejected)?;
+        let target = self.chapter_at(into).map_err(SessionError::Rejected)?;
+        if chapter == into || !page.kind().tells_story() || !target.kind().tells_story() {
             return Err(SessionError::Rejected(Error::InvalidStructuralEdit));
         }
         self.close_group();
@@ -337,6 +346,12 @@ impl EditingSession {
             steps.push(CompositeStep::Structure(StructuralRequest::Rename {
                 chapter,
                 title: None,
+            }));
+        }
+        if document.kind() != ChapterKind::Chapter {
+            steps.push(CompositeStep::Structure(StructuralRequest::SetKind {
+                chapter,
+                kind: ChapterKind::Chapter,
             }));
         }
         let index = |id| {
@@ -410,7 +425,7 @@ fn is_undivided_blank(live: &Manuscript, sections: &[SectionBlocks]) -> bool {
 /// the section is there already.
 ///
 /// # Errors
-/// [`Error::InvalidLocation`] for an unknown chapter, section or destination.
+/// Those of [`EditingSession::move_section`].
 pub(super) fn section_moved(
     live: &Manuscript,
     from: SectionPlace,
@@ -438,6 +453,9 @@ pub(super) fn section_moved(
         }
         let change = replace_sections(&mut after, &source, left)?;
         return Ok(Some((after, vec![change])));
+    }
+    if !target.kind().tells_story() {
+        return Err(Error::InvalidStructuralEdit);
     }
     let mut sections = target.section_blocks();
     if to.index > sections.len() {

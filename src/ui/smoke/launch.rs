@@ -82,7 +82,7 @@ pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
         })
         .collect();
     let format = gettextrs::gettext("Format");
-    let chapter = gettextrs::gettext("Chapter");
+    let chapter = gettextrs::pgettext("section of the main menu", "Chapter");
     let expected = [None, Some(format), Some(chapter), None, None];
     assert_eq!(
         sections, expected,

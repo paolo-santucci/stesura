@@ -18,6 +18,7 @@ use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
 use crate::document::model::{Body, ChapterDocument, SectionId};
 use crate::document::{ItemLists, NoteTarget};
 use crate::manuscript::{ChapterChange, Manuscript, Position, SectionPlace};
+use crate::page_kind::ChapterKind;
 use crate::storage::{
     ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterRestoration, ChapterSplit,
     Library, OpenedBook, StructuralCommand,
@@ -38,6 +39,11 @@ pub enum StructuralRequest {
     },
     /// Move a chapter to the zero-based position `destination`.
     Reorder { chapter: Uuid, destination: usize },
+    /// Make a page one of another kind, where it is. A page with text cannot
+    /// become the Contents, and a book has only one of these (DOC-04).
+    SetKind { chapter: Uuid, kind: ChapterKind },
+    /// Number the chapters from 1 in each Part, or through the book (DOC-05).
+    RestartNumbering { by_part: bool },
     /// Delete a chapter. The last chapter of a book cannot be deleted.
     Delete { chapter: Uuid },
     /// Split a chapter at a scalar offset of its prose.
@@ -68,6 +74,14 @@ pub enum CompositeStep {
     /// chapter. The chapter is looked up when the step runs, because a split
     /// just before it names the new chapter.
     SketchToChapter(SectionId),
+    /// Make the page right after `following` one of `kind` and move it to the
+    /// zero-based position `destination`. The page is looked up when the step
+    /// runs, for the same reason.
+    Place {
+        following: Uuid,
+        kind: ChapterKind,
+        destination: usize,
+    },
     /// Move a section, as [`EditingSession::move_section`].
     MoveSection {
         from: SectionPlace,
@@ -131,6 +145,14 @@ pub(super) fn prepare(
             destination,
         } => ChapterMetadataChange::reorder(book, *chapter, *destination)
             .map(StructuralCommand::Metadata),
+        StructuralRequest::SetKind { chapter, kind } => {
+            let place = book.chapter_index(*chapter)?;
+            ChapterMetadataChange::place(book, *chapter, *kind, place)
+                .map(StructuralCommand::Metadata)
+        }
+        StructuralRequest::RestartNumbering { by_part } => Ok(StructuralCommand::Metadata(
+            ChapterMetadataChange::restart_numbering(book, *by_part),
+        )),
         StructuralRequest::Delete { chapter } => {
             ChapterDeletion::prepare(book, *chapter).map(StructuralCommand::Delete)
         }
@@ -218,27 +240,53 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                 self.replace_unseen(after);
             }
             CompositeStep::Structure(request) => {
-                // Preparing reads the baseline, so earlier text must be on disk.
-                if self.unflushed {
-                    (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
-                    self.unflushed = false;
-                    self.adopt_saved().map_err(CompositeFailure::Write)?;
-                }
+                self.settle()?;
                 let command = prepare(self.library, request, self.book)
                     .map_err(CompositeFailure::Rejected)?;
-                let manifest = self.book.manifest.clone();
-                command
-                    .apply(self.library, self.book)
-                    .map_err(CompositeFailure::Write)?;
-                if manifest == self.book.manifest {
-                    return Ok(());
-                }
-                // Recorded before the rebuild below, so a failure there still
-                // reverts the command that is already durable.
-                self.applied.push(AppliedStep::Structure(Box::new(command)));
-                *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
+                self.apply(command)?;
+            }
+            CompositeStep::Place {
+                following,
+                kind,
+                destination,
+            } => {
+                self.settle()?;
+                let before = self.book.chapter_index(*following);
+                let before = before.map_err(CompositeFailure::Rejected)?;
+                let page = self.book.manifest.chapters.get(before + 1);
+                let page = page.ok_or(CompositeFailure::Rejected(Error::InvalidLocation))?;
+                let change = ChapterMetadataChange::place(self.book, page.id, *kind, *destination)
+                    .map_err(CompositeFailure::Rejected)?;
+                self.apply(StructuralCommand::Metadata(change))?;
             }
         }
+        Ok(())
+    }
+
+    /// Makes the text on disk that of the steps so far: preparing a command reads
+    /// the baseline.
+    fn settle(&mut self) -> std::result::Result<(), CompositeFailure> {
+        if self.unflushed {
+            (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
+            self.unflushed = false;
+            self.adopt_saved().map_err(CompositeFailure::Write)?;
+        }
+        Ok(())
+    }
+
+    /// Applies `command` and rebuilds the text from the book.
+    fn apply(&mut self, command: StructuralCommand) -> std::result::Result<(), CompositeFailure> {
+        let manifest = self.book.manifest.clone();
+        command
+            .apply(self.library, self.book)
+            .map_err(CompositeFailure::Write)?;
+        if manifest == self.book.manifest {
+            return Ok(());
+        }
+        // Recorded before the rebuild below, so a failure there still
+        // reverts the command that is already durable.
+        self.applied.push(AppliedStep::Structure(Box::new(command)));
+        *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
         Ok(())
     }
 
@@ -403,8 +451,14 @@ fn request_carets(
 ) -> Result<(Position, Position)> {
     let start_of = |chapter| Position { chapter, offset: 0 };
     match request {
-        StructuralRequest::Rename { chapter, .. } | StructuralRequest::Reorder { chapter, .. } => {
+        StructuralRequest::Rename { chapter, .. }
+        | StructuralRequest::Reorder { chapter, .. }
+        | StructuralRequest::SetKind { chapter, .. } => {
             Ok((start_of(*chapter), start_of(*chapter)))
+        }
+        StructuralRequest::RestartNumbering { .. } => {
+            let first = start_of(live.chapters()[0].id());
+            Ok((first, first))
         }
         StructuralRequest::Delete { chapter } => {
             let chapters = &book.manifest.chapters;

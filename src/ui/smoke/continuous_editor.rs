@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use gtk::glib;
 use stesura_core::manuscript::{BlockKind, Mark, MarkRun};
+use stesura_core::page_kind::{ChapterKind, PageRole};
 use stesura_core::storage::Library;
 use uuid::Uuid;
 
@@ -104,6 +105,15 @@ pub(super) fn assert_no_toolkit_warnings() {
 }
 
 /// Counts every warning and critical of the toolkit domains and still prints it.
+/// The role of a chapter with this number, among others.
+fn numbered(number: usize) -> PageRole {
+    PageRole {
+        kind: ChapterKind::Chapter,
+        number: Some(number),
+        is_alone: false,
+    }
+}
+
 fn count_toolkit_warnings() {
     let levels = glib::LogLevels::LEVEL_WARNING | glib::LogLevels::LEVEL_CRITICAL;
     for domain in ["Gtk", "Gdk", "Adwaita", "GLib-GObject", "Pango", "Gio"] {
@@ -847,7 +857,7 @@ fn structure_with_undo(app: &adw::Application) {
     consistent(&editor, "rename", 3);
     assert!(head_labels(&editor)
         .iter()
-        .any(|label| label.label() == chapter_label::heading(2, Some("Due")).text()));
+        .any(|label| label.label() == chapter_label::heading(numbered(2), Some("Due")).text()));
     // The session holds the entry, but `win.undo` stays insensitive until the
     // next buffer change refreshes it (finding 2 of the report). The buffer's
     // own `changed` signal stands in for that next change.
@@ -1221,7 +1231,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     // scaled by the zoom.
     let head = head_labels(&editor)
         .into_iter()
-        .find(|label| label.label() == chapter_label::heading(1, Some("Uno")).text())
+        .find(|label| label.label() == chapter_label::heading(numbered(1), Some("Uno")).text())
         .expect("the titled head");
     let head_offset = |sheet_top: f64| {
         lay_out_now(&view);
@@ -1578,9 +1588,9 @@ fn accessibility_tree(app: &adw::Application) {
     assert_eq!(
         titles,
         vec![
-            chapter_label::heading(1, Some("Primo")).text(),
-            chapter_label::heading(2, None).text(),
-            chapter_label::heading(3, Some("Terzo")).text(),
+            chapter_label::heading(numbered(1), Some("Primo")).text(),
+            chapter_label::heading(numbered(2), None).text(),
+            chapter_label::heading(numbered(3), Some("Terzo")).text(),
         ],
         "titles in manifest order"
     );
@@ -1596,7 +1606,7 @@ fn accessibility_tree(app: &adw::Application) {
     let untitled = descendants(&pane)
         .into_iter()
         .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
-        .any(|label| label.label().starts_with(&chapter_label::list_title(None)));
+        .any(|label| label.label().starts_with(&chapter_label::untitled()));
     assert!(untitled, "the untitled chapter has a row");
     assert!(
         tree.iter().any(

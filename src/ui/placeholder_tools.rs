@@ -9,6 +9,7 @@
 //! the page follows the answer through [`step_render`].
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
@@ -196,12 +197,16 @@ impl PlaceholderTools {
             return Vec::new();
         };
         let session = editor.session().borrow();
-        let chapters = session.manuscript().chapters();
-        let number = |id| chapters.iter().position(|chapter| chapter.id() == id);
+        let chapters = session.manuscript().chapters().iter();
+        let names: HashMap<Uuid, String> = chapters
+            .zip(session.manuscript().page_roles())
+            .map(|(chapter, role)| (chapter.id(), chapter_label::name(role)))
+            .collect();
         let marks = session.manuscript().placeholders().into_iter();
         marks
             .map(|mark| {
-                let chapter = chapter_label::numbered(number(mark.at.chapter).unwrap_or(0) + 1);
+                // Every mark is in a page of the book.
+                let chapter = names.get(&mark.at.chapter).cloned().unwrap_or_default();
                 let weak = Rc::downgrade(self);
                 let id = mark.id;
                 GoToPlace {

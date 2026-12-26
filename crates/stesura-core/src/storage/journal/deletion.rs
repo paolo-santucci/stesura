@@ -115,7 +115,6 @@ fn restored_manifest(
 ) -> Result<Manifest> {
     let chapter = &archive.chapter;
     if chapter.id != removed
-        || chapter.kind != ChapterKind::Chapter
         || chapter.file != chapter_file(chapter.id)
         || !recorded_title_is_valid(chapter)
         || before.chapters.iter().any(|listed| listed.id == chapter.id)
@@ -506,11 +505,10 @@ impl Library {
         let mut chapters = Vec::with_capacity(restoration.next.chapters.len());
         for entry in &restoration.next.chapters {
             if entry.id == removed {
-                chapters.push(parse_chapter(
-                    removed,
-                    entry.title.clone(),
-                    &restoration.source,
-                ));
+                chapters.push(
+                    parse_chapter(removed, entry.title.clone(), &restoration.source)
+                        .of_kind(entry.kind),
+                );
                 continue;
             }
             let kept = opened

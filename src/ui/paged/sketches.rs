@@ -12,12 +12,12 @@ use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{graphene, gsk, pango};
-use stesura_core::manuscript::SectionId;
 
 use super::display::Sketch;
 use super::geometry::Desk;
 use super::typeset::units;
 use super::view::PagedView;
+use crate::ui::page_stand_in::{NoteKey, NoteLook};
 use crate::ui::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
 
 /// Size of the words of the button, in em of the text.
@@ -33,7 +33,7 @@ pub(super) struct NamedSketch {
 pub(super) struct SketchWidgets {
     label: gtk::Label,
     dismiss: gtk::Button,
-    section: Rc<Cell<Option<SectionId>>>,
+    key: Rc<Cell<Option<NoteKey>>>,
 }
 
 impl SketchWidgets {
@@ -61,17 +61,17 @@ impl SketchWidgets {
         }
         dismiss.set_cursor_from_name(Some("default"));
         dismiss.set_parent(view);
-        let section: Rc<Cell<Option<SectionId>>> = Rc::default();
-        let (weak, clicked) = (view.downgrade(), section.clone());
+        let key: Rc<Cell<Option<NoteKey>>> = Rc::default();
+        let (weak, clicked) = (view.downgrade(), key.clone());
         dismiss.connect_clicked(move |_| {
-            if let (Some(view), Some(section)) = (weak.upgrade(), clicked.get()) {
+            if let (Some(view), Some(NoteKey::Section(section))) = (weak.upgrade(), clicked.get()) {
                 (view.text().dismiss_sketch)(section);
             }
         });
         Self {
             label,
             dismiss,
-            section,
+            key,
         }
     }
 
@@ -100,9 +100,15 @@ impl PagedView {
         while widgets.len() < found.len() {
             widgets.push(SketchWidgets::new(self));
         }
-        let look = pages.typesetter().sketch_attributes();
         for (widget, NamedSketch { sketch, name }) in widgets.iter().zip(&found) {
-            widget.section.set(Some(sketch.section));
+            widget.key.set(Some(sketch.key));
+            let look = pages.typesetter().sketch_attributes(sketch.look);
+            let (align, justify) = match sketch.look {
+                NoteLook::Prompt => (0.5, gtk::Justification::Center),
+                NoteLook::Sketch | NoteLook::Contents => (0.0, gtk::Justification::Left),
+            };
+            widget.label.set_xalign(align);
+            widget.label.set_justify(justify);
             widget
                 .label
                 .set_text(&pages.typesetter().sketch_words(sketch).0);
@@ -124,7 +130,7 @@ impl PagedView {
         for widget in self.imp().sketches.borrow().iter() {
             let own = places
                 .iter()
-                .find(|(sketch, _, _)| Some(sketch.section) == widget.section.get());
+                .find(|(sketch, _, _)| Some(sketch.key) == widget.key.get());
             let Some((sketch, page, down)) = own else {
                 widget.set_visible(false, false);
                 continue;

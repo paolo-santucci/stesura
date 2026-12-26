@@ -7,6 +7,7 @@
 use super::{count_words, Manuscript, Position};
 use crate::document::model::{ChapterDocument, SectionId, SectionMark};
 use crate::document::{ItemLists, SectionNote};
+use crate::page_kind::PageRole;
 use std::ops::Range;
 use uuid::Uuid;
 
@@ -64,6 +65,8 @@ pub struct PageSketch {
 pub struct OutlineChapter {
     pub id: Uuid,
     pub title: Option<String>,
+    /// What the page is in the book, with its number.
+    pub role: PageRole,
     pub words: usize,
     /// The sketch, empty when there is none.
     pub sketch: String,
@@ -102,7 +105,8 @@ impl Manuscript {
     pub fn outline(&self) -> Vec<OutlineChapter> {
         self.chapters()
             .iter()
-            .map(|chapter| self.outline_entry(chapter))
+            .zip(self.page_roles())
+            .map(|(chapter, role)| self.outline_entry(chapter, role))
             .collect()
     }
 
@@ -116,7 +120,7 @@ impl Manuscript {
     pub fn outline_of(&self, chapter: Uuid) -> Option<OutlineChapter> {
         let mut chapters = self.chapters().iter();
         let found = chapters.find(|candidate| candidate.id() == chapter)?;
-        Some(self.outline_entry(found))
+        Some(self.outline_entry(found, self.role_of(chapter)?))
     }
 
     /// The sketches that stand on the page, in reading order: those of sections
@@ -187,7 +191,7 @@ impl Manuscript {
         })
     }
 
-    fn outline_entry(&self, chapter: &ChapterDocument) -> OutlineChapter {
+    fn outline_entry(&self, chapter: &ChapterDocument, role: PageRole) -> OutlineChapter {
         let text: Vec<char> = chapter.body().visible_text().chars().collect();
         let mut sections = sections_of(chapter, &text, self.items());
         let words = sections.iter().map(|section| section.words).sum();
@@ -206,6 +210,7 @@ impl Manuscript {
         OutlineChapter {
             id: chapter.id(),
             title: chapter.title().map(str::to_owned),
+            role,
             words,
             sketch: self
                 .outline_note(chapter.id())

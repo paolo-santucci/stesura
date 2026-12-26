@@ -47,6 +47,13 @@ class SeedLibrary(unittest.TestCase):
             for chapter in manifest["chapters"]:
                 self.assertTrue((book / chapter["file"]).is_file(), chapter["title"])
 
+    def test_a_parted_book_has_a_page_for_each_part(self):
+        with tempfile.TemporaryDirectory() as directory:
+            book = capture_mockups.seed_library(Path(directory), parted=True)
+            manifest = tomllib.loads((book / "book.toml").read_text(encoding="utf-8"))
+            parts = [page["title"] for page in manifest["chapters"] if page["kind"] == "part"]
+            self.assertEqual(parts, list(capture_mockups.PARTS.values()))
+
 
 class States(unittest.TestCase):
     def test_there_is_one_state_per_mockup_of_the_checks(self):

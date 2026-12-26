@@ -64,6 +64,8 @@ pub enum Error {
     ExternalChange,
     /// An edit would alter content the document model protects.
     ProtectedContent,
+    /// An edit would write in the Contents, which are made from the titles.
+    GeneratedContents,
     /// A document or manuscript does not satisfy the document model.
     InvalidDocument,
     /// Two records claim the same stable identifier.
@@ -110,6 +112,7 @@ impl fmt::Display for Error {
             Self::Serialization => "the data could not be serialised",
             Self::ExternalChange => "a file changed outside Stesura",
             Self::ProtectedContent => "the edit would change protected content",
+            Self::GeneratedContents => "the contents are generated and take no text",
             Self::InvalidDocument => "the document is not valid",
             Self::DuplicateIdentifier => "an identifier is used more than once",
             Self::InvalidEncoding => "the stored text is not valid UTF-8",
@@ -196,6 +199,7 @@ mod tests {
             Error::Serialization => "serialization",
             Error::ExternalChange => "external-change",
             Error::ProtectedContent => "protected-content",
+            Error::GeneratedContents => "generated-contents",
             Error::InvalidDocument => "invalid-document",
             Error::DuplicateIdentifier => "duplicate-identifier",
             Error::InvalidEncoding => "invalid-encoding",
@@ -211,6 +215,7 @@ mod tests {
         let errors = [
             Error::ExternalChange,
             Error::ProtectedContent,
+            Error::GeneratedContents,
             Error::InvalidDocument,
             Error::DuplicateIdentifier,
             Error::InvalidEncoding,
@@ -251,6 +256,7 @@ mod tests {
             Error::Serialization,
             Error::ExternalChange,
             Error::ProtectedContent,
+            Error::GeneratedContents,
             Error::InvalidDocument,
             Error::DuplicateIdentifier,
             Error::InvalidEncoding,

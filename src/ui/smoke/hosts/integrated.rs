@@ -21,7 +21,8 @@ use crate::ui::hosts::slots::{order_of, MARGIN_ORDER};
 use crate::ui::hosts::view_host::ViewItem;
 use crate::ui::hosts::{HostItem, Owner};
 use crate::ui::smoke::launch::{self, SHELL_MARGIN, SHELL_VIEWS};
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// The id of the view a module registers in this scenario.
 const TEST_VIEW: &str = "test-view";
@@ -51,7 +52,7 @@ pub(super) fn run() {
     app.register(None::<&gio::Cancellable>)
         .expect("the joined hosts smoke application registers");
     let root = tempfile::tempdir().expect("a temporary library");
-    let (window, state) = build_window(&app, Library::open(root.path()).expect("a library"));
+    let (window, state) = scenario_window(&app, Library::open(root.path()).expect("a library"));
     joined(&window, &state);
     super::row_menu::run(&window, &state);
     measure_window_build(&state);

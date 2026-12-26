@@ -16,7 +16,7 @@ use crate::ui::look;
 use crate::ui::page_theme::PageTheme;
 
 const LINE: &str =
-    "Page look: profile kept and shown, a refused save goes back, typing help with Undo, About";
+    "Page look: profile kept and shown, a refused save goes back, panes and zoom of the last book, typing help with Undo, About";
 
 /// Runs the scenarios.
 ///
@@ -30,6 +30,7 @@ pub(super) fn run_all() {
     app.register(None::<&gio::Cancellable>)
         .expect("the smoke application registers");
     profiles(&app);
+    layout_kept(&app);
     typing(&app);
     about(&app);
     println!("{LINE}");
@@ -80,6 +81,45 @@ fn profiles(app: &adw::Application) {
     choose_profile(&rig, "system");
     assert_eq!(chosen_profile(&rig), "system");
     drop(editor);
+    rig.finish();
+}
+
+/// The panes and the zoom of a book are those of the next one, on this computer
+/// alone; a book that was left as it was found writes nothing.
+fn layout_kept(app: &adw::Application) {
+    let rig = Rig::with_defaults(app);
+    let file = rig.device.path().join("window.toml");
+    let (editor, _) = rig.open(&["alfa"]);
+    assert_eq!(editor.page().project.docked_panes(), Some((true, false)));
+    drop(editor);
+    super::return_to_library(&rig.state);
+    assert!(!file.exists(), "nothing was chosen");
+
+    let (editor, _) = rig.open(&["beta"]);
+    // Libadwaita has no width for a pane that slides before the first layout.
+    let area = editor.page().area.clone();
+    wait_until("the page to be laid out", || area.width() > 0);
+    act(&rig.window, "toggle-book-pane");
+    act(&rig.window, "toggle-margin-pane");
+    act(&rig.window, "zoom-in");
+    drop(editor);
+    super::return_to_library(&rig.state);
+    let (editor, _) = rig.open(&["gamma"]);
+    assert_eq!(editor.page().project.docked_panes(), Some((false, true)));
+    let zoom = editor.surface().zoom();
+    assert!((zoom - 1.125).abs() < f64::EPSILON, "{zoom}");
+
+    // A file that cannot be read stops no book and is left alone.
+    std::fs::write(&file, "damaged").expect("the settings are damaged");
+    drop(editor);
+    super::return_to_library(&rig.state);
+    let (editor, _) = rig.open(&["delta"]);
+    assert_eq!(editor.page().project.docked_panes(), Some((true, false)));
+    act(&rig.window, "zoom-in");
+    drop(editor);
+    super::return_to_library(&rig.state);
+    let left = std::fs::read_to_string(&file).expect("the settings");
+    assert_eq!(left, "damaged");
     rig.finish();
 }
 

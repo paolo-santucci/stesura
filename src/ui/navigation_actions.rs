@@ -538,13 +538,9 @@ impl NavigationActions {
         // Another layout has its own zoom, which the other views follow.
         let weak = Rc::downgrade(self);
         area.connect_shown(move || {
-            let Some(this) = weak.upgrade() else {
-                return;
-            };
-            if let Some(editor) = this.editor.upgrade() {
-                editor.refresh_chrome();
+            if let Some(this) = weak.upgrade() {
+                this.follow_zoom();
             }
-            this.refresh_sensitivity();
         });
 
         let weak = Rc::downgrade(self);
@@ -915,10 +911,17 @@ impl NavigationActions {
         };
         let zoom = next(editor.surface().zoom());
         editor.surface().set_zoom(zoom);
-        // The other views on the page layer follow the same zoom.
-        editor.refresh_chrome();
-        self.refresh_sensitivity();
+        self.follow_zoom();
         self.restore_chrome();
+    }
+
+    /// Brings the other views on the page layer and the zoom actions to the zoom of
+    /// the page.
+    pub(super) fn follow_zoom(&self) {
+        if let Some(editor) = self.editor.upgrade() {
+            editor.refresh_chrome();
+        }
+        self.refresh_sensitivity();
     }
 
     /// Ctrl+question (FR-58): the shortcuts dialog, built from the table. The

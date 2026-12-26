@@ -66,6 +66,7 @@ pub(super) fn run_all() {
     sketches_on_the_pages(&app);
     spelling_on_the_pages(&app);
     the_size_of_the_pages(&app);
+    the_layout_is_kept(&app);
     the_large_initial(&app);
     typing_help(&app);
     assert_no_toolkit_warnings();
@@ -139,6 +140,31 @@ fn the_size_of_the_pages(app: &adw::Application) {
     choose(&rig, CONTINUOUS);
     choose(&rig, SINGLE);
     wait_until("the same pages again", || shows(six_by_nine));
+    drop(editor);
+    rig.finish();
+}
+
+/// The next book opens in the layout of the last one, each layout with its zoom
+/// (OPT-04). Without the module it opens in the continuous view.
+fn the_layout_is_kept(app: &adw::Application) {
+    let (rig, editor) = open(app, &["alfa"], SINGLE);
+    act(&rig.window, "zoom-out");
+    drop(editor);
+    super::return_to_library(&rig.state);
+    let (editor, _) = rig.open(&["beta"]);
+    let zoom_of = |editor: &BookEditor| editor.surface().zoom();
+    let shown = editor.page().hosts.pages.shown();
+    assert_eq!(shown, SINGLE);
+    assert!((zoom_of(&editor) - 0.875).abs() < f64::EPSILON);
+    choose(&rig, CONTINUOUS);
+    assert!((zoom_of(&editor) - 1.0).abs() < f64::EPSILON);
+    choose(&rig, SINGLE);
+    drop(editor);
+    super::return_to_library(&rig.state);
+
+    switch(&rig, None, false);
+    let (editor, _) = rig.open(&["gamma"]);
+    assert_eq!(editor.page().hosts.pages.shown(), CONTINUOUS);
     drop(editor);
     rig.finish();
 }

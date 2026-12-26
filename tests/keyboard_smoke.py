@@ -1084,6 +1084,8 @@ def run_smoke(binary, library, report_path, features):
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
     env = {
         **os.environ,
+        # The settings of a first start, not those of the person who runs it.
+        "XDG_CONFIG_HOME": str(report_path.parent / "config"),
         "GDK_BACKEND": "x11",
         "GTK_IM_MODULE": "simple",
         "LC_ALL": "C.UTF-8",

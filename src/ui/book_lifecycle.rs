@@ -83,6 +83,10 @@ impl Workspace {
             show_toast,
         );
         editor.page().project.header_start().prepend(&self.back);
+        // Before the page is on screen, so that no pane slides in, and before the
+        // caret and the scroll, which belong to a layout.
+        self.layout.restore(&editor);
+        shell.navigation().follow_zoom();
         self.stack
             .add_named(editor.page().project.widget(), Some("manuscript"));
         self.stack.set_visible_child_name("manuscript");
@@ -144,6 +148,7 @@ impl Workspace {
         if let Some((structure, navigation)) = tools {
             structure.commit_fields();
             navigation.leave_book();
+            self.layout.keep(&editor);
         }
         self.closing.set(true);
         let weak = Rc::downgrade(self);

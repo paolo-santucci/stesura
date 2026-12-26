@@ -22,7 +22,7 @@ use crate::ui::corner_status::SaveState;
 use crate::ui::hosts::view_host::ViewItem;
 use crate::ui::hosts::{HostItem, Owner};
 use crate::ui::project_window::ProjectPage;
-use crate::ui::window::build_window;
+use crate::ui::smoke::scenario_window;
 
 /// How long a check waits for the main loop to reach a state.
 const WAIT: Duration = Duration::from_secs(10);
@@ -43,7 +43,7 @@ pub(super) fn run() {
         .expect("the corner status smoke application registers");
     let root = tempfile::tempdir().expect("a temporary library");
     let (library, book) = seeded_library(root.path(), "Il ponte");
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     window.set_default_size(1440, 900);
     state.open_book(book);
     let editor = state.current.borrow().clone().expect("the book opened");
@@ -193,7 +193,7 @@ fn save_error_in_the_short_form(
 fn compact_keeps_the_full_subtitle(app: &adw::Application) {
     let root = tempfile::tempdir().expect("a temporary library");
     let (library, book) = seeded_library(root.path(), "La diga");
-    let (window, state) = build_window(app, library);
+    let (window, state) = scenario_window(app, library);
     window.set_default_size(400, 860);
     state.open_book(book);
     let editor = state.current.borrow().clone().expect("the book opened");

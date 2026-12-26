@@ -14,6 +14,7 @@ use super::error_text::message;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
+use super::layout_memory::LayoutMemory;
 use super::library_view::ShelfWidgets;
 use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
@@ -53,6 +54,8 @@ pub(super) struct Workspace {
     pub(super) toasts: adw::ToastOverlay,
     /// The caret of every book left during this run (FR-57).
     pub(super) memory: Rc<CaretMemory>,
+    /// The panes, the page layout and the zoom of the last book on this computer.
+    pub(super) layout: LayoutMemory,
     /// True from a close request until the wait for a clean session ends: the
     /// pump waits for one caller at a time.
     pub(super) closing: Cell<bool>,
@@ -80,7 +83,7 @@ pub(super) fn build_window_with(
 ) -> (adw::ApplicationWindow, Rc<Workspace>) {
     // Before the first widget with text of the page.
     fonts::register();
-    let looks = LookStore::load(library.clone(), device);
+    let looks = LookStore::load(library.clone(), device.clone());
     let (shelf, shelf_page) = ShelfWidgets::build();
     let stack = page_stack(&library_page(&shelf_page));
     let toasts = adw::ToastOverlay::new();
@@ -118,6 +121,7 @@ pub(super) fn build_window_with(
         window: window.downgrade(),
         toasts,
         memory: Rc::new(CaretMemory::default()),
+        layout: LayoutMemory::new(device),
         closing: Cell::new(false),
     });
     connect_shelf(&state);

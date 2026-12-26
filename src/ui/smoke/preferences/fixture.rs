@@ -18,7 +18,8 @@ use stesura_core::storage::Library;
 use crate::ui::feature_state::FeatureState;
 use crate::ui::hosts::{BookHosts, HostsReport, Owner};
 use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// A library whose `library.toml` enables the fixture feature.
 const FIXTURE_ENABLED: &str = "schema_version = 1\n\n[features]\nfixture = true\n";
@@ -116,7 +117,7 @@ pub(super) fn run() {
     let root = tempfile::tempdir().expect("a temporary library");
     fs::write(root.path().join("library.toml"), FIXTURE_ENABLED).expect("the library file");
     let library = Library::open(root.path()).expect("a library");
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     window.set_default_size(1400, 800);
     // The feature actions go to a window of their own, so that they cannot
     // double the ones the book window may register itself.

@@ -72,7 +72,7 @@ impl From<PageLook> for LookFile {
 /// The folder where a device keeps its settings.
 #[derive(Clone, Debug)]
 pub struct DeviceSettings {
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
 }
 
 impl DeviceSettings {

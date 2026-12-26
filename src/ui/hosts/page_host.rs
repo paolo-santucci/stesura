@@ -190,6 +190,27 @@ impl PageHost {
         inner.action.set_state(&id.to_variant());
     }
 
+    /// The zoom of every layout that was on screen.
+    pub(in crate::ui) fn zooms(&self) -> HashMap<&'static str, f64> {
+        let mut zooms = self.inner.zooms.borrow().clone();
+        zooms.insert(self.shown(), self.inner.area.surface().zoom());
+        zooms
+    }
+
+    /// Gives a book that has just opened the layout `id` and the zoom of each layout.
+    /// Ids that name no layout of this window change nothing.
+    pub(in crate::ui) fn restore<'a>(&self, id: &str, zooms: impl Iterator<Item = (&'a str, f64)>) {
+        let inner = &self.inner;
+        for (layout, zoom) in zooms {
+            if layout == inner.shown.get() {
+                inner.area.surface().set_zoom(zoom);
+            } else if let Some(known) = self.ids().into_iter().find(|known| *known == layout) {
+                inner.zooms.borrow_mut().insert(known, zoom);
+            }
+        }
+        self.show(id);
+    }
+
     /// Binds `win.page-layout` to `window`. It exists only while a module offers a
     /// layout.
     pub(in crate::ui) fn install_action(&self, window: &impl IsA<gtk::ApplicationWindow>) {

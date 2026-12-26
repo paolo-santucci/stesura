@@ -388,7 +388,7 @@ STATES = {
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
     "04": lambda _book: manuscript(False, False),
-    "05": lambda _book: manuscript(False, False),
+    "05": lambda _book: manuscript(True, True),
     "08": row_menu,
     "09": go_to,
     "11": placeholder,
@@ -413,9 +413,14 @@ def single_pages(_book):
 
 
 # Screens without a mockup, captured only when `--only` names them.
-EXTRA = {"about": about, "fullscreen": full_screen, "pages": single_pages}
-# The mockup of the bookshelf is light; every other one of the check is dark.
-LIGHT = ("26",)
+EXTRA = {
+    "about": about,
+    "fullscreen": full_screen,
+    "pages": single_pages,
+    "preferences-shortcuts": lambda _book: preferences_page(3),
+}
+# The mockups with a light window; every other one of the check is dark.
+LIGHT = ("05", "26")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
 # The mockups drawn with the Corkboard enabled; they need a build that has it.

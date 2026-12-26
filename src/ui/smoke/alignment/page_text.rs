@@ -19,7 +19,7 @@ use crate::ui::chapter_heads::HEAD_SCALE;
 use crate::ui::format_tags::INDENT;
 use crate::ui::manuscript_view::ManuscriptView;
 use crate::ui::page_theme::{PageTheme, BODY_LINE_HEIGHT};
-use crate::ui::window::build_window;
+use crate::ui::smoke::scenario_window;
 
 /// A paragraph and a verse line, each long enough to wrap at every zoom checked.
 const LONG_LINE: &str = "The ferry left at nine, though nobody on the quay believed it would, \
@@ -51,7 +51,7 @@ pub(super) fn run() {
         .join(format!("{}.md", opened.manifest.chapters[1].id));
     std::fs::write(file, format!("{LONG_LINE}\n\n| {LONG_LINE}\n"))
         .expect("the second chapter is written");
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     state.open_book(book);
     let editor = state.current.borrow().clone().expect("the book opened");
     let view = editor.view().clone();

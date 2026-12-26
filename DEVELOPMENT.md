@@ -1833,3 +1833,19 @@ Requirement IDs: PAG-01, PAG-02 (in part), FR-05, FR-27 (in part). No user-visib
 **Mockups.** Not captured again: no screen changes. No mockup shows page views.
 
 **Next step.** The paginated widget and its module (10-B to 10-D).
+
+## Milestone 8, lane 8-A: the outline in the core (2026-12-26)
+
+Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12, G-13. The owner asked for Milestones 8 to 11 to be implemented in parallel, and settled the names of the views (specification section 6, design bible 6.3).
+
+**Changes.**
+- `manuscript/outline.rs`: the outline is read from the manuscript, never stored: for each chapter and section its words, first words, sketch and place. A chapter without breaks lists no section, unless the author made one of it.
+- `editing_session/outline.rs`: write a sketch, dismiss it, add a section, move a section within or between chapters, make a section a chapter and a chapter a section. Each is one step of the one history. The two conversions change the chapter list and are composites, reverted whole when a step fails.
+- The sketches of sections are part of the state the history holds, with notes and Darlings (`ItemLists`). A save that gives a repeated section a new identifier copies its sketch; the copy is now folded into the live state and the history, because the next save would have removed it.
+- File format: `sections/<uuid>.md` may hold `dismissed = true`, and an empty body. The version stays 2: an older build counts the key as unknown and keeps it.
+
+**Decisions assumed** (reversible, for the owner to confirm): the title of a chapter that becomes a section goes to the first line of its sketch, because a section has no title in the format; a section that becomes a chapter takes along the sections after it; dismissing a sketch is an Undo step.
+
+**Evidence.** Development container, debug build, synthetic data: 1003, 3 and 1 core tests passed. The tests were written with their code and were not seen failing for it, except one that failed for an error of its own.
+
+**Open.** Nothing of this is reachable from the interface yet; lanes 8-B to 8-D follow.

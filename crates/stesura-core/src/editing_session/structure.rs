@@ -13,8 +13,9 @@
 use super::change_report::{ChangeReport, HistoryStep};
 use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
+use super::outline::sketch_to_chapter;
 use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
-use crate::document::model::Body;
+use crate::document::model::{Body, ChapterDocument, SectionId};
 use crate::document::{ItemLists, NoteTarget};
 use crate::manuscript::{ChapterChange, Manuscript, Position};
 use crate::storage::{
@@ -58,8 +59,15 @@ pub enum CompositeStep {
         end: Position,
         text: String,
     },
-    /// Replace the notes and the Darlings; written together with the text.
+    /// Replace the notes, the Darlings and the sketches; written together with
+    /// the text.
     Items(ItemLists),
+    /// Replace one chapter by a version whose visible text is the same.
+    Marks(Arc<ChapterDocument>),
+    /// Make the sketch of a section that opens a chapter the sketch of that
+    /// chapter. The chapter is looked up when the step runs, because a split
+    /// just before it names the new chapter.
+    SketchToChapter(SectionId),
     /// A structural edit, prepared after the preceding text is durable.
     Structure(StructuralRequest),
 }
@@ -170,13 +178,25 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                 }
                 let mut after = self.live.clone();
                 after.set_items(items.clone());
-                let before = std::mem::replace(self.live, after.clone());
-                self.applied.push(AppliedStep::Text {
-                    before,
-                    after,
-                    changes: Vec::new(),
-                });
-                self.unflushed = true;
+                self.replace_unseen(after);
+            }
+            CompositeStep::Marks(chapter) => {
+                let current = self.live.chapters().iter();
+                let current = current
+                    .filter(|current| current.id() == chapter.id())
+                    .find(|current| current.body().visible_text() == chapter.body().visible_text())
+                    .cloned()
+                    .ok_or(CompositeFailure::Rejected(Error::InvalidStructuralEdit))?;
+                let mut after = self.live.clone();
+                after.replace_shared(&current, chapter);
+                self.replace_unseen(after);
+            }
+            CompositeStep::SketchToChapter(section) => {
+                let items =
+                    sketch_to_chapter(self.live, *section).map_err(CompositeFailure::Rejected)?;
+                let mut after = self.live.clone();
+                after.set_items(items);
+                self.replace_unseen(after);
             }
             CompositeStep::Structure(request) => {
                 // Preparing reads the baseline, so earlier text must be on disk.
@@ -200,6 +220,17 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
             }
         }
         Ok(())
+    }
+
+    /// Makes `after` the live state, as one step that changes no visible text.
+    fn replace_unseen(&mut self, after: Manuscript) {
+        let before = std::mem::replace(self.live, after.clone());
+        self.applied.push(AppliedStep::Text {
+            before,
+            after,
+            changes: Vec::new(),
+        });
+        self.unflushed = true;
     }
 
     /// Undo the applied steps, last first, and write the restored text back.
@@ -278,7 +309,11 @@ pub(super) fn run_composite(
 ///
 /// # Errors
 /// None for valid lists: item bodies hold no identifier that could clash.
-fn joined_notes(items: &ItemLists, retained: Uuid, removed: Uuid) -> Result<Option<ItemLists>> {
+pub(super) fn joined_notes(
+    items: &ItemLists,
+    retained: Uuid,
+    removed: Uuid,
+) -> Result<Option<ItemLists>> {
     let (moved, mut notes): (Vec<_>, Vec<_>) = items
         .notes()
         .iter()
@@ -547,7 +582,6 @@ impl EditingSession {
         let BookSlot::Home(book) = &mut self.book else {
             return Err(book_not_home());
         };
-        let first_chapter_before = self.live.chapters()[0].id();
         // One structural request that carries notes or Darlings with it leaves the
         // reader where the request alone would.
         let request = match steps.as_slice() {
@@ -559,9 +593,29 @@ impl EditingSession {
             .map(|request| request_carets(request, None, book, &self.live))
             .transpose()
             .map_err(SessionError::Rejected)?;
+        let first_chapter_before = self.live.chapters()[0].id();
+        self.run_steps(&steps, |after| {
+            request_carets.unwrap_or_else(|| composite_carets(&steps, first_chapter_before, after))
+        })
+    }
+
+    /// The part of [`EditingSession::run_composite`] that runs after the barrier.
+    /// `carets` gives the caret before and after the steps, from the text they
+    /// left.
+    ///
+    /// # Errors
+    /// As [`EditingSession::run_composite`], without the barrier.
+    pub(super) fn run_steps(
+        &mut self,
+        steps: &[CompositeStep],
+        carets: impl FnOnce(&Manuscript) -> (Position, Position),
+    ) -> std::result::Result<Option<HistoryStep>, SessionError> {
+        let BookSlot::Home(book) = &mut self.book else {
+            return Err(book_not_home());
+        };
         let mut working = self.live.clone();
         let library = &self.library;
-        let outcome = run_composite(library, book, &mut working, &steps, |book, live| {
+        let outcome = run_composite(library, book, &mut working, steps, |book, live| {
             let identify = edited_chapters(live, book)?;
             library.flush_manuscript(book, live, &identify)
         });
@@ -601,8 +655,7 @@ impl EditingSession {
             }
         };
         self.manifest = book.manifest.clone();
-        let (caret_before, caret_after) = request_carets
-            .unwrap_or_else(|| composite_carets(&steps, first_chapter_before, &working));
+        let (caret_before, caret_after) = carets(&working);
         // One entry holds every applied step; the forward changes are the text
         // steps' changes, in order.
         let mut recorded = Vec::with_capacity(applied.len());

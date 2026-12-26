@@ -20,7 +20,7 @@ use super::change_report::{ChangeReport, NoteSubject, Place};
 use super::grouping::{decide, ends_word, Decision, EditIntent, EditShape, GroupKind, OpenGroup};
 use super::user_action::UserActionEnd;
 use crate::document::model::ChapterDocument;
-use crate::manuscript::{ChapterChange, Manuscript, Position};
+use crate::manuscript::{ChapterChange, Manuscript, Position, SectionNote};
 use crate::storage::StructuralCommand;
 use crate::{Error, Result};
 use std::collections::VecDeque;
@@ -482,6 +482,19 @@ impl History {
                 if let Step::Text { before, after } = step {
                     before.replace_shared(from, to);
                     after.replace_shared(from, to);
+                }
+            }
+        }
+    }
+
+    /// Adds, in every stored text state, the sketches a save copied for the
+    /// sections it gave a new identifier.
+    pub(super) fn add_sketch_copies(&mut self, copies: &[SectionNote]) {
+        for entry in self.closed.iter_mut().chain(self.open.iter_mut()) {
+            for step in &mut entry.steps {
+                if let Step::Text { before, after } = step {
+                    before.add_sketch_copies(copies);
+                    after.add_sketch_copies(copies);
                 }
             }
         }

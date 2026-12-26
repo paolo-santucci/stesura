@@ -49,8 +49,8 @@ def main():
         subprocess.run(
             ["flatpak", "run", "--user", APP, "--check-library-folder", inside], check=True
         )
-        assert sorted(os.listdir(folder)) == ["books", "shelves.toml"], os.listdir(folder)
-        assert os.listdir(os.path.join(folder, "books")) == [], "the book is in the trash"
+        assert {"books", "shelves.toml"} <= set(os.listdir(folder)), os.listdir(folder)
+        assert os.listdir(os.path.join(folder, "books")) == [], "the book was deleted"
 
 
 if __name__ == "__main__":

@@ -2,12 +2,12 @@
 //!
 //! It runs what the application needs from a folder, on synthetic data, and says
 //! what happened: whole replacement of a file, the lock, a change from outside and
-//! the system trash. CI runs it in the sandbox on a folder granted through the
+//! the deletion of a book. CI runs it in the sandbox on a folder granted through the
 //! document portal, because that folder is not an ordinary file system.
 //!
-//! DIR must exist and be empty. What the check made there goes to the trash.
+//! DIR must exist and be empty. What the check made there is left there.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use gtk::gio;
 use gtk::prelude::*;
@@ -36,10 +36,18 @@ pub fn check_library_folder(directory: &Path) -> Outcome {
         "a saved book is read back",
     )?;
     outside_change(&library, id)?;
-    trash(library.book_folder(id))?;
+    // The portals of 2026 refuse the trash for a folder they granted themselves.
+    match gio::File::for_path(library.book_folder(id)).trash(gio::Cancellable::NONE) {
+        Ok(()) => println!("ok: the system trash takes the folder of a book"),
+        Err(error) => {
+            println!("no system trash here: {error}");
+            library.set_book_aside(id)?;
+            println!("ok: the book is in the folder of the deleted books");
+        }
+    }
     require(
         library.list()?.books.is_empty(),
-        "a book in the trash is gone",
+        "a deleted book is gone from the library",
     )
 }
 
@@ -56,12 +64,6 @@ fn outside_change(library: &Library, id: uuid::Uuid) -> Outcome {
         library.book_stamp(id)? != before && check.finds_another_version(),
         "a change from outside is seen",
     )
-}
-
-fn trash(folder: PathBuf) -> Outcome {
-    gio::File::for_path(folder).trash(gio::Cancellable::NONE)?;
-    println!("ok: the system trash takes the folder of a book");
-    Ok(())
 }
 
 fn require(holds: bool, what: &str) -> Outcome {

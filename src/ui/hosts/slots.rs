@@ -29,6 +29,9 @@ pub(in crate::ui) const ROW_MENU_HOST: &str = "row-menu";
 
 /// The host id of the faces of the structure view; slot id of its items.
 pub(in crate::ui) const STRUCTURE_HOST: &str = "structure";
+/// The host id of the ways to show the sections of a chapter in the MARGIN pane;
+/// slot id of its items.
+pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
 
 /// The order given to an id the table does not list: after every ranked id.
 pub(in crate::ui) const UNRANKED: u32 = u32::MAX;

@@ -16,6 +16,8 @@
 
 use gtk::prelude::*;
 
+use super::paragraph_space;
+
 /// Name of the tag of one chapter; the number is its place in the book.
 const TAG_PREFIX: &str = "sheet-fill-";
 
@@ -68,14 +70,16 @@ pub(super) fn text_height(
 /// Gives every chapter but the last the space its blank paper needs, and
 /// returns the blank below the last one, or `None` while that is not known.
 ///
-/// `starts` holds the first character of every chapter, in order, and
-/// `gap_above` answers the space above the paragraph at an iterator. Only what
-/// changed is written, so a pass over a settled page starts no new layout.
+/// `starts` holds the first character of every chapter, in order, `gap_above`
+/// answers the space above the paragraph at an iterator and `note_below` the space
+/// a note takes under the text of a chapter, which is paper that is not blank.
+/// Only what changed is written, so a pass over a settled page starts no new layout.
 pub(super) fn sync(
     view: &gtk::TextView,
     starts: &[gtk::TextIter],
     sizes: &FillSizes,
     gap_above: impl Fn(&gtk::TextIter) -> i32,
+    note_below: impl Fn(usize) -> i32,
 ) -> Option<f64> {
     let buffer = view.buffer();
     let buffer_end = buffer.end_iter();
@@ -92,11 +96,12 @@ pub(super) fn sync(
         // The tops of the first and last paragraphs hold no blank, so a long
         // chapter is told from them alone, without laying out a line.
         let tops = view.line_yrange(&end).0 - view.line_yrange(start).0;
+        let note = f64::from(note_below(index));
         let blank = if f64::from(tops) >= sizes.min_height + sizes.chapter_gap {
             Some(0.0)
         } else {
             text_height(view, start, &end, gap_above(start))
-                .map(|height| blank_below(height, sizes))
+                .map(|height| blank_below(height + note, sizes))
         };
         let Some(next) = next else {
             below_last = blank;
@@ -113,69 +118,21 @@ pub(super) fn sync(
         };
         let mut paragraph = end;
         paragraph.set_line_offset(0);
-        set_space_below(
+        paragraph_space::set_below(
             &buffer,
-            index,
+            &format!("{TAG_PREFIX}{index}"),
             &paragraph,
             next,
-            (blank + gap).round() as i32,
+            (blank + gap + note).round() as i32,
         );
     }
     // Tags of chapters the book no longer has, and of the one that is now last.
     let mut index = starts.len().saturating_sub(1);
     while let Some(tag) = buffer.tag_table().lookup(&format!("{TAG_PREFIX}{index}")) {
-        clear(&buffer, &tag);
+        paragraph_space::clear(&buffer, &tag);
         index += 1;
     }
     below_last
-}
-
-/// Puts the tag of chapter `index` on the paragraph from `from` to `to`, and
-/// nowhere else, with `pixels` of space; no tag at all for no space.
-fn set_space_below(
-    buffer: &gtk::TextBuffer,
-    index: usize,
-    from: &gtk::TextIter,
-    to: &gtk::TextIter,
-    pixels: i32,
-) {
-    let table = buffer.tag_table();
-    let name = format!("{TAG_PREFIX}{index}");
-    let tag = match table.lookup(&name) {
-        Some(tag) => tag,
-        None if pixels == 0 => return,
-        None => {
-            // Added last, so it wins over the space of a scene break.
-            let tag = gtk::TextTag::builder().name(&name).build();
-            table.add(&tag);
-            tag
-        }
-    };
-    if pixels == 0 {
-        clear(buffer, &tag);
-        return;
-    }
-    if tag.pixels_below_lines() != pixels {
-        tag.set_pixels_below_lines(pixels);
-    }
-    // Typing at the end of a paragraph spreads its tags over the new one.
-    if !(from.starts_tag(Some(&tag)) && to.ends_tag(Some(&tag))) {
-        clear(buffer, &tag);
-        buffer.apply_tag(&tag, from, to);
-    }
-}
-
-/// Takes `tag` off the buffer, one tagged run at a time: removing it from the
-/// whole buffer at once would make GTK lay the whole book out again.
-fn clear(buffer: &gtk::TextBuffer, tag: &gtk::TextTag) {
-    let mut from = buffer.start_iter();
-    // Each turn removes the first run left, so the search ends when none is.
-    while from.has_tag(tag) || from.forward_to_tag_toggle(Some(tag)) {
-        let mut to = from;
-        to.forward_to_tag_toggle(Some(tag));
-        buffer.remove_tag(tag, &from, &to);
-        from = buffer.start_iter();
-    }
 }
 
 #[cfg(test)]

@@ -100,6 +100,12 @@ impl MarginPane {
         &self.host
     }
 
+    /// Puts `row` at the bottom of the pane, below every section (bible 6.3).
+    pub(crate) fn add_bottom_row(&self, row: &gtk::Button) {
+        style::margin(row, 6);
+        self.root.append(row);
+    }
+
     /// Shows the caret chapter's `number`, `title` (empty for untitled) and `words`.
     pub(crate) fn refresh(&self, number: usize, title: &str, words: usize) {
         let text = MarginText::new(number, title, words);

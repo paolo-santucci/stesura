@@ -174,7 +174,7 @@ def seed_items(book, book_id):
         for index, sketch in enumerate(sketches):
             path = book / "sections" / f"{section_id(book_id, title, index)}.md"
             if sketch:
-                path.write_text(f"+++\nschema_version = 2\n+++\n\n{sketch}\n", encoding="utf-8")
+                path.write_text(f"+++\nschema_version = 2\ndismissed = true\n+++\n\n{sketch}\n", encoding="utf-8")
     for order, (title, day, text) in enumerate(DARLINGS):
         origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
         item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
@@ -393,7 +393,7 @@ STATES = {
 # The mockup of the bookshelf is light; every other one of the check is dark.
 LIGHT = ("26",)
 # The mockups drawn with the Corkboard enabled; they need a build that has it.
-CARDS = ("15", "16")
+CARDS = ("01", "15", "16")
 
 
 def capture(number, binary, output, display, framebuffer):

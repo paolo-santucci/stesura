@@ -101,6 +101,10 @@ impl Plan {
 }
 
 /// The section of `outline` at `place`.
+#[cfg_attr(
+    not(feature = "cards"),
+    allow(dead_code, reason = "only the cards look one up")
+)]
 pub(super) fn section_of(
     outline: &[OutlineChapter],
     place: SectionPlace,

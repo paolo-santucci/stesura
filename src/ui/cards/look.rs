@@ -46,8 +46,19 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
     css.push_str(
         ".page-surface .book-card.drop-into {\n  box-shadow: 0 0 0 4px @accent_bg_color;\n}\n",
     );
+    css.push_str(SIDE_RULES);
     css
 }
+
+/// The cards of the MARGIN pane are chrome, not paper: the colours of the system.
+const SIDE_RULES: &str = "\
+    .side-card {\n  padding: 6px 10px;\n}\n\
+    .side-card.current, .side-card:focus-within {\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}\n\
+    .side-card .side-number {\n  font-family: Gelasio, Georgia, serif;\n  font-size: 1.25em;\n}\n\
+    .side-card .sketch, .side-card .sketch text {\n  background-color: transparent;\n}\n\
+    .side-card .sketch, .side-card .sketch-prompt {\n  font-size: 0.9em;\n}\n\
+    .side-card .sketch {\n  min-height: 1.6em;\n  color: alpha(currentColor, 0.8);\n}\n\
+    .side-card .sketch-prompt {\n  color: alpha(currentColor, 0.65);\n  font-style: italic;\n}\n";
 
 #[cfg(test)]
 mod tests {

@@ -81,7 +81,7 @@ in-progress:
 
 next-steps:
   - "Owner looks at Milestone 7 on GNOME and confirms its assumed decisions (Milestone 7 mockup check in DEVELOPMENT.md)"
-  - "Milestone 8 (Outline); core lanes of M9, M10 and M11 can start"
+  - "Milestone 8 is built (lanes 8-A to 8-D, 2026-12-26): owner looks at the Structure view, the Corkboard and the sketch on the page on GNOME"
   - "Owner fills docs/testing/owner-check-1.md rows, versions and sign-off; remove any development Flatpak installed under the old application ID by hand"
   - "6A follow-ups: choosing a chapter from the row menu does not update the MARGIN header; descriptor labels use dgettext, which the catalog scanner does not check; NFR-03 complexity unmeasured"
   - "Owner decisions: 6A [ASSUMED] items (F6 into an empty MARGIN, Rename via RenamePopover as CANON GAP at mockup 08, Ctrl+, for Preferences), OQ-M5-26, OQ-M5-24, OQ-M5-27, OQ-27"

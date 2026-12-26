@@ -33,6 +33,8 @@ use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
 use super::output_tools::OutputTools;
 use super::placeholder_tools::PlaceholderTools;
+use super::section_pane::SectionTools;
+use super::sketch_page::SketchPage;
 use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
 use super::{passage_clipboard, step_render};
@@ -47,6 +49,8 @@ pub(super) struct BookShell {
     placeholders: Rc<PlaceholderTools>,
     notes: Rc<NoteTools>,
     structure: Rc<StructureTools>,
+    sections: Rc<SectionTools>,
+    sketches: Rc<SketchPage>,
     darlings: Rc<DarlingTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
@@ -85,6 +89,8 @@ impl BookShell {
         let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
         let notes = NoteTools::install(editor, undo_toast.clone());
         let structure = StructureTools::install(editor, undo_toast.clone());
+        let sections = SectionTools::install(editor, undo_toast.clone());
+        let sketches = SketchPage::install(editor, window, undo_toast.clone());
         let darlings = DarlingTools::install(editor, window, undo_toast.clone());
         let menu = selection_menu();
         editor.view().set_extra_menu(Some(&menu));
@@ -93,11 +99,17 @@ impl BookShell {
         let replay: StepRenderer = {
             let (editor, notes) = (Rc::downgrade(editor), Rc::downgrade(&notes));
             let structure = Rc::downgrade(&structure);
+            let sections = Rc::downgrade(&sections);
             let render = render.clone();
             Rc::new(move |step| {
                 let (Some(editor), Some(notes)) = (editor.upgrade(), notes.upgrade()) else {
                     return false;
                 };
+                // Beside the page first: the author stays where the change shows.
+                if let Some(sections) = sections.upgrade().filter(|pane| pane.shows(step)) {
+                    sections.follow(step);
+                    return render(step);
+                }
                 let structure = structure.upgrade().filter(|view| view.shows(step));
                 match (structure, &step.note) {
                     (Some(structure), _) => structure.follow(step),
@@ -149,6 +161,8 @@ impl BookShell {
             placeholders,
             notes,
             structure,
+            sections,
+            sketches,
             darlings,
             navigation,
             output,
@@ -163,6 +177,7 @@ impl BookShell {
         self.edit_actions.uninstall(window);
         self.chapter_actions.uninstall(window);
         self.placeholders.uninstall(window);
+        self.sketches.uninstall(window);
         self.darlings.uninstall(window);
         self.navigation.uninstall(window, app);
         if let Some(output) = &self.output {
@@ -185,6 +200,16 @@ impl BookShell {
     /// The structure tools, which hold a title until it is written.
     pub(super) fn structure(&self) -> &Rc<StructureTools> {
         &self.structure
+    }
+
+    /// The sections of the MARGIN pane, for the smoke.
+    pub(super) fn sections(&self) -> &Rc<SectionTools> {
+        &self.sections
+    }
+
+    /// The sketches on the page, for the smoke.
+    pub(super) fn sketches(&self) -> &Rc<SketchPage> {
+        &self.sketches
     }
 
     /// The placeholder tools, for the smoke.

@@ -10,7 +10,6 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::glib;
 use stesura_core::editing_session::HistoryStep;
 use stesura_core::manuscript::{NoteRole, NoteTarget};
 
@@ -22,7 +21,7 @@ use super::sections_face::{Callbacks, ChapterSections, SectionsFace};
 use super::structure_edit::{line_at, Command, Line};
 use super::structure_view::{note_line, STRUCTURE};
 use super::undo_toast::UndoToast;
-use super::{page_place, structure_writes, style};
+use super::{before_input, page_place, structure_writes, style};
 
 /// The group on the pane, built from an offer of the host.
 #[derive(Clone)]
@@ -217,7 +216,7 @@ impl SectionTools {
         let offset = place.offset;
         // After the caller has written the step into the page and the panes.
         let weak = Rc::downgrade(self);
-        glib::idle_add_local_once(move || {
+        before_input::run(move || {
             let Some(this) = weak.upgrade() else {
                 return;
             };
@@ -265,7 +264,7 @@ fn callbacks(weak: &Weak<SectionTools>) -> Callbacks {
         on_open: Box::new(move |line| {
             // Once the signal that asked for it has ended.
             let open = open.clone();
-            glib::idle_add_local_once(move || {
+            before_input::run(move || {
                 if let Some(this) = open.upgrade() {
                     this.open(line);
                 }

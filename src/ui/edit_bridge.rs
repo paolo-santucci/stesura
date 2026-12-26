@@ -39,7 +39,7 @@ use stesura_core::manuscript::{ChapterLayout, Position};
 use stesura_core::Error;
 
 use super::book_editor::BookEditor;
-use super::{error_text, failure_text};
+use super::{before_input, error_text, failure_text};
 pub(super) use decision::sanitize_paste;
 use decision::{
     classify_deletion, decide, needs_sanitising, BridgeAction, BridgeState, Outcome, SignalShape,
@@ -293,7 +293,7 @@ impl EditBridge {
             BridgeAction::StopQueueJoin(key) => {
                 buffer.stop_signal_emission_by_name(name);
                 let bridge = self.clone();
-                gtk::glib::idle_add_local_once(move || bridge.join(key));
+                before_input::run(move || bridge.join(key));
             }
             BridgeAction::StopReplayPerChapter => {
                 // Stop first: the replay below emits the same signal again.
@@ -323,7 +323,7 @@ impl EditBridge {
         if matches!(error, Error::InvalidLocation) {
             // The registry and the buffer disagree: rebuild from the session.
             let editor = editor.clone();
-            gtk::glib::idle_add_local_once(move || {
+            before_input::run(move || {
                 editor.stats().note_refill();
                 cross_chapter::rebuild(&editor);
             });
@@ -424,7 +424,7 @@ impl EditBridge {
         let clean = sanitize_paste(text).into_owned();
         let size = editor.view().buffer().char_count();
         let bridge = self.clone();
-        gtk::glib::idle_add_local_once(move || {
+        before_input::run(move || {
             let Some(editor) = bridge.editor.upgrade() else {
                 return;
             };

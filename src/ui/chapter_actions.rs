@@ -17,8 +17,8 @@
 //! # After the signal
 //!
 //! An action handler never runs the command itself: it queues it with
-//! `glib::idle_add_local_once`, so the command starts after the signal that
-//! asked for it has finished emitting (FR-37). The session is borrowed for the
+//! [`before_input::run`], so the command starts after the signal that asked for
+//! it has finished emitting (FR-37), and before the next key. The session is borrowed for the
 //! one call, the outcome is moved out, the borrow ends, and only then are the
 //! buffer and the widgets written (M6D-03).
 //!
@@ -34,7 +34,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::{gio, glib};
+use gtk::gio;
 use stesura_core::editing_session::{
     BoundaryKey, BoundaryOutcome, BoundaryRefusal, EditingSession, HistoryStep, SessionError,
     StructuralRequest,
@@ -44,10 +44,9 @@ use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::edit_actions::StepRenderer;
-use super::failure_text;
 use super::rename_popover::RenamePopover;
 use super::undo_toast::UndoToast;
-use super::{chapter_label, cut_date};
+use super::{before_input, chapter_label, cut_date, failure_text};
 
 /// What the author asked for, before it is tied to the book as it is now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -385,7 +384,7 @@ impl ChapterActions {
     /// emitting (M6D-15). The BOOK pane's drag and menu entries call this too.
     pub(super) fn dispatch(self: &Rc<Self>, command: ChapterCommand) {
         let this = Rc::clone(self);
-        glib::idle_add_local_once(move || this.run(command));
+        before_input::run(move || this.run(command));
     }
 
     /// Runs `command` now: one session call behind the flush barrier, then the

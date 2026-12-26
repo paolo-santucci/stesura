@@ -13,7 +13,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::{gio, glib};
+use gtk::gio;
 use stesura_core::editing_session::StructuralRequest;
 use stesura_core::editing_session::{EditingSession, HistoryStep};
 use stesura_core::manuscript::{NoteRole, NoteTarget, OutlineChapter, SectionId};
@@ -27,7 +27,7 @@ use super::structure_edit::{line_at, Command, Edit, Line};
 use super::structure_face::{Callbacks, Menus, StructureFace};
 use super::structure_keys::StructureKey;
 use super::undo_toast::UndoToast;
-use super::{outline_face, page_place, structure_writes};
+use super::{before_input, outline_face, page_place, structure_writes};
 
 /// The id of the view.
 pub(super) const STRUCTURE: &str = "outline";
@@ -287,7 +287,7 @@ impl StructureTools {
         let weak = Rc::downgrade(self);
         focus.connect_enter(move |_| {
             let weak = weak.clone();
-            glib::idle_add_local_once(move || {
+            before_input::run(move || {
                 if let Some(this) = weak.upgrade().filter(|this| this.root.has_focus()) {
                     this.refresh();
                     this.focus_caret_line();
@@ -399,7 +399,7 @@ impl StructureTools {
     /// Runs `key` on `line` once the signal that asked for it has ended.
     fn dispatch(self: &Rc<Self>, line: Line, key: StructureKey) {
         let weak = Rc::downgrade(self);
-        glib::idle_add_local_once(move || {
+        before_input::run(move || {
             let Some(this) = weak.upgrade() else {
                 return;
             };
@@ -522,7 +522,7 @@ impl StructureTools {
         // After the caller has written the step into the page and the panes, and
         // after the idle that follows the focus of the sheet.
         let weak = Rc::downgrade(self);
-        glib::idle_add_local_once(move || {
+        before_input::run(move || {
             if let (Some(this), Some(line)) = (weak.upgrade(), line) {
                 this.refresh();
                 this.focus_line(line, offset);
@@ -558,7 +558,7 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
         on_edit: Box::new(move |dropped| {
             // After the drop has ended, which the change of the lines would break.
             let edit = edit.clone();
-            glib::idle_add_local_once(move || {
+            before_input::run(move || {
                 if let Some(this) = edit.upgrade() {
                     this.commit_fields();
                     this.run_edit(dropped);

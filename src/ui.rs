@@ -4,6 +4,7 @@
 
 mod accelerators;
 mod banner_actions;
+mod before_input;
 mod book_editor;
 mod book_lifecycle;
 mod book_page;

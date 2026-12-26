@@ -1,15 +1,15 @@
-# Milestones 13 to 15: clarification draft
+# Milestones 13 to 15: agreed scope
 
-> **Status:** draft for the owner, 2026-12-26. Only the answers recorded at the end of section 2 and lines that cite an earlier owner decision are approved. No code may start from it.
+> **Status:** scope agreed with the owner on 2026-12-26 (answers in section 2; C-1, C-6 and C-8 in section 3). The other readings of section 3 were told to the owner the same day without an answer yet; the review of the pull request settles them. This is scope, not a design, and it does not authorise any implementation.
 > **Parent:** `lp-20261217-stesura-1-0-spec.md` (FR-31 to FR-34) and the plan of the same date, where these milestones are outlines.
 > **Basis:** specification v0.5, design bible, mockups, vision and NEO's documentation, read at `6900897`. The application was not run for this draft.
-> **Missing input:** the findings of the first user test (Milestone 12 is not accepted yet). Plan criterion MC-01 of Milestone 13 needs them, so this draft cannot close it.
+> **Missing input:** the findings of the first user test (Milestone 12 is not accepted yet). Plan criterion MC-01 of Milestone 13 needs them, so this document cannot close it.
 
 ## 1. How to read this
 
-- Section 2 lists the decisions only the owner can take, each with a recommendation.
-- Section 3 lists places where the approved documents contradict each other, with the reading proposed here.
-- Sections 4 to 6 give the scope of each milestone, lane by lane, on the assumption that the recommendations are accepted.
+- Section 2 lists the decisions only the owner could take, each with the recommendation made then, and the answers. Where they differ, the answer wins.
+- Section 3 lists places where the approved documents contradict each other, with the reading adopted.
+- Sections 4 to 6 give the scope of each milestone, lane by lane, as the answers leave it.
 - Section 7 lists technical points that need an experiment or an ADR, not an opinion.
 
 ## 2. Decisions for the owner
@@ -54,16 +54,16 @@
 
 ## 3. Contradictions found
 
-| ID | Sources | Proposed reading |
+| ID | Sources | Reading adopted |
 |---|---|---|
-| C-1 | LIB-04 wants a deleted book to be recoverable; mockup 26 says "Delete Permanently? This can't be undone". | LIB-04 wins. The book leaves the shelf at once with an Undo toast (NAT-03) and its folder goes to the system trash when the toast ends. If the trash is not available, the book stays and a message says why (STO-12). Mockup 26 needs new text or another example. |
+| C-1 | LIB-04 wants a deleted book to be recoverable; mockup 26 says "Delete Permanently? This can't be undone". | **Owner, 2026-12-26.** LIB-04 wins. The book leaves the shelf at once with an Undo toast (NAT-03) and its folder goes to the system trash when the toast ends. If the trash is not available, the book stays and a message says why (STO-12). Mockup 26 needs new text or another example. |
 | C-2 | FR-31 puts all of LIB in the core; OPT-01 and NEO put pen names, Duplicate and Reshelve in the module Pen Names and Bound Shelves. | Shelves, search, details, rename and delete are core (M13). Several authors, Duplicate, Reshelve and binding are the module (M14). One author name is core. |
 | C-3 | The gap map puts all covers in M14; only painted covers and imported art belong to the module of NEO. | Generated covers (COV-01) are core and come with the bookshelf in M13. Imported art (COV-02) and painted covers (COV-03, COV-04) are the module. |
 | C-4 | Mockup 22 shows Typewriter Scrolling among the core preferences; the gap map puts it with focus in M14. | It belongs to Focus Mode. Its row appears in Preferences while the module is on. |
 | C-5 | "More exports" is one of the 15 modules of M14; its contents (EXP-02 to EXP-04, IMP-02) are in M15. The same holds for the Fountain and FDX files of SCR-06. | The module is delivered in M15 and its row appears then. Fountain and FDX go with Screenplay. M14 closes with the modules it owns, and "all 15 exist" becomes a criterion of the last of the three. |
-| C-6 | Verse and the chapter notes pages are built as core; OPT-01 makes them modules, off in a new library. | They become modules in M14. A library that already exists keeps them on. |
+| C-6 | Verse and the chapter notes pages are built as core; OPT-01 makes them modules, off in a new library. | **Owner, 2026-12-26.** They become modules in M14. A library that already exists keeps them on. |
 | C-7 | OPT-04 keeps visual choices on the device; the page size is stored in the library because the PDF uses it. | Page size stays in the library, as built. Profile, font size, zoom, panes and layout are per device. Body font and drop cap are per library, because the export uses them. |
-| C-8 | Onboarding (mockup 20) offers Gelasio, Literata and Courier Prime; bible 4.3 lists Gelasio, TeX Gyre Pagella, Libre Baskerville, Source Serif, Jost and iA Writer Quattro. | The bible's list, in Preferences. Onboarding shows three of them. Any other installed font needs the module Alignment and Other Fonts. |
+| C-8 | Onboarding (mockup 20) offers Gelasio, Literata and Courier Prime; bible 4.3 lists Gelasio, TeX Gyre Pagella, Libre Baskerville, Source Serif, Jost and iA Writer Quattro. | **Owner, 2026-12-26.** The bible's list, in Preferences. Onboarding shows three of them. Any other installed font needs the module Alignment and Other Fonts. |
 | C-9 | EXP-05 lists the trim 5.5 × 8; NEO's own list has 5.5 × 8.5. | 5.5 × 8.5, to be checked against KDP's pages when the lane starts. |
 | C-10 | COV-03 and Look Up need the network; the standard package has no network permission. | Look Up opens the word in the author's browser through the portal, which needs no permission. Painted covers bring the permission with them (answer to Q14-3). |
 
@@ -124,6 +124,10 @@
 | T-5 | Paragraph alignment, LitRPG boxes, footnotes and page kinds need syntax in the frozen format (ADR-15 amendment). All of it is fixed before the freeze of Q13-1, even where the feature comes later. | 13-D, before M13 closes |
 | T-6 | Speech and mail from inside the sandbox (SP-08). | Start of 14-2 and 15-D |
 
-## 8. After the owner's answers
+## 8. What follows
 
-The plan and the 1.0 specification take the agreed scope, the contradictions of section 3 are corrected in the documents they come from, and each lane gets its own specification. Milestone 13 is then re-read against the findings of the first user test.
+The plan, the 1.0 specification, `docs/SPECIFICATION.md` (v0.6), the design bible, the mockup index and `docs/FILE-FORMAT.md` hold these decisions since 2026-12-26. Next:
+
+1. The owner's check of Milestone 12 on real GNOME, whose findings close MC-01 of Milestone 13.
+2. New versions of mockups 18 and 19 with abstract covers, for approval.
+3. A specification of its own for each lane, starting from 13-A, once the owner authorises the work.

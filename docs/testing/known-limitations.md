@@ -43,16 +43,16 @@ Against the mockups, from the gap map of the plan:
 | 10 | Find and Replace, search button in the header | G-19 | M13 |
 | 12 | In the main menu: Snapshots…, Keyboard Shortcuts, About Stesura, Fullscreen, the group Page, Focus | G-04 | M13; Focus M14 |
 | 15 | Loose cards pane | G-27 | M14 |
-| 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13; covers M14 |
+| 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |
 | 20 | First-run page | G-22 | M13 |
 | 21, 22 | Preferences other than the Features page and the spelling language | G-21 | M13 |
-| 26 | The alert for deleting a book | G-23 | M13 |
+| 26 | Deleting a book, with Undo and the system trash in place of the alert | G-23 | M13 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.
 
 ## Requirements
 
-Built, with automated checks: FR-01 to FR-30 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-31 to FR-35, which are Milestones 13 to 16 and stay binding.
+Built, with automated checks: FR-01 to FR-30 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-31 to FR-35, which are Milestones 13 to 16 (14S included) and stay binding.
 
 ## The project
 

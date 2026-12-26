@@ -46,7 +46,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 
 ### 4.1 Page profiles (UX-05, from NEO)
 
-| Token | Paper (default) | Night | Light |
+| Token | Paper | Night | Light |
 |---|---|---|---|
 | `page.desk` | `var(--view-bg-color)` in dark scheme, `#2a2928` otherwise | `#191919` | `#efede8` |
 | `page.desk-ink` (a message on the desk where there is no sheet) | `page.sheet` | `page.ink` | `page.ink` |
@@ -58,7 +58,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 | `page.sheet-edge` | shadow `0 4px 30px rgb(0 0 0 / .45)` | shadow `0 4px 30px rgb(0 0 0 / .7)` + 1 px `#2e2d2b` | 1 px `#e2dfd8`, no shadow |
 | `page.selection` | system selection colour | system selection colour | system selection colour |
 
-Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04) and is independent of the chrome's colour scheme.
+Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04). Until the author chooses one, the page follows the system style: Night with the dark style, Light with the light one. A chosen profile, Paper included, is independent of the chrome's colour scheme (owner decision of 26 December 2026; Milestone 13, until then the build shows Paper).
 
 ### 4.2 Marks on the page
 
@@ -80,7 +80,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | Token | Value |
 |---|---|
 | `type.body.default` | Gelasio (metric-compatible with Georgia, NEO's default) |
-| `type.body.choices` | Gelasio, TeX Gyre Pagella (Palatino), Libre Baskerville, Source Serif, Jost, iA Writer Quattro, plus any installed font through the font chooser |
+| `type.body.choices` | Gelasio, TeX Gyre Pagella (Palatino), Libre Baskerville, Source Serif, Jost, iA Writer Quattro (owner decision of 26 December 2026). Any other installed font needs the feature Alignment and Other Fonts |
 | `type.body.size` | 17 px default, 8–22 px range (NEO), step 1 px |
 | `type.body.line-height` | 1.75 |
 | `type.body.indent` | 2 em; 0 for the first paragraph of a chapter or scene and for flush paragraphs |
@@ -343,7 +343,9 @@ The number and the letter are buttons that go to the text. The keys act on the l
 
 ### 6.6 Bookshelf (LIB-02)
 
-Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated cover: title in the book's body font on `page.sheet` with `page.ornament` rule. Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf.
+Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in six graphic styles and six type layouts, with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
+
+<!-- CANON GAP (COV-01, Milestone 13): the colours, styles and type layouts of the generated covers are not defined here, and mockups 18 and 19 show typographic covers. Decision: open; new mockups and tokens need the owner's approval before the bookshelf is built. -->
 
 ### 6.7 Notes, placeholders and Darlings
 

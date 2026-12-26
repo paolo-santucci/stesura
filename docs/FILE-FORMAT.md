@@ -8,8 +8,9 @@ book without Stesura.
 > describes format version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md))
 > on 2026-12-22. The code on the ADR-15 rework branch reads and writes it and passes
 > its local gates (see the M4 rework checkpoint in `DEVELOPMENT.md`); exact-SHA CI
-> is pending. Until Stesura 1.0 the format can change without notice or migration:
-> do not keep real manuscripts in it. If this page and ADR-15 disagree, ADR-15 decides.
+> is pending. Until Milestone 13 closes the format can change without notice or
+> migration: do not keep real manuscripts in it. From then on it is frozen, and every
+> later change converts the books by itself after a backup (owner, 2026-12-26). If this page and ADR-15 disagree, ADR-15 decides.
 
 ## A book folder
 

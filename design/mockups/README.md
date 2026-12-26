@@ -33,15 +33,15 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14; the heads are those of NEO: a letter for a section, number and words for a chapter with the title under them (owner decisions, 2026-12-26) |
 | `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26) |
 | `17-darlings.png` | Darlings view | NOT-04, NOT-05 | 7 |
-| `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13; covers 14 |
-| `19-library-dark.png` | Bookshelf, dark style | LIB-02, UX-05 | 13; covers 14 |
-| `20-onboarding-page-style.png` | Onboarding, page style step | LIB-01, EDT-04 | 13 |
-| `21-preferences-features.png` | Preferences, Features page | OPT-01, OPT-03 | Window and Features page 6A; full list 14 |
-| `22-preferences-page.png` | Preferences, Page | OPT-04, EDT-06, UX-05 | 13 |
+| `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13; the covers are superseded: abstract as in NEO (owner decision, 2026-12-26), to be redrawn and approved before the build; imported and painted covers 14 |
+| `19-library-dark.png` | Bookshelf, dark style | LIB-02, UX-05 | 13; covers as 18 |
+| `20-onboarding-page-style.png` | Onboarding, page style step | LIB-01, EDT-04 | 13; the fonts shown are superseded: three of the six in bible 4.3 (owner decision, 2026-12-26) |
+| `21-preferences-features.png` | Preferences, Features page | OPT-01, OPT-03 | Window and Features page 6A; full list 14, 14S and 15; a sprint ends by words or by time, not only by time (owner decision, 2026-12-26) |
+| `22-preferences-page.png` | Preferences, Page | OPT-04, EDT-06, UX-05 | 13; Typewriter Scrolling comes with Focus Mode, 14 |
 | `23-keyboard-shortcuts.png` | Keyboard shortcuts | KEY-06, OPT-05 | Built; check in 6A |
 | `24-toast-undo.png` | Toast with Undo | UX-08 | Built; check in 6A |
 | `25-banner-save-error.png` | Save error banner | UX-08 | Built; check in 6A |
-| `26-alert-irreversible.png` | Confirmation of an irreversible action | UX-08 | Built; check in 6A |
+| `26-alert-irreversible.png` | Confirmation of an irreversible action | UX-08 | Built; check in 6A. The example is superseded: deleting a book has Undo and then the system trash, with no alert (owner decision, 2026-12-26) |
 | `27-narrow.png` | Narrow window | UX-14 | Built; check in 6A |
 | `28-narrow-book-pane.png` | Narrow window with BOOK as an overlay | UX-14 | Built; check in 6A |
 

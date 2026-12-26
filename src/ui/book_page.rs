@@ -18,9 +18,11 @@ use super::book_editor::Page;
 use super::book_pane::{BookPane, Callbacks};
 use super::chapter_heads::ChapterHeads;
 use super::format_tags::{build_tag_table, TagMetrics};
+use super::hosts::page_host::PageHost;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
+use super::page_area::PageArea;
 use super::page_theme::{PageTheme, BODY_SIZE_PX};
 use super::project_window::ProjectPage;
 use super::save_banner::{BannerAction, SaveBanner};
@@ -44,15 +46,17 @@ pub(super) fn build(
     let tags = build_tag_table(&theme, TagMetrics::new(BODY_SIZE_PX, 1.0));
     view.set_buffer(Some(&gtk::TextBuffer::new(Some(&tags))));
 
+    let area = PageArea::new(&view);
     let book_pane = BookPane::new(callbacks);
     let margin_pane = MarginPane::new();
     let banner = SaveBanner::new(on_banner_action);
-    let (project, _) = ProjectPage::new("", &book_pane, &margin_pane, &banner, &view);
+    let (project, _) = ProjectPage::new("", &book_pane, &margin_pane, &banner, &area);
     let shell = project.hosts().clone();
-    // The shell owns the view and main-menu hosts, the panes own the other two;
-    // the book window sees all four through one handle.
+    // The shell owns the view and main-menu hosts, the panes own two more;
+    // the book window sees all five through one handle.
     let hosts = BookHosts {
         views: shell.views,
+        pages: PageHost::new(&area),
         margin: margin_pane.host().clone(),
         main_menu: shell.main_menu,
         row_menu: book_pane.row_menu_host().clone(),
@@ -61,6 +65,7 @@ pub(super) fn build(
     let page = Page {
         project,
         view,
+        area,
         book_pane,
         margin_pane,
         hosts,

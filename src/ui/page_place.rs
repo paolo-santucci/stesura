@@ -34,10 +34,9 @@ pub(super) fn put_caret(editor: &BookEditor, place: Position) -> bool {
     let Some(offset) = offset.ok().and_then(|at| i32::try_from(at).ok()) else {
         return false;
     };
-    let view = editor.view();
-    let buffer = view.buffer();
+    let buffer = editor.view().buffer();
     buffer.place_cursor(&buffer.iter_at_offset(offset));
-    view.scroll_to_mark(&buffer.get_insert(), REVEAL_MARGIN, false, 0.0, 0.0);
+    editor.surface().reveal_caret();
     true
 }
 
@@ -46,9 +45,9 @@ pub(super) fn put_caret(editor: &BookEditor, place: Position) -> bool {
 pub(super) fn go_to(editor: &BookEditor, place: Position) {
     if put_caret(editor, place) {
         editor.show_manuscript();
-        editor.view().grab_focus();
+        editor.surface().text().grab_focus();
     }
 }
 
 /// Part of the window's height kept free above and below a place shown.
-const REVEAL_MARGIN: f64 = 0.2;
+pub(super) const REVEAL_MARGIN: f64 = 0.2;

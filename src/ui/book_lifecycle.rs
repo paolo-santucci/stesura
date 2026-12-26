@@ -83,7 +83,7 @@ impl Workspace {
             .add_named(editor.page().project.widget(), Some("manuscript"));
         self.stack.set_visible_child_name("manuscript");
         shell.navigation().restore_remembered();
-        editor.view().grab_focus();
+        editor.page().area.grab_focus();
         *self.shell.borrow_mut() = Some(shell);
         *self.current.borrow_mut() = Some(editor);
         Ok(())

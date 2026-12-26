@@ -18,6 +18,8 @@ pub(in crate::ui) struct Slot {
 
 /// The host id of the view switcher; slot id of its items.
 pub(in crate::ui) const VIEW_HOST: &str = "view";
+/// The host id of the layouts of the text; slot id of its items.
+pub(in crate::ui) const PAGE_HOST: &str = "page";
 /// The host id of the MARGIN pane sections.
 pub(in crate::ui) const MARGIN_HOST: &str = "margin";
 /// The host id of the main menu; section slots are `main-menu.<section>`.

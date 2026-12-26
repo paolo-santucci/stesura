@@ -214,7 +214,7 @@ fn edit_actions_undo_redo_and_format() {
 
     // The capture binding: Ctrl+Z and Shift+Ctrl+Z on the page.
     assert_eq!(actions.capture_shortcut_count(), 2);
-    assert_eq!(editor.view().capture_shortcuts().n_items(), 2);
+    assert_eq!(editor.page().area.capture_shortcuts().n_items(), 2);
     // A fresh book: Undo and Redo are insensitive, the formats are not.
     assert!(!group.is_action_enabled("undo"));
     assert!(!group.is_action_enabled("redo"));

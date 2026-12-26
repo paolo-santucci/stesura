@@ -20,10 +20,10 @@
 //! - `paste_clipboard` never lets GTK insert text: it reads the clipboard
 //!   text and hands it to the handler set with [`ManuscriptView::set_paste_handler`];
 //! - copy and cut go first to the handler set with
-//!   [`ManuscriptView::set_copy_handler`], which keeps the formatting;
-//! - a capture-phase `GtkShortcutController` ([`ManuscriptView::capture_shortcuts`])
-//!   is the slot where Undo, Redo and Ctrl+PageUp/Down are installed, ahead
-//!   of the text view's own bindings.
+//!   [`ManuscriptView::set_copy_handler`], which keeps the formatting.
+//!
+//! Undo, Redo and Ctrl+PageUp/Down come before the text view's own bindings from
+//! the [`PageArea`](super::page_area::PageArea) around the view.
 //!
 //! The page stylesheet is loaded once through [`page_theme::install`], whose
 //! single display-level provider is reloaded, not duplicated, on every theme
@@ -40,7 +40,7 @@
 //! `G_PRIORITY_HIGH_IDLE`, which precedes the frame clock, so a head is never
 //! painted at a stale place.
 
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -149,9 +149,9 @@ fn gdk_colour(color: Color) -> gdk::RGBA {
 }
 
 /// Receives the clipboard text of a paste, or why it could not be read.
-type PasteHandler = Rc<dyn Fn(Result<String, glib::Error>)>;
+pub(super) type PasteHandler = Rc<dyn Fn(Result<String, glib::Error>)>;
 /// Copies the selection, and cuts it for `true`. `false` leaves it to GTK.
-type CopyHandler = Rc<dyn Fn(bool) -> bool>;
+pub(super) type CopyHandler = Rc<dyn Fn(bool) -> bool>;
 
 mod imp {
     use super::*;
@@ -164,7 +164,6 @@ mod imp {
         pub(super) contrast: Cell<Contrast>,
         pub(super) paste_handler: RefCell<Option<PasteHandler>>,
         pub(super) copy_handler: RefCell<Option<CopyHandler>>,
-        pub(super) capture: OnceCell<gtk::ShortcutController>,
         /// The adjustment whose `value-changed` and `changed` are connected, with
         /// the two handlers.
         pub(super) vadjustment: RefCell<Option<(gtk::Adjustment, [glib::SignalHandlerId; 2])>>,
@@ -183,7 +182,6 @@ mod imp {
                 contrast: Cell::new(Contrast::Standard),
                 paste_handler: RefCell::default(),
                 copy_handler: RefCell::default(),
-                capture: OnceCell::new(),
                 vadjustment: RefCell::default(),
                 layout_listener: RefCell::default(),
                 layout_queued: Cell::new(false),
@@ -216,14 +214,6 @@ mod imp {
                 view.buffer().set_enable_undo(false);
                 view.imp().apply_column_margins(f64::from(view.width()));
             });
-
-            let capture = gtk::ShortcutController::new();
-            capture.set_scope(gtk::ShortcutScope::Local);
-            capture.set_propagation_phase(gtk::PropagationPhase::Capture);
-            view.add_controller(capture.clone());
-            self.capture
-                .set(capture)
-                .expect("constructed runs once per instance");
 
             // Scrolling redraws the sheets; the adjustment is replaced when the
             // view is put in a scrolled window.
@@ -555,8 +545,8 @@ impl Default for ManuscriptView {
 
 impl ManuscriptView {
     /// A view with native undo off, the `.page-surface` class, the page
-    /// stylesheet loaded and a capture-phase shortcut slot. Must be created
-    /// after GTK and libadwaita are initialised.
+    /// stylesheet loaded. Must be created after GTK and libadwaita are
+    /// initialised.
     pub(super) fn new() -> Self {
         glib::Object::new()
     }
@@ -603,26 +593,14 @@ impl ManuscriptView {
     }
 
     /// Sets the function that receives the clipboard text of a paste.
-    pub(super) fn set_paste_handler(
-        &self,
-        handler: impl Fn(Result<String, glib::Error>) + 'static,
-    ) {
-        self.imp().paste_handler.replace(Some(Rc::new(handler)));
+    pub(super) fn set_paste_handler(&self, handler: PasteHandler) {
+        self.imp().paste_handler.replace(Some(handler));
     }
 
     /// Sets the function that copies the selection, and cuts it for `true`. It
     /// answers `false` to leave the selection to GTK.
-    pub(super) fn set_copy_handler(&self, handler: impl Fn(bool) -> bool + 'static) {
-        self.imp().copy_handler.replace(Some(Rc::new(handler)));
-    }
-
-    /// The capture-phase shortcut controller that precedes the text view's own
-    /// bindings: the slot for Undo, Redo and Ctrl+PageUp/Down.
-    pub(super) fn capture_shortcuts(&self) -> &gtk::ShortcutController {
-        self.imp()
-            .capture
-            .get()
-            .expect("constructed has run for every instance")
+    pub(super) fn set_copy_handler(&self, handler: CopyHandler) {
+        self.imp().copy_handler.replace(Some(handler));
     }
 
     /// The first character of chapter `index`.

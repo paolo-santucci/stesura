@@ -448,7 +448,8 @@ impl NavigationActions {
                 let shortcut =
                     gtk::Shortcut::new(trigger, Some(gtk::NamedAction::new(entry.action)));
                 editor
-                    .view()
+                    .page()
+                    .area
                     .capture_shortcuts()
                     .add_shortcut(shortcut.clone());
                 self.capture.borrow_mut().push(shortcut);
@@ -475,7 +476,11 @@ impl NavigationActions {
         }
         if let Some(editor) = self.editor.upgrade() {
             for shortcut in self.capture.take() {
-                editor.view().capture_shortcuts().remove_shortcut(&shortcut);
+                editor
+                    .page()
+                    .area
+                    .capture_shortcuts()
+                    .remove_shortcut(&shortcut);
             }
         }
         for (widget, controller) in self.controllers.take() {
@@ -522,10 +527,23 @@ impl NavigationActions {
             }
             glib::Propagation::Proceed
         });
-        editor.view().add_controller(keys.clone());
+        let area = &editor.page().area;
+        area.add_controller(keys.clone());
         self.controllers
             .borrow_mut()
-            .push((editor.view().clone().upcast(), keys.upcast()));
+            .push((area.clone().upcast(), keys.upcast()));
+
+        // Another layout has its own zoom, which the other views follow.
+        let weak = Rc::downgrade(self);
+        area.connect_shown(move || {
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            if let Some(editor) = this.editor.upgrade() {
+                editor.refresh_chrome();
+            }
+            this.refresh_sensitivity();
+        });
 
         let weak = Rc::downgrade(self);
         let focus = window.connect_focus_widget_notify(move |window| {
@@ -588,15 +606,28 @@ impl NavigationActions {
         });
     }
 
-    fn scroll_of(editor: &BookEditor) -> gtk::Adjustment {
-        editor.page().project.scroller().vadjustment()
+    /// The caret, the selection and the scroll of the layout on screen.
+    fn capture(editor: &BookEditor) -> Snapshot {
+        let layout = editor.page().hosts.pages.shown();
+        caret_memory::capture(&editor.view().buffer(), &editor.surface().scroll(), layout)
+    }
+
+    /// Puts `snapshot` back. A scroll value of another layout means nothing in
+    /// this one, which shows the caret instead.
+    fn restore(editor: &BookEditor, snapshot: Snapshot) -> Fit {
+        let surface = editor.surface();
+        let fit = caret_memory::restore(snapshot, &editor.view().buffer(), &surface.scroll());
+        if snapshot.layout != editor.page().hosts.pages.shown() {
+            surface.reveal_caret();
+        }
+        fit
     }
 
     fn begin_excursion(&self) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let snapshot = caret_memory::capture(&editor.view().buffer(), &Self::scroll_of(&editor));
+        let snapshot = Self::capture(&editor);
         self.excursion.begin(snapshot);
     }
 
@@ -608,7 +639,7 @@ impl NavigationActions {
             return;
         };
         editor.page().hosts.views.focus_visible();
-        caret_memory::restore(snapshot, &editor.view().buffer(), &Self::scroll_of(&editor));
+        Self::restore(&editor, snapshot);
     }
 
     /// Remembers the caret for the library return (FR-57). Call before the
@@ -617,7 +648,7 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let snapshot = caret_memory::capture(&editor.view().buffer(), &Self::scroll_of(&editor));
+        let snapshot = Self::capture(&editor);
         self.memory.remember(&editor.id.to_string(), snapshot);
     }
 
@@ -626,12 +657,8 @@ impl NavigationActions {
     pub(super) fn restore_remembered(&self) -> Option<Fit> {
         let editor = self.editor.upgrade()?;
         let snapshot = self.memory.recall(&editor.id.to_string())?;
-        editor.view().grab_focus();
-        Some(caret_memory::restore(
-            snapshot,
-            &editor.view().buffer(),
-            &Self::scroll_of(&editor),
-        ))
+        editor.page().area.grab_focus();
+        Some(Self::restore(&editor, snapshot))
     }
 
     /// The widgets of the periphery: the ones that dim and, for focus, the
@@ -862,8 +889,8 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let zoom = next(editor.view().zoom());
-        editor.view().set_zoom(zoom);
+        let zoom = next(editor.surface().zoom());
+        editor.surface().set_zoom(zoom);
         // The other views on the page layer follow the same zoom.
         editor.refresh_chrome();
         self.refresh_sensitivity();
@@ -950,7 +977,7 @@ impl NavigationActions {
                 .next_chapter
                 .set_enabled(chapter_jump(&order, current, Direction::Next).is_some());
         }
-        let zoom = editor.view().zoom();
+        let zoom = editor.surface().zoom();
         self.actions.zoom_in.set_enabled(can_zoom_in(zoom));
         self.actions.zoom_out.set_enabled(can_zoom_out(zoom));
     }

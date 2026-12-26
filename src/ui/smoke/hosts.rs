@@ -4,6 +4,7 @@
 mod dispatch;
 mod integrated;
 mod margin;
+mod pages;
 mod row_menu;
 mod views;
 
@@ -12,6 +13,7 @@ pub(super) fn run() {
     super::launch::assert_lookup_never_falls_back();
     views::run();
     margin::run();
+    pages::run();
     dispatch::run();
     integrated::run();
     println!(

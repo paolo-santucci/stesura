@@ -232,7 +232,7 @@ impl EditActions {
         render: StepRenderer,
         commit_fields: Rc<dyn Fn()>,
     ) -> Rc<Self> {
-        let shortcuts = bind_capture_shortcuts(editor.view().capture_shortcuts());
+        let shortcuts = bind_capture_shortcuts(editor.page().area.capture_shortcuts());
         // The handlers need the installed set to refresh it after they ran, so
         // the set is built cyclically and the closures hold a weak reference.
         let installed = Rc::new_cyclic(|set: &Weak<Self>| {

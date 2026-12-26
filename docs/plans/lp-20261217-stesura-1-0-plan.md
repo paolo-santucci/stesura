@@ -195,8 +195,8 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-09 | Closed by M7. No Notes view, notes page link or chapter note under the BOOK rows | 01, 14 | NOT-01 | 7-A, 7-D |
 | G-10 | Closed by M7. No placeholders: popover, MARGIN section, New Placeholder | 01, 11 | NOT-02 | 7-B, 7-E |
 | G-11 | Closed by M7. No Darlings view, "Darlings from this chapter" section or Move to Darlings | 01, 08, 17 | NOT-04, NOT-05 | 7-C, 7-F |
-| G-12 | No Outline list | 16 | OUT-01, OUT-03, OUT-04 | 8-A, 8-B |
-| G-13 | No Outline cards | 15 | OUT-02, OUT-05, ROW-01 to ROW-05 | 8-A, 8-C |
+| G-12 | Closed by M8. No Outline list | 16 | OUT-01, OUT-03, OUT-04 | 8-A, 8-B |
+| G-13 | Closed by M8. No Outline cards | 15 | OUT-02, OUT-05, ROW-01 to ROW-05 | 8-A, 8-C |
 | G-14 | Closed by M9. Spelling interface; no mockup | none | LNG-03 | 9-B |
 | G-15 | Page views: nothing built and no mockup | none | PAG-01, PAG-02 | 10-B to 10-D |
 | G-16 | Preview and PDF export: nothing built and no mockup | none (12 for the menu entry) | PAG-04, EXP-01 | 11-B, 11-C |
@@ -209,7 +209,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-05 | 13-C; covers in M14 |
 | G-24 | No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, goals lane |
 | G-25 | No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, focus lane |
-| G-26 | No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
+| G-26 | Closed by M8. No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
 | G-27 | No loose cards pane | 15 | OUT-07 | M14, cards lane |
 | G-28 | No Export Chapter… item | 08 | EXP-02 | M15 |
 
@@ -474,7 +474,7 @@ lanes: [7-A notes core, 7-B placeholders core, 7-C Darlings core, 7-D notes inte
 ### Milestone 8 — Outline List and Cards module
 
 **Target date**: none (D-10); after M7
-**Status**: [ ] not started
+**Status**: [ ] built on 2026-12-26 (lanes 8-A to 8-D): see "Milestone 8 mockup check" and the sections of the lanes in `DEVELOPMENT.md` for evidence and open points
 **Effort**: M
 **Spec phase**: Phase 8
 **FRs in scope**: FR-24, FR-25, FR-05, FR-30

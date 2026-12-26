@@ -360,6 +360,8 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          textview.page-surface popover {{\n  line-height: normal;\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n{edge}}}\n\
          .page-surface .page-muted, .page-surface .page-title {{\n  color: {muted};\n}}\n\
+         .page-surface .page-note {{\n  font-style: italic;\n  line-height: {line_height}em;\n}}\n\
+         .page-surface .page-dismiss {{\n  font-size: 0.8em;\n  font-weight: normal;\n  min-height: 0;\n  margin-top: 0.4em;\n  padding: 2px 8px;\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
          .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
          .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \

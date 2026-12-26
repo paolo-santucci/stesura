@@ -51,3 +51,6 @@ src/ui/undo_toast.rs
 src/ui/output_text.rs
 src/ui/pdf_export.rs
 src/ui/preview_dialog.rs
+src/ui/section_pane.rs
+src/ui/cards/side.rs
+src/ui/sketch_notes.rs

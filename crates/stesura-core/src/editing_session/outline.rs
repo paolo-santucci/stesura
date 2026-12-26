@@ -58,12 +58,16 @@ impl EditingSession {
         let (id, mut live) = self.with_identity(place)?;
         let items = live.items().clone();
         let mut sections = items.sections().to_vec();
+        let blocks = self.chapter_at(place.chapter)?.section_blocks();
+        let is_written = blocks.get(place.index).is_some_and(|own| !own.is_blank());
         let index = sections.iter().position(|section| section.id == id);
         let index = index.unwrap_or_else(|| {
             sections.push(SectionNote {
                 id,
                 card: parse_item_body(""),
-                dismissed: false,
+                // A sketch stands on the page to write from, so one made for a
+                // section that is written already starts closed there.
+                dismissed: is_written,
             });
             sections.len() - 1
         });
@@ -72,8 +76,7 @@ impl EditingSession {
             return Ok(false);
         };
         sections[index].card = difference.applied(&sections[index].card)?;
-        let chapter = self.chapter_at(place.chapter)?.section_blocks();
-        let is_whole_chapter = matches!(chapter.as_slice(), [only] if only.is_blank());
+        let is_whole_chapter = matches!(blocks.as_slice(), [only] if only.is_blank());
         if text.is_empty() && !is_whole_chapter {
             sections.remove(index);
         }
@@ -577,7 +580,11 @@ fn sketch_to_section(
     sections.push(SectionNote {
         id: first,
         card,
-        dismissed: false,
+        // As in a sketch the author writes: only a blank section shows it.
+        dismissed: chapter
+            .section_blocks()
+            .first()
+            .is_some_and(|own| !own.is_blank()),
     });
     items.with_notes(notes)?.with_sections(sections)
 }

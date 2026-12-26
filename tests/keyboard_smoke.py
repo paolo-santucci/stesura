@@ -59,7 +59,7 @@ ACTIONS = (
     "win.next-region", "win.previous-region",
     "win.previous-chapter", "win.next-chapter",
     "win.next-placeholder", "win.previous-placeholder",
-    "win.placeholder", "win.move-to-darlings",
+    "win.placeholder", "win.move-to-darlings", "win.dismiss-sketch",
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
@@ -772,6 +772,13 @@ def structure_steps(keys, library, fixture):
     wait_for_items(keys.report, library, "sections", "Dawn", "the sketch of a section")
     keys.press("Shift+Ctrl+Up moves it", "ctrl+shift+Up", "focus structure-page", visible=False)
     keys.press("Shift+Ctrl+Down moves it back", "ctrl+shift+Down", "focus structure-page", visible=False)
+    # Its sketch stands on the page, in the empty section, until it is dismissed.
+    keys.press("Ctrl+Return goes to the section", "ctrl+Return", "focus editor", visible=False)
+    keys.act("win.dismiss-sketch", "ctrl+shift+k")
+    wait_for_book(keys, "Ctrl+Shift+K", lambda: sketch_holds(library, "sections", "dismissed = true"))
+    keys.act("win.undo", "ctrl+z")
+    wait_for_book(keys, "Ctrl+Z", lambda: not sketch_holds(library, "sections", "dismissed = true"))
+    keys.act("win.show-view", structure, "focus structure-page", visible=False)
     keys.press("Shift+Tab makes it a chapter", "shift+Tab", "focus structure-page", visible=False)
     wait_for_book(keys, "Shift+Tab", lambda: chapter_count(library) == count + 1 and sketch_holds(library, "notes", "Dawn"))
     keys.press("Ctrl+Return goes to the text", "ctrl+Return", "focus editor", visible=False)
@@ -855,6 +862,18 @@ def drag(start, end):
 FIRST_CARD, SECOND_CARD = (330, 250), (400, 368)
 
 
+def side_steps(keys, library):
+    """The cards of the MARGIN pane with keys alone: write a sketch, go to its text (OUT-08)."""
+    keys.act("win.toggle-margin-pane", "shift+F9")
+    keys.act("win.previous-region", "shift+F6", f"focus {HEADER_FIRST_FOCUS}")
+    keys.act("win.previous-region", "shift+F6", "focus margin-pane")
+    keys.press("Tab to the first card", "Tab", f"focus {MARGIN_SECTION_FOCUS}")
+    keys.type("write on the card", "Quay")
+    wait_for_items(keys.report, library, "notes", "Quay", "the sketch beside the page")
+    keys.press("Ctrl+Return goes to its text", "ctrl+Return", "focus editor", visible=False)
+    keys.act("win.toggle-margin-pane", "shift+F9")
+
+
 def cards_steps(keys, library):
     """The Corkboard with keys alone, then its switch in Preferences (OUT-03, FR-25, MC-02).
 
@@ -903,7 +922,8 @@ def cards_steps(keys, library):
     on_cards("Ctrl+] makes it a section", "ctrl+bracketright")
     wait_for_book(keys, "Ctrl+]", lambda: chapter_count(library) == count + 1)
     keys.press("Ctrl+Return goes to the text", "ctrl+Return", "focus editor", visible=False)
-    undo_to(keys, library, count, titles, ("Ferry", "Dawn", "Dusk", "Night"))
+    side_steps(keys, library)
+    undo_to(keys, library, count, titles, ("Ferry", "Dawn", "Dusk", "Night", "Quay"))
     turn_off_module(keys, library, "cards")
 
 

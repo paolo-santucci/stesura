@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:51+0000\n"
+"POT-Creation-Date: 2026-12-26 01:16+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -332,6 +332,10 @@ msgid "Send the selection to Darlings"
 msgstr "Send the selection to Darlings"
 
 #: src/ui/accelerators.rs
+msgid "Dismiss the sketch on the page"
+msgstr "Dismiss the sketch on the page"
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr "Show or hide the book pane"
 
@@ -417,6 +421,7 @@ msgid "Book"
 msgstr "Book"
 
 #: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr "What happens here…"
 
@@ -726,7 +731,7 @@ msgid ""
 msgstr ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "What happens in this section?"
 msgstr "What happens in this section?"
 
@@ -736,6 +741,7 @@ msgid "“{text}”"
 msgstr "“{text}”"
 
 #: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
+#: src/ui/cards/side.rs
 msgid "Go to Text"
 msgstr "Go to Text"
 
@@ -767,7 +773,7 @@ msgctxt "the foot of a card"
 msgid "{sections} · {words}"
 msgstr "{sections} · {words}"
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "Section {number}"
 msgstr "Section {number}"
 
@@ -818,7 +824,7 @@ msgstr "Move down"
 msgid "Go to the text"
 msgstr "Go to the text"
 
-#: src/ui/structure_view.rs
+#: src/ui/structure_view.rs src/ui/section_pane.rs
 msgid "New Section"
 msgstr "New Section"
 
@@ -1278,6 +1284,14 @@ msgstr "Page {page} of {total}"
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
 msgstr "Composing the pages…"
+
+#: src/ui/section_pane.rs
+msgid "Sections"
+msgstr "Sections"
+
+#: src/ui/sketch_notes.rs
+msgid "Dismiss"
+msgstr "Dismiss"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

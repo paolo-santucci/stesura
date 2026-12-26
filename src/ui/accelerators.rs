@@ -252,6 +252,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.dismiss-sketch",
+        accelerators: &["<Primary><Shift>k"],
+        scope: Scope::Window,
+        label: || gettext("Dismiss the sketch on the page"),
+        section: Section::Notes,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.toggle-book-pane",
         accelerators: &["F9"],
         scope: Scope::Window,
@@ -677,6 +685,7 @@ mod tests {
             "win.next-placeholder",
             "win.previous-placeholder",
             "win.move-to-darlings",
+            "win.dismiss-sketch",
             "win.next-region",
             "win.previous-region",
             "win.previous-chapter",

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:51+0000\n"
+"POT-Creation-Date: 2026-12-26 01:16+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -354,6 +354,10 @@ msgid "Send the selection to Darlings"
 msgstr "Manda la selezione nei Darlings"
 
 #: src/ui/accelerators.rs
+msgid "Dismiss the sketch on the page"
+msgstr "Nascondi la traccia sulla pagina"
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr "Mostra o nascondi il pannello Libro"
 
@@ -439,6 +443,7 @@ msgid "Book"
 msgstr "Libro"
 
 #: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr "Che cosa succede qui…"
 
@@ -761,7 +766,7 @@ msgid ""
 msgstr ""
 "Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "What happens in this section?"
 msgstr "Che cosa succede in questa sezione?"
 
@@ -771,6 +776,7 @@ msgid "“{text}”"
 msgstr "«{text}»"
 
 #: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
+#: src/ui/cards/side.rs
 msgid "Go to Text"
 msgstr "Vai al testo"
 
@@ -802,7 +808,7 @@ msgctxt "the foot of a card"
 msgid "{sections} · {words}"
 msgstr "{sections} · {words}"
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "Section {number}"
 msgstr "Sezione {number}"
 
@@ -853,7 +859,7 @@ msgstr "Sposta giù"
 msgid "Go to the text"
 msgstr "Vai al testo"
 
-#: src/ui/structure_view.rs
+#: src/ui/structure_view.rs src/ui/section_pane.rs
 msgid "New Section"
 msgstr "Nuova sezione"
 
@@ -1317,6 +1323,14 @@ msgstr "Pagina {page} di {total}"
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
 msgstr "Composizione delle pagine…"
+
+#: src/ui/section_pane.rs
+msgid "Sections"
+msgstr "Sezioni"
+
+#: src/ui/sketch_notes.rs
+msgid "Dismiss"
+msgstr "Nascondi"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

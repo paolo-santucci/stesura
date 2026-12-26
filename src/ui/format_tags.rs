@@ -17,7 +17,7 @@ use gtk::prelude::*;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
 
 use super::chapter_heads::head_reserve;
-use super::page_theme::{clamp_zoom, PageTheme};
+use super::page_theme::{clamp_zoom, search_hit_look, PageTheme};
 
 /// Tag of a body paragraph that opens a chapter or a scene: no indent.
 pub(super) const INDENT_NONE: &str = "indent-none";
@@ -46,6 +46,11 @@ pub(super) const STRIKE: &str = "strike";
 /// Tag of a misspelled word (`mark.spelling`). It belongs to `page_spelling` and
 /// never comes from a layout.
 pub(super) const SPELLING: &str = "spelling";
+
+/// Tags of the hits of a search and of the hit the author is at
+/// (`mark.search-hit`). They belong to `find_marks` and never come from a layout.
+pub(super) const SEARCH_HIT: &str = "search-hit";
+pub(super) const SEARCH_CURRENT: &str = "search-current";
 
 /// `type.body.indent`, in em.
 pub(super) const BODY_INDENT_EM: f64 = 2.0;
@@ -185,6 +190,18 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     }
 }
 
+/// Gives the hits of a search in `table` the colours of `theme` and of the system
+/// accent, which can change while the table is in use.
+pub(super) fn apply_search_look(table: &gtk::TextTagTable, theme: &PageTheme) {
+    for (name, current) in [(SEARCH_HIT, false), (SEARCH_CURRENT, true)] {
+        if let Some(tag) = table.lookup(name) {
+            let look = search_hit_look(theme, current);
+            tag.set_background_rgba(Some(&look.background));
+            tag.set_foreground_rgba(look.ink.as_ref());
+        }
+    }
+}
+
 /// Creates the tag table. Colours come from `theme`, sizes from `metrics`;
 /// [`apply_metrics`] changes the sizes of a table in use.
 pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::TextTagTable {
@@ -252,6 +269,11 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .foreground_rgba(&theme.ink_muted.rgba())
             .build(),
     );
+    // Over every colour of the text, the hit the author is at over the others.
+    for name in [SEARCH_HIT, SEARCH_CURRENT] {
+        table.add(&gtk::TextTag::builder().name(name).build());
+    }
+    apply_search_look(&table, theme);
     // Last, so that its line shows also on underlined text.
     table.add(
         &gtk::TextTag::builder()

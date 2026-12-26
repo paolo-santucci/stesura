@@ -8,6 +8,7 @@ mod continuous_editor;
 mod editor_modules;
 mod failure;
 mod fast_input;
+mod find;
 mod hosts;
 pub(super) mod keyboard;
 mod launch;
@@ -117,6 +118,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     cards::run_all();
     output::run_all();
     spelling::run_all();
+    find::run_all();
     save_failure::run_all();
     #[cfg(feature = "page-views")]
     page_views::run_all();

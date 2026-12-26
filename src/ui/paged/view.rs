@@ -39,11 +39,12 @@ use super::geometry::{reveal, Area, Desk, PageSize, Spread, SHEET_GAP};
 use super::sketches::SketchWidgets;
 use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
-use crate::ui::format_tags::SPELLING;
+use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::hosts::page_host::PageText;
 use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
 use crate::ui::page_theme::{clamp_zoom, PageTheme, ZOOM_DEFAULT};
+use crate::ui::title_marks::{self, TitleMarks};
 
 /// Resolution at which the system text scale is 1, in the units of GTK's setting.
 const PLAIN_DPI: f64 = 96.0 * 1024.0;
@@ -122,6 +123,8 @@ pub(super) mod imp {
         /// An allocation is setting the adjustments.
         pub(super) placing: Cell<bool>,
         pub(super) heads: RefCell<Vec<Head>>,
+        /// The hits of a search in the titles.
+        pub(super) title_marks: RefCell<TitleMarks>,
         pub(in crate::ui::paged) sketches: RefCell<Vec<SketchWidgets>>,
         /// Handlers on objects that outlive the widget.
         pub(super) connections: RefCell<Vec<(glib::Object, glib::SignalHandlerId)>>,
@@ -157,6 +160,7 @@ pub(super) mod imp {
                 middle: Cell::new(0.5),
                 placing: Cell::new(false),
                 heads: RefCell::default(),
+                title_marks: RefCell::default(),
                 sketches: RefCell::default(),
                 connections: RefCell::default(),
             }
@@ -374,14 +378,14 @@ impl PagedView {
         // again.
         let weak = self.downgrade();
         let handler = buffer.connect_apply_tag(move |_, tag, _, _| {
-            if let Some(view) = weak.upgrade().filter(|_| is_spelling(tag)) {
+            if let Some(view) = weak.upgrade().filter(|_| is_painted(tag)) {
                 view.queue_draw();
             }
         });
         self.own_handler(&buffer, handler);
         let weak = self.downgrade();
         let handler = buffer.connect_remove_tag(move |_, tag, _, _| {
-            if let Some(view) = weak.upgrade().filter(|_| is_spelling(tag)) {
+            if let Some(view) = weak.upgrade().filter(|_| is_painted(tag)) {
                 view.queue_draw();
             }
         });
@@ -858,9 +862,27 @@ impl PagedView {
             }
             head.label.set_text(&heading.text());
             let look = pages.typesetter().head_attributes(heading);
+            if let Some(marks) = self.imp().title_marks.borrow().get(&chapter) {
+                title_marks::add_to(&look, heading, marks, &self.imp().theme.get());
+            }
             head.label.set_attributes(Some(&look));
             head.heading = Some(heading.clone());
         }
+    }
+
+    /// Shows the hits of a search in the headings, in place of those before.
+    pub(super) fn mark_titles(&self, marks: TitleMarks) {
+        let before = self.imp().title_marks.replace(marks);
+        let marks = self.imp().title_marks.borrow();
+        for head in self.imp().heads.borrow_mut().iter_mut() {
+            let chapter = head.chapter.get();
+            // A heading that is not known is set again.
+            if before.get(&chapter) != marks.get(&chapter) {
+                head.heading = None;
+            }
+        }
+        drop(marks);
+        self.sync_heads();
     }
 
     fn new_head(&self) -> Head {
@@ -966,9 +988,12 @@ fn configure(slot: &RefCell<Option<gtk::Adjustment>>, value: f64, upper: f64, pa
     }
 }
 
-/// Whether `tag` is the one of the misspelled words.
-fn is_spelling(tag: &gtk::TextTag) -> bool {
-    tag.name().is_some_and(|name| name == SPELLING)
+/// Whether `tag` is one that the pages paint from the buffer: a misspelled word or
+/// a hit of a search.
+fn is_painted(tag: &gtk::TextTag) -> bool {
+    let painted = [SPELLING, SEARCH_HIT, SEARCH_CURRENT];
+    tag.name()
+        .is_some_and(|name| painted.contains(&name.as_str()))
 }
 
 fn rectangle(bounds: &graphene::Rect) -> gdk::Rectangle {

@@ -2465,3 +2465,42 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 **Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.
+
+## Find and Replace (Milestone 13-E, 2026-12-26)
+
+Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/specs/lp-20261226-m13-m15-clarification.md` §4. The owner's check of Milestone 12 on real GNOME, which the plan asks for before Milestone 13, is **not done and stays open**; the owner chose to go ahead without it.
+
+**Core.**
+- `manuscript/search.rs` finds a text in the whole manuscript, titles included, chapter by chapter, so no hit crosses a chapter. Without Match Case it folds case; composed and decomposed letters are the same, soft hyphens do not count, a straight quote or a plain space also finds the curved or non-breaking one.
+- `ChapterDocument::replace_in_place` gives the new text the look of the first character it replaces and leaves content this build does not edit alone.
+- `EditingSession::replace_hit` and `replace_every_hit` look for the hits again before they write. Each is one history entry, whatever the number of chapters.
+
+**Interface.** `find_bar` (widgets), `find_tools` (behaviour), `find_marks` (tags of the hits, at most 5 ms in a row), `find_origin` (the way back), `title_marks` (hits in the headings). The behaviour is in the bible, 6.1. Marks are never part of the session, the history or the files. The continuous view and the page views both draw them. The search button of the header, Ctrl+F, Ctrl+H, Ctrl+G and Shift+Ctrl+G are in the shortcut table.
+
+**Decisions assumed** (reversible): Match Case and Whole Words are in a menu after the arrows, because mockup 10 shows no place for them; hits go around the ends of the book; a selection of up to 100 characters inside a paragraph becomes the words to find; Notes and Darlings are not searched, as agreed.
+
+**Red, then green.** The core tests (10 for the search, 4 for the replacement in place, 7 for the session) were seen to fail first. Most of the window scenario was written after the code. Faults found while testing, and fixed:
+- The first letter typed right after Ctrl+F was lost at times: during the first frame of the slide of `GtkSearchBar` the field has the focus but is not mapped. The bar now opens at once. Seen red in the window smoke.
+- The first fix for it, no transition, left 80 px of empty room under the header with the bar closed. The keyboard smoke of the `cards` build found it, by a drag that missed. Seen red in the window smoke, then fixed with a slide of zero length.
+- With the focus in the text, the next hit was shown but not selected: the caret was placed first and the selection made after, and X11 told of the dropped selection late. The hit is now selected in one step. Seen red.
+- With minimise and maximise buttons the header with the search button needed 395 px, more than a narrow window has, and Libadwaita warned. The button now goes away below `breakpoint.compact`, as in mockup 27; the keys stay. Seen red in a new smoke step.
+- The Flatpak run in Italian failed at the first push ([job](https://github.com/paolo-santucci/stesura/actions/runs/51993469965/job/160756872537)): the page scenario of the smoke waited for a heading with the English words "Chapter Two". The same failure was seen here with a `page-views` build in Italian, which passes after the correction. The application was right.
+- The test that pins the list of actions, and the smoke that kept Find out until this milestone, were changed on purpose.
+
+**Performance.** Release profile, 1,203,960 characters, 28,000 hits: find 11.7 ms, replace all 400 ms, in memory. No baseline: the function is new. The search runs at each letter without a delay.
+
+**Verified here** (development container, debug build, synthetic data): the workspace tests, default (411 application, 1094 core) and all features (459 and 1103); after the last interface fixes the application tests again, the core not having changed; the application smoke of the default, `cards`, `fixture` and `page-views` builds against their golden files; the Italian smoke; the keyboard smoke of the default, `cards` and `page-views` builds; the reference tasks, BEN-10 in 4 steps of 4; Clippy with `-D warnings`, default and all features; `cargo fmt --check`; the Python contract tests.
+
+**Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method.
+
+**Known limits.** Typing over a selected hit takes two Undo steps, as typing over any selection does in this build. Below 600 sp the bar opens only from the keyboard.
+
+**Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
+
+## Milestone 13-E mockup check (2026-12-26)
+
+**Means of capture.** `tests/capture_mockups.py --only 10` on the debug build in the development container: Xvfb, 1440 x 900, dark scheme, compared by eye. The bar was also captured at 360 x 640 in English and in Italian and at 1024 x 600, light scheme, and mockup 15 again with the bar closed.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 10 | CANON GAP | Regions, order, labels, the number in the field, the two rows and the pressed search button match. One more button, the menu Search Options (Match Case, Whole Words), which the scope asks for and the mockup does not have; decision of 2026-12-26, assumed. The accent is that of the system, as the bible asks. In the continuous view the mark is as high as the line, not as the letters. The drop cap comes with lane 13-F |

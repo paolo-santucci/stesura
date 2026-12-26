@@ -4,7 +4,7 @@
 /// zero-width joiner and non-joiner, variation selectors and the combining
 /// mark blocks. The standard library has no general-category lookup, and most
 /// scripts' combining marks are already `char::is_alphabetic`.
-fn is_joining_mark(c: char) -> bool {
+pub(super) fn is_joining_mark(c: char) -> bool {
     matches!(
         c,
         '\u{200C}'

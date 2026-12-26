@@ -61,6 +61,7 @@ ACTIONS = (
     "win.next-placeholder", "win.previous-placeholder",
     "win.placeholder", "win.move-to-darlings", "win.dismiss-sketch",
     "win.go-to",
+    "win.find", "win.find-replace", "win.find-next", "win.find-previous",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
     "win.preview", "win.export",
@@ -884,6 +885,28 @@ def spelling_steps(keys, library):
     keys.act("win.check-spelling", "F7")
 
 
+def find_steps(keys, library):
+    """Finds, steps, goes back and replaces with keys alone (FIND-01, BEN-10)."""
+    keys.type("type words to find", " Faro e Faro", "status saved")
+    keys.act("win.find", "ctrl+f", "focus find-field", visible=False)
+    keys.type("type the words", "faro")
+    keys.act("win.find-next", "ctrl+g")
+    keys.act("win.find-previous", "ctrl+shift+g")
+    keys.act("win.find-next", "Return")
+    keys.act("win.find-previous", "shift+Return")
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+    keys.type("write where the search began", " qui", "status saved")
+    wait_for_text(keys.report, library, "Faro e Faro qui")
+    keys.act("win.find-replace", "ctrl+h", "focus replace-field", visible=False)
+    keys.type("type the other words", "Molo")
+    # From the caret after both words, the search went around to the first.
+    keys.press("Return replaces", "Return")
+    wait_for_text(keys.report, library, "Molo e Faro qui")
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+    keys.act("win.undo", "ctrl+z")
+    wait_for_text(keys.report, library, "Faro e Faro qui")
+
+
 def turn_off_module(keys, library, name):
     """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
@@ -999,6 +1022,7 @@ def action_steps(keys, library, features):
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
+    find_steps(keys, library)
     if "page-views" in features:
         page_view_steps(keys, library)
     menu_steps(keys, fixture)

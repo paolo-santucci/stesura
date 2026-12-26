@@ -42,6 +42,7 @@ use super::hosts::page_host::{PageItem, PageText, CONTINUOUS};
 use super::hosts::{BookHosts, HostError, HostItem, Owner};
 use super::page_glide::Travel;
 use super::page_surface::PageSurface;
+use super::title_marks::TitleMarks;
 use chapter::Spot;
 use geometry::Spread;
 pub(super) use view::PagedView;
@@ -173,6 +174,10 @@ impl PageSurface for PagedSurface {
 
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {
         self.view.heading_area(index)
+    }
+
+    fn mark_titles(&self, marks: TitleMarks) {
+        self.view.mark_titles(marks);
     }
 
     fn book_changed(&self) {

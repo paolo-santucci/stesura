@@ -23,6 +23,7 @@ mod layout;
 mod notes;
 mod outline;
 mod placeholders;
+mod search;
 mod words;
 
 pub use crate::document::model::{ChapterDocument, DarlingId, NoteId, PlaceholderId, SectionId};
@@ -35,6 +36,8 @@ pub use layout::{
 };
 pub use outline::{OutlineChapter, OutlineSection, PageSketch, SectionPlace};
 pub use placeholders::Placeholder;
+pub(crate) use search::chapter_hits;
+pub use search::{Hit, HitPlace, Query, SearchOptions};
 pub use words::count_words;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

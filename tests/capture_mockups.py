@@ -287,6 +287,13 @@ def go_to(_book):
     time.sleep(SETTLE)
 
 
+def find(_book):
+    manuscript(False, False)
+    press("ctrl+f")
+    xdotool("type", "--delay", "50", "lantern")
+    time.sleep(SETTLE)
+
+
 def placeholder(_book):
     manuscript(False, True)
     # To the mark of the chapter, whose popover the shortcut then opens.
@@ -378,6 +385,7 @@ STATES = {
     "03": lambda _book: manuscript(False, False),
     "08": row_menu,
     "09": go_to,
+    "10": find,
     "11": placeholder,
     "12": main_menu,
     "14": notes,

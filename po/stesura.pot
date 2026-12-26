@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 13:14+0000\n"
+"POT-Creation-Date: 2026-12-26 18:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -235,6 +235,10 @@ msgid "Redo"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Find and Replace"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Check Spelling"
 msgstr ""
 
@@ -320,6 +324,18 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Previous region"
+msgstr ""
+
+#: src/ui/accelerators.rs src/ui/find_bar.rs
+msgid "Find"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Find next"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Find previous"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -563,6 +579,54 @@ msgid ""
 msgid_plural ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/find_bar.rs
+msgid "Replace with"
+msgstr ""
+
+#: src/ui/find_bar.rs
+msgid "Replace"
+msgstr ""
+
+#: src/ui/find_bar.rs
+msgid "Replace All"
+msgstr ""
+
+#: src/ui/find_bar.rs
+msgid "Match Case"
+msgstr ""
+
+#: src/ui/find_bar.rs
+msgid "Whole Words"
+msgstr ""
+
+#: src/ui/find_bar.rs
+msgid "Search Options"
+msgstr ""
+
+#: src/ui/find_tools.rs
+msgid "{number} of {count}"
+msgstr ""
+
+#: src/ui/find_tools.rs
+msgid "No results"
+msgstr ""
+
+#: src/ui/find_tools.rs
+msgid "{count} result"
+msgid_plural "{count} results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/find_tools.rs
+msgid "Replaced: {count}. Not editable: {refused}."
+msgstr ""
+
+#: src/ui/find_tools.rs
+msgid "{count} occurrence replaced"
+msgid_plural "{count} occurrences replaced"
 msgstr[0] ""
 msgstr[1] ""
 

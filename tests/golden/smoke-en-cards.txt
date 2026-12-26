@@ -19,5 +19,6 @@ Corkboard: off at first, on with a book open, same book as the Outline, off agai
 Sections in MARGIN: follow the caret, lead it, edit a sketch, Undo in place, new section
 Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
 Spelling: off at first, underline, suggest, replace with Undo, personal words, another language
+Find and Replace: every chapter and title, next, back with Escape, replace, all with one Undo
 Save failure: banner, retry, reconcile, guarded close
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

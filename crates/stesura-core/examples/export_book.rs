@@ -1,0 +1,80 @@
+//! Exports one book of a library, and draws its preview, for `tests/check_pdf.py`.
+//!
+//! Usage: `cargo run -p stesura-core --example export_book -- LIBRARY DIR`
+//!
+//! Writes `book.pdf` and one `page-N.png` per page of the preview of the first
+//! listed book of `LIBRARY` into the existing directory `DIR`, through the public
+//! API that the application uses. This is an example, never part of the shipped
+//! application binary.
+
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use stesura_core::export::{CancelFlag, ChapterHeading, Composition, Destination, Typst};
+use stesura_core::manuscript::Manuscript;
+use stesura_core::storage::Library;
+
+const USAGE: &str = "usage: export_book LIBRARY DIR";
+/// Pages drawn by one run of the compiler, as in the application.
+const PAGES_PER_RUN: usize = 24;
+
+fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
+    let library = Library::open(library)?;
+    let listing = library.list()?;
+    let first = listing.books.first().ok_or("the library has no book")?;
+    let opened = library.load(first.manifest.book.id)?;
+    let headings: Vec<ChapterHeading> = (1..)
+        .zip(&opened.manifest.chapters)
+        .map(|(number, chapter)| ChapterHeading {
+            bookmark: chapter.title.as_ref().map_or_else(
+                || format!("Chapter {number}"),
+                |title| format!("Chapter {number} – {title}"),
+            ),
+            number: format!("Chapter {number}"),
+            title: chapter.title.clone(),
+        })
+        .collect();
+    let book = &opened.manifest.book;
+    let manuscript = Manuscript::from_book(&opened)?;
+    let composition = Composition::new(&manuscript, &book.title, &book.language, &headings);
+
+    let typst = Typst::find().ok_or("typst is not installed")?;
+    let cancel = CancelFlag::default();
+    let destination = Destination::chosen(directory.join("book.pdf"));
+    typst
+        .export_pdf(&composition, &destination, &cancel)
+        .map_err(|error| format!("{error:?}"))?;
+    let mut next = 1;
+    // One run of the compiler at a time, until the last page of the book.
+    loop {
+        let drawn = typst
+            .render_pages(&composition, next, PAGES_PER_RUN, &cancel)
+            .map_err(|error| format!("{error:?}"))?;
+        for (number, page) in (next..).zip(&drawn.pages) {
+            std::fs::write(directory.join(format!("page-{number}.png")), page)?;
+        }
+        next += drawn.pages.len();
+        if next > drawn.total {
+            return Ok(drawn.total);
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let [library, directory] = paths.as_slice() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(1);
+    };
+    match export(library, directory) {
+        Ok(pages) => {
+            println!("exported {pages} pages to {}", directory.display());
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("export_book: {error}");
+            ExitCode::from(2)
+        }
+    }
+}

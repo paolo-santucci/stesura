@@ -9,6 +9,7 @@ mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+mod output;
 mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
@@ -93,6 +94,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     continuous_editor::run_all();
     author_tools::run_all();
     structure::run_all();
+    output::run_all();
     save_failure::run_all();
     preferences::run_all();
     window.close();

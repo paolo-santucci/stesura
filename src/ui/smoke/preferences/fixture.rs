@@ -17,7 +17,7 @@ use stesura_core::storage::Library;
 
 use crate::ui::feature_state::FeatureState;
 use crate::ui::hosts::{BookHosts, HostsReport, Owner};
-use crate::ui::smoke::launch::{SHELL_MARGIN, SHELL_VIEWS};
+use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
 use crate::ui::window::{build_window, Workspace};
 
 /// A library whose `library.toml` enables the fixture feature.
@@ -71,7 +71,11 @@ fn find_type(root: &gtk::Widget, type_name: &str) -> Option<gtk::Widget> {
 fn assert_shell_only(report: &HostsReport) {
     assert_eq!(report.views, SHELL_VIEWS);
     assert_eq!(report.margin, SHELL_MARGIN);
-    assert_eq!(names(&report.main_menu), ["format", "chapter", "app"]);
+    assert_eq!(
+        names(&report.main_menu),
+        ["format", "chapter", "output", "app"]
+    );
+    assert_eq!(report.main_menu[2].1, OUTPUT);
     assert!(
         !names(&report.row_menu).contains(&"export"),
         "no export group without the module"
@@ -90,7 +94,10 @@ fn assert_with_fixture(report: &HostsReport) {
         names(&report.main_menu),
         ["format", "chapter", "output", "app"]
     );
-    assert_eq!(report.main_menu[2].1, ["fixture-output"]);
+    assert_eq!(
+        report.main_menu[2].1,
+        [OUTPUT[0], OUTPUT[1], "fixture-output"]
+    );
     let export = report.row_menu.iter().find(|(name, _)| *name == "export");
     assert_eq!(
         export.map(|(_, ids)| ids.as_slice()),

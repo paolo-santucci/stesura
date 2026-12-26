@@ -13,6 +13,7 @@ Placeholders: insert, remind, walk, follow cut text, resolve, never in the readi
 Darlings: cut a selection, delete a chapter, restore, choose a place, Undo
 Notes: outline, chapter and book pages, Undo across views, kept on a move
 Outline: write in place, new, tuck, promote, move, go to the text, Undo in the view
+Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
 Save failure: banner, retry, reconcile, guarded close
 Save failure: partial publish recovered, text kept
 Preferences: the Features page switches the fixture module and keeps unknown ids

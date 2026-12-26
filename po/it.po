@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:26+0000\n"
+"POT-Creation-Date: 2026-12-26 00:37+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -397,6 +397,14 @@ msgstr "Riduci"
 msgid "Reset zoom"
 msgstr "Ripristina zoom"
 
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Preview"
+msgstr "Anteprima"
+
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Export…"
+msgstr "Esporta…"
+
 #: src/ui/accelerators.rs
 msgid "Preferences"
 msgstr "Preferenze"
@@ -671,7 +679,7 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margine · {chapter}"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs src/ui/preview_dialog.rs
 msgctxt "save banner action"
 msgid "Try Again"
 msgstr "Riprova"
@@ -696,7 +704,7 @@ msgctxt "save banner action"
 msgid "Reopen Book"
 msgstr "Riapri il libro"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Show Details"
 msgstr "Mostra dettagli"
@@ -706,7 +714,7 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr "Altre azioni"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Close"
 msgstr "Chiudi"
@@ -768,7 +776,8 @@ msgstr "Vai a {place}"
 #: src/ui/structure_edit.rs
 msgid ""
 "The first chapter cannot become a section: there is no chapter above it."
-msgstr "Il primo capitolo non può diventare una sezione: non c'è un capitolo sopra."
+msgstr ""
+"Il primo capitolo non può diventare una sezione: non c'è un capitolo sopra."
 
 #: src/ui/structure_edit.rs
 msgid "The first section already starts its chapter."
@@ -817,7 +826,8 @@ msgstr "Trasforma in capitolo"
 #: src/ui/structure_view.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
-msgstr "Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
+msgstr ""
+"Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
 
 #: src/ui/book_editor.rs
 msgid "The page was refreshed to match your text."
@@ -1052,6 +1062,138 @@ msgstr "{keys} lascia un promemoria al cursore"
 msgctxt "state of a placeholder"
 msgid "Open"
 msgstr "Aperto"
+
+#: src/ui/output_text.rs
+msgid "Untitled book"
+msgstr "Libro senza titolo"
+
+#: src/ui/output_text.rs
+msgid "The work was stopped."
+msgstr "Il lavoro è stato interrotto."
+
+#: src/ui/output_text.rs
+msgid "Composing the pages took too long and was stopped."
+msgstr ""
+"La composizione delle pagine richiedeva troppo tempo ed è stata interrotta."
+
+#: src/ui/output_text.rs
+msgid "The part of Stesura that composes the pages could not start."
+msgstr "La parte di Stesura che compone le pagine non si è avviata."
+
+#: src/ui/output_text.rs
+msgid "The pages of this book could not be composed."
+msgstr "Non è stato possibile comporre le pagine di questo libro."
+
+#: src/ui/output_text.rs
+msgid ""
+"The temporary files could not be written or read. Check that the disk is not "
+"full."
+msgstr ""
+"Non è stato possibile scrivere o leggere i file temporanei. Verifica che il "
+"disco non sia pieno."
+
+#: src/ui/output_text.rs
+msgid ""
+"A file with this name appeared after you chose it. It was left as it is. "
+"Choose the name again to replace it."
+msgstr ""
+"Un file con questo nome è comparso dopo la tua scelta. È rimasto com'è. "
+"Scegli di nuovo il nome per sostituirlo."
+
+#: src/ui/output_text.rs
+msgid ""
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+msgstr ""
+"Non è stato possibile scrivere il file in quella posizione. Verifica che la "
+"cartella esista ancora, che tu possa scriverci e che il disco non sia pieno."
+
+#: src/ui/pdf_export.rs
+msgid "The PDF was not exported"
+msgstr "Il PDF non è stato esportato"
+
+#: src/ui/pdf_export.rs
+msgid "PDF documents"
+msgstr "Documenti PDF"
+
+#: src/ui/pdf_export.rs
+msgid "Export to PDF"
+msgstr "Esporta in PDF"
+
+#: src/ui/pdf_export.rs
+msgid "Export"
+msgstr "Esporta"
+
+#: src/ui/pdf_export.rs
+msgid "Choose a folder on this computer."
+msgstr "Scegli una cartella di questo computer."
+
+#: src/ui/pdf_export.rs
+msgid "The file chooser could not open."
+msgstr "Non è stato possibile aprire il selettore dei file."
+
+#: src/ui/pdf_export.rs
+msgid "Exporting…"
+msgstr "Esportazione…"
+
+#: src/ui/pdf_export.rs
+msgid "Export cancelled. No file was written"
+msgstr "Esportazione annullata. Nessun file è stato scritto"
+
+#: src/ui/pdf_export.rs
+msgid "“{file}” exported"
+msgstr "“{file}” esportato"
+
+#: src/ui/pdf_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr "Apri"
+
+#: src/ui/pdf_export.rs
+msgid "Export stopped because the book was closed"
+msgstr "Esportazione interrotta perché il libro è stato chiuso"
+
+#: src/ui/pdf_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/ui/preview_dialog.rs
+msgid "No preview"
+msgstr "Nessuna anteprima"
+
+#: src/ui/preview_dialog.rs
+msgid "Page number"
+msgstr "Numero di pagina"
+
+#: src/ui/preview_dialog.rs
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+#: src/ui/preview_dialog.rs
+msgid "Next page"
+msgstr "Pagina successiva"
+
+#: src/ui/preview_dialog.rs
+msgid ""
+"Some passages are printed as they are in the file, because Stesura does not "
+"know their format"
+msgstr ""
+"Alcuni passaggi sono stampati come sono nel file, perché Stesura non ne "
+"conosce il formato"
+
+#: src/ui/preview_dialog.rs
+msgctxt "page number field"
+msgid "of {total}"
+msgstr "di {total}"
+
+#: src/ui/preview_dialog.rs
+msgid "Page {page} of {total}"
+msgstr "Pagina {page} di {total}"
+
+#: src/ui/preview_dialog.rs
+msgid "Composing the pages…"
+msgstr "Composizione delle pagine…"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

@@ -37,6 +37,7 @@ const FOCUS_NAMES: &[&str] = &[
     "structure-page",
     "darlings-page",
     "note-popover",
+    "preview-page",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
     // widgets have no name of their own: `name_regions` gives them one.
     "corner-status",
@@ -423,6 +424,8 @@ const LIBRARY_PARTS: &[&str] = &[
     "GtkMenuButton",
     "AdwGizmo",
     "AdwSheetControls",
+    // Its two buttons change the value of the field, which has the name.
+    "GtkSpinButton",
 ];
 
 /// The string property `name` of `widget`, when its class has one and it is set.

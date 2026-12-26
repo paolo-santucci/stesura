@@ -69,15 +69,15 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 }
 
 /// A build with no optional module: no Preferences entry, and exactly the
-/// Format and Chapter sections in the main menu (FR-18, FR-32).
+/// Format, Chapter and output sections in the main menu (FR-18, FR-32).
 #[cfg(not(feature = "fixture"))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
     assert!(!rig.state.preferences.has_content());
     let hosts = open_book(&rig.state, "Il ponte");
     let report = hosts.describe();
-    assert_eq!(names(&report.main_menu), ["format", "chapter"]);
-    assert_eq!(hosts.main_menu.model().n_items(), 2);
+    assert_eq!(names(&report.main_menu), ["format", "chapter", "output"]);
+    assert_eq!(hosts.main_menu.model().n_items(), 3);
     assert!(rig.window.lookup_action("preferences").is_none());
     crate::ui::smoke::return_to_library(&rig.state);
     rig.window.close();
@@ -93,7 +93,7 @@ mod with_fixture {
     use super::*;
     use crate::ui::feature_state::ToggleContext;
     use crate::ui::hosts::{HostsReport, Owner};
-    use crate::ui::smoke::launch::{SHELL_MARGIN, SHELL_VIEWS};
+    use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
 
     /// The owner of every contribution of the fixture module.
     const OWNER: Owner = Owner::Feature("fixture");
@@ -127,8 +127,12 @@ mod with_fixture {
     fn assert_shell_only(report: &HostsReport) {
         assert_eq!(report.views, SHELL_VIEWS);
         assert_eq!(report.margin, SHELL_MARGIN);
-        assert_eq!(names(&report.main_menu), ["format", "chapter", "app"]);
-        assert_eq!(report.main_menu[2].1, ["win.preferences"]);
+        assert_eq!(
+            names(&report.main_menu),
+            ["format", "chapter", "output", "app"]
+        );
+        assert_eq!(report.main_menu[2].1, OUTPUT);
+        assert_eq!(report.main_menu[3].1, ["win.preferences"]);
         assert!(
             !names(&report.row_menu).contains(&"export"),
             "no export group without the module"
@@ -147,7 +151,10 @@ mod with_fixture {
             names(&report.main_menu),
             ["format", "chapter", "output", "app"]
         );
-        assert_eq!(report.main_menu[2].1, ["fixture-output"]);
+        assert_eq!(
+            report.main_menu[2].1,
+            [OUTPUT[0], OUTPUT[1], "fixture-output"]
+        );
         assert_eq!(report.main_menu[3].1, ["win.preferences"]);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
         assert_eq!(

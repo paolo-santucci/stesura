@@ -40,3 +40,6 @@ src/ui/note_popover.rs
 src/ui/note_tools.rs
 src/ui/placeholder_tools.rs
 src/ui/undo_toast.rs
+src/ui/output_text.rs
+src/ui/pdf_export.rs
+src/ui/preview_dialog.rs

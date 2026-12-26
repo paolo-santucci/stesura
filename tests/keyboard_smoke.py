@@ -60,6 +60,7 @@ ACTIONS = (
     "win.go-to",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.library",
+    "win.preview", "win.export",
     "win.preferences", "win.show-view",
 )
 # The action that exists only while an optional module is compiled in: the plain
@@ -643,6 +644,14 @@ def preferences_steps(keys, fixture):
     keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
 
 
+def output_steps(keys):
+    """The preview and the file chooser open by their keys and close with Escape."""
+    keys.act("win.preview", "ctrl+shift+p", "focus preview-page", visible=False)
+    keys.press("Escape closes the preview", "Escape", "focus editor", visible=False)
+    keys.act("win.export", "ctrl+shift+e")
+    keys.press("Escape closes the file chooser", "Escape")
+
+
 def view_keys(fixture):
     """The keys of Notes, Structure and Darlings: the fixture's view comes before them."""
     return ("ctrl+3", "ctrl+4", "ctrl+5") if fixture else ("ctrl+2", "ctrl+3", "ctrl+4")
@@ -768,6 +777,7 @@ def action_steps(keys, library, fixture):
     chapter_steps(keys)
     view_steps(keys)
     preferences_steps(keys, fixture)
+    output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
     structure_steps(keys, library, fixture)

@@ -556,9 +556,10 @@ per item, item 7 with TOML headers instead of YAML; 4 inline placeholder text, i
 keys and the rest is later work; 7 verse as consecutive lines, item 2; 8, 9, 10 and 12,
 later work; 11 merge by identifier, deferred.
 
-### ADR-15, first amendment: footnotes, alignment, LitRPG boxes and page kinds (proposed 2026-12-26)
+### ADR-15, first amendment: footnotes, alignment, LitRPG boxes and page kinds (accepted 2026-12-26)
 
-Status: Proposed, owner approval pending. It closes T-5 of the clarification of 2026-12-26
+Status: Accepted. The owner approved the three forms in the project thread on 2026-12-26
+("Approve all three"). It closes T-5 of the clarification of 2026-12-26
 and is a condition of the format freeze (Milestone 13, MC-04).
 
 Context. The format is frozen when Milestone 13 closes, but footnotes, alignment and
@@ -2514,9 +2515,11 @@ Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-1
 - BOOK has the split button with the menu of the other ten kinds, Page Kind… in the menu of a row and, on a Part, Restart Chapter Numbers in Each Part. A page placed away from the caret's chapter is named in a toast with Undo, and its row is scrolled into view.
 - `page_stand_in` gives the words in the place of an empty Dedication and of the Contents, in the continuous view and in the page views. They are never in the text.
 - The total and the corner count the words of chapters, unnumbered chapters, prologue and epilogue only.
-- The format of the kinds is in `docs/FILE-FORMAT.md`. The first amendment of ADR-15 (above) is proposed and waits for the owner.
+- The format of the kinds is in `docs/FILE-FORMAT.md`. The first amendment of ADR-15 (above) was approved by the owner on 2026-12-26.
 
 **A defect found by the captures, older than this lane.** When another page became the first of the book, the page that was first got no space above it, so two sheets touched. `buffer_render/apply.rs` now looks for such pages after each structural step. Red first: the check of the buffer test failed with `page at 15` for a chapter moved to the front, and the new smoke scenario failed with two sheets that overlapped; both pass.
+
+**A defect found by the keyboard smoke.** On a Part the menu of a row gave the focus to the entry for the numbers, which had just appeared, instead of Rename, so the arrow keys started from the wrong place. The menu now builds its items each time it opens. The new step failed before (the keys reached Move to Darlings) and passes now.
 
 **Decisions assumed** (`CANON GAP` in the bible, 6.3): where the list of Page Kind… opens; the item for the numbers of the Parts; the look of the Contents and of centred pages.
 

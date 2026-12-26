@@ -2193,7 +2193,10 @@ Requirement IDs: OUT-04, FR-07, FR-22 (Structure, Undo and Redo); FR-29 (preview
 - *The Manuscript came back at another chapter after a command in Structure.* A page off screen has no size to scroll in. The editor notes that text was written behind the view and goes to the caret when the Manuscript comes back. When nothing was written, the scroll position stays.
 - *The wait for the preview was dark on dark in the light scheme.* New token `page.desk-ink`, a `CANON GAP` in section 6.8 of the design bible, for the wait and for the failure page. Its contrast with the desk is at least 7:1 in each profile, contrast level and scheme.
 
+**A crash that the second fix uncovered.** On the first commit of this change (`e3d787b`) the keyboard smoke of the page-views build failed in CI: the application ended with a segmentation fault at Undo. Undo now deletes the changed text where it stands, and before it wrote the whole page again. GTK takes a widget that stands in deleted text, such as a scene break, off the page in the middle of the deletion; with the pointer over it, the page asked the half-changed buffer for its selection (backtrace: `gtk_text_buffer_get_selection_bounds` under `gtk_text_view_remove`). `src/ui/embedded_widgets.rs` takes such widgets out before any deletion starts, the author's own included.
+
 **Red, then green.**
+- The keyboard smoke of the page-views build failed in 7 of 8 local runs before that correction, in 0 of 8 on main, and in 0 of 12 after it. The application smoke has a check that no widget is left in a range about to be deleted: it found one in each of two deletions without the correction, none with it. A crash of main itself, with a scene break deleted by hand under the pointer, was tried in seven ways and not seen.
 - `every_structure_edit_can_be_undone_and_redone_again_and_again` failed on the report of the first case, and passes. Redo was seen to fail in 6 of 6 cases of a separate program before the fix, not in this test, which stopped earlier.
 - The application smoke failed in the continuous view (caret at 6079 px in a window of 704) and in the page view (at -17661 px), and passes in both. These checks print no line, so the golden files stay the same.
 - The contrast test was written with the fix and was not seen to fail. The defect was seen in a capture of the application before it.
@@ -2202,7 +2205,7 @@ Requirement IDs: OUT-04, FR-07, FR-22 (Structure, Undo and Redo); FR-29 (preview
 
 **Interface check.** The wait (light) and the failure page (light and dark) were captured from a build changed only to hold that state on screen. No mockup draws the preview. The mockup captures were not taken again.
 
-**Not run here.** Unit tests with all features, the `fixture` smoke, the keyboard smokes and the reference tasks: CI runs them.
+**Not run here.** Unit tests with all features, the `fixture` smoke, the keyboard smokes of the other builds and the reference tasks: CI runs them.
 
 **Open.** The other findings of the review wait for the owner's decision. The rare failure of the application smoke stays open.
 

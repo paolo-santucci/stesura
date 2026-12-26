@@ -25,6 +25,7 @@ mod cut_date;
 mod darling_tools;
 mod edit_actions;
 mod edit_bridge;
+mod embedded_widgets;
 mod enter_controller;
 mod enter_gesture;
 mod error_text;

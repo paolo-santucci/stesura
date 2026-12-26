@@ -355,7 +355,11 @@ Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026).
 | Colours | One base hue from the seed, a neighbour or its opposite, one accent; about seven covers in ten are dark, as in NEO. These colours belong to the picture and are not page or chrome tokens |
 | Ink | White on a dark picture, near-black on a light one; a veil where the picture is busy |
 
-Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts need the SEC-02 licence check before bundling, as in section 4.3.
+Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts are in the bundle with their licences (`data/fonts/README.md`).
+
+<!-- CANON GAP (LIB-03, mockups 18 and 19): the mockups do not show how to command a shelf. Decision: 2026-12-26, assumed: the heading of a shelf is a flat menu button with a small arrow (Rename, Move Up, Move Down, Remove Shelf). A book has the same commands in its context menu and on keys as by drag. -->
+<!-- CANON GAP (LIB-04): when the system trash refuses the folder of the library, as the portal does today, the deleted book goes to `deleted-books` in the library, and a toast says so. Decision: 2026-12-26, assumed; asked to the owner. -->
+<!-- CANON GAP (LIB-06): no mockup shows a missing library folder or a library in the hidden folder of the sandbox. Decision: 2026-12-26, assumed: an `AdwStatusPage` with Try Again and Choose Folder…; an `AdwBanner` with Choose Folder…. -->
 
 ### 6.7 Notes, placeholders and Darlings
 
@@ -396,6 +400,9 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 The Page page has, for now, the group Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more. The choice belongs to the library (`page.toml`), like the language of the spell check. It takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
 
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. The other rows of mockup 22 come with Milestone 13. -->
+
+<!-- CANON GAP (LIB-01, mockup 20): the mockup shows one of the four pages. Decision: 2026-12-26, assumed: name, first view, look of the page and folder, in this order, each with Continue and the dots; the fonts are the six of Preferences cut to three, and the last page has Choose Later in the sandbox only. -->
+<!-- CANON GAP (LIB-01, LIB-06, mockup 21): the rows of the first start in Preferences. Decision: 2026-12-26, assumed: General has the group Books with Library Folder and Begin New Books in the Outline. -->
 
 ## 7. Motion
 

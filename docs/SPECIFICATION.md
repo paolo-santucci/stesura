@@ -385,7 +385,8 @@ Stesura conserva la modularità di NEO e la estende: ogni funzionalità attivabi
 
 ```text
 library/
-  library.toml              # autori, scaffali, ordine libri, preferenze condivise
+  library.toml              # funzionalità facoltative accese
+  shelves.toml              # scaffali, ordine dei libri e nome dell’autore dei nuovi libri
   custom-words.toml         # parole personali e lingua scelta per l’ortografia
   page.toml                 # formato della pagina a schermo, in anteprima e nel PDF
   books/<book-uuid>/
@@ -397,6 +398,7 @@ library/
     loose/<uuid>.md              # sezioni o capitoli parcheggiati: formato fissato, funzione futura
     assets/                 # copertine e immagini, con metadati aperti
     history/<snapshot-id>/
+  deleted-books/            # libri eliminati che il cestino di sistema rifiuta (decisione del committente in attesa)
   backups/
 ```
 

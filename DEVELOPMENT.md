@@ -2465,3 +2465,33 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 **Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.
+
+## Milestone 13 library mockup check: the folder, the first start and the bookshelf (2026-12-26)
+
+Requirement IDs: LIB-01, LIB-02, LIB-03, LIB-04 (without Duplicate), LIB-06, COV-01, STO-04, STO-12, PKG-04, OPT-02, OPT-04, UX-11 (LP Milestone 13, lanes 13-A, 13-B and 13-C; gaps G-22 and G-23). The owner asked to implement the remaining milestones directly (2026-12-26). The owner's check of Milestone 12 on real GNOME was not made and stays open.
+
+**The library folder (13-A).** The first start proposes `Stesura` in the documents of the author; in the sandbox the folder comes from the file chooser portal. `start.toml`, in the settings of the device, remembers it. Preferences changes it: Stesura says that the books stay where they are and offers to copy them. A folder that is not there gives a page with Try Again and Choose Folder…, and no new library is made in its place. A library of an earlier build, in the hidden folder of the sandbox, opens as before, with a banner that offers a visible folder. The shelf and the open book are read again every 10 seconds and when the window gets the focus; an open book without unsaved text takes the new version, and one with unsaved text goes through the choice that existed already.
+
+**The first start (13-B).** Four pages: name, first view of a new book, look of the page with a live sample, folder. Every page can be passed with Enter. The choices are in Preferences afterwards.
+
+**The bookshelf (13-C).** Shelves with names, search by title and author, details, rename, a new cover, a deletion with Undo. Books and shelves move by drag, by menu and by key. A new book opens at once, untitled. The covers are a port of `covers.js` of NEO at `f559fd1` (MIT): the same seed gives the same cover, and the title is real text. `shelves.toml` keeps the shelves; `docs/FILE-FORMAT.md` describes it, `author`, `cover_seed` and `deleted-books/`.
+
+**Point T-1, the portal.** Observed in the installed Flatpak in CI ([run](https://github.com/paolo-santucci/stesura/actions/runs/51989274931), commit `cd5b364`, `flatpak/check-portal-folder.py`): in a folder of the document portal an atomic replacement works, a saved book is read back, and a change from outside is seen. Read in the source of xdg-desktop-portal and GLib, versions 1.18 to 1.22 of the first: `flock` answers ENOSYS there, so the lock of a book falls back to a local one, which does not hold against another computer; inotify does not see a change from outside, hence the 10 seconds; the trash portal refuses such a folder. The deleted book then goes to `deleted-books` in the library, and a toast says so.
+
+**Open for the owner.** LIB-04 and STO-12 say that a book stays in the library when the trash is not available. The build keeps it in `deleted-books` instead. The question is with the owner; the requirements were not changed.
+
+**Means of capture.** `tests/capture_mockups.py --only 18,19,20` on Xvfb, X11 without a window manager, in the development container: 1440 x 900 for the shelf, 660 x 640 for the first start, debug build, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 18 | CANON GAP | Header, shelves, tiles, covers and word counts match. The heading of a shelf has a small arrow that opens its commands (bible 6.6). Absent because they come later: New screenplay (Milestone 14S), the goal bar (Milestone 14). The seeds differ, so the covers do |
+| 19 | CANON GAP | As 18, in the dark scheme |
+| 20 | CANON GAP | Heading, sample, two rows, Continue and dots match. The fonts are those the owner decided, not those of the mockup; the other three pages have no mockup (bible 6.9) |
+
+Mockup 29 was compared with one build, not kept, that drew the covers from the seeds of the mockup: the seven pictures and the seven type layouts are the same. The lower part of the second row was outside the window.
+
+**Evidence.** Development container, debug build, synthetic data. The application smoke has two new scenarios: Bookshelf (new, rename, cover, shelves, order, search, delete, Undo, a change from outside) and Start (first start, next start, missing library, another folder). The keyboard smoke makes a book with the button and with Ctrl+N, opens one, searches, and recovers a save. It found a defect: Escape left the focus nowhere useful when the search closed; now it goes to the book that was found. 424 application unit tests, Clippy with `-D warnings`, rustfmt and the Python contract tests passed. The core tests ran in CI. The scenarios were written after the code they test and, apart from that defect, were not seen to fail.
+
+**Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script, the zoom of the library (LIB-06), which no lane of Milestone 13 has.
+
+**Next step.** The owner's answer about deleted books and the review of the pull request.

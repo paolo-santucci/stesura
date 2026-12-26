@@ -34,7 +34,8 @@ pub(super) trait PageSurface {
     /// Scrolls the caret into view, away from the edges when it was out of it.
     fn reveal_caret(&self);
 
-    /// Scrolls to the top of the chapter `index`, which holds the caret.
+    /// Brings the first page of chapter `index` to the middle of the window, or
+    /// its top into view when the page is taller. The chapter can be a new one.
     fn show_chapter(&self, index: usize);
 
     /// The area of the character at buffer `offset`, which can be out of sight.
@@ -83,22 +84,8 @@ impl PageSurface for ManuscriptView {
         self.scroll_to_mark(&caret, REVEAL_MARGIN, false, 0.0, 0.0);
     }
 
-    /// Shows the chapter from the desk above its sheet (mockup 01). A window too
-    /// low for it keeps the first line at its middle.
     fn show_chapter(&self, index: usize) {
-        let (Some(sheet), Some(start)) = (self.sheet_rect_of(index), self.chapter_start(index))
-        else {
-            return;
-        };
-        let line = self.iter_location(&start);
-        let desk = f64::from(self.theme().desk_top) * ManuscriptView::zoom(self);
-        let room = f64::from(line.y()) - sheet.top + desk;
-        // GTK aligns a point of the line with the same point of the window, so the
-        // height that the fraction divides is the window's less the line's.
-        let height = f64::from((self.visible_rect().height() - line.height()).max(1));
-        let align = (room / height).min(0.5);
-        let caret = self.buffer().get_insert();
-        self.scroll_to_mark(&caret, 0.0, true, 0.0, align);
+        ManuscriptView::show_chapter(self, index);
     }
 
     fn character_area(&self, offset: i32) -> Option<gdk::Rectangle> {

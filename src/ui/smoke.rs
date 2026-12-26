@@ -12,6 +12,7 @@ mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+mod new_page;
 mod output;
 #[cfg(feature = "page-views")]
 mod page_views;
@@ -99,6 +100,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     editor_modules::run_all();
     continuous_editor::run_all();
     fast_input::run_all();
+    new_page::run_all();
     author_tools::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]

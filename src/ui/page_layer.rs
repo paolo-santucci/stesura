@@ -92,6 +92,15 @@ impl PageLayer {
             .update_property(&[gtk::accessible::Property::Label(title)]);
     }
 
+    /// Leaves the small line and the title out, for a view whose content has
+    /// headings of its own. `name` names the sheet for assistive technology.
+    pub(super) fn hide_heading(&self, name: &str) {
+        self.kicker.set_visible(false);
+        self.title.set_visible(false);
+        self.sheet
+            .update_property(&[gtk::accessible::Property::Label(name)]);
+    }
+
     /// Follows the zoom of the page: the type sizes come with the page
     /// stylesheet, the sheet, its padding and the desk around it are set here.
     pub(super) fn set_zoom(&self, zoom: f64) {
@@ -104,7 +113,12 @@ impl PageLayer {
         self.paper.set_margin_end(scaled(theme.pad_x));
         self.paper.set_margin_top(scaled(theme.pad_top));
         self.paper.set_margin_bottom(scaled(theme.pad_bottom));
-        self.content.set_margin_top(scaled(theme.pad_top / 2));
+        let under_heading = if self.title.is_visible() {
+            theme.pad_top / 2
+        } else {
+            0
+        };
+        self.content.set_margin_top(scaled(under_heading));
         self.clamp.set_margin_top(scaled(theme.desk_top));
         self.clamp.set_margin_bottom(scaled(theme.desk_top));
     }

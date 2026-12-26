@@ -262,6 +262,26 @@ Accessibility: the page is one text region exposed to Orca with paragraph, headi
 
 Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a focusable grid item announced as "Chapter ⟨n⟩, ⟨title⟩, ⟨k⟩ scenes" or "Scene ⟨title⟩".
 
+### 6.5.1 Outline list (OUT-04, mockup 16)
+
+One sheet of the page layer without its small line and title; the lines are written in place.
+
+| Part | Token |
+|---|---|
+| Chapter number | `page.ornament`, body font 1.6 em, right-aligned in 30 px |
+| Section bullet | `page.ornament`, in a 24 px column that starts under the titles |
+| Title | `page.ink`, body font 1.05 em |
+| Sketch | `page.ink`, body font 0.88 em italic; the words in place of an empty one in `page.ink-muted` |
+| Word counts | caption, numeric, `page.ink-muted`; "words" only for a chapter |
+| Line with the focus | accent at 15 %, `radius.small` |
+| Space | 12 px above a chapter, 4 px and 10 px inside a line |
+
+The number and the bullet are buttons that go to the text. The keys act on the line with the focus: Enter, Alt+Enter, Tab, Shift+Tab, Shift+Ctrl+↑/↓, Ctrl+Enter; ↑ and ↓ go from field to field; Ctrl+Tab leaves the list. The context menu of a line has the same commands, and the shortcuts window lists the keys under Structure. The caret of the manuscript follows the line, so the panes do too. Undo stays in the view for a change the view shows.
+
+<!-- CANON GAP (M8, mockup 16): the mockup gives sections a title; the format has none (docs/FILE-FORMAT.md). Decision: 2026-12-26, assumed: a section line is its sketch or, without one, the first words of its text in quotes. -->
+
+<!-- CANON GAP (M8, OUT-03): the HIG keeps Alt for the system and mnemonics, and OUT-03 names Alt+Enter. Decision: 2026-12-26, assumed: the approved requirement wins; the key acts only in the structure view and the menu has the command. -->
+
 ### 6.6 Bookshelf (LIB-02)
 
 Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated cover: title in the book's body font on `page.sheet` with `page.ornament` rule. Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf.

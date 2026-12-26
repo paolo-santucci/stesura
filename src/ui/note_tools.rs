@@ -439,19 +439,15 @@ impl NoteTools {
         };
         let weak = Rc::downgrade(self);
         let anchor = anchor.downgrade();
-        self.outline.open(
-            &place,
-            &gettext("What happens here"),
-            &text,
-            move |answer| {
+        self.outline
+            .open(&place, &gettext("Sketch"), &text, move |answer| {
                 if let (Some(this), Answer::Text(text)) = (weak.upgrade(), answer) {
                     this.write_outline(chapter, &text);
                 }
                 if let Some(anchor) = anchor.upgrade() {
                     anchor.grab_focus();
                 }
-            },
-        );
+            });
     }
 
     fn write_outline(&self, chapter: Uuid, text: &str) {

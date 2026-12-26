@@ -521,8 +521,7 @@ fn show_note(widgets: &RowWidgets, row: &Row) {
     let text = if empty { &prompt } else { &row.note };
     widgets.note_text.set_attributes(Some(&look));
     widgets.note_text.set_label(&text.replace('\n', " "));
-    let name =
-        gettext("Note on {chapter}").replace("{chapter}", &chapter_label::numbered(row.number));
+    let name = chapter_label::sketch_name(&chapter_label::numbered(row.number));
     widgets.note.update_property(&[
         gtk::accessible::Property::Label(&name),
         gtk::accessible::Property::Description(text),

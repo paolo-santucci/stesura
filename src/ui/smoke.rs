@@ -13,6 +13,7 @@ mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
+mod structure;
 
 use super::window::{build_window, Workspace};
 use adw::prelude::*;
@@ -91,6 +92,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     editor_modules::run_all();
     continuous_editor::run_all();
     author_tools::run_all();
+    structure::run_all();
     save_failure::run_all();
     preferences::run_all();
     window.close();

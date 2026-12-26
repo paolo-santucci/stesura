@@ -1,0 +1,440 @@
+//! The commands of the structure view, without GTK (OUT-03 to OUT-05).
+//!
+//! The list and the cards show the same lines and give the same commands. A
+//! [`Command`] on a [`Line`] is planned against the outline on screen into one
+//! [`Edit`], and [`apply`] makes that edit one session call and so one Undo step.
+
+use gettextrs::gettext;
+use stesura_core::editing_session::{
+    EditOutcome, EditingSession, HistoryStep, SessionError, StructuralRequest,
+};
+use stesura_core::manuscript::{OutlineChapter, OutlineSection, Position, SectionPlace};
+use uuid::Uuid;
+
+use super::step_render::step_of;
+
+/// A line of the structure: a chapter or one of its sections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Line {
+    Chapter(Uuid),
+    Section(SectionPlace),
+}
+
+impl Line {
+    /// The chapter the line is, or is in.
+    pub(super) fn chapter(self) -> Uuid {
+        match self {
+            Self::Chapter(chapter) => chapter,
+            Self::Section(place) => place.chapter,
+        }
+    }
+}
+
+/// What the author asks of a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Command {
+    NewChapter,
+    NewSection,
+    /// Tab: a chapter goes under the one above, a section gets one after it.
+    Indent,
+    ToSection,
+    ToChapter,
+    MoveUp,
+    MoveDown,
+}
+
+/// One change of the structure, tied to the book as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Edit {
+    NewChapter {
+        after: Uuid,
+    },
+    NewSection(SectionPlace),
+    MoveChapter {
+        chapter: Uuid,
+        destination: usize,
+    },
+    /// The index of `to` is counted without the moved section.
+    MoveSection {
+        from: SectionPlace,
+        to: SectionPlace,
+    },
+    SectionToChapter(SectionPlace),
+    ChapterToSection {
+        chapter: Uuid,
+        into: Uuid,
+    },
+}
+
+/// What a command comes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Plan {
+    Run(Edit),
+    /// There is nothing to do, and nothing to tell.
+    Nothing,
+    /// The first chapter has none above it to go under.
+    FirstChapter,
+    /// The first section of a chapter is where the chapter starts.
+    FirstSection,
+}
+
+impl Plan {
+    /// Why the command does not apply, for a toast.
+    pub(super) fn refusal(self) -> Option<String> {
+        match self {
+            Self::Run(_) | Self::Nothing => None,
+            Self::FirstChapter => Some(gettext(
+                "The first chapter cannot become a section: there is no chapter above it.",
+            )),
+            Self::FirstSection => Some(gettext("The first section already starts its chapter.")),
+        }
+    }
+}
+
+/// The section of `outline` at `place`.
+pub(super) fn section_of(
+    outline: &[OutlineChapter],
+    place: SectionPlace,
+) -> Option<&OutlineSection> {
+    let chapter = outline.iter().find(|chapter| chapter.id == place.chapter)?;
+    chapter.sections.get(place.index)
+}
+
+/// Where a section added at the end of `chapter` goes. A chapter that lists no
+/// section is one text, which becomes the section before the new one.
+pub(super) fn end_of(chapter: &OutlineChapter) -> SectionPlace {
+    SectionPlace {
+        chapter: chapter.id,
+        index: chapter.sections.len().max(1),
+    }
+}
+
+/// Whether the author has put nothing in `chapter` yet.
+fn is_untouched(chapter: &OutlineChapter) -> bool {
+    chapter.title.is_none()
+        && chapter.sketch.is_empty()
+        && chapter.words == 0
+        && chapter.sections.is_empty()
+}
+
+/// Ties `command` on `line` to `outline`.
+pub(super) fn plan(outline: &[OutlineChapter], line: Line, command: Command) -> Plan {
+    let chapter = line.chapter();
+    let Some(index) = outline.iter().position(|c| c.id == chapter) else {
+        return Plan::Nothing;
+    };
+    let own = &outline[index];
+    match (command, line) {
+        // An untouched chapter ends the run of new ones.
+        (Command::NewChapter, _) if is_untouched(own) => Plan::Nothing,
+        (Command::NewChapter, _) => Plan::Run(Edit::NewChapter { after: chapter }),
+        (Command::NewSection, Line::Chapter(_)) => Plan::Run(Edit::NewSection(end_of(own))),
+        (Command::NewSection | Command::Indent, Line::Section(place)) => {
+            Plan::Run(Edit::NewSection(SectionPlace {
+                index: place.index + 1,
+                ..place
+            }))
+        }
+        (Command::Indent | Command::ToSection, Line::Chapter(_)) => match index.checked_sub(1) {
+            Some(above) => Plan::Run(Edit::ChapterToSection {
+                chapter,
+                into: outline[above].id,
+            }),
+            None => Plan::FirstChapter,
+        },
+        (Command::ToChapter, Line::Section(place)) => match place.index {
+            0 => Plan::FirstSection,
+            _ => Plan::Run(Edit::SectionToChapter(place)),
+        },
+        (Command::ToSection, Line::Section(_)) | (Command::ToChapter, Line::Chapter(_)) => {
+            Plan::Nothing
+        }
+        (Command::MoveUp, _) => step_up(outline, index, line),
+        (Command::MoveDown, _) => step_down(outline, index, line),
+    }
+}
+
+/// One place towards the start: the first section of a chapter goes to the end
+/// of the chapter above.
+fn step_up(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
+    let above = index.checked_sub(1);
+    match (line, above) {
+        (Line::Chapter(chapter), Some(destination)) => Plan::Run(Edit::MoveChapter {
+            chapter,
+            destination,
+        }),
+        (Line::Section(from), _) if from.index > 0 => Plan::Run(Edit::MoveSection {
+            from,
+            to: SectionPlace {
+                index: from.index - 1,
+                ..from
+            },
+        }),
+        (Line::Section(from), Some(above)) => Plan::Run(Edit::MoveSection {
+            from,
+            to: end_of(&outline[above]),
+        }),
+        (_, None) => Plan::Nothing,
+    }
+}
+
+/// One place towards the end: the last section of a chapter goes to the start of
+/// the chapter below.
+fn step_down(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
+    let below = outline.get(index + 1);
+    match (line, below) {
+        (Line::Chapter(chapter), Some(_)) => Plan::Run(Edit::MoveChapter {
+            chapter,
+            destination: index + 1,
+        }),
+        (Line::Section(from), _) if from.index + 1 < outline[index].sections.len() => {
+            Plan::Run(Edit::MoveSection {
+                from,
+                to: SectionPlace {
+                    index: from.index + 1,
+                    ..from
+                },
+            })
+        }
+        (Line::Section(from), Some(below)) => Plan::Run(Edit::MoveSection {
+            from,
+            to: SectionPlace {
+                chapter: below.id,
+                index: 0,
+            },
+        }),
+        (_, None) => Plan::Nothing,
+    }
+}
+
+/// What an edit did: the step the page follows and the line it left.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Applied {
+    pub(super) step: HistoryStep,
+    pub(super) line: Line,
+}
+
+/// Runs `edit` as one history step. `None` when it changed nothing.
+///
+/// # Errors
+/// The [`SessionError`] of the session call. A rejected edit changed nothing.
+pub(super) fn apply(
+    session: &mut EditingSession,
+    edit: Edit,
+) -> Result<Option<Applied>, SessionError> {
+    let (step, line) = match edit {
+        Edit::NewChapter { after } => {
+            let offset = session.manuscript().chapter_len(after);
+            let step = session.execute(StructuralRequest::Split {
+                chapter: after,
+                offset: offset.map_err(SessionError::Rejected)?,
+            })?;
+            let chapters = session.manuscript().chapters();
+            let index = chapters.iter().position(|chapter| chapter.id() == after);
+            let made = index.and_then(|index| chapters.get(index + 1));
+            let line = made.map_or(after, |chapter| chapter.id());
+            (step, Line::Chapter(line))
+        }
+        Edit::NewSection(place) => {
+            let (place, outcome) = session
+                .insert_section(place)
+                .map_err(SessionError::Rejected)?;
+            (step_of(outcome), Line::Section(place))
+        }
+        Edit::MoveChapter {
+            chapter,
+            destination,
+        } => {
+            let step = session.execute(StructuralRequest::Reorder {
+                chapter,
+                destination,
+            })?;
+            (step, Line::Chapter(chapter))
+        }
+        Edit::MoveSection { from, to } => {
+            let outcome = session
+                .move_section(from, to)
+                .map_err(SessionError::Rejected)?;
+            let caret = match &outcome {
+                EditOutcome::Applied { caret, .. } => Some(*caret),
+                _ => None,
+            };
+            let line = caret.map_or(Line::Section(to), |caret| line_at(session, caret));
+            (step_of(outcome), line)
+        }
+        Edit::SectionToChapter(place) => {
+            let step = session.section_to_chapter(place)?;
+            let made = step.as_ref().map_or(place.chapter, |s| s.caret.chapter);
+            (step, Line::Chapter(made))
+        }
+        Edit::ChapterToSection { chapter, into } => {
+            let step = session.chapter_to_section(chapter, into)?;
+            let line = step
+                .as_ref()
+                .map_or(Line::Chapter(chapter), |step| line_at(session, step.caret));
+            (step, line)
+        }
+    };
+    Ok(step.map(|step| Applied { step, line }))
+}
+
+/// The line that holds `position`: its section or, in a chapter that lists none,
+/// the chapter.
+pub(super) fn line_at(session: &EditingSession, position: Position) -> Line {
+    let outline = session.manuscript().outline_of(position.chapter);
+    let section = outline
+        .as_ref()
+        .and_then(|chapter| chapter.section_at(position.offset));
+    section.map_or(Line::Chapter(position.chapter), |section| {
+        Line::Section(section.place)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stesura_core::editing_session::{EditSource, SketchOf, TextEdit};
+    use stesura_core::storage::Library;
+
+    /// Three chapters: one text, then two sections, then nothing.
+    fn session() -> (tempfile::TempDir, EditingSession, [Uuid; 3]) {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let book = library.create("Book", "en-US").unwrap();
+        let first = book.manifest.chapters[0].id;
+        let mut session = EditingSession::open(library, book.manifest.book.id).unwrap();
+        let _ = apply(&mut session, Edit::NewChapter { after: first }).unwrap();
+        let second = session.manuscript().chapters()[1].id();
+        let _ = apply(&mut session, Edit::NewChapter { after: second }).unwrap();
+        let third = session.manuscript().chapters()[2].id();
+        for (chapter, text) in [(first, "Tide"), (second, "Lamp")] {
+            let place = Position { chapter, offset: 0 };
+            let edit = TextEdit {
+                start: place,
+                end: place,
+                text,
+                source: EditSource::Typing,
+            };
+            let _ = session.replace(edit).unwrap();
+        }
+        let end = SectionPlace {
+            chapter: second,
+            index: 1,
+        };
+        let made = apply(&mut session, Edit::NewSection(end)).unwrap().unwrap();
+        assert_eq!(made.line, Line::Section(end));
+        (root, session, [first, second, third])
+    }
+
+    fn at(chapter: Uuid, index: usize) -> SectionPlace {
+        SectionPlace { chapter, index }
+    }
+
+    #[test]
+    fn enter_makes_one_chapter_and_stops_on_an_untouched_one() {
+        let (_root, mut session, [first, second, third]) = session();
+        let outline = session.manuscript().outline();
+        assert_eq!(
+            plan(&outline, Line::Section(at(second, 0)), Command::NewChapter),
+            Plan::Run(Edit::NewChapter { after: second })
+        );
+        assert_eq!(
+            plan(&outline, Line::Chapter(third), Command::NewChapter),
+            Plan::Nothing
+        );
+        let made = apply(&mut session, Edit::NewChapter { after: first })
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            made.line,
+            Line::Chapter(session.manuscript().chapters()[1].id())
+        );
+    }
+
+    #[test]
+    fn tab_tucks_a_chapter_under_the_one_above_and_adds_a_section_after_a_section() {
+        let (_root, session, [first, second, _]) = session();
+        let outline = session.manuscript().outline();
+        let indent = |line| plan(&outline, line, Command::Indent);
+        assert_eq!(indent(Line::Chapter(first)), Plan::FirstChapter);
+        assert_eq!(
+            indent(Line::Chapter(second)),
+            Plan::Run(Edit::ChapterToSection {
+                chapter: second,
+                into: first
+            })
+        );
+        assert_eq!(
+            indent(Line::Section(at(second, 0))),
+            Plan::Run(Edit::NewSection(at(second, 1)))
+        );
+    }
+
+    #[test]
+    fn shift_tab_opens_a_chapter_except_where_one_starts_already() {
+        let (_root, mut session, [_, second, _]) = session();
+        let outline = session.manuscript().outline();
+        let promote = |line| plan(&outline, line, Command::ToChapter);
+        assert_eq!(promote(Line::Section(at(second, 0))), Plan::FirstSection);
+        assert!(promote(Line::Section(at(second, 0))).refusal().is_some());
+        assert_eq!(promote(Line::Chapter(second)), Plan::Nothing);
+        let edit = Edit::SectionToChapter(at(second, 1));
+        assert_eq!(promote(Line::Section(at(second, 1))), Plan::Run(edit));
+        let made = apply(&mut session, edit).unwrap().unwrap();
+        assert_eq!(
+            made.line,
+            Line::Chapter(session.manuscript().chapters()[2].id())
+        );
+    }
+
+    #[test]
+    fn moving_goes_through_the_sections_and_across_chapters() {
+        let (_root, mut session, [first, second, third]) = session();
+        let outline = session.manuscript().outline();
+        let run = |line, command| plan(&outline, line, command);
+        assert_eq!(run(Line::Chapter(first), Command::MoveUp), Plan::Nothing);
+        assert_eq!(run(Line::Chapter(third), Command::MoveDown), Plan::Nothing);
+        assert_eq!(
+            run(Line::Section(at(second, 1)), Command::MoveUp),
+            Plan::Run(Edit::MoveSection {
+                from: at(second, 1),
+                to: at(second, 0)
+            })
+        );
+        // The chapter above is one text, so the section goes after it.
+        let up = Edit::MoveSection {
+            from: at(second, 0),
+            to: at(first, 1),
+        };
+        assert_eq!(
+            run(Line::Section(at(second, 0)), Command::MoveUp),
+            Plan::Run(up)
+        );
+        assert_eq!(
+            run(Line::Section(at(second, 1)), Command::MoveDown),
+            Plan::Run(Edit::MoveSection {
+                from: at(second, 1),
+                to: at(third, 0)
+            })
+        );
+        let moved = apply(&mut session, up).unwrap().unwrap();
+        assert_eq!(moved.line, Line::Section(at(first, 1)));
+        assert_eq!(session.manuscript().outline()[0].sections.len(), 2);
+    }
+
+    #[test]
+    fn a_chapter_that_becomes_a_section_is_found_by_its_line() {
+        let (_root, mut session, [first, second, _]) = session();
+        let sketch = SketchOf::Chapter(second);
+        assert!(session.write_sketch(sketch, "The lamp").unwrap());
+        let edit = Edit::ChapterToSection {
+            chapter: second,
+            into: first,
+        };
+        let made = apply(&mut session, edit).unwrap().unwrap();
+        assert_eq!(made.line, Line::Section(at(first, 1)));
+        let outline = session.manuscript().outline();
+        let section = section_of(&outline, at(first, 1)).unwrap();
+        assert_eq!(section.sketch, "The lamp");
+    }
+}

@@ -233,6 +233,31 @@ impl PageTheme {
     }
 }
 
+/// The rules of the Outline (bible 6.5.1): lines written on the paper, with their
+/// sizes in em of the list, which [`zoom_rule`] zooms. The line that has the
+/// focus has the accent behind it, half as strong as a selection in it. A sketch
+/// has the height of a line from the start: a text view of no height never lays
+/// its text out, and so never asks for more.
+fn outline_rules(theme: &PageTheme) -> String {
+    format!(
+        ".page-surface .outline-line {{\n  margin: 0 -10px;\n  padding: 4px 10px;\n  border-radius: 6px;\n}}\n\
+         .page-surface .outline-line:focus-within {{\n  background-color: alpha(@accent_bg_color, 0.15);\n}}\n\
+         .page-surface .outline-title, .page-surface .outline-number, .page-surface .sketch, .page-surface .sketch-prompt {{\n  \
+         font-family: Gelasio, Georgia, serif;\n}}\n\
+         .page-surface .outline-title, .page-surface .sketch, .page-surface .sketch text {{\n  \
+         color: {ink};\n  background-color: transparent;\n}}\n\
+         .page-surface .outline-title {{\n  font-size: 1.05em;\n}}\n\
+         .page-surface .outline-title placeholder, .page-surface .sketch-prompt {{\n  color: {muted};\n}}\n\
+         .page-surface .sketch, .page-surface .sketch-prompt {{\n  font-size: 0.88em;\n  font-style: italic;\n}}\n\
+         .page-surface .sketch {{\n  min-height: 1.6em;\n}}\n\
+         .page-surface .outline-mark {{\n  min-width: 24px;\n  min-height: 24px;\n  padding: 0;\n  \
+         font-weight: normal;\n}}\n\
+         .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n",
+        ink = theme.ink.css(),
+        muted = theme.ink_muted.css(),
+    )
+}
+
 /// Clamps `zoom` to 50 %..200 %; a NaN gives 100 %.
 pub(super) fn clamp_zoom(zoom: f64) -> f64 {
     if zoom.is_nan() {
@@ -338,7 +363,9 @@ fn action_rule(theme: &PageTheme) -> String {
 pub(super) fn zoom_rule(zoom: f64) -> String {
     format!(
         "textview.page-surface, .page-surface .page-text {{\n  font-size: {:.3}pt;\n}}\n\
+         .page-surface .page-list {{\n  font-size: {:.3}pt;\n}}\n\
          .page-surface .page-title {{\n  font-size: {:.3}pt;\n}}\n",
+        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom),
         BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom),
         TITLE_SCALE * BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom)
     )
@@ -347,6 +374,7 @@ pub(super) fn zoom_rule(zoom: f64) -> String {
 /// The whole text of the page provider: theme rules, then the zoom rule.
 pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
+    css.push_str(&outline_rules(theme));
     css.push_str(&zoom_rule(zoom));
     css
 }

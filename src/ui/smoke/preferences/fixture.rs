@@ -82,7 +82,7 @@ fn assert_shell_only(report: &HostsReport) {
 fn assert_with_fixture(report: &HostsReport) {
     assert_eq!(
         report.views,
-        ["manuscript", "fixture-view", "notes", "darlings"]
+        ["manuscript", "fixture-view", "notes", "outline", "darlings"]
     );
     assert_eq!(report.margin[..SHELL_MARGIN.len()], SHELL_MARGIN);
     assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);

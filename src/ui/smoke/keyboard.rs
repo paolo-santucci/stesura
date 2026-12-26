@@ -34,6 +34,7 @@ const FOCUS_NAMES: &[&str] = &[
     "go-to",
     // The views besides the page, and the popover that edits a short note.
     "notes-page",
+    "structure-page",
     "darlings-page",
     "note-popover",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their

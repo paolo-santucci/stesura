@@ -141,13 +141,15 @@ impl Workspace {
             next(self);
             return;
         };
-        // The position is remembered before the page goes, whatever the answer.
-        let navigation = self
+        // The position is remembered before the page goes, whatever the answer,
+        // and a title that is still being typed goes to the book first.
+        let tools = self
             .shell
             .borrow()
             .as_ref()
-            .map(|shell| shell.navigation().clone());
-        if let Some(navigation) = navigation {
+            .map(|shell| (shell.structure().clone(), shell.navigation().clone()));
+        if let Some((structure, navigation)) = tools {
+            structure.commit_fields();
             navigation.leave_book();
         }
         self.closing.set(true);

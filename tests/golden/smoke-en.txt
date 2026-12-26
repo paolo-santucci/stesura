@@ -11,6 +11,7 @@ Continuous editor: chapter headings in the accessibility tree
 Placeholders: insert, remind, walk, follow cut text, resolve, never in the reading text
 Darlings: cut a selection, delete a chapter, restore, choose a place, Undo
 Notes: outline, chapter and book pages, Undo across views, kept on a move
+Outline: write in place, new, tuck, promote, move, go to the text, Undo in the view
 Save failure: banner, retry, reconcile, guarded close
 Preferences: absent with no optional module
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

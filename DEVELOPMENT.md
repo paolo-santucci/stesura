@@ -1834,3 +1834,27 @@ Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12
 **Evidence.** Development container, debug build, synthetic data: 1003, 3 and 1 core tests passed. The tests were written with their code and were not seen failing for it, except one that failed for an error of its own.
 
 **Open.** Nothing of this is reachable from the interface yet; lanes 8-B to 8-D follow.
+
+## Milestone 8 mockup check and the Outline, lane 8-B (2026-12-26)
+
+Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; MC-01 and MC-02 for the list, MC-04; gap G-12.
+
+**Changes.**
+- New view Structure (Struttura), Ctrl+3, between Notes and Darlings; Darlings is now Ctrl+4. It shows the Outline (Scaletta): titles and sketches written in place, words, first words of the text where a sketch is empty.
+- Keys on the line with the focus, one table for the view and the shortcuts window (`src/ui/structure_keys.rs`): Enter new chapter, Alt+Enter new section, Tab makes a chapter a section or adds a section, Shift+Tab makes a section a chapter, Shift+Ctrl+Up and Down move, Ctrl+Enter goes to the text. The context menu of a line has the same commands. A second Enter on an untouched chapter makes none; a conversion that is not possible is told by a toast.
+- `src/ui/structure_edit.rs` plans each command against the outline without GTK; the Corkboard will use the same commands.
+- Undo and Redo stay in the view when the view shows the change, and otherwise go where they went before. A title that is still being typed is written before Undo, before a command and before the book closes.
+
+**Decisions assumed** (reversible): the design bible 6.5.1 records two gaps, sections without a title and Alt+Enter. Focusing a line moves the caret of the manuscript to it, so the panes and the chapter commands act on that line.
+
+**Evidence.** Development container, debug build, synthetic data. Green: 396 application tests, the application smoke (new scenario `src/ui/smoke/structure.rs`; equal to its golden file apart from the accessibility bus line), the keyboard smoke, which presses every key of the list and checks the saved files, Clippy with `-D warnings`, rustfmt, the Python contract tests. The tests were written with their code and were not seen failing for it.
+
+**Means of capture.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, debug build, compared by eye. The container has neither the fonts nor the blue accent of the mockups.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 16 | CANON GAP | A section has no title in the format, so its line is its sketch; decision assumed 2026-12-26, design bible 6.5.1. The switch Cards / List comes with lane 8-C, parts and the dedication with M13. The rest matches: number, title, sketch, words, highlighted line, hint. |
+
+**Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
+
+**Next step.** Lane 8-C, the Corkboard.

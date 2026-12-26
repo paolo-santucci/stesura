@@ -26,6 +26,7 @@ use super::go_to_place::GoToPlace;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
+use super::structure_keys;
 
 /// Reads the places Go to lists after the chapters.
 type PlaceSource = Rc<dyn Fn() -> Vec<GoToPlace>>;
@@ -932,6 +933,7 @@ impl NavigationActions {
         if let Some(editor) = self.editor.upgrade() {
             extras.extend(editor.page().hosts.views.shortcuts());
         }
+        extras.extend(structure_keys::shortcuts());
         extras
     }
 

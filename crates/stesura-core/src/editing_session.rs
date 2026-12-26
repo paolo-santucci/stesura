@@ -13,7 +13,7 @@
 //! own `impl EditingSession` block there.
 
 use crate::document::model::PlaceholderId;
-use crate::manuscript::{Manuscript, Position, Projection};
+use crate::manuscript::{Manuscript, Mark, Position, Projection};
 use crate::storage::{Library, Manifest, OpenedBook};
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -40,6 +40,7 @@ mod reconcile;
 mod scene_commands;
 mod span_map;
 mod structure;
+mod typing_help;
 mod user_action;
 pub use boundary::{BoundaryKey, BoundaryOutcome, BoundaryRefusal};
 pub use change_report::{ChangeReport, ChapterChange, HistoryStep, NotePlace, NoteSubject, Place};
@@ -161,6 +162,9 @@ pub struct EditingSession {
     /// The placeholder inserted by the latest history entry, whose first
     /// reminder belongs to that entry.
     fresh_placeholder: Option<PlaceholderId>,
+    /// Where the words of an emphasis typed in Markdown end, and its marks, until the
+    /// next edit: what is typed there does not take them.
+    emphasis_end: Option<(Position, &'static [Mark])>,
 }
 
 impl EditingSession {
@@ -199,6 +203,7 @@ impl EditingSession {
             origin,
             deletion_run: None,
             fresh_placeholder: None,
+            emphasis_end: None,
         })
     }
 
@@ -358,6 +363,11 @@ impl EditingSession {
         let outcome = self.live.replace(start, end, text)?;
         if outcome.changes.is_empty() {
             return Ok(EditOutcome::Unchanged);
+        }
+        if let Some((at, marks)) = self.emphasis_end.take() {
+            if source == EditSource::Typing && (start, end) == (at, at) {
+                typing_help::unmark(&mut self.live, at, text, marks);
+            }
         }
         // A selection across chapters also removes the separators it covers.
         let removed = outcome

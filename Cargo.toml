@@ -45,6 +45,7 @@ page-views = ["stesura-core/page-views"]
 stesura-core = { path = "crates/stesura-core" }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_9"] }
+pango = { version = "0.22", features = ["v1_56"] }
 serde.workspace = true
 toml.workspace = true
 uuid.workspace = true

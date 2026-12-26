@@ -15,7 +15,8 @@
 use crate::ui::book_editor::BookEditor;
 use crate::ui::flush_pump::{decide_pump, PumpDecision};
 use crate::ui::save_banner::{BannerAction, BannerModel};
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::RefCell;
@@ -90,7 +91,7 @@ impl Rig {
         }
         let id = opened.manifest.book.id;
         let chapters = opened.manifest.chapters.iter().map(|c| c.id).collect();
-        let (window, state) = build_window(&app, library);
+        let (window, state) = scenario_window(&app, library);
         state.open_book(id);
         assert!(state.current.borrow().is_some(), "the book opens");
         Rig {

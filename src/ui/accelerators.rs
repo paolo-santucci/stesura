@@ -356,6 +356,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.fullscreen",
+        accelerators: &["F11"],
+        scope: Scope::Window,
+        label: || gettext("Fullscreen"),
+        section: Section::View,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.preview",
         accelerators: &["<Primary><Shift>p"],
         scope: Scope::Window,
@@ -383,7 +391,15 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         action: "win.show-shortcuts",
         accelerators: &["<Primary>question"],
         scope: Scope::Window,
-        label: || gettext("Keyboard shortcuts"),
+        label: || gettext("Keyboard Shortcuts"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.about",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("About Stesura"),
         section: Section::General,
         overrides_text_view: false,
     },
@@ -698,6 +714,8 @@ mod tests {
             "win.export",
             "win.preferences",
             "win.show-shortcuts",
+            "win.about",
+            "win.fullscreen",
             "win.library",
         ];
 
@@ -786,6 +804,7 @@ mod tests {
             "win.split-chapter",
             "win.merge-previous",
             "win.delete-chapter",
+            "win.about",
         ];
         for entry in SHORTCUTS {
             assert_eq!(

@@ -3,10 +3,12 @@
 //! Each run has a private temporary directory that holds its source, its output
 //! and its messages, and that is gone when the call returns, whatever happened.
 //! The child gets an absolute program path, an empty environment and that
-//! directory as its root, so it reads nothing else of the author's but fonts.
+//! directory as its root, so it reads nothing else of the author's but fonts. The
+//! fonts of Stesura come first, whatever is installed on the computer.
 
 use super::composition::Composition;
 use super::destination::Destination;
+use crate::fonts;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -81,6 +83,8 @@ pub struct RenderedPages {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Typst {
     program: PathBuf,
+    /// The folder of the fonts of Stesura, if it is there.
+    fonts: Option<PathBuf>,
     time_limit: Duration,
 }
 
@@ -101,6 +105,7 @@ impl Typst {
             .find(|candidate| is_executable(candidate))
             .map(|program| Self {
                 program,
+                fonts: fonts::directory(),
                 time_limit: TIME_LIMIT,
             })
     }
@@ -205,10 +210,12 @@ impl Typst {
         // A file and not a pipe: nobody has to empty it while the child runs.
         let messages = work.join(MESSAGES_FILE);
         let stderr = File::create(&messages).map_err(ExportError::Working)?;
-        let mut child = Command::new(&self.program)
-            .arg("compile")
-            .arg("--root")
-            .arg(work)
+        let mut command = Command::new(&self.program);
+        command.arg("compile").arg("--root").arg(work);
+        if let Some(fonts) = &self.fonts {
+            command.arg("--font-path").arg(fonts);
+        }
+        let mut child = command
             .args(options)
             .arg(&source)
             .arg(output)
@@ -315,6 +322,7 @@ mod tests {
         assert!(writer.wait().unwrap().success());
         Typst {
             program,
+            fonts: Some(PathBuf::from("/fonts")),
             time_limit: Duration::from_secs(20),
         }
     }
@@ -346,7 +354,7 @@ mod tests {
         let (arguments, work) = (lines.next().unwrap(), lines.next().unwrap());
         assert_eq!(
             arguments,
-            format!("compile --root {work} {work}/book.typ {work}/book.pdf")
+            format!("compile --root {work} --font-path /fonts {work}/book.typ {work}/book.pdf")
         );
         assert!(!Path::new(work).exists(), "the working directory is gone");
         assert!(!seen.contains("HOME="), "{seen}");
@@ -426,6 +434,7 @@ mod tests {
     fn a_run_that_hangs_is_stopped() {
         let root = tempfile::tempdir().unwrap();
         let typst = Typst {
+            fonts: None,
             time_limit: Duration::from_millis(50),
             ..fake(root.path(), "exec sleep 60")
         };
@@ -457,6 +466,7 @@ mod tests {
     fn a_missing_program_is_told_apart() {
         let typst = Typst {
             program: "/nonexistent/typst".into(),
+            fonts: None,
             time_limit: TIME_LIMIT,
         };
         let root = tempfile::tempdir().unwrap();

@@ -14,6 +14,9 @@ pub(in crate::ui) struct Slot {
     /// The visible heading, translated when called; `None` for a section
     /// that is separated but not titled.
     pub(in crate::ui) heading: Option<fn() -> String>,
+    /// True for a slot that is a menu of its own behind its heading. Commands that
+    /// also have a key or a place on the page, so that the menu fits the window.
+    pub(in crate::ui) is_submenu: bool,
 }
 
 /// The host id of the view switcher; slot id of its items.
@@ -36,38 +39,51 @@ pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
 /// The order given to an id the table does not list: after every ranked id.
 pub(in crate::ui) const UNRANKED: u32 = u32::MAX;
 
-/// The sections of the main menu (mockup 12). The Page group is built only
-/// when an entry exists, so its heading is a msgid that is not shown yet.
+/// The sections of the main menu (mockup 12). A group is there
+/// only while it has an entry.
 pub(in crate::ui) const MAIN_MENU: &[Slot] = &[
     Slot {
         id: "page",
         order: 100,
         heading: Some(|| gettext("Page")),
+        is_submenu: false,
+    },
+    // Apart from the profiles of the page: each is one choice of its own.
+    Slot {
+        id: "layout",
+        order: 150,
+        heading: Some(|| gettext("Layout")),
+        is_submenu: false,
     },
     Slot {
         id: "view",
         order: 200,
         heading: None,
+        is_submenu: false,
     },
     Slot {
         id: "format",
         order: 300,
         heading: Some(|| gettext("Format")),
+        is_submenu: true,
     },
     Slot {
         id: "chapter",
         order: 400,
         heading: Some(|| gettext("Chapter")),
+        is_submenu: true,
     },
     Slot {
         id: "output",
         order: 500,
         heading: None,
+        is_submenu: false,
     },
     Slot {
         id: "app",
         order: 900,
         heading: None,
+        is_submenu: false,
     },
 ];
 
@@ -77,21 +93,25 @@ pub(in crate::ui) const ROW_MENU: &[Slot] = &[
         id: "edit",
         order: 100,
         heading: None,
+        is_submenu: false,
     },
     Slot {
         id: "order",
         order: 200,
         heading: None,
+        is_submenu: false,
     },
     Slot {
         id: "export",
         order: 300,
         heading: None,
+        is_submenu: false,
     },
     Slot {
         id: "darlings",
         order: 400,
         heading: None,
+        is_submenu: false,
     },
 ];
 
@@ -172,9 +192,12 @@ mod tests {
     }
 
     #[test]
-    fn main_menu_is_ordered_unique_and_titles_only_page_format_chapter() {
+    fn main_menu_is_ordered_unique_and_titles_only_its_choices_and_submenus() {
         let ids: Vec<_> = MAIN_MENU.iter().map(|slot| slot.id).collect();
-        assert_eq!(ids, ["page", "view", "format", "chapter", "output", "app"]);
+        assert_eq!(
+            ids,
+            ["page", "layout", "view", "format", "chapter", "output", "app"]
+        );
         assert!(MAIN_MENU
             .windows(2)
             .all(|pair| pair[0].order < pair[1].order));
@@ -183,7 +206,7 @@ mod tests {
             .filter(|slot| slot.heading.is_some())
             .map(|slot| slot.id)
             .collect();
-        assert_eq!(titled, ["page", "format", "chapter"]);
+        assert_eq!(titled, ["page", "layout", "format", "chapter"]);
     }
 
     #[test]

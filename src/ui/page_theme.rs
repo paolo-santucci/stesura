@@ -6,15 +6,18 @@
 //! [`page_stylesheet`] produces from the same value, so both share one source
 //! of truth. Chrome CSS (`style.rs`) holds no colour literal.
 //!
-//! Paper is the only profile the author can select (OQ-M6-10); Night is
-//! declared so later work only has to expose it. The Light profile, the
-//! Brighter Interface variant and the wider sheet settings belong to the
-//! page-profile preferences of M13 and are not declared yet. Zoom is a layout scale on top of the system text scale and is
-//! regenerated as one rule (`zoom_rule`) in the same provider.
+//! What the author chose comes from [`look`]; until a profile is chosen the page
+//! follows the system, Night with the dark style and Light with the light one. Zoom
+//! is a layout scale on top of the system text scale and is regenerated as one rule
+//! (`zoom_rule`) in the same provider.
 
 use std::cell::RefCell;
 
 use gtk::gdk;
+use stesura_core::page_look::{PageProfile as Profile, PageWidth};
+use stesura_core::page_style::{BodyFont, DropCap};
+
+use super::look::{self, Look};
 
 /// Lowest zoom of the page layer (bible 4.4).
 pub(super) const ZOOM_MIN: f64 = 0.5;
@@ -22,14 +25,12 @@ pub(super) const ZOOM_MIN: f64 = 0.5;
 pub(super) const ZOOM_MAX: f64 = 2.0;
 /// Zoom at start and after Ctrl+0.
 pub(super) const ZOOM_DEFAULT: f64 = 1.0;
-/// `type.body.size` of the page tokens (bible 4.3), in pixels at zoom 1. One
-/// em of the page: the head space, the indents and the scene breaks are
-/// multiples of it.
-pub(super) const BODY_SIZE_PX: f64 = 17.0;
 /// `type.body.line-height` of the page tokens (bible 4.3), in em.
 pub(super) const BODY_LINE_HEIGHT: f64 = 1.75;
-/// The font of the text on the page, and what stands in for it (bible 4.3).
-pub(super) const BODY_FONTS: &str = "Gelasio, Georgia, serif";
+/// What stands in for a body font that cannot be loaded (bible 4.3).
+const FALLBACK_FONTS: &str = "Georgia, serif";
+/// The class of the paper of the views beside the manuscript.
+pub(super) const PANE_PAGE: &str = "pane-page";
 /// Size of the title of a page view, in em of the body: that of a chapter title.
 const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
@@ -62,13 +63,6 @@ impl Color {
             1.0,
         )
     }
-}
-
-/// The page profile (UX-05). Independent of the chrome's colour scheme.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Profile {
-    Paper,
-    Night,
 }
 
 /// The contrast variant of bible 4.5.
@@ -134,13 +128,24 @@ pub(super) struct PageTheme {
     pub(super) sheet: Color,
     pub(super) ink: Color,
     pub(super) ink_muted: Color,
+    /// `page.ink-muted` in the Outline, the Notes and the Darlings views, which have
+    /// a Brighter Interface of their own (UX-06).
+    pub(super) pane_muted: Color,
     pub(super) ink_dim: Color,
     pub(super) ornament: Color,
     /// The line under a misspelled word (`mark.spelling`): the error colour of
     /// libadwaita on a light or a dark background, as the sheet is.
     pub(super) spelling: Color,
+    /// How much of the ink the marks of non-breaking characters have (`mark.nb-space`,
+    /// bible 4.2); `None` while the author does not ask for them.
+    pub(super) break_marks: Option<f32>,
     pub(super) placeholder: PlaceholderLook,
     pub(super) sheet_edge: SheetEdge,
+    pub(super) font: BodyFont,
+    pub(super) drop_cap: DropCap,
+    /// `type.body.size`, in pixels at zoom 1. One em of the page: the head space,
+    /// the indents and the scene breaks are multiples of it.
+    pub(super) body_px: f64,
     /// Sheet width in logical pixels at zoom 100 %.
     pub(super) page_width: i32,
     pub(super) pad_x: i32,
@@ -176,6 +181,9 @@ const PAPER_INK: Color = Color::rgb(0x1c, 0x1c, 0x1c);
 const PAPER_INK_MUTED: Color = Color::rgb(0x6a, 0x66, 0x5e);
 const PAPER_INK_DIM: Color = Color::rgb(0x8c, 0x8b, 0x8a);
 const PAPER_ORNAMENT: Color = Color::rgb(0x7c, 0x5d, 0x26);
+/// `page.ink-muted` under Brighter Interface (bible 4.5).
+const PAPER_INK_BRIGHTER: Color = Color::rgb(0x5f, 0x5a, 0x4f);
+const NIGHT_INK_BRIGHTER: Color = Color::rgb(0xa3, 0x9d, 0x8f);
 const NIGHT_SHEET: Color = Color::rgb(0x23, 0x22, 0x21);
 const NIGHT_INK: Color = Color::rgb(0xd6, 0xd2, 0xc6);
 const NIGHT_INK_MUTED: Color = Color::rgb(0x91, 0x8b, 0x7d);
@@ -187,10 +195,65 @@ const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 const BLACK: Color = Color::rgb(0x00, 0x00, 0x00);
 
 impl PageTheme {
-    /// Paper as the system settings of the moment have it.
-    pub(super) fn of_system() -> Self {
+    /// The page as the author and the system settings of the moment have it.
+    pub(super) fn current() -> Self {
         let style = adw::StyleManager::default();
-        Self::new(Profile::Paper, Contrast::of_system(), style.is_dark())
+        Self::of(&look::current(), Contrast::of_system(), style.is_dark())
+    }
+
+    /// The page of `look`. Without a chosen profile it follows the system: Night with
+    /// `dark_scheme`, Light without.
+    pub(super) fn of(look: &Look, contrast: Contrast, dark_scheme: bool) -> Self {
+        let followed = if dark_scheme {
+            Profile::Night
+        } else {
+            Profile::Light
+        };
+        let profile = look.device.profile.unwrap_or(followed);
+        let mut theme = Self::new(profile, contrast, dark_scheme);
+        theme.font = look.library.body_font;
+        theme.drop_cap = look.library.drop_cap;
+        theme.body_px = f64::from(look.device.text_size.pixels());
+        theme.break_marks = look.device.show_marks.then_some(match profile {
+            Profile::Night => 0.22,
+            Profile::Paper | Profile::Light => 0.15,
+        });
+        (theme.page_width, theme.pad_x) = match look.device.page_width {
+            PageWidth::Regular => (720, 72),
+            PageWidth::Wide => (900, 56),
+            PageWidth::Wider => (1080, 40),
+        };
+        // High contrast has the ink itself, which nothing makes brighter.
+        if contrast == Contrast::Standard {
+            let brighter = match profile {
+                Profile::Night => NIGHT_INK_BRIGHTER,
+                Profile::Paper | Profile::Light => PAPER_INK_BRIGHTER,
+            };
+            if look.device.brighter_writing {
+                theme.ink_muted = brighter;
+            }
+            if look.device.brighter_panes {
+                theme.pane_muted = brighter;
+            }
+        }
+        theme
+    }
+
+    /// The colour of the marks of non-breaking characters, when they show.
+    pub(super) fn break_mark_colour(&self) -> Option<gdk::RGBA> {
+        self.break_marks
+            .map(|alpha| self.ink.rgba().with_alpha(alpha))
+    }
+
+    /// The families of the body font and of what stands in for it, for Pango.
+    #[cfg(feature = "page-views")]
+    pub(super) fn font_families(&self) -> String {
+        format!("{}, {FALLBACK_FONTS}", self.font.family())
+    }
+
+    /// The same, for a stylesheet.
+    pub(super) fn css_fonts(&self) -> String {
+        format!("\"{}\", {FALLBACK_FONTS}", self.font.family())
     }
 
     /// The colours of a card. High contrast has the ink on the sheet, with the
@@ -248,6 +311,18 @@ impl PageTheme {
                     border: None,
                 },
             ),
+            Profile::Light => (
+                Desk::Fixed(Color::rgb(0xef, 0xed, 0xe8)),
+                PAPER_SHEET,
+                PAPER_INK,
+                PAPER_INK_MUTED,
+                PAPER_INK_DIM,
+                PAPER_ORNAMENT,
+                SheetEdge {
+                    shadow_alpha: None,
+                    border: Some(Color::rgb(0xe2, 0xdf, 0xd8)),
+                },
+            ),
             Profile::Night => (
                 Desk::Fixed(Color::rgb(0x19, 0x19, 0x19)),
                 NIGHT_SHEET,
@@ -267,14 +342,19 @@ impl PageTheme {
             sheet,
             ink,
             ink_muted,
+            pane_muted: ink_muted,
             ink_dim,
             ornament,
             spelling: match profile {
-                Profile::Paper => LIGHT_ERROR,
+                Profile::Paper | Profile::Light => LIGHT_ERROR,
                 Profile::Night => DARK_ERROR,
             },
+            break_marks: None,
             placeholder: PLACEHOLDER,
             sheet_edge,
+            font: BodyFont::default(),
+            drop_cap: DropCap::default(),
+            body_px: 17.0,
             page_width: 720,
             pad_x: 72,
             pad_top: 70,
@@ -293,6 +373,7 @@ impl PageTheme {
                 theme.sheet = high_sheet;
                 theme.ink = high_ink;
                 theme.ink_muted = high_ink;
+                theme.pane_muted = high_ink;
                 // Focus-mode dimming is replaced by a margin bar in this mode.
                 theme.ink_dim = high_ink;
                 theme.ornament = high_ink;
@@ -309,10 +390,10 @@ impl PageTheme {
             }
         }
         // The desk of Paper is dark behind a light sheet, so its ink would be lost
-        // on it; the desk of Night is as dark as the sheet.
+        // on it; the desks of Night and Light are like their sheets.
         theme.desk_ink = match profile {
             Profile::Paper => theme.sheet,
-            Profile::Night => theme.ink,
+            Profile::Night | Profile::Light => theme.ink,
         };
         theme
     }
@@ -328,7 +409,7 @@ fn outline_rules(theme: &PageTheme) -> String {
         ".page-surface .outline-line {{\n  margin: 0 -10px;\n  padding: 4px 10px;\n  border-radius: 6px;\n}}\n\
          .page-surface .outline-line:focus-within {{\n  background-color: alpha(@accent_bg_color, 0.15);\n}}\n\
          .page-surface .outline-title, .page-surface .outline-number, .page-surface .outline-mark .section-letter, .page-surface .sketch, .page-surface .sketch-prompt {{\n  \
-         font-family: Gelasio, Georgia, serif;\n}}\n\
+         font-family: {fonts};\n}}\n\
          .page-surface .outline-title, .page-surface .sketch, .page-surface .sketch text {{\n  \
          color: {ink};\n  background-color: transparent;\n}}\n\
          .page-surface .outline-title {{\n  font-size: 1.05em;\n}}\n\
@@ -339,8 +420,17 @@ fn outline_rules(theme: &PageTheme) -> String {
          font-weight: normal;\n}}\n\
          .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n\
          .page-surface .outline-mark .section-letter {{\n  font-size: 0.88em;\n}}\n",
+        fonts = theme.css_fonts(),
         ink = theme.ink.css(),
-        muted = theme.ink_muted.css(),
+        muted = theme.pane_muted.css(),
+    )
+}
+
+/// The muted ink of the Outline, the Notes and the Darlings views.
+fn pane_muted_rule(theme: &PageTheme) -> String {
+    format!(
+        ".page-surface .{PANE_PAGE} .page-muted, .page-surface .page-title {{\n  color: {};\n}}\n",
+        theme.pane_muted.css()
     )
 }
 
@@ -410,7 +500,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          textview.page-surface label {{\n  line-height: normal;\n}}\n\
          textview.page-surface popover {{\n  line-height: normal;\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n{edge}}}\n\
-         .page-surface .page-muted, .page-surface .page-title {{\n  color: {muted};\n}}\n\
+         .page-surface .page-muted {{\n  color: {muted};\n}}\n\
          .page-surface .page-note {{\n  font-style: italic;\n  line-height: {line_height}em;\n}}\n\
          .page-surface .page-dismiss {{\n  font-size: 0.8em;\n  font-weight: normal;\n  min-height: 0;\n  margin-top: 0.4em;\n  padding: 2px 8px;\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
@@ -421,7 +511,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
         mark_background = mark.background.css(),
         mark_text = mark.text.css(),
         ink = theme.ink.css(),
-        fonts = BODY_FONTS,
+        fonts = theme.css_fonts(),
         line_height = BODY_LINE_HEIGHT,
         sheet = theme.sheet.css(),
         muted = theme.ink_muted.css(),
@@ -457,17 +547,18 @@ fn action_rule(theme: &PageTheme) -> String {
 /// The one zoom rule: the body size times `zoom` (clamped to 50 %..200 %).
 ///
 /// The size is in points, which GTK scales with the system text scale; at
-/// scale 1 it is [`BODY_SIZE_PX`]. Only the text matches, not the desk around
+/// scale 1 it is the size of `theme` in pixels. Only the text matches, not the desk around
 /// it, so the zoom is applied once and every widget on the page inherits the
 /// zoomed size. The title of a page view is [`TITLE_SCALE`] times that.
-pub(super) fn zoom_rule(zoom: f64) -> String {
+pub(super) fn zoom_rule(theme: &PageTheme, zoom: f64) -> String {
+    let size = theme.body_px * POINTS_PER_PX * clamp_zoom(zoom);
     format!(
         "textview.page-surface, .page-surface .page-text {{\n  font-size: {:.3}pt;\n}}\n\
          .page-surface .page-list {{\n  font-size: {:.3}pt;\n}}\n\
          .page-surface .page-title {{\n  font-size: {:.3}pt;\n}}\n",
-        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom),
-        BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom),
-        TITLE_SCALE * BODY_SIZE_PX * POINTS_PER_PX * clamp_zoom(zoom)
+        size,
+        size,
+        TITLE_SCALE * size
     )
 }
 
@@ -478,7 +569,8 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     css.push_str(&desk_message_rule(theme));
     #[cfg(feature = "cards")]
     css.push_str(&super::cards::rules(theme, zoom));
-    css.push_str(&zoom_rule(zoom));
+    css.push_str(&pane_muted_rule(theme));
+    css.push_str(&zoom_rule(theme, zoom));
     css
 }
 
@@ -520,6 +612,7 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::Path;
+    use stesura_core::page_look::TextSize;
 
     fn channel(value: u8) -> f64 {
         let c = f64::from(value) / 255.0;
@@ -552,9 +645,72 @@ mod tests {
     }
 
     #[test]
-    fn the_body_size_is_seventeen_pixels() {
-        // Bible 4.3 `type.body.size`: the em of every head and paragraph rule.
-        assert_eq!(BODY_SIZE_PX, 17.0);
+    fn the_page_follows_the_system_until_the_author_chooses_a_profile() {
+        let mut look = Look::default();
+        let of = |look: &Look, dark| PageTheme::of(look, Contrast::Standard, dark).sheet_edge;
+        let own = |profile, dark| PageTheme::new(profile, Contrast::Standard, dark).sheet_edge;
+        assert_eq!(of(&look, true), own(Profile::Night, true));
+        assert_eq!(of(&look, false), own(Profile::Light, false));
+        look.device.profile = Some(Profile::Paper);
+        for dark in [false, true] {
+            assert_eq!(of(&look, dark), own(Profile::Paper, dark));
+        }
+    }
+
+    #[test]
+    fn the_look_gives_the_size_the_width_and_the_font() {
+        let mut look = Look::default();
+        let theme = PageTheme::of(&look, Contrast::Standard, false);
+        // Bible 4.3 `type.body.size` and 4.4.
+        assert_eq!(
+            (theme.body_px, theme.page_width, theme.pad_x),
+            (17.0, 720, 72)
+        );
+        look.device.text_size = TextSize::new(20);
+        look.device.page_width = PageWidth::Wider;
+        look.library.body_font = BodyFont::Jost;
+        let theme = PageTheme::of(&look, Contrast::Standard, false);
+        assert_eq!(
+            (theme.body_px, theme.page_width, theme.pad_x),
+            (20.0, 1080, 40)
+        );
+        let css = page_stylesheet(&theme, 1.0);
+        assert!(css.contains("font-family: \"Jost*\", Georgia, serif;"));
+        assert!(!css.contains("Gelasio"));
+        assert!(css.contains("font-size: 15.000pt;"));
+    }
+
+    #[test]
+    fn brighter_interface_has_one_setting_for_the_text_and_one_for_the_panes() {
+        let mut look = Look::default();
+        look.device.brighter_panes = false;
+        for (profile, plain, bright) in [
+            (Profile::Paper, "#6a665e", "#5f5a4f"),
+            (Profile::Light, "#6a665e", "#5f5a4f"),
+            (Profile::Night, "#918b7d", "#a39d8f"),
+        ] {
+            look.device.profile = Some(profile);
+            for (writing, panes) in [(false, true), (true, false)] {
+                look.device.brighter_writing = writing;
+                look.device.brighter_panes = panes;
+                let theme = PageTheme::of(&look, Contrast::Standard, false);
+                let ink = |is_bright: bool| if is_bright { bright } else { plain };
+                assert_eq!(theme.ink_muted.css(), ink(writing));
+                assert_eq!(theme.pane_muted.css(), ink(panes));
+                assert!(contrast(theme.ink_muted, theme.sheet) >= 4.5);
+            }
+            let high = PageTheme::of(&look, Contrast::High, false);
+            assert_eq!(high.ink_muted, high.ink);
+        }
+    }
+
+    #[test]
+    fn light_is_the_paper_sheet_on_a_light_desk() {
+        let light = PageTheme::new(Profile::Light, Contrast::Standard, true);
+        assert_eq!(light.desk, Desk::Fixed(Color::rgb(0xef, 0xed, 0xe8)));
+        assert_eq!((light.sheet, light.ink), (PAPER_SHEET, PAPER_INK));
+        assert_eq!(light.sheet_edge.shadow_alpha, None);
+        assert_eq!(light.sheet_edge.border, Some(Color::rgb(0xe2, 0xdf, 0xd8)));
     }
 
     #[test]
@@ -580,7 +736,7 @@ mod tests {
 
     #[test]
     fn every_profile_keeps_text_readable() {
-        for profile in [Profile::Paper, Profile::Night] {
+        for profile in Profile::ALL {
             let theme = PageTheme::new(profile, Contrast::Standard, false);
             assert!(contrast(theme.ink, theme.sheet) >= 10.0, "{profile:?} ink");
             assert!(
@@ -704,21 +860,34 @@ mod tests {
 
     #[test]
     fn zoom_rule_differs_by_zoom_and_scopes_to_page_surface() {
-        assert_ne!(zoom_rule(1.5), zoom_rule(1.0));
-        assert!(zoom_rule(1.0).starts_with("textview.page-surface, .page-surface .page-text {"));
+        assert_ne!(
+            zoom_rule(&PageTheme::paper(), 1.5),
+            zoom_rule(&PageTheme::paper(), 1.0)
+        );
+        assert!(zoom_rule(&PageTheme::paper(), 1.0)
+            .starts_with("textview.page-surface, .page-surface .page-text {"));
         // The title of a page view: 1.6 times the body.
-        assert!(zoom_rule(1.0).contains("font-size: 20.400pt;"));
+        assert!(zoom_rule(&PageTheme::paper(), 1.0).contains("font-size: 20.400pt;"));
         // 17 px are 12.75 pt.
-        assert!(zoom_rule(1.0).contains("font-size: 12.750pt;"));
-        assert!(zoom_rule(0.5).contains("font-size: 6.375pt;"));
-        assert!(zoom_rule(2.0).contains("font-size: 25.500pt;"));
+        assert!(zoom_rule(&PageTheme::paper(), 1.0).contains("font-size: 12.750pt;"));
+        assert!(zoom_rule(&PageTheme::paper(), 0.5).contains("font-size: 6.375pt;"));
+        assert!(zoom_rule(&PageTheme::paper(), 2.0).contains("font-size: 25.500pt;"));
     }
 
     #[test]
     fn zoom_clamps_to_fifty_through_two_hundred_percent() {
-        assert_eq!(zoom_rule(0.49), zoom_rule(0.5));
-        assert_eq!(zoom_rule(2.01), zoom_rule(2.0));
-        assert_eq!(zoom_rule(f64::NAN), zoom_rule(1.0));
+        assert_eq!(
+            zoom_rule(&PageTheme::paper(), 0.49),
+            zoom_rule(&PageTheme::paper(), 0.5)
+        );
+        assert_eq!(
+            zoom_rule(&PageTheme::paper(), 2.01),
+            zoom_rule(&PageTheme::paper(), 2.0)
+        );
+        assert_eq!(
+            zoom_rule(&PageTheme::paper(), f64::NAN),
+            zoom_rule(&PageTheme::paper(), 1.0)
+        );
         assert_eq!(clamp_zoom(0.0), 0.5);
         assert_eq!(clamp_zoom(9.0), 2.0);
     }
@@ -728,14 +897,14 @@ mod tests {
         let theme = PageTheme::paper();
         let both = page_stylesheet(&theme, 1.5);
         assert!(both.starts_with(&stylesheet(&theme)));
-        assert!(both.ends_with(&zoom_rule(1.5)));
+        assert!(both.ends_with(&zoom_rule(&PageTheme::paper(), 1.5)));
     }
 
     #[test]
     fn a_message_on_the_desk_is_readable_on_every_desk() {
         // `@view_bg_color` of the dark scheme, the only one that Paper takes it in.
         let dark_view = Color::rgb(0x1d, 0x1d, 0x20);
-        for profile in [Profile::Paper, Profile::Night] {
+        for profile in Profile::ALL {
             for level in [Contrast::Standard, Contrast::High] {
                 for dark_scheme in [false, true] {
                     let theme = PageTheme::new(profile, level, dark_scheme);

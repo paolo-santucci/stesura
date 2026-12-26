@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:23+0000\n"
+"POT-Creation-Date: 2026-12-26 18:58+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -406,6 +406,10 @@ msgstr "Riduci"
 msgid "Reset zoom"
 msgstr "Ripristina zoom"
 
+#: src/ui/accelerators.rs
+msgid "Fullscreen"
+msgstr "Schermo intero"
+
 #: src/ui/accelerators.rs src/ui/preview_dialog.rs
 msgid "Preview"
 msgstr "Anteprima"
@@ -419,8 +423,12 @@ msgid "Preferences"
 msgstr "Preferenze"
 
 #: src/ui/accelerators.rs
-msgid "Keyboard shortcuts"
+msgid "Keyboard Shortcuts"
 msgstr "Scorciatoie da tastiera"
+
+#: src/ui/accelerators.rs
+msgid "About Stesura"
+msgstr "Informazioni su Stesura"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
 #: src/ui/outline_list.rs
@@ -997,8 +1005,45 @@ msgid "Page"
 msgstr "Pagina"
 
 #: src/ui/hosts/slots.rs
+msgid "Layout"
+msgstr "Disposizione"
+
+#: src/ui/hosts/slots.rs
 msgid "Chapter"
 msgstr "Capitolo"
+
+#: src/ui/about_dialog.rs
+msgid ""
+"The page follows the light or dark style of the system, or the profile you "
+"choose: Paper, Night or Light."
+msgstr ""
+"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che "
+"scegli: Carta, Notte o Chiaro."
+
+#: src/ui/about_dialog.rs
+msgid ""
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
+msgstr ""
+"Sei caratteri per il testo e tre stili di capolettera, sulle pagine, "
+"nell’anteprima e nel PDF."
+
+#: src/ui/about_dialog.rs
+msgid "The page fills the whole screen with F11."
+msgstr "La pagina occupa tutto lo schermo con F11."
+
+#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr "Scrivere e organizzare libri"
+
+#: src/ui/about_dialog.rs
+msgid "Fonts"
+msgstr "Caratteri"
+
+#: src/ui/app_actions.rs
+msgid "Leave Fullscreen"
+msgstr "Esci da schermo intero"
 
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
@@ -1041,6 +1086,60 @@ msgid "Spelling"
 msgstr "Ortografia"
 
 #: src/ui/preferences/page_page.rs
+msgid "Follow System"
+msgstr "Segui il sistema"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Paper"
+msgstr "Carta"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Night"
+msgstr "Notte"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Light"
+msgstr "Chiaro"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Off"
+msgstr "Nessuno"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Literary"
+msgstr "Letterario"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Fantasy"
+msgstr "Fantasy"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Sci-Fi"
+msgstr "Fantascienza"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Regular"
+msgstr "Normale"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wide"
+msgstr "Larga"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wider"
+msgstr "Più larga"
+
+#: src/ui/preferences/page_page.rs
 msgid "13.5 × 21.5 cm"
 msgstr "13,5 × 21,5 cm"
 
@@ -1057,12 +1156,108 @@ msgid "15.2 × 22.9 cm"
 msgstr "15,2 × 22,9 cm"
 
 #: src/ui/preferences/page_page.rs
+msgid "Profile"
+msgstr "Profilo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Follows the system style unless you choose one"
+msgstr "Segue lo stile del sistema finché non ne scegli uno"
+
+#: src/ui/preferences/page_page.rs
+msgid "Body Font"
+msgstr "Carattere del testo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Drop Cap"
+msgstr "Capolettera"
+
+#: src/ui/preferences/page_page.rs
+msgid "In single and facing pages, the preview and the PDF"
+msgstr "Nelle pagine singole e affiancate, nell’anteprima e nel PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "{size} px"
+msgstr "{size} px"
+
+#: src/ui/preferences/page_page.rs
+msgid "Text Size"
+msgstr "Dimensione del testo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Width"
+msgstr "Larghezza della pagina"
+
+#: src/ui/preferences/page_page.rs
+msgid "Brighter Interface"
+msgstr "Interfaccia più luminosa"
+
+#: src/ui/preferences/page_page.rs
+msgid "Writing and Library"
+msgstr "Scrittura e libreria"
+
+#: src/ui/preferences/page_page.rs
+msgid "Make the quiet text of these views easier to read"
+msgstr "Rende più leggibile il testo attenuato di queste viste"
+
+#: src/ui/preferences/page_page.rs
+msgid "Outline, Notes and Darlings"
+msgstr "Scaletta, Note e Darlings"
+
+#: src/ui/preferences/page_page.rs
+msgid "The same for these views and for the side panes"
+msgstr "Lo stesso per queste viste e per i pannelli laterali"
+
+#: src/ui/preferences/page_page.rs
+msgid "Typing"
+msgstr "Digitazione"
+
+#: src/ui/preferences/page_page.rs
+msgid "Markdown Emphasis"
+msgstr "Enfasi Markdown"
+
+#: src/ui/preferences/page_page.rs
+msgid "Type *word* for italics and **word** for bold"
+msgstr "Scrivi *parola* per il corsivo e **parola** per il grassetto"
+
+#: src/ui/preferences/page_page.rs
+msgid "Smart Typography"
+msgstr "Tipografia intelligente"
+
+#: src/ui/preferences/page_page.rs
+msgid "Quotation marks, dashes and capitals in the language of the book"
+msgstr "Virgolette, lineette e maiuscole nella lingua del libro"
+
+#: src/ui/preferences/page_page.rs
+msgid "Show Non-Breaking Marks"
+msgstr "Mostra i segni non separabili"
+
+#: src/ui/preferences/page_page.rs
+msgid "Mark non-breaking spaces and soft hyphens"
+msgstr "Segnala gli spazi non separabili e i trattini facoltativi"
+
+#: src/ui/preferences/page_page.rs
+msgid "Preview and PDF"
+msgstr "Anteprima e PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "Chapter Titles Only"
+msgstr "Solo i titoli dei capitoli"
+
+#: src/ui/preferences/page_page.rs
+msgid "Leave the chapter number out where a chapter has a title"
+msgstr "Omette il numero nei capitoli che hanno un titolo"
+
+#: src/ui/preferences/page_page.rs
 msgid "Page Size"
 msgstr "Formato della pagina"
 
 #: src/ui/preferences/page_page.rs
 msgid "For single and facing pages, the preview and the PDF"
 msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
+
+#: src/ui/preferences/shortcuts_page.rs
+msgid "Shortcuts"
+msgstr "Scorciatoie"
 
 #: src/ui/project_window/main_menu.rs
 msgid "Main menu"
@@ -1420,11 +1615,6 @@ msgstr "Inserisci emoji"
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
-
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
-msgid "Write and organize books"
-msgstr "Scrivere e organizzare libri"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"

@@ -1,24 +1,37 @@
 // The look of a printed book: one title page, a new page for each chapter. The
 // composition calls these functions, gives the size of the page and never sets a
 // style itself. The margins are the same for every size.
-// "Libertinus Serif" is part of the Typst binary, so every computer gives the
-// same pages; other fonts are used only for characters it does not have.
+// The body font is one of those Stesura carries. "Libertinus Serif" is part of the
+// Typst binary, so every computer gives the same pages; it has the characters that
+// the body font does not, and other fonts have the rest.
+
+#let margin = 0.75in
+// From the baseline of a line to the top of its letters, whatever the font: every
+// body font gives the same number of lines on a page.
+#let line-top = 0.645em
+#let leading = 0.72em
 
 #let ornament = [\* #h(0.6em) \* #h(0.6em) \*]
 
-#let book(title: "", width: 0mm, height: 0mm, lang: none, region: none, body) = {
+#let book(title: "", width: 0mm, height: 0mm, font: "Libertinus Serif", lang: none, region: none, body) = {
   set document(title: title, date: none)
   set page(
     width: width,
     height: height,
-    margin: (x: 0.75in, top: 0.8in, bottom: 0.9in),
+    margin: (x: margin, top: 0.8in, bottom: 0.9in),
     footer: context {
       let number = counter(page).get().first()
       if number > 0 { align(center, text(size: 9pt, str(number))) }
     },
   )
-  set text(font: "Libertinus Serif", size: 11pt, ..if lang != none { (lang: lang, region: region) })
-  set par(justify: true, leading: 0.72em, spacing: 0.72em)
+  set text(
+    font: (font, "Libertinus Serif"),
+    size: 11pt,
+    top-edge: line-top,
+    bottom-edge: "baseline",
+    ..if lang != none { (lang: lang, region: region) },
+  )
+  set par(justify: true, leading: leading, spacing: leading)
 
   // The title page has no number, and the first chapter starts on page 1.
   counter(page).update(0)
@@ -29,7 +42,7 @@
 }
 
 // `bookmark` is the entry in the outline of the PDF; the page shows the number
-// and the title on two lines, as the editor does.
+// and the title on two lines, as the editor does, or the title alone.
 #let chapter(bookmark, number, title) = {
   pagebreak()
   show heading: it => block(above: 0pt, below: 3em, width: 100%, {
@@ -37,17 +50,53 @@
     set align(center)
     set par(justify: false)
     set text(weight: "regular", hyphenate: false)
-    text(size: 9.5pt, tracking: 0.12em, upper(number))
-    if title != none {
-      v(0.6em)
-      text(size: 17pt, title)
-    }
+    if number != none { text(size: 9.5pt, tracking: 0.12em, upper(number)) }
+    if number != none and title != none { v(0.6em) }
+    if title != none { text(size: 17pt, title) }
   })
   heading(level: 1, bookmark)
 }
 
 #let prose(body) = par(first-line-indent: (amount: 1.5em, all: true), body)
 #let flush(body) = par(first-line-indent: 0em, body)
+
+// The first paragraph of a chapter, with a large initial of the font `family` as
+// high as three lines, which draws `overhang` past its width. `words` are the rest
+// of the paragraph, each with the space after it.
+//
+// Typst does not let text flow around a shape, so the words that fit beside the
+// initial are counted: they make a paragraph of their own, whose lines but the
+// first are moved in by the room of the initial and whose last line is justified.
+// The initial stands in the first line, so that a reader of the PDF finds it before
+// the word it begins.
+#let opening(family, overhang, initial, ..words) = context {
+  let words = words.pos()
+  let width = page.width - 2 * margin
+  let pitch = (line-top + leading).to-absolute()
+  let letter(size) = text(
+    font: family, size: size, top-edge: "cap-height", bottom-edge: "baseline", hyphenate: false, initial,
+  )
+  // From the top of the letters of the first line to the baseline of the third.
+  let cap = measure(text(top-edge: "cap-height")[H]).height
+  let size = (2 * pitch + cap) / measure(letter(100pt)).height * 100pt
+  let room = measure(letter(size)).width + overhang.em * size + 0.35em.to-absolute()
+  let lines-height = 3 * pitch - leading.to-absolute()
+  let beside(count) = par(first-line-indent: 0em, hanging-indent: room, {
+    box(width: room, height: 0pt, place(top, dy: -cap, letter(size)))
+    // Without the last space, or the end of the line would not be justified.
+    words.slice(0, count).enumerate().map(((i, word)) => if i + 1 < count { word.join() } else { word.first() }).join()
+    if count < words.len() { linebreak(justify: true) }
+  })
+  let fits(count) = measure(beside(count), width: width).height < lines-height + 1pt
+  // The most words that fit: those up to `least` do, those up to `most` do not.
+  let (least, most) = (0, words.len() + 1)
+  while most - least > 1 {
+    let middle = calc.quo(least + most, 2)
+    if fits(middle) { least = middle } else { most = middle }
+  }
+  block(breakable: false, width: 100%, height: lines-height, above: leading, below: leading, beside(least))
+  if least < words.len() { par(first-line-indent: 0em, words.slice(least).flatten().join()) }
+}
 
 #let verse(..lines) = block(
   inset: (x: 2.5em),

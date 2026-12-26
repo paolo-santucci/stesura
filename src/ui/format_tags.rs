@@ -168,11 +168,22 @@ pub(super) fn poetry_margins(metrics: TagMetrics, left: i32, right: i32) -> (i32
     (left + inset, right + inset)
 }
 
-/// Gives the paragraph tags of `table` the sizes of `metrics`, so that a table
-/// in use follows the zoom. The side margins of a stanza are not set here: they
+/// Gives the tags of `table` the colours of `theme` and the sizes of `metrics`, so
+/// that a table in use follows the look and the zoom. The side margins of a stanza are not set here: they
 /// depend on the width of the view too ([`poetry_margins`]).
 pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metrics: TagMetrics) {
     let px = |value: f64| value.round() as i32;
+    for (name, colour) in [
+        (SCENE_BREAK, theme.ornament),
+        (KEPT_INLINE, theme.ink_muted),
+    ] {
+        if let Some(tag) = table.lookup(name) {
+            tag.set_foreground_rgba(Some(&colour.rgba()));
+        }
+    }
+    if let Some(tag) = table.lookup(SPELLING) {
+        tag.set_underline_rgba(Some(&theme.spelling.rgba()));
+    }
     if let Some(tag) = table.lookup(INDENT) {
         tag.set_indent(px(metrics.indent_px()));
     }
@@ -185,8 +196,8 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     }
 }
 
-/// Creates the tag table. Colours come from `theme`, sizes from `metrics`;
-/// [`apply_metrics`] changes the sizes of a table in use.
+/// Creates the tag table. The colours of `theme` and the sizes of `metrics` come from
+/// [`apply_metrics`], which also changes a table in use.
 pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::TextTagTable {
     let table = gtk::TextTagTable::new();
     let px = |value: f64| value.round() as i32;
@@ -216,7 +227,6 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .name(SCENE_BREAK)
             .indent(0)
             .justification(gtk::Justification::Center)
-            .foreground_rgba(&theme.ornament.rgba())
             .build(),
     );
     table.add(&gtk::TextTag::builder().name(CHAPTER_GAP).build());
@@ -249,7 +259,6 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
         &gtk::TextTag::builder()
             .name(KEPT_INLINE)
             .editable(false)
-            .foreground_rgba(&theme.ink_muted.rgba())
             .build(),
     );
     // Last, so that its line shows also on underlined text.
@@ -257,7 +266,6 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
         &gtk::TextTag::builder()
             .name(SPELLING)
             .underline(pango::Underline::Error)
-            .underline_rgba(&theme.spelling.rgba())
             .build(),
     );
     apply_metrics(&table, theme, metrics);

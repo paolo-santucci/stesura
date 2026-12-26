@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use gtk::glib;
 use stesura_core::layout::{Line, Pagination};
+use stesura_core::page_style::DropCap;
 
 use super::display::{Paragraph, Sketch};
 use super::typeset::{pixels, SetParagraph, Typesetter};
@@ -102,14 +103,22 @@ impl ChapterPages {
         for set in &kept {
             starts.push(at);
             first_lines.push(lines.len());
-            lines.extend(set.lines.iter().map(|line| Line {
-                source: at + line.source.start..at + line.source.end,
-                height: line.height,
-            }));
+            let first = lines.len();
+            lines.extend(
+                set.lines.iter().map(|line| {
+                    Line::new(at + line.source.start..at + line.source.end, line.height)
+                }),
+            );
+            // The initial is on one page with the lines beside it.
+            if set.initial.is_some() {
+                let beside = &lines[first..lines.len().min(first + DropCap::LINES)];
+                lines[first].room = beside.iter().map(|line| line.height).sum();
+            }
             at += set.len();
         }
         if let Some(first) = lines.first_mut() {
             first.height += head;
+            first.room += head;
         }
         let body = typesetter.body();
         let pagination = match pagination {

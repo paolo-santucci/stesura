@@ -167,5 +167,5 @@ pub(super) fn place_caret(editor: &Rc<BookEditor>, caret: Position) {
     };
     let buffer = editor.view().buffer();
     buffer.place_cursor(&buffer.iter_at_offset(gtk_offset(offset)));
-    editor.view().scroll_mark_onscreen(&buffer.get_insert());
+    editor.surface().reveal_caret();
 }

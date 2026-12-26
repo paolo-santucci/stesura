@@ -14,12 +14,14 @@
 pub(super) mod margin_host;
 pub(super) mod menu_host;
 pub(super) mod ordered;
+pub(super) mod page_host;
 pub(super) mod slots;
 pub(super) mod view_host;
 
 use margin_host::{MarginHost, MarginSection};
 use menu_host::{MenuEntry, MenuHost};
-use slots::{MAIN_MENU_HOST, MARGIN_HOST, ROW_MENU_HOST, VIEW_HOST};
+use page_host::{PageHost, PageItem};
+use slots::{MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, VIEW_HOST};
 use view_host::{ViewHost, ViewItem};
 
 /// Who registered an item. Removing by owner is how a module turns itself off
@@ -51,6 +53,8 @@ pub(super) enum HostError {
 pub(super) enum HostItem {
     /// A view of the switcher; slot `view`.
     View(ViewItem),
+    /// A layout of the text; slot `page`.
+    Page(PageItem),
     /// A section of the MARGIN pane; slot `margin`.
     Margin(MarginSection),
     /// An entry of a menu; slot `main-menu.<section>` or `row-menu.<group>`.
@@ -63,6 +67,8 @@ pub(super) enum HostItem {
 pub(super) struct HostsReport {
     /// The view ids.
     pub(super) views: Vec<&'static str>,
+    /// The ids of the page layouts of the modules.
+    pub(super) pages: Vec<&'static str>,
     /// The MARGIN section ids.
     pub(super) margin: Vec<&'static str>,
     /// The linked main menu sections, each with its entry ids.
@@ -71,7 +77,7 @@ pub(super) struct HostsReport {
     pub(super) row_menu: Vec<(&'static str, Vec<&'static str>)>,
 }
 
-/// The four hosts of one book window, addressed by slot id. Cloning shares
+/// The five hosts of one book window, addressed by slot id. Cloning shares
 /// the hosts.
 ///
 /// This type knows the host ids and nothing else: it names no feature and no
@@ -80,6 +86,8 @@ pub(super) struct HostsReport {
 pub(super) struct BookHosts {
     /// The view switcher.
     pub(super) views: ViewHost,
+    /// The layouts of the text.
+    pub(super) pages: PageHost,
     /// The MARGIN pane sections.
     pub(super) margin: MarginHost,
     /// The main menu.
@@ -89,7 +97,7 @@ pub(super) struct BookHosts {
 }
 
 impl BookHosts {
-    /// Registers `item` in the host that `slot` names: `view`, `margin`,
+    /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`,
     /// `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
@@ -113,6 +121,7 @@ impl BookHosts {
         };
         match (host, section, item) {
             (VIEW_HOST, None, HostItem::View(view)) => self.views.add(view),
+            (PAGE_HOST, None, HostItem::Page(page)) => self.pages.add(page),
             (MARGIN_HOST, None, HostItem::Margin(section)) => self.margin.add(section),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .main_menu
@@ -122,16 +131,17 @@ impl BookHosts {
                 .row_menu
                 .add(section, entry)
                 .map_err(|error| Self::full_slot(error, slot)),
-            (VIEW_HOST | MARGIN_HOST, None, _) => Err(wrong_kind()),
+            (VIEW_HOST | PAGE_HOST | MARGIN_HOST, None, _) => Err(wrong_kind()),
             (MAIN_MENU_HOST | ROW_MENU_HOST, Some(_), _) => Err(wrong_kind()),
             _ => Err(HostError::UnknownSlot(slot.to_owned())),
         }
     }
 
-    /// Removes every item of `owner` from the four hosts and returns how many
+    /// Removes every item of `owner` from the five hosts and returns how many
     /// were removed in total.
     pub(super) fn remove_owner(&self, owner: Owner) -> usize {
         self.views.remove_owner(owner)
+            + self.pages.remove_owner(owner)
             + self.margin.remove_owner(owner)
             + self.main_menu.remove_owner(owner)
             + self.row_menu.remove_owner(owner)
@@ -141,6 +151,7 @@ impl BookHosts {
     pub(super) fn describe(&self) -> HostsReport {
         HostsReport {
             views: self.views.ids(),
+            pages: self.pages.ids(),
             margin: self.margin.ids(),
             main_menu: self.main_menu.sections(),
             row_menu: self.row_menu.sections(),

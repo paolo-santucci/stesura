@@ -223,12 +223,16 @@ impl EditActions {
     /// phase of the page and keeps their sensitivity current.
     ///
     /// Installing again for another book replaces the actions of the first.
+    ///
+    /// `commit_fields` runs before Undo and Redo: a field outside the page can
+    /// hold text that is not in the book yet, which is the last thing done.
     pub(super) fn install(
         editor: &Rc<BookEditor>,
         map: &impl IsA<gio::ActionMap>,
         render: StepRenderer,
+        commit_fields: Rc<dyn Fn()>,
     ) -> Rc<Self> {
-        let shortcuts = bind_capture_shortcuts(editor.view().capture_shortcuts());
+        let shortcuts = bind_capture_shortcuts(editor.page().area.capture_shortcuts());
         // The handlers need the installed set to refresh it after they ran, so
         // the set is built cyclically and the closures hold a weak reference.
         let installed = Rc::new_cyclic(|set: &Weak<Self>| {
@@ -237,6 +241,7 @@ impl EditActions {
                 let action = gio::SimpleAction::new(kind.name(), None);
                 let set = set.clone();
                 let render = render.clone();
+                let commit_fields = commit_fields.clone();
                 action.connect_activate(move |_, _| {
                     let Some(set) = set.upgrade() else {
                         return;
@@ -245,7 +250,10 @@ impl EditActions {
                         return;
                     };
                     match kind {
-                        EditAction::Undo | EditAction::Redo => run_history(&editor, kind, &render),
+                        EditAction::Undo | EditAction::Redo => {
+                            commit_fields();
+                            run_history(&editor, kind, &render);
+                        }
                         _ => run_format(&editor, kind),
                     }
                     set.refresh_sensitivity();

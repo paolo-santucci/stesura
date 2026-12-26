@@ -82,7 +82,7 @@ pub(super) struct Placement {
 const PARKED_Y: i32 = -10_000;
 
 /// Told of a click on a head: its chapter and its area in the text view.
-type HeadClicked = Box<dyn Fn(Uuid, gdk::Rectangle)>;
+pub(super) type HeadClicked = Rc<dyn Fn(Uuid, gdk::Rectangle)>;
 
 /// The overlay label of a head, and the chapter it stands for now. A label is
 /// used again for another chapter, so its click reads the chapter when it comes.
@@ -133,7 +133,12 @@ impl ChapterHeads {
     /// Calls `listener` when a head is clicked. One listener: a later one
     /// replaces it.
     pub(super) fn connect_clicked(&self, listener: impl Fn(Uuid, gdk::Rectangle) + 'static) {
-        self.clicked.replace(Some(Box::new(listener)));
+        self.clicked.replace(Some(Rc::new(listener)));
+    }
+
+    /// The listener of the clicks, if there is one.
+    pub(super) fn clicked(&self) -> Option<HeadClicked> {
+        self.clicked.borrow().clone()
     }
 
     /// Makes the overlays match `chapters`, in order: removes the heads of

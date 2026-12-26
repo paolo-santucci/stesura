@@ -169,7 +169,7 @@ fn words_label(words: u64) -> String {
 }
 
 /// Formats `value` with the translated thousands separator.
-fn grouped(value: u64) -> String {
+pub(super) fn grouped(value: u64) -> String {
     let separator = pgettext("thousands separator", ",");
     let digits = value.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / DIGIT_GROUP);

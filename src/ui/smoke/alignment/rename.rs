@@ -313,12 +313,12 @@ fn rename_popover(editor: &crate::ui::book_editor::BookEditor) -> (gtk::Popover,
     rename_popover_of(editor).expect("the editor has a rename popover")
 }
 
-/// The rename popover under the text view and the entry inside it.
+/// The rename popover over the page and the entry inside it.
 fn rename_popover_of(
     editor: &crate::ui::book_editor::BookEditor,
 ) -> Option<(gtk::Popover, gtk::Entry)> {
     let mut popovers = Vec::new();
-    descendants::<gtk::Popover>(editor.view().upcast_ref(), &mut popovers);
+    descendants::<gtk::Popover>(editor.page().area.upcast_ref(), &mut popovers);
     // The popover of the placeholders is there too: only this one has an entry.
     popovers.into_iter().find_map(|popover| {
         let mut entries = Vec::new();

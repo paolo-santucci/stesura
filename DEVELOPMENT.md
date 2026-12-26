@@ -1819,6 +1819,21 @@ Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has n
 
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca.
 
+## Milestone 10, lanes 10-A and 10-B first step: page layout and page host (2026-12-26)
+
+Requirement IDs: PAG-01, PAG-02 (in part), FR-05, FR-27 (in part). No user-visible change.
+
+**Changes.**
+- 10-A, merged with PR #47: `stesura_core::layout` places measured lines on pages, in full or again after an edit from the first line that changed. It is the packing and the incremental reflow of the spike, and nothing else of it.
+- The window can show the text in more than one layout. `PageSurface` is what the commands ask of the widget that shows the text, `PageArea` holds the widget on screen, and the page host (`hosts/page_host.rs`, slot `page`) lets a module add layouts. `win.page-layout` exists only while a module offers one, so the application is as before.
+- Undo, Redo, Ctrl+PageUp/Down, the third Enter, zoom, Go to, the rename and placeholder popovers and the caret memory now reach the text through these, not through the continuous view. A scroll position is put back only in the layout it was taken in.
+
+**Evidence.** Development container, debug build, synthetic data. Workspace tests (389, 998, 3 and 1 passed), Clippy with `-D warnings`, rustfmt, the plain and fixture application smokes equal to their golden files, the plain and fixture keyboard smokes, the Python contract tests. The new scenario `smoke/hosts/pages.rs` was written after its code and was not seen failing.
+
+**Mockups.** Not captured again: no screen changes. No mockup shows page views.
+
+**Next step.** The paginated widget and its module (10-B to 10-D).
+
 ## Milestone 8, lane 8-A: the outline in the core (2026-12-26)
 
 Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12, G-13. The owner asked for Milestones 8 to 11 to be implemented in parallel, and settled the names of the views (specification section 6, design bible 6.3).
@@ -1834,6 +1849,48 @@ Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12
 **Evidence.** Development container, debug build, synthetic data: 1003, 3 and 1 core tests passed. The tests were written with their code and were not seen failing for it, except one that failed for an error of its own.
 
 **Open.** Nothing of this is reachable from the interface yet; lanes 8-B to 8-D follow.
+
+## Milestone 8 mockup check and the Outline, lane 8-B (2026-12-26)
+
+Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; MC-01 and MC-02 for the list, MC-04; gap G-12.
+
+**Changes.**
+- New view Structure (Struttura), Ctrl+3, between Notes and Darlings; Darlings is now Ctrl+4. It shows the Outline (Scaletta): titles and sketches written in place, words, first words of the text where a sketch is empty.
+- Keys on the line with the focus, one table for the view and the shortcuts window (`src/ui/structure_keys.rs`): Enter new chapter, Alt+Enter new section, Tab makes a chapter a section or adds a section, Shift+Tab makes a section a chapter, Shift+Ctrl+Up and Down move, Ctrl+Enter goes to the text. The context menu of a line has the same commands. A second Enter on an untouched chapter makes none; a conversion that is not possible is told by a toast.
+- `src/ui/structure_edit.rs` plans each command against the outline without GTK; the Corkboard will use the same commands.
+- Undo and Redo stay in the view when the view shows the change, and otherwise go where they went before. A title that is still being typed is written before Undo, before a command and before the book closes.
+
+**Decisions assumed** (reversible): the design bible 6.5.1 records two gaps, sections without a title and Alt+Enter. Focusing a line moves the caret of the manuscript to it, so the panes and the chapter commands act on that line.
+
+**Evidence.** Development container, debug build, synthetic data. Green: 396 application tests, the application smoke (new scenario `src/ui/smoke/structure.rs`; equal to its golden file apart from the accessibility bus line), the keyboard smoke, which presses every key of the list and checks the saved files, Clippy with `-D warnings`, rustfmt, the Python contract tests. The tests were written with their code and were not seen failing for it.
+
+**Means of capture.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, debug build, compared by eye. The container has neither the fonts nor the blue accent of the mockups.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 16 | CANON GAP | A section has no title in the format, so its line is its sketch; decision assumed 2026-12-26, design bible 6.5.1. The switch Cards / List comes with lane 8-C, parts and the dedication with M13. The rest matches: number, title, sketch, words, highlighted line, hint. |
+
+**Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
+
+**Next step.** Lane 8-C, the Corkboard.
+## Milestone 9, lane 9-A: spelling in the core (2026-12-26)
+
+Requirement IDs: FR-26 (core half), NFR-08, NFR-09; LNG-03, LNG-05, LNG-06, PORT-06, LNG-04 for Italian and English. Owner request in the project chat, 2026-12-26: implement the milestones up to 12 directly.
+
+**Changes.**
+- `stesura_core::spelling`: `Speller` finds the misspelled words of a text and suggests spellings, for Italian and the four baseline kinds of English (US, UK, Canada, Australia). It uses spellbook 0.3.5, as decided in M3 (b), and changes no text.
+- It accepts typographic and keyboard apostrophes, composed and decomposed accents, soft hyphens, elisions, hyphenated words and an apostrophe at the end (`po’`). Only the wrong part of a word is given: `etàx` of `l’etàx`. `perche` suggests `perché` first.
+- The dictionaries are compiled into the core crate instead of read from the runtime. M3 (b) found that the runtime files belong to the Locale extension, so a system without Italian would have had no dictionary. They add 4.3 MB to the binary. Sources, checksums and licences: `crates/stesura-core/dictionaries/README.md`; the licence texts are installed with the application.
+- The author's words, and the language they chose, are in `custom-words.toml` at the library root (specification 14.1). Each change reads the file again under the library lock, so words added elsewhere stay. A damaged file is refused and kept.
+- `deny.toml` allows MPL-2.0 (spellbook) and Zlib (foldhash).
+
+**Defect avoided.** The library tries every combination of the letters in the MAP table of a dictionary: suggestions for `precipitevolissimevolmentee` did not end in two minutes. The table is left out when the dictionary is loaded; the word then takes 0.2 s. A test covers it.
+
+**Measured** (cloud VM, release build, one run each, no gate): loading 9 to 26 ms; a check about 2 µs a word; suggestions 7 to 60 ms for common words.
+
+**Open.** The English of a word is not told from its Italian: one language at a time. Words with digits are not checked.
+
+**Next step.** Lane 9-B: the interface.
 
 ## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
 
@@ -1885,21 +1942,10 @@ Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-
 
 **Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.
 
-## Milestone 9, lane 9-A: spelling in the core (2026-12-26)
+## Every test file runs in a workflow (2026-12-26)
 
-Requirement IDs: FR-26 (core half), NFR-08, NFR-09; LNG-03, LNG-05, LNG-06, PORT-06, LNG-04 for Italian and English. Owner request in the project chat, 2026-12-26: implement the milestones up to 12 directly.
+Requirement IDs: none; a gate that was missing.
 
-**Changes.**
-- `stesura_core::spelling`: `Speller` finds the misspelled words of a text and suggests spellings, for Italian and the four baseline kinds of English (US, UK, Canada, Australia). It uses spellbook 0.3.5, as decided in M3 (b), and changes no text.
-- It accepts typographic and keyboard apostrophes, composed and decomposed accents, soft hyphens, elisions, hyphenated words and an apostrophe at the end (`po’`). Only the wrong part of a word is given: `etàx` of `l’etàx`. `perche` suggests `perché` first.
-- The dictionaries are compiled into the core crate instead of read from the runtime. M3 (b) found that the runtime files belong to the Locale extension, so a system without Italian would have had no dictionary. They add 4.3 MB to the binary. Sources, checksums and licences: `crates/stesura-core/dictionaries/README.md`; the licence texts are installed with the application.
-- The author's words, and the language they chose, are in `custom-words.toml` at the library root (specification 14.1). Each change reads the file again under the library lock, so words added elsewhere stay. A damaged file is refused and kept.
-- `deny.toml` allows MPL-2.0 (spellbook) and Zlib (foldhash).
+`tests/test_shell_hosts.py` ran in no workflow, so its limit of 60 lines for `ProjectPage::new` was broken on main by 26955ef (Milestone 11) with every check green. The function is back under the limit since the merge of pull request 51, which moved the page area out of it. The `lint` job of `application.yml` now runs the file, and a new contract in `tests/test_packaging.py` fails when a `tests/test_*.py` is run by no workflow; it was seen failing for this file first.
 
-**Defect avoided.** The library tries every combination of the letters in the MAP table of a dictionary: suggestions for `precipitevolissimevolmentee` did not end in two minutes. The table is left out when the dictionary is loaded; the word then takes 0.2 s. A test covers it.
-
-**Measured** (cloud VM, release build, one run each, no gate): loading 9 to 26 ms; a check about 2 µs a word; suggestions 7 to 60 ms for common words.
-
-**Open.** The English of a word is not told from its Italian: one language at a time. Words with digits are not checked.
-
-**Next step.** Lane 9-B: the interface.
+What stays out of the contract, by its name: `keyboard_smoke.py` and `check_pdf.py` are run by `application.yml`; `mockup_capture.py` is a library whose tests are in `test_documentation.py` and `test_capture_mockups.py`; `capture_mockups.py` makes pictures for a person to compare and judges nothing. `test_flatpak.py` runs in `flatpak.yml`, only when something that goes into the bundle changed.

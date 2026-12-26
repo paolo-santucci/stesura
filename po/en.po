@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:18+0000\n"
+"POT-Creation-Date: 2026-12-26 00:37+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -295,15 +295,15 @@ msgstr "Body Paragraph"
 msgid "Rename"
 msgstr "Rename"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "New Chapter"
 msgstr "New Chapter"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr "Move Up"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr "Move Down"
 
@@ -392,6 +392,7 @@ msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+#: src/ui/outline_list.rs
 msgid "{count} word"
 msgid_plural "{count} words"
 msgstr[0] "{count} word"
@@ -411,13 +412,9 @@ msgstr "Chapters"
 msgid "Book"
 msgstr "Book"
 
-#: src/ui/book_pane.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs
 msgid "What happens here…"
 msgstr "What happens here…"
-
-#: src/ui/book_pane.rs
-msgid "Note on {chapter}"
-msgstr "Note on {chapter}"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -703,6 +700,10 @@ msgstr "Format"
 msgid "Notes"
 msgstr "Notes"
 
+#: src/ui/shortcuts_dialog.rs src/ui/structure_view.rs
+msgid "Structure"
+msgstr "Structure"
+
 #: src/ui/shortcuts_dialog.rs
 msgid "Navigation"
 msgstr "Navigation"
@@ -710,6 +711,88 @@ msgstr "Navigation"
 #: src/ui/shortcuts_dialog.rs
 msgid "View"
 msgstr "View"
+
+#: src/ui/outline_list.rs
+msgid "Outline"
+msgstr "Outline"
+
+#: src/ui/outline_list.rs
+msgid "What happens in this section?"
+msgstr "What happens in this section?"
+
+#: src/ui/outline_list.rs
+msgctxt "the first words of a text"
+msgid "“{text}”"
+msgstr "“{text}”"
+
+#: src/ui/outline_list.rs src/ui/chapter_label.rs
+msgid "Untitled chapter"
+msgstr "Untitled chapter"
+
+#: src/ui/outline_list.rs src/ui/structure_view.rs
+msgid "Go to Text"
+msgstr "Go to Text"
+
+#: src/ui/outline_list.rs
+msgctxt "go to a chapter or a section"
+msgid "Go to {place}"
+msgstr "Go to {place}"
+
+#: src/ui/structure_edit.rs
+msgid ""
+"The first chapter cannot become a section: there is no chapter above it."
+msgstr ""
+"The first chapter cannot become a section: there is no chapter above it."
+
+#: src/ui/structure_edit.rs
+msgid "The first section already starts its chapter."
+msgstr "The first section already starts its chapter."
+
+#: src/ui/structure_keys.rs
+msgid "New chapter"
+msgstr "New chapter"
+
+#: src/ui/structure_keys.rs
+msgid "New section"
+msgstr "New section"
+
+#: src/ui/structure_keys.rs
+msgid "Make a chapter a section, or add a section"
+msgstr "Make a chapter a section, or add a section"
+
+#: src/ui/structure_keys.rs
+msgid "Make a section a chapter"
+msgstr "Make a section a chapter"
+
+#: src/ui/structure_keys.rs
+msgid "Move up"
+msgstr "Move up"
+
+#: src/ui/structure_keys.rs
+msgid "Move down"
+msgstr "Move down"
+
+#: src/ui/structure_keys.rs
+msgid "Go to the text"
+msgstr "Go to the text"
+
+#: src/ui/structure_view.rs
+msgid "New Section"
+msgstr "New Section"
+
+#: src/ui/structure_view.rs
+msgid "Make It a Section"
+msgstr "Make It a Section"
+
+#: src/ui/structure_view.rs
+msgid "Make It a Chapter"
+msgstr "Make It a Chapter"
+
+#: src/ui/structure_view.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgstr ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 
 #: src/ui/book_editor.rs
 msgid "The page was refreshed to match your text."
@@ -753,8 +836,13 @@ msgid "Chapter {number}"
 msgstr "Chapter {number}"
 
 #: src/ui/chapter_label.rs
-msgid "Untitled chapter"
-msgstr "Untitled chapter"
+msgid "Section {section} of {chapter}"
+msgstr "Section {section} of {chapter}"
+
+#: src/ui/chapter_label.rs
+msgctxt "the note on a chapter or a section"
+msgid "Sketch: {place}"
+msgstr "Sketch: {place}"
 
 #: src/ui/chapter_label.rs
 msgctxt "the numbers from 1 to 99 in words, separated by spaces"
@@ -901,8 +989,8 @@ msgid "Show Chapter Notes"
 msgstr "Show Chapter Notes"
 
 #: src/ui/note_tools.rs
-msgid "What happens here"
-msgstr "What happens here"
+msgid "Sketch"
+msgstr "Sketch"
 
 #: src/ui/note_tools.rs
 msgid "Write a note…"
@@ -1092,3 +1180,9 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgid "Note on {chapter}"
+#~ msgstr "Note on {chapter}"
+
+#~ msgid "What happens here"
+#~ msgstr "What happens here"

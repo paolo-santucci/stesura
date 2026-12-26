@@ -27,20 +27,27 @@ pub(super) fn selection(editor: &BookEditor) -> Option<(Position, Position)> {
     ))
 }
 
+/// Puts the caret at `place`, scrolled into view, whichever view is on screen.
+/// `false` for a place the book does not have, which changes nothing.
+pub(super) fn put_caret(editor: &BookEditor, place: Position) -> bool {
+    let offset = editor.registry().borrow().tally().spans().offset(place);
+    let Some(offset) = offset.ok().and_then(|at| i32::try_from(at).ok()) else {
+        return false;
+    };
+    let buffer = editor.view().buffer();
+    buffer.place_cursor(&buffer.iter_at_offset(offset));
+    editor.surface().reveal_caret();
+    true
+}
+
 /// Shows the Manuscript with the caret at `place`, scrolled into view and with
 /// the focus. A place the book does not have changes nothing.
 pub(super) fn go_to(editor: &BookEditor, place: Position) {
-    let offset = editor.registry().borrow().tally().spans().offset(place);
-    let Some(offset) = offset.ok().and_then(|at| i32::try_from(at).ok()) else {
-        return;
-    };
-    editor.show_manuscript();
-    let view = editor.view();
-    let buffer = view.buffer();
-    buffer.place_cursor(&buffer.iter_at_offset(offset));
-    view.scroll_to_mark(&buffer.get_insert(), REVEAL_MARGIN, false, 0.0, 0.0);
-    view.grab_focus();
+    if put_caret(editor, place) {
+        editor.show_manuscript();
+        editor.surface().text().grab_focus();
+    }
 }
 
 /// Part of the window's height kept free above and below a place shown.
-const REVEAL_MARGIN: f64 = 0.2;
+pub(super) const REVEAL_MARGIN: f64 = 0.2;

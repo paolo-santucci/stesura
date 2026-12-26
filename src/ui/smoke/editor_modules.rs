@@ -210,11 +210,11 @@ fn edit_actions_undo_redo_and_format() {
         false
     });
     let group = gio::SimpleActionGroup::new();
-    let actions = EditActions::install(&editor, &group, render);
+    let actions = EditActions::install(&editor, &group, render, Rc::new(|| {}));
 
     // The capture binding: Ctrl+Z and Shift+Ctrl+Z on the page.
     assert_eq!(actions.capture_shortcut_count(), 2);
-    assert_eq!(editor.view().capture_shortcuts().n_items(), 2);
+    assert_eq!(editor.page().area.capture_shortcuts().n_items(), 2);
     // A fresh book: Undo and Redo are insensitive, the formats are not.
     assert!(!group.is_action_enabled("undo"));
     assert!(!group.is_action_enabled("redo"));
@@ -317,7 +317,7 @@ fn chapter_actions_delete_toast() {
             .is_some_and(|editor| crate::ui::step_render::render(&editor, step))
     });
     let toast = UndoToast::new(Rc::new(move |_| counter.set(counter.get() + 1)));
-    let _edits = EditActions::install(&editor, &group, render.clone());
+    let _edits = EditActions::install(&editor, &group, render.clone(), Rc::new(|| {}));
     let actions = ChapterActions::install(&group, &editor, toast.clone(), render);
     let enabled = |name: &str| group.lookup_action(name).unwrap().is_enabled();
     // The caret starts in chapter 1 of 2: no move up, no merge.

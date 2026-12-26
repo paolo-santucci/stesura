@@ -293,7 +293,7 @@ impl ChapterActions {
         render: StepRenderer,
     ) -> Rc<Self> {
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
-            let popover = RenamePopover::new(editor.view(), {
+            let popover = RenamePopover::new(&editor.page().area, {
                 let weak = weak.clone();
                 move |title| {
                     if let Some(this) = weak.upgrade() {
@@ -305,7 +305,7 @@ impl ChapterActions {
                 let editor = Rc::downgrade(editor);
                 move |_| {
                     if let Some(editor) = editor.upgrade() {
-                        editor.view().grab_focus();
+                        editor.page().area.grab_focus();
                     }
                 }
             });
@@ -488,20 +488,12 @@ impl ChapterActions {
         editor.show_manuscript();
         let chapter = situation.caret.chapter;
         let index = situation.chapters.iter().position(|id| *id == chapter);
-        let sheet = index.and_then(|index| editor.view().sheet_rect_of(index));
-        // The popover points at the top of the sheet, where the head is, or at the
-        // edge of the page while that is out of sight: GTK closes at once a
-        // popover that points outside its parent, and the title typed next would
-        // go to the text.
-        let bottom = (editor.view().height() - 1).max(0);
-        let place = sheet.map(|sheet| {
-            let (x, y) = editor.view().buffer_to_window_coords(
-                gtk::TextWindowType::Widget,
-                sheet.x as i32,
-                sheet.top as i32,
-            );
-            gtk::gdk::Rectangle::new(x, y.clamp(0, bottom), sheet.width as i32, 1)
-        });
+        // The popover points at the heading of the chapter, or at the edge of the
+        // page while that is out of sight.
+        let area = &editor.page().area;
+        let place = index
+            .and_then(|index| editor.surface().heading_area(index))
+            .map(|heading| area.within(&heading));
         self.ask_title(&editor, chapter, place.as_ref());
     }
 

@@ -54,6 +54,18 @@ pub(super) fn numbered(number: usize) -> String {
     gettext("Chapter {number}").replace("{number}", &number.to_string())
 }
 
+/// "Section 2 of Chapter 3".
+pub(super) fn section_name(chapter: usize, index: usize) -> String {
+    gettext("Section {section} of {chapter}")
+        .replace("{section}", &(index + 1).to_string())
+        .replace("{chapter}", &numbered(chapter))
+}
+
+/// The name of the sketch of `place`, such as "Chapter 3".
+pub(super) fn sketch_name(place: &str) -> String {
+    pgettext("the note on a chapter or a section", "Sketch: {place}").replace("{place}", place)
+}
+
 /// The title in a list, or `Untitled chapter`.
 pub(super) fn list_title(title: Option<&str>) -> String {
     named(title).map_or_else(|| gettext("Untitled chapter"), str::to_owned)

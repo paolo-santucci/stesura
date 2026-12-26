@@ -83,7 +83,7 @@ impl Workspace {
             .add_named(editor.page().project.widget(), Some("manuscript"));
         self.stack.set_visible_child_name("manuscript");
         shell.navigation().restore_remembered();
-        editor.view().grab_focus();
+        editor.page().area.grab_focus();
         *self.shell.borrow_mut() = Some(shell);
         *self.current.borrow_mut() = Some(editor);
         Ok(())
@@ -141,13 +141,15 @@ impl Workspace {
             next(self);
             return;
         };
-        // The position is remembered before the page goes, whatever the answer.
-        let navigation = self
+        // The position is remembered before the page goes, whatever the answer,
+        // and a title that is still being typed goes to the book first.
+        let tools = self
             .shell
             .borrow()
             .as_ref()
-            .map(|shell| shell.navigation().clone());
-        if let Some(navigation) = navigation {
+            .map(|shell| (shell.structure().clone(), shell.navigation().clone()));
+        if let Some((structure, navigation)) = tools {
+            structure.commit_fields();
             navigation.leave_book();
         }
         self.closing.set(true);

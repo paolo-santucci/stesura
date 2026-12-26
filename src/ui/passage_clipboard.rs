@@ -14,6 +14,7 @@ use stesura_core::editing_session::Passage;
 
 use super::book_editor::BookEditor;
 use super::edit_bridge::EditBridge;
+use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::{error_text, page_place, step_render};
 
 /// The last passage the author copied or cut in this book.
@@ -31,24 +32,29 @@ struct State {
     kept: RefCell<Option<Kept>>,
 }
 
-/// Takes over copy, cut and paste of the page of `editor`. The view keeps the
-/// state; `bridge` pastes the texts that are not a kept passage.
-pub(super) fn connect(editor: &Rc<BookEditor>, bridge: Rc<EditBridge>) {
+/// Takes over copy, cut and paste of the text of `editor`, and returns the two
+/// handlers for the other widgets that show it. The handlers keep the state;
+/// `bridge` pastes the texts that are not a kept passage.
+pub(super) fn connect(
+    editor: &Rc<BookEditor>,
+    bridge: Rc<EditBridge>,
+) -> (CopyHandler, PasteHandler) {
     let state = Rc::new(State {
         editor: Rc::downgrade(editor),
         bridge,
         kept: RefCell::new(None),
     });
     let copying = state.clone();
-    editor.view().set_copy_handler(move |cut| copying.copy(cut));
-    editor
-        .view()
-        .set_paste_handler(move |clipboard| match clipboard {
-            Ok(text) => state.paste(&text),
-            Err(error) => {
-                gtk::glib::g_warning!("stesura", "the clipboard text could not be read: {error}");
-            }
-        });
+    let copy: CopyHandler = Rc::new(move |cut| copying.copy(cut));
+    let paste: PasteHandler = Rc::new(move |clipboard| match clipboard {
+        Ok(text) => state.paste(&text),
+        Err(error) => {
+            gtk::glib::g_warning!("stesura", "the clipboard text could not be read: {error}");
+        }
+    });
+    editor.view().set_copy_handler(copy.clone());
+    editor.view().set_paste_handler(paste.clone());
+    (copy, paste)
 }
 
 impl State {
@@ -77,7 +83,7 @@ impl State {
         if cut {
             // Through the buffer, as any deletion: the edit bridge asks the session.
             view.buffer().delete_selection(true, true);
-            view.scroll_mark_onscreen(&view.buffer().get_insert());
+            editor.surface().reveal_caret();
         }
         true
     }

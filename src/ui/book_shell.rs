@@ -26,11 +26,14 @@ use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::enter_controller::{self, EnterController};
 use super::hosts::menu_host::{table_entry, MenuHost};
+use super::hosts::page_host::PageText;
 use super::hosts::BookHosts;
+use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
 use super::output_tools::OutputTools;
 use super::placeholder_tools::PlaceholderTools;
+use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
 use super::{passage_clipboard, step_render};
 
@@ -43,6 +46,7 @@ pub(super) struct BookShell {
     chapter_actions: Rc<ChapterActions>,
     placeholders: Rc<PlaceholderTools>,
     notes: Rc<NoteTools>,
+    structure: Rc<StructureTools>,
     darlings: Rc<DarlingTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
@@ -75,33 +79,46 @@ impl BookShell {
         });
 
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
-        passage_clipboard::connect(editor, bridge);
+        let (copy, paste) = passage_clipboard::connect(editor, bridge);
         let enter = enter_controller::connect(editor, render.clone());
         let undo_toast = UndoToast::new(show_toast.clone());
         let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
         let notes = NoteTools::install(editor, undo_toast.clone());
+        let structure = StructureTools::install(editor, undo_toast.clone());
         let darlings = DarlingTools::install(editor, window, undo_toast.clone());
-        editor.view().set_extra_menu(Some(&selection_menu()));
+        let menu = selection_menu();
+        editor.view().set_extra_menu(Some(&menu));
 
         // Undo and Redo run from any view, so they go where the change is.
         let replay: StepRenderer = {
             let (editor, notes) = (Rc::downgrade(editor), Rc::downgrade(&notes));
+            let structure = Rc::downgrade(&structure);
             let render = render.clone();
             Rc::new(move |step| {
                 let (Some(editor), Some(notes)) = (editor.upgrade(), notes.upgrade()) else {
                     return false;
                 };
-                match &step.note {
-                    Some(place) => {
+                let structure = structure.upgrade().filter(|view| view.shows(step));
+                match (structure, &step.note) {
+                    (Some(structure), _) => structure.follow(step),
+                    (None, Some(place)) => {
                         editor.refresh_chrome();
                         notes.reveal(place);
                     }
-                    None => editor.show_manuscript(),
+                    (None, None) => editor.show_manuscript(),
                 }
                 render(step)
             })
         };
-        let edit_actions = EditActions::install(editor, window, replay);
+        let commit_fields: Rc<dyn Fn()> = {
+            let structure = Rc::downgrade(&structure);
+            Rc::new(move || {
+                if let Some(structure) = structure.upgrade() {
+                    structure.commit_fields();
+                }
+            })
+        };
+        let edit_actions = EditActions::install(editor, window, replay, commit_fields);
         let chapter_actions = ChapterActions::install(window, editor, undo_toast, render);
         let project = &editor.page().project;
         let chrome = Chrome {
@@ -120,6 +137,8 @@ impl BookShell {
         });
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
+        hosts.pages.set_text(page_text(editor, copy, paste, menu));
+        hosts.pages.install_action(window);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
         let output = OutputTools::install(editor, window, app, show_toast);
@@ -129,6 +148,7 @@ impl BookShell {
             chapter_actions,
             placeholders,
             notes,
+            structure,
             darlings,
             navigation,
             output,
@@ -149,6 +169,7 @@ impl BookShell {
             output.uninstall(window);
         }
         self.hosts.views.uninstall_actions(window, app);
+        self.hosts.pages.uninstall_action();
     }
 
     /// The chapter actions, which the BOOK pane dispatches to.
@@ -159,6 +180,11 @@ impl BookShell {
     /// The notes tools, whose short notes the BOOK pane opens.
     pub(super) fn notes(&self) -> &Rc<NoteTools> {
         &self.notes
+    }
+
+    /// The structure tools, which hold a title until it is written.
+    pub(super) fn structure(&self) -> &Rc<StructureTools> {
+        &self.structure
     }
 
     /// The placeholder tools, for the smoke.
@@ -174,6 +200,36 @@ impl BookShell {
     /// The navigation actions: pane jumps and the caret memory of the library return.
     pub(super) fn navigation(&self) -> &Rc<NavigationActions> {
         &self.navigation
+    }
+}
+
+/// The text of `editor` as the layouts of the modules need it. It holds the editor
+/// weakly.
+fn page_text(
+    editor: &Rc<BookEditor>,
+    copy: CopyHandler,
+    paste: PasteHandler,
+    menu: gio::Menu,
+) -> PageText {
+    let (book, rename) = (Rc::downgrade(editor), Rc::downgrade(editor));
+    PageText {
+        buffer: editor.view().buffer(),
+        // The session is borrowed while it changes the text; a layout that asks
+        // then has to ask again later.
+        book: Rc::new(move || {
+            let editor = book.upgrade()?;
+            let session = editor.session().try_borrow().ok()?;
+            Some(session.manuscript().clone())
+        }),
+        copy,
+        paste,
+        rename: Rc::new(move |chapter, area| {
+            if let Some(editor) = rename.upgrade() {
+                editor.head_clicked(chapter, area);
+            }
+        }),
+        menu,
+        area: editor.page().area.clone(),
     }
 }
 

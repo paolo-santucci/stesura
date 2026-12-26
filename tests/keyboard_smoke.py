@@ -653,15 +653,15 @@ def output_steps(keys):
 
 
 def view_keys(fixture):
-    """The keys of the Notes and Darlings views: the fixture's view comes before them."""
-    return ("ctrl+3", "ctrl+4") if fixture else ("ctrl+2", "ctrl+3")
+    """The keys of Notes, Structure and Darlings: the fixture's view comes before them."""
+    return ("ctrl+3", "ctrl+4", "ctrl+5") if fixture else ("ctrl+2", "ctrl+3", "ctrl+4")
 
 
 def view_switch_steps(keys, fixture):
     """Ctrl and a digit go to each view and back to the page (FR-03, HD-13)."""
     if fixture:
         keys.act("win.show-view", "ctrl+2", "focus *", visible=False)
-    for key, page in zip(view_keys(fixture), ("notes-page", "darlings-page")):
+    for key, page in zip(view_keys(fixture), ("notes-page", "structure-page", "darlings-page")):
         keys.act("win.show-view", key, f"focus {page}", visible=False)
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
@@ -679,7 +679,7 @@ def wait_for_items(report, library, folder, text, action):
 
 def author_steps(keys, library, fixture):
     """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
-    notes, darlings = view_keys(fixture)
+    notes, _, darlings = view_keys(fixture)
     # In a chapter just made, still empty: its popover stays open for the words.
     keys.act("win.new-chapter", "ctrl+shift+n")
     keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
@@ -716,6 +716,61 @@ def author_steps(keys, library, fixture):
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
+def sketch_holds(library, folder, text):
+    return any(
+        text.encode() in path.read_bytes() for path in library.glob(f"books/*/{folder}/*.md")
+    )
+
+
+def structure_steps(keys, library, fixture):
+    """The Outline with keys alone: write, new, tuck, move, promote (OUT-03, OUT-04, MC-02)."""
+    _, structure, _ = view_keys(fixture)
+
+    def wait(action, done):
+        deadline = keys.report.clock() + STEP_TIMEOUT
+        while not done():
+            if keys.report.clock() > deadline:
+                raise SmokeFailure(f"{action}: the book does not have it")
+            keys.report.sleep(0.05)
+
+    def chapters():
+        manifests = library.glob("books/*/book.toml")
+        return sum(path.read_text(encoding="utf-8").count("[[chapters]]") for path in manifests)
+
+    count, titles = chapters(), manifest_titles(library)
+    keys.act("win.show-view", structure, "focus structure-page", visible=False)
+    keys.press("Return makes a chapter", "Return", "focus structure-page", visible=False)
+    wait("Return", lambda: chapters() == count + 1)
+    keys.type("type its title", "Lamp")
+    keys.press("Down to the sketch", "Down", "focus structure-page", visible=False)
+    wait("the title, when it is left", lambda: manifest_holds(library, "Lamp"))
+    keys.type("type the sketch", "Ferry")
+    wait_for_items(keys.report, library, "notes", "Ferry", "the sketch of a chapter")
+    keys.press("Tab makes it a section", "Tab", "focus structure-page", visible=False)
+    wait("Tab", lambda: chapters() == count and sketch_holds(library, "sections", "Ferry"))
+    keys.press("Alt+Return makes a section", "alt+Return", "focus structure-page", visible=False)
+    keys.type("type its sketch", "Dawn")
+    wait_for_items(keys.report, library, "sections", "Dawn", "the sketch of a section")
+    keys.press("Shift+Ctrl+Up moves it", "ctrl+shift+Up", "focus structure-page", visible=False)
+    keys.press("Shift+Ctrl+Down moves it back", "ctrl+shift+Down", "focus structure-page", visible=False)
+    keys.press("Shift+Tab makes it a chapter", "shift+Tab", "focus structure-page", visible=False)
+    wait("Shift+Tab", lambda: chapters() == count + 1 and sketch_holds(library, "notes", "Dawn"))
+    keys.press("Ctrl+Return goes to the text", "ctrl+Return", "focus editor", visible=False)
+
+    def sketched():
+        words = ("Ferry", "Dawn")
+        return any(sketch_holds(library, folder, word) for folder in ("notes", "sections") for word in words)
+
+    # The later steps start from the book as it was.
+    for _ in range(20):
+        if (chapters(), manifest_titles(library)) == (count, titles) and not sketched():
+            keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+            return
+        keys.act("win.undo", "ctrl+z")
+        keys.report.sleep(0.2)
+    raise SmokeFailure("Undo: the book is not as it was before the Outline")
+
+
 def action_steps(keys, library, fixture):
     """Every action of spec 5.1.11 by keys alone; ends back in the library."""
     edit_steps(keys)
@@ -725,6 +780,7 @@ def action_steps(keys, library, fixture):
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
+    structure_steps(keys, library, fixture)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(

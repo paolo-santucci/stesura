@@ -20,6 +20,8 @@ pub(super) struct Snapshot {
     pub(super) insert: i32,
     pub(super) bound: i32,
     pub(super) scroll: f64,
+    /// The page layout whose scroll value it is.
+    pub(super) layout: &'static str,
 }
 
 /// Whether a snapshot fitted the buffer it is restored into.
@@ -59,11 +61,16 @@ pub(super) fn plan_restore(snapshot: Snapshot, char_count: i32) -> RestorePlan {
 }
 
 /// Capture the caret, the selection bound and the scroll value now.
-pub(super) fn capture(buffer: &gtk::TextBuffer, vertical: &gtk::Adjustment) -> Snapshot {
+pub(super) fn capture(
+    buffer: &gtk::TextBuffer,
+    vertical: &gtk::Adjustment,
+    layout: &'static str,
+) -> Snapshot {
     Snapshot {
         insert: buffer.iter_at_mark(&buffer.get_insert()).offset(),
         bound: buffer.iter_at_mark(&buffer.selection_bound()).offset(),
         scroll: vertical.value(),
+        layout,
     }
 }
 
@@ -111,6 +118,7 @@ mod tests {
         insert: 120,
         bound: 80,
         scroll: 340.0,
+        layout: "continuous",
     };
 
     #[test]
@@ -133,6 +141,7 @@ mod tests {
             insert: 900,
             bound: 800,
             scroll: -5.0,
+            layout: "continuous",
         };
         let plan = plan_restore(snapshot, 10);
         assert_eq!((plan.insert, plan.bound, plan.scroll), (10, 10, 0.0));
@@ -146,6 +155,7 @@ mod tests {
             insert: 3,
             bound: 3,
             scroll: 0.0,
+            layout: "continuous",
         };
         memory.remember("book-a", SNAPSHOT);
         memory.remember("book-b", other);
@@ -162,6 +172,7 @@ mod tests {
             insert: 7,
             bound: 7,
             scroll: 1.0,
+            layout: "continuous",
         };
         memory.remember("book-a", later);
         assert_eq!(memory.recall("book-a"), Some(later));

@@ -1819,6 +1819,21 @@ Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has n
 
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca.
 
+## Milestone 10, lanes 10-A and 10-B first step: page layout and page host (2026-12-26)
+
+Requirement IDs: PAG-01, PAG-02 (in part), FR-05, FR-27 (in part). No user-visible change.
+
+**Changes.**
+- 10-A, merged with PR #47: `stesura_core::layout` places measured lines on pages, in full or again after an edit from the first line that changed. It is the packing and the incremental reflow of the spike, and nothing else of it.
+- The window can show the text in more than one layout. `PageSurface` is what the commands ask of the widget that shows the text, `PageArea` holds the widget on screen, and the page host (`hosts/page_host.rs`, slot `page`) lets a module add layouts. `win.page-layout` exists only while a module offers one, so the application is as before.
+- Undo, Redo, Ctrl+PageUp/Down, the third Enter, zoom, Go to, the rename and placeholder popovers and the caret memory now reach the text through these, not through the continuous view. A scroll position is put back only in the layout it was taken in.
+
+**Evidence.** Development container, debug build, synthetic data. Workspace tests (389, 998, 3 and 1 passed), Clippy with `-D warnings`, rustfmt, the plain and fixture application smokes equal to their golden files, the plain and fixture keyboard smokes, the Python contract tests. The new scenario `smoke/hosts/pages.rs` was written after its code and was not seen failing.
+
+**Mockups.** Not captured again: no screen changes. No mockup shows page views.
+
+**Next step.** The paginated widget and its module (10-B to 10-D).
+
 ## Milestone 8, lane 8-A: the outline in the core (2026-12-26)
 
 Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12, G-13. The owner asked for Milestones 8 to 11 to be implemented in parallel, and settled the names of the views (specification section 6, design bible 6.3).

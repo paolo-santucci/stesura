@@ -72,9 +72,12 @@ mod toggling {
     use crate::ui::feature_state::ToggleContext;
     use crate::ui::hosts::margin_host::{MarginHost, MarginSection};
     use crate::ui::hosts::menu_host::MenuHost;
+    use crate::ui::hosts::page_host::PageHost;
     use crate::ui::hosts::slots::{MAIN_MENU, ROW_MENU};
     use crate::ui::hosts::view_host::{ViewHost, ViewItem};
     use crate::ui::hosts::{BookHosts, HostError, HostItem, Owner};
+    use crate::ui::manuscript_view::ManuscriptView;
+    use crate::ui::page_area::PageArea;
 
     /// A library file with the fixture feature absent and two unknown ids.
     const WITH_UNKNOWN: &str =
@@ -90,6 +93,7 @@ mod toggling {
         let title = adw::WindowTitle::new(BOOK_TITLE, "");
         BookHosts {
             views: ViewHost::new(&header, &toolbar, &title),
+            pages: PageHost::new(&PageArea::new(&ManuscriptView::new())),
             margin: MarginHost::new(&gtk::Box::new(gtk::Orientation::Vertical, 0)),
             main_menu: MenuHost::new(MAIN_MENU),
             row_menu: MenuHost::new(ROW_MENU),

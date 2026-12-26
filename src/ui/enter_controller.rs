@@ -48,7 +48,7 @@ use super::{error_text, failure_text};
 pub(super) type StepRenderer = Rc<dyn Fn(&HistoryStep) -> bool>;
 
 /// The handles of the controllers connected to a page. Dropping them does not
-/// disconnect anything: the controllers belong to the view.
+/// disconnect anything: the controllers belong to the page area.
 pub(super) struct EnterController {
     /// The capture-phase key controller.
     pub(super) key: gtk::EventControllerKey,
@@ -59,8 +59,6 @@ pub(super) struct EnterController {
 /// What the closures of one page share.
 struct Shared {
     gesture: RefCell<EnterGesture>,
-    /// True while an input-method composition has a preedit string.
-    preedit: Cell<bool>,
     /// True between an Enter press left to GTK and the buffer change it makes.
     own_newline: Cell<bool>,
     render: StepRenderer,
@@ -118,11 +116,10 @@ pub(super) fn is_enter_press(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) 
 pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterController {
     let shared = Rc::new(Shared {
         gesture: RefCell::new(EnterGesture::default()),
-        preedit: Cell::new(false),
         own_newline: Cell::new(false),
         render,
     });
-    let view = editor.view().clone();
+    let area = editor.page().area.clone();
 
     let key = gtk::EventControllerKey::new();
     key.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -134,7 +131,7 @@ pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterCon
         };
         on_key_pressed(&editor, &state, keyval, modifiers)
     });
-    view.add_controller(key.clone());
+    area.add_controller(key.clone());
 
     // A mouse press moves the caret or starts a selection.
     let click = gtk::GestureClick::new();
@@ -142,21 +139,21 @@ pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterCon
     click.set_propagation_phase(gtk::PropagationPhase::Capture);
     let state = shared.clone();
     click.connect_pressed(move |_, _, _, _| state.gesture.borrow_mut().reset());
-    view.add_controller(click.clone());
+    area.add_controller(click.clone());
 
-    // A composition resets the gesture when it starts, and its preedit string
-    // routes Enter to the input method while it lasts.
+    // A composition resets the gesture when it starts, and Enter goes to the input
+    // method while it lasts.
     let state = shared.clone();
-    view.connect_local("preedit-changed", false, move |values| {
-        let preedit = values
-            .get(1)
-            .and_then(|value| value.get::<String>().ok())
-            .unwrap_or_default();
-        state.preedit.set(!preedit.is_empty());
-        if !preedit.is_empty() {
+    area.connect_composing(move |composing| {
+        if composing {
             state.gesture.borrow_mut().reset();
         }
-        None
+    });
+    let weak = area.downgrade();
+    editor.view().connect_preedit_changed(move |_, preedit| {
+        if let Some(area) = weak.upgrade() {
+            area.set_composing(!preedit.is_empty());
+        }
     });
 
     // A buffer change that is neither this module's own line feed nor a write
@@ -191,7 +188,7 @@ fn on_key_pressed(
 
     shared.own_newline.set(false);
     // Enter on a control inside the text, such as a placeholder, is its own.
-    if editor.view().focus_child().is_some() {
+    if editor.page().area.focus_is_inside() {
         shared.gesture.borrow_mut().reset();
         return Proceed;
     }
@@ -199,7 +196,7 @@ fn on_key_pressed(
         shared.gesture.borrow_mut().reset();
         return Proceed;
     }
-    if route(shared.preedit.get()) == EnterRoute::PropagateToInputMethod {
+    if route(editor.page().area.is_composing()) == EnterRoute::PropagateToInputMethod {
         return Proceed;
     }
     // Enter over a selection replaces it: that is typing, not the gesture.

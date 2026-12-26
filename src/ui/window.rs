@@ -170,7 +170,7 @@ fn install_preferences_action(window: &adw::ApplicationWindow, state: &Rc<Worksp
             .current
             .borrow()
             .as_ref()
-            .map(|editor| editor.view().clone().upcast::<gtk::Widget>());
+            .map(|editor| editor.page().area.clone().upcast::<gtk::Widget>());
         state.preferences.present(&window, editor_view);
     });
     window.add_action(&action);

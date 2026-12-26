@@ -35,12 +35,12 @@ pub(super) fn go_to(editor: &BookEditor, place: Position) {
         return;
     };
     editor.show_manuscript();
-    let view = editor.view();
-    let buffer = view.buffer();
+    let buffer = editor.view().buffer();
     buffer.place_cursor(&buffer.iter_at_offset(offset));
-    view.scroll_to_mark(&buffer.get_insert(), REVEAL_MARGIN, false, 0.0, 0.0);
-    view.grab_focus();
+    let surface = editor.surface();
+    surface.reveal_caret();
+    surface.text().grab_focus();
 }
 
 /// Part of the window's height kept free above and below a place shown.
-const REVEAL_MARGIN: f64 = 0.2;
+pub(super) const REVEAL_MARGIN: f64 = 0.2;

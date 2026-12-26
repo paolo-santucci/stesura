@@ -212,7 +212,7 @@ impl DarlingTools {
         match result {
             Ok(DarlingRestore::Restored(step)) => {
                 step_render::present(&editor, &step);
-                editor.view().grab_focus();
+                editor.page().area.grab_focus();
             }
             Ok(DarlingRestore::NeedsPlace) => self.ask_place(&editor, id),
             Err(error) => {
@@ -276,7 +276,7 @@ impl DarlingTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        self.layer.set_zoom(editor.view().zoom());
+        self.layer.set_zoom(editor.surface().zoom());
         let now = {
             let session = editor.session().borrow();
             let manuscript = session.manuscript();

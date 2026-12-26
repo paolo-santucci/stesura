@@ -531,7 +531,7 @@ mod scenarios {
         let hosts = open_book(&rig.state, PARAGRAPHS);
         let editor = rig.state.current.borrow().clone().expect("the book");
         let buffer = editor.view().buffer();
-        let scroll = editor.page().project.scroller().vadjustment();
+        let scroll = editor.surface().scroll();
         assert!(
             scroll.upper() - scroll.page_size() > SCROLL_TO,
             "the book is long enough to scroll"

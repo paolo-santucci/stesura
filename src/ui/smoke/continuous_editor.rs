@@ -406,7 +406,7 @@ fn marks_of(editor: &BookEditor, chapter: Uuid) -> Vec<MarkRun> {
 /// The capture-phase key controllers of the page that have no input method:
 /// the Enter controller and the chrome's key watcher, in the order GTK runs them.
 fn capture_key_controllers(editor: &BookEditor) -> Vec<gtk::EventControllerKey> {
-    let controllers = editor.view().observe_controllers();
+    let controllers = editor.page().area.observe_controllers();
     let mut found = Vec::new();
     for position in 0..controllers.n_items() {
         let Some(controller) = controllers.item(position) else {
@@ -1666,7 +1666,7 @@ fn shortcuts_and_actions(app: &adw::Application) {
         .filter(|entry| entry.scope == Scope::PageCaptureAndWindow)
         .count();
     assert_eq!(
-        editor.view().capture_shortcuts().n_items() as usize,
+        editor.page().area.capture_shortcuts().n_items() as usize,
         captured
     );
     assert!(

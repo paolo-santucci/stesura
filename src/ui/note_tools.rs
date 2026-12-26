@@ -270,7 +270,7 @@ impl NoteTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        self.layer.set_zoom(editor.view().zoom());
+        self.layer.set_zoom(editor.surface().zoom());
         let caret = editor.shown_chapter();
         if self.chapter.replace(caret) != caret {
             self.book_page.set(false);

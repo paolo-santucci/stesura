@@ -51,6 +51,8 @@ use super::hosts::slots::MANUSCRIPT_VIEW;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
+use super::page_area::PageArea;
+use super::page_surface::PageSurface;
 use super::page_theme::BODY_SIZE_PX;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
@@ -181,6 +183,8 @@ impl ConsistencyStats {
 pub(super) struct Page {
     pub(super) project: ProjectPage,
     pub(super) view: ManuscriptView,
+    /// What holds the view, and the pages of a module while they are shown.
+    pub(super) area: PageArea,
     pub(super) book_pane: BookPane,
     pub(super) margin_pane: MarginPane,
     /// The hosts of this book window. They live and die with the page, so a
@@ -337,7 +341,12 @@ impl BookEditor {
         &self.stats
     }
 
-    /// The manuscript view.
+    /// The widget that shows the text now.
+    pub(super) fn surface(&self) -> Rc<dyn PageSurface> {
+        self.page.area.surface()
+    }
+
+    /// The continuous view, which owns the tags and the widgets in the text.
     pub(super) fn view(&self) -> &ManuscriptView {
         &self.page.view
     }
@@ -379,9 +388,6 @@ impl BookEditor {
         };
         let buffer = self.page.view.buffer();
         buffer.place_cursor(&buffer.iter_at_mark(&start));
-        // Show the chapter from the desk above its sheet (mockup 01). A window
-        // too low for it keeps the first line at its middle.
-        let view = &self.page.view;
         let index = self
             .session
             .borrow()
@@ -389,20 +395,8 @@ impl BookEditor {
             .chapters
             .iter()
             .position(|candidate| candidate.id == chapter);
-        if let Some(sheet) = index.and_then(|index| view.sheet_rect_of(index)) {
-            let line = view.iter_location(&buffer.iter_at_mark(&start));
-            let desk = f64::from(view.theme().desk_top) * view.zoom();
-            let room = f64::from(line.y()) - sheet.top + desk;
-            // GTK aligns a point of the line with the same point of the window, so
-            // the height that the fraction divides is the window's less the line's.
-            let height = f64::from((view.visible_rect().height() - line.height()).max(1));
-            view.scroll_to_mark(
-                &buffer.get_insert(),
-                0.0,
-                true,
-                0.0,
-                (room / height).min(0.5),
-            );
+        if let Some(index) = index {
+            self.surface().show_chapter(index);
         }
         self.refresh_chrome();
     }
@@ -705,6 +699,7 @@ impl BookEditor {
             self.page.margin_pane.refresh(number, &title, words);
         }
         self.refresh_status();
+        self.surface().book_changed();
         // The borrow ends before a listener runs: it may reach back.
         let listeners = self.chrome_listeners.borrow().clone();
         for listener in listeners {
@@ -719,6 +714,15 @@ impl BookEditor {
         listener: impl Fn(Uuid, gtk::gdk::Rectangle) + 'static,
     ) {
         self.heads.borrow().connect_clicked(listener);
+    }
+
+    /// Tells that listener of a click on a heading drawn by another surface.
+    pub(super) fn head_clicked(&self, chapter: Uuid, area: gtk::gdk::Rectangle) {
+        // The borrow ends before the listener runs.
+        let listener = self.heads.borrow().clicked();
+        if let Some(listener) = listener {
+            listener(chapter, area);
+        }
     }
 
     /// Puts every chapter head over the top of its sheet.

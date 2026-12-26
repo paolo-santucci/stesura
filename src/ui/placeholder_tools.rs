@@ -62,26 +62,17 @@ fn after(mark: &Placeholder) -> Position {
     }
 }
 
-/// The mark before the caret, in the coordinates of `view`, moved to the nearest
-/// edge while it is out of sight.
+/// The mark before the caret, moved to the nearest edge of the page while it is
+/// out of sight.
 ///
 /// A visit to a mark scrolls the page over several frames, and the blank paper
 /// of a new chapter is only measured in the next one, so the mark can still be
-/// far below the window when its popover opens. GTK closes at once a popover
-/// that points outside its parent, and the words typed next would go to the page.
-fn visible_place(view: &gtk::TextView) -> gdk::Rectangle {
-    let buffer = view.buffer();
-    let mut at = buffer.iter_at_mark(&buffer.get_insert());
-    at.backward_char();
-    let area = view.iter_location(&at);
-    let (x, y) = view.buffer_to_window_coords(gtk::TextWindowType::Widget, area.x(), area.y());
-    let (width, height) = (area.width().max(1), area.height().max(1));
-    gdk::Rectangle::new(
-        x.min(view.width() - width).max(0),
-        y.min(view.height() - height).max(0),
-        width,
-        height,
-    )
+/// far below the window when its popover opens.
+fn visible_place(editor: &BookEditor) -> gdk::Rectangle {
+    let caret = editor.view().buffer().cursor_position();
+    let mark = editor.surface().character_area((caret - 1).max(0));
+    let edge = gdk::Rectangle::new(0, 0, 1, 1);
+    editor.page().area.within(&mark.unwrap_or(edge))
 }
 
 impl PlaceholderTools {
@@ -105,7 +96,7 @@ impl PlaceholderTools {
             Self {
                 editor: Rc::downgrade(editor),
                 undo_toast,
-                popover: NotePopover::new(editor.view(), true),
+                popover: NotePopover::new(&editor.page().area, true),
                 list,
                 hint: hint(),
                 shown: RefCell::new(Vec::new()),
@@ -134,21 +125,18 @@ impl PlaceholderTools {
                 this.refresh_section();
             }
         });
-        this.follow_page(editor.view().upcast_ref());
+        this.follow_page(editor);
         this.fill_section();
         this.refresh_section();
         this
     }
 
     /// Keeps the open popover at its mark while the page scrolls to it.
-    fn follow_page(self: &Rc<Self>, view: &gtk::TextView) {
-        let Some(scroll) = view.vadjustment() else {
-            return;
-        };
-        let (popover, view) = (Rc::downgrade(&self.popover), view.downgrade());
-        scroll.connect_value_changed(move |_| {
-            if let (Some(popover), Some(view)) = (popover.upgrade(), view.upgrade()) {
-                popover.point_to(&visible_place(&view));
+    fn follow_page(self: &Rc<Self>, editor: &Rc<BookEditor>) {
+        let (popover, weak) = (Rc::downgrade(&self.popover), Rc::downgrade(editor));
+        editor.page().area.connect_scrolled(move || {
+            if let (Some(popover), Some(editor)) = (popover.upgrade(), weak.upgrade()) {
+                popover.point_to(&visible_place(&editor));
             }
         });
     }
@@ -287,7 +275,7 @@ impl PlaceholderTools {
             return;
         };
         page_place::go_to(&editor, after(&mark));
-        let place = visible_place(editor.view().upcast_ref());
+        let place = visible_place(&editor);
         let weak = Rc::downgrade(self);
         self.popover
             .open(&place, &gettext("Placeholder note"), &mark.reminder, {

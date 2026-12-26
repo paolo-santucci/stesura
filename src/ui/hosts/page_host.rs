@@ -1,0 +1,213 @@
+//! The page host: the ways the text of the book can be laid out.
+//!
+//! The continuous view is always there and belongs to the shell. A module can add
+//! layouts; while there is one, `win.page-layout` chooses among them, by id. The
+//! layouts share the buffer, so choosing one changes neither the text nor the
+//! caret, the selection or the history. A layout is built when it is shown and
+//! dropped when it is left; its zoom is kept for the next time.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gtk::prelude::*;
+use gtk::{gdk, gio, glib};
+use stesura_core::manuscript::Manuscript;
+use uuid::Uuid;
+
+use super::ordered::{Keyed, Ordered};
+use super::{HostError, Owner};
+use crate::ui::page_area::PageArea;
+use crate::ui::page_surface::PageSurface;
+
+/// The window action that chooses a layout; its parameter and state are the id.
+const PAGE_LAYOUT_ACTION: &str = "page-layout";
+/// The id of the layout of the shell.
+pub(in crate::ui) const CONTINUOUS: &str = "continuous";
+
+/// The text of the open book, as a layout needs it. Cloning shares it.
+#[derive(Clone)]
+pub(in crate::ui) struct PageText {
+    /// The text, its caret and its selection. An edit is a user action on it.
+    pub(in crate::ui) buffer: gtk::TextBuffer,
+    /// The book as it is now; `None` while it cannot be read.
+    pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
+    /// Copies the selection, and cuts it for `true`; `false` when the text has to
+    /// be copied in the plain way.
+    pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,
+    /// Puts the text of the clipboard at the caret, or says why there is none.
+    pub(in crate::ui) paste: Rc<dyn Fn(Result<String, glib::Error>)>,
+    /// Asks for the title of a chapter; the area is that of its heading.
+    pub(in crate::ui) rename: Rc<dyn Fn(Uuid, gdk::Rectangle)>,
+    /// What the context menu has after the entries of every text.
+    pub(in crate::ui) menu: gio::Menu,
+    /// Where the layout is shown.
+    pub(in crate::ui) area: PageArea,
+}
+
+/// A layout a module offers to the window.
+pub(in crate::ui) struct PageItem {
+    /// The layout id, unique in the host; also the target of `win.page-layout`.
+    pub(in crate::ui) id: &'static str,
+    /// Who registered the layout.
+    pub(in crate::ui) owner: Owner,
+    /// The canonical order; lower comes first.
+    pub(in crate::ui) order: u32,
+    /// Builds the layout on the text of the open book.
+    pub(in crate::ui) build: fn(&PageText) -> Rc<dyn PageSurface>,
+}
+
+impl Keyed for PageItem {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn owner(&self) -> Owner {
+        self.owner
+    }
+    fn order(&self) -> u32 {
+        self.order
+    }
+}
+
+struct Inner {
+    area: PageArea,
+    items: RefCell<Ordered<PageItem>>,
+    text: RefCell<Option<PageText>>,
+    shown: Cell<&'static str>,
+    /// The zoom of each layout that was left.
+    zooms: RefCell<HashMap<&'static str, f64>>,
+    window: glib::WeakRef<gtk::ApplicationWindow>,
+    action: gio::SimpleAction,
+}
+
+/// The layouts of one book window. Cloning shares them.
+#[derive(Clone)]
+pub(in crate::ui) struct PageHost {
+    inner: Rc<Inner>,
+}
+
+impl PageHost {
+    /// A host with the continuous view alone, for `area`.
+    pub(in crate::ui) fn new(area: &PageArea) -> Self {
+        let action = gio::SimpleAction::new_stateful(
+            PAGE_LAYOUT_ACTION,
+            Some(glib::VariantTy::STRING),
+            &CONTINUOUS.to_variant(),
+        );
+        let inner = Rc::new(Inner {
+            area: area.clone(),
+            items: RefCell::new(Ordered::new()),
+            text: RefCell::new(None),
+            shown: Cell::new(CONTINUOUS),
+            zooms: RefCell::default(),
+            window: glib::WeakRef::new(),
+            action: action.clone(),
+        });
+        let weak = Rc::downgrade(&inner);
+        action.connect_activate(move |_, target| {
+            let id = target.and_then(|value| value.str());
+            if let (Some(inner), Some(id)) = (weak.upgrade(), id) {
+                Self { inner }.show(id);
+            }
+        });
+        Self { inner }
+    }
+
+    /// Registers `item`; the action follows.
+    ///
+    /// # Errors
+    ///
+    /// `HostError::DuplicateId` when a layout with that id exists; nothing changes.
+    pub(in crate::ui) fn add(&self, item: PageItem) -> Result<(), HostError> {
+        if item.id == CONTINUOUS {
+            return Err(HostError::DuplicateId(CONTINUOUS));
+        }
+        self.inner.items.borrow_mut().insert(item)?;
+        self.sync_action();
+        Ok(())
+    }
+
+    /// Removes every layout of `owner` and returns how many were removed. The
+    /// continuous view comes back when the one on screen is among them.
+    pub(in crate::ui) fn remove_owner(&self, owner: Owner) -> usize {
+        let removed = self.inner.items.borrow_mut().remove_owner(owner);
+        let shown = self.inner.shown.get();
+        if removed.iter().any(|item| item.id == shown) {
+            self.show(CONTINUOUS);
+        }
+        self.sync_action();
+        removed.len()
+    }
+
+    /// The ids of the layouts of the modules, in order.
+    pub(in crate::ui) fn ids(&self) -> Vec<&'static str> {
+        self.inner.items.borrow().iter().map(Keyed::id).collect()
+    }
+
+    /// The id of the layout on screen.
+    pub(in crate::ui) fn shown(&self) -> &'static str {
+        self.inner.shown.get()
+    }
+
+    /// Gives the host the text its layouts show, once the book is connected.
+    pub(in crate::ui) fn set_text(&self, text: PageText) {
+        self.inner.text.replace(Some(text));
+    }
+
+    /// Shows the layout `id`. An id that names none, and any id before the book is
+    /// connected, changes nothing.
+    pub(in crate::ui) fn show(&self, id: &str) {
+        let inner = &self.inner;
+        if id == inner.shown.get() {
+            return;
+        }
+        let next: Option<(&'static str, Option<Rc<dyn PageSurface>>)> = if id == CONTINUOUS {
+            Some((CONTINUOUS, None))
+        } else {
+            let (items, text) = (inner.items.borrow(), inner.text.borrow());
+            let item = items.iter().find(|item| item.id == id);
+            item.zip(text.as_ref())
+                .map(|(item, text)| (item.id, Some((item.build)(text))))
+        };
+        let Some((id, pages)) = next else {
+            return;
+        };
+        let left = inner.shown.replace(id);
+        let zoom = inner.area.surface().zoom();
+        inner.zooms.borrow_mut().insert(left, zoom);
+        let kept = inner.zooms.borrow().get(id).copied();
+        if let (Some(pages), Some(zoom)) = (&pages, kept) {
+            pages.set_zoom(zoom);
+        }
+        inner.area.show(pages);
+        inner.action.set_state(&id.to_variant());
+    }
+
+    /// Binds `win.page-layout` to `window`. It exists only while a module offers a
+    /// layout.
+    pub(in crate::ui) fn install_action(&self, window: &impl IsA<gtk::ApplicationWindow>) {
+        self.inner.window.set(Some(window.upcast_ref()));
+        self.sync_action();
+    }
+
+    /// Removes the action and lets the text go: the book was closed.
+    pub(in crate::ui) fn uninstall_action(&self) {
+        if let Some(window) = self.inner.window.upgrade() {
+            window.remove_action(PAGE_LAYOUT_ACTION);
+        }
+        self.inner.window.set(None);
+        self.inner.text.replace(None);
+    }
+
+    /// Adds the action while there is something to choose, and takes it away.
+    fn sync_action(&self) {
+        let Some(window) = self.inner.window.upgrade() else {
+            return;
+        };
+        if self.inner.items.borrow().is_empty() {
+            window.remove_action(PAGE_LAYOUT_ACTION);
+        } else {
+            window.add_action(&self.inner.action);
+        }
+    }
+}

@@ -39,6 +39,7 @@ use super::hosts::slots::{order_of, MANUSCRIPT_VIEW, VIEW_ORDER};
 use super::hosts::view_host::{ViewHost, ViewItem};
 use super::hosts::Owner;
 use super::margin_pane::MarginPane;
+use super::page_area::PageArea;
 use super::save_banner::SaveBanner;
 
 /// Width in sp below which both panes overlay the page (`breakpoint.narrow`).
@@ -117,7 +118,6 @@ pub(super) struct ProjectPage {
     title: adw::WindowTitle,
     book_split: adw::OverlaySplitView,
     margin_split: adw::OverlaySplitView,
-    scroller: gtk::ScrolledWindow,
     header: adw::HeaderBar,
     header_start: gtk::Box,
     left: Corner,
@@ -137,9 +137,8 @@ impl ProjectPage {
     /// returns it with the hosts that modules register into.
     ///
     /// * `book_title`: shown in the header centre while there is one view.
-    /// * `page`: the manuscript view; it is wrapped in the page scroller and
-    ///   registered as the Manuscript view (id `manuscript`, owner the shell,
-    ///   order 0), whose focus target it is.
+    /// * `page`: the area of the text; it is registered as the Manuscript view (id
+    ///   `manuscript`, owner the shell, order 0), whose focus target it is.
     ///
     /// The BOOK pane starts open and the MARGIN pane closed.
     pub(super) fn new(
@@ -147,15 +146,10 @@ impl ProjectPage {
         book: &BookPane,
         margin: &MarginPane,
         banner: &SaveBanner,
-        page: &impl IsA<gtk::Widget>,
+        page: &PageArea,
     ) -> (Self, ShellHosts) {
         let left = Corner::new(gtk::Align::Start);
         let right = Corner::new(gtk::Align::End);
-        let scroller = gtk::ScrolledWindow::builder()
-            .child(page)
-            .hexpand(true)
-            .vexpand(true)
-            .build();
 
         let title = adw::WindowTitle::builder().title(book_title).build();
         let header = adw::HeaderBar::new();
@@ -164,7 +158,7 @@ impl ProjectPage {
         views.stack().set_hexpand(true);
         views.stack().set_vexpand(true);
         views
-            .add(manuscript_view(&scroller, page.upcast_ref()))
+            .add(manuscript_view(page))
             .expect("the view host starts empty, so the Manuscript id is free");
 
         let desk = desk_around(views.stack(), &left, &right);
@@ -191,7 +185,6 @@ impl ProjectPage {
             title,
             book_split,
             margin_split,
-            scroller,
             header,
             header_start,
             left,
@@ -279,11 +272,6 @@ impl ProjectPage {
     /// The widget to put in the window.
     pub(super) fn widget(&self) -> &adw::BreakpointBin {
         &self.root
-    }
-
-    /// The page scroller, for the code that reads or moves the viewport.
-    pub(super) fn scroller(&self) -> &gtk::ScrolledWindow {
-        &self.scroller
     }
 
     /// The start side of the header: the BOOK toggle, before which the window
@@ -426,16 +414,16 @@ fn desk_around(views: &adw::ViewStack, left: &Corner, right: &Corner) -> gtk::Ov
 }
 
 /// The Manuscript view: first in canonical order, owned by the shell, and
-/// focusing the text view (`focus`) whenever it is shown.
-fn manuscript_view(content: &gtk::ScrolledWindow, focus: &gtk::Widget) -> ViewItem {
+/// focusing the text whenever it is shown.
+fn manuscript_view(page: &PageArea) -> ViewItem {
     ViewItem {
         id: MANUSCRIPT_VIEW,
         owner: Owner::Shell,
         order: order_of(VIEW_ORDER, MANUSCRIPT_VIEW),
         title: || gettext("Manuscript"),
         icon: "document-edit-symbolic",
-        widget: content.clone().upcast(),
-        focus: Some(focus.clone()),
+        widget: page.clone().upcast(),
+        focus: Some(page.clone().upcast()),
         follows_caret: true,
     }
 }

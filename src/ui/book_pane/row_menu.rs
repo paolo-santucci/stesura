@@ -85,6 +85,11 @@ impl RowMenu {
 
     /// Pops the menu up, pointing at `rect` in the coordinates of the parent.
     pub(super) fn popup_at(&self, rect: &gdk::Rectangle) {
+        // GTK focuses the first item by its place, and an item that was hidden
+        // when the menu was last open has none yet: it would take the focus from
+        // Rename. New items start equal, so the first one has it.
+        self.popover.set_menu_model(None::<&gtk::gio::MenuModel>);
+        self.popover.set_menu_model(Some(self.host.model()));
         self.popover.set_pointing_to(Some(rect));
         self.popover.popup();
     }

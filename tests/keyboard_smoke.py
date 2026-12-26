@@ -611,6 +611,39 @@ def rename_steps(keys, library, fixture):
         wait_for_titles(keys.report, library, wanted, f"{leave} on Rename")
 
 
+def manifests_hold(library, line):
+    """True when a book has `line` in its manifest."""
+    manifests = library.glob("books/*/book.toml")
+    return any(line in path.read_text(encoding="utf-8").splitlines() for path in manifests)
+
+
+def row_action(keys, name, *expected):
+    """From the page, runs `name` from the menu of the row of the caret's page."""
+    to_book_pane(keys)
+    lines = keys.press("Shift+F10 opens the row menu", "shift+F10", "menu *", visible=False)
+    for _ in range(menu_down_count(last_menu_line(lines, "Shift+F10"), name)):
+        send_key("Down")
+    keys.act(name, "Return", *expected, visible=False)
+
+
+def page_kind_steps(keys, library):
+    """A page becomes a Part, the chapters count from 1 in it, and back (DOC-04, ROW-04)."""
+    part, by_part = 'kind = "part"', "restart_numbering_by_part = true"
+    # The access keys of the menu of the kinds: _Part and C_hapter.
+    row_action(keys, "win.page-kind", "focus other")
+    keys.press("P makes the page a Part", "p", "focus editor", visible=False)
+    wait_for_book(keys, "P", lambda: manifests_hold(library, part))
+    row_action(keys, "win.number-by-part")
+    wait_for_book(keys, "Number by Part", lambda: manifests_hold(library, by_part))
+    keys.press("Escape goes back to the page", "Escape", "focus editor", visible=False)
+    row_action(keys, "win.number-by-part")
+    wait_for_book(keys, "Number by Part, again", lambda: not manifests_hold(library, by_part))
+    keys.press("Escape goes back to the page", "Escape", "focus editor", visible=False)
+    row_action(keys, "win.page-kind", "focus other")
+    keys.press("H makes the page a chapter", "h", "focus editor", visible=False)
+    wait_for_book(keys, "H", lambda: not manifests_hold(library, part))
+
+
 def region_steps(keys, library, fixture):
     """F6 visits the regions in bible 6.1 order; the BOOK pane moves chapters (FR-32, FR-49)."""
     keys.act("win.toggle-margin-pane", "shift+F9")
@@ -625,6 +658,7 @@ def region_steps(keys, library, fixture):
     keys.act("win.next-region", "F6", "focus book-pane")
     row_menu_steps(keys)
     rename_steps(keys, library, fixture)
+    page_kind_steps(keys, library)
     to_book_pane(keys)
     keys.act("win.move-chapter-up", "ctrl+shift+Up")
     keys.act("win.move-chapter-down", "ctrl+shift+Down")

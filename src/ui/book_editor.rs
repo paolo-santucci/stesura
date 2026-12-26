@@ -241,6 +241,9 @@ pub(super) struct BookEditor {
     caret_moved: Cell<bool>,
     /// True while a `refresh_chrome` of `queue_chrome` waits for its idle.
     chrome_queued: Cell<bool>,
+    /// True when the text was written while another view was on screen, so that the
+    /// page must go to the caret when it comes back.
+    written_behind: Cell<bool>,
     /// Told at the end of every `refresh_chrome`.
     chrome_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Told when the caret moved inside its chapter.
@@ -294,6 +297,7 @@ impl BookEditor {
                 shown_chapter: Cell::new(Uuid::nil()),
                 caret_moved: Cell::new(false),
                 chrome_queued: Cell::new(false),
+                written_behind: Cell::new(false),
                 chrome_listeners: RefCell::new(Vec::new()),
                 caret_listeners: RefCell::new(Vec::new()),
             }
@@ -315,6 +319,16 @@ impl BookEditor {
         buffer.connect_cursor_position_notify(move |_| {
             if let Some(editor) = weak.upgrade() {
                 editor.follow_caret();
+            }
+        });
+        let weak = Rc::downgrade(&editor);
+        let views = editor.page.hosts.views.stack();
+        views.connect_visible_child_notify(move |_| {
+            let Some(editor) = weak.upgrade() else {
+                return;
+            };
+            if editor.shows_manuscript() && editor.written_behind.take() {
+                editor.surface().reveal_caret();
             }
         });
         editor.refresh_chrome();
@@ -366,6 +380,15 @@ impl BookEditor {
     /// and its selection apply only then.
     pub(super) fn shows_manuscript(&self) -> bool {
         self.page.hosts.views.visible() == MANUSCRIPT_VIEW
+    }
+
+    /// Notes that the text on the page was written. A page that is off screen has
+    /// no size to scroll in, so it goes to the caret when it comes back; a page
+    /// where nothing was written keeps the author's place.
+    pub(super) fn note_written(&self) {
+        if !self.shows_manuscript() {
+            self.written_behind.set(true);
+        }
     }
 
     /// Shows the text of the book, with the focus in it, when another view is
@@ -475,6 +498,7 @@ impl BookEditor {
         self.fill(&layouts);
         let restored = buffer.iter_at_offset(caret.min(buffer.char_count()));
         buffer.place_cursor(&restored);
+        self.note_written();
         Ok(())
     }
 

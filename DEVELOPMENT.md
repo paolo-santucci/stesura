@@ -2180,3 +2180,30 @@ The bundle is the artifact `stesura-development-flatpak` of the Flatpak run. Git
 **Open.** Milestone 12 MC-03 and Milestone 10 MC-03 and MC-04, all with the owner through [owner-check-2.md](docs/testing/owner-check-2.md); the rare failure of the application smoke.
 
 **Next step.** The review of Milestones 8 to 12, then the owner checklist. A fix that changes the code makes a new candidate commit.
+
+## Four defects found by the review of Milestones 8 to 12 (2026-12-26)
+
+Requirement IDs: OUT-04, FR-07, FR-22 (Structure, Undo and Redo); FR-29 (preview).
+
+**Not merged when this was written.** The changes touch the code, so the merge makes a new candidate commit: `a54f75a` has all four defects. Record the new commit, its runs and the captures here and in install-test-build.md after the merge.
+
+**The defects and their causes.**
+- *Redo failed after a section was moved behind another chapter.* A composite command writes the text before its structural step, and that write gives identifiers to the sections. The states recorded before it did not take them over, so Redo wrote the older text, and the structural command took it for a change from outside. `Manuscript::adopt_saved` is now the one place that takes over what a save added; the flush, the history and the composite use it.
+- *Undo of the same command wrote the whole page again, with a notice.* The report of a composite command listed the ranges of its text steps, which count in texts between the two states. `net_changes` replaces them with the difference between the state before and the state after. The check that refuses ranges that do not fit is unchanged.
+- *The Manuscript came back at another chapter after a command in Structure.* A page off screen has no size to scroll in. The editor notes that text was written behind the view and goes to the caret when the Manuscript comes back. When nothing was written, the scroll position stays.
+- *The wait for the preview was dark on dark in the light scheme.* New token `page.desk-ink`, a `CANON GAP` in section 6.8 of the design bible, for the wait and for the failure page. Its contrast with the desk is at least 7:1 in each profile, contrast level and scheme.
+
+**Red, then green.**
+- `every_structure_edit_can_be_undone_and_redone_again_and_again` failed on the report of the first case, and passes. Redo was seen to fail in 6 of 6 cases of a separate program before the fix, not in this test, which stopped earlier.
+- The application smoke failed in the continuous view (caret at 6079 px in a window of 704) and in the page view (at -17661 px), and passes in both. These checks print no line, so the golden files stay the same.
+- The contrast test was written with the fix and was not seen to fail. The defect was seen in a capture of the application before it.
+
+**Verified here** (development container). 409 and 1065 unit tests in the default build, 0 failed; Clippy with `-D warnings`, default and all features; `cargo fmt`; the application smoke of the default, `cards` and `page-views` builds, equal to the golden files apart from the accessibility line; the Python contract tests. 500 random sequences of structural commands with Undo and Redo, in two modes: no Redo failed and no report was refused.
+
+**Interface check.** The wait (light) and the failure page (light and dark) were captured from a build changed only to hold that state on screen. No mockup draws the preview. The mockup captures were not taken again.
+
+**Not run here.** Unit tests with all features, the `fixture` smoke, the keyboard smokes and the reference tasks: CI runs them.
+
+**Open.** The other findings of the review wait for the owner's decision. The rare failure of the application smoke stays open.
+
+**Next step.** The owner's decision on the merge, then the new candidate commit and the owner checklist.

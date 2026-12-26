@@ -116,6 +116,7 @@ impl PreviewDialog {
             .build();
         again.add_css_class("pill");
         status.set_child(Some(&again));
+        status.add_css_class("desk-message");
         // The stack has the focus and not the page in it, so that the keys work
         // from the start, while the first pages are still drawn.
         let stack = gtk::Stack::builder()
@@ -465,6 +466,7 @@ fn loading() -> gtk::Box {
         .spacing(SPACING)
         .valign(gtk::Align::Center)
         .build();
+    column.add_css_class("desk-message");
     let spinner = adw::Spinner::new();
     spinner.set_size_request(32, 32);
     column.append(&spinner);

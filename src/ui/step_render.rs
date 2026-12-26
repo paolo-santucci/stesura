@@ -85,6 +85,7 @@ pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
     };
     let applied = buffer_render::apply(&buffer, editor.applying(), editor.registry(), &request);
     editor.view().buffer_applied();
+    editor.note_written();
     applied.is_ok()
 }
 

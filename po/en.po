@@ -1054,6 +1054,7 @@ msgid "Page"
 msgstr "Page"
 
 #: src/ui/hosts/slots.rs
+msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Chapter"
 

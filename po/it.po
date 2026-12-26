@@ -1090,6 +1090,7 @@ msgid "Page"
 msgstr "Pagina"
 
 #: src/ui/hosts/slots.rs
+msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Capitolo"
 

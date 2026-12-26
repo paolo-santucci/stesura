@@ -703,6 +703,37 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("keyboard smoke: may be skipped or ignored", found)
 
 
+def unrun_test_files(names, workflows):
+    """The names of `names` that no uncommented line of `workflows` runs with python3."""
+    lines = [
+        line for text in workflows for line in text.splitlines()
+        if not line.strip().startswith("#")
+    ]
+    return sorted(
+        name for name in names
+        if not any(re.search(rf"python3 tests/{re.escape(name)}(\s|$)", line) for line in lines)
+    )
+
+
+class TestFilesRunTests(unittest.TestCase):
+    """A test file that no workflow runs can fail for weeks without anyone seeing it."""
+
+    def test_should_run_every_test_file_in_a_workflow(self):
+        names = [path.name for path in (ROOT / "tests").glob("test_*.py")]
+        workflows = [path.read_text() for path in (ROOT / ".github/workflows").glob("*.yml")]
+
+        self.assertTrue(names)
+        self.assertEqual(unrun_test_files(names, workflows), [])
+
+    def test_should_name_a_file_that_is_absent_or_only_in_a_comment(self):
+        workflow = "run: python3 tests/test_a.py\n# run: python3 tests/test_b.py\n"
+
+        self.assertEqual(
+            unrun_test_files(["test_a.py", "test_b.py", "test_c.py"], [workflow]),
+            ["test_b.py", "test_c.py"],
+        )
+
+
 class FlatpakWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.workflow = (ROOT / ".github/workflows/flatpak.yml").read_text()

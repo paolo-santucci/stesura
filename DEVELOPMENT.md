@@ -1946,3 +1946,10 @@ Requirement IDs: OUT-02, OUT-03, OUT-05, ROW-01 to ROW-05, KEY-04, KEY-06; FR-05
 **Not run.** Orca, real GNOME on Wayland, a touch screen, real input methods; Italian smoke of the `cards` build; Flatpak (CI decides).
 
 **Next step.** Lane 8-D: the sections in MARGIN and the sketch on the page.
+## Every test file runs in a workflow (2026-12-26)
+
+Requirement IDs: none; a gate that was missing.
+
+`tests/test_shell_hosts.py` ran in no workflow, so its limit of 60 lines for `ProjectPage::new` was broken on main by 26955ef (Milestone 11) with every check green. The function is back under the limit since the merge of pull request 51, which moved the page area out of it. The `lint` job of `application.yml` now runs the file, and a new contract in `tests/test_packaging.py` fails when a `tests/test_*.py` is run by no workflow; it was seen failing for this file first.
+
+What stays out of the contract, by its name: `keyboard_smoke.py` and `check_pdf.py` are run by `application.yml`; `mockup_capture.py` is a library whose tests are in `test_documentation.py` and `test_capture_mockups.py`; `capture_mockups.py` makes pictures for a person to compare and judges nothing. `test_flatpak.py` runs in `flatpak.yml`, only when something that goes into the bundle changed.

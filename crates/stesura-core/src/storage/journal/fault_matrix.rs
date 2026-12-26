@@ -190,6 +190,7 @@ fn section_record(text: &str) -> SectionNote {
     SectionNote {
         id: SectionId::from_uuid(SECTION),
         card: parse_item_body(text),
+        dismissed: false,
     }
 }
 

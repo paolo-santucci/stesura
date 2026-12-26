@@ -1,34 +1,43 @@
-//! The notes and Darlings of a book as one shared, immutable value.
+//! The notes, Darlings and section sketches of a book as one shared, immutable
+//! value.
 //!
 //! The editing history keeps a whole manuscript before and after every group.
-//! Notes and Darlings travel in it as two shared lists, so an undo step that
-//! moves a passage to the Darlings holds both sides of the move, and a step
-//! that does not touch them costs two pointers.
+//! These records travel in it as shared lists, so an undo step that moves a
+//! passage to the Darlings holds both sides of the move, and a step that does
+//! not touch them costs three pointers.
 
 use super::book::{check_distinct, check_item_bodies};
-use super::records::{Darling, Note};
+use super::model::{Body, SectionId};
+use super::records::{Darling, Note, SectionNote};
 use crate::Result;
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// The notes and the Darlings of a book, each listed by `(order, id)`.
+/// The notes and the Darlings of a book, each listed by `(order, id)`, and the
+/// sketches of its sections, whose place is that of their section.
 ///
 /// Identifiers are unique per list and no body holds a typed identifier of the
-/// text, so a value can be saved as it is. Cloning shares both lists.
+/// text, so a value can be saved as it is. Cloning shares every list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemLists {
     notes: Arc<Vec<Note>>,
     darlings: Arc<Vec<Darling>>,
+    sections: Arc<Vec<SectionNote>>,
 }
 
 impl ItemLists {
     /// The lists of a book read from storage, whose parts are checked already.
-    pub(super) fn from_checked(mut notes: Vec<Note>, mut darlings: Vec<Darling>) -> Self {
+    pub(super) fn from_checked(
+        mut notes: Vec<Note>,
+        mut darlings: Vec<Darling>,
+        sections: Vec<SectionNote>,
+    ) -> Self {
         notes.sort_by_key(|note| (note.order, note.id));
         darlings.sort_by_key(|darling| (darling.order, darling.id));
         Self {
             notes: Arc::new(notes),
             darlings: Arc::new(darlings),
+            sections: Arc::new(sections),
         }
     }
 
@@ -44,12 +53,27 @@ impl ItemLists {
         &self.darlings
     }
 
-    /// Whether both lists are the same allocations as those of `other`, so
+    /// What is stored for the sections, in stored order. A record whose section
+    /// is in no chapter is kept: the section may come back.
+    #[must_use]
+    pub fn sections(&self) -> &[SectionNote] {
+        &self.sections
+    }
+
+    /// What is stored for section `id`.
+    #[must_use]
+    pub fn section(&self, id: SectionId) -> Option<&SectionNote> {
+        self.sections.iter().find(|section| section.id == id)
+    }
+
+    /// Whether every list is the same allocation as that of `other`, so
     /// nothing was edited between the two. Lists rebuilt with equal content are
     /// reported as different.
     #[must_use]
     pub fn shares(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.notes, &other.notes) && Arc::ptr_eq(&self.darlings, &other.darlings)
+        Arc::ptr_eq(&self.notes, &other.notes)
+            && Arc::ptr_eq(&self.darlings, &other.darlings)
+            && Arc::ptr_eq(&self.sections, &other.sections)
     }
 
     /// These lists with other notes.
@@ -65,6 +89,7 @@ impl ItemLists {
         Ok(Self {
             notes: Arc::new(notes),
             darlings: Arc::clone(&self.darlings),
+            sections: Arc::clone(&self.sections),
         })
     }
 
@@ -82,7 +107,37 @@ impl ItemLists {
         Ok(Self {
             notes: Arc::clone(&self.notes),
             darlings: Arc::new(darlings),
+            sections: Arc::clone(&self.sections),
         })
+    }
+
+    /// These lists with other section records, in the given order.
+    ///
+    /// # Errors
+    ///
+    /// - [`crate::Error::DuplicateIdentifier`]: a section occurs twice.
+    /// - [`crate::Error::InvalidDocument`]: a sketch holds a typed identifier.
+    pub(crate) fn with_sections(&self, sections: Vec<SectionNote>) -> Result<Self> {
+        check_distinct(sections.iter().map(|section| section.id))?;
+        check_item_bodies(&[], &[], &sections)?;
+        Ok(Self {
+            notes: Arc::clone(&self.notes),
+            darlings: Arc::clone(&self.darlings),
+            sections: Arc::new(sections),
+        })
+    }
+
+    /// These lists with the records of `saved` whose section has none here:
+    /// the copies a save made for a section it gave a new identifier.
+    ///
+    /// # Errors
+    ///
+    /// None for valid lists: the result has the invariants of the inputs.
+    pub(crate) fn with_saved_copies(&self, saved: &[SectionNote]) -> Result<Self> {
+        let mut sections = self.sections.to_vec();
+        let copies = saved.iter().filter(|copy| self.section(copy.id).is_none());
+        sections.extend(copies.cloned());
+        self.with_sections(sections)
     }
 
     /// The order that puts a new note after every other one.
@@ -117,8 +172,44 @@ impl ItemLists {
             &theirs.darlings,
             |darling, id| darling.id = super::model::DarlingId::from_uuid(id),
         );
-        theirs.with_notes(notes)?.with_darlings(darlings)
+        // A copy under a fresh identifier would belong to no section, so a sketch
+        // changed on both sides keeps the two texts in the one record.
+        let sections = merge_sections(&known.sections, &self.sections, &theirs.sections)?;
+        theirs
+            .with_notes(notes)?
+            .with_darlings(darlings)?
+            .with_sections(sections)
     }
+}
+
+/// The three-way merge of [`ItemLists::reapplied`] over the section records.
+///
+/// # Errors
+///
+/// None for valid records: sketches hold no identifier that could clash.
+fn merge_sections(
+    known: &[SectionNote],
+    mine: &[SectionNote],
+    theirs: &[SectionNote],
+) -> Result<Vec<SectionNote>> {
+    let find = |list: &[SectionNote], id| list.iter().find(|item| item.id == id).cloned();
+    let mut merged = theirs.to_vec();
+    merged.retain(|item| {
+        find(mine, item.id).is_some() || find(known, item.id).as_ref() != Some(item)
+    });
+    for item in mine {
+        let was = find(known, item.id);
+        if was.as_ref() == Some(item) {
+            continue;
+        }
+        match merged.iter_mut().find(|other| other.id == item.id) {
+            Some(other) if Some(&*other) == was.as_ref() => *other = item.clone(),
+            Some(other) if other == item => {}
+            Some(other) => other.card = Body::merged(&other.card, &item.card)?,
+            None => merged.push(item.clone()),
+        }
+    }
+    Ok(merged)
 }
 
 /// An item of either list, by its identifier.
@@ -236,6 +327,30 @@ mod tests {
         // The same edit on both sides is one edit.
         let same = mine.reapplied(&known, &mine).unwrap();
         assert_eq!(texts(&same), ["mia", "mia due"]);
+    }
+
+    #[test]
+    fn a_sketch_changed_on_both_sides_keeps_both_texts_in_its_record() {
+        let sketch = |id: u128, text: &str| SectionNote {
+            id: SectionId::from_uuid(Uuid::from_u128(id)),
+            card: parse_item_body(text),
+            dismissed: false,
+        };
+        let of = |sections: &[SectionNote]| {
+            ItemLists::default()
+                .with_sections(sections.to_vec())
+                .unwrap()
+        };
+        let known = of(&[sketch(1, "a"), sketch(2, "b"), sketch(3, "c")]);
+        let mine = of(&[sketch(1, "mia"), sketch(3, "C"), sketch(4, "d")]);
+        let theirs = of(&[sketch(1, "loro"), sketch(2, "b"), sketch(3, "c")]);
+        let merged = mine.reapplied(&known, &theirs).unwrap();
+        let texts: Vec<String> = merged
+            .sections()
+            .iter()
+            .map(|section| section.card.visible_text())
+            .collect();
+        assert_eq!(texts, ["loro\nmia", "C", "d"]);
     }
 
     #[test]

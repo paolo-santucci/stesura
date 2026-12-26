@@ -32,7 +32,10 @@ mod placeholder;
 pub(crate) mod plain_text;
 mod records;
 mod scene;
+pub(crate) mod section_blocks;
 pub(crate) mod section_identity;
 pub use items::ItemLists;
-pub(crate) use records::SectionNote;
-pub use records::{CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget};
+
+pub use records::{
+    CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+};

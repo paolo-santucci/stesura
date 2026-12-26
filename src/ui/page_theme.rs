@@ -280,6 +280,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     };
     format!(
         ".page-surface {{\n  background-color: {desk};\n}}\n\
+         .page-surface.preview-pages:focus-visible {{\n  outline: 2px solid alpha(@accent_color, 0.5);\n  outline-offset: -2px;\n}}\n\
          textview.page-surface, .page-surface .page-text, .page-surface .page-title {{\n  font-family: Gelasio, Georgia, serif;\n}}\n\
          textview.page-surface, .page-surface .page-sheet, .page-surface .page-text {{\n  color: {ink};\n}}\n\
          textview.page-surface, .page-surface .page-text {{\n  line-height: {line_height}em;\n}}\n\

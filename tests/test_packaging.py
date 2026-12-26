@@ -770,5 +770,40 @@ class PandocOracleWorkflowTests(unittest.TestCase):
         self.assertIn("-ge 1", step)
 
 
+class TypstWorkflowTests(unittest.TestCase):
+    """Every job that exports a book has the Typst release that the container and the bundle pin."""
+
+    JOBS = {
+        "tests": "Core tests (counted)",
+        "tests-all-features": "Workspace tests, all features",
+    }
+
+    def setUp(self):
+        workflow = (ROOT / ".github/workflows/application.yml").read_text()
+        self.jobs = {name: workflow_steps(workflow_jobs(workflow)[name]) for name in self.JOBS}
+
+    def index(self, job, wanted):
+        found = [i for i, step in enumerate(self.jobs[job]) if wanted(step)]
+        self.assertTrue(found, f"{job} lacks a step")
+        return found[0]
+
+    def test_typst_is_pinned_and_checked(self):
+        containerfile = (ROOT / "container/Containerfile").read_text()
+        step = self.jobs["tests"][self.index("tests", lambda step: "name: Typst\n" in step)]
+        for name in ("TYPST_VERSION", "TYPST_SHA256"):
+            value = re.search(rf"(?m)^ARG {name}=(\S+)$", containerfile).group(1)
+            self.assertIn(value, step)
+        self.assertIn("sha256sum -c", step)
+
+    def test_typst_is_there_before_a_book_is_exported(self):
+        for job, first_use in self.JOBS.items():
+            install = self.index(job, lambda step: "name: Typst\n" in step or step.strip() == "*typst")
+            use = self.index(job, lambda step: f"name: {first_use}\n" in step)
+            self.assertLess(install, use, job)
+
+    def test_the_pdf_is_read_by_other_tools(self):
+        self.index("tests", lambda step: "python3 tests/check_pdf.py" in step)
+
+
 if __name__ == "__main__":
     unittest.main()

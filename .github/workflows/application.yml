@@ -185,6 +185,20 @@ jobs:
           tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc
           pandoc --version
+      - &typst
+        name: Typst
+        shell: bash
+        env:
+          TYPST_VERSION: '0.13.1'
+          TYPST_SHA256: 7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f
+        run: |
+          dist=typst-x86_64-unknown-linux-musl
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/typst.tar.xz" \
+            "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/$dist.tar.xz"
+          echo "${TYPST_SHA256}  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/$dist/typst" /usr/local/bin/typst
+          typst --version
       - name: Core tests (counted)
         shell: bash
         run: |
@@ -193,7 +207,7 @@ jobs:
           ignored=$(awk '/^test result:/ {s+=$8} END {print s+0}' core-tests.log)
           echo "stesura-core tests passed: $passed"
           echo "stesura-core tests ignored: $ignored"
-          test "$passed" -ge 873
+          test "$passed" -ge 1005
           test "$ignored" -eq 0
       - name: Pandoc oracle ran
         shell: bash
@@ -206,6 +220,11 @@ jobs:
           oracle_passed=$(awk '/^test result:/ {s+=$4} END {print s+0}' oracle-tests.log)
           echo "pandoc oracle tests passed: $oracle_passed"
           test "$oracle_passed" -ge 1
+      - name: Exported PDF, read by other tools
+        run: |
+          sudo apt-get install -y poppler-utils
+          cargo build --locked -p stesura-core --example export_book
+          python3 tests/check_pdf.py target/debug/examples/export_book
       - name: Root crate tests (counted)
         shell: bash
         run: |
@@ -228,6 +247,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *pandoc
+      - *typst
       - name: Workspace tests, all features
         run: cargo test --locked --workspace --all-features
   smoke:

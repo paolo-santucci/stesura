@@ -1818,3 +1818,24 @@ Requirement IDs: NOT-02, UX-14, OUT-08; gap G-26. The owner noted that NEO has n
 **Mockups.** 01 captured again (Xvfb, 1440 x 900) and compared by eye: the link and the row are absent by the owner's decisions; no other new deviation. A chapter without placeholders was captured and looked at too; no mockup shows it.
 
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca.
+
+## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
+
+Requirement IDs: FR-29 (PAG-04, PAG-05, EXP-01 PDF, EXP-08), NFR-08. Milestone 11, lanes 11-A and 11-B. The interface is lane 11-C, in the next pull request.
+
+**Changes.**
+- New module `export` of `stesura-core`. `Composition` turns the chapters of a `Manuscript` into Typst source; the look is in `export/book.typ`. The author's text reaches Typst only inside string literals, so no character of it can be read as code.
+- `Typst` runs the compiler as a child process: absolute path, empty environment, private temporary directory, time limit of five minutes, stopped within milliseconds by a `CancelFlag`. `export_pdf` publishes the PDF; `render_pages` draws pages of the same source as PNG for the preview.
+- `Destination` holds what the author agreed to. A file that appears after the choice is never overwritten; one the author agreed to replace is replaced by rename, so a failure leaves the old one.
+- The Flatpak manifest has the pinned Typst 0.13.1 (x86_64, same checksum as the container) with its LICENSE and NOTICE. Permissions are unchanged.
+
+**Decisions, assumed and easy to change.**
+- Pages of 6 x 9 in (the size of the pagination and packaging experiments), a title page, a new page for each chapter, page numbers at the bottom from the first chapter, one bookmark for each chapter in the form of TIT-04.
+- The PDF uses Libertinus Serif, which is inside the Typst binary, and not Gelasio (bible 4.3), which the application does not ship yet. Other fonts of the computer are used only for characters that Libertinus lacks, so that no character is lost; the experiment ignored them.
+- Placeholders and anchors are left out, with paragraphs that hold nothing else; notes and Darlings are never part of a chapter. Content kept as in the file is printed as its source and counted. No drop cap.
+
+**Evidence.** Development container, debug build, synthetic data. The unit tests were written with their code and were not seen failing for it. They cover cancellation (the child process is gone), the time limit, a refused book, output that is no PDF, a file that appears before or during the run, a link, and the real compiler. `tests/check_pdf.py` exports a book of three chapters and reads it with poppler: 6 pages of 432 x 648 pt, every font embedded with a text map, text in order, three bookmarks, no reminder of a placeholder; the preview pages differ from the pages poppler draws by at most 6.3 of 255 in a cell of 24 px, against a limit of 15, and a wrong page is told apart. A synthetic book of 500 pages took 6.5 s in the container for the PDF, and as long for 20 preview pages, because Typst lays out the whole book each time.
+
+**Open.** aarch64 has no Typst here, so no export. The licence texts of the fonts inside the Typst binary are not in its archive: they belong to the inventory of Milestone 12.
+
+**Not run.** Writing through the document portal of a real GNOME session; the Flatpak build and the sandbox export (CI, lane 11-C).

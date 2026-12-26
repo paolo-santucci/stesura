@@ -192,16 +192,24 @@ impl ChapterHeads {
     /// Makes the overlays match `chapters`, in order: removes the heads of
     /// chapters that are gone, adds the new ones and updates the titles. A
     /// `None` title is an untitled chapter. Call `place` afterwards.
+    ///
+    /// This runs after every key. A head that reads as before is not touched:
+    /// giving a label its text or its attributes again, even the same ones,
+    /// drops its measured size, and the view then measures the heads of the
+    /// whole book in the next frame (NFR-01).
     pub(super) fn set_titles(&mut self, chapters: &[(Uuid, Option<String>)]) {
         let mut next = Vec::with_capacity(chapters.len());
         // Walk the new chapter list once; reuse the label of a known id so a
         // rename does not recreate the widget, and build one for a new id.
         for (index, (chapter, title)) in chapters.iter().enumerate() {
-            let (label, at) = match self.heads.iter().position(|head| head.chapter == *chapter) {
-                Some(index) => {
-                    let head = self.heads.remove(index);
-                    (head.label, head.at)
+            let heading = chapter_label::heading(index + 1, title.as_deref());
+            let known = self.heads.iter().position(|head| head.chapter == *chapter);
+            let (label, at) = match known.map(|index| self.heads.remove(index)) {
+                Some(head) if head.heading == heading => {
+                    next.push(head);
+                    continue;
                 }
+                Some(head) => (head.label, head.at),
                 None => match self.spare.pop() {
                     Some(label) => {
                         // A new label is visible and parked until `place`; so is a reused one.
@@ -216,18 +224,19 @@ impl ChapterHeads {
                     }
                 },
             };
-            let heading = chapter_label::heading(index + 1, title.as_deref());
             label.chapter.set(*chapter);
             label.label.set_label(&heading.text());
             label
                 .label
                 .update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
-            next.push(Head {
+            let head = Head {
                 chapter: *chapter,
                 heading,
                 label,
                 at,
-            });
+            };
+            self.apply_style(&head);
+            next.push(head);
         }
         // What is left in `self.heads` belongs to removed chapters: park the
         // labels, hidden and empty, for the next chapter that needs one.
@@ -237,7 +246,6 @@ impl ChapterHeads {
             self.spare.push(gone.label);
         }
         self.heads = next;
-        self.apply_style();
     }
 
     /// Sets the zoom and the colour used by every head and restyles them, when
@@ -248,7 +256,9 @@ impl ChapterHeads {
         }
         self.ink_muted = theme.ink_muted;
         self.zoom = zoom;
-        self.apply_style();
+        for head in &self.heads {
+            self.apply_style(head);
+        }
     }
 
     /// Positions the heads named in `placements` and gives each its column
@@ -322,16 +332,14 @@ impl ChapterHeads {
         HeadLabel { label, chapter }
     }
 
-    /// Applies `type.chapter-head` to every label: the title at 1.6 times the
+    /// Applies `type.chapter-head` to the label of `head`: the title at 1.6 times the
     /// body size, the number small and spaced, both in `page.ink-muted`, with
-    /// the heading level. The labels inherit the zoomed
+    /// the heading level. The label inherits the zoomed
     /// body font from the text view, so the zoom is not applied here again.
-    fn apply_style(&self) {
-        for head in &self.heads {
-            let em = BODY_SIZE_PX * self.zoom;
-            let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
-            head.label.label.set_attributes(Some(&attributes));
-        }
+    fn apply_style(&self, head: &Head) {
+        let em = BODY_SIZE_PX * self.zoom;
+        let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
+        head.label.label.set_attributes(Some(&attributes));
     }
 }
 

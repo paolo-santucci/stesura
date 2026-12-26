@@ -19,6 +19,7 @@
 //! engine and no screen reader, and the accessibility readback reads GTK's own
 //! accessible tree, which is the source the AT-SPI bridge exports.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -521,9 +522,27 @@ fn input_path(app: &adw::Application) {
         states.push(text);
     };
 
-    // Typing: an input method commit at the end of chapter 1.
+    // Typing: an input method commit at the end of chapter 1. The chapter heads
+    // read as before, so no label is written again: each one written is measured
+    // in the next frame, and a long book has a hundred of them (NFR-01).
     place_caret(&editor, 4);
+    settle();
+    let head_writes = Rc::new(Cell::new(0));
+    let watched: Vec<_> = head_labels(&editor)
+        .into_iter()
+        .map(|label| {
+            let writes = head_writes.clone();
+            let handler = label.connect_attributes_notify(move |_| writes.set(writes.get() + 1));
+            (label, handler)
+        })
+        .collect();
+    assert_eq!(watched.len(), 3, "a head for every chapter");
     commit(&editor, "X");
+    settle();
+    assert_eq!(head_writes.get(), 0, "typing wrote the chapter heads again");
+    for (label, handler) in watched {
+        label.disconnect(handler);
+    }
     assert_eq!(buffer_text(&editor), "alfaX\nbeta\ngamma");
     record(&editor, "typing");
 

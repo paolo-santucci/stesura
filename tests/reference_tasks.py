@@ -87,8 +87,7 @@ def writing_tasks(tasks):
     keys, library = tasks.keys, tasks.library
 
     def new_book(task):
-        task.text("Reference")
-        task.key("Return", "page manuscript", "focus editor")
+        task.key("ctrl+n", "page manuscript", "focus editor")
 
     tasks.run("BEN-01", new_book)
     tasks.writes_on("BEN-01", "Alfa beta")

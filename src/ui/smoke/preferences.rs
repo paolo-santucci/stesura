@@ -1,13 +1,16 @@
 //! Smoke scenarios of the Preferences dialog and the feature actions behind it.
 //!
 //! Only the toggle scenario prints (its golden line); the others panic on a
-//! failed check. `robust` is the place a later task fills.
+//! failed check. The Features page and its switch are driven with the fixture, or
+//! checked to be absent; `smoke/cards.rs` switches the Corkboard.
 
+#[cfg(any(feature = "fixture", not(feature = "cards")))]
 mod features;
 #[cfg(feature = "fixture")]
 mod fixture;
 mod robust;
 mod state;
+#[cfg(any(feature = "fixture", not(feature = "cards")))]
 mod toggle;
 #[cfg(feature = "fixture")]
 mod unregister;
@@ -16,12 +19,14 @@ mod wired;
 /// Runs the scenarios of this module in the order of the golden output.
 pub(super) fn run_all() {
     state::run();
+    #[cfg(any(feature = "fixture", not(feature = "cards")))]
     features::run();
     #[cfg(feature = "fixture")]
     unregister::run();
     #[cfg(feature = "fixture")]
     fixture::run();
     wired::run();
+    #[cfg(any(feature = "fixture", not(feature = "cards")))]
     toggle::run();
     robust::run();
 }

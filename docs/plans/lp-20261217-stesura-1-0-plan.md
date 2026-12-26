@@ -516,7 +516,7 @@ lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 ### Milestone 9 — Italian spellcheck
 
 **Target date**: none (D-10); after owner check 1
-**Status**: [ ] built on 2026-12-26: see "Milestone 9, lane 9-B" in `DEVELOPMENT.md` for evidence and open points
+**Status**: [x] completed on 2026-12-26: see "Milestone 9, lane 9-B" in `DEVELOPMENT.md` for evidence and open points
 **Effort**: S
 **Spec phase**: Phase 9
 **FRs in scope**: FR-26, FR-30
@@ -530,7 +530,7 @@ lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 - **9-B — Spelling interface** (after 9-A and 6A-A; G-14): on-demand underline, suggestions and personal words by keyboard, menu entry through the main menu host.
 
 **Phase transition criteria**:
-- [ ] MC-01 — The offline Flatpak test passes with Italian fixtures (accents, elisions, personal words).
+- [x] MC-01 — The offline Flatpak test passes with Italian fixtures (accents, elisions, personal words). Seen on e3db349: the build without downloads, then the smoke in the sandbox, which has no network permission, in English and in Italian ([run](https://github.com/paolo-santucci/stesura/actions/runs/51876033263)).
 - [x] MC-02 — No underline appears before the author asks, and spelling is off at every launch.
 - [x] MC-03 — Suggestions and personal words are reachable by keyboard with an automated test.
 - [x] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.

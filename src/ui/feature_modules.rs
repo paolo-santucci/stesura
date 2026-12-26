@@ -17,9 +17,11 @@ pub(super) struct ModuleUi {
     pub(super) install: fn(&BookHosts) -> Result<(), HostError>,
 }
 
-/// The compiled modules in installation order. The fixture module is listed
-/// in the fixture build only; no other build has a module.
+/// The compiled modules in installation order. Each is listed only
+/// in a build with its Cargo feature.
 pub(super) const MODULES: &[ModuleUi] = &[
+    #[cfg(feature = "cards")]
+    super::cards::UI,
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];

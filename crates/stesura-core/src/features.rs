@@ -6,10 +6,14 @@
 use crate::{Error, Result};
 use std::collections::{BTreeMap, HashSet};
 
+#[cfg(feature = "cards")]
+mod cards;
 #[cfg(feature = "fixture")]
 mod fixture;
 
 const COMPILED: &[FeatureDescriptor] = &[
+    #[cfg(feature = "cards")]
+    cards::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
@@ -272,7 +276,7 @@ mod tests {
             .collect()
     }
 
-    #[cfg(not(feature = "fixture"))]
+    #[cfg(not(any(feature = "cards", feature = "fixture")))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
         let registry = FeatureRegistry::compiled();
@@ -285,19 +289,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn each_build_registers_its_own_features_only() {
+        let descriptors = FeatureRegistry::compiled().descriptors();
+        let ids: Vec<_> = descriptors.iter().map(|feature| feature.id).collect();
+        let built = [
+            ("cards", cfg!(feature = "cards")),
+            ("fixture", cfg!(feature = "fixture")),
+        ];
+        let expected: Vec<_> = built.iter().filter(|(_, is)| *is).map(|b| b.0).collect();
+
+        assert_eq!(ids, expected);
+        assert_eq!(validate(descriptors, RESERVED), Ok(()));
+    }
+
+    #[cfg(feature = "cards")]
+    #[test]
+    fn the_corkboard_is_off_until_enabled_and_adds_no_window_action() {
+        let registry = FeatureRegistry::compiled();
+        let mut states = FeatureStates::default();
+        assert!(!registry.is_enabled(&states, "cards"));
+
+        states.set(&registry, "cards", true).unwrap();
+
+        assert!(registry.is_enabled(&states, "cards"));
+        assert_eq!(offered(registry, &states, Platform::GnomeDesktop), [""; 0]);
+    }
+
     #[cfg(feature = "fixture")]
     #[test]
-    fn the_fixture_build_registers_the_fixture_only() {
-        let descriptors = FeatureRegistry::compiled().descriptors();
+    fn the_fixture_has_two_actions_on_both_platforms() {
+        let fixture = FeatureRegistry::compiled().get("fixture").unwrap();
 
-        assert_eq!(descriptors.len(), 1);
-        assert_eq!(descriptors[0].id, "fixture");
-        assert_eq!(descriptors[0].actions.len(), 2);
+        assert_eq!(fixture.actions.len(), 2);
         assert_eq!(
-            descriptors[0].platforms,
+            fixture.platforms,
             [Platform::GnomeDesktop, Platform::Android]
         );
-        assert_eq!(validate(descriptors, RESERVED), Ok(()));
     }
 
     #[cfg(feature = "fixture")]

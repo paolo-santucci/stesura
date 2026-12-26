@@ -36,6 +36,8 @@ description = "Native GNOME writing application"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = ["stesura-core/fixture"]
+# The Corkboard: chapters and sections as cards. Shipped, off until enabled.
+cards = ["stesura-core/cards"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

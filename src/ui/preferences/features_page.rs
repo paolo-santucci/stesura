@@ -144,10 +144,11 @@ mod tests {
     use stesura_core::features::FeatureRegistry;
 
     /// A build without modules offers nothing, so `features_page` is `None`;
-    /// a build with the fixture offers it on the GNOME desktop.
+    /// a build with one offers it on the GNOME desktop.
     #[test]
     fn offered_features_follow_the_compiled_modules() {
         let features = offered(&FeatureRegistry::compiled());
-        assert_eq!(features.is_empty(), !cfg!(feature = "fixture"));
+        let is_built = cfg!(any(feature = "cards", feature = "fixture"));
+        assert_eq!(features.is_empty(), !is_built);
     }
 }

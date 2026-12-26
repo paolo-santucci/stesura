@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:43+0000\n"
+"POT-Creation-Date: 2026-12-26 00:51+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -416,7 +416,7 @@ msgstr "Chapters"
 msgid "Book"
 msgstr "Book"
 
-#: src/ui/book_pane.rs src/ui/outline_list.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
 msgid "What happens here…"
 msgstr "What happens here…"
 
@@ -716,11 +716,17 @@ msgstr "Navigation"
 msgid "View"
 msgstr "View"
 
-#: src/ui/outline_list.rs
+#: src/ui/outline_face.rs src/ui/outline_list.rs
 msgid "Outline"
 msgstr "Outline"
 
-#: src/ui/outline_list.rs
+#: src/ui/outline_face.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgstr ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+
+#: src/ui/outline_list.rs src/ui/cards/card.rs
 msgid "What happens in this section?"
 msgstr "What happens in this section?"
 
@@ -729,11 +735,7 @@ msgctxt "the first words of a text"
 msgid "“{text}”"
 msgstr "“{text}”"
 
-#: src/ui/outline_list.rs src/ui/chapter_label.rs
-msgid "Untitled chapter"
-msgstr "Untitled chapter"
-
-#: src/ui/outline_list.rs src/ui/structure_view.rs
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
 msgid "Go to Text"
 msgstr "Go to Text"
 
@@ -741,6 +743,38 @@ msgstr "Go to Text"
 msgctxt "go to a chapter or a section"
 msgid "Go to {place}"
 msgstr "Go to {place}"
+
+#: src/ui/title_field.rs src/ui/chapter_label.rs
+msgid "Untitled chapter"
+msgstr "Untitled chapter"
+
+#: src/ui/cards.rs src/ui/cards/board.rs
+msgid "Corkboard"
+msgstr "Corkboard"
+
+#: src/ui/cards.rs
+msgid "Chapters and sections as cards in the Structure view"
+msgstr "Chapters and sections as cards in the Structure view"
+
+#: src/ui/cards/card.rs
+msgid "{count} section"
+msgid_plural "{count} sections"
+msgstr[0] "{count} section"
+msgstr[1] "{count} sections"
+
+#: src/ui/cards/card.rs
+msgctxt "the foot of a card"
+msgid "{sections} · {words}"
+msgstr "{sections} · {words}"
+
+#: src/ui/cards/card.rs
+msgid "Section {number}"
+msgstr "Section {number}"
+
+#: src/ui/cards/card.rs
+msgctxt "a card, spoken"
+msgid "{name}, {counts}"
+msgstr "{name}, {counts}"
 
 #: src/ui/structure_edit.rs
 msgid ""
@@ -769,6 +803,10 @@ msgid "Make a section a chapter"
 msgstr "Make a section a chapter"
 
 #: src/ui/structure_keys.rs
+msgid "Make a chapter a section"
+msgstr "Make a chapter a section"
+
+#: src/ui/structure_keys.rs
 msgid "Move up"
 msgstr "Move up"
 
@@ -793,10 +831,25 @@ msgid "Make It a Chapter"
 msgstr "Make It a Chapter"
 
 #: src/ui/structure_view.rs
-msgid ""
-"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
-msgstr ""
-"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgid "Zoom In"
+msgstr "Zoom In"
+
+#: src/ui/structure_view.rs
+msgid "Zoom Out"
+msgstr "Zoom Out"
+
+#: src/ui/structure_view.rs
+msgid "Reset Zoom"
+msgstr "Reset Zoom"
+
+#: src/ui/structure_view.rs
+msgid "Zoom"
+msgstr "Zoom"
+
+#: src/ui/structure_view.rs
+msgctxt "zoom"
+msgid "{percent} %"
+msgstr "{percent} %"
 
 #: src/ui/book_editor.rs
 msgid "The page was refreshed to match your text."

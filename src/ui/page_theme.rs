@@ -31,7 +31,7 @@ pub(super) const BODY_LINE_HEIGHT: f64 = 1.75;
 /// Size of the title of a page view, in em of the body: that of a chapter title.
 const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
-const POINTS_PER_PX: f64 = 72.0 / 96.0;
+pub(super) const POINTS_PER_PX: f64 = 72.0 / 96.0;
 
 /// An opaque sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +138,16 @@ pub(super) struct PageTheme {
     pub(super) desk_top: i32,
 }
 
+/// The look of a card of the Corkboard (bible 6.5).
+#[cfg(feature = "cards")]
+pub(super) struct CardLook {
+    pub(super) surface: Color,
+    pub(super) secondary: Color,
+    pub(super) number: Color,
+    /// The CSS shadow, or line, that parts the card from the desk.
+    pub(super) edge: String,
+}
+
 const PAPER_SHEET: Color = Color::rgb(0xfb, 0xfa, 0xf7);
 const PAPER_INK: Color = Color::rgb(0x1c, 0x1c, 0x1c);
 const PAPER_INK_MUTED: Color = Color::rgb(0x6a, 0x66, 0x5e);
@@ -154,6 +164,32 @@ const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 const BLACK: Color = Color::rgb(0x00, 0x00, 0x00);
 
 impl PageTheme {
+    /// The colours of a card. High contrast has the ink on the sheet, with the
+    /// edge as the only shape.
+    #[cfg(feature = "cards")]
+    pub(super) fn card(&self) -> CardLook {
+        let (surface, secondary, number) = if self.placeholder.bordered {
+            (self.sheet, self.ink, self.ink)
+        } else if self.sheet == PAPER_SHEET {
+            let paper = Color::rgb(0xf4, 0xf1, 0xe8);
+            let secondary = Color::rgb(0x6f, 0x6a, 0x5e);
+            (paper, secondary, Color::rgb(0x7a, 0x65, 0x38))
+        } else {
+            let night = Color::rgb(0x2b, 0x2a, 0x28);
+            (night, Color::rgb(0xa3, 0x9d, 0x8f), self.ornament)
+        };
+        let edge = match self.sheet_edge.border {
+            Some(border) => format!("0 0 0 1px {}", border.css()),
+            None => "0 1px 3px rgba(0, 0, 0, 0.35)".to_owned(),
+        };
+        CardLook {
+            surface,
+            secondary,
+            number,
+            edge,
+        }
+    }
+
     /// Paper on the light scheme, standard contrast.
     pub(super) fn paper() -> Self {
         Self::new(Profile::Paper, Contrast::Standard, false)
@@ -385,6 +421,8 @@ pub(super) fn zoom_rule(zoom: f64) -> String {
 pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
     css.push_str(&outline_rules(theme));
+    #[cfg(feature = "cards")]
+    css.push_str(&super::cards::rules(theme, zoom));
     css.push_str(&zoom_rule(zoom));
     css
 }

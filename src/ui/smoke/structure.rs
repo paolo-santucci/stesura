@@ -39,15 +39,15 @@ pub(super) fn run_all() {
 }
 
 /// The fields of line `index` of the list on screen.
-fn fields(rig: &Rig, index: usize) -> (Line, Option<gtk::Text>, gtk::TextView) {
+pub(super) fn fields(rig: &Rig, index: usize) -> (Line, Option<gtk::Text>, gtk::TextView) {
     let shell = rig.state.shell.borrow();
     let structure = shell.as_ref().expect("the shell").structure().clone();
-    let mut fields = structure.list().fields();
+    let mut fields = structure.visible_face().expect("a face").fields();
     fields.swap_remove(index)
 }
 
 /// Runs an action of the context menu on the line that has the focus.
-fn on_line(rig: &Rig, action: &str) {
+pub(super) fn on_line(rig: &Rig, action: &str) {
     let focused = gtk::prelude::GtkWindowExt::focus(&rig.window).expect("a focused field");
     focused
         .activate_action(&format!("structure.{action}"), None::<&glib::Variant>)
@@ -56,7 +56,7 @@ fn on_line(rig: &Rig, action: &str) {
 }
 
 /// Each chapter as "title(words): section words".
-fn shape(editor: &BookEditor) -> Vec<String> {
+pub(super) fn shape(editor: &BookEditor) -> Vec<String> {
     let of = |chapter: &OutlineChapter| {
         let words = chapter.sections.iter().map(|s| s.words.to_string());
         let sections = words.collect::<Vec<_>>().join(",");

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -719,53 +719,65 @@ def sketch_holds(library, folder, text):
     )
 
 
+def wait_for_book(keys, action, done):
+    """Waits until the files of the book are as `done` wants them.
+
+    # Raises
+    SmokeFailure naming the action after STEP_TIMEOUT.
+    """
+    deadline = keys.report.clock() + STEP_TIMEOUT
+    while not done():
+        if keys.report.clock() > deadline:
+            raise SmokeFailure(f"{action}: the book does not have it")
+        keys.report.sleep(0.05)
+
+
+def chapter_count(library):
+    """The chapters of every book."""
+    manifests = library.glob("books/*/book.toml")
+    return sum(path.read_text(encoding="utf-8").count("[[chapters]]") for path in manifests)
+
+
+def undo_to(keys, library, count, titles, words):
+    """Undo gives back the chapters and titles there were, and no sketch with a word."""
+
+    def sketched():
+        return any(sketch_holds(library, folder, word) for folder in ("notes", "sections") for word in words)
+
+    for _ in range(30):
+        if (chapter_count(library), manifest_titles(library)) == (count, titles) and not sketched():
+            keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+            return
+        keys.act("win.undo", "ctrl+z")
+        keys.report.sleep(0.2)
+    raise SmokeFailure("Undo: the book is not as it was before the Structure view")
+
+
 def structure_steps(keys, library, fixture):
     """The Outline with keys alone: write, new, tuck, move, promote (OUT-03, OUT-04, MC-02)."""
     _, structure, _ = view_keys(fixture)
-
-    def wait(action, done):
-        deadline = keys.report.clock() + STEP_TIMEOUT
-        while not done():
-            if keys.report.clock() > deadline:
-                raise SmokeFailure(f"{action}: the book does not have it")
-            keys.report.sleep(0.05)
-
-    def chapters():
-        manifests = library.glob("books/*/book.toml")
-        return sum(path.read_text(encoding="utf-8").count("[[chapters]]") for path in manifests)
-
-    count, titles = chapters(), manifest_titles(library)
+    count, titles = chapter_count(library), manifest_titles(library)
     keys.act("win.show-view", structure, "focus structure-page", visible=False)
     keys.press("Return makes a chapter", "Return", "focus structure-page", visible=False)
-    wait("Return", lambda: chapters() == count + 1)
+    wait_for_book(keys, "Return", lambda: chapter_count(library) == count + 1)
     keys.type("type its title", "Lamp")
     keys.press("Down to the sketch", "Down", "focus structure-page", visible=False)
-    wait("the title, when it is left", lambda: manifest_holds(library, "Lamp"))
+    wait_for_book(keys, "the title, when it is left", lambda: manifest_holds(library, "Lamp"))
     keys.type("type the sketch", "Ferry")
     wait_for_items(keys.report, library, "notes", "Ferry", "the sketch of a chapter")
     keys.press("Tab makes it a section", "Tab", "focus structure-page", visible=False)
-    wait("Tab", lambda: chapters() == count and sketch_holds(library, "sections", "Ferry"))
+    wait_for_book(keys, "Tab", lambda: chapter_count(library) == count and sketch_holds(library, "sections", "Ferry"))
     keys.press("Alt+Return makes a section", "alt+Return", "focus structure-page", visible=False)
     keys.type("type its sketch", "Dawn")
     wait_for_items(keys.report, library, "sections", "Dawn", "the sketch of a section")
     keys.press("Shift+Ctrl+Up moves it", "ctrl+shift+Up", "focus structure-page", visible=False)
     keys.press("Shift+Ctrl+Down moves it back", "ctrl+shift+Down", "focus structure-page", visible=False)
     keys.press("Shift+Tab makes it a chapter", "shift+Tab", "focus structure-page", visible=False)
-    wait("Shift+Tab", lambda: chapters() == count + 1 and sketch_holds(library, "notes", "Dawn"))
+    wait_for_book(keys, "Shift+Tab", lambda: chapter_count(library) == count + 1 and sketch_holds(library, "notes", "Dawn"))
     keys.press("Ctrl+Return goes to the text", "ctrl+Return", "focus editor", visible=False)
 
-    def sketched():
-        words = ("Ferry", "Dawn")
-        return any(sketch_holds(library, folder, word) for folder in ("notes", "sections") for word in words)
-
     # The later steps start from the book as it was.
-    for _ in range(20):
-        if (chapters(), manifest_titles(library)) == (count, titles) and not sketched():
-            keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
-            return
-        keys.act("win.undo", "ctrl+z")
-        keys.report.sleep(0.2)
-    raise SmokeFailure("Undo: the book is not as it was before the Outline")
+    undo_to(keys, library, count, titles, ("Ferry", "Dawn"))
 
 
 def word_menu(keys, name, ups):
@@ -808,8 +820,96 @@ def spelling_steps(keys, library):
     keys.act("win.check-spelling", "F7")
 
 
-def action_steps(keys, library, fixture):
+def turn_off_module(keys, library, name):
+    """The Features page of Preferences has the switch of the one module; Space turns it off."""
+    keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
+    # The dialog opens on General, with the focus on its button in the switcher.
+    keys.press("Right to Features", "Right", visible=False)
+    keys.press("Space shows Features", "space", visible=False)
+    keys.press("Tab to the switch", "Tab", "focus *", visible=False)
+    keys.press(f"Space turns {name} off", "space", visible=False)
+    settings = library / "library.toml"
+    wait_for_book(
+        keys, f"{name} turned off",
+        lambda: f"{name} = false" in settings.read_text(encoding="utf-8"),
+    )
+    keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
+
+
+def drag(start, end):
+    """Drags with the pointer, in steps, as a hand does: a jump starts no drag."""
+    steps = 12
+    points = [
+        [str(round(a + (b - a) * step / steps)) for a, b in zip(start, end)]
+        for step in range(steps + 1)
+    ]
+    xdotool("mousemove", *points[0], "mousedown", "1")
+    for point in points[1:]:
+        xdotool("mousemove", *point)
+        time.sleep(0.03)
+    xdotool("mouseup", "1")
+
+
+# Points of the first two chapters' cards at 100 %, from the corner of the window:
+# the foot of the first and the middle of the second (bible 6.5).
+FIRST_CARD, SECOND_CARD = (330, 250), (400, 368)
+
+
+def cards_steps(keys, library):
+    """The Corkboard with keys alone, then its switch in Preferences (OUT-03, FR-25, MC-02).
+
+    One drag with the pointer comes first (ROW-05). The smoke opens with every compiled module on; the steps after these run with
+    the module off, in the Outline.
+    """
+    structure = view_keys(False)[1]
+    count, titles = chapter_count(library), manifest_titles(library)
+
+    def on_cards(action, key):
+        keys.press(action, key, "focus structure-page", visible=False)
+
+    def write(action, folder, text):
+        keys.type(action, text)
+        wait_for_items(keys.report, library, folder, text, action)
+
+    keys.act("win.show-view", structure, "focus structure-page", visible=False)
+    drag(FIRST_CARD, SECOND_CARD)
+    wait_for_book(keys, "a card dropped on another", lambda: chapter_count(library) == count - 1)
+    keys.act("win.undo", "ctrl+z")
+    on_cards("Return makes a chapter", "Return")
+    wait_for_book(keys, "Return", lambda: chapter_count(library) == count + 1)
+    keys.type("type its title", "Lamp")
+    on_cards("Down to the sketch", "Down")
+    wait_for_book(keys, "the title, when it is left", lambda: manifest_holds(library, "Lamp"))
+    write("the sketch of a chapter", "notes", "Ferry")
+    on_cards("Alt+Return makes a section", "alt+Return")
+    write("the sketch of a section", "sections", "Dawn")
+    on_cards("Return opens the next section", "Return")
+    write("the sketch of the next section", "sections", "Dusk")
+    on_cards("Return opens a blank section", "Return")
+    # A blank card ends the run: Return there makes nothing more to type in.
+    keys.press("Return on a blank card", "Return", visible=False)
+    write("the blank card is the same", "sections", "Night")
+    on_cards("Shift+Tab goes to the card before", "shift+Tab")
+    keys.type("type in the card before", "fall")
+    wait_for_book(
+        keys, "Shift+Tab",
+        lambda: sketch_holds(library, "sections", "Duskfall")
+        or sketch_holds(library, "sections", "fallDusk"),
+    )
+    on_cards("Shift+Ctrl+Up moves it", "ctrl+shift+Up")
+    on_cards("Shift+Ctrl+Down moves it back", "ctrl+shift+Down")
+    on_cards("Ctrl+[ makes it a chapter", "ctrl+bracketleft")
+    wait_for_book(keys, "Ctrl+[", lambda: chapter_count(library) == count + 2)
+    on_cards("Ctrl+] makes it a section", "ctrl+bracketright")
+    wait_for_book(keys, "Ctrl+]", lambda: chapter_count(library) == count + 1)
+    keys.press("Ctrl+Return goes to the text", "ctrl+Return", "focus editor", visible=False)
+    undo_to(keys, library, count, titles, ("Ferry", "Dawn", "Dusk", "Night"))
+    turn_off_module(keys, library, "cards")
+
+
+def action_steps(keys, library, feature):
     """Every action of spec 5.1.11 by keys alone; ends back in the library."""
+    fixture = feature == "fixture"
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
@@ -817,6 +917,8 @@ def action_steps(keys, library, fixture):
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
+    if feature == "cards":
+        cards_steps(keys, library)
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
     menu_steps(keys, fixture)
@@ -875,7 +977,7 @@ def focus_window():
     xdotool("windowfocus", "--sync", found.splitlines()[-1])
 
 
-def run_smoke(binary, library, report_path, fixture):
+def run_smoke(binary, library, report_path, feature):
     """Drives every action of the shell by key events (spec 5.1.6)."""
     started = time.monotonic()
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
@@ -893,8 +995,8 @@ def run_smoke(binary, library, report_path, fixture):
         focus_window()
         recovery_steps(keys)
         create_and_open_steps(keys)
-        fixture_steps(keys, fixture)
-        action_steps(keys, library, fixture)
+        fixture_steps(keys, feature == "fixture")
+        action_steps(keys, library, feature)
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
         check_driven(keys.driven)
@@ -909,7 +1011,7 @@ def parse_arguments(argv):
     parser = argparse.ArgumentParser(description="Keyboard smoke of Stesura")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--features", choices=["fixture"],
+        "--features", choices=["fixture", "cards"],
         help="the binary was built with this feature: its keys must act",
     )
     parser.add_argument("--library-dir", type=Path, help="must not exist yet")
@@ -927,7 +1029,7 @@ def main(argv=None, run=run_smoke):
         try:
             run(
                 arguments.binary.resolve(), library, Path(work) / "report",
-                arguments.features == "fixture",
+                arguments.features,
             )
         except SmokeFailure as failure:
             print(f"Keyboard smoke failed: {failure}", file=sys.stderr)

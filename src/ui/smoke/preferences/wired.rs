@@ -18,7 +18,7 @@ use gettextrs::gettext;
 use gtk::{gio, glib};
 use stesura_core::storage::Library;
 
-#[cfg(not(feature = "fixture"))]
+#[cfg(not(any(feature = "cards", feature = "fixture")))]
 use crate::ui::smoke::launch;
 use crate::ui::window::{build_window, Workspace};
 
@@ -27,7 +27,7 @@ const DAMAGED: &str = "schema_version = 1\n\n[features\nfixture = tru";
 /// The prose of the book the focus scenarios open.
 const PROSE: &str = "Elisa arrivò sul ponte.";
 /// How long a step waits for the interface to answer.
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 const WAIT: Duration = Duration::from_secs(10);
 
 /// A window over a temporary library, and what is needed to look into it.
@@ -51,7 +51,7 @@ fn run_loop_for(duration: Duration) {
 ///
 /// # Panics
 /// When `done` still fails after [`WAIT`].
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 fn wait_until(what: &str, done: impl Fn() -> bool) {
     let context = glib::MainContext::default();
     let started = Instant::now();
@@ -145,7 +145,7 @@ fn finish(rig: Rig) {
 
 /// A build without a module has no `win.preferences`, no dialog and no row for
 /// it in the shortcuts dialog, so Ctrl+comma does nothing (FR-18).
-#[cfg(not(feature = "fixture"))]
+#[cfg(not(any(feature = "cards", feature = "fixture")))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app, None);
     assert!(!rig.state.preferences.has_content());
@@ -169,7 +169,7 @@ fn without_modules(app: &adw::Application) {
 }
 
 /// The dialog of `window` as a Preferences dialog.
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 fn preferences_dialog(window: &adw::ApplicationWindow) -> adw::PreferencesDialog {
     window
         .visible_dialog()
@@ -179,7 +179,7 @@ fn preferences_dialog(window: &adw::ApplicationWindow) -> adw::PreferencesDialog
 
 /// The action opens one dialog and a second activation opens none; the dialog
 /// closes (as Esc closes it) and the focus and the caret are where they were.
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 fn opens_once_and_returns_the_focus(app: &adw::Application) {
     let rig = rig(app, None);
     assert!(rig.state.preferences.has_content());
@@ -235,7 +235,7 @@ fn opens_once_and_returns_the_focus(app: &adw::Application) {
 }
 
 /// The shortcuts dialog lists Preferences where the action exists.
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 fn shortcuts_list_preferences(app: &adw::Application) {
     let rig = rig(app, None);
     let labels = shortcuts_labels(&rig);
@@ -253,7 +253,7 @@ fn shortcuts_list_preferences(app: &adw::Application) {
 /// after that request, because the guard answers a clean book at once, inside
 /// the emission of the request, where GTK ignores the `close()` it calls; the
 /// scenario closes the window with one more request.
-#[cfg(feature = "fixture")]
+#[cfg(any(feature = "cards", feature = "fixture"))]
 fn closing_the_window_closes_the_dialog(app: &adw::Application) {
     let rig = rig(app, None);
     open_book(&rig.state);
@@ -301,7 +301,7 @@ fn damaged_library(app: &adw::Application) {
         !rig.state.features.enabled("fixture"),
         "every module is off on the default state"
     );
-    #[cfg(feature = "fixture")]
+    #[cfg(any(feature = "cards", feature = "fixture"))]
     {
         assert!(rig.window.lookup_action("preferences").is_some());
         act(&rig.window, "preferences");
@@ -311,7 +311,7 @@ fn damaged_library(app: &adw::Application) {
             rig.window.visible_dialog().is_none()
         });
     }
-    #[cfg(not(feature = "fixture"))]
+    #[cfg(not(any(feature = "cards", feature = "fixture")))]
     assert!(rig.window.lookup_action("preferences").is_none());
     assert_eq!(
         fs::read_to_string(&path).expect("the file"),
@@ -329,14 +329,14 @@ pub(super) fn run() {
         .build();
     app.register(None::<&gio::Cancellable>)
         .expect("the preferences wiring smoke application registers");
-    #[cfg(not(feature = "fixture"))]
+    #[cfg(not(any(feature = "cards", feature = "fixture")))]
     without_modules(&app);
-    #[cfg(feature = "fixture")]
+    #[cfg(any(feature = "cards", feature = "fixture"))]
     {
         opens_once_and_returns_the_focus(&app);
         shortcuts_list_preferences(&app);
     }
     damaged_library(&app);
-    #[cfg(feature = "fixture")]
+    #[cfg(any(feature = "cards", feature = "fixture"))]
     closing_the_window_closes_the_dialog(&app);
 }

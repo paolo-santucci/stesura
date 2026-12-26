@@ -10,13 +10,14 @@ use std::rc::Rc;
 
 use gettextrs::{gettext, ngettext, pgettext};
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gdk, glib};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
-use uuid::Uuid;
 
 use super::sketch_field::SketchField;
 use super::structure_edit::Line;
+use super::structure_face::{Callbacks, LineFields, Menus};
 use super::structure_keys::{key_of, StructureKey};
+use super::title_field::TitleField;
 use super::{chapter_label, corner_status};
 
 /// Width of the number column and of the bullet column under the titles.
@@ -26,29 +27,6 @@ const BULLET_WIDTH: i32 = 24;
 const CHAPTER_SPACE: i32 = 12;
 /// Space between a mark and its line.
 const MARK_GAP: i32 = 14;
-
-/// Takes the title typed for a chapter.
-type WriteTitle = Box<dyn Fn(Uuid, &str)>;
-/// Takes the text a sketch now has.
-type WriteSketch = Box<dyn Fn(Line, &str)>;
-
-/// What the list asks of its owner.
-pub(super) struct Callbacks {
-    /// The author gave this chapter another title.
-    pub(super) on_title: WriteTitle,
-    /// The author typed in the sketch of this line, which now has this text.
-    pub(super) on_sketch: WriteSketch,
-    pub(super) on_key: Box<dyn Fn(Line, StructureKey)>,
-    /// The focus entered this line.
-    pub(super) on_line: Box<dyn Fn(Line)>,
-}
-
-/// The title of a chapter line. It is written as a whole, when it is left.
-struct TitleField {
-    text: gtk::Text,
-    /// The title the book has, as last shown.
-    shown: RefCell<String>,
-}
 
 struct Row {
     line: Cell<Line>,
@@ -66,20 +44,13 @@ pub(super) struct OutlineList {
     root: gtk::Box,
     rows: RefCell<Vec<Rc<Row>>>,
     callbacks: Callbacks,
-    /// What the context menus of the fields add.
-    chapter_menu: gio::Menu,
-    section_menu: gio::Menu,
+    menus: Menus,
     composing: Rc<Cell<bool>>,
 }
 
 impl OutlineList {
-    /// An empty list. `chapter_menu` and `section_menu` extend the context menu
-    /// of the fields of each kind of line.
-    pub(super) fn new(
-        callbacks: Callbacks,
-        chapter_menu: gio::Menu,
-        section_menu: gio::Menu,
-    ) -> Rc<Self> {
+    /// An empty list.
+    pub(super) fn new(callbacks: Callbacks, menus: Menus) -> Rc<Self> {
         let root = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .accessible_role(gtk::AccessibleRole::List)
@@ -91,8 +62,7 @@ impl OutlineList {
             root,
             rows: RefCell::new(Vec::new()),
             callbacks,
-            chapter_menu,
-            section_menu,
+            menus,
             composing: Rc::new(Cell::new(false)),
         });
         let keys = gtk::EventControllerKey::new();
@@ -163,16 +133,16 @@ impl OutlineList {
 
     fn row(self: &Rc<Self>, line: Line) -> Rc<Row> {
         let is_chapter = matches!(line, Line::Chapter(_));
-        let title = is_chapter.then(TitleField::new);
+        let title = is_chapter.then(|| TitleField::new(&self.composing));
         let sketch = SketchField::new(&self.composing);
         let menu = if is_chapter {
-            &self.chapter_menu
+            &self.menus.chapter
         } else {
-            &self.section_menu
+            &self.menus.section
         };
         sketch.text().set_extra_menu(Some(menu));
         if let Some(title) = &title {
-            title.text.set_extra_menu(Some(menu));
+            title.text().set_extra_menu(Some(menu));
         }
         let row = Rc::new(Row::new(line, title, sketch));
         self.connect(&row);
@@ -204,13 +174,9 @@ impl OutlineList {
         });
         row.root.add_controller(focus);
         if let Some(title) = &row.title {
-            title.text.connect_preedit_changed({
-                let composing = self.composing.clone();
-                move |_, preedit| composing.set(!preedit.is_empty())
-            });
             let left = Rc::downgrade(self);
             let of = Rc::downgrade(row);
-            title.text.connect_has_focus_notify(move |text| {
+            title.text().connect_has_focus_notify(move |text| {
                 if let (false, Some(this), Some(row)) =
                     (text.has_focus(), left.upgrade(), of.upgrade())
                 {
@@ -225,10 +191,8 @@ impl OutlineList {
         let (Line::Chapter(chapter), Some(title)) = (row.line.get(), &row.title) else {
             return;
         };
-        let typed = title.text.text();
-        if typed.trim() != title.shown.borrow().as_str() {
-            title.shown.replace(typed.trim().to_owned());
-            (self.callbacks.on_title)(chapter, typed.trim());
+        if let Some(typed) = title.take_typed() {
+            (self.callbacks.on_title)(chapter, &typed);
         }
     }
 
@@ -296,7 +260,7 @@ impl OutlineList {
     /// Goes from the edge of a field to the field above or below. `false` inside
     /// a field, where the arrow keys move the caret, and at the ends of the list.
     fn step_field(&self, row: &Rc<Row>, up: bool) -> bool {
-        let in_title = row.title.as_ref().is_some_and(|t| t.text.has_focus());
+        let in_title = row.title.as_ref().is_some_and(|t| t.text().has_focus());
         if !in_title && !row.sketch.at_edge(up) {
             return false;
         }
@@ -329,10 +293,10 @@ impl OutlineList {
 
     /// The fields of each line in order: the title, if it has one, and the
     /// sketch. For the smoke.
-    pub(super) fn fields(&self) -> Vec<(Line, Option<gtk::Text>, gtk::TextView)> {
+    pub(super) fn fields(&self) -> Vec<LineFields> {
         let rows = self.rows.borrow();
         let field = |row: &Rc<Row>| {
-            let title = row.title.as_ref().map(|title| title.text.clone());
+            let title = row.title.as_ref().map(|title| title.text().clone());
             (row.line.get(), title, row.sketch.text().clone())
         };
         rows.iter().map(field).collect()
@@ -365,7 +329,7 @@ pub(super) fn section_prompt(section: &OutlineSection) -> String {
     quoted(&section.opening)
 }
 
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     pgettext("the first words of a text", "“{text}”").replace("{text}", text)
 }
 
@@ -375,43 +339,8 @@ pub(super) fn word_count(words: usize) -> String {
     ngettext("{count} word", "{count} words", plural_count).replace("{count}", &number(words))
 }
 
-fn number(words: usize) -> String {
+pub(super) fn number(words: usize) -> String {
     corner_status::grouped(u64::try_from(words).unwrap_or(u64::MAX))
-}
-
-impl TitleField {
-    fn new() -> Self {
-        let text = gtk::Text::builder()
-            .placeholder_text(gettext("Untitled chapter"))
-            .enable_undo(false)
-            .hexpand(true)
-            .build();
-        text.add_css_class("outline-title");
-        Self {
-            text,
-            shown: RefCell::new(String::new()),
-        }
-    }
-
-    /// Shows the title of the book. One that is being typed stays, unless the
-    /// book has another title by now.
-    fn load(&self, title: &str) {
-        let is_typed = self.text.text().trim() != self.shown.borrow().as_str();
-        if is_typed && *self.shown.borrow() == title {
-            return;
-        }
-        self.shown.replace(title.to_owned());
-        if self.text.text() != title {
-            let caret = self.text.position();
-            self.text.set_text(title);
-            self.text.set_position(caret);
-        }
-    }
-
-    fn focus(&self) {
-        self.text.grab_focus_without_selecting();
-        self.text.set_position(-1);
-    }
 }
 
 impl Row {
@@ -448,7 +377,7 @@ impl Row {
                 number.set_width_request(NUMBER_WIDTH);
                 root.set_margin_top(CHAPTER_SPACE);
                 number.add_css_class("outline-number");
-                head.append(&title.text);
+                head.append(title.text());
                 head.append(&words);
                 body.append(sketch.widget());
             }
@@ -479,7 +408,7 @@ impl Row {
         if let Some(title) = &self.title {
             title.load(chapter.title.as_deref().unwrap_or_default());
             let label = gtk::accessible::Property::Label(&name);
-            title.text.update_property(&[label]);
+            title.text().update_property(&[label]);
         }
         self.sketch.load(&chapter.sketch, &chapter_prompt(chapter));
         self.name(&name);

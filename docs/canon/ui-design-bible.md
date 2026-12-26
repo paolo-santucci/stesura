@@ -248,19 +248,32 @@ Placeholders (4.2): the page draws a placeholder as a mark with its reminder tex
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
-### 6.5 Outline cards (OUT, ROW)
+### 6.5 The Corkboard (cards; OUT, ROW)
+
+One of the two faces of the Structure view, there while the Cards feature is on. With both faces the view has, over its top right corner, a switch Corkboard / Outline and, on the Corkboard, a menu with the zoom.
 
 | Part | Token |
 |---|---|
 | Card surface | `#f4f1e8` on Paper/Light, `#2b2a28` on Night; ink `#1c1c1c` / `#d6d2c6` |
-| Card head | `page.sheet`, title in body font 1.05 em |
+| Card head | `page.sheet`, padding 8/12 px, title in body font 1.05 em; a chapter title takes the lines it needs, the opening words of a section one line |
 | Secondary text | `#6f6a5e` (4.8:1) / `#a39d8f` |
 | Chapter mark | Drop-cap font of the book, `#7a6538` / `page.ornament` |
 | Radius / padding | `radius.card` / 12 px |
 | Card width | 220 px × card zoom (50–150 %) |
-| Grid gap | 12 px |
+| Grid gap | 12 px; 30 px between chapters and beside the board |
+| Place to drop | 4 px bar of the system accent on the side of the card; all round it when the drop goes into the chapter |
 
-Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a focusable grid item announced as "Chapter ⟨n⟩, ⟨title⟩, ⟨k⟩ scenes" or "Scene ⟨title⟩".
+Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Chapter ⟨n⟩, section ⟨m⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+
+Keys: those of 6.5.1, except that Tab goes to the next card and Enter on a section opens the next section, until one is left blank (OUT-03). Ctrl+] makes a chapter a section and Ctrl+[ a section a chapter, in both faces. The arrow keys go from the edge of a field to the card on that side.
+
+Drop: a section beside a section goes there, on a chapter card to the end of that chapter, between two chapters it becomes a chapter. A chapter on the middle half of another chapter card becomes a section of it, and elsewhere goes before or after it. The only section of a chapter takes the chapter along.
+
+<!-- CANON GAP (M8, mockup 15): the mockup gives sections a title; the format has none. The head of a section card shows the first words of its text, or "Section n" while it has no text. Decision: 2026-12-26, assumed. -->
+
+<!-- CANON GAP (M8, mockup 15): every card has a small button Go to Text (OUT-02), which the mockup does not show; without it a pointer has only the context menu. Decision: 2026-12-26, assumed. -->
+
+<!-- CANON GAP (M8, mockup 15): the zoom of the cards is the zoom of the page, held between 50 and 150 %, so Ctrl++ and Ctrl+- act in both. Decision: 2026-12-26, assumed. -->
 
 ### 6.5.1 Outline list (OUT-04, mockup 16)
 

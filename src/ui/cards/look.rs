@@ -19,14 +19,12 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .book-card.chapter {{\n  background-color: {sheet};\n}}\n\
          .page-surface .card-head {{\n  margin: 6px 12px 0;\n}}\n\
          .page-surface .chapter .card-head {{\n  border-bottom: 1px solid {rule};\n}}\n\
-         .page-surface .card-words, .page-surface .card-foot, .page-surface .card-tool {{\n  font-size: 0.82em;\n  color: {secondary};\n}}\n\
+         .page-surface .card-words, .page-surface .card-foot {{\n  font-size: 0.82em;\n  color: {secondary};\n}}\n\
          .page-surface .card-heading {{\n  margin: 6px 12px 0;\n}}\n\
          .page-surface .card-body {{\n  padding: 4px 12px 0;\n}}\n\
          .page-surface .card-foot {{\n  padding: 4px 12px 8px;\n}}\n\
          .page-surface .card-tools {{\n  padding: 0 12px 10px;\n}}\n\
-         .page-surface .card-tool {{\n  min-height: 24px;\n  padding: 0 10px;\n  border: 1px solid {secondary};\n  \
-         border-radius: 999px;\n  background: none;\n  font-weight: normal;\n}}\n\
-         .page-surface .card-tool:hover {{\n  color: {ink};\n  border-color: {ink};\n}}\n\
+         .page-surface .card-tool {{\n  font-size: 0.82em;\n  color: {ink};\n}}\n\
          .page-surface .card-number, .page-surface .card-title, .page-surface .book-card .outline-title, \
          .page-surface .book-card .sketch, .page-surface .book-card .sketch-prompt {{\n  \
          font-family: Gelasio, Georgia, serif;\n}}\n\

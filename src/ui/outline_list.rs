@@ -349,7 +349,7 @@ impl Row {
         let mark = gtk::Button::builder()
             .child(&number)
             .valign(gtk::Align::Start)
-            .tooltip_text(gettext("Go to Text"))
+            .tooltip_text(pgettext("command", "Go to Text"))
             .build();
         for class in ["flat", "outline-mark", "page-ornament"] {
             mark.add_css_class(class);

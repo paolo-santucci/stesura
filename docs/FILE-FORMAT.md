@@ -233,7 +233,7 @@ Elisa trova il biglietto e capisce di essere seguita.
 
 | Folder | Header holds | Body holds |
 |---|---|---|
-| `sections/` | Data about the section, such as tags | The card note, **not** the section's prose |
+| `sections/` | Data about the section, such as tags | The sketch of the section (its card note), **not** its prose |
 | `notes/` | What the note refers to (book, chapter, section or point) and its order | The note |
 | `darlings/` | Where the passage came from: chapter, section and nearby words | The cut passage |
 | `loose/` | `kind` (`"section"` or `"chapter"`), order, and the title of a chapter | The parked prose |
@@ -243,14 +243,16 @@ Elisa trova il biglietto e capisce di essere seguita.
 - A parked section keeps its identifier, so its file in `sections/` stays valid.
   Loose cards do not count as words and are not exported.
 - A Darling leaves no mark in the chapter it came from.
-- A section file has only `schema_version` for now; its identifier is the file
-  name and is never repeated inside (a header with an `id` key is damaged). The
-  `tags` key above is an example of data a later feature may add.
+- A section file has `schema_version` and, when the author closed the sketch shown
+  beside the text of the section, `dismissed = true`; its identifier is the file
+  name and is never repeated inside (a header with an `id` key is damaged). Its
+  body may be empty: the file then only says that a chapter without breaks and
+  without words is a section the author added. The `tags` key above is an example of data a later feature may add.
 - A note header has `order` (an integer) and `target`, an inline table:
   `{ kind = "book" }`, or `{ kind = "chapter" | "section" | "anchor", id = "<uuid>" }`.
   Notes are listed by `order`, and notes with the same `order` by identifier.
   A target that points at something that no longer exists is kept.
-  The optional `role = "outline"` marks the short note shown under a chapter in
+  The optional `role = "outline"` marks the sketch of a chapter, shown under it in
   the BOOK pane; without it the note belongs to the notes page of its target.
 - A Darling header has `order` and, when known, an `[origin]` table with
   `chapter`, `section` and the words just `before` and `after` the passage. The

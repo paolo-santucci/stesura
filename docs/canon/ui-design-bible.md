@@ -156,13 +156,13 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 | Header zone | Content | Widget |
 |---|---|---|
 | Start | Back to Library, BOOK pane toggle | Flat icon buttons with tooltips |
-| Centre | Manuscript, Notes, Outline, Darlings | `AdwViewSwitcher` (icon + label); Ctrl+1…4 |
+| Centre | Manuscript, Notes, Structure, Darlings | `AdwViewSwitcher` (icon + label); Ctrl+1…4 |
 | End | Search, MARGIN pane toggle, primary menu | Flat icon buttons, `open-menu-symbolic` |
 
 - Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
 - **One view only.** While Manuscript is the only built view, the header centre shows the book title (`AdwWindowTitle`) and no `AdwViewSwitcher`: no control is shown for a view that does not exist. The switcher appears when a second view exists.
 
-<!-- CANON GAP (OQ-M6-12, FR-45, FR-82): the switcher is specified for four views and the build has three since M7: Manuscript, Notes, Darlings, with Ctrl+1 to Ctrl+3. Outline joins between Notes and Darlings in M8, which moves Darlings to Ctrl+4. -->
+The third view is the Outline of the specification; its name in the interface is Structure (owner decision of 26 December 2026; mockups 01, 14 to 17 still write "Outline"). Until M8 the build had three views and Darlings was Ctrl+3.
 
 <!-- CANON GAP (M7): the switcher uses stock symbolic icons of the platform (pencil, sheet, star), not the glyphs of the mockups. Decision: 2026-12-25, assumed; own icons need artwork. -->
 
@@ -193,16 +193,19 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 - **BOOK** (left, structure): `.navigation-sidebar` list of the book's pages in order: editorial pages (title only), parts ("PART I" as `type.pane-heading` with the part's title under it) and chapters. A chapter row shows its number, title, word count and, under them, its outline note; an empty note shows the prompt "What happens here…" in `.dim-label` italics. The pane lists chapters only, never their sections (decision of 24 December 2026, as in NEO's Chapters pane).
 - **MARGIN** (right, marginalia of the current chapter): sections "Sections" (only with the Cards feature on; mockup 01 draws the older heading "Cards": the chapter's card and its section cards, the caret's section outlined in the system accent; OUT-08, NEO's cards beside the page), "Placeholders" (open ones first, with "Open" icon and label; a chapter without any shows one dim line with the shortcut, as in NEO), and "Darlings" (cut from this chapter, each with Restore). It has no link to the notes page: everything in the pane is read or edited there, as in NEO, and the view switcher opens the notes (owner decision of 26 December 2026; mockup 01 still draws the link). In the Outline it shows LOOSE CARDS instead.
 - Add actions sit at the bottom of each list as a flat row ("New Chapter", "New Loose Card"), never in the header bar (UX-14). "New Chapter" is also on Shift+Ctrl+N. MARGIN has no "New Placeholder" row, although mockup 01 draws it: a placeholder goes where the caret is, from Shift+Ctrl+X or the context menu of the text (owner decision of 26 December 2026). Its bottom row is "New Section", which adds an empty section to the current chapter; it comes with Milestone 8.
-- **Names of the section cards** (approved by the owner on 26 December 2026; the word "scheda" is not used in the interface):
+- **Names of the structure views and of the section cards** (approved by the owner on 25 and 26 December 2026; the word "scheda" is not used in the interface):
 
   | Where | English | Italian |
   |---|---|---|
+  | View in the switcher, which holds the next two | Structure | Struttura |
+  | The list (6.5.1) | Outline | Scaletta |
+  | The cards (6.5) | Corkboard | Bacheca |
   | Heading in MARGIN | Sections | Sezioni |
   | Row at the bottom of MARGIN | New Section | Nuova sezione |
-  | The note of a section, on the page in grey and in MARGIN (OUT-08) | Sketch | Traccia |
+  | The note of a chapter or of a section, in every view (OUT-02, OUT-08) | Sketch | Traccia |
   | Prompt of an empty sketch | What happens in this section? | Che cosa succede in questa sezione? |
 
-  Still open: the name of the chapter's own note, and that of the Cards view in the Outline.
+  The sketch of a section is also shown in grey on the page; that of a chapter is not.
 - Labels of buttons and menu items use header capitalisation, as the HIG asks ("New Chapter", "Move Up"); decision of 24 December 2026. The build still says "New chapter", "Move up" and "Move down" and is aligned when those widgets are next touched.
 - **Adding other pages (DOC-04).** The "New Chapter" row is an `AdwSplitButton` with the `.flat` style: the button adds a chapter after the caret's chapter, and its arrow opens a `GtkPopoverMenu` with the other ten kinds in three groups. Story pages, with no heading: Unnumbered Chapter, Part, Prologue, Epilogue. "Front of the Book": Copyright, Dedication, Epigraph, Contents. "Back of the Book": Acknowledgments, About the Author. Every item has an access key. Contents is left out of the menu while the book has one (one per book, and NAT-07 forbids items that do not apply).
 - **Where a new page goes.** The app picks the place, so the author does not aim at a gap: Copyright, Dedication, Epigraph and Contents go to the front in that order; a prologue before the first chapter; an epilogue after the last chapter; Acknowledgments and About the Author at the end; an unnumbered chapter after the caret's chapter; a part before the caret's chapter, which becomes its first chapter. The new row is scrolled into view with the caret on its page. Adding is one history step, so Undo removes it; when the app placed the page away from the caret's chapter (front, back, prologue, epilogue) an `AdwToast` names it and offers Undo (6.8), and a plain new chapter shows no toast. The author can then move the page anywhere (next rule): the order is proposed, never enforced.

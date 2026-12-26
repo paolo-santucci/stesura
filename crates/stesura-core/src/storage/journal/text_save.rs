@@ -240,6 +240,7 @@ pub(super) fn build_document_intent(
                     copied_notes.push(SectionNote {
                         id: assignment.new,
                         card: note.card.clone(),
+                        dismissed: note.dismissed,
                     });
                     true
                 } else {
@@ -260,9 +261,13 @@ pub(super) fn build_document_intent(
     if writes.is_empty() {
         return Ok(None);
     }
-    let mut sections = document.sections().to_vec();
-    sections.extend(copied_notes);
-    document.set_sections(sections)?;
+    // Unchanged lists stay the allocation of the session, which tells by it that
+    // nothing is left to write.
+    if !copied_notes.is_empty() {
+        let mut sections = document.sections().to_vec();
+        sections.extend(copied_notes);
+        document.set_sections(sections)?;
+    }
     // Identifier uniqueness is a property of the whole book, so the parts are
     // checked together; this copy exists only for the check.
     BookDocument::new_with_section_repeats(
@@ -336,7 +341,7 @@ fn item_writes(opened: &OpenedBook, next: &BookDocument) -> Result<Vec<FileWrite
         if targets_damage(report, ItemKind::Section, section.id.uuid()) {
             return Err(Error::InvalidItem);
         }
-        let header = render_section(opened.baseline.text(file));
+        let header = render_section(section, opened.baseline.text(file));
         let after = Some(item_file::join(&header, &serialise_body(&section.card)));
         saved.extend(changed_write(opened, file, after));
     }
@@ -416,10 +421,11 @@ fn item_writes(opened: &OpenedBook, next: &BookDocument) -> Result<Vec<FileWrite
 /// intent carries text this build wrote, so damage means a tampered record.
 pub(super) fn section_record(id: Uuid, text: &str) -> Result<SectionNote> {
     let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
-    parse_section(parts.header).map_err(|_| Error::CorruptJournal)?;
+    let parsed = parse_section(parts.header).map_err(|_| Error::CorruptJournal)?;
     Ok(SectionNote {
         id: SectionId::from_uuid(id),
         card: parse_item_body(parts.body),
+        dismissed: parsed.value,
     })
 }
 

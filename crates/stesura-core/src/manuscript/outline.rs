@@ -1,0 +1,260 @@
+//! The outline of a book, read from the manuscript (OUT-01, OUT-02).
+//!
+//! There is no stored outline: chapters come from the manifest, sections from the
+//! breaks in the text, and sketches from the notes. Every view of the structure
+//! reads this one model, so none can disagree with the text.
+
+use super::{count_words, Manuscript, Position};
+use crate::document::model::{ChapterDocument, SectionId, SectionMark};
+use crate::document::{ItemLists, SectionNote};
+use uuid::Uuid;
+
+/// Scalars of a section's text that [`OutlineSection::opening`] keeps at most.
+const OPENING_CHARS: usize = 160;
+/// The mark of a break or a placeholder in the visible text.
+const OBJECT: char = '\u{FFFC}';
+
+/// A section by its place: an unmarked one has no other name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SectionPlace {
+    pub chapter: Uuid,
+    /// Zero-based, in reading order.
+    pub index: usize,
+}
+
+/// One section as the outline shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutlineSection {
+    pub place: SectionPlace,
+    /// The identity, once the section has one.
+    pub id: Option<SectionId>,
+    /// Scalar offset of the first letter in the chapter.
+    pub start: usize,
+    pub words: usize,
+    /// The sketch, empty when there is none.
+    pub sketch: String,
+    /// The author closed the sketch beside the text.
+    pub dismissed: bool,
+    /// The first words of the text on one line, empty while there are none.
+    pub opening: String,
+}
+
+/// One chapter as the outline shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutlineChapter {
+    pub id: Uuid,
+    pub title: Option<String>,
+    pub words: usize,
+    /// The sketch, empty when there is none.
+    pub sketch: String,
+    /// The first words of the text on one line, empty while there are none.
+    pub opening: String,
+    /// The sections. Empty while the chapter is one undivided text, which the
+    /// chapter itself stands for: see [`Manuscript::outline_of`].
+    pub sections: Vec<OutlineSection>,
+}
+
+impl OutlineChapter {
+    /// The section that holds `offset`; a break belongs to the section it opens.
+    #[must_use]
+    pub fn section_at(&self, offset: usize) -> Option<&OutlineSection> {
+        let after = |section: &&OutlineSection| {
+            section.place.index == 0 || section.start <= offset.saturating_add(1)
+        };
+        self.sections.iter().rev().find(after)
+    }
+}
+
+impl Manuscript {
+    /// The outline of the whole book, in reading order.
+    #[must_use]
+    pub fn outline(&self) -> Vec<OutlineChapter> {
+        self.chapters()
+            .iter()
+            .map(|chapter| self.outline_entry(chapter))
+            .collect()
+    }
+
+    /// The outline of one chapter, or `None` when the book does not hold it.
+    ///
+    /// A chapter without breaks lists no section, except that the author made one
+    /// of it: the section has a sketch, or is still waiting for its first words.
+    #[must_use]
+    pub fn outline_of(&self, chapter: Uuid) -> Option<OutlineChapter> {
+        let mut chapters = self.chapters().iter();
+        let found = chapters.find(|candidate| candidate.id() == chapter)?;
+        Some(self.outline_entry(found))
+    }
+
+    /// The place of the first letter of section `id`, or `None` when no chapter
+    /// holds the section.
+    #[must_use]
+    pub fn section_start(&self, id: SectionId) -> Option<Position> {
+        self.chapters().iter().find_map(|chapter| {
+            let starts = chapter.section_starts();
+            let index = starts
+                .iter()
+                .position(|(_, mark)| *mark == SectionMark::Marked(id))?;
+            let offset = match index {
+                0 => 0,
+                // Past the separator, except that a break may end the chapter.
+                _ => (starts[index].0 + 1).min(chapter.body().offsets().len()),
+            };
+            Some(Position {
+                chapter: chapter.id(),
+                offset,
+            })
+        })
+    }
+
+    fn outline_entry(&self, chapter: &ChapterDocument) -> OutlineChapter {
+        let text: Vec<char> = chapter.body().visible_text().chars().collect();
+        let sections = sections_of(chapter, &text, self.items());
+        let words = sections.iter().map(|section| section.words).sum();
+        let undivided = matches!(sections.as_slice(), [only] if {
+            let record = record_of(self.items(), only.id);
+            record.is_none() || (only.sketch.is_empty() && only.words > 0)
+        });
+        OutlineChapter {
+            id: chapter.id(),
+            title: chapter.title().map(str::to_owned),
+            words,
+            sketch: self
+                .outline_note(chapter.id())
+                .map(|note| note.text())
+                .unwrap_or_default(),
+            opening: opening(&text),
+            sections: if undivided { Vec::new() } else { sections },
+        }
+    }
+}
+
+fn record_of(items: &ItemLists, id: Option<SectionId>) -> Option<&SectionNote> {
+    id.and_then(|id| items.section(id))
+}
+
+/// Every section of `chapter`, whose visible text is `text`.
+fn sections_of(chapter: &ChapterDocument, text: &[char], items: &ItemLists) -> Vec<OutlineSection> {
+    let starts = chapter.section_starts();
+    let mut sections = Vec::with_capacity(starts.len());
+    for (index, (opened, mark)) in starts.iter().enumerate() {
+        // The first letter follows the separator of the break, and the last one
+        // precedes the separator of the next break.
+        let start = if index == 0 {
+            0
+        } else {
+            (opened + 1).min(text.len())
+        };
+        let end = starts
+            .get(index + 1)
+            .map_or(text.len(), |(next, _)| next.saturating_sub(2))
+            .max(start);
+        let own = &text[start..end];
+        let id = match mark {
+            SectionMark::Marked(id) => Some(*id),
+            SectionMark::Unmarked => None,
+        };
+        let record = record_of(items, id);
+        sections.push(OutlineSection {
+            place: SectionPlace {
+                chapter: chapter.id(),
+                index,
+            },
+            id,
+            start,
+            words: count_words(&own.iter().collect::<String>()),
+            sketch: record
+                .map(|record| record.card.visible_text())
+                .unwrap_or_default(),
+            dismissed: record.is_some_and(|record| record.dismissed),
+            opening: opening(own),
+        });
+    }
+    sections
+}
+
+/// The first words of `text` on one line, without the marks that are not words.
+fn opening(text: &[char]) -> String {
+    // White space and marks may take room, so more is read than is kept.
+    let head: String = text
+        .iter()
+        .take(OPENING_CHARS * 2)
+        .map(|&c| if c == OBJECT { ' ' } else { c })
+        .collect();
+    let line = head.split_whitespace().collect::<Vec<_>>().join(" ");
+    line.chars().take(OPENING_CHARS).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::markdown::{parse_chapter, parse_item_body};
+
+    fn id(n: u128) -> Uuid {
+        Uuid::from_u128(0x4000_8000_0000_0000_0000 + n)
+    }
+
+    fn book(source: &str, sketches: &[(u128, &str)]) -> Manuscript {
+        let chapter = parse_chapter(id(1), Some("Title".into()), source);
+        let mut book = Manuscript::new(vec![chapter]).unwrap();
+        let records = sketches.iter().map(|(n, text)| SectionNote {
+            id: SectionId::from_uuid(id(*n)),
+            card: parse_item_body(text),
+            dismissed: false,
+        });
+        let items = book.items().with_sections(records.collect()).unwrap();
+        book.set_items(items);
+        book
+    }
+
+    #[test]
+    fn sections_come_from_the_breaks_with_their_words_and_sketches() {
+        let source = format!(
+            "One two\n\nthree\n\n***\n\n***\n\n[]{{#s-{}}}\n\nfour  five",
+            id(9)
+        );
+        let outline = book(&source, &[(9, "He leaves")]).outline();
+        let chapter = &outline[0];
+        assert_eq!(
+            (chapter.words, chapter.title.as_deref()),
+            (5, Some("Title"))
+        );
+        assert_eq!(chapter.opening, "One two three four five");
+        let seen: Vec<_> = chapter
+            .sections
+            .iter()
+            .map(|s| (s.words, s.sketch.as_str(), s.opening.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (3, "", "One two three"),
+                (0, "", ""),
+                (2, "He leaves", "four five")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_section_starts_at_its_first_letter_and_holds_the_offsets_after_it() {
+        let book = book("ab\n\n***\n\ncd", &[]);
+        let chapter = &book.outline()[0];
+        let text: Vec<char> = book.project().text.chars().collect();
+        assert_eq!(text[chapter.sections[1].start], 'c');
+        let at = |offset| chapter.section_at(offset).unwrap().place.index;
+        assert_eq!([at(0), at(2), at(5), at(7)], [0, 0, 1, 1]);
+    }
+
+    #[test]
+    fn an_undivided_chapter_has_no_section_until_the_author_makes_one() {
+        let marked = |text: &str| format!("[]{{#s-{}}}\n\n{text}", id(9));
+        let shown = |source: &str, sketches: &[(u128, &str)]| {
+            book(source, sketches).outline()[0].sections.len()
+        };
+        assert_eq!(shown("text", &[]), 0);
+        assert_eq!(shown(&marked("text"), &[]), 0);
+        assert_eq!(shown(&marked("text"), &[(9, "sketch")]), 1);
+        assert_eq!(shown(&marked("text"), &[(9, "")]), 0);
+        assert_eq!(shown(&marked(""), &[(9, "")]), 1);
+    }
+}

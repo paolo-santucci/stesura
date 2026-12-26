@@ -9,7 +9,7 @@
 //! the last one removes it, so the book holds no empty note files.
 
 use super::*;
-use crate::document::model::{ChapterDocument, NoteId};
+use crate::document::model::{Body, ChapterDocument, NoteId};
 use crate::document::{Note, NoteTarget};
 use crate::markdown::parse_item_body;
 
@@ -68,22 +68,33 @@ impl EditingSession {
         let Some(difference) = Difference::between(&note.body.visible_text(), text) else {
             return Ok(NoteOutcome::Unchanged);
         };
-        // The chapter operations edit any body; the identity is only carried.
-        let mut document = ChapterDocument::new(id.uuid(), None, note.body.clone());
-        let end = difference.start + difference.removed;
-        document.replace(difference.start..end, &difference.inserted)?;
-        let emptied = document.body().offsets().len() == 0;
+        let body = difference.applied(&note.body)?;
+        let emptied = body.offsets().len() == 0;
         if emptied {
             notes.remove(index);
         } else {
-            notes[index].body = document.body().clone();
+            notes[index].body = body;
         }
-        let items = items.with_notes(notes)?;
+        let mut live = self.live.clone();
+        live.set_items(items.with_notes(notes)?);
+        self.record_note_text(live, slot.subject, id.uuid(), &difference);
+        Ok(NoteOutcome::Written((!emptied).then_some(id)))
+    }
 
+    /// Makes `live` the state of the session and records the change from the
+    /// current one as typing in the note about `subject`, whose record is `id`.
+    pub(super) fn record_note_text(
+        &mut self,
+        live: Manuscript,
+        subject: NoteSubject,
+        id: Uuid,
+        difference: &Difference,
+    ) {
         let position = |offset| Position {
-            chapter: id.uuid(),
+            chapter: id,
             offset,
         };
+        let end = difference.start + difference.removed;
         let start = position(difference.start);
         // One word typed or committed joins a typing group; more is a paste.
         let one_word = difference.inserted.split_whitespace().count() <= 1;
@@ -107,8 +118,7 @@ impl EditingSession {
             start
         };
         let caret_after = position(difference.start + difference.inserted.chars().count());
-        let before = self.live.clone();
-        self.live.set_items(items);
+        let before = std::mem::replace(&mut self.live, live);
         self.deletion_run = matches!(intent, EditIntent::Backspace | EditIntent::Delete)
             .then_some(DeletionRun { caret: caret_after });
         self.history.record_text(
@@ -119,22 +129,23 @@ impl EditingSession {
                 caret_before,
                 caret_after,
                 changes: Vec::new(),
-                note: Some(slot.subject),
+                note: Some(subject),
             },
         );
         self.mark_dirty();
-        Ok(NoteOutcome::Written((!emptied).then_some(id)))
     }
 
     /// The history step of an entry that edited a note. The caret stays where the
     /// chapter of the note starts, for a view that shows only the manuscript.
     pub(super) fn note_step(&self, note: NoteSubject, offset: usize) -> HistoryStep {
         let chapters = self.live.chapters();
-        let chapter = match note.target {
-            NoteTarget::Chapter(id) if chapters.iter().any(|c| c.id() == id) => id,
-            _ => chapters[0].id(),
+        let start_of = |chapter| Position { chapter, offset: 0 };
+        let home = match note.target {
+            NoteTarget::Chapter(id) if chapters.iter().any(|c| c.id() == id) => Some(start_of(id)),
+            NoteTarget::Section(id) => self.live.section_start(id),
+            _ => None,
         };
-        let caret = Position { chapter, offset: 0 };
+        let caret = home.unwrap_or_else(|| start_of(chapters[0].id()));
         HistoryStep {
             note: Some(NotePlace { note, offset }),
             ..step_of(caret, None, ChangeReport::default())
@@ -143,7 +154,7 @@ impl EditingSession {
 }
 
 /// The one replacement that turns a text into another, in Unicode scalars.
-struct Difference {
+pub(super) struct Difference {
     start: usize,
     removed: usize,
     inserted: String,
@@ -152,7 +163,7 @@ struct Difference {
 impl Difference {
     /// What is left of both texts between their common start and their common
     /// end; `None` when they are equal.
-    fn between(old: &str, new: &str) -> Option<Self> {
+    pub(super) fn between(old: &str, new: &str) -> Option<Self> {
         if old == new {
             return None;
         }
@@ -171,5 +182,16 @@ impl Difference {
             removed: old.len() - tail - start,
             inserted: new[start..new.len() - tail].iter().collect(),
         })
+    }
+
+    /// `body`, the old text, with the replacement made.
+    ///
+    /// # Errors
+    /// Those of [`ChapterDocument::replace`].
+    pub(super) fn applied(&self, body: &Body) -> Result<Body> {
+        // The chapter operations edit any body; the identity is only carried.
+        let mut document = ChapterDocument::new(Uuid::nil(), None, body.clone());
+        document.replace(self.start..self.start + self.removed, &self.inserted)?;
+        Ok(document.body().clone())
     }
 }

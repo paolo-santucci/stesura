@@ -125,6 +125,7 @@ impl PreviewDialog {
             .build();
         stack.set_widget_name("preview-page");
         stack.add_css_class("page-surface");
+        stack.add_css_class("preview-pages");
         stack.add_named(&loading(), Some(LOADING));
         stack.add_named(&sheet, Some(PAGE));
         stack.add_named(&status, Some(FAILED));

@@ -33,7 +33,7 @@
 
 use super::failure::{FlushState, StorageFailure};
 use super::{BookSlot, EditingSession};
-use crate::manuscript::Manuscript;
+use crate::manuscript::{Manuscript, SectionNote};
 use crate::storage::{Library, OpenedBook, RecoveryOutcome};
 use crate::Error;
 use std::collections::HashSet;
@@ -568,6 +568,20 @@ impl EditingSession {
             }
             self.history.fold_back(sent, saved);
             self.live.replace_shared(sent, saved);
+        }
+        // A section given a new identifier took a copy of its sketch along. The
+        // copy joins the live state and the history, or the next save would
+        // read its absence as a removal.
+        let copies: Vec<SectionNote> = persisted
+            .items()
+            .sections()
+            .iter()
+            .filter(|saved| snapshot.items().section(saved.id).is_none())
+            .cloned()
+            .collect();
+        if !copies.is_empty() {
+            self.history.add_sketch_copies(&copies);
+            self.live.add_sketch_copies(&copies);
         }
         // A durable flush ends any suspension: the cause is gone (FR-28).
         self.schedule.resume();

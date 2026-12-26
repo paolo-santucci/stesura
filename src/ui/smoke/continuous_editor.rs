@@ -1620,8 +1620,8 @@ fn accessibility_tree(app: &adw::Application) {
 fn library_create_and_reentrancy(app: &adw::Application) {
     let rig = Rig::new(app);
     for title in ["Prova", "Citt\u{e0} \u{2014} \u{6F22}\u{5B57} \u{1F331}"] {
-        rig.state.shelf.entry.set_text(title);
-        rig.state.create_book();
+        let book = rig.state.library.create(title, "it-IT").unwrap();
+        rig.state.open_book(book.manifest.book.id);
         let editor = rig
             .state
             .current
@@ -1651,26 +1651,11 @@ fn library_create_and_reentrancy(app: &adw::Application) {
         );
     }
     // Both books are listed after Back to Library.
-    let mut rows = 0;
-    let mut child = rig.state.shelf.list.first_child();
-    while let Some(widget) = child {
-        rows += 1;
-        child = widget.next_sibling();
-    }
+    let rows = rig.state.shelf.rows().len();
     assert_eq!(rows, 2, "the shelf lists both books");
-
-    // An empty title is refused: no book, no session.
-    rig.state.shelf.entry.set_text("   ");
-    rig.state.create_book();
-    assert!(rig.state.current.borrow().is_none());
-    assert_eq!(
-        rig.state.stack.visible_child_name().as_deref(),
-        Some("library")
-    );
 
     // Idle callbacks of a book that is gone do nothing: queue one edit, close
     // the book, and let the main loop run.
-    rig.state.shelf.entry.set_text("Breve");
     rig.state.create_book();
     let editor = rig.state.current.borrow().clone().expect("a book");
     commit(&editor, "ciao");

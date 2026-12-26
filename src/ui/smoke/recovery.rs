@@ -28,11 +28,11 @@ pub(super) fn recovery_smoke(
     let source = fs::read_to_string(&journal)?;
 
     state.open_book(id);
-    assert!(state.shelf.recovery.is_visible());
+    assert!(state.shelf.recovery.widget().is_visible());
     assert_eq!(state.recovery_id.get(), Some(id));
     assert!(state.current.borrow().is_none());
-    state.shelf.cancel_recovery.emit_clicked();
-    assert!(!state.shelf.recovery.is_visible());
+    state.shelf.recovery.cancel.emit_clicked();
+    assert!(!state.shelf.recovery.widget().is_visible());
     assert_eq!(fs::read_to_string(&journal)?, source);
     assert_eq!(fs::read_to_string(&chapter_path)?, before);
 
@@ -40,8 +40,8 @@ pub(super) fn recovery_smoke(
     // are kept and the outcome message says so.
     state.open_book(id);
     fs::write(&chapter_path, "external")?;
-    state.shelf.confirm_recovery.emit_clicked();
-    assert!(!state.shelf.recovery.is_visible());
+    state.shelf.recovery.confirm.emit_clicked();
+    assert!(!state.shelf.recovery.widget().is_visible());
     assert_eq!(fs::read_to_string(&chapter_path)?, "external");
     assert!(!state.library.has_pending_save(id)?);
     assert!(state.current.borrow().is_none());
@@ -56,8 +56,8 @@ pub(super) fn recovery_smoke(
     let book = state.library.load(id)?;
     stesura_core::storage::stage_pending_text_save(&state.library, &book, chapter, after)?;
     state.open_book(id);
-    state.shelf.confirm_recovery.emit_clicked();
-    assert!(!state.shelf.recovery.is_visible());
+    state.shelf.recovery.confirm.emit_clicked();
+    assert!(!state.shelf.recovery.widget().is_visible());
     assert!(!state.library.has_pending_save(id)?);
     assert_eq!(fs::read_to_string(&chapter_path)?, after);
     state.open_book(id);

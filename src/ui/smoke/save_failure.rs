@@ -953,7 +953,6 @@ fn recovered_banner_then_try_again(rig: &Rig, editor: &Rc<BookEditor>, text: &st
     assert_eq!(rig.disk_text(), text);
     assert_eq!(buffer_text(editor), text);
     assert_eq!(focused(&rig.window), focus);
-    rig.state.shelf.entry.set_text("");
     rig_finish_shared(rig);
 }
 

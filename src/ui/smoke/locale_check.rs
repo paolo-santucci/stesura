@@ -61,15 +61,16 @@ const KEPT_MANY: &str = "The book changed after the interrupted save, so the sav
 
 const TABLE: &[Row] = &[
     Row::Plain {
-        msgid: "Your books",
-        italian: "I tuoi libri",
-    },
-    Row::Plain {
-        msgid: "_New book",
-        italian: "_Nuovo libro",
+        msgid: "Create your first book.",
+        italian: "Crea il tuo primo libro.",
     },
     Row::Context {
-        context: "window subtitle",
+        context: "bookshelf",
+        msgid: "New book",
+        italian: "Nuovo libro",
+    },
+    Row::Context {
+        context: "window title",
         msgid: "Library",
         italian: "Libreria",
     },

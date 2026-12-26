@@ -12,6 +12,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use stesura_core::storage::Library;
@@ -36,7 +37,7 @@ pub(super) enum Chosen {
 }
 
 /// What `chosen` means: a library in it, or in its `Stesura` folder, is opened; an
-/// empty folder becomes the library; any other gets a `Stesura` folder, so that
+/// folder that is empty or not there yet becomes the library; any other gets a `Stesura` folder, so that
 /// choosing Documents gives `Documents/Stesura`. Creates nothing.
 ///
 /// # Errors
@@ -45,8 +46,13 @@ pub(super) fn meaning_of(chosen: &Path) -> std::io::Result<Chosen> {
     if is_library(chosen) {
         return Ok(Chosen::Library(chosen.to_path_buf()));
     }
-    if is_empty(chosen)? {
-        return Ok(Chosen::New(chosen.to_path_buf()));
+    match is_empty(chosen) {
+        Ok(true) => return Ok(Chosen::New(chosen.to_path_buf())),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            return Ok(Chosen::New(chosen.to_path_buf()));
+        }
+        Ok(false) => {}
+        Err(error) => return Err(error),
     }
     let inner = chosen.join(FOLDER_NAME);
     if is_library(&inner) {
@@ -75,6 +81,11 @@ fn is_empty(folder: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
+/// Why an [`Chosen::Occupied`] folder cannot be the library.
+pub(super) fn occupied_text() -> String {
+    gettext("It holds other files, and so does its folder “Stesura”. Choose an empty folder.")
+}
+
 /// Opens the library in `folder`, making it when it is new.
 ///
 /// # Errors
@@ -101,6 +112,17 @@ pub(super) fn with_locks(library: Library) -> Library {
 /// the author does not see (LIB-06 asks for a visible one as soon as possible).
 pub(super) fn private_folder() -> PathBuf {
     glib::user_data_dir().join(DEVELOPMENT).join("library")
+}
+
+/// The folder proposed at the first start: `Stesura` in the documents of the author.
+pub(super) fn proposed_folder() -> PathBuf {
+    documents().join(FOLDER_NAME)
+}
+
+/// The documents of the author, in the language of the desktop.
+fn documents() -> PathBuf {
+    glib::user_special_dir(glib::UserDirectory::Documents)
+        .unwrap_or_else(|| glib::home_dir().join("Documents"))
 }
 
 /// The folder as the author knows it, with `~` for the home folder. The portal
@@ -142,13 +164,11 @@ pub(super) fn choose(
     accept: &str,
     chosen: impl FnOnce(PathBuf) + 'static,
 ) {
-    let documents = glib::user_special_dir(glib::UserDirectory::Documents)
-        .unwrap_or_else(|| glib::home_dir().join("Documents"));
     let dialog = gtk::FileDialog::builder()
         .title(title)
         .accept_label(accept)
         .modal(true)
-        .initial_folder(&gio::File::for_path(documents))
+        .initial_folder(&gio::File::for_path(documents()))
         .build();
     dialog.select_folder(Some(parent), gio::Cancellable::NONE, move |result| {
         if let Some(folder) = result.ok().and_then(|file| file.path()) {

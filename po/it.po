@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:15+0000\n"
+"POT-Creation-Date: 2026-12-26 18:43+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -12,19 +12,381 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/ui/library_view.rs
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Page Views"
+msgstr "Viste a pagine"
+
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Write on single or facing pages, with page numbers"
+msgstr "Scrivi su pagine singole o affiancate, con i numeri di pagina"
+
+#: src/ui/about_dialog.rs
+msgid ""
+"The page follows the light or dark style of the system, or the profile you "
+"choose: Paper, Night or Light."
+msgstr ""
+"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che "
+"scegli: Carta, Notte o Chiaro."
+
+#: src/ui/about_dialog.rs
+msgid ""
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
+msgstr ""
+"Sei caratteri per il testo e tre stili di capolettera, sulle pagine, "
+"nell’anteprima e nel PDF."
+
+#: src/ui/about_dialog.rs
+msgid "The page fills the whole screen with F11."
+msgstr "La pagina riempie tutto lo schermo con F11."
+
+#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr "Scrivere e organizzare libri"
+
+#: src/ui/about_dialog.rs
+msgid "Fonts"
+msgstr "Caratteri"
+
+#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
+msgid "Undo"
+msgstr "Annulla"
+
+#: src/ui/accelerators.rs src/ui/paged/input.rs
+msgid "Redo"
+msgstr "Ripeti"
+
+#: src/ui/accelerators.rs
+msgid "Check Spelling"
+msgstr "Controlla l'ortografia"
+
+#: src/ui/accelerators.rs
+msgid "Bold"
+msgstr "Grassetto"
+
+#: src/ui/accelerators.rs
+msgid "Italic"
+msgstr "Corsivo"
+
+#: src/ui/accelerators.rs
+msgid "Underline"
+msgstr "Sottolineato"
+
+#: src/ui/accelerators.rs
+msgid "Strikethrough"
+msgstr "Barrato"
+
+#: src/ui/accelerators.rs
+msgid "Flush Paragraph"
+msgstr "Paragrafo senza rientro"
+
+#: src/ui/accelerators.rs
+msgid "Poetry"
+msgstr "Poesia"
+
+#: src/ui/accelerators.rs
+msgid "Body Paragraph"
+msgstr "Paragrafo di testo"
+
+#: src/ui/accelerators.rs src/ui/bookshelf/keys.rs
+msgid "Rename"
+msgstr "Rinomina"
+
+#: src/ui/accelerators.rs src/ui/structure_view.rs
+msgid "New Chapter"
+msgstr "Nuovo capitolo"
+
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+msgid "Move Up"
+msgstr "Sposta in su"
+
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+msgid "Move Down"
+msgstr "Sposta in giù"
+
+#: src/ui/accelerators.rs
+msgid "Split Chapter"
+msgstr "Dividi capitolo"
+
+#: src/ui/accelerators.rs
+msgid "Merge With Previous Chapter"
+msgstr "Unisci al capitolo precedente"
+
+#: src/ui/accelerators.rs
+msgid "Delete Chapter"
+msgstr "Elimina capitolo"
+
+#: src/ui/accelerators.rs
+msgid "Placeholder at the caret"
+msgstr "Segnaposto al cursore"
+
+#: src/ui/accelerators.rs
+msgid "Send the selection to Darlings"
+msgstr "Manda la selezione nei Darlings"
+
+#: src/ui/accelerators.rs
+msgid "Dismiss the sketch on the page"
+msgstr "Nascondi la traccia sulla pagina"
+
+#: src/ui/accelerators.rs
+msgid "Show or hide the book pane"
+msgstr "Mostra o nascondi il pannello Libro"
+
+#: src/ui/accelerators.rs
+msgid "Show or hide the margin pane"
+msgstr "Mostra o nascondi il pannello Margine"
+
+#: src/ui/accelerators.rs
+msgid "Next region"
+msgstr "Area successiva"
+
+#: src/ui/accelerators.rs
+msgid "Previous region"
+msgstr "Area precedente"
+
+#: src/ui/accelerators.rs
+msgid "Previous chapter"
+msgstr "Capitolo precedente"
+
+#: src/ui/accelerators.rs
+msgid "Next chapter"
+msgstr "Capitolo successivo"
+
+#: src/ui/accelerators.rs
+msgid "Next open placeholder"
+msgstr "Segnaposto aperto successivo"
+
+#: src/ui/accelerators.rs
+msgid "Previous open placeholder"
+msgstr "Segnaposto aperto precedente"
+
+#: src/ui/accelerators.rs
+msgid "Go to"
+msgstr "Vai a"
+
+#: src/ui/accelerators.rs
+msgid "Zoom in"
+msgstr "Ingrandisci"
+
+#: src/ui/accelerators.rs
+msgid "Zoom out"
+msgstr "Riduci"
+
+#: src/ui/accelerators.rs
+msgid "Reset zoom"
+msgstr "Ripristina zoom"
+
+#: src/ui/accelerators.rs
+msgid "Fullscreen"
+msgstr "Schermo intero"
+
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Preview"
+msgstr "Anteprima"
+
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Export…"
+msgstr "Esporta…"
+
+#: src/ui/accelerators.rs
+msgid "Preferences"
+msgstr "Preferenze"
+
+#: src/ui/accelerators.rs
+msgid "Keyboard Shortcuts"
+msgstr "Scorciatoie da tastiera"
+
+#: src/ui/accelerators.rs
+msgid "About Stesura"
+msgstr "Informazioni su Stesura"
+
+#: src/ui/accelerators.rs src/ui/window.rs
+msgid "Back to the library"
+msgstr "Torna alla libreria"
+
+#: src/ui/app_actions.rs
+msgid "Leave Fullscreen"
+msgstr "Esci da schermo intero"
+
+#: src/ui/book_editor.rs
+msgid "The page was refreshed to match your text."
+msgstr "La pagina è stata aggiornata per corrispondere al tuo testo."
+
+#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+#: src/ui/outline_list.rs
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} parola"
+msgstr[1] "{count} parole"
+
+#: src/ui/book_pane.rs
+msgid "{count} open placeholder"
+msgid_plural "{count} open placeholders"
+msgstr[0] "{count} segnaposto aperto"
+msgstr[1] "{count} segnaposto aperti"
+
+#: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
+msgid "Chapters"
+msgstr "Capitoli"
+
+#: src/ui/book_pane.rs src/ui/note_tools.rs
+msgid "Book"
+msgstr "Libro"
+
+#: src/ui/book_pane.rs src/ui/cards/side.rs src/ui/outline_list.rs
+msgid "What happens here…"
+msgstr "Che cosa succede qui…"
+
+#: src/ui/book_shell.rs
+msgid "New Placeholder"
+msgstr "Nuovo segnaposto"
+
+#: src/ui/book_shell.rs src/ui/darling_tools.rs
+msgid "Move to Darlings"
+msgstr "Sposta nei Darlings"
+
+#: src/ui/book_watch.rs
+msgid "Another program changed this book: this is the new version"
+msgstr ""
+"Un altro programma ha cambiato questo libro: questa è la nuova versione"
+
+#: src/ui/bookshelf.rs
+msgid "Search by title or author"
+msgstr "Cerca per titolo o autore"
+
+#: src/ui/bookshelf.rs
+msgid "Your books are in a hidden folder"
+msgstr "I tuoi libri sono in una cartella nascosta"
+
+#: src/ui/bookshelf.rs src/ui/start/notice.rs
+msgid "Choose Folder…"
+msgstr "Scegli cartella…"
+
+#: src/ui/bookshelf.rs
+msgid "No Results Found"
+msgstr "Nessun risultato"
+
+#: src/ui/bookshelf.rs
+msgid "Try a different search."
+msgstr "Prova con altre parole."
+
+#: src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
+msgid "New Book"
+msgstr "Nuovo libro"
+
+#: src/ui/bookshelf.rs
+msgid "New Shelf…"
+msgstr "Nuovo scaffale…"
+
+#: src/ui/bookshelf.rs
+msgid "New"
+msgstr "Nuovo"
+
+#: src/ui/bookshelf.rs
+msgctxt "window title"
+msgid "Library"
+msgstr "Libreria"
+
+#: src/ui/bookshelf.rs src/ui/project_window/main_menu.rs
+msgid "Main menu"
+msgstr "Menu principale"
+
+#: src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
+msgid "Search"
+msgstr "Cerca"
+
+#: src/ui/bookshelf.rs
+msgctxt "shelf"
+msgid "Writing now"
+msgstr "In scrittura"
+
+#: src/ui/bookshelf.rs src/ui/smoke/failure.rs
+msgid "Create your first book."
+msgstr "Crea il tuo primo libro."
+
+#: src/ui/bookshelf/commands.rs
+msgctxt "book"
+msgid "Untitled"
+msgstr "Senza titolo"
+
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/section.rs
+msgctxt "shelf"
+msgid "Shelf name"
+msgstr "Nome dello scaffale"
+
+#: src/ui/bookshelf/commands.rs
+msgid "New Shelf"
+msgstr "Nuovo scaffale"
+
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
+msgctxt "book"
 msgid "Book title"
 msgstr "Titolo del libro"
 
-#: src/ui/library_view.rs
-msgid "_New book"
-msgstr "_Nuovo libro"
+#: src/ui/bookshelf/commands.rs
+msgid "Rename Book"
+msgstr "Rinomina libro"
 
-#: src/ui/library_view.rs
-msgid "Your books"
-msgstr "I tuoi libri"
+#: src/ui/bookshelf/deletion.rs
+msgctxt "toast"
+msgid "“{title}” deleted"
+msgstr "«{title}» eliminato"
 
-#: src/ui/library_view.rs
+#: src/ui/bookshelf/deletion.rs
+msgid "“{title}” is in the folder “deleted-books” of the library"
+msgstr "«{title}» è nella cartella «deleted-books» della libreria"
+
+#: src/ui/bookshelf/details_dialog.rs
+msgctxt "book"
+msgid "Author"
+msgstr "Autore"
+
+#: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+msgid "Language"
+msgstr "Lingua"
+
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "_Cancel"
+msgstr "_Annulla"
+
+#: src/ui/bookshelf/details_dialog.rs
+msgctxt "button"
+msgid "_Save"
+msgstr "_Salva"
+
+#: src/ui/bookshelf/details_dialog.rs
+msgid "Book Details"
+msgstr "Dettagli del libro"
+
+#: src/ui/bookshelf/keys.rs
+msgid "Details"
+msgstr "Dettagli"
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs
+msgid "Move Left"
+msgstr "Sposta a sinistra"
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs
+msgid "Move Right"
+msgstr "Sposta a destra"
+
+#: src/ui/bookshelf/keys.rs
+msgid "Move to the shelf above"
+msgstr "Sposta sullo scaffale sopra"
+
+#: src/ui/bookshelf/keys.rs
+msgid "Move to the shelf below"
+msgstr "Sposta sullo scaffale sotto"
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs src/ui/paged/input.rs
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/ui/bookshelf/recovery.rs
 msgid ""
 "Finish the recorded save? Recovery stops if conflicting changes are "
 "detected. You can cancel without changing the book."
@@ -32,52 +394,326 @@ msgstr ""
 "Completare il salvataggio registrato? Il recupero si interrompe se rileva "
 "modifiche in conflitto. Puoi annullare senza modificare il libro."
 
-#: src/ui/library_view.rs
-msgctxt "button"
-msgid "_Cancel"
-msgstr "_Annulla"
-
-#: src/ui/library_view.rs
+#: src/ui/bookshelf/recovery.rs
 msgid "_Recover save"
 msgstr "_Recupera salvataggio"
 
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
-msgid "Create your first book."
-msgstr "Crea il tuo primo libro."
-
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
-msgctxt "book row"
-msgid "{title} · Recovery required"
-msgstr "{title} · Recupero necessario"
-
-#: src/ui/library_view.rs
+#: src/ui/bookshelf/recovery.rs
 msgid "This book has an interrupted save. Review the recovery action below."
 msgstr ""
 "Questo libro ha un salvataggio interrotto. Verifica l'azione di recupero qui "
 "sotto."
 
-#: src/ui/library_view.rs
+#: src/ui/bookshelf/recovery.rs
 msgid "Recovery postponed. The book and recovery record have not been changed."
 msgstr ""
 "Recupero rinviato. Il libro e il registro di recupero non sono stati "
 "modificati."
 
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
+#: src/ui/bookshelf/recovery.rs src/ui/smoke/failure.rs
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recupero interrotto. Il registro di recupero è conservato: {reason}"
 
-#: src/ui/window.rs src/ui/accelerators.rs
-msgid "Back to the library"
-msgstr "Torna alla libreria"
+#: src/ui/bookshelf/section.rs
+msgid "Shelf {name}"
+msgstr "Scaffale {name}"
 
-#: src/ui/window.rs
-msgctxt "window subtitle"
-msgid "Library"
-msgstr "Libreria"
+#: src/ui/bookshelf/section.rs
+msgid "No books on this shelf"
+msgstr "Nessun libro su questo scaffale"
 
-#: src/ui/window.rs
-msgid "Cannot open library: {reason}"
-msgstr "Impossibile aprire la libreria: {reason}"
+#: src/ui/bookshelf/section.rs src/ui/bookshelf/tile.rs
+msgid "Rename…"
+msgstr "Rinomina…"
+
+#: src/ui/bookshelf/section.rs
+msgid "Remove Shelf"
+msgstr "Rimuovi scaffale"
+
+#: src/ui/bookshelf/section.rs
+msgid "Rename Shelf"
+msgstr "Rinomina scaffale"
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Recovery required"
+msgstr "Recupero necessario"
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "{title}, by {author}"
+msgstr "{title}, di {author}"
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New book"
+msgstr "Nuovo libro"
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Open"
+msgstr "Apri"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Details…"
+msgstr "Dettagli…"
+
+#: src/ui/bookshelf/tile.rs
+msgid "New Cover"
+msgstr "Nuova copertina"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Move to Shelf"
+msgstr "Sposta sullo scaffale"
+
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder"
+msgstr "Segnaposto"
+
+#: src/ui/buffer_render.rs src/ui/paged/accessible.rs
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder: {note}"
+msgstr "Segnaposto: {note}"
+
+#: src/ui/buffer_render.rs src/ui/paged/display.rs
+msgid "Kept as in the file"
+msgstr "Conservato come nel file"
+
+#: src/ui/buffer_render.rs
+msgid "Read-only"
+msgstr "Sola lettura"
+
+#: src/ui/cards.rs src/ui/cards/board.rs
+msgid "Corkboard"
+msgstr "Bacheca"
+
+#: src/ui/cards.rs
+msgid "Chapters and sections as cards in the Structure view"
+msgstr "Capitoli e sezioni come cartoncini nella vista Struttura"
+
+#: src/ui/cards/card.rs
+msgid "Title"
+msgstr "Titolo"
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "Go to _Text"
+msgstr "Vai al _testo"
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Section"
+msgstr "_Nuova sezione"
+
+#: src/ui/cards/card.rs
+msgid "{count} section"
+msgid_plural "{count} sections"
+msgstr[0] "{count} sezione"
+msgstr[1] "{count} sezioni"
+
+#: src/ui/cards/card.rs
+msgctxt "the length of a chapter, spoken"
+msgid "{sections} · {words}"
+msgstr "{sections} · {words}"
+
+#: src/ui/cards/card.rs
+msgctxt "a card, spoken"
+msgid "{name}, {counts}"
+msgstr "{name}, {counts}"
+
+#: src/ui/cards/side.rs src/ui/outline_list.rs src/ui/structure_view.rs
+msgctxt "command"
+msgid "Go to Text"
+msgstr "Vai al testo"
+
+#: src/ui/cards/side.rs src/ui/outline_list.rs
+msgid "What happens in this section?"
+msgstr "Che cosa succede in questa sezione?"
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter title"
+msgstr "Titolo del capitolo"
+
+#: src/ui/chapter_actions.rs src/ui/chapter_heads.rs
+msgid "Rename chapter"
+msgstr "Rinomina capitolo"
+
+#: src/ui/chapter_actions.rs
+msgid "“{title}” moved to Darlings"
+msgstr "«{title}» spostato nei Darlings"
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter deleted"
+msgstr "Capitolo eliminato"
+
+#: src/ui/chapter_label.rs
+msgctxt "chapter heading, spoken"
+msgid "{chapter}: {title}"
+msgstr "{chapter}: {title}"
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number}"
+msgstr "Capitolo {number}"
+
+#: src/ui/chapter_label.rs
+msgid "Section {letter}"
+msgstr "Sezione {letter}"
+
+#: src/ui/chapter_label.rs
+msgid "Section {section} of {chapter}"
+msgstr "Sezione {section} di {chapter}"
+
+#: src/ui/chapter_label.rs
+msgctxt "the note on a chapter or a section"
+msgid "Sketch: {place}"
+msgstr "Traccia: {place}"
+
+#: src/ui/chapter_label.rs src/ui/title_field.rs
+msgid "Untitled chapter"
+msgstr "Capitolo senza titolo"
+
+#: src/ui/chapter_label.rs
+msgctxt "the numbers from 1 to 99 in words, separated by spaces"
+msgid ""
+"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
+"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
+"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
+"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
+"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
+"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
+"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
+"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
+"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
+"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
+"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
+msgstr ""
+"uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici "
+"quattordici quindici sedici diciassette diciotto diciannove venti ventuno "
+"ventidue ventitré ventiquattro venticinque ventisei ventisette ventotto "
+"ventinove trenta trentuno trentadue trentatré trentaquattro trentacinque "
+"trentasei trentasette trentotto trentanove quaranta quarantuno quarantadue "
+"quarantatré quarantaquattro quarantacinque quarantasei quarantasette "
+"quarantotto quarantanove cinquanta cinquantuno cinquantadue cinquantatré "
+"cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
+"cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
+"sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
+"settantuno settantadue settantatré settantaquattro settantacinque "
+"settantasei settantasette settantotto settantanove ottanta ottantuno "
+"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
+"ottantotto ottantanove novanta novantuno novantadue novantatré "
+"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
+
+#: src/ui/close_guard.rs
+msgid "Close Without Saving?"
+msgstr "Chiudere senza salvare?"
+
+#: src/ui/close_guard.rs
+msgid ""
+"Your latest changes could not be saved. If you close now, they are lost."
+msgstr ""
+"Le ultime modifiche non sono state salvate. Se chiudi ora, andranno perse."
+
+#: src/ui/close_guard.rs src/ui/darling_tools.rs
+msgctxt "dialog response"
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/ui/close_guard.rs
+msgid "Close Without Saving"
+msgstr "Chiudi senza salvare"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Saved"
+msgstr "Salvato"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Saving"
+msgstr "Salvataggio in corso"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Not saved"
+msgstr "Non salvato"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Ch. {number}"
+msgstr "Cap. {number}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{chapter} · {percent} %"
+msgstr "{chapter} · {percent}%"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{words} · {state}"
+msgstr "{words} · {state}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{chapter} · {right}"
+msgstr "{chapter} · {right}"
+
+#: src/ui/corner_status.rs
+msgctxt "thousands separator"
+msgid ","
+msgstr "."
+
+#: src/ui/darling_tools.rs
+msgid "Cut, not lost"
+msgstr "Tagliati, non perduti"
+
+#: src/ui/darling_tools.rs
+msgid "The selection has no words"
+msgstr "La selezione non contiene parole"
+
+#: src/ui/darling_tools.rs
+msgid "Moved to Darlings"
+msgstr "Spostato nei Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Choose Where to Restore"
+msgstr "Scegli dove ripristinare"
+
+#: src/ui/darling_tools.rs
+msgid "The text around this Darling has changed, so its place cannot be found."
+msgstr ""
+"Il testo attorno a questo Darling è cambiato, quindi non se ne trova più il "
+"posto."
+
+#: src/ui/darling_tools.rs
+msgid "At the End of Its Chapter"
+msgstr "Alla fine del suo capitolo"
+
+#: src/ui/darling_tools.rs
+msgid "At the Cursor"
+msgstr "Al cursore"
+
+#: src/ui/darling_tools.rs
+msgid "cut {date}"
+msgstr "tagliato il {date}"
+
+#: src/ui/darling_tools.rs
+msgid "Restore"
+msgstr "Ripristina"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings"
+msgstr "Darlings"
+
+#: src/ui/darling_tools.rs
+msgid "Darlings from this chapter"
+msgstr "Darlings di questo capitolo"
+
+#: src/ui/darling_tools.rs
+msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr "Qui restano il testo che sposti nei Darlings e i capitoli che elimini."
 
 #: src/ui/error_text.rs src/ui/smoke/failure.rs
 msgid ""
@@ -123,7 +759,7 @@ msgstr ""
 "Il testo contiene caratteri o Markdown che Stesura non può conservare "
 "invariati. Non è stato modificato nulla."
 
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/error_text.rs
 msgid "Enter a nonempty title without control characters."
 msgstr "Inserisci un titolo non vuoto e senza caratteri di controllo."
 
@@ -220,291 +856,6 @@ msgid ""
 msgstr ""
 "Questa funzionalità non fa parte di questa versione di Stesura. Non è stato "
 "modificato nulla."
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
-msgstr ""
-"Il libro {id} non può essere aperto: il suo manifesto non è leggibile. Non è "
-"stato modificato nulla."
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
-msgstr ""
-"Il libro {id} non può essere aperto: il suo manifesto non è valido. Non è "
-"stato modificato nulla."
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: it was saved in a format this version of Stesura "
-"does not support. Nothing was changed."
-msgstr ""
-"Il libro {id} non può essere aperto: è salvato in un formato che questa "
-"versione di Stesura non supporta. Non è stato modificato nulla."
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
-"was changed."
-msgstr ""
-"Il libro {id} non può essere aperto: il suo registro di recupero non è "
-"affidabile. Non è stato modificato nulla."
-
-#: src/ui/library_text.rs
-msgid "There was no interrupted save to recover. Nothing was changed."
-msgstr ""
-"Non c'era alcun salvataggio interrotto da recuperare. Non è stato modificato "
-"nulla."
-
-#: src/ui/library_text.rs
-msgid "The interrupted save was completed."
-msgstr "Il salvataggio interrotto è stato completato."
-
-#: src/ui/library_text.rs
-msgid ""
-"The book changed after the interrupted save, so the save was not applied. "
-"Your version of {count} file was kept next to the book."
-msgid_plural ""
-"The book changed after the interrupted save, so the save was not applied. "
-"Your versions of {count} files were kept next to the book."
-msgstr[0] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
-"non è stato applicato. La tua versione di {count} file è stata conservata "
-"accanto al libro."
-msgstr[1] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
-"non è stato applicato. Le tue versioni di {count} file sono state conservate "
-"accanto al libro."
-
-#: src/ui/accelerators.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
-#: src/ui/paged/input.rs
-msgid "Undo"
-msgstr "Annulla"
-
-#: src/ui/accelerators.rs src/ui/paged/input.rs
-msgid "Redo"
-msgstr "Ripeti"
-
-#: src/ui/accelerators.rs
-msgid "Check Spelling"
-msgstr "Controlla l'ortografia"
-
-#: src/ui/accelerators.rs
-msgid "Bold"
-msgstr "Grassetto"
-
-#: src/ui/accelerators.rs
-msgid "Italic"
-msgstr "Corsivo"
-
-#: src/ui/accelerators.rs
-msgid "Underline"
-msgstr "Sottolineato"
-
-#: src/ui/accelerators.rs
-msgid "Strikethrough"
-msgstr "Barrato"
-
-#: src/ui/accelerators.rs
-msgid "Flush Paragraph"
-msgstr "Paragrafo senza rientro"
-
-#: src/ui/accelerators.rs
-msgid "Poetry"
-msgstr "Poesia"
-
-#: src/ui/accelerators.rs
-msgid "Body Paragraph"
-msgstr "Paragrafo di testo"
-
-#: src/ui/accelerators.rs
-msgid "Rename"
-msgstr "Rinomina"
-
-#: src/ui/accelerators.rs src/ui/structure_view.rs
-msgid "New Chapter"
-msgstr "Nuovo capitolo"
-
-#: src/ui/accelerators.rs src/ui/structure_view.rs
-msgid "Move Up"
-msgstr "Sposta in su"
-
-#: src/ui/accelerators.rs src/ui/structure_view.rs
-msgid "Move Down"
-msgstr "Sposta in giù"
-
-#: src/ui/accelerators.rs
-msgid "Split Chapter"
-msgstr "Dividi capitolo"
-
-#: src/ui/accelerators.rs
-msgid "Merge With Previous Chapter"
-msgstr "Unisci al capitolo precedente"
-
-#: src/ui/accelerators.rs
-msgid "Delete Chapter"
-msgstr "Elimina capitolo"
-
-#: src/ui/accelerators.rs
-msgid "Placeholder at the caret"
-msgstr "Segnaposto al cursore"
-
-#: src/ui/accelerators.rs
-msgid "Send the selection to Darlings"
-msgstr "Manda la selezione nei Darlings"
-
-#: src/ui/accelerators.rs
-msgid "Dismiss the sketch on the page"
-msgstr "Nascondi la traccia sulla pagina"
-
-#: src/ui/accelerators.rs
-msgid "Show or hide the book pane"
-msgstr "Mostra o nascondi il pannello Libro"
-
-#: src/ui/accelerators.rs
-msgid "Show or hide the margin pane"
-msgstr "Mostra o nascondi il pannello Margine"
-
-#: src/ui/accelerators.rs
-msgid "Next region"
-msgstr "Area successiva"
-
-#: src/ui/accelerators.rs
-msgid "Previous region"
-msgstr "Area precedente"
-
-#: src/ui/accelerators.rs
-msgid "Previous chapter"
-msgstr "Capitolo precedente"
-
-#: src/ui/accelerators.rs
-msgid "Next chapter"
-msgstr "Capitolo successivo"
-
-#: src/ui/accelerators.rs
-msgid "Next open placeholder"
-msgstr "Segnaposto aperto successivo"
-
-#: src/ui/accelerators.rs
-msgid "Previous open placeholder"
-msgstr "Segnaposto aperto precedente"
-
-#: src/ui/accelerators.rs
-msgid "Go to"
-msgstr "Vai a"
-
-#: src/ui/accelerators.rs
-msgid "Zoom in"
-msgstr "Ingrandisci"
-
-#: src/ui/accelerators.rs
-msgid "Zoom out"
-msgstr "Riduci"
-
-#: src/ui/accelerators.rs
-msgid "Reset zoom"
-msgstr "Ripristina zoom"
-
-#: src/ui/accelerators.rs src/ui/preview_dialog.rs
-msgid "Preview"
-msgstr "Anteprima"
-
-#: src/ui/accelerators.rs src/ui/preview_dialog.rs
-msgid "Export…"
-msgstr "Esporta…"
-
-#: src/ui/accelerators.rs
-msgid "Preferences"
-msgstr "Preferenze"
-
-#: src/ui/accelerators.rs
-msgid "Keyboard shortcuts"
-msgstr "Scorciatoie da tastiera"
-
-#: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
-#: src/ui/outline_list.rs
-msgid "{count} word"
-msgid_plural "{count} words"
-msgstr[0] "{count} parola"
-msgstr[1] "{count} parole"
-
-#: src/ui/book_pane.rs
-msgid "{count} open placeholder"
-msgid_plural "{count} open placeholders"
-msgstr[0] "{count} segnaposto aperto"
-msgstr[1] "{count} segnaposto aperti"
-
-#: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
-msgid "Chapters"
-msgstr "Capitoli"
-
-#: src/ui/book_pane.rs src/ui/note_tools.rs
-msgid "Book"
-msgstr "Libro"
-
-#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/side.rs
-msgid "What happens here…"
-msgstr "Che cosa succede qui…"
-
-#: src/ui/close_guard.rs
-msgid "Close Without Saving?"
-msgstr "Chiudere senza salvare?"
-
-#: src/ui/close_guard.rs
-msgid ""
-"Your latest changes could not be saved. If you close now, they are lost."
-msgstr ""
-"Le ultime modifiche non sono state salvate. Se chiudi ora, andranno perse."
-
-#: src/ui/close_guard.rs src/ui/darling_tools.rs
-msgctxt "dialog response"
-msgid "Cancel"
-msgstr "Annulla"
-
-#: src/ui/close_guard.rs
-msgid "Close Without Saving"
-msgstr "Chiudi senza salvare"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "Saved"
-msgstr "Salvato"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "Saving"
-msgstr "Salvataggio in corso"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "Not saved"
-msgstr "Non salvato"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "Ch. {number}"
-msgstr "Cap. {number}"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "{chapter} · {percent} %"
-msgstr "{chapter} · {percent}%"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "{words} · {state}"
-msgstr "{words} · {state}"
-
-#: src/ui/corner_status.rs
-msgctxt "corner status"
-msgid "{chapter} · {right}"
-msgstr "{chapter} · {right}"
-
-#: src/ui/corner_status.rs
-msgctxt "thousands separator"
-msgid ","
-msgstr "."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -666,6 +1017,18 @@ msgstr "Risultati"
 msgid "Nothing matches"
 msgstr "Nessun risultato"
 
+#: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
+msgid "Page"
+msgstr "Pagina"
+
+#: src/ui/hosts/slots.rs src/ui/shortcuts_dialog.rs
+msgid "Format"
+msgstr "Formato"
+
+#: src/ui/hosts/slots.rs
+msgid "Chapter"
+msgstr "Capitolo"
+
 #: src/ui/library_dir.rs
 msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
@@ -685,464 +1048,74 @@ msgstr ""
 "check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO | --measure-editor FILE-DI-PROVA FILE-RAPPORTO]"
 
+#: src/ui/library_folder.rs
+msgid ""
+"It holds other files, and so does its folder “Stesura”. Choose an empty "
+"folder."
+msgstr ""
+"Contiene altri file, e così la sua cartella «Stesura». Scegli una cartella "
+"vuota."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo manifesto non è leggibile. Non è "
+"stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo manifesto non è valido. Non è "
+"stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: it was saved in a format this version of Stesura "
+"does not support. Nothing was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: è salvato in un formato che questa "
+"versione di Stesura non supporta. Non è stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
+"was changed."
+msgstr ""
+"Il libro {id} non può essere aperto: il suo registro di recupero non è "
+"affidabile. Non è stato modificato nulla."
+
+#: src/ui/library_text.rs
+msgid "There was no interrupted save to recover. Nothing was changed."
+msgstr ""
+"Non c'era alcun salvataggio interrotto da recuperare. Non è stato modificato "
+"nulla."
+
+#: src/ui/library_text.rs
+msgid "The interrupted save was completed."
+msgstr "Il salvataggio interrotto è stato completato."
+
+#: src/ui/library_text.rs
+msgid ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your version of {count} file was kept next to the book."
+msgid_plural ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your versions of {count} files were kept next to the book."
+msgstr[0] ""
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. La tua versione di {count} file è stata conservata "
+"accanto al libro."
+msgstr[1] ""
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. Le tue versioni di {count} file sono state conservate "
+"accanto al libro."
+
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margine · {chapter}"
-
-#: src/ui/save_banner.rs src/ui/pdf_export.rs src/ui/preview_dialog.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr "Riprova"
-
-#: src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Keep My Text"
-msgstr "Conserva il mio testo"
-
-#: src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Load the File and Reapply My Edits"
-msgstr "Carica il file e riapplica le mie modifiche"
-
-#: src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Copy All Text"
-msgstr "Copia tutto il testo"
-
-#: src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Reopen Book"
-msgstr "Riapri il libro"
-
-#: src/ui/save_banner.rs src/ui/pdf_export.rs
-msgctxt "save banner action"
-msgid "Show Details"
-msgstr "Mostra dettagli"
-
-#: src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "More actions"
-msgstr "Altre azioni"
-
-#: src/ui/save_banner.rs src/ui/pdf_export.rs
-msgctxt "save banner action"
-msgid "Close"
-msgstr "Chiudi"
-
-#: src/ui/shortcuts_dialog.rs src/ui/preferences/general_page.rs
-msgid "General"
-msgstr "Generale"
-
-#: src/ui/shortcuts_dialog.rs
-msgid "Editing"
-msgstr "Modifica"
-
-#: src/ui/shortcuts_dialog.rs src/ui/hosts/slots.rs
-msgid "Format"
-msgstr "Formato"
-
-#: src/ui/shortcuts_dialog.rs src/ui/note_tools.rs
-msgid "Notes"
-msgstr "Note"
-
-#: src/ui/shortcuts_dialog.rs src/ui/structure_view.rs
-msgid "Structure"
-msgstr "Struttura"
-
-#: src/ui/shortcuts_dialog.rs
-msgid "Navigation"
-msgstr "Navigazione"
-
-#: src/ui/shortcuts_dialog.rs
-msgid "View"
-msgstr "Visualizzazione"
-
-#: src/ui/outline_face.rs src/ui/outline_list.rs
-msgid "Outline"
-msgstr "Scaletta"
-
-#: src/ui/outline_face.rs
-msgid ""
-"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
-msgstr ""
-"Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
-
-#: src/ui/outline_list.rs src/ui/cards/side.rs
-msgid "What happens in this section?"
-msgstr "Che cosa succede in questa sezione?"
-
-#: src/ui/outline_list.rs
-msgctxt "the first words of a text"
-msgid "“{text}”"
-msgstr "«{text}»"
-
-#: src/ui/outline_list.rs src/ui/structure_view.rs src/ui/cards/side.rs
-msgctxt "command"
-msgid "Go to Text"
-msgstr "Vai al testo"
-
-#: src/ui/outline_list.rs
-msgctxt "go to a chapter or a section"
-msgid "Go to {place}"
-msgstr "Vai a {place}"
-
-#: src/ui/title_field.rs src/ui/chapter_label.rs
-msgid "Untitled chapter"
-msgstr "Capitolo senza titolo"
-
-#: src/ui/cards.rs src/ui/cards/board.rs
-msgid "Corkboard"
-msgstr "Bacheca"
-
-#: src/ui/cards.rs
-msgid "Chapters and sections as cards in the Structure view"
-msgstr "Capitoli e sezioni come cartoncini nella vista Struttura"
-
-#: src/ui/cards/card.rs
-msgid "Title"
-msgstr "Titolo"
-
-#: src/ui/cards/card.rs
-msgctxt "button"
-msgid "Go to _Text"
-msgstr "Vai al _testo"
-
-#: src/ui/cards/card.rs
-msgctxt "button"
-msgid "_New Section"
-msgstr "_Nuova sezione"
-
-#: src/ui/cards/card.rs
-msgid "{count} section"
-msgid_plural "{count} sections"
-msgstr[0] "{count} sezione"
-msgstr[1] "{count} sezioni"
-
-#: src/ui/cards/card.rs
-msgctxt "the length of a chapter, spoken"
-msgid "{sections} · {words}"
-msgstr "{sections} · {words}"
-
-#: src/ui/cards/card.rs
-msgctxt "a card, spoken"
-msgid "{name}, {counts}"
-msgstr "{name}, {counts}"
-
-#: src/ui/structure_edit.rs
-msgid ""
-"The first chapter cannot become a section: there is no chapter above it."
-msgstr ""
-"Il primo capitolo non può diventare una sezione: non c'è un capitolo sopra."
-
-#: src/ui/structure_edit.rs
-msgid "The first section already starts its chapter."
-msgstr "La prima sezione apre già il suo capitolo."
-
-#: src/ui/structure_keys.rs
-msgid "New chapter"
-msgstr "Nuovo capitolo"
-
-#: src/ui/structure_keys.rs
-msgid "New section"
-msgstr "Nuova sezione"
-
-#: src/ui/structure_keys.rs
-msgid "Make a chapter a section, or add a section"
-msgstr "Trasforma un capitolo in sezione o aggiungi una sezione"
-
-#: src/ui/structure_keys.rs
-msgid "Make a section a chapter"
-msgstr "Trasforma una sezione in capitolo"
-
-#: src/ui/structure_keys.rs
-msgid "Make a chapter a section"
-msgstr "Trasforma un capitolo in una sezione"
-
-#: src/ui/structure_keys.rs
-msgid "Move up"
-msgstr "Sposta su"
-
-#: src/ui/structure_keys.rs
-msgid "Move down"
-msgstr "Sposta giù"
-
-#: src/ui/structure_keys.rs
-msgid "Go to the text"
-msgstr "Vai al testo"
-
-#: src/ui/structure_view.rs src/ui/section_pane.rs
-msgctxt "command"
-msgid "New Section"
-msgstr "Nuova sezione"
-
-#: src/ui/structure_view.rs
-msgid "Make It a Section"
-msgstr "Trasforma in sezione"
-
-#: src/ui/structure_view.rs
-msgid "Make It a Chapter"
-msgstr "Trasforma in capitolo"
-
-#: src/ui/structure_view.rs
-msgid "Zoom In"
-msgstr "Ingrandisci"
-
-#: src/ui/structure_view.rs
-msgid "Zoom Out"
-msgstr "Rimpicciolisci"
-
-#: src/ui/structure_view.rs
-msgid "Reset Zoom"
-msgstr "Ripristina zoom"
-
-#: src/ui/structure_view.rs
-msgid "Zoom"
-msgstr "Zoom"
-
-#: src/ui/structure_view.rs
-msgctxt "zoom"
-msgid "{percent} %"
-msgstr "{percent} %"
-
-#: src/ui/book_editor.rs
-msgid "The page was refreshed to match your text."
-msgstr "La pagina è stata aggiornata per corrispondere al tuo testo."
-
-#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
-msgid "Placeholder"
-msgstr "Segnaposto"
-
-#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
-#: src/ui/paged/accessible.rs
-msgid "Placeholder: {note}"
-msgstr "Segnaposto: {note}"
-
-#: src/ui/buffer_render.rs
-msgid "Kept as in the file"
-msgstr "Conservato come nel file"
-
-#: src/ui/buffer_render.rs
-msgid "Read-only"
-msgstr "Sola lettura"
-
-#: src/ui/chapter_actions.rs
-msgid "“{title}” moved to Darlings"
-msgstr "«{title}» spostato nei Darlings"
-
-#: src/ui/chapter_actions.rs
-msgid "Chapter deleted"
-msgstr "Capitolo eliminato"
-
-#: src/ui/chapter_heads.rs src/ui/rename_popover.rs
-msgid "Rename chapter"
-msgstr "Rinomina capitolo"
-
-#: src/ui/chapter_label.rs
-msgctxt "chapter heading, spoken"
-msgid "{chapter}: {title}"
-msgstr "{chapter}: {title}"
-
-#: src/ui/chapter_label.rs
-msgid "Chapter {number}"
-msgstr "Capitolo {number}"
-
-#: src/ui/chapter_label.rs
-msgid "Section {letter}"
-msgstr "Sezione {letter}"
-
-#: src/ui/chapter_label.rs
-msgid "Section {section} of {chapter}"
-msgstr "Sezione {section} di {chapter}"
-
-#: src/ui/chapter_label.rs
-msgctxt "the note on a chapter or a section"
-msgid "Sketch: {place}"
-msgstr "Traccia: {place}"
-
-#: src/ui/chapter_label.rs
-msgctxt "the numbers from 1 to 99 in words, separated by spaces"
-msgid ""
-"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
-"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
-"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
-"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
-"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
-"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
-"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
-"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
-"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
-"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
-"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
-"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
-"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
-msgstr ""
-"uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici "
-"quattordici quindici sedici diciassette diciotto diciannove venti ventuno "
-"ventidue ventitré ventiquattro venticinque ventisei ventisette ventotto "
-"ventinove trenta trentuno trentadue trentatré trentaquattro trentacinque "
-"trentasei trentasette trentotto trentanove quaranta quarantuno quarantadue "
-"quarantatré quarantaquattro quarantacinque quarantasei quarantasette "
-"quarantotto quarantanove cinquanta cinquantuno cinquantadue cinquantatré "
-"cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
-"cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
-"sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
-"settantuno settantadue settantatré settantaquattro settantacinque "
-"settantasei settantasette settantotto settantanove ottanta ottantuno "
-"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
-"ottantotto ottantanove novanta novantuno novantadue novantatré "
-"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
-
-#: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
-msgid "Page"
-msgstr "Pagina"
-
-#: src/ui/hosts/slots.rs
-msgid "Chapter"
-msgstr "Capitolo"
-
-#: src/ui/preferences/features_page.rs
-msgid "Optional Features"
-msgstr "Funzionalità opzionali"
-
-#: src/ui/preferences/features_page.rs
-msgid "Features"
-msgstr "Funzionalità"
-
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
-msgstr "Italiano"
-
-#: src/ui/preferences/general_page.rs
-msgid "English (US)"
-msgstr "Inglese (Stati Uniti)"
-
-#: src/ui/preferences/general_page.rs
-msgid "English (UK)"
-msgstr "Inglese (Regno Unito)"
-
-#: src/ui/preferences/general_page.rs
-msgid "English (Canada)"
-msgstr "Inglese (Canada)"
-
-#: src/ui/preferences/general_page.rs
-msgid "English (Australia)"
-msgstr "Inglese (Australia)"
-
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
-msgstr "Quella del libro"
-
-#: src/ui/preferences/general_page.rs
-msgid "Language"
-msgstr "Lingua"
-
-#: src/ui/preferences/general_page.rs
-msgid "Spelling"
-msgstr "Ortografia"
-
-#: src/ui/preferences/page_page.rs
-msgid "13.5 × 21.5 cm"
-msgstr "13,5 × 21,5 cm"
-
-#: src/ui/preferences/page_page.rs
-msgid "5.3 × 8.5 inches"
-msgstr "5,3 × 8,5 pollici"
-
-#: src/ui/preferences/page_page.rs
-msgid "6 × 9 inches"
-msgstr "6 × 9 pollici"
-
-#: src/ui/preferences/page_page.rs
-msgid "15.2 × 22.9 cm"
-msgstr "15,2 × 22,9 cm"
-
-#: src/ui/preferences/page_page.rs
-msgid "Page Size"
-msgstr "Formato della pagina"
-
-#: src/ui/preferences/page_page.rs
-msgid "For single and facing pages, the preview and the PDF"
-msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
-
-#: src/ui/project_window/main_menu.rs
-msgid "Main menu"
-msgstr "Menu principale"
-
-#: src/ui/project_window.rs
-msgid "Manuscript"
-msgstr "Manoscritto"
-
-#: src/ui/rename_popover.rs
-msgid "Chapter title"
-msgstr "Titolo del capitolo"
-
-#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
-msgid "Add to Personal Words"
-msgstr "Aggiungi alle parole personali"
-
-#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
-msgid "Remove From Personal Words"
-msgstr "Togli dalle parole personali"
-
-#: src/ui/book_shell.rs
-msgid "New Placeholder"
-msgstr "Nuovo segnaposto"
-
-#: src/ui/book_shell.rs src/ui/darling_tools.rs
-msgid "Move to Darlings"
-msgstr "Sposta nei Darlings"
-
-#: src/ui/darling_tools.rs
-msgid "Cut, not lost"
-msgstr "Tagliati, non perduti"
-
-#: src/ui/darling_tools.rs
-msgid "The selection has no words"
-msgstr "La selezione non contiene parole"
-
-#: src/ui/darling_tools.rs
-msgid "Moved to Darlings"
-msgstr "Spostato nei Darlings"
-
-#: src/ui/darling_tools.rs
-msgid "Choose Where to Restore"
-msgstr "Scegli dove ripristinare"
-
-#: src/ui/darling_tools.rs
-msgid "The text around this Darling has changed, so its place cannot be found."
-msgstr ""
-"Il testo attorno a questo Darling è cambiato, quindi non se ne trova più il "
-"posto."
-
-#: src/ui/darling_tools.rs
-msgid "At the End of Its Chapter"
-msgstr "Alla fine del suo capitolo"
-
-#: src/ui/darling_tools.rs
-msgid "At the Cursor"
-msgstr "Al cursore"
-
-#: src/ui/darling_tools.rs
-msgid "cut {date}"
-msgstr "tagliato il {date}"
-
-#: src/ui/darling_tools.rs
-msgid "Restore"
-msgstr "Ripristina"
-
-#: src/ui/darling_tools.rs
-msgid "Darlings"
-msgstr "Darlings"
-
-#: src/ui/darling_tools.rs
-msgid "Darlings from this chapter"
-msgstr "Darlings di questo capitolo"
-
-#: src/ui/darling_tools.rs
-msgid "Text you move to Darlings and chapters you delete wait here."
-msgstr "Qui restano il testo che sposti nei Darlings e i capitoli che elimini."
 
 #: src/ui/note_popover.rs
 msgid "Esc returns to the text"
@@ -1151,6 +1124,10 @@ msgstr "Esc torna al testo"
 #: src/ui/note_popover.rs
 msgid "Resolve"
 msgstr "Risolvi"
+
+#: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
+msgid "Notes"
+msgstr "Note"
 
 #: src/ui/note_tools.rs
 msgctxt "a place in the book"
@@ -1182,57 +1159,25 @@ msgstr "Traccia"
 msgid "Write a note…"
 msgstr "Scrivi una nota…"
 
-#: src/ui/placeholder_tools.rs
-msgctxt "a place in the book"
-msgid "Placeholder · {chapter}"
-msgstr "Segnaposto · {chapter}"
+#: src/ui/outline_face.rs src/ui/outline_list.rs
+msgid "Outline"
+msgstr "Scaletta"
 
-#: src/ui/placeholder_tools.rs
-msgid "Placeholder note"
-msgstr "Nota del segnaposto"
-
-#: src/ui/placeholder_tools.rs
-msgid "Placeholder resolved"
-msgstr "Segnaposto risolto"
-
-#: src/ui/placeholder_tools.rs
-msgid "No open placeholders"
-msgstr "Nessun segnaposto aperto"
-
-#: src/ui/placeholder_tools.rs
-msgid "Placeholders"
-msgstr "Segnaposto"
-
-#: src/ui/placeholder_tools.rs
-msgid "{keys} leaves a reminder at the caret"
-msgstr "{keys} lascia un promemoria al cursore"
-
-#: src/ui/placeholder_tools.rs
-msgctxt "state of a placeholder"
-msgid "Open"
-msgstr "Aperto"
-
-#: src/ui/spelling_tools.rs
-msgid "Spell checking off"
-msgstr "Controllo ortografico disattivato"
-
-#: src/ui/spelling_tools.rs
-msgid "Spell checking on"
-msgstr "Controllo ortografico attivato"
-
-#: src/ui/spelling_tools.rs
-msgid "No dictionary for the language of this book. Choose one in Preferences."
+#: src/ui/outline_face.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
-"Nessun dizionario per la lingua di questo libro. Scegline uno nelle "
-"Preferenze."
+"Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
 
-#: src/ui/spelling_tools.rs
-msgid "“{word}” added to personal words"
-msgstr "«{word}» aggiunta alle parole personali"
+#: src/ui/outline_list.rs
+msgctxt "the first words of a text"
+msgid "“{text}”"
+msgstr "«{text}»"
 
-#: src/ui/spelling_tools.rs
-msgid "“{word}” removed from personal words"
-msgstr "«{word}» tolta dalle parole personali"
+#: src/ui/outline_list.rs
+msgctxt "go to a chapter or a section"
+msgid "Go to {place}"
+msgstr "Vai a {place}"
 
 #: src/ui/output_text.rs
 msgid "Untitled book"
@@ -1279,9 +1224,50 @@ msgstr ""
 "Non è stato possibile scrivere il file in quella posizione. Verifica che la "
 "cartella esista ancora, che tu possa scriverci e che il disco non sia pieno."
 
+#: src/ui/paged.rs
+msgid "Continuous"
+msgstr "Continua"
+
+#: src/ui/paged.rs
+msgid "Single Page"
+msgstr "Pagina singola"
+
+#: src/ui/paged.rs
+msgid "Facing Pages"
+msgstr "Pagine affiancate"
+
+#: src/ui/paged/input.rs
+msgid "Cut"
+msgstr "Taglia"
+
+#: src/ui/paged/input.rs
+msgid "Copy"
+msgstr "Copia"
+
+#: src/ui/paged/input.rs
+msgid "Paste"
+msgstr "Incolla"
+
+#: src/ui/paged/input.rs
+msgid "Select All"
+msgstr "Seleziona tutto"
+
+#: src/ui/paged/input.rs
+msgid "Insert Emoji"
+msgstr "Inserisci emoji"
+
+#: src/ui/paged/sketches.rs src/ui/sketch_notes.rs
+msgid "Dismiss"
+msgstr "Nascondi"
+
 #: src/ui/pdf_export.rs
 msgid "The PDF was not exported"
 msgstr "Il PDF non è stato esportato"
+
+#: src/ui/pdf_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show Details"
+msgstr "Mostra dettagli"
 
 #: src/ui/pdf_export.rs
 msgid "PDF documents"
@@ -1320,6 +1306,16 @@ msgctxt "export result"
 msgid "Open"
 msgstr "Apri"
 
+#: src/ui/pdf_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr "Chiudi"
+
+#: src/ui/pdf_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Try Again"
+msgstr "Riprova"
+
 #: src/ui/pdf_export.rs
 msgid "Export stopped because the book was closed"
 msgstr "Esportazione interrotta perché il libro è stato chiuso"
@@ -1328,6 +1324,258 @@ msgstr "Esportazione interrotta perché il libro è stato chiuso"
 msgctxt "export progress"
 msgid "Cancel"
 msgstr "Annulla"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "a place in the book"
+msgid "Placeholder · {chapter}"
+msgstr "Segnaposto · {chapter}"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder note"
+msgstr "Nota del segnaposto"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder resolved"
+msgstr "Segnaposto risolto"
+
+#: src/ui/placeholder_tools.rs
+msgid "No open placeholders"
+msgstr "Nessun segnaposto aperto"
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr "Segnaposto"
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr "{keys} lascia un promemoria al cursore"
+
+#: src/ui/placeholder_tools.rs
+msgctxt "state of a placeholder"
+msgid "Open"
+msgstr "Aperto"
+
+#: src/ui/preferences/features_page.rs
+msgid "Optional Features"
+msgstr "Funzionalità opzionali"
+
+#: src/ui/preferences/features_page.rs
+msgid "Features"
+msgstr "Funzionalità"
+
+#: src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (US)"
+msgstr "Inglese (Stati Uniti)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (UK)"
+msgstr "Inglese (Regno Unito)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Canada)"
+msgstr "Inglese (Canada)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Australia)"
+msgstr "Inglese (Australia)"
+
+#: src/ui/preferences/general_page.rs
+msgid "Same as the Book"
+msgstr "Quella del libro"
+
+#: src/ui/preferences/general_page.rs
+msgid "Spelling"
+msgstr "Ortografia"
+
+#: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
+msgid "General"
+msgstr "Generale"
+
+#: src/ui/preferences/general_page.rs
+msgid "Change…"
+msgstr "Cambia…"
+
+#: src/ui/preferences/general_page.rs
+msgid "Library Folder"
+msgstr "Cartella della libreria"
+
+#: src/ui/preferences/general_page.rs
+msgid "Begin New Books in the Outline"
+msgstr "Comincia i nuovi libri dalla scaletta"
+
+#: src/ui/preferences/general_page.rs
+msgid "Otherwise a new book opens on its first page"
+msgstr "Altrimenti un nuovo libro si apre sulla prima pagina"
+
+#: src/ui/preferences/general_page.rs
+msgid "Books"
+msgstr "Libri"
+
+#: src/ui/preferences/page_page.rs
+msgid "Follow System"
+msgstr "Segui il sistema"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Paper"
+msgstr "Carta"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Night"
+msgstr "Notte"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Light"
+msgstr "Chiaro"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Off"
+msgstr "No"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Literary"
+msgstr "Letterario"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Fantasy"
+msgstr "Fantasy"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Sci-Fi"
+msgstr "Fantascienza"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Regular"
+msgstr "Normale"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wide"
+msgstr "Larga"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wider"
+msgstr "Più larga"
+
+#: src/ui/preferences/page_page.rs
+msgid "13.5 × 21.5 cm"
+msgstr "13,5 × 21,5 cm"
+
+#: src/ui/preferences/page_page.rs
+msgid "5.3 × 8.5 inches"
+msgstr "5,3 × 8,5 pollici"
+
+#: src/ui/preferences/page_page.rs
+msgid "6 × 9 inches"
+msgstr "6 × 9 pollici"
+
+#: src/ui/preferences/page_page.rs
+msgid "15.2 × 22.9 cm"
+msgstr "15,2 × 22,9 cm"
+
+#: src/ui/preferences/page_page.rs
+msgid "Profile"
+msgstr "Profilo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Follows the system style unless you choose one"
+msgstr "Segue lo stile del sistema se non ne scegli uno"
+
+#: src/ui/preferences/page_page.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr "Carattere del testo"
+
+#: src/ui/preferences/page_page.rs src/ui/welcome.rs
+msgid "Drop Cap"
+msgstr "Capolettera"
+
+#: src/ui/preferences/page_page.rs
+msgid "In single and facing pages, the preview and the PDF"
+msgstr "Nelle pagine singole e affiancate, nell’anteprima e nel PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "{size} px"
+msgstr "{size} px"
+
+#: src/ui/preferences/page_page.rs
+msgid "Text Size"
+msgstr "Dimensione del testo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Width"
+msgstr "Larghezza della pagina"
+
+#: src/ui/preferences/page_page.rs
+msgid "Brighter Interface"
+msgstr "Interfaccia più leggibile"
+
+#: src/ui/preferences/page_page.rs
+msgid "Writing and Library"
+msgstr "Scrittura e libreria"
+
+#: src/ui/preferences/page_page.rs
+msgid "Make the quiet text of these views easier to read"
+msgstr "Rende più leggibile il testo tenue di queste viste"
+
+#: src/ui/preferences/page_page.rs
+msgid "Outline, Notes and Darlings"
+msgstr "Scaletta, note e Darlings"
+
+#: src/ui/preferences/page_page.rs
+msgid "The same for these views and for the side panes"
+msgstr "Lo stesso per queste viste e per i pannelli laterali"
+
+#: src/ui/preferences/page_page.rs
+msgid "Typing"
+msgstr "Digitazione"
+
+#: src/ui/preferences/page_page.rs
+msgid "Markdown Emphasis"
+msgstr "Enfasi Markdown"
+
+#: src/ui/preferences/page_page.rs
+msgid "Type *word* for italics and **word** for bold"
+msgstr "Scrivi *parola* per il corsivo e **parola** per il grassetto"
+
+#: src/ui/preferences/page_page.rs
+msgid "Show Non-Breaking Marks"
+msgstr "Mostra i segni non separabili"
+
+#: src/ui/preferences/page_page.rs
+msgid "Mark non-breaking spaces and soft hyphens"
+msgstr "Segnala gli spazi non separabili e i trattini facoltativi"
+
+#: src/ui/preferences/page_page.rs
+msgid "Preview and PDF"
+msgstr "Anteprima e PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "Chapter Titles Only"
+msgstr "Solo titoli dei capitoli"
+
+#: src/ui/preferences/page_page.rs
+msgid "Leave the chapter number out where a chapter has a title"
+msgstr "Omette il numero dove il capitolo ha un titolo"
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Size"
+msgstr "Formato della pagina"
+
+#: src/ui/preferences/page_page.rs
+msgid "For single and facing pages, the preview and the PDF"
+msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
 
 #: src/ui/preview_dialog.rs
 msgid "No preview"
@@ -1366,67 +1614,356 @@ msgstr "Pagina {page} di {total}"
 msgid "Composing the pages…"
 msgstr "Composizione delle pagine…"
 
+#: src/ui/project_window.rs
+msgid "Manuscript"
+msgstr "Manoscritto"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Keep My Text"
+msgstr "Conserva il mio testo"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Load the File and Reapply My Edits"
+msgstr "Carica il file e riapplica le mie modifiche"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Copy All Text"
+msgstr "Copia tutto il testo"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Reopen Book"
+msgstr "Riapri il libro"
+
+#: src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "More actions"
+msgstr "Altre azioni"
+
+#: src/ui/section_pane.rs src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Section"
+msgstr "Nuova sezione"
+
 #: src/ui/section_pane.rs
 msgid "Sections"
 msgstr "Sezioni"
 
-#: src/ui/sketch_notes.rs
-msgid "Dismiss"
-msgstr "Nascondi"
+#: src/ui/shortcuts_dialog.rs
+msgctxt "shortcuts"
+msgid "Library"
+msgstr "Libreria"
 
-#: crates/stesura-core/src/features/page_views.rs
-msgid "Page Views"
-msgstr "Viste a pagine"
+#: src/ui/shortcuts_dialog.rs
+msgid "Editing"
+msgstr "Modifica"
 
-#: crates/stesura-core/src/features/page_views.rs
-msgid "Write on single or facing pages, with page numbers"
-msgstr "Scrivi su pagine singole o affiancate, con i numeri di pagina"
+#: src/ui/shortcuts_dialog.rs src/ui/structure_view.rs
+msgid "Structure"
+msgstr "Struttura"
 
-#: src/ui/paged.rs
-msgid "Continuous"
+#: src/ui/shortcuts_dialog.rs
+msgid "Navigation"
+msgstr "Navigazione"
+
+#: src/ui/shortcuts_dialog.rs
+msgid "View"
+msgstr "Visualizzazione"
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Add to Personal Words"
+msgstr "Aggiungi alle parole personali"
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Remove From Personal Words"
+msgstr "Togli dalle parole personali"
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking off"
+msgstr "Controllo ortografico disattivato"
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking on"
+msgstr "Controllo ortografico attivato"
+
+#: src/ui/spelling_tools.rs
+msgid "No dictionary for the language of this book. Choose one in Preferences."
+msgstr ""
+"Nessun dizionario per la lingua di questo libro. Scegline uno nelle "
+"Preferenze."
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” added to personal words"
+msgstr "«{word}» aggiunta alle parole personali"
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” removed from personal words"
+msgstr "«{word}» tolta dalle parole personali"
+
+#: src/ui/start.rs
+msgid ""
+"The folder {folder} cannot be opened. Connect its disk, or choose the folder "
+"again. Your books were not changed."
+msgstr ""
+"Impossibile aprire la cartella {folder}. Collega il suo disco o scegli di "
+"nuovo la cartella. I tuoi libri non sono stati modificati."
+
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr "_Chiudi"
+
+#: src/ui/start/change.rs src/ui/welcome.rs
+msgid "Choose the Folder of Your Library"
+msgstr "Scegli la cartella della tua libreria"
+
+#: src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Scegli"
+
+#: src/ui/start/change.rs
+msgid "This Folder Is in Use"
+msgstr "Questa cartella è già in uso"
+
+#: src/ui/start/change.rs
+msgid "The Folder Cannot Be Read"
+msgstr "Impossibile leggere la cartella"
+
+#: src/ui/start/change.rs
+msgid "Choose another folder."
+msgstr "Scegli un’altra cartella."
+
+#: src/ui/start/change.rs
+msgid "Copy Your Books to the New Folder?"
+msgstr "Copiare i libri nella nuova cartella?"
+
+#: src/ui/start/change.rs
+msgid ""
+"The books you have now stay in their folder in any case. Without a copy the "
+"new folder does not have them."
+msgstr ""
+"I libri che hai ora restano comunque nella loro cartella. Senza una copia, "
+"la nuova cartella non li contiene."
+
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "_Do Not Copy"
+msgstr "_Non copiare"
+
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "C_opy Books"
+msgstr "C_opia i libri"
+
+#: src/ui/start/change.rs
+msgid "{count} book was not copied: it was here already or cannot be read"
+msgid_plural ""
+"{count} books were not copied: they were here already or cannot be read"
+msgstr[0] "{count} libro non è stato copiato: era già qui o non è leggibile"
+msgstr[1] ""
+"{count} libri non sono stati copiati: erano già qui o non sono leggibili"
+
+#: src/ui/start/change.rs
+msgid "The Library Was Not Changed"
+msgstr "La libreria non è stata cambiata"
+
+#: src/ui/start/notice.rs
+msgid "Opening Your Library…"
+msgstr "Apertura della libreria…"
+
+#: src/ui/start/notice.rs
+msgid "Library Not Available"
+msgstr "Libreria non disponibile"
+
+#: src/ui/start/notice.rs
+msgctxt "start"
+msgid "Try Again"
+msgstr "Riprova"
+
+#: src/ui/structure_edit.rs
+msgid ""
+"The first chapter cannot become a section: there is no chapter above it."
+msgstr ""
+"Il primo capitolo non può diventare una sezione: non c'è un capitolo sopra."
+
+#: src/ui/structure_edit.rs
+msgid "The first section already starts its chapter."
+msgstr "La prima sezione apre già il suo capitolo."
+
+#: src/ui/structure_keys.rs
+msgid "New chapter"
+msgstr "Nuovo capitolo"
+
+#: src/ui/structure_keys.rs
+msgid "New section"
+msgstr "Nuova sezione"
+
+#: src/ui/structure_keys.rs
+msgid "Make a chapter a section, or add a section"
+msgstr "Trasforma un capitolo in sezione o aggiungi una sezione"
+
+#: src/ui/structure_keys.rs
+msgid "Make a section a chapter"
+msgstr "Trasforma una sezione in capitolo"
+
+#: src/ui/structure_keys.rs
+msgid "Make a chapter a section"
+msgstr "Trasforma un capitolo in una sezione"
+
+#: src/ui/structure_keys.rs
+msgid "Move up"
+msgstr "Sposta su"
+
+#: src/ui/structure_keys.rs
+msgid "Move down"
+msgstr "Sposta giù"
+
+#: src/ui/structure_keys.rs
+msgid "Go to the text"
+msgstr "Vai al testo"
+
+#: src/ui/structure_view.rs
+msgid "Make It a Section"
+msgstr "Trasforma in sezione"
+
+#: src/ui/structure_view.rs
+msgid "Make It a Chapter"
+msgstr "Trasforma in capitolo"
+
+#: src/ui/structure_view.rs
+msgid "Zoom In"
+msgstr "Ingrandisci"
+
+#: src/ui/structure_view.rs
+msgid "Zoom Out"
+msgstr "Rimpicciolisci"
+
+#: src/ui/structure_view.rs
+msgid "Reset Zoom"
+msgstr "Ripristina zoom"
+
+#: src/ui/structure_view.rs
+msgid "Zoom"
+msgstr "Zoom"
+
+#: src/ui/structure_view.rs
+msgctxt "zoom"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/welcome.rs
+msgid "Welcome to Stesura"
+msgstr "Benvenuto in Stesura"
+
+#: src/ui/welcome.rs
+msgid "Folder"
+msgstr "Cartella"
+
+#: src/ui/welcome.rs
+msgctxt "button"
+msgid "Continue"
 msgstr "Continua"
 
-#: src/ui/paged.rs
-msgid "Single Page"
-msgstr "Pagina singola"
+#: src/ui/welcome.rs
+msgid "Author Name"
+msgstr "Nome dell’autore"
 
-#: src/ui/paged.rs
-msgid "Facing Pages"
-msgstr "Pagine affiancate"
+#: src/ui/welcome.rs
+msgid "Write first, and find the story on the way"
+msgstr "Prima scrivi, e trovi la storia strada facendo"
 
-#: src/ui/paged/input.rs
-msgid "Cut"
-msgstr "Taglia"
+#: src/ui/welcome.rs
+msgid "Plan the chapters first, then write them"
+msgstr "Prima progetti i capitoli, poi li scrivi"
 
-#: src/ui/paged/input.rs
-msgid "Copy"
-msgstr "Copia"
+#: src/ui/welcome.rs
+msgid "Choose…"
+msgstr "Scegli…"
 
-#: src/ui/paged/input.rs
-msgid "Paste"
-msgstr "Incolla"
+#: src/ui/welcome.rs
+msgid "Start Writing"
+msgstr "Inizia a scrivere"
 
-#: src/ui/paged/input.rs
-msgid "Delete"
-msgstr "Elimina"
+#: src/ui/welcome.rs
+msgid "Choose Later"
+msgstr "Scegli più tardi"
 
-#: src/ui/paged/input.rs
-msgid "Select All"
-msgstr "Seleziona tutto"
+#: src/ui/welcome.rs
+msgid "This folder cannot be read. Choose another one."
+msgstr "Impossibile leggere questa cartella. Scegline un’altra."
 
-#: src/ui/paged/input.rs
-msgid "Insert Emoji"
-msgstr "Inserisci emoji"
+#: src/ui/welcome.rs
+msgid "What name do you write under?"
+msgstr "Con quale nome scrivi?"
+
+#: src/ui/welcome.rs
+msgid "It goes on the covers of your books. Leave it empty to stay anonymous."
+msgstr "Va sulle copertine dei tuoi libri. Lascialo vuoto per restare anonimo."
+
+#: src/ui/welcome.rs
+msgid "Where does a new book begin?"
+msgstr "Da dove comincia un nuovo libro?"
+
+#: src/ui/welcome.rs
+msgid "You can change this at any time in Preferences."
+msgstr "Puoi cambiarlo quando vuoi nelle Preferenze."
+
+#: src/ui/welcome.rs
+msgid "How should your page look?"
+msgstr "Che aspetto deve avere la tua pagina?"
+
+#: src/ui/welcome.rs
+msgid "Where should your books be?"
+msgstr "Dove metti i tuoi libri?"
+
+#: src/ui/welcome.rs
+msgid ""
+"Each book is a folder of plain text files that you can open, copy and back "
+"up. In Documents, Stesura makes a folder of its own."
+msgstr ""
+"Ogni libro è una cartella di semplici file di testo, che puoi aprire, "
+"copiare e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
+
+#: src/ui/welcome.rs
+msgid "Step {number} of {count}"
+msgstr "Passo {number} di {count}"
+
+#: src/ui/welcome.rs
+msgid "On the Page"
+msgstr "Dalla pagina"
+
+#: src/ui/welcome.rs
+msgid "In the Outline"
+msgstr "Dalla scaletta"
+
+#: src/ui/welcome/page_sample.rs
+msgid "A paragraph with this font and drop cap"
+msgstr "Un paragrafo con questo carattere e questo capolettera"
+
+#: src/ui/welcome/page_sample.rs
+msgid ""
+"The ferry left at nine, though nobody on the quay believed it would. Elio "
+"stood under the harbour lamp with his collar up and counted the crates of "
+"paraffin a second time, because counting was easier than deciding whether he "
+"wanted to be on board."
+msgstr ""
+"Il traghetto partì alle nove, anche se sul molo nessuno ci credeva. Elio "
+"restò sotto il lampione del porto con il bavero alzato e contò le casse di "
+"paraffina una seconda volta, perché contare era più facile che decidere se "
+"voleva salire a bordo."
+
+#: src/ui/window.rs
+msgid "Cannot open library: {reason}"
+msgstr "Impossibile aprire la libreria: {reason}"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
-
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
-msgid "Write and organize books"
-msgstr "Scrivere e organizzare libri"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"

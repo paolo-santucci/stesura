@@ -1,0 +1,265 @@
+//! A book on the shelf: its cover, title and words, its commands and their keys
+//! (LIB-02, LIB-03).
+
+use std::rc::Rc;
+
+use gettextrs::{gettext, pgettext};
+use gtk::prelude::*;
+use gtk::{gdk, gio, glib};
+use stesura_core::storage::{Manifest, ShelfPlace};
+use uuid::Uuid;
+
+use super::commands::Step;
+use super::{drag, keys, shelf_name};
+use crate::ui::cover::{Cover, HEIGHT, WIDTH};
+use crate::ui::window::Workspace;
+
+/// One book on the shelf.
+pub(super) struct Tile {
+    pub(super) id: Uuid,
+    pub(super) shelf: Uuid,
+    pub(super) button: gtk::Button,
+    /// The label of the words, filled once they are counted; `None` for a book that
+    /// needs recovery, whose label says so.
+    pub(super) words: Option<gtk::Label>,
+    /// Title and author in lower case.
+    pub(super) search_text: String,
+}
+
+impl Tile {
+    pub(super) fn new(
+        state: &Rc<Workspace>,
+        manifest: &Manifest,
+        shelf: Uuid,
+        cover: &Cover,
+        needs_recovery: bool,
+    ) -> Self {
+        let id = manifest.book.id;
+        let title = &manifest.book.title;
+        let author = manifest.book.author.clone().unwrap_or_default();
+        let picture = gtk::Picture::builder()
+            .paintable(cover)
+            .width_request(WIDTH)
+            .height_request(HEIGHT)
+            .halign(gtk::Align::Center)
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        picture.add_css_class("book-cover");
+        let name = gtk::Label::builder()
+            .label(title)
+            .xalign(0.0)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .lines(2)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .max_width_chars(1)
+            .margin_top(10)
+            .build();
+        name.add_css_class("heading");
+        let words = gtk::Label::builder().xalign(0.0).build();
+        words.add_css_class("caption");
+        words.add_css_class("dim-label");
+        if needs_recovery {
+            words.set_label(&pgettext("book", "Recovery required"));
+        }
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(&picture);
+        content.append(&name);
+        content.append(&words);
+        let button = gtk::Button::builder()
+            .child(&content)
+            .valign(gtk::Align::Start)
+            .tooltip_text(title)
+            .build();
+        button.add_css_class("flat");
+        button.add_css_class("book-tile");
+        button.set_widget_name(if needs_recovery {
+            "recovery-tile"
+        } else {
+            "book-tile"
+        });
+        let spoken = if author.is_empty() {
+            title.clone()
+        } else {
+            pgettext("book", "{title}, by {author}")
+                .replace("{title}", title)
+                .replace("{author}", &author)
+        };
+        button.update_property(&[gtk::accessible::Property::Label(&spoken)]);
+        button.update_relation(&[gtk::accessible::Relation::DescribedBy(
+            &[words.upcast_ref()],
+        )]);
+
+        let weak = Rc::downgrade(state);
+        button.connect_clicked(move |_| {
+            if let Some(state) = weak.upgrade() {
+                state.open_book(id);
+            }
+        });
+        button.insert_action_group("book", Some(&actions(state, id)));
+        keys::add_keys(&button, "book");
+        add_menu(state, &button, shelf);
+        drag::offer(&button, id, cover);
+        drag::accept(state, &button, shelf, ShelfPlace::Before(id));
+        Self {
+            id,
+            shelf,
+            button,
+            words: (!needs_recovery).then_some(words),
+            search_text: format!("{title} {author}").to_lowercase(),
+        }
+    }
+}
+
+/// The first tile of the first shelf: an empty cover that makes a book.
+pub(super) fn new_book() -> gtk::Button {
+    let icon = gtk::Image::from_icon_name("list-add-symbolic");
+    icon.set_pixel_size(24);
+    let label = gtk::Label::new(Some(&pgettext("bookshelf", "New book")));
+    label.add_css_class("heading");
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    content.set_valign(gtk::Align::Center);
+    content.append(&icon);
+    content.append(&label);
+    content.add_css_class("dim-label");
+    let cover = adw::Bin::builder()
+        .child(&content)
+        .width_request(WIDTH)
+        .height_request(HEIGHT)
+        .halign(gtk::Align::Center)
+        .build();
+    cover.add_css_class("new-book-cover");
+    let button = gtk::Button::builder()
+        .child(&cover)
+        .valign(gtk::Align::Start)
+        .action_name("library.new-book")
+        .build();
+    button.add_css_class("flat");
+    button.add_css_class("book-tile");
+    button.set_widget_name("new-book");
+    button
+}
+
+fn actions(state: &Rc<Workspace>, id: Uuid) -> gio::SimpleActionGroup {
+    let group = gio::SimpleActionGroup::new();
+    let add = |name: &str, run: fn(&Rc<Workspace>, Uuid)| {
+        let action = gio::SimpleAction::new(name, None);
+        let weak = Rc::downgrade(state);
+        action.connect_activate(move |_, _| {
+            if let Some(state) = weak.upgrade() {
+                run(&state, id);
+            }
+        });
+        group.add_action(&action);
+    };
+    add("open", Workspace::open_book);
+    add("rename", Workspace::rename_book);
+    add("details", Workspace::show_book_details);
+    add("new-cover", Workspace::draw_new_cover);
+    add("earlier", |state, id| state.step_book(id, Step::Back));
+    add("later", |state, id| state.step_book(id, Step::Forward));
+    add("shelf-above", |state, id| state.step_shelf(id, Step::Back));
+    add("shelf-below", |state, id| {
+        state.step_shelf(id, Step::Forward)
+    });
+    add("delete", Workspace::delete_book);
+    let to_shelf = gio::SimpleAction::new("to-shelf", Some(glib::VariantTy::STRING));
+    let weak = Rc::downgrade(state);
+    to_shelf.connect_activate(move |_, target| {
+        let shelf = target.and_then(|target| Uuid::try_parse(target.str()?).ok());
+        if let (Some(state), Some(shelf)) = (weak.upgrade(), shelf) {
+            state.move_book(id, shelf, ShelfPlace::End);
+        }
+    });
+    group.add_action(&to_shelf);
+    group
+}
+
+/// The menu of a book: on the secondary button, a long press, the Menu key and
+/// Shift+F10. It is made when it opens, because the shelves to move to change.
+fn add_menu(state: &Rc<Workspace>, button: &gtk::Button, shelf: Uuid) {
+    let weak = Rc::downgrade(state);
+    let weak_button = button.downgrade();
+    // Opens the menu at the pointer, or at the tile for a key.
+    let open = Rc::new(move |at: Option<(f64, f64)>| {
+        let (Some(state), Some(button)) = (weak.upgrade(), weak_button.upgrade()) else {
+            return;
+        };
+        let popover = gtk::PopoverMenu::from_model(Some(&menu(&state, shelf)));
+        popover.set_has_arrow(false);
+        popover.set_halign(gtk::Align::Start);
+        popover.set_parent(&button);
+        #[allow(clippy::cast_possible_truncation)]
+        if let Some((x, y)) = at {
+            popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        }
+        // The command runs after the popover closed, through this parent.
+        popover.connect_closed(|popover| {
+            let popover = popover.clone();
+            glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
+    });
+    let click = gtk::GestureClick::builder()
+        .button(gdk::BUTTON_SECONDARY)
+        .build();
+    let run = Rc::clone(&open);
+    click.connect_pressed(move |_, _, x, y| run(Some((x, y))));
+    button.add_controller(click);
+    let press = gtk::GestureLongPress::builder().touch_only(true).build();
+    let run = Rc::clone(&open);
+    press.connect_pressed(move |_, x, y| run(Some((x, y))));
+    button.add_controller(press);
+    let keys = gtk::ShortcutController::new();
+    keys.add_shortcut(gtk::Shortcut::new(
+        gtk::ShortcutTrigger::parse_string("Menu|<Shift>F10"),
+        Some(gtk::CallbackAction::new(move |_, _| {
+            open(None);
+            glib::Propagation::Stop
+        })),
+    ));
+    button.add_controller(keys);
+}
+
+fn menu(state: &Workspace, shelf: Uuid) -> gio::Menu {
+    let entry = keys::menu_item;
+    let section = |entries: &[gio::MenuItem]| {
+        let section = gio::Menu::new();
+        for entry in entries {
+            section.append_item(entry);
+        }
+        section
+    };
+    let menu = gio::Menu::new();
+    menu.append_section(
+        None,
+        &section(&[entry(&pgettext("book", "Open"), "book.open")]),
+    );
+    menu.append_section(
+        None,
+        &section(&[
+            entry(&gettext("Rename…"), "book.rename"),
+            entry(&gettext("Details…"), "book.details"),
+            entry(&gettext("New Cover"), "book.new-cover"),
+        ]),
+    );
+    let place = section(&[
+        entry(&gettext("Move Left"), "book.earlier"),
+        entry(&gettext("Move Right"), "book.later"),
+    ]);
+    let shelves = gio::Menu::new();
+    for other in state.shelves_on_screen() {
+        if other.id != shelf {
+            let item = gio::MenuItem::new(Some(&shelf_name(&other)), None);
+            let target = other.id.to_string().to_variant();
+            item.set_action_and_target_value(Some("book.to-shelf"), Some(&target));
+            shelves.append_item(&item);
+        }
+    }
+    if shelves.n_items() > 0 {
+        place.append_submenu(Some(&gettext("Move to Shelf")), &shelves);
+    }
+    menu.append_section(None, &place);
+    menu.append_section(None, &section(&[entry(&gettext("Delete"), "book.delete")]));
+    menu
+}

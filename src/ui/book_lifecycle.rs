@@ -111,14 +111,15 @@ impl Workspace {
         if self.closing.get() {
             return;
         }
-        self.close_book(|state| state.show_shelf());
+        let id = self.current.borrow().as_ref().map(|editor| editor.id);
+        self.close_book(move |state| state.show_shelf(id));
     }
 
-    /// Shows the shelf with its rows up to date and the focus on its entry.
-    pub(super) fn show_shelf(self: &Rc<Self>) {
+    /// Shows the shelf as it is on disk, with the focus on the book just left.
+    pub(super) fn show_shelf(self: &Rc<Self>, left: Option<Uuid>) {
         self.refresh_library();
         self.stack.set_visible_child_name("library");
-        self.shelf.entry.grab_focus();
+        self.shelf.focus_book(left);
     }
 
     /// Ends the open book, then runs `next`; with no book open it runs at once.

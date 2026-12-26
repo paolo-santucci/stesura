@@ -3,28 +3,30 @@
 //! The [`Workspace`] keeps the library, the page stack and the open book's
 //! [`BookEditor`]. What opening and closing a book does is in
 //! [`book_lifecycle`](super::book_lifecycle); the library shelf is in
-//! [`library_view`](super::library_view).
+//! [`bookshelf`](super::bookshelf).
 
 use super::app_actions;
 use super::book_editor::BookEditor;
 use super::book_shell::{self, BookShell};
+use super::book_watch;
+use super::bookshelf::{self, Bookshelf};
 use super::brighter;
 use super::caret_memory::CaretMemory;
 use super::error_text::message;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
-use super::library_view::ShelfWidgets;
 use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
 use super::preferences::general_page::{general_page, GeneralContext};
 use super::preferences::page_page::{page_page, PageContext};
 use super::preferences::{Preferences, PreferencesPageItem};
 use super::smoke::keyboard::{report, Line};
+use super::start::{self, Places};
 use super::style::margin;
 use super::APP_ID;
 use adw::prelude::*;
-use gettextrs::{gettext, pgettext};
+use gettextrs::gettext;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -43,7 +45,9 @@ pub(super) struct Workspace {
     pub(super) shell: RefCell<Option<BookShell>>,
     pub(super) stack: gtk::Stack,
     pub(super) recovery_id: Cell<Option<Uuid>>,
-    pub(super) shelf: ShelfWidgets,
+    pub(super) shelf: Bookshelf,
+    /// The settings of this computer.
+    pub(super) device: DeviceSettings,
     /// Back to the library, packed into the header of each project page.
     pub(super) back: gtk::Button,
     pub(super) app: adw::Application,
@@ -78,9 +82,9 @@ pub(super) fn build_window_with(
 ) -> (adw::ApplicationWindow, Rc<Workspace>) {
     // Before the first widget with text of the page.
     fonts::register();
-    let looks = LookStore::load(library.clone(), device);
-    let (shelf, shelf_page) = ShelfWidgets::build();
-    let stack = page_stack(&library_page(&shelf_page));
+    let looks = LookStore::load(library.clone(), device.clone());
+    let shelf = Bookshelf::new(library.folder());
+    let stack = page_stack(shelf.page());
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&stack));
     let window = main_window(app, &toasts);
@@ -100,7 +104,7 @@ pub(super) fn build_window_with(
         preferences: build_preferences(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
-            general_context(&library, &toasts, weak.clone()),
+            general_context(&library, &device, &toasts, weak.clone()),
             page_context(&looks, &toasts),
         ),
         features,
@@ -110,6 +114,7 @@ pub(super) fn build_window_with(
         stack,
         recovery_id: Cell::new(None),
         shelf,
+        device,
         back,
         app: app.clone(),
         window: window.downgrade(),
@@ -117,7 +122,8 @@ pub(super) fn build_window_with(
         memory: Rc::new(CaretMemory::default()),
         closing: Cell::new(false),
     });
-    connect_shelf(&state);
+    bookshelf::connect(&state, &window);
+    book_watch::install(&state, &window);
     connect_back(&state);
     install_library_action(&window, &state);
     app_actions::install(&window, &state, &looks);
@@ -128,7 +134,7 @@ pub(super) fn build_window_with(
     connect_deactivation(&window, &state);
     state.refresh_library();
     window.present();
-    state.shelf.entry.grab_focus();
+    state.shelf.focus_book(None);
     (window, state)
 }
 
@@ -163,12 +169,14 @@ fn features_context(
 /// [`features_context`].
 fn general_context(
     library: &Library,
+    device: &DeviceSettings,
     toasts: &adw::ToastOverlay,
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
     GeneralContext {
         library: library.clone(),
+        device: device.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
         language_changed: Rc::new(move || {
             let spelling = workspace.upgrade().and_then(|state| {
@@ -246,19 +254,6 @@ fn install_preferences_action(window: &adw::ApplicationWindow, state: &Rc<Worksp
     window.add_action(&action);
 }
 
-/// The library page: its own header bar over the shelf.
-fn library_page(shelf_page: &adw::Clamp) -> adw::ToolbarView {
-    let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&adw::WindowTitle::new(
-        "Stesura",
-        &pgettext("window subtitle", "Library"),
-    )));
-    let page = adw::ToolbarView::new();
-    page.add_top_bar(&header);
-    page.set_content(Some(shelf_page));
-    page
-}
-
 /// The pages of the window, showing the library first. The manuscript page is
 /// added when a book opens and removed when it closes.
 fn page_stack(library_page: &adw::ToolbarView) -> gtk::Stack {
@@ -282,34 +277,6 @@ fn main_window(app: &adw::Application, content: &adw::ToastOverlay) -> adw::Appl
         .build();
     window.set_content(Some(content));
     window
-}
-
-/// Connects the shelf signals. The closures hold the workspace weakly.
-fn connect_shelf(state: &Rc<Workspace>) {
-    let weak = Rc::downgrade(state);
-    state.shelf.create.connect_clicked(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.create_book();
-        }
-    });
-    let weak = Rc::downgrade(state);
-    state.shelf.confirm_recovery.connect_clicked(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.recover_selected();
-        }
-    });
-    let weak = Rc::downgrade(state);
-    state.shelf.cancel_recovery.connect_clicked(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.cancel_pending_recovery();
-        }
-    });
-    let weak = Rc::downgrade(state);
-    state.shelf.entry.connect_activate(move |_| {
-        if let Some(state) = weak.upgrade() {
-            state.create_book();
-        }
-    });
 }
 
 /// Connects the Back to Library button. The closure holds the workspace weakly.
@@ -350,6 +317,7 @@ fn connect_close_request(window: &adw::ApplicationWindow, state: &Rc<Workspace>)
             return glib::Propagation::Proceed;
         };
         if state.current.borrow().is_none() {
+            state.finish_deletions();
             return glib::Propagation::Proceed;
         }
         if state.closing.get() {
@@ -361,6 +329,7 @@ fn connect_close_request(window: &adw::ApplicationWindow, state: &Rc<Workspace>)
             }
         });
         if state.current.borrow().is_none() {
+            state.finish_deletions();
             return glib::Propagation::Proceed;
         }
         glib::Propagation::Stop
@@ -384,18 +353,18 @@ fn connect_deactivation(window: &adw::ApplicationWindow, state: &Rc<Workspace>) 
     });
 }
 
-/// Runs the application on the library at `library_root`, or on the default
-/// development library when it is `None`.
-///
-/// The default lives apart from any future stable application data.
+/// Runs the application on a new library at `library_root`, or as the author left it
+/// when it is `None` ([`start`](super::start)).
 pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
-    let root = library_root.unwrap_or_else(|| {
-        glib::user_data_dir()
-            .join("stesura-development")
-            .join("library")
-    });
     let app = adw::Application::builder().application_id(APP_ID).build();
-    install_activation(&app, root);
+    match library_root {
+        Some(root) => install_activation(&app, root),
+        None => drop(start::install(
+            &app,
+            look_store::device_settings(),
+            Places::of_this_computer(),
+        )),
+    }
     app.run_with_args(&["stesura"]);
     Ok(())
 }

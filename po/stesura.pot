@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:16+0000\n"
+"POT-Creation-Date: 2026-12-26 18:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,215 +18,41 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/ui/library_view.rs
-msgid "Book title"
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Page Views"
 msgstr ""
 
-#: src/ui/library_view.rs
-msgid "_New book"
+#: crates/stesura-core/src/features/page_views.rs
+msgid "Write on single or facing pages, with page numbers"
 msgstr ""
 
-#: src/ui/library_view.rs
-msgid "Your books"
-msgstr ""
-
-#: src/ui/library_view.rs
+#: src/ui/about_dialog.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are "
-"detected. You can cancel without changing the book."
+"The page follows the light or dark style of the system, or the profile you "
+"choose: Paper, Night or Light."
 msgstr ""
 
-#: src/ui/library_view.rs
-msgctxt "button"
-msgid "_Cancel"
-msgstr ""
-
-#: src/ui/library_view.rs
-msgid "_Recover save"
-msgstr ""
-
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
-msgid "Create your first book."
-msgstr ""
-
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
-msgctxt "book row"
-msgid "{title} · Recovery required"
-msgstr ""
-
-#: src/ui/library_view.rs
-msgid "This book has an interrupted save. Review the recovery action below."
-msgstr ""
-
-#: src/ui/library_view.rs
-msgid "Recovery postponed. The book and recovery record have not been changed."
-msgstr ""
-
-#: src/ui/library_view.rs src/ui/smoke/failure.rs
-msgid "Recovery stopped. The recovery record is retained: {reason}"
-msgstr ""
-
-#: src/ui/window.rs src/ui/accelerators.rs
-msgid "Back to the library"
-msgstr ""
-
-#: src/ui/window.rs
-msgctxt "window subtitle"
-msgid "Library"
-msgstr ""
-
-#: src/ui/window.rs
-msgid "Cannot open library: {reason}"
-msgstr ""
-
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
+#: src/ui/about_dialog.rs
 msgid ""
-"The library files could not be read or written. Check that the disk is "
-"available and not full."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
 
-#: src/ui/error_text.rs
-msgid ""
-"This book has an interrupted save. Recover it from the library before "
-"editing."
+#: src/ui/about_dialog.rs
+msgid "The page fills the whole screen with F11."
 msgstr ""
 
-#: src/ui/error_text.rs
-msgid ""
-"Editing stopped after a storage failure. Copy your unsaved text and reopen "
-"the book."
+#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
+msgid "Write and organize books"
 msgstr ""
 
-#: src/ui/error_text.rs
-msgid "The edit no longer matches the book and was not applied."
+#: src/ui/about_dialog.rs
+msgid "Fonts"
 msgstr ""
 
-#: src/ui/error_text.rs
-msgid ""
-"The edit refers to a position or chapter that does not exist and was not "
-"applied."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"The text contains characters or Markdown that Stesura cannot keep unchanged. "
-"Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
-msgid "Enter a nonempty title without control characters."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "The current editor only supports one chapter. The book was not changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "This chapter change is not possible. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
-msgid ""
-"This book's files are not in a format Stesura supports. The original files "
-"were not changed."
-msgstr ""
-
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
-msgid ""
-"The recovery record of this book cannot be read. It has been kept unchanged."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "The book data could not be prepared for saving. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "A file of this book changed outside Stesura. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"This edit would alter content that Stesura protects. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"The text of this book does not form a valid document. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "Two parts of this book share the same identifier. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid "This book contains text that is not valid UTF-8. Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs src/ui/smoke/failure.rs
-msgid ""
-"This book was saved in a format version that this Stesura cannot read. "
-"Nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"A note, Darling or section file of this book is damaged. It was kept "
-"unchanged and nothing was changed."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"The library settings file is damaged. Stesura is using default settings and "
-"will not change the file."
-msgstr ""
-
-#: src/ui/error_text.rs
-msgid ""
-"This feature is not part of this version of Stesura. Nothing was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: it was saved in a format this version of Stesura "
-"does not support. Nothing was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid ""
-"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
-"was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid "There was no interrupted save to recover. Nothing was changed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid "The interrupted save was completed."
-msgstr ""
-
-#: src/ui/library_text.rs
-msgid ""
-"The book changed after the interrupted save, so the save was not applied. "
-"Your version of {count} file was kept next to the book."
-msgid_plural ""
-"The book changed after the interrupted save, so the save was not applied. "
-"Your versions of {count} files were kept next to the book."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/accelerators.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
-#: src/ui/paged/input.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr ""
 
@@ -266,7 +92,7 @@ msgstr ""
 msgid "Body Paragraph"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/keys.rs
 msgid "Rename"
 msgstr ""
 
@@ -274,11 +100,11 @@ msgstr ""
 msgid "New Chapter"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr ""
 
@@ -354,6 +180,10 @@ msgstr ""
 msgid "Reset zoom"
 msgstr ""
 
+#: src/ui/accelerators.rs
+msgid "Fullscreen"
+msgstr ""
+
 #: src/ui/accelerators.rs src/ui/preview_dialog.rs
 msgid "Preview"
 msgstr ""
@@ -367,7 +197,23 @@ msgid "Preferences"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Keyboard shortcuts"
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "About Stesura"
+msgstr ""
+
+#: src/ui/accelerators.rs src/ui/window.rs
+msgid "Back to the library"
+msgstr ""
+
+#: src/ui/app_actions.rs
+msgid "Leave Fullscreen"
+msgstr ""
+
+#: src/ui/book_editor.rs
+msgid "The page was refreshed to match your text."
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
@@ -391,8 +237,353 @@ msgstr ""
 msgid "Book"
 msgstr ""
 
-#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/side.rs
+#: src/ui/book_pane.rs src/ui/cards/side.rs src/ui/outline_list.rs
 msgid "What happens here…"
+msgstr ""
+
+#: src/ui/book_shell.rs
+msgid "New Placeholder"
+msgstr ""
+
+#: src/ui/book_shell.rs src/ui/darling_tools.rs
+msgid "Move to Darlings"
+msgstr ""
+
+#: src/ui/book_watch.rs
+msgid "Another program changed this book: this is the new version"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "Search by title or author"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "Your books are in a hidden folder"
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/start/notice.rs
+msgid "Choose Folder…"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "No Results Found"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "Try a different search."
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
+msgid "New Book"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "New Shelf…"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgid "New"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgctxt "window title"
+msgid "Library"
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/project_window/main_menu.rs
+msgid "Main menu"
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
+msgid "Search"
+msgstr ""
+
+#: src/ui/bookshelf.rs
+msgctxt "shelf"
+msgid "Writing now"
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/smoke/failure.rs
+msgid "Create your first book."
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgctxt "book"
+msgid "Untitled"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/section.rs
+msgctxt "shelf"
+msgid "Shelf name"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgid "New Shelf"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
+msgctxt "book"
+msgid "Book title"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgid "Rename Book"
+msgstr ""
+
+#: src/ui/bookshelf/deletion.rs
+msgctxt "toast"
+msgid "“{title}” deleted"
+msgstr ""
+
+#: src/ui/bookshelf/deletion.rs
+msgid "“{title}” is in the folder “deleted-books” of the library"
+msgstr ""
+
+#: src/ui/bookshelf/details_dialog.rs
+msgctxt "book"
+msgid "Author"
+msgstr ""
+
+#: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+msgid "Language"
+msgstr ""
+
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "_Cancel"
+msgstr ""
+
+#: src/ui/bookshelf/details_dialog.rs
+msgctxt "button"
+msgid "_Save"
+msgstr ""
+
+#: src/ui/bookshelf/details_dialog.rs
+msgid "Book Details"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs
+msgid "Details"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs
+msgid "Move Left"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs
+msgid "Move Right"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs
+msgid "Move to the shelf above"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs
+msgid "Move to the shelf below"
+msgstr ""
+
+#: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs src/ui/paged/input.rs
+msgid "Delete"
+msgstr ""
+
+#: src/ui/bookshelf/recovery.rs
+msgid ""
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
+msgstr ""
+
+#: src/ui/bookshelf/recovery.rs
+msgid "_Recover save"
+msgstr ""
+
+#: src/ui/bookshelf/recovery.rs
+msgid "This book has an interrupted save. Review the recovery action below."
+msgstr ""
+
+#: src/ui/bookshelf/recovery.rs
+msgid "Recovery postponed. The book and recovery record have not been changed."
+msgstr ""
+
+#: src/ui/bookshelf/recovery.rs src/ui/smoke/failure.rs
+msgid "Recovery stopped. The recovery record is retained: {reason}"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "Shelf {name}"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "No books on this shelf"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs src/ui/bookshelf/tile.rs
+msgid "Rename…"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "Remove Shelf"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "Rename Shelf"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Recovery required"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "{title}, by {author}"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New book"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Open"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "Details…"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "New Cover"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "Move to Shelf"
+msgstr ""
+
+#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
+msgid "Placeholder"
+msgstr ""
+
+#: src/ui/buffer_render.rs src/ui/paged/accessible.rs
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder: {note}"
+msgstr ""
+
+#: src/ui/buffer_render.rs src/ui/paged/display.rs
+msgid "Kept as in the file"
+msgstr ""
+
+#: src/ui/buffer_render.rs
+msgid "Read-only"
+msgstr ""
+
+#: src/ui/cards.rs src/ui/cards/board.rs
+msgid "Corkboard"
+msgstr ""
+
+#: src/ui/cards.rs
+msgid "Chapters and sections as cards in the Structure view"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgid "Title"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "Go to _Text"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Section"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgid "{count} section"
+msgid_plural "{count} sections"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/cards/card.rs
+msgctxt "the length of a chapter, spoken"
+msgid "{sections} · {words}"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "a card, spoken"
+msgid "{name}, {counts}"
+msgstr ""
+
+#: src/ui/cards/side.rs src/ui/outline_list.rs src/ui/structure_view.rs
+msgctxt "command"
+msgid "Go to Text"
+msgstr ""
+
+#: src/ui/cards/side.rs src/ui/outline_list.rs
+msgid "What happens in this section?"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter title"
+msgstr ""
+
+#: src/ui/chapter_actions.rs src/ui/chapter_heads.rs
+msgid "Rename chapter"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "“{title}” moved to Darlings"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "Chapter deleted"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "chapter heading, spoken"
+msgid "{chapter}: {title}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Chapter {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Section {letter}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Section {section} of {chapter}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "the note on a chapter or a section"
+msgid "Sketch: {place}"
+msgstr ""
+
+#: src/ui/chapter_label.rs src/ui/title_field.rs
+msgid "Untitled chapter"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "the numbers from 1 to 99 in words, separated by spaces"
+msgid ""
+"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
+"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
+"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
+"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
+"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
+"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
+"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
+"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
+"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
+"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
+"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -451,6 +642,160 @@ msgstr ""
 #: src/ui/corner_status.rs
 msgctxt "thousands separator"
 msgid ","
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Cut, not lost"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "The selection has no words"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Moved to Darlings"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Choose Where to Restore"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "The text around this Darling has changed, so its place cannot be found."
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "At the End of Its Chapter"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "At the Cursor"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "cut {date}"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Restore"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Darlings"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Darlings from this chapter"
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The library files could not be read or written. Check that the disk is "
+"available and not full."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This book has an interrupted save. Recover it from the library before "
+"editing."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"Editing stopped after a storage failure. Copy your unsaved text and reopen "
+"the book."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "The edit no longer matches the book and was not applied."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The edit refers to a position or chapter that does not exist and was not "
+"applied."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The text contains characters or Markdown that Stesura cannot keep unchanged. "
+"Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "Enter a nonempty title without control characters."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "The current editor only supports one chapter. The book was not changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "This chapter change is not possible. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book's files are not in a format Stesura supports. The original files "
+"were not changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"The recovery record of this book cannot be read. It has been kept unchanged."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "The book data could not be prepared for saving. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "A file of this book changed outside Stesura. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This edit would alter content that Stesura protects. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The text of this book does not form a valid document. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "Two parts of this book share the same identifier. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "This book contains text that is not valid UTF-8. Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs src/ui/smoke/failure.rs
+msgid ""
+"This book was saved in a format version that this Stesura cannot read. "
+"Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"A note, Darling or section file of this book is damaged. It was kept "
+"unchanged and nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"The library settings file is damaged. Stesura is using default settings and "
+"will not change the file."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This feature is not part of this version of Stesura. Nothing was changed."
 msgstr ""
 
 #: src/ui/failure_text.rs
@@ -578,6 +923,18 @@ msgstr ""
 msgid "Nothing matches"
 msgstr ""
 
+#: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
+msgid "Page"
+msgstr ""
+
+#: src/ui/hosts/slots.rs src/ui/shortcuts_dialog.rs
+msgid "Format"
+msgstr ""
+
+#: src/ui/hosts/slots.rs
+msgid "Chapter"
+msgstr ""
+
 #: src/ui/library_dir.rs
 msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
@@ -591,14 +948,546 @@ msgid ""
 "FIXTURE REPORT]"
 msgstr ""
 
+#: src/ui/library_folder.rs
+msgid ""
+"It holds other files, and so does its folder “Stesura”. Choose an empty "
+"folder."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest cannot be read. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its manifest is not valid. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: it was saved in a format this version of Stesura "
+"does not support. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"Book {id} cannot be opened: its recovery record cannot be trusted. Nothing "
+"was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid "There was no interrupted save to recover. Nothing was changed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid "The interrupted save was completed."
+msgstr ""
+
+#: src/ui/library_text.rs
+msgid ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your version of {count} file was kept next to the book."
+msgid_plural ""
+"The book changed after the interrupted save, so the save was not applied. "
+"Your versions of {count} files were kept next to the book."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr ""
 
-#: src/ui/save_banner.rs src/ui/pdf_export.rs src/ui/preview_dialog.rs
+#: src/ui/note_popover.rs
+msgid "Esc returns to the text"
+msgstr ""
+
+#: src/ui/note_popover.rs
+msgid "Resolve"
+msgstr ""
+
+#: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
+msgid "Notes"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgctxt "a place in the book"
+msgid "Note · {chapter}"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Book note"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgctxt "heading of a notes page"
+msgid "Notes · {place}"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Show Book Notes"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Show Chapter Notes"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Sketch"
+msgstr ""
+
+#: src/ui/note_tools.rs
+msgid "Write a note…"
+msgstr ""
+
+#: src/ui/outline_face.rs src/ui/outline_list.rs
+msgid "Outline"
+msgstr ""
+
+#: src/ui/outline_face.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgctxt "the first words of a text"
+msgid "“{text}”"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgctxt "go to a chapter or a section"
+msgid "Go to {place}"
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "Untitled book"
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The work was stopped."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "Composing the pages took too long and was stopped."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The part of Stesura that composes the pages could not start."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The pages of this book could not be composed."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The temporary files could not be written or read. Check that the disk is not "
+"full."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"A file with this name appeared after you chose it. It was left as it is. "
+"Choose the name again to replace it."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Continuous"
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Single Page"
+msgstr ""
+
+#: src/ui/paged.rs
+msgid "Facing Pages"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Cut"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Copy"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Paste"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Select All"
+msgstr ""
+
+#: src/ui/paged/input.rs
+msgid "Insert Emoji"
+msgstr ""
+
+#: src/ui/paged/sketches.rs src/ui/sketch_notes.rs
+msgid "Dismiss"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "The PDF was not exported"
+msgstr ""
+
+#: src/ui/pdf_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show Details"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "PDF documents"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export to PDF"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Choose a folder on this computer."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "The file chooser could not open."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Exporting…"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export cancelled. No file was written"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "“{file}” exported"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr ""
+
+#: src/ui/pdf_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr ""
+
+#: src/ui/pdf_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "Try Again"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export stopped because the book was closed"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgctxt "a place in the book"
+msgid "Placeholder · {chapter}"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder note"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholder resolved"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "No open placeholders"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "{keys} leaves a reminder at the caret"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgctxt "state of a placeholder"
+msgid "Open"
+msgstr ""
+
+#: src/ui/preferences/features_page.rs
+msgid "Optional Features"
+msgstr ""
+
+#: src/ui/preferences/features_page.rs
+msgid "Features"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (US)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (UK)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Canada)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Australia)"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Same as the Book"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Spelling"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
+msgid "General"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Change…"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Library Folder"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Begin New Books in the Outline"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Otherwise a new book opens on its first page"
+msgstr ""
+
+#: src/ui/preferences/general_page.rs
+msgid "Books"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Follow System"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Paper"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Night"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Light"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Off"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Literary"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Fantasy"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Sci-Fi"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Regular"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wide"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wider"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "13.5 × 21.5 cm"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "5.3 × 8.5 inches"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "6 × 9 inches"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "15.2 × 22.9 cm"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Profile"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Follows the system style unless you choose one"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs src/ui/welcome.rs
+msgid "Drop Cap"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "In single and facing pages, the preview and the PDF"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "{size} px"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Text Size"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Width"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Brighter Interface"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Writing and Library"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Make the quiet text of these views easier to read"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Outline, Notes and Darlings"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "The same for these views and for the side panes"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Typing"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Markdown Emphasis"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Type *word* for italics and **word** for bold"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Show Non-Breaking Marks"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Mark non-breaking spaces and soft hyphens"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Preview and PDF"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Chapter Titles Only"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Leave the chapter number out where a chapter has a title"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Size"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "For single and facing pages, the preview and the PDF"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "No preview"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Page number"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Previous page"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Next page"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid ""
+"Some passages are printed as they are in the file, because Stesura does not "
+"know their format"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgctxt "page number field"
+msgid "of {total}"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Page {page} of {total}"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Composing the pages…"
+msgstr ""
+
+#: src/ui/project_window.rs
+msgid "Manuscript"
 msgstr ""
 
 #: src/ui/save_banner.rs
@@ -621,35 +1510,27 @@ msgctxt "save banner action"
 msgid "Reopen Book"
 msgstr ""
 
-#: src/ui/save_banner.rs src/ui/pdf_export.rs
-msgctxt "save banner action"
-msgid "Show Details"
-msgstr ""
-
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "More actions"
 msgstr ""
 
-#: src/ui/save_banner.rs src/ui/pdf_export.rs
-msgctxt "save banner action"
-msgid "Close"
+#: src/ui/section_pane.rs src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Section"
 msgstr ""
 
-#: src/ui/shortcuts_dialog.rs src/ui/preferences/general_page.rs
-msgid "General"
+#: src/ui/section_pane.rs
+msgid "Sections"
+msgstr ""
+
+#: src/ui/shortcuts_dialog.rs
+msgctxt "shortcuts"
+msgid "Library"
 msgstr ""
 
 #: src/ui/shortcuts_dialog.rs
 msgid "Editing"
-msgstr ""
-
-#: src/ui/shortcuts_dialog.rs src/ui/hosts/slots.rs
-msgid "Format"
-msgstr ""
-
-#: src/ui/shortcuts_dialog.rs src/ui/note_tools.rs
-msgid "Notes"
 msgstr ""
 
 #: src/ui/shortcuts_dialog.rs src/ui/structure_view.rs
@@ -664,74 +1545,108 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: src/ui/outline_face.rs src/ui/outline_list.rs
-msgid "Outline"
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Add to Personal Words"
 msgstr ""
 
-#: src/ui/outline_face.rs
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Remove From Personal Words"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking off"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking on"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "No dictionary for the language of this book. Choose one in Preferences."
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” added to personal words"
+msgstr ""
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” removed from personal words"
+msgstr ""
+
+#: src/ui/start.rs
 msgid ""
-"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+"The folder {folder} cannot be opened. Connect its disk, or choose the folder "
+"again. Your books were not changed."
 msgstr ""
 
-#: src/ui/outline_list.rs src/ui/cards/side.rs
-msgid "What happens in this section?"
-msgstr ""
-
-#: src/ui/outline_list.rs
-msgctxt "the first words of a text"
-msgid "“{text}”"
-msgstr ""
-
-#: src/ui/outline_list.rs src/ui/structure_view.rs src/ui/cards/side.rs
-msgctxt "command"
-msgid "Go to Text"
-msgstr ""
-
-#: src/ui/outline_list.rs
-msgctxt "go to a chapter or a section"
-msgid "Go to {place}"
-msgstr ""
-
-#: src/ui/title_field.rs src/ui/chapter_label.rs
-msgid "Untitled chapter"
-msgstr ""
-
-#: src/ui/cards.rs src/ui/cards/board.rs
-msgid "Corkboard"
-msgstr ""
-
-#: src/ui/cards.rs
-msgid "Chapters and sections as cards in the Structure view"
-msgstr ""
-
-#: src/ui/cards/card.rs
-msgid "Title"
-msgstr ""
-
-#: src/ui/cards/card.rs
+#: src/ui/start/change.rs
 msgctxt "button"
-msgid "Go to _Text"
+msgid "_Close"
 msgstr ""
 
-#: src/ui/cards/card.rs
+#: src/ui/start/change.rs src/ui/welcome.rs
+msgid "Choose the Folder of Your Library"
+msgstr ""
+
+#: src/ui/start/change.rs src/ui/welcome.rs
 msgctxt "button"
-msgid "_New Section"
+msgid "_Choose"
 msgstr ""
 
-#: src/ui/cards/card.rs
-msgid "{count} section"
-msgid_plural "{count} sections"
+#: src/ui/start/change.rs
+msgid "This Folder Is in Use"
+msgstr ""
+
+#: src/ui/start/change.rs
+msgid "The Folder Cannot Be Read"
+msgstr ""
+
+#: src/ui/start/change.rs
+msgid "Choose another folder."
+msgstr ""
+
+#: src/ui/start/change.rs
+msgid "Copy Your Books to the New Folder?"
+msgstr ""
+
+#: src/ui/start/change.rs
+msgid ""
+"The books you have now stay in their folder in any case. Without a copy the "
+"new folder does not have them."
+msgstr ""
+
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "_Do Not Copy"
+msgstr ""
+
+#: src/ui/start/change.rs
+msgctxt "button"
+msgid "C_opy Books"
+msgstr ""
+
+#: src/ui/start/change.rs
+msgid "{count} book was not copied: it was here already or cannot be read"
+msgid_plural ""
+"{count} books were not copied: they were here already or cannot be read"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/cards/card.rs
-msgctxt "the length of a chapter, spoken"
-msgid "{sections} · {words}"
+#: src/ui/start/change.rs
+msgid "The Library Was Not Changed"
 msgstr ""
 
-#: src/ui/cards/card.rs
-msgctxt "a card, spoken"
-msgid "{name}, {counts}"
+#: src/ui/start/notice.rs
+msgid "Opening Your Library…"
+msgstr ""
+
+#: src/ui/start/notice.rs
+msgid "Library Not Available"
+msgstr ""
+
+#: src/ui/start/notice.rs
+msgctxt "start"
+msgid "Try Again"
 msgstr ""
 
 #: src/ui/structure_edit.rs
@@ -775,11 +1690,6 @@ msgstr ""
 msgid "Go to the text"
 msgstr ""
 
-#: src/ui/structure_view.rs src/ui/section_pane.rs
-msgctxt "command"
-msgid "New Section"
-msgstr ""
-
 #: src/ui/structure_view.rs
 msgid "Make It a Section"
 msgstr ""
@@ -809,499 +1719,108 @@ msgctxt "zoom"
 msgid "{percent} %"
 msgstr ""
 
-#: src/ui/book_editor.rs
-msgid "The page was refreshed to match your text."
+#: src/ui/welcome.rs
+msgid "Welcome to Stesura"
 msgstr ""
 
-#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
-msgid "Placeholder"
+#: src/ui/welcome.rs
+msgid "Folder"
 msgstr ""
 
-#: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
-#: src/ui/paged/accessible.rs
-msgid "Placeholder: {note}"
+#: src/ui/welcome.rs
+msgctxt "button"
+msgid "Continue"
 msgstr ""
 
-#: src/ui/buffer_render.rs
-msgid "Kept as in the file"
+#: src/ui/welcome.rs
+msgid "Author Name"
 msgstr ""
 
-#: src/ui/buffer_render.rs
-msgid "Read-only"
+#: src/ui/welcome.rs
+msgid "Write first, and find the story on the way"
 msgstr ""
 
-#: src/ui/chapter_actions.rs
-msgid "“{title}” moved to Darlings"
+#: src/ui/welcome.rs
+msgid "Plan the chapters first, then write them"
 msgstr ""
 
-#: src/ui/chapter_actions.rs
-msgid "Chapter deleted"
+#: src/ui/welcome.rs
+msgid "Choose…"
 msgstr ""
 
-#: src/ui/chapter_heads.rs src/ui/rename_popover.rs
-msgid "Rename chapter"
+#: src/ui/welcome.rs
+msgid "Start Writing"
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgctxt "chapter heading, spoken"
-msgid "{chapter}: {title}"
+#: src/ui/welcome.rs
+msgid "Choose Later"
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgid "Chapter {number}"
+#: src/ui/welcome.rs
+msgid "This folder cannot be read. Choose another one."
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgid "Section {letter}"
+#: src/ui/welcome.rs
+msgid "What name do you write under?"
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgid "Section {section} of {chapter}"
+#: src/ui/welcome.rs
+msgid "It goes on the covers of your books. Leave it empty to stay anonymous."
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgctxt "the note on a chapter or a section"
-msgid "Sketch: {place}"
+#: src/ui/welcome.rs
+msgid "Where does a new book begin?"
 msgstr ""
 
-#: src/ui/chapter_label.rs
-msgctxt "the numbers from 1 to 99 in words, separated by spaces"
+#: src/ui/welcome.rs
+msgid "You can change this at any time in Preferences."
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "How should your page look?"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Where should your books be?"
+msgstr ""
+
+#: src/ui/welcome.rs
 msgid ""
-"One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen "
-"Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty Twenty-One "
-"Twenty-Two Twenty-Three Twenty-Four Twenty-Five Twenty-Six Twenty-Seven "
-"Twenty-Eight Twenty-Nine Thirty Thirty-One Thirty-Two Thirty-Three Thirty-"
-"Four Thirty-Five Thirty-Six Thirty-Seven Thirty-Eight Thirty-Nine Forty "
-"Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
-"Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
-"Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
-"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
-"Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
-"Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
-"Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
-"Ninety-Four Ninety-Five Ninety-Six Ninety-Seven Ninety-Eight Ninety-Nine"
+"Each book is a folder of plain text files that you can open, copy and back "
+"up. In Documents, Stesura makes a folder of its own."
 msgstr ""
 
-#: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
-msgid "Page"
+#: src/ui/welcome.rs
+msgid "Step {number} of {count}"
 msgstr ""
 
-#: src/ui/hosts/slots.rs
-msgid "Chapter"
+#: src/ui/welcome.rs
+msgid "On the Page"
 msgstr ""
 
-#: src/ui/preferences/features_page.rs
-msgid "Optional Features"
+#: src/ui/welcome.rs
+msgid "In the Outline"
 msgstr ""
 
-#: src/ui/preferences/features_page.rs
-msgid "Features"
+#: src/ui/welcome/page_sample.rs
+msgid "A paragraph with this font and drop cap"
 msgstr ""
 
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "English (US)"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "English (UK)"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "English (Canada)"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "English (Australia)"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Language"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Spelling"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "13.5 × 21.5 cm"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "5.3 × 8.5 inches"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "6 × 9 inches"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "15.2 × 22.9 cm"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "Page Size"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs
-msgid "For single and facing pages, the preview and the PDF"
-msgstr ""
-
-#: src/ui/project_window/main_menu.rs
-msgid "Main menu"
-msgstr ""
-
-#: src/ui/project_window.rs
-msgid "Manuscript"
-msgstr ""
-
-#: src/ui/rename_popover.rs
-msgid "Chapter title"
-msgstr ""
-
-#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
-msgid "Add to Personal Words"
-msgstr ""
-
-#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
-msgid "Remove From Personal Words"
-msgstr ""
-
-#: src/ui/book_shell.rs
-msgid "New Placeholder"
-msgstr ""
-
-#: src/ui/book_shell.rs src/ui/darling_tools.rs
-msgid "Move to Darlings"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Cut, not lost"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "The selection has no words"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Moved to Darlings"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Choose Where to Restore"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "The text around this Darling has changed, so its place cannot be found."
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "At the End of Its Chapter"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "At the Cursor"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "cut {date}"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Restore"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Darlings"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Darlings from this chapter"
-msgstr ""
-
-#: src/ui/darling_tools.rs
-msgid "Text you move to Darlings and chapters you delete wait here."
-msgstr ""
-
-#: src/ui/note_popover.rs
-msgid "Esc returns to the text"
-msgstr ""
-
-#: src/ui/note_popover.rs
-msgid "Resolve"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgctxt "a place in the book"
-msgid "Note · {chapter}"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgid "Book note"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgctxt "heading of a notes page"
-msgid "Notes · {place}"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgid "Show Book Notes"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgid "Show Chapter Notes"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgid "Sketch"
-msgstr ""
-
-#: src/ui/note_tools.rs
-msgid "Write a note…"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgctxt "a place in the book"
-msgid "Placeholder · {chapter}"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgid "Placeholder note"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgid "Placeholder resolved"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgid "No open placeholders"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgid "Placeholders"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgid "{keys} leaves a reminder at the caret"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
-msgctxt "state of a placeholder"
-msgid "Open"
-msgstr ""
-
-#: src/ui/spelling_tools.rs
-msgid "Spell checking off"
-msgstr ""
-
-#: src/ui/spelling_tools.rs
-msgid "Spell checking on"
-msgstr ""
-
-#: src/ui/spelling_tools.rs
-msgid "No dictionary for the language of this book. Choose one in Preferences."
-msgstr ""
-
-#: src/ui/spelling_tools.rs
-msgid "“{word}” added to personal words"
-msgstr ""
-
-#: src/ui/spelling_tools.rs
-msgid "“{word}” removed from personal words"
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid "Untitled book"
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid "The work was stopped."
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid "Composing the pages took too long and was stopped."
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid "The part of Stesura that composes the pages could not start."
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid "The pages of this book could not be composed."
-msgstr ""
-
-#: src/ui/output_text.rs
+#: src/ui/welcome/page_sample.rs
 msgid ""
-"The temporary files could not be written or read. Check that the disk is not "
-"full."
+"The ferry left at nine, though nobody on the quay believed it would. Elio "
+"stood under the harbour lamp with his collar up and counted the crates of "
+"paraffin a second time, because counting was easier than deciding whether he "
+"wanted to be on board."
 msgstr ""
 
-#: src/ui/output_text.rs
-msgid ""
-"A file with this name appeared after you chose it. It was left as it is. "
-"Choose the name again to replace it."
-msgstr ""
-
-#: src/ui/output_text.rs
-msgid ""
-"The file could not be written there. Check that the folder still exists, "
-"that you can write in it and that the disk is not full."
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "The PDF was not exported"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "PDF documents"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export to PDF"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Choose a folder on this computer."
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "The file chooser could not open."
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Exporting…"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export cancelled. No file was written"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "“{file}” exported"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgctxt "export result"
-msgid "Open"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export stopped because the book was closed"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgctxt "export progress"
-msgid "Cancel"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "No preview"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "Page number"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "Previous page"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "Next page"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid ""
-"Some passages are printed as they are in the file, because Stesura does not "
-"know their format"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgctxt "page number field"
-msgid "of {total}"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "Page {page} of {total}"
-msgstr ""
-
-#: src/ui/preview_dialog.rs
-msgid "Composing the pages…"
-msgstr ""
-
-#: src/ui/section_pane.rs
-msgid "Sections"
-msgstr ""
-
-#: src/ui/sketch_notes.rs
-msgid "Dismiss"
-msgstr ""
-
-#: crates/stesura-core/src/features/page_views.rs
-msgid "Page Views"
-msgstr ""
-
-#: crates/stesura-core/src/features/page_views.rs
-msgid "Write on single or facing pages, with page numbers"
-msgstr ""
-
-#: src/ui/paged.rs
-msgid "Continuous"
-msgstr ""
-
-#: src/ui/paged.rs
-msgid "Single Page"
-msgstr ""
-
-#: src/ui/paged.rs
-msgid "Facing Pages"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Cut"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Copy"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Paste"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Delete"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Select All"
-msgstr ""
-
-#: src/ui/paged/input.rs
-msgid "Insert Emoji"
+#: src/ui/window.rs
+msgid "Cannot open library: {reason}"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
-msgstr ""
-
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
-msgid "Write and organize books"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

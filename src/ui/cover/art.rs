@@ -26,7 +26,12 @@ impl Art {
             vec![0; WIDTH * HEIGHT * BYTES]
         });
         // The grain lies over every pixel alike, so it changes no hue.
-        for (pixel, step) in pixels.chunks_exact_mut(BYTES).zip(picture.grain) {
+        for (pixel, step) in pixels
+            .as_chunks_mut::<BYTES>()
+            .0
+            .iter_mut()
+            .zip(picture.grain)
+        {
             for part in &mut pixel[..3] {
                 *part = level(f64::from(*part) + step);
             }

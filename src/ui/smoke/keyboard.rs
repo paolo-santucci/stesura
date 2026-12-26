@@ -21,10 +21,10 @@ use stesura_core::storage::Library;
 
 /// The widget names a `focus` line may carry.
 const FOCUS_NAMES: &[&str] = &[
-    "title-entry",
     "new-book",
-    "book-row",
-    "recovery-row",
+    "book-tile",
+    "recovery-tile",
+    "library-search",
     "recover",
     "cancel-recovery",
     "editor",
@@ -402,9 +402,8 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         }
     });
     let buttons = [
-        &state.shelf.create,
-        &state.shelf.cancel_recovery,
-        &state.shelf.confirm_recovery,
+        &state.shelf.recovery.cancel,
+        &state.shelf.recovery.confirm,
         &state.back,
     ];
     // The buttons reached by a mnemonic report that they ran.

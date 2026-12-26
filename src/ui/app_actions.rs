@@ -11,6 +11,7 @@ use stesura_core::page_look::PageProfile;
 
 use super::about_dialog;
 use super::accelerators::SHORTCUTS;
+use super::bookshelf;
 use super::error_text;
 use super::hosts::menu_host::{table_entry, MenuEntry};
 use super::hosts::{BookHosts, HostItem, Owner};
@@ -116,7 +117,7 @@ fn show_shortcuts(workspace: &Workspace, window: &adw::ApplicationWindow) {
         let own = name.strip_prefix("win.");
         own.is_some_and(|own| window.lookup_action(own).is_some())
     };
-    match shortcuts_dialog::build(SHORTCUTS, &[], &is_present) {
+    match shortcuts_dialog::build(SHORTCUTS, &bookshelf::keys::shortcuts(), &is_present) {
         Ok(dialog) => dialog.present(Some(window)),
         // The table is checked by its tests; a fault here is a build error.
         Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),

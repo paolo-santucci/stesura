@@ -21,7 +21,7 @@ CATALOGS = ("po/it.po", "po/en.po")
 ITALIAN_PLURALS = "nplurals=2; plural=(n != 1);"
 # The Back to Library control is an icon button since M6 (header bar, tooltip and
 # accessible label only): its old mnemonic label "_Library" no longer exists.
-REQUIRED_CONTEXTS = {("window subtitle", "Library")}
+REQUIRED_CONTEXTS = {("window title", "Library")}
 TEMPLATE_TOOLS = ("xgettext", "msgmerge")
 
 # The binding module and the Italian smoke table hold literal expectations; the core
@@ -515,7 +515,7 @@ msgstr ""
 PARAGRAPH = "Stesura is a writing application."
 TRANSLATED = (
     (None, "_New book", None, ("_Nuovo libro",)),
-    ("window subtitle", "Library", None, ("Libreria",)),
+    ("window title", "Library", None, ("Libreria",)),
     ("button", "_Library", None, ("_Libreria",)),
     (None, "Book {id} cannot be opened.", None, ("Il libro {id} non si apre.",)),
     (None, "{count} word", "{count} words", ("{count} parola", "{count} parole")),
@@ -549,7 +549,7 @@ fn build(label: &gtk::Label, entry: &gtk::Entry, title: &adw::WindowTitle, n: u3
     label.set_label(&gettext("Saved"));
     label.set_label("");
     title.set_title("Stesura");
-    title.set_subtitle(&pgettext("window subtitle", "Library"));
+    title.set_subtitle(&pgettext("window title", "Library"));
     let words = ngettext("{count} word", "{count} words", n).replace("{count}", &n.to_string());
     label.set_text(&format!("{words} · {}", gettext("Saved")));
     label.set_tooltip_text(Some(&gettext("A \"long\" \
@@ -661,8 +661,8 @@ class CatalogProofs(FixtureCase):
         self.assert_error(consistency_errors(self.root), "_Library", "underscore")
 
     def test_missing_library_context_fails(self):
-        self.mutate('msgctxt "window subtitle"\n', "", TEMPLATE)
-        self.assert_error(consistency_errors(self.root), "[window subtitle]", "missing")
+        self.mutate('msgctxt "window title"\n', "", TEMPLATE)
+        self.assert_error(consistency_errors(self.root), "[window title]", "missing")
 
     def test_two_roles_without_context_fails(self):
         self.mutate('msgid "_New book"', 'msgid "Libra_ry"', TEMPLATE)

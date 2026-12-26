@@ -259,11 +259,16 @@ pub(super) fn chip_text(reminder: &str) -> String {
     if reminder.trim().is_empty() {
         return gettext("Placeholder");
     }
-    if reminder.chars().count() <= CHIP_CHARS {
-        return reminder.to_owned();
+    shortened(reminder, CHIP_CHARS)
+}
+
+/// `text`, or its first words and an ellipsis where it has more than `limit` letters.
+pub(super) fn shortened(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
     }
-    let start: String = reminder.chars().take(CHIP_CHARS - 1).collect();
-    // At a space, unless the first word alone is longer than the mark.
+    let start: String = text.chars().take(limit.saturating_sub(1)).collect();
+    // At a space, unless the first word alone is longer than that.
     let whole_words = start.rfind(' ').map_or(&*start, |space| &start[..space]);
     format!("{}…", whole_words.trim_end())
 }

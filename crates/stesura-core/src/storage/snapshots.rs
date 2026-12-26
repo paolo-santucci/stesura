@@ -105,8 +105,9 @@ pub struct SnapshotInfo {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SnapshotList {
     pub snapshots: Vec<SnapshotInfo>,
-    /// Folders that hold no usable record: a snapshot that was interrupted, one a
-    /// sync tool has not brought whole yet, or a damaged one. They are left alone.
+    /// Folders whose record cannot be read. They are left alone. A folder without a
+    /// record does not count: it is a snapshot that is being written or brought by a
+    /// sync tool, or one that was interrupted and never was one.
     pub unreadable: usize,
 }
 
@@ -513,7 +514,7 @@ impl Library {
         let history = History::read(&self.books.join(id.to_string()))?;
         Ok(SnapshotList {
             snapshots: history.stored.iter().rev().map(Stored::info).collect(),
-            unreadable: history.unfinished.len() + history.damaged,
+            unreadable: history.damaged,
         })
     }
 

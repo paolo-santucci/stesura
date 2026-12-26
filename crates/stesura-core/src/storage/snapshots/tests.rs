@@ -168,9 +168,11 @@ fn nothing_goes_while_a_folder_may_be_a_snapshot_on_its_way() {
     fs::create_dir(&arriving).unwrap();
     library.begin_day(&book, moment(40)).unwrap();
     assert_eq!(kinds(&library, &book).len(), 2);
+    assert!(arriving.exists());
+    // It is not here yet, which is no damage to tell the author of.
     assert_eq!(
         library.snapshots(book.manifest.book.id).unwrap().unreadable,
-        1
+        0
     );
     // A month later it is what an interruption left, and goes with the rest.
     library.begin_day(&book, moment(71)).unwrap();
@@ -287,7 +289,10 @@ fn an_interrupted_snapshot_is_no_snapshot_and_harms_none() {
         let finished = write_snapshot(&history, &book, &record, &dir).is_ok();
         fail_at(usize::MAX);
         let list = library.snapshots(book.manifest.book.id).unwrap();
-        assert_eq!(list.snapshots.len() + list.unreadable, 2, "point {k}");
+        // Listed once its record is there, and never as a damaged one.
+        let recorded = usize::from(dir.join(RECORD).exists());
+        assert_eq!(list.snapshots.len(), 1 + recorded, "point {k}");
+        assert_eq!(list.unreadable, 0, "point {k}");
         assert_eq!(
             texts(&library, &book, &first),
             some(&["one", "two", "three"])

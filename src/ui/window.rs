@@ -5,6 +5,7 @@
 //! [`book_lifecycle`](super::book_lifecycle); the library shelf is in
 //! [`library_view`](super::library_view).
 
+use super::backups::Backups;
 use super::book_editor::BookEditor;
 use super::book_shell::{self, BookShell};
 use super::caret_memory::CaretMemory;
@@ -59,6 +60,20 @@ pub(super) struct Workspace {
     pub(super) page_format: Rc<Cell<PageFormat>>,
     /// The Preferences window.
     pub(super) preferences: Preferences,
+    /// The daily backups; `None` for a library that is only tried out.
+    backups: RefCell<Option<Rc<Backups>>>,
+}
+
+impl Workspace {
+    /// Makes the backups of the library with the settings at `settings`, and offers
+    /// them in Preferences.
+    pub(super) fn make_backups(&self, settings: PathBuf) -> Rc<Backups> {
+        let toasts = self.toasts.clone();
+        let show_toast = Rc::new(move |toast: &adw::Toast| toasts.add_toast(toast.clone()));
+        let backups = Backups::new(self.library.clone(), settings, show_toast);
+        self.backups.replace(Some(backups.clone()));
+        backups
+    }
 }
 
 pub(super) fn build_window(
@@ -107,6 +122,7 @@ pub(super) fn build_window(
         window: window.downgrade(),
         toasts,
         memory: Rc::new(CaretMemory::default()),
+        backups: RefCell::new(None),
         closing: Cell::new(false),
     });
     connect_shelf(&state);
@@ -157,6 +173,7 @@ fn general_context(
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
+    let owner = workspace.clone();
     GeneralContext {
         library: library.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
@@ -169,6 +186,7 @@ fn general_context(
                 spelling.language_changed();
             }
         }),
+        backups: Rc::new(move || owner.upgrade()?.backups.borrow().clone()),
     }
 }
 
@@ -390,31 +408,43 @@ fn connect_deactivation(window: &adw::ApplicationWindow, state: &Rc<Workspace>) 
     });
 }
 
+/// The folder of this development build inside the directories of the user.
+const DEVELOPMENT: &str = "stesura-development";
+
 /// Runs the application on the library at `library_root`, or on the default
 /// development library when it is `None`.
 ///
 /// The default lives apart from any future stable application data.
 pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
-    let root = library_root.unwrap_or_else(|| {
-        glib::user_data_dir()
-            .join("stesura-development")
-            .join("library")
+    // A library named on the command line is there to try something out: it gets no
+    // backups, and does not touch the settings of the real ones.
+    let backups = library_root.is_none().then(|| {
+        glib::user_config_dir()
+            .join(DEVELOPMENT)
+            .join("backup.toml")
     });
+    let root =
+        library_root.unwrap_or_else(|| glib::user_data_dir().join(DEVELOPMENT).join("library"));
     let app = adw::Application::builder().application_id(APP_ID).build();
-    install_activation(&app, root);
+    install_activation(&app, root, backups);
     app.run_with_args(&["stesura"]);
     Ok(())
 }
 
 /// Connects the application's `activate` signal: the first activation opens the
-/// library at `root` and builds the window, a later one presents it.
+/// library at `root` and builds the window, a later one presents it. With
+/// `backup_settings`, the file of their settings, the backups are made too.
 ///
 /// Every signal handler of the window holds the [`Workspace`] weakly, so the
 /// handler installed here is its only strong owner. It keeps the workspace in
 /// `kept`, which the closure owns for as long as the application lives. Dropping
 /// the workspace after start-up would leave every button of the window doing
 /// nothing, without a message.
-pub(super) fn install_activation(app: &adw::Application, root: PathBuf) {
+pub(super) fn install_activation(
+    app: &adw::Application,
+    root: PathBuf,
+    backup_settings: Option<PathBuf>,
+) {
     let kept: RefCell<Option<Rc<Workspace>>> = RefCell::new(None);
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
@@ -424,6 +454,9 @@ pub(super) fn install_activation(app: &adw::Application, root: PathBuf) {
         match Library::open(&root) {
             Ok(library) => {
                 let (_window, workspace) = build_window(app, library);
+                if let Some(settings) = &backup_settings {
+                    workspace.make_backups(settings.clone()).start();
+                }
                 *kept.borrow_mut() = Some(workspace);
             }
             Err(error) => {

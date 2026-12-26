@@ -60,7 +60,7 @@ mod tests {
         ]
     }
 
-    fn other_errors() -> [Error; 14] {
+    fn other_errors() -> [Error; 15] {
         [
             Error::Io(io::Error::other(IO_TEXT)),
             Error::RecoveryRequired,
@@ -97,7 +97,7 @@ mod tests {
             }
             assert!(seen.insert(shown), "duplicate message for {variant}");
         }
-        assert_eq!(seen.len(), 21);
+        assert_eq!(seen.len(), 22);
     }
 
     #[test]

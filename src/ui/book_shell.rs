@@ -39,6 +39,7 @@ use super::output_tools::OutputTools;
 use super::placeholder_tools::PlaceholderTools;
 use super::section_pane::SectionTools;
 use super::sketch_page::SketchPage;
+use super::snapshot_tools::SnapshotTools;
 use super::spelling_tools::SpellingTools;
 use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
@@ -57,6 +58,7 @@ pub(super) struct BookShell {
     sections: Rc<SectionTools>,
     sketches: Rc<SketchPage>,
     darlings: Rc<DarlingTools>,
+    snapshots: Rc<SnapshotTools>,
     spelling: Rc<SpellingTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
@@ -107,7 +109,7 @@ impl BookShell {
         let context_menu = gio::Menu::new();
         let spelling = SpellingTools::install(
             editor,
-            library,
+            library.clone(),
             window,
             &context_menu,
             Rc::clone(&show_toast),
@@ -125,6 +127,13 @@ impl BookShell {
                 let (Some(editor), Some(notes)) = (editor.upgrade(), notes.upgrade()) else {
                     return false;
                 };
+                // A change of the Darlings alone shows wherever the author is.
+                let report = &step.report;
+                let text = report.structure_changed || !report.chapters.is_empty();
+                if step.note.is_none() && !text {
+                    editor.refresh_chrome();
+                    return true;
+                }
                 // Beside the page first: the author stays where the change shows.
                 if let Some(sections) = sections.upgrade().filter(|pane| pane.shows(step)) {
                     sections.follow(step);
@@ -150,6 +159,14 @@ impl BookShell {
                 }
             })
         };
+        let snapshots = SnapshotTools::install(
+            editor,
+            window,
+            library,
+            &darlings,
+            undo_toast.clone(),
+            Rc::clone(&commit_fields),
+        );
         let edit_actions = EditActions::install(editor, window, replay, commit_fields);
         let chapter_actions = ChapterActions::install(window, editor, undo_toast, render);
         let project = &editor.page().project;
@@ -193,6 +210,7 @@ impl BookShell {
             sections,
             sketches,
             darlings,
+            snapshots,
             spelling,
             navigation,
             output,
@@ -209,6 +227,7 @@ impl BookShell {
         self.placeholders.uninstall(window);
         self.sketches.uninstall(window);
         self.darlings.uninstall(window);
+        self.snapshots.uninstall(window);
         self.spelling.uninstall(window);
         self.navigation.uninstall(window, app);
         if let Some(output) = &self.output {
@@ -246,6 +265,11 @@ impl BookShell {
     /// The sketches on the page, for the smoke.
     pub(super) fn sketches(&self) -> &Rc<SketchPage> {
         &self.sketches
+    }
+
+    /// The snapshots, for the smoke.
+    pub(super) fn snapshots(&self) -> &Rc<SnapshotTools> {
+        &self.snapshots
     }
 
     /// The placeholder tools, for the smoke.

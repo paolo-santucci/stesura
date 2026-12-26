@@ -414,6 +414,11 @@ impl ProjectPage {
             .set_show_sidebar(!self.margin_split.shows_sidebar());
     }
 
+    /// Whether the MARGIN pane is on screen.
+    pub(super) fn shows_margin(&self) -> bool {
+        self.margin_split.shows_sidebar()
+    }
+
     /// What the window shows now, for the width scenario of the smoke.
     pub(super) fn observed(&self) -> Observed {
         Observed {

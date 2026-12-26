@@ -393,6 +393,7 @@ fn item_section(text: &str) -> SectionNote {
     SectionNote {
         id: SectionId::new(),
         card: parse_item_body(text),
+        dismissed: false,
     }
 }
 

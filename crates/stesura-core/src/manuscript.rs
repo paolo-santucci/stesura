@@ -22,16 +22,19 @@ use uuid::Uuid;
 
 mod layout;
 mod notes;
+mod outline;
 mod placeholders;
 mod words;
 
-pub use crate::document::model::{DarlingId, NoteId, PlaceholderId};
+pub use crate::document::model::{DarlingId, NoteId, PlaceholderId, SectionId};
 pub use crate::document::{
     CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists, Note, NoteRole, NoteTarget,
+    SectionNote,
 };
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };
+pub use outline::{OutlineChapter, OutlineSection, SectionPlace};
 pub use placeholders::Placeholder;
 pub use words::count_words;
 
@@ -179,6 +182,15 @@ impl Manuscript {
     /// Replaces the notes and Darlings; the chapters keep their allocations.
     pub(crate) fn set_items(&mut self, items: ItemLists) {
         self.items = items;
+    }
+
+    /// Adds the sketches a save copied for sections it gave a new identifier.
+    /// Sections that have a record here keep it.
+    pub(crate) fn add_sketch_copies(&mut self, copies: &[SectionNote]) {
+        // Lists that passed the checks of a save cannot fail them here.
+        if let Ok(items) = self.items.with_saved_copies(copies) {
+            self.items = items;
+        }
     }
 
     /// The chapters in book order; never empty.

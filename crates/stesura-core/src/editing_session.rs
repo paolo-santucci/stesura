@@ -32,6 +32,7 @@ mod formatting;
 mod grouping;
 mod history;
 mod notes;
+mod outline;
 mod passages;
 mod placeholders;
 mod projected_group;
@@ -47,6 +48,7 @@ pub use darlings::DarlingRestore;
 pub use failure::{FlushState, SessionError, StorageFailure};
 pub use formatting::{BlockLook, FormatRequest};
 pub use notes::{NoteOutcome, NoteSlot};
+pub use outline::SketchOf;
 pub use passages::Passage;
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
@@ -685,6 +687,8 @@ fn classify_failure(library: &Library, book: Uuid, error: Error) -> StorageFailu
     StorageFailure::classify(error, probe, false)
 }
 
+#[cfg(test)]
+mod outline_tests;
 #[cfg(test)]
 mod section_identity_tests;
 #[cfg(test)]

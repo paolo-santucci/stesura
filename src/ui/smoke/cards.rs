@@ -43,6 +43,20 @@ pub(super) fn run_all() {
     assert_no_toolkit_warnings();
 }
 
+/// The card at `index`.
+fn card_of(rig: &Rig, index: usize) -> gtk::Widget {
+    let mut widget = fields(rig, index).2.upcast::<gtk::Widget>();
+    while !widget.has_css_class("book-card") {
+        widget = widget.parent().expect("the sketch is on a card");
+    }
+    widget
+}
+
+fn title_shown(rig: &Rig, index: usize) -> bool {
+    let title = fields(rig, index).1.expect("the title of a chapter");
+    title.is_mapped()
+}
+
 fn switch_feature(rig: &Rig, editor: &BookEditor, on: bool) {
     let context = ToggleContext {
         library: &rig.state.library,
@@ -80,11 +94,32 @@ fn corkboard(app: &adw::Application) {
     assert!(!list.is_mapped());
 
     // A sketch on a card is the sketch of the Outline, and a command is one step.
-    let (line, title, sketch) = fields(&rig, 1);
+    let (line, _, sketch) = fields(&rig, 1);
     assert_eq!(line, Line::Chapter(ids[1]));
-    title.expect("the title of a chapter").grab_focus();
+    sketch.grab_focus();
     settle();
+    let (first, second) = (card_of(&rig, 0), card_of(&rig, 1));
+    wait_until("the cards have their places", || second.width() > 0);
+    let at_rest = second.width();
+    assert!(
+        !title_shown(&rig, 0),
+        "no words for a title that is not there"
+    );
     sketch.buffer().set_text(SKETCH);
+    settle();
+    wait_until("the card grows", || second.width() > at_rest);
+    assert!(second.has_css_class("open") && !first.has_css_class("open"));
+    assert!(
+        title_shown(&rig, 1),
+        "an open card has a place for the title"
+    );
+    fields(&rig, 0).2.grab_focus();
+    settle();
+    wait_until("only the card with the focus is large", || {
+        first.width() > at_rest && second.width() == at_rest
+    });
+    assert!(!title_shown(&rig, 1));
+    sketch.grab_focus();
     settle();
     on_line(&rig, "to-section");
     assert_eq!(shape(&editor).len(), 1);

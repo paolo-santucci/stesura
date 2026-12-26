@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 10:56+0000\n"
+"POT-Creation-Date: 2026-12-26 11:21+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -764,13 +764,21 @@ msgid "Chapters and sections as cards in the Structure view"
 msgstr "Chapters and sections as cards in the Structure view"
 
 #: src/ui/cards/card.rs
+msgid "Title"
+msgstr "Title"
+
+#: src/ui/cards/card.rs src/ui/structure_view.rs src/ui/section_pane.rs
+msgid "New Section"
+msgstr "New Section"
+
+#: src/ui/cards/card.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
 msgstr[0] "{count} section"
 msgstr[1] "{count} sections"
 
 #: src/ui/cards/card.rs
-msgctxt "the foot of a card"
+msgctxt "the length of a chapter, spoken"
 msgid "{sections} · {words}"
 msgstr "{sections} · {words}"
 
@@ -820,10 +828,6 @@ msgstr "Move down"
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
 msgstr "Go to the text"
-
-#: src/ui/structure_view.rs src/ui/section_pane.rs
-msgid "New Section"
-msgstr "New Section"
 
 #: src/ui/structure_view.rs
 msgid "Make It a Section"

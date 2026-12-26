@@ -3,6 +3,10 @@
 //! The keys are those of the Outline, except two that OUT-03 gives the cards: Tab
 //! goes to the next one, and Enter on a section opens the next section, until one
 //! is left blank.
+//!
+//! The card that is written on is open: larger, over its neighbours. A click opens
+//! a card, and so does the first letter typed on the one with the focus; from there
+//! on each card that takes the focus opens. A click beside the cards ends that.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -13,9 +17,10 @@ use gtk::{gdk, glib};
 use stesura_core::manuscript::OutlineChapter;
 
 use super::card::Card;
-use super::drop::{edit, hit, Hit};
+use super::drop::{edit, hit, Edge, Hit};
 use super::geometry::{card_zoom, neighbour};
 use super::layout::CardLayout;
+use super::surface::CardSurface;
 use crate::ui::structure_edit::{section_of, Command, Edit, Line};
 use crate::ui::structure_face::{Callbacks, LineFields, Menus, StructureFace};
 use crate::ui::structure_keys::{key_of, StructureKey};
@@ -28,11 +33,15 @@ const TOP_SPACE: i32 = 62;
 struct Cards {
     callbacks: Callbacks,
     menus: Menus,
-    root: gtk::Box,
+    root: CardSurface,
     layout: CardLayout,
     cards: RefCell<Vec<Rc<Card>>>,
     outline: RefCell<Vec<OutlineChapter>>,
     composing: Rc<Cell<bool>>,
+    /// Whether the author writes on the cards, so that the one with the focus opens.
+    writing: Cell<bool>,
+    /// The card that is open.
+    open: RefCell<Option<Rc<Card>>>,
     /// The card that is dragged.
     dragged: Cell<Option<Line>>,
     /// The place to drop that is shown.
@@ -47,15 +56,14 @@ pub(super) struct Board {
 
 impl Board {
     pub(super) fn new(callbacks: Callbacks, menus: Menus) -> Self {
-        let layout = CardLayout::new();
-        let root = gtk::Box::builder()
-            .margin_start(SIDE_SPACE)
-            .margin_end(SIDE_SPACE)
-            .margin_top(TOP_SPACE)
-            .margin_bottom(SIDE_SPACE)
-            .valign(gtk::Align::Start)
-            .build();
-        root.set_layout_manager(Some(layout.clone()));
+        let root = CardSurface::new();
+        root.set_margin_start(SIDE_SPACE);
+        root.set_margin_end(SIDE_SPACE);
+        root.set_margin_top(TOP_SPACE);
+        root.set_margin_bottom(SIDE_SPACE);
+        root.set_valign(gtk::Align::Start);
+        let layout = root.layout_manager().and_downcast::<CardLayout>();
+        let layout = layout.expect("the surface has the layout of the cards");
         root.add_css_class("page-cards");
         root.update_property(&[gtk::accessible::Property::Label(&gettext("Corkboard"))]);
         let cards = Rc::new(Cards {
@@ -66,6 +74,8 @@ impl Board {
             cards: RefCell::new(Vec::new()),
             outline: RefCell::new(Vec::new()),
             composing: Rc::new(Cell::new(false)),
+            writing: Cell::new(false),
+            open: RefCell::new(None),
             dragged: Cell::new(None),
             marked: Cell::new(None),
         });
@@ -75,6 +85,7 @@ impl Board {
             .child(&cards.root)
             .hscrollbar_policy(gtk::PolicyType::Never)
             .build();
+        cards.connect_writing(&scroller);
         Self { scroller, cards }
     }
 }
@@ -105,7 +116,8 @@ impl StructureFace for Board {
             return false;
         };
         match (card.title(), offset) {
-            (Some(title), None) => title.focus(),
+            // A card at rest has no place for a title that is not there.
+            (Some(_), None) if card.has_title() || self.cards.writing.get() => card.focus_title(),
             _ => card.sketch().focus_at(offset),
         }
         true
@@ -145,7 +157,7 @@ impl Cards {
             self.build(&lines);
         }
         let sections = outline.iter().map(|c| c.sections.len()).collect();
-        self.layout.set_sections(sections);
+        self.layout.set_sections(&self.root, sections);
         let cards = self.cards.borrow().clone();
         let mut cards = cards.into_iter();
         // One card per line, in the order of `lines_of`.
@@ -162,9 +174,7 @@ impl Cards {
 
     fn build(self: &Rc<Self>, lines: &[Line]) {
         let mut old = self.cards.take();
-        for card in &old {
-            self.root.remove(card.widget());
-        }
+        self.root.set_cards(Vec::new());
         let mut cards = Vec::with_capacity(lines.len());
         // Cards of a kind are used again: one changed line makes no other anew.
         for line in lines {
@@ -173,9 +183,10 @@ impl Cards {
                 Some(index) => old.swap_remove(index),
                 None => self.card(*line),
             };
-            self.root.append(card.widget());
             cards.push(card);
         }
+        let widgets = cards.iter().map(|card| card.widget().clone().upcast());
+        self.root.set_cards(widgets.collect());
         self.cards.replace(cards);
     }
 
@@ -184,21 +195,39 @@ impl Cards {
         let (this, of) = (Rc::downgrade(self), Rc::downgrade(&card));
         card.sketch().connect_edited(move |text| {
             if let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) {
+                this.write();
                 (this.callbacks.on_sketch)(card.line(), text);
             }
         });
-        let (this, of) = (Rc::downgrade(self), Rc::downgrade(&card));
-        card.open_button().connect_clicked(move |_| {
-            if let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) {
-                (this.callbacks.on_key)(card.line(), StructureKey::Open);
-            }
-        });
+        let new_section = StructureKey::Run(Command::NewSection);
+        for (button, means) in [
+            (card.text_button(), StructureKey::Open),
+            (card.section_button(), new_section),
+        ] {
+            let (this, of) = (Rc::downgrade(self), Rc::downgrade(&card));
+            button.connect_clicked(move |_| {
+                if let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) {
+                    (this.callbacks.on_key)(card.line(), means);
+                }
+            });
+        }
         let (this, of) = (Rc::downgrade(self), Rc::downgrade(&card));
         let focus = gtk::EventControllerFocus::new();
         focus.connect_enter(move |_| {
             if let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) {
                 (this.callbacks.on_line)(card.line());
+                this.open_focused();
             }
+        });
+        let this = Rc::downgrade(self);
+        focus.connect_leave(move |_| {
+            // The board knows where the focus goes only once it is there.
+            let this = this.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(this) = this.upgrade() {
+                    this.open_focused();
+                }
+            });
         });
         card.widget().add_controller(focus);
         if let Some(title) = card.title() {
@@ -210,7 +239,14 @@ impl Cards {
                     this.commit(&card);
                 }
             });
+            let this = Rc::downgrade(self);
+            title.text().connect_changed(move |text| {
+                if let (true, Some(this)) = (text.has_focus(), this.upgrade()) {
+                    this.write();
+                }
+            });
         }
+        self.connect_click(&card);
         self.connect_drag(&card);
         card
     }
@@ -231,6 +267,94 @@ impl Cards {
         let mut holding = cards.iter().enumerate();
         let (index, card) = holding.find(|(_, card)| *card.widget() == child)?;
         Some((index, card.clone()))
+    }
+
+    /// The author writes on the card with the focus.
+    fn write(&self) {
+        self.writing.set(true);
+        self.open_focused();
+    }
+
+    /// Puts every card at rest. The focus stays where it is.
+    fn rest(&self) {
+        self.writing.set(false);
+        self.open_focused();
+    }
+
+    /// Opens the card with the focus while the author writes on the cards, and puts
+    /// the one that was open at rest.
+    fn open_focused(&self) {
+        let is_writing = self.writing.get() && self.dragged.get().is_none();
+        let focused = self.focused().filter(|_| is_writing);
+        let new = focused.map(|(_, card)| card);
+        let old = self.open.replace(new.clone());
+        if old.as_ref().map(Rc::as_ptr) == new.as_ref().map(Rc::as_ptr) {
+            return;
+        }
+        if let Some(card) = old {
+            let title_goes = card.title().is_some_and(|title| title.text().has_focus());
+            if title_goes && !card.has_title() {
+                card.sketch().focus_at(None);
+            }
+            card.set_open(false);
+            self.root.raise(card.widget().upcast_ref(), false);
+        }
+        let widget = new.as_ref().map(|card| card.widget().clone().upcast());
+        self.layout.set_open(widget);
+        if let Some(card) = new {
+            self.root.raise(card.widget().upcast_ref(), true);
+            card.set_open(true);
+        }
+    }
+
+    /// Puts the cards at rest when the view goes, and on a click beside them.
+    fn connect_writing(self: &Rc<Self>, scroller: &gtk::ScrolledWindow) {
+        let weak = Rc::downgrade(self);
+        self.root.connect_unmap(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.rest();
+            }
+        });
+        // A click on a card is taken there and does not come this far.
+        let beside = gtk::GestureClick::new();
+        let weak = Rc::downgrade(self);
+        beside.connect_pressed(move |_, _, _, _| {
+            if let Some(this) = weak.upgrade() {
+                this.rest();
+            }
+        });
+        scroller.add_controller(beside);
+    }
+
+    /// A click on a card at rest opens it; the secondary button gives its menu.
+    fn connect_click(self: &Rc<Self>, card: &Rc<Card>) {
+        let click = gtk::GestureClick::builder().button(0).build();
+        let (this, of) = (Rc::downgrade(self), Rc::downgrade(card));
+        click.connect_released(move |click, _, x, y| {
+            let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) else {
+                return;
+            };
+            click.set_state(gtk::EventSequenceState::Claimed);
+            let is_open = this
+                .open
+                .borrow()
+                .as_ref()
+                .is_some_and(|o| Rc::ptr_eq(o, &card));
+            match click.current_button() {
+                gdk::BUTTON_PRIMARY if !is_open => {
+                    card.focus_at(x, y);
+                    this.write();
+                }
+                gdk::BUTTON_SECONDARY => {
+                    card.sketch().focus_at(None);
+                    // GTK has the menu of a text view as an action of it.
+                    let shown = card.sketch().text().activate_action("menu.popup", None);
+                    shown.expect("a text view has a menu");
+                }
+                _ => {}
+            }
+        });
+        card.widget().add_controller(click);
     }
 
     fn connect_keys(self: &Rc<Self>) {
@@ -263,6 +387,12 @@ impl Cards {
         }
         if let Some(asked) = key_of(key, state) {
             if let Some(means) = self.meaning(&card, asked) {
+                let is_new = matches!(
+                    means,
+                    StructureKey::Run(Command::NewChapter | Command::NewSection)
+                );
+                // The new card is there to be written on.
+                self.writing.set(self.writing.get() || is_new);
                 (self.callbacks.on_key)(card.line(), means);
             }
             return true;
@@ -301,8 +431,8 @@ impl Cards {
         let leaves = |up| in_title || sketch.at_edge(up);
         let next = match key {
             gdk::Key::Up | gdk::Key::KP_Up if leaves(true) => {
-                if let (Some(title), false) = (card.title(), in_title) {
-                    title.focus();
+                if let (Some(_), false) = (card.title(), in_title) {
+                    card.focus_title();
                     return true;
                 }
                 self.neighbour(index, true)
@@ -342,8 +472,17 @@ impl Cards {
         let (this, of) = (Rc::downgrade(self), Rc::downgrade(card));
         source.connect_prepare(move |source, x, y| {
             let (this, card) = (this.upgrade()?, of.upgrade()?);
+            let index = this
+                .cards
+                .borrow()
+                .iter()
+                .position(|c| Rc::ptr_eq(c, &card))?;
+            let width = this.layout.placed().1.get(index)?.width;
+            let picture = card.picture(width, x, y);
+            source.set_icon(picture.paintable.as_ref(), picture.hot.0, picture.hot.1);
             this.dragged.set(Some(card.line()));
-            source.set_icon(Some(&card.picture()), x as i32, y as i32);
+            // No open card stands over the places to drop.
+            this.rest();
             // A type of its own, so that no text field takes the card for a text.
             let value = glib::BoxedAnyObject::new(card.line());
             Some(gdk::ContentProvider::for_value(&value.to_value()))
@@ -416,14 +555,16 @@ impl Cards {
         if old == hit {
             return;
         }
-        for (place, shown) in [(old, false), (hit, true)] {
-            let Some(Hit { card, edge }) = place else {
-                continue;
-            };
-            if let Some(card) = self.cards.borrow().get(card) {
-                card.mark_drop(edge, shown);
+        let into = |hit: Option<Hit>| hit.filter(|hit| hit.edge == Edge::Into);
+        for (place, shown) in [(into(old), false), (into(hit), true)] {
+            let cards = self.cards.borrow();
+            if let Some(card) = place.and_then(|place| cards.get(place.card)) {
+                card.mark_into(shown);
             }
         }
+        let beside = hit.filter(|hit| hit.edge != Edge::Into);
+        self.root.line().set_visible(beside.is_some());
+        self.layout.set_marked(beside);
     }
 }
 

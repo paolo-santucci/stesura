@@ -159,9 +159,17 @@ pub(super) struct CardLook {
     pub(super) surface: Color,
     pub(super) secondary: Color,
     pub(super) number: Color,
+    /// The line under the head of a chapter.
+    pub(super) rule: Color,
     /// The CSS shadow, or line, that parts the card from the desk.
     pub(super) edge: String,
+    /// The CSS shadow under the card that is written on.
+    pub(super) lift: &'static str,
 }
+
+/// The shadow under a card that is dragged.
+#[cfg(feature = "cards")]
+pub(super) const DRAG_SHADE: gtk::gdk::RGBA = gtk::gdk::RGBA::new(0.0, 0.0, 0.0, 0.5);
 
 const PAPER_SHEET: Color = Color::rgb(0xfb, 0xfa, 0xf7);
 const PAPER_INK: Color = Color::rgb(0x1c, 0x1c, 0x1c);
@@ -189,15 +197,17 @@ impl PageTheme {
     /// edge as the only shape.
     #[cfg(feature = "cards")]
     pub(super) fn card(&self) -> CardLook {
-        let (surface, secondary, number) = if self.placeholder.bordered {
-            (self.sheet, self.ink, self.ink)
+        let (surface, secondary, number, rule) = if self.placeholder.bordered {
+            (self.sheet, self.ink, self.ink, self.ink)
         } else if self.sheet == PAPER_SHEET {
             let paper = Color::rgb(0xf4, 0xf1, 0xe8);
             let secondary = Color::rgb(0x6f, 0x6a, 0x5e);
-            (paper, secondary, Color::rgb(0x7a, 0x65, 0x38))
+            let rule = Color::rgb(0xe3, 0xb4, 0xae);
+            (paper, secondary, Color::rgb(0x7a, 0x65, 0x38), rule)
         } else {
             let night = Color::rgb(0x2b, 0x2a, 0x28);
-            (night, Color::rgb(0xa3, 0x9d, 0x8f), self.ornament)
+            let rule = Color::rgb(0x6b, 0x4a, 0x45);
+            (night, Color::rgb(0xa3, 0x9d, 0x8f), self.ornament, rule)
         };
         let edge = match self.sheet_edge.border {
             Some(border) => format!("0 0 0 1px {}", border.css()),
@@ -207,7 +217,9 @@ impl PageTheme {
             surface,
             secondary,
             number,
+            rule,
             edge,
+            lift: "0 24px 48px rgba(0, 0, 0, 0.55)",
         }
     }
 

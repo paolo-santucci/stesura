@@ -47,3 +47,11 @@ commit on GitHub; spec §21 maps NEO source files to Stesura requirement areas.
   `***` belongs to the chapter card while it has no note, so A is then the
   section after the first break. In Stesura the first section is always listed,
   and is A.
+- **Cards** (`app/cards.js`, `styles.css`, "OUTLINE CARDS"). The head of a chapter
+  is its number and, at the end, its words, over a pink rule; without words the
+  count is empty. The title is on no card. A section has its letter, and its words
+  in the foot. An open card (`.ob-cell.open`) is two cards wide, 180 px high in
+  place of 112, with text of 15 px in place of 13, over its neighbours, to the
+  left when it is near the right edge; it has the buttons "Go to the page" and
+  "New card". A dragged card (`.ob-float`) leans by 2° over a deep shadow, its
+  place fades to 30 %, and a line of 3 px (`#ob-caret`) marks the drop.

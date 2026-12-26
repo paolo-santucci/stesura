@@ -77,14 +77,17 @@ impl SideCard {
     fn show_chapter(&self, shown: &ChapterSections) {
         let chapter = &shown.chapter;
         self.line.set(Line::Chapter(chapter.id));
+        let numbered = chapter_label::numbered(shown.number);
+        // As in NEO, a chapter without a title goes by its number.
+        let title = chapter.title.as_deref().filter(|t| !t.trim().is_empty());
         self.number.set_label(&shown.number.to_string());
-        self.number.set_visible(true);
-        let title = chapter_label::list_title(chapter.title.as_deref());
-        self.name.set_label(&title);
+        self.number.set_visible(title.is_some());
+        let title = title.unwrap_or(&numbered);
+        self.name.set_label(title);
         self.name.set_ellipsize(pango::EllipsizeMode::None);
         let prompt = gettext("What happens here…");
         self.sketch.load(&chapter.sketch, &prompt);
-        self.speak(&chapter_label::numbered(shown.number));
+        self.speak(&numbered);
     }
 
     fn show_section(&self, chapter: usize, section: &OutlineSection) {

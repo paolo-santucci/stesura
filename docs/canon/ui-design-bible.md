@@ -226,7 +226,7 @@ The third view is the Outline of the specification; its name in the interface is
   | Prompt of an empty sketch | What happens in this section? | Che cosa succede in questa sezione? |
 
   The sketch of a section is also shown in grey on the page (6.4); that of a chapter is not.
-- **Cards in MARGIN**: `.card` with 6 px 10 px padding, 6 px apart; the name (`.heading`: number and title of the chapter, first words of a section on one line) and the sketch under it, edited in place. The caret's section and the card with the focus have a 2 px outline in the system accent. A click on the name, and Ctrl+Enter in the sketch, go to the text. A card that takes the focus brings the caret to its section. The group is hidden beside the Structure view.
+- **Cards in MARGIN**: `.card` with 6 px 10 px padding, 6 px apart; the name (`.heading`: number and title of the chapter, or "Chapter 3" without a title, first words of a section on one line) and the sketch under it, edited in place. The caret's section and the card with the focus have a 2 px outline in the system accent. A click on the name, and Ctrl+Enter in the sketch, go to the text. A card that takes the focus brings the caret to its section. The group is hidden beside the Structure view.
 
 <!-- CANON GAP (M8, mockup 01): the mockup gives sections a title; the format has none. Decision: 2026-12-26, assumed: the first words of the text in quotes, or "Section B" while it is empty, with the letter it has in the Structure view. -->
 - Labels of buttons and menu items use header capitalisation, as the HIG asks ("New Chapter", "Move Up"); decision of 24 December 2026. The build still says "New chapter", "Move up" and "Move down" and is aligned when those widgets are next touched.
@@ -289,16 +289,21 @@ One of the two faces of the Structure view, there while the Cards feature is on.
 | Part | Token |
 |---|---|
 | Card surface | `#f4f1e8` on Paper/Light, `#2b2a28` on Night; ink `#1c1c1c` / `#d6d2c6` |
-| Card head | `page.sheet`, padding 8/12 px, title in body font 1.05 em; a chapter title takes the lines it needs |
-| Section letter | body font 1.05 em bold, the colour of the chapter mark, alone in the head |
+| Chapter card | `page.sheet`. The head has the number and, at its end, the words, over a rule of 1 px (`#e3b4ae`, `#6b4a45` on Night, the ink in high contrast); no words, no count |
+| Chapter title | Under the rule, body font 1.05 em bold, on the lines it needs. A chapter without a title has nothing there, and an open card has a field with the word Title |
+| Section letter | interface font 0.82 em semibold, the colour of the chapter mark, alone in the head, with no band behind it |
 | Secondary text | `#6f6a5e` (4.8:1) / `#a39d8f` |
 | Chapter mark | Drop-cap font of the book, `#7a6538` / `page.ornament` |
 | Radius / padding | `radius.card` / 12 px |
 | Card width | 220 px × card zoom (50–150 %) |
 | Grid gap | 12 px; 30 px between chapters and beside the board |
-| Place to drop | 4 px bar of the system accent on the side of the card; all round it when the drop goes into the chapter |
+| Open card | 2 cards wide, at least 1.6 times as high, text 1.15 times as large; shadow `0 24px 48px rgb(0 0 0 / .55)` and the 2 px outline of the focus |
+| Dragged card | The card at 70 %, leaning by 2°, with a shadow |
+| Place to drop | A solid line of the system accent in the middle of the space beside the cards, a third of the grid gap thick (4 px), so it touches none: upright between sections, lying between chapters. 4 px all round the card when the drop goes into the chapter |
 
-Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (the ink at 6 %; `var(--card-shade-color)` made a paper card too dark in the dark scheme), open (below), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+
+**Open and at rest** (owner request, 2026-12-26: as in NEO). At rest a card is one thing: a click anywhere on it opens it and any part of it can be dragged. The card that is written on is open: it lies over its neighbours, which do not move, and opens to the left where the board has no room on the right. It has two buttons, Go to Text and New Section. A click, the first letter typed on the card with the focus, and Enter or Alt+Enter for a new card open it; from there each card that takes the focus opens. A click beside the cards, a drag and leaving the view put it at rest. Entering the view opens none.
 
 Keys: those of 6.5.1, except that Tab goes to the next card and Enter on a section opens the next section, until one is left blank (OUT-03). Ctrl+] makes a chapter a section and Ctrl+[ a section a chapter, in both faces. The arrow keys go from the edge of a field to the card on that side.
 
@@ -308,7 +313,11 @@ Drop: a section beside a section goes there, on a chapter card to the end of tha
 
 **Section letters** (both faces). The sections of a chapter are A, B, C… by their place, counted again in every chapter and after every move; nothing is stored. After Z come AA, AB. <!-- CANON GAP: NEO starts again from A after Z, so two sections of a chapter share a letter. Decision: 2026-12-26, assumed: letters do not repeat. -->
 
-<!-- CANON GAP (M8, mockup 15): every card has a small button Go to Text (OUT-02), which the mockup does not show; without it a pointer has only the context menu. Decision: 2026-12-26, assumed. -->
+<!-- CANON GAP (M8, mockup 15): the mockup draws the title beside the number, a band behind each head and "2 scenes · 3,410 words" in the foot of a chapter. Owner decision, 2026-12-26: the heads are those of NEO, and "Untitled chapter" is not written on a card. The number of sections is still spoken. -->
+
+<!-- CANON GAP (M8, mockup 15): the mockup shows no open card, no dragged card and no place to drop. Owner request, 2026-12-26, with NEO as the model and a line that stands clear of the cards. Assumed: the dragged card is smaller than in NEO, because it lies over the line; between chapters the line lies, because they are rows (ROW-01). -->
+
+<!-- CANON GAP (M8, mockup 15): Go to Text (OUT-02) is a button of the open card, as in NEO, and in the context menu of every card. Decision: 2026-12-26, assumed. -->
 
 <!-- CANON GAP (M8, mockup 15): the zoom of the cards is the zoom of the page, held between 50 and 150 %, so Ctrl++ and Ctrl+- act in both. Decision: 2026-12-26, assumed. -->
 

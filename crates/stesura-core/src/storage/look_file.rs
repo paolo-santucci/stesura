@@ -1,6 +1,7 @@
 //! The page settings of a device, `page-look.toml` in the settings folder of the
 //! application (OPT-04). It is never in a library.
 
+use super::root::Root;
 use super::settings_file;
 use crate::page_look::{PageLook, PageProfile, PageWidth, TextSize};
 use crate::{Error, Result};
@@ -68,7 +69,7 @@ impl From<PageLook> for LookFile {
 /// The folder where a device keeps its settings.
 #[derive(Clone, Debug)]
 pub struct DeviceSettings {
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
 }
 
 impl DeviceSettings {
@@ -109,7 +110,7 @@ impl DeviceSettings {
     pub fn change_page_look(&self, change: impl FnOnce(&mut PageLook)) -> Result<PageLook> {
         fs::create_dir_all(&self.folder)?;
         let mut look = PageLook::default();
-        settings_file::replace(&self.folder, FILE_NAME, || {
+        settings_file::replace(&Root::new(&self.folder), FILE_NAME, || {
             look = self.page_look()?;
             change(&mut look);
             let source =

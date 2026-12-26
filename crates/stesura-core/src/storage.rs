@@ -43,6 +43,7 @@ mod root;
 mod settings_file;
 mod shelves_file;
 mod spelling_file;
+mod start_file;
 mod structural_command;
 mod toml_doc;
 
@@ -70,6 +71,7 @@ pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub use spelling_file::SpellingSettings;
+pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;
 
 /// A book as read from disk: its manifest, its parsed document and the exact

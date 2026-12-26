@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:45+0000\n"
+"POT-Creation-Date: 2026-12-26 00:18+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -375,6 +375,14 @@ msgstr "Zoom out"
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Preview"
+msgstr "Preview"
+
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Export…"
+msgstr "Export…"
+
 #: src/ui/accelerators.rs
 msgid "Preferences"
 msgstr "Preferences"
@@ -639,7 +647,7 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margin · {chapter}"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs src/ui/preview_dialog.rs
 msgctxt "save banner action"
 msgid "Try Again"
 msgstr "Try Again"
@@ -664,7 +672,7 @@ msgctxt "save banner action"
 msgid "Reopen Book"
 msgstr "Reopen Book"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Show Details"
 msgstr "Show Details"
@@ -674,7 +682,7 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr "More actions"
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Close"
 msgstr "Close"
@@ -929,6 +937,137 @@ msgstr "{keys} leaves a reminder at the caret"
 msgctxt "state of a placeholder"
 msgid "Open"
 msgstr "Open"
+
+#: src/ui/output_text.rs
+msgid "Untitled book"
+msgstr "Untitled book"
+
+#: src/ui/output_text.rs
+msgid "The work was stopped."
+msgstr "The work was stopped."
+
+#: src/ui/output_text.rs
+msgid "Composing the pages took too long and was stopped."
+msgstr "Composing the pages took too long and was stopped."
+
+#: src/ui/output_text.rs
+msgid "The part of Stesura that composes the pages could not start."
+msgstr "The part of Stesura that composes the pages could not start."
+
+#: src/ui/output_text.rs
+msgid "The pages of this book could not be composed."
+msgstr "The pages of this book could not be composed."
+
+#: src/ui/output_text.rs
+msgid ""
+"The temporary files could not be written or read. Check that the disk is not "
+"full."
+msgstr ""
+"The temporary files could not be written or read. Check that the disk is not "
+"full."
+
+#: src/ui/output_text.rs
+msgid ""
+"A file with this name appeared after you chose it. It was left as it is. "
+"Choose the name again to replace it."
+msgstr ""
+"A file with this name appeared after you chose it. It was left as it is. "
+"Choose the name again to replace it."
+
+#: src/ui/output_text.rs
+msgid ""
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+msgstr ""
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+
+#: src/ui/pdf_export.rs
+msgid "The PDF was not exported"
+msgstr "The PDF was not exported"
+
+#: src/ui/pdf_export.rs
+msgid "PDF documents"
+msgstr "PDF documents"
+
+#: src/ui/pdf_export.rs
+msgid "Export to PDF"
+msgstr "Export to PDF"
+
+#: src/ui/pdf_export.rs
+msgid "Export"
+msgstr "Export"
+
+#: src/ui/pdf_export.rs
+msgid "Choose a folder on this computer."
+msgstr "Choose a folder on this computer."
+
+#: src/ui/pdf_export.rs
+msgid "The file chooser could not open."
+msgstr "The file chooser could not open."
+
+#: src/ui/pdf_export.rs
+msgid "Exporting…"
+msgstr "Exporting…"
+
+#: src/ui/pdf_export.rs
+msgid "Export cancelled. No file was written"
+msgstr "Export cancelled. No file was written"
+
+#: src/ui/pdf_export.rs
+msgid "“{file}” exported"
+msgstr "“{file}” exported"
+
+#: src/ui/pdf_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr "Open"
+
+#: src/ui/pdf_export.rs
+msgid "Export stopped because the book was closed"
+msgstr "Export stopped because the book was closed"
+
+#: src/ui/pdf_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/ui/preview_dialog.rs
+msgid "No preview"
+msgstr "No preview"
+
+#: src/ui/preview_dialog.rs
+msgid "Page number"
+msgstr "Page number"
+
+#: src/ui/preview_dialog.rs
+msgid "Previous page"
+msgstr "Previous page"
+
+#: src/ui/preview_dialog.rs
+msgid "Next page"
+msgstr "Next page"
+
+#: src/ui/preview_dialog.rs
+msgid ""
+"Some passages are printed as they are in the file, because Stesura does not "
+"know their format"
+msgstr ""
+"Some passages are printed as they are in the file, because Stesura does not "
+"know their format"
+
+#: src/ui/preview_dialog.rs
+msgctxt "page number field"
+msgid "of {total}"
+msgstr "of {total}"
+
+#: src/ui/preview_dialog.rs
+msgid "Page {page} of {total}"
+msgstr "Page {page} of {total}"
+
+#: src/ui/preview_dialog.rs
+msgid "Composing the pages…"
+msgstr "Composing the pages…"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml

@@ -13,6 +13,7 @@ use super::feature_state::FeatureState;
 use super::hosts::{BookHosts, Owner};
 use super::library_view::ShelfWidgets;
 use super::preferences::features_page::{features_page, FeaturesContext};
+use super::preferences::general_page::{general_page, GeneralContext};
 use super::preferences::{Preferences, PreferencesPageItem};
 use super::smoke::keyboard::{report, Line};
 use super::style::margin;
@@ -52,7 +53,7 @@ pub(super) struct Workspace {
     /// `library.toml` could not be read, and then nothing is written over it)
     /// and the actions registered for them.
     pub(super) features: Rc<FeatureState>,
-    /// The Preferences window; it has pages only where a module is compiled in.
+    /// The Preferences window.
     pub(super) preferences: Preferences,
 }
 
@@ -81,6 +82,7 @@ pub(super) fn build_window(
         preferences: build_preferences(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
+            general_context(&library, &toasts, weak.clone()),
         ),
         features,
         library,
@@ -135,10 +137,46 @@ fn features_context(
     }
 }
 
-/// The Preferences window of this build: the Features page when the build
-/// offers a feature, and no page, so no content, when it offers none.
-fn build_preferences(features: &Rc<FeatureState>, context: FeaturesContext) -> Preferences {
+/// What the General page needs from the window. The open book is looked up when
+/// the language changes, and the workspace is held weakly, as in
+/// [`features_context`].
+fn general_context(
+    library: &Library,
+    toasts: &adw::ToastOverlay,
+    workspace: Weak<Workspace>,
+) -> GeneralContext {
+    let toasts = toasts.clone();
+    GeneralContext {
+        library: library.clone(),
+        show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
+        language_changed: Rc::new(move || {
+            let spelling = workspace.upgrade().and_then(|state| {
+                let shell = state.shell.borrow();
+                shell.as_ref().map(|shell| shell.spelling().clone())
+            });
+            if let Some(spelling) = spelling {
+                spelling.language_changed();
+            }
+        }),
+    }
+}
+
+/// The Preferences window of this build: the General page, and the Features
+/// page when the build offers a feature.
+fn build_preferences(
+    features: &Rc<FeatureState>,
+    context: FeaturesContext,
+    general: GeneralContext,
+) -> Preferences {
     let mut preferences = Preferences::new();
+    let general = Rc::new(general);
+    preferences
+        .add_page(PreferencesPageItem::new(
+            "general",
+            Owner::Shell,
+            move || general_page(&general),
+        ))
+        .expect("the General page is registered once");
     if features_page(features, &context).is_none() {
         return preferences;
     }
@@ -148,17 +186,12 @@ fn build_preferences(features: &Rc<FeatureState>, context: FeaturesContext) -> P
     });
     preferences
         .add_page(page)
-        .expect("the Features page is the only page registered at start");
+        .expect("the Features page is registered once");
     preferences
 }
 
-/// Registers `win.preferences` (the Preferences dialog) when there is something
-/// to show. Without content the action does not exist, so its shortcut does
-/// nothing and the shortcuts dialog lists no row for it (FR-18).
+/// Registers `win.preferences` (the Preferences dialog).
 fn install_preferences_action(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
-    if !state.preferences.has_content() {
-        return;
-    }
     let action = gio::SimpleAction::new("preferences", None);
     let weak = Rc::downgrade(state);
     let weak_window = window.downgrade();

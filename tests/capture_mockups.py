@@ -314,6 +314,8 @@ def main_menu(_book):
 def features(_book):
     manuscript(False, False)
     press("ctrl+comma")
+    # The dialog opens on General, with the focus on its button in the switcher.
+    press("Right", "space")
 
 
 def shortcuts(_book):
@@ -420,7 +422,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--fixture-binary", type=Path, default=ROOT / "target/fixture/debug/stesura",
-        help="a build with --features fixture: only it has a Preferences page (mockup 21)",
+        help="a build with --features fixture: only it has a Features page (mockup 21)",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

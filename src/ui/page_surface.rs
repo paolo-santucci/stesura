@@ -44,6 +44,12 @@ pub(super) trait PageSurface {
     /// The area of the heading of chapter `index`, which can be out of sight.
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle>;
 
+    /// The buffer offset of the character at the point `x`, `y`, or `None` where
+    /// the surface has no text or cannot tell.
+    fn offset_at(&self, _x: f64, _y: f64) -> Option<i32> {
+        None
+    }
+
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
@@ -99,6 +105,11 @@ impl PageSurface for ManuscriptView {
         let area = self.iter_location(&self.buffer().iter_at_offset(offset));
         let (x, y) = self.buffer_to_window_coords(gtk::TextWindowType::Widget, area.x(), area.y());
         Some(gdk::Rectangle::new(x, y, area.width(), area.height()))
+    }
+
+    fn offset_at(&self, x: f64, y: f64) -> Option<i32> {
+        let (x, y) = self.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
+        self.iter_at_location(x, y).map(|at| at.offset())
     }
 
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {

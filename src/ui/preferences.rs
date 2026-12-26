@@ -23,6 +23,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 pub(super) mod features_page;
+pub(super) mod general_page;
 
 use super::hosts::ordered::{Keyed, Ordered};
 use super::hosts::slots::{order_of, PREFERENCES_ORDER};
@@ -96,11 +97,6 @@ impl Preferences {
         self.pages.insert(page).map(|_| ())
     }
 
-    /// Whether at least one page is registered.
-    pub(super) fn has_content(&self) -> bool {
-        !self.pages.is_empty()
-    }
-
     /// The page ids in the order the dialog shows them.
     pub(super) fn page_ids(&self) -> Vec<&'static str> {
         self.pages.iter().map(Keyed::id).collect()
@@ -162,12 +158,11 @@ mod tests {
     }
 
     #[test]
-    fn new_has_no_content_and_one_page_gives_content() {
+    fn adding_a_page_does_not_build_it() {
         let built = Rc::new(Cell::new(0));
         let mut preferences = Preferences::new();
-        assert!(!preferences.has_content());
+        assert!(preferences.page_ids().is_empty());
         preferences.add_page(page("general", &built)).unwrap();
-        assert!(preferences.has_content());
         assert_eq!(built.get(), 0);
     }
 

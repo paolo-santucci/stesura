@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:37+0000\n"
+"POT-Creation-Date: 2026-12-26 00:43+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -277,13 +277,17 @@ msgstr[1] ""
 "non è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
-#: src/ui/accelerators.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Annulla"
 
 #: src/ui/accelerators.rs
 msgid "Redo"
 msgstr "Ripeti"
+
+#: src/ui/accelerators.rs
+msgid "Check Spelling"
+msgstr "Controlla l'ortografia"
 
 #: src/ui/accelerators.rs
 msgid "Bold"
@@ -719,7 +723,7 @@ msgctxt "save banner action"
 msgid "Close"
 msgstr "Chiudi"
 
-#: src/ui/shortcuts_dialog.rs
+#: src/ui/shortcuts_dialog.rs src/ui/preferences/general_page.rs
 msgid "General"
 msgstr "Generale"
 
@@ -925,6 +929,42 @@ msgstr "Capitolo"
 msgid "Optional Features"
 msgstr "Funzionalità opzionali"
 
+#: src/ui/preferences/features_page.rs
+msgid "Features"
+msgstr "Funzionalità"
+
+#: src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (US)"
+msgstr "Inglese (Stati Uniti)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (UK)"
+msgstr "Inglese (Regno Unito)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Canada)"
+msgstr "Inglese (Canada)"
+
+#: src/ui/preferences/general_page.rs
+msgid "English (Australia)"
+msgstr "Inglese (Australia)"
+
+#: src/ui/preferences/general_page.rs
+msgid "Same as the Book"
+msgstr "Quella del libro"
+
+#: src/ui/preferences/general_page.rs
+msgid "Language"
+msgstr "Lingua"
+
+#: src/ui/preferences/general_page.rs
+msgid "Spelling"
+msgstr "Ortografia"
+
 #: src/ui/project_window/main_menu.rs
 msgid "Main menu"
 msgstr "Menu principale"
@@ -936,6 +976,14 @@ msgstr "Manoscritto"
 #: src/ui/rename_popover.rs
 msgid "Chapter title"
 msgstr "Titolo del capitolo"
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Add to Personal Words"
+msgstr "Aggiungi alle parole personali"
+
+#: src/ui/smoke/spelling.rs src/ui/spelling_tools.rs
+msgid "Remove From Personal Words"
+msgstr "Togli dalle parole personali"
 
 #: src/ui/book_shell.rs
 msgid "New Placeholder"
@@ -1062,6 +1110,28 @@ msgstr "{keys} lascia un promemoria al cursore"
 msgctxt "state of a placeholder"
 msgid "Open"
 msgstr "Aperto"
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking off"
+msgstr "Controllo ortografico disattivato"
+
+#: src/ui/spelling_tools.rs
+msgid "Spell checking on"
+msgstr "Controllo ortografico attivato"
+
+#: src/ui/spelling_tools.rs
+msgid "No dictionary for the language of this book. Choose one in Preferences."
+msgstr ""
+"Nessun dizionario per la lingua di questo libro. Scegline uno nelle "
+"Preferenze."
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” added to personal words"
+msgstr "«{word}» aggiunta alle parole personali"
+
+#: src/ui/spelling_tools.rs
+msgid "“{word}” removed from personal words"
+msgstr "«{word}» tolta dalle parole personali"
 
 #: src/ui/output_text.rs
 msgid "Untitled book"

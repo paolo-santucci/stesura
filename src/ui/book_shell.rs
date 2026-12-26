@@ -16,6 +16,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::gio;
+use stesura_core::storage::Library;
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
@@ -33,6 +34,7 @@ use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
 use super::output_tools::OutputTools;
 use super::placeholder_tools::PlaceholderTools;
+use super::spelling_tools::SpellingTools;
 use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
 use super::{passage_clipboard, step_render};
@@ -48,6 +50,7 @@ pub(super) struct BookShell {
     notes: Rc<NoteTools>,
     structure: Rc<StructureTools>,
     darlings: Rc<DarlingTools>,
+    spelling: Rc<SpellingTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
     output: Option<Rc<OutputTools>>,
@@ -61,12 +64,14 @@ pub(super) struct BookShell {
 impl BookShell {
     /// Connects the book's page and installs its actions on `window`.
     ///
+    /// * `library`: where the spelling settings are.
     /// * `memory`: the caret memory of the whole run, shared by every book.
     /// * `show_toast`: presents a toast in the window's overlay.
     pub(super) fn install(
         editor: &Rc<BookEditor>,
         window: &adw::ApplicationWindow,
         app: &adw::Application,
+        library: Library,
         memory: Rc<CaretMemory>,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Self {
@@ -86,8 +91,16 @@ impl BookShell {
         let notes = NoteTools::install(editor, undo_toast.clone());
         let structure = StructureTools::install(editor, undo_toast.clone());
         let darlings = DarlingTools::install(editor, window, undo_toast.clone());
-        let menu = selection_menu();
-        editor.view().set_extra_menu(Some(&menu));
+        let context_menu = gio::Menu::new();
+        let spelling = SpellingTools::install(
+            editor,
+            library,
+            window,
+            &context_menu,
+            Rc::clone(&show_toast),
+        );
+        context_menu.append_section(None, &selection_menu());
+        editor.view().set_extra_menu(Some(&context_menu));
 
         // Undo and Redo run from any view, so they go where the change is.
         let replay: StepRenderer = {
@@ -137,7 +150,9 @@ impl BookShell {
         });
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
-        hosts.pages.set_text(page_text(editor, copy, paste, menu));
+        hosts
+            .pages
+            .set_text(page_text(editor, copy, paste, context_menu));
         hosts.pages.install_action(window);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
@@ -150,6 +165,7 @@ impl BookShell {
             notes,
             structure,
             darlings,
+            spelling,
             navigation,
             output,
             hosts,
@@ -164,6 +180,7 @@ impl BookShell {
         self.chapter_actions.uninstall(window);
         self.placeholders.uninstall(window);
         self.darlings.uninstall(window);
+        self.spelling.uninstall(window);
         self.navigation.uninstall(window, app);
         if let Some(output) = &self.output {
             output.uninstall(window);
@@ -185,6 +202,11 @@ impl BookShell {
     /// The structure tools, which hold a title until it is written.
     pub(super) fn structure(&self) -> &Rc<StructureTools> {
         &self.structure
+    }
+
+    /// The spelling tools, which follow the language chosen in Preferences.
+    pub(super) fn spelling(&self) -> &Rc<SpellingTools> {
+        &self.spelling
     }
 
     /// The placeholder tools, for the smoke.

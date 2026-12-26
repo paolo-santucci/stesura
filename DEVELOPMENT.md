@@ -1892,6 +1892,30 @@ Requirement IDs: FR-26 (core half), NFR-08, NFR-09; LNG-03, LNG-05, LNG-06, PORT
 
 **Next step.** Lane 9-B: the interface.
 
+## Milestone 9, lane 9-B: spelling in the interface (2026-12-26)
+
+Requirement IDs: FR-26, FR-30, FR-38, NFR-06; LNG-03, KEY-06; gap G-14.
+
+**Changes.**
+- "Check Spelling" in the main menu, on Ctrl+; and F7, underlines the misspelled words of the page. It is off whenever a book opens. The underline is a text tag of the page and never reaches the session, the history or the files (`src/ui/page_spelling.rs`).
+- The text is checked by paragraph, in idle slices of 5 ms, and after an edit only where it changed. The word being typed waits until the caret leaves it.
+- The context menu of the text, also from Shift+F10 and the Menu key, offers the suggestions and "Add to Personal Words", or "Remove From Personal Words" at a personal word (`src/ui/spelling_tools.rs`). A suggestion is one step of Undo and keeps the formatting. A change of the personal words has its own Undo in a toast.
+- The keys and the menu belong to the page area, so they serve any layout of the page host. A layout says which character is under the pointer with `PageSurface::offset_at`.
+- Preferences has a General page with the language of the check: that of the book, or one of the five dictionaries. A change checks the page again at once. A book in a language without a dictionary says so and stays unchecked.
+- Preferences therefore exists in every build. Before, it appeared only with an optional module.
+
+**Decisions made here, easy to change.** F7 beside Ctrl+;, because the semicolon needs Shift on the Italian layout. Ctrl+; opened the emoji chooser in the text view and no longer does; Ctrl+. still does, and the context menu shows that key. One language for the whole library, not one per book.
+
+**Evidence.** Development container, debug build: 405 application tests, on top of Milestones 8-B and 11; the application and keyboard smokes in the plain and fixture builds, equal to their golden files apart from the accessibility bus line; Clippy with `-D warnings`, rustfmt and the Python contract tests. The new smoke scenario covers MC-02 (nothing underlined before the author asks, off again on the next opening), the keyboard smoke MC-03 (every entry with keys alone). The scenario caught two defects while it was written: a replaced word lost its bold, and Undo could leave a wrong word without its underline until the caret moved. It was written with the code, not before it, so there is no red run of the whole.
+
+**Mockups.** Spelling: "no mockup" (spec 5.4, point 8). Captured with Xvfb at 1440 x 900 and looked at: the underlines, the context menu at a wrong word, Preferences General, and 12 and 21 again. 12 has the new entry at the top, in the group mockup 12 gives to the modes of the page, and now Preferences at the bottom; 21 opens on General, with Features one step to the right. No other new deviation seen.
+
+**Open.** The Notes and Darlings views are not checked. The personal words have no list: a word is taken away from the context menu where it stands in the text. The suggestions come after the entries GTK puts in the menu. Turning the check on in a very long book was not timed.
+
+**Not run.** Italian and release smokes and the Flatpak (CI decides; its sandbox smoke includes the Italian spelling scenario, which is MC-01), real GNOME, Orca.
+
+**Next step.** Milestone 9 has no further lane. Its check on real GNOME belongs to owner check 2, after Milestone 10.
+
 ## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
 
 Requirement IDs: FR-29 (PAG-04, PAG-05, EXP-01 PDF, EXP-08), NFR-08. Milestone 11, lanes 11-A and 11-B. The interface is lane 11-C, in the next pull request.

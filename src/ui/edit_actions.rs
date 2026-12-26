@@ -64,7 +64,7 @@ use stesura_core::editing_session::{
 use stesura_core::manuscript::{Mark, Position};
 use stesura_core::Result;
 
-use super::accelerators::{Scope, SHORTCUTS};
+use super::accelerators::{page_shortcuts, Scope, SHORTCUTS};
 use super::book_editor::BookEditor;
 use super::buffer_render::{self, RenderTarget};
 use super::{error_text, failure_text};
@@ -333,12 +333,8 @@ fn bind_capture_shortcuts(controller: &gtk::ShortcutController) -> usize {
         {
             continue;
         }
-        for accelerator in entry.accelerators {
-            let Some(trigger) = gtk::ShortcutTrigger::parse_string(accelerator) else {
-                continue;
-            };
-            let target = gtk::NamedAction::new(entry.action);
-            controller.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(target)));
+        for shortcut in page_shortcuts(entry.action) {
+            controller.add_shortcut(shortcut);
             added += 1;
         }
     }

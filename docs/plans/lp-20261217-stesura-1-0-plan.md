@@ -634,7 +634,7 @@ lanes: [11-A composition core, 11-B Typst process and export, 11-C preview inter
 ### Milestone 12 — First user-test candidate
 
 **Target date**: none (D-10); after M6A, M8, M9, M11 and owner check 2
-**Status**: [ ] candidate a54f75a ready for the owner's test on 2026-12-26, not accepted; evidence in `DEVELOPMENT.md`
+**Status**: [ ] candidate b027193 ready for the owner's test on 2026-12-26, not accepted; evidence in `DEVELOPMENT.md`
 **Effort**: M
 **Spec phase**: Phase 12
 **FRs in scope**: FR-01 to FR-30, FR-36 to FR-38 (verification)

@@ -71,6 +71,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.footnote` | superscript numeral, `page.ornament` | |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Non-breaking marks and soft-hyphen ticks, only when the option is on (OPT-02). |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % | |
+| `mark.removed` | `page.ornament` at 20 % behind the word, and a double underline in `page.ornament` | A word of a snapshot that the book no longer has (STO-09, 6.7). The double line tells it without colour, and apart from the underline and strikethrough of the author. Values assumed, 26 December 2026. |
 | `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
 ### 4.3 Typography (EDT-04, EDT-06, "Immediate typography")
@@ -365,6 +366,12 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 - A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.
 - The short note of a chapter (BOOK row) is edited in the same popover as a placeholder, without Resolve.
 
+- **Snapshots (STO-07 to STO-09, NOT-06).** The list is a MARGIN section, "Snapshots", after "Darlings from this chapter". It shows only beside the Darlings view. A row has the day and time, then who took it ("Taken by you", "Start of the day", "Before a restore") and the words of the book. Under the list, "Take Snapshot" is an add row. "Snapshots…" in the main menu (mockup 12) opens the view, the pane and the list; Ctrl+S takes one from anywhere.
+- **Reading a snapshot.** Its page takes the place of the Darlings on the same sheet: "Snapshot · 26 December, 18:04" over the title of the chapter, one chapter at a time, read-only. A line under the title counts the words the book has lost, drawn with `mark.removed` (4.2); a word that only moved to another chapter is not marked when its whole paragraph did. The row over the sheet has Back, the list of the chapters, Restore This Chapter, Restore Whole Book, Copy to Darlings (for a selection) and Delete; it wraps in a narrow window. Esc goes back to the list.
+- A restore shows the text in the Manuscript view with a toast and Undo. A deleted snapshot goes to the trash of the system; where there is none, an alert asks before it is deleted for good.
+
+<!-- CANON GAP (M13, STO-07 to STO-09, NOT-06): mockup 12 has the menu entry only; no mockup shows the list, the reading page or the lost words. Decision: 2026-12-26, assumed: the three points above. -->
+
 <!-- CANON GAP (M7, mockup 14): headings and lists on a notes page are not in the format; notes are plain prose. Decision: 2026-12-25, assumed. -->
 
 <!-- CANON GAP (M7, NOT-01): no mockup shows how to reach the notes of the book. Decision: 2026-12-25, assumed: a flat button under the title goes from chapter notes to book notes and back. -->
@@ -394,6 +401,10 @@ Two differences from NEO: the picture is 2:3, and the framed layout keeps its ti
 `AdwPreferencesDialog` with pages General, Page, Features, Shortcuts. Features lists the 15 optional features (OPT-01) as `AdwSwitchRow`s in NEO's groups, each with a one-line subtitle. Onboarding (LIB-01) is an `AdwNavigationView` of at most four pages; the font and drop-cap page shows a live page preview using the page tokens.
 
 The Page page has, for now, the group Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more. The choice belongs to the library (`page.toml`), like the language of the spell check. It takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
+
+The General page has the group Backups after Spelling (STO-06). Its description says that a copy on the same disk is lost with that disk (owner decision of 26 December 2026). "Backup Folder" has the folder as subtitle, a button "Choose…" and, once another folder is chosen, a flat icon button "Use the Library Folder". "Last Backup" has the day as subtitle. The author hears of a backup only when it fails or is incomplete, with a toast, once a day.
+
+<!-- CANON GAP (M13, STO-06): mockup 22 has no backups. Decision: 2026-12-26, assumed: the group above. -->
 
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. The other rows of mockup 22 come with Milestone 13. -->
 

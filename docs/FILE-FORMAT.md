@@ -22,6 +22,7 @@ books/<book-uuid>/
   notes/<note-uuid>.md            a note
   darlings/<darling-uuid>.md      a passage you cut and kept
   loose/<uuid>.md                 a section or chapter parked outside the manuscript
+  history/<time>-<code>/          a snapshot: the book as it was at that moment
 ```
 
 - **All manuscript prose is in `manuscript/`.** The other folders hold what
@@ -42,7 +43,7 @@ change) and hidden working files such as `.pending-save.toml` and
 
 Before a save that touches more than one file, Stesura writes
 `.pending-save.toml`: the operation (`text`, `document`, `append`, `split`,
-`merge`, `delete`, `restore` or `metadata`) and an ordered list of whole-file
+`merge`, `delete`, `restore`, `replace` or `metadata`) and an ordered list of whole-file
 writes, each with the text the file must hold before and after. A file is named
 by its kind (`manifest`, `chapter`, `deleted-chapter`, `section`, `note` or
 `darling`) and its identifier, and its place in the book folder follows from
@@ -289,6 +290,43 @@ the only place that records chapter titles and order.
 
 Every TOML document in a book has `schema_version = 2`. Stesura refuses to write
 to a document with another version. It keeps keys it does not know.
+
+## Snapshots
+
+A snapshot is the manuscript as it was at a moment: `book.toml` and the text of
+every chapter. Notes, Darlings and sketches are not part of it, and restoring one
+does not touch them.
+
+```text
+books/<book-uuid>/history/20261226T180433Z-1b2c3d4e/
+  book.toml            the title, the chapters and their order, as they were
+  <chapter-uuid>.md    a chapter whose text no other snapshot has
+  snapshot.toml        when, why, and the hash of every chapter; written last
+```
+
+- **The folder name** is the time in UTC and a random code, so two computers that
+  share the library never write the same folder.
+- **A text is stored once.** `snapshot.toml` lists the SHA-256 of every chapter. A
+  chapter that is not in the folder is in another snapshot with the same hash for
+  that chapter. Before Stesura removes a snapshot, it copies the texts that only
+  that one holds into one that needs them.
+- **A folder without `snapshot.toml` is not a snapshot.** It is one that was
+  interrupted, or that a sync tool has not finished copying.
+- Stesura never changes the texts or the record of a snapshot. The ones you take
+  stay until you delete them; the one of each day and the one before each restore
+  stay for 30 days.
+
+## Backups
+
+Stesura makes one ZIP file a day of the whole library, in the folder `backups/`
+next to `books/` or in a folder chosen in Preferences. It is named after the day and
+the device: `stesura-backup-2026-12-26-1b2c3d4e.zip`. The last 14 of each device stay.
+The archive holds the books and the settings of the library, without the snapshots.
+
+To restore a backup, unpack it into an empty folder: the result is a library.
+
+An archive whose name ends in `-incomplete` lacks the files that could not be read
+that day. These are counted apart, so they never push out a complete one.
 
 ## Reading a book without Stesura
 

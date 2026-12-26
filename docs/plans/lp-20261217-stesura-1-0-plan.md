@@ -727,7 +727,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
 
-**Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves chosen by the owner:
+**Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
 - **14-2**: Poetry and Chapter Notes Pages (built already, they gain a switch; on in libraries that exist), Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
 - **14-3**: Pen Names and Bound Shelves; Covers, imported and painted, with the network permission.

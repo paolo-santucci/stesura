@@ -443,8 +443,7 @@ msgstr "Capitoli"
 msgid "Book"
 msgstr "Libro"
 
-#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
-#: src/ui/cards/side.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr "Che cosa succede qui…"
 

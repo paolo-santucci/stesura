@@ -126,16 +126,22 @@ pub(super) fn section_of(
     place: SectionPlace,
 ) -> Option<&OutlineSection> {
     let chapter = outline.iter().find(|chapter| chapter.id == place.chapter)?;
-    chapter.sections.get(place.index)
+    chapter.section(place)
 }
 
-/// Where a section added at the end of `chapter` goes. A chapter that lists no
-/// section is one text, which becomes the section before the new one.
+/// Where a section added at the end of `chapter` goes.
 pub(super) fn end_of(chapter: &OutlineChapter) -> SectionPlace {
     SectionPlace {
         chapter: chapter.id,
-        index: chapter.sections.len().max(1),
+        index: chapter.parts,
     }
+}
+
+/// Where a section added before the others of `chapter` goes: after the text that
+/// is the chapter's own.
+fn start_of(chapter: &OutlineChapter) -> SectionPlace {
+    let first = chapter.sections.first();
+    first.map_or_else(|| end_of(chapter), |section| section.place)
 }
 
 /// Whether the author has put nothing in `chapter` yet.
@@ -192,13 +198,15 @@ fn step_up(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
             chapter,
             destination,
         }),
-        (Line::Section(from), _) if from.index > 0 => Plan::Run(Edit::MoveSection {
-            from,
-            to: SectionPlace {
-                index: from.index - 1,
-                ..from
-            },
-        }),
+        (Line::Section(from), _) if from != start_of(&outline[index]) => {
+            Plan::Run(Edit::MoveSection {
+                from,
+                to: SectionPlace {
+                    index: from.index - 1,
+                    ..from
+                },
+            })
+        }
         (Line::Section(from), Some(above)) => Plan::Run(Edit::MoveSection {
             from,
             to: end_of(&outline[above]),
@@ -216,7 +224,7 @@ fn step_down(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
             chapter,
             destination: index + 1,
         }),
-        (Line::Section(from), _) if from.index + 1 < outline[index].sections.len() => {
+        (Line::Section(from), _) if from.index + 1 < outline[index].parts => {
             Plan::Run(Edit::MoveSection {
                 from,
                 to: SectionPlace {
@@ -227,10 +235,7 @@ fn step_down(outline: &[OutlineChapter], index: usize, line: Line) -> Plan {
         }
         (Line::Section(from), Some(below)) => Plan::Run(Edit::MoveSection {
             from,
-            to: SectionPlace {
-                chapter: below.id,
-                index: 0,
-            },
+            to: start_of(below),
         }),
         (_, None) => Plan::Nothing,
     }
@@ -432,28 +437,47 @@ mod tests {
             run(Line::Section(at(second, 1)), Command::MoveUp),
             Plan::Run(Edit::MoveSection {
                 from: at(second, 1),
-                to: at(second, 0)
+                to: at(first, 1)
+            }),
+            "past the text of its own chapter, to the end of the one above"
+        );
+        let mut two = outline.clone();
+        two[1].parts = 3;
+        let other = OutlineSection {
+            place: at(second, 2),
+            ordinal: 1,
+            ..two[1].sections[0].clone()
+        };
+        two[1].sections.push(other);
+        assert_eq!(
+            plan(&two, Line::Section(at(second, 2)), Command::MoveUp),
+            Plan::Run(Edit::MoveSection {
+                from: at(second, 2),
+                to: at(second, 1)
             })
         );
-        // The chapter above is one text, so the section goes after it.
+        assert_eq!(
+            plan(&two, Line::Section(at(second, 1)), Command::MoveDown),
+            Plan::Run(Edit::MoveSection {
+                from: at(second, 1),
+                to: at(second, 2)
+            })
+        );
         let up = Edit::MoveSection {
-            from: at(second, 0),
+            from: at(second, 1),
             to: at(first, 1),
         };
-        assert_eq!(
-            run(Line::Section(at(second, 0)), Command::MoveUp),
-            Plan::Run(up)
-        );
         assert_eq!(
             run(Line::Section(at(second, 1)), Command::MoveDown),
             Plan::Run(Edit::MoveSection {
                 from: at(second, 1),
-                to: at(third, 0)
+                to: at(third, 1)
             })
         );
         let moved = apply(&mut session, up).unwrap().unwrap();
         assert_eq!(moved.line, Line::Section(at(first, 1)));
-        assert_eq!(session.manuscript().outline()[0].sections.len(), 2);
+        let outline = session.manuscript().outline();
+        assert_eq!((outline[0].sections.len(), outline[0].parts), (1, 2));
     }
 
     #[test]
@@ -468,7 +492,11 @@ mod tests {
         let made = apply(&mut session, edit).unwrap().unwrap();
         assert_eq!(made.line, Line::Section(at(first, 1)));
         let outline = session.manuscript().outline();
+        // Its text is one section; the section it had already comes after it.
+        assert_eq!((outline[0].sections.len(), outline[0].parts), (2, 3));
         let section = section_of(&outline, at(first, 1)).unwrap();
         assert_eq!(section.sketch, "The lamp");
+        let back = plan(&outline, made.line, Command::ToChapter);
+        assert_eq!(back, Plan::Run(Edit::SectionToChapter(at(first, 1))));
     }
 }

@@ -421,8 +421,7 @@ msgstr "Chapters"
 msgid "Book"
 msgstr "Book"
 
-#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
-#: src/ui/cards/side.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr "What happens here…"
 

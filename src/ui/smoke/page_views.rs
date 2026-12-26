@@ -522,7 +522,7 @@ fn sketches_on_the_pages(app: &adw::Application) {
     let place = caret(&editor);
     let long = "Elio parte senza deciderlo e Marta lo guarda dal molo. ".repeat(60);
     show_view(&rig, "outline");
-    fields(&rig, 2).2.buffer().set_text(long.trim_end());
+    fields(&rig, 1).2.buffer().set_text(long.trim_end());
     settle();
     show_view(&rig, "manuscript");
     place_caret(&editor, place);

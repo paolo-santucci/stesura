@@ -124,7 +124,7 @@ fn corkboard(app: &adw::Application) {
     on_line(&rig, "to-section");
     assert_eq!(shape(&editor).len(), 1);
     assert_agree(&editor, "a tucked card");
-    assert_eq!(letters(&rig), ["A", "B"]);
+    assert_eq!(letters(&rig), ["A"], "one chapter makes one section");
     act(&rig.window, "undo");
     settle();
     assert_eq!(shown_view(&editor), "outline");
@@ -182,25 +182,25 @@ fn beside_the_page(app: &adw::Application) {
     row.emit_clicked();
     settle();
     let (cards, current) = side(&rig);
-    assert_eq!((cards.len(), current), (3, vec![2]));
-    assert!(cards[2].1.has_focus());
-    cards[2].1.buffer().set_text(SKETCH);
+    assert_eq!((cards.len(), current), (2, vec![1]));
+    assert!(cards[1].1.has_focus());
+    cards[1].1.buffer().set_text(SKETCH);
     settle();
     let sketch_of = |editor: &BookEditor| {
         let session = editor.session().borrow();
         let outline = session.manuscript().outline();
-        outline[0].sections[1].sketch.clone()
+        outline[0].sections[0].sketch.clone()
     };
     assert_eq!(sketch_of(&editor), SKETCH);
 
     // The cards follow the caret, and a card that is entered brings it along.
     place_caret(&editor, 0);
     settle();
-    assert_eq!(side(&rig).1, [1]);
+    assert!(side(&rig).1.is_empty(), "in the text of the chapter itself");
     editor.view().grab_focus();
-    side(&rig).0[2].1.grab_focus();
+    side(&rig).0[1].1.grab_focus();
     settle();
-    assert_eq!(side(&rig).1, [2]);
+    assert_eq!(side(&rig).1, [1]);
     place_caret(&editor, editor.view().buffer().char_count());
     settle();
     assert_eq!(lines(&rig), [Line::Chapter(ids[1])]);
@@ -211,14 +211,14 @@ fn beside_the_page(app: &adw::Application) {
     assert_eq!(shown_view(&editor), "manuscript");
     assert_eq!(sketch_of(&editor), "");
     let (cards, current) = side(&rig);
-    assert_eq!((cards.len(), current), (3, vec![2]));
-    assert!(cards[2].1.has_focus());
+    assert_eq!((cards.len(), current), (2, vec![1]));
+    assert!(cards[1].1.has_focus());
     act(&rig.window, "redo");
     settle();
     assert_eq!(sketch_of(&editor), SKETCH);
 
     show_view(&rig, "outline");
-    assert!(!cards[2].1.is_mapped(), "the view shows the same sections");
+    assert!(!cards[1].1.is_mapped(), "the view shows the same sections");
     show_view(&rig, "manuscript");
     switch_feature(&rig, &editor, false);
     assert!(!margin.ids().contains(&"cards"));

@@ -436,3 +436,74 @@ fn the_sketch_copied_for_a_repeated_section_survives_later_saves_and_undo() {
     book.session.undo().unwrap();
     assert_eq!(sketches(&mut book), ["Both", "Both"]);
 }
+
+/// Runs `edit`, undoes it and redoes it, and checks after each that the live text,
+/// the files and the report a page follows say the same.
+fn round_trip(
+    name: &str,
+    chapters: &[(Option<&str>, &str)],
+    edit: impl Fn(&mut Fixture) -> HistoryStep,
+) {
+    let mut book = fixture(chapters);
+    let blank = shape(&book.saved());
+    let map = |book: &Fixture| SpanMap::from_manuscript(book.session.manuscript());
+    let followed = |before: &SpanMap, book: &Fixture, report: &ChangeReport| {
+        // The text of a page after the steps; `diff` checks the lengths itself.
+        let steps = before.diff(book.session.manuscript(), report);
+        assert!(steps.is_ok(), "{name}: a page cannot follow {report:?}");
+    };
+
+    let start = map(&book);
+    let step = edit(&mut book);
+    followed(&start, &book, &step.report);
+    let done = shape(&book.saved());
+    assert_ne!(done, blank, "{name} changes the book");
+
+    for round in 0..2 {
+        let before = map(&book);
+        let step = book.session.undo().unwrap().unwrap();
+        followed(&before, &book, &step.report);
+        assert_eq!(shape(&book.saved()), blank, "{name}: undo {round}");
+
+        let before = map(&book);
+        let step = book.session.redo();
+        let step = step.unwrap_or_else(|error| panic!("{name}: redo {round}: {error:?}"));
+        followed(&before, &book, &step.unwrap().report);
+        assert_eq!(shape(&book.saved()), done, "{name}: redo {round}");
+    }
+}
+
+#[test]
+fn every_structure_edit_can_be_undone_and_redone_again_and_again() {
+    let outline = [(Some("First"), THREE), (Some("Last"), "four")];
+    // Files of another editor: breaks and no section has an identifier yet.
+    let broken = [
+        (Some("First"), THREE),
+        (Some("Last"), "four\n\n***\n\nfive"),
+    ];
+    for chapters in [&outline, &broken] {
+        for index in 0..3 {
+            for above in 0..2 {
+                round_trip("a section to its own chapter", chapters, |book| {
+                    let above = book.ids[above];
+                    let place = book.at(0, index);
+                    let step = book.session.section_to_own_chapter(place, above);
+                    step.unwrap().unwrap()
+                });
+            }
+        }
+        for index in 1..3 {
+            round_trip("a section to a chapter", chapters, |book| {
+                let place = book.at(0, index);
+                book.session.section_to_chapter(place).unwrap().unwrap()
+            });
+        }
+        for (chapter, into) in [(1, 0), (0, 1)] {
+            round_trip("a chapter to a section", chapters, |book| {
+                let (chapter, into) = (book.ids[chapter], book.ids[into]);
+                let step = book.session.chapter_to_section(chapter, into);
+                step.unwrap().unwrap()
+            });
+        }
+    }
+}

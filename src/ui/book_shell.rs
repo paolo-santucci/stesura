@@ -25,6 +25,7 @@ use super::chapter_actions::ChapterActions;
 use super::darling_tools::DarlingTools;
 use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
+use super::embedded_widgets;
 use super::enter_controller::{self, EnterController};
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
@@ -88,6 +89,8 @@ impl BookShell {
         });
 
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
+        // After the bridge, which refuses deletions.
+        embedded_widgets::leave_before_deletion(editor.view());
         let (copy, paste) = passage_clipboard::connect(editor, bridge);
         let enter = enter_controller::connect(editor, render.clone());
         let undo_toast = UndoToast::new(show_toast.clone());

@@ -10,7 +10,7 @@
 //! concerns: it closes the open group, runs the barrier, calls them and records
 //! one history entry.
 
-use super::change_report::{ChangeReport, HistoryStep};
+use super::change_report::{net_changes, ChangeReport, HistoryStep};
 use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
 use super::outline::{section_moved, sketch_to_chapter};
@@ -222,6 +222,7 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                 if self.unflushed {
                     (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
                     self.unflushed = false;
+                    self.adopt_saved().map_err(CompositeFailure::Write)?;
                 }
                 let command = prepare(self.library, request, self.book)
                     .map_err(CompositeFailure::Rejected)?;
@@ -236,6 +237,26 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
                 // reverts the command that is already durable.
                 self.applied.push(AppliedStep::Structure(Box::new(command)));
                 *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Takes over what the barrier added while it wrote `live`: the identifiers of
+    /// sections, and the sketches copied for them (FR-22).
+    ///
+    /// The command prepared next captures the text with them. Redo writes the
+    /// recorded text before it applies that command, so without them it would
+    /// find another text than the captured one and take it for a change made
+    /// outside the session.
+    fn adopt_saved(&mut self) -> Result<()> {
+        let sent = self.live.clone();
+        let saved = Manuscript::from_book(self.book)?;
+        self.live.adopt_saved(&sent, &saved);
+        for step in &mut self.applied {
+            if let AppliedStep::Text { before, after, .. } = step {
+                before.adopt_saved(&sent, &saved);
+                after.adopt_saved(&sent, &saved);
             }
         }
         Ok(())
@@ -675,8 +696,9 @@ impl EditingSession {
         };
         self.manifest = book.manifest.clone();
         let (caret_before, caret_after) = carets(&working);
-        // One entry holds every applied step; the forward changes are the text
-        // steps' changes, in order.
+        // One entry holds every applied step. Without a structural step the forward
+        // changes are the text steps' changes, in order; with one, those count in
+        // texts between the two states, and the page needs the net change.
         let mut recorded = Vec::with_capacity(applied.len());
         let mut changes = Vec::new();
         for step in applied {
@@ -692,9 +714,13 @@ impl EditingSession {
                 AppliedStep::Structure(command) => recorded.push(Step::Structure(command)),
             }
         }
+        let structure_changed = has_structure(&recorded);
+        if structure_changed {
+            changes = net_changes(&self.live, &working);
+        }
         let report = ChangeReport {
             chapters: changes.clone(),
-            structure_changed: has_structure(&recorded),
+            structure_changed,
         };
         self.live = working;
         let unwritten_text = !unwritten.is_empty() || unwritten_items;

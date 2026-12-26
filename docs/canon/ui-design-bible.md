@@ -49,6 +49,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 | Token | Paper (default) | Night | Light |
 |---|---|---|---|
 | `page.desk` | `var(--view-bg-color)` in dark scheme, `#2a2928` otherwise | `#191919` | `#efede8` |
+| `page.desk-ink` (a message on the desk where there is no sheet) | `page.sheet` | `page.ink` | `page.ink` |
 | `page.sheet` | `#fbfaf7` | `#232221` | `#fbfaf7` |
 | `page.ink` | `#1c1c1c` (16.3:1) | `#d6d2c6` (10.5:1) | `#1c1c1c` (16.3:1) |
 | `page.ink-muted` (chapter heads, scene marks, captions) | `#6a665e` (5.5:1) | `#918b7d` (4.7:1) | `#6a665e` (5.5:1) |
@@ -358,6 +359,7 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 | Release notes, donation | Only in `AdwAboutDialog` (UX-10). No "What's new" pop-up. |
 
 <!-- CANON GAP (FR-29, FR-30, Milestone 11): the bible has no preview and does not say where the progress sits beside the save state. Decision: 2026-12-26, assumed. The preview is an `AdwDialog` titled "Preview": one page on the desk with the sheet shadow, a page number field between Previous page and Next page at the bottom, Export… at the start of the header. The progress is an `.osd.toolbar` box right above the corner status, with a spinner, "Exporting…" and Cancel. An export failure is an `AdwBanner` with "Show Details", gone once the details are read or another export starts. A finished export is a toast with Open. -->
+<!-- CANON GAP (FR-29, Milestone 11): the bible had no colour for a message on the desk, such as the wait for the preview; the chrome's colour is dark on dark in the light scheme. Decision: 2026-12-26, assumed. `page.desk-ink` (4.1) takes the value of a token that the profile already has. -->
 <!-- CANON GAP (FR-29, PAG-04, Milestone 11): the PDF and the preview use Libertinus Serif, not Gelasio (4.3), until the application ships Gelasio, and have no drop cap. Decision: 2026-12-26, assumed. -->
 <!-- CANON GAP (OQ-M6-14, FR-35, FR-82): 6.8 has no pattern for a refused action. Decision: 2026-12-23, short AdwToast without Undo, announced politely, wording per refusal. -->
 <!-- CANON GAP (OQ-M6-QA-14, FR-63, FR-82): 6.8 gives AdwBanner one "Show details" action, and the failure classes need up to three (Keep my text, Load the file and reapply my edits, Show details). Decision: 2026-12-23, first action as the banner button, the others in a menu button beside it. -->

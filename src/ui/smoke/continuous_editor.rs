@@ -19,7 +19,7 @@
 //! engine and no screen reader, and the accessibility readback reads GTK's own
 //! accessible tree, which is the source the AT-SPI bridge exports.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -996,6 +996,7 @@ fn formatting_and_enter_gestures(app: &adw::Application) {
     rig.finish();
 
     enter_gestures(app);
+    widgets_leave_before_their_text(app);
 }
 
 /// The marks shown at the scene breaks of the buffer, in order. A break whose
@@ -1016,6 +1017,56 @@ fn scene_marks(editor: &BookEditor) -> Vec<String> {
         at.forward_char();
     }
     marks
+}
+
+/// A widget in the text leaves the page before GTK deletes its character, for a
+/// command and for the author's own deletion. Left to GTK, it leaves in the middle
+/// of the deletion, and the application crashes when the pointer is over it.
+fn widgets_leave_before_their_text(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["A"]);
+    place_caret(&editor, 1);
+    enter(&editor);
+    enter(&editor);
+    commit(&editor, "B");
+    settle();
+    let buffer = editor.view().buffer();
+    // How many widgets each deletion of such a character found still in place.
+    let found = Rc::new(RefCell::new(Vec::new()));
+    let seen = found.clone();
+    buffer.connect_delete_range(move |buffer, start, end| {
+        if !buffer.slice(start, end, true).contains('\u{FFFC}') {
+            return;
+        }
+        let mut at = *start;
+        let mut widgets = 0;
+        // Every character of the range, for the anchors among them.
+        while at < *end {
+            widgets += at.child_anchor().map_or(0, |anchor| anchor.widgets().len());
+            at.forward_char();
+        }
+        seen.borrow_mut().push(widgets);
+    });
+    act(&rig.window, "undo");
+    act(&rig.window, "undo");
+    assert_eq!(scene_marks(&editor), Vec::<String>::new());
+    act(&rig.window, "redo");
+    settle();
+    assert_eq!(scene_marks(&editor), ["* * *"]);
+    let text = buffer_text(&editor);
+    let at = text.chars().position(|character| character == '\u{FFFC}');
+    let at = i32::try_from(at.expect("a scene break")).expect("an offset");
+    buffer.select_range(
+        &buffer.iter_at_offset(at - 1),
+        &buffer.iter_at_offset(at + 2),
+    );
+    buffer.delete_selection(true, true);
+    settle();
+    assert!(!buffer_text(&editor).contains('\u{FFFC}'));
+    assert_agree(&editor, "a deleted scene break");
+    assert_eq!(*found.borrow(), [0, 0], "widgets left in a deleted range");
+    drop(editor);
+    rig.finish();
 }
 
 /// Enter once, twice and three times make a paragraph, a scene break and a

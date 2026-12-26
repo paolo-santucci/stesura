@@ -8,8 +8,9 @@
 // Not yet read by the session; a later M5 task wires it in.
 
 use crate::document::{NoteRole, NoteTarget};
-use crate::manuscript::{Position, ReplaceOutcome};
+use crate::manuscript::{Manuscript, Position, ReplaceOutcome};
 use std::ops::Range;
+use std::sync::Arc;
 use uuid::Uuid;
 
 pub use crate::manuscript::ChapterChange;
@@ -114,6 +115,40 @@ impl ChangeReport {
     }
 }
 
+/// The text change of every chapter that `before` and `after` both hold, in the
+/// order of `after`: one range for a chapter, between what its two texts have in
+/// common at the start and at the end.
+///
+/// For an entry that mixes text steps with structural ones. The ranges of such
+/// steps count in texts between the two states, which no page ever shows; a
+/// range from here counts in `before`, and its inverse in `after`. Chapters that
+/// are the same allocation are not read.
+pub(super) fn net_changes(before: &Manuscript, after: &Manuscript) -> Vec<ChapterChange> {
+    let mut changes = Vec::new();
+    for new in after.chapters() {
+        let old = before.chapters().iter().find(|old| old.id() == new.id());
+        let Some(old) = old.filter(|old| !Arc::ptr_eq(old, new)) else {
+            continue;
+        };
+        let old: Vec<char> = old.body().visible_text().chars().collect();
+        let new_text: Vec<char> = new.body().visible_text().chars().collect();
+        if old == new_text {
+            continue;
+        }
+        let same = |(a, b): &(&char, &char)| a == b;
+        let head = old.iter().zip(&new_text).take_while(same).count();
+        // The common end stops where the common start does: a letter counts once.
+        let (old_rest, new_rest) = (old[head..].iter().rev(), new_text[head..].iter().rev());
+        let tail = old_rest.zip(new_rest).take_while(same).count();
+        changes.push(ChapterChange {
+            chapter: new.id(),
+            old: head..old.len() - tail,
+            new_len: new_text.len() - tail - head,
+        });
+    }
+    changes
+}
+
 impl HistoryStep {
     /// Builds a step from the caret and a report; `None` when the report
     /// touches no chapter, because then there is no place to reveal.
@@ -131,6 +166,7 @@ impl HistoryStep {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::markdown::parse_chapter;
 
     fn id(n: u128) -> Uuid {
         Uuid::from_u128(n)
@@ -155,6 +191,30 @@ mod tests {
     /// Length of a chapter after one change.
     fn apply_len(len: usize, change: &ChapterChange) -> usize {
         len - change.old.len() + change.new_len
+    }
+
+    /// A book with chapter `n` for the `n`th text, counted from 1.
+    fn book(texts: &[&str]) -> Manuscript {
+        let chapters = (1..).zip(texts);
+        let chapters = chapters.map(|(number, text)| parse_chapter(id(number), None, text));
+        Manuscript::new(chapters.collect()).expect("synthetic book")
+    }
+
+    #[test]
+    fn the_net_change_is_one_range_in_each_chapter_that_differs() {
+        let before = book(&["lume èè spento", "uguale", "aa", "solo prima"]);
+        let after = book(&["lume è🌱è spento", "uguale", "aaa"]);
+        let forward = net_changes(&before, &after);
+        // A repeated letter counts for the common start, not for the end too.
+        assert_eq!(forward, [change(id(1), 6..6, 1), change(id(3), 2..2, 1)]);
+        let back = net_changes(&after, &before);
+        assert_eq!(back, [change(id(1), 6..7, 0), change(id(3), 2..3, 0)]);
+    }
+
+    #[test]
+    fn a_shared_chapter_has_no_net_change() {
+        let text = book(&["uno", "due"]);
+        assert_eq!(net_changes(&text, &text.clone()), []);
     }
 
     #[test]

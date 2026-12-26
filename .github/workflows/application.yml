@@ -16,6 +16,7 @@ on:
       - 'deny.toml'
       - 'flatpak/**'
       - '.github/workflows/application.yml'
+      - '.github/already-tested.sh'
   pull_request:
 permissions:
   contents: read
@@ -25,27 +26,58 @@ concurrency:
 jobs:
   # A required check must always report. The pull_request trigger has no path
   # filter; this job decides whether the application jobs are relevant. They run
-  # in parallel, and `checks` reports their combined result.
+  # in parallel, and `checks` reports their combined result. After a merge the
+  # jobs are skipped when the pull request passed them on the same files; a run
+  # started by hand never skips them.
   changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       application: ${{ steps.filter.outputs.application }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # A failure here is an answer: run the jobs.
+      - id: tested
+        name: The pull request passed on these files
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh .github/already-tested.sh
+      # Pull requests read the caches of main, so a run that would fill them is
+      # not skipped. `release` is one of the last jobs to save its own.
+      - id: cache
+        name: Compiled dependencies of main
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@v5
+        with:
+          lookup-only: true
+          path: &cargo-paths |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-2-release-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - id: filter
         env:
+          REPEATED: ${{ github.event_name == 'push' && steps.tested.outcome == 'success' && steps.cache.outputs.cache-hit == 'true' }}
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [ "$REPEATED" = true ]; then
+            echo "application=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT" != pull_request ]; then
             echo "application=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq '^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|deny\.toml|src/|crates/|tests/|data/|design/icons/|po/|flatpak/|\.github/workflows/application\.yml$)'; then
+          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq '^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|deny\.toml|src/|crates/|tests/|data/|design/icons/|po/|flatpak/|\.github/workflows/application\.yml$|\.github/already-tested\.sh$)'; then
             echo "application=true" >> "$GITHUB_OUTPUT"
           else
             echo "application=false" >> "$GITHUB_OUTPUT"
@@ -81,10 +113,7 @@ jobs:
         name: Compiled dependencies
         uses: actions/cache@v5
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
+          path: *cargo-paths
           key: cargo-2-${{ github.job }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - name: Desktop integration tests
         run: |
@@ -99,6 +128,8 @@ jobs:
         run: python3 tests/test_features.py
       - name: Documentation contract
         run: python3 tests/test_documentation.py
+      - name: Rules for skipping a repeated run
+        run: python3 tests/test_already_tested.py
       - name: Shell host contract
         run: python3 tests/test_shell_hosts.py
       - name: Capture driver unit tests

@@ -259,7 +259,7 @@ class LicenceInventoryTests(unittest.TestCase):
 
 
 APT_PACKAGES = ("gettext", "xdotool", "locales")
-REQUIRED_PATHS = ("po/**", "deny.toml", "flatpak/**", "tests/**", "src/**", "crates/**")
+REQUIRED_PATHS = (".github/already-tested.sh", "po/**", "deny.toml", "flatpak/**", "tests/**", "src/**", "crates/**")
 FORBIDDEN_PATHS = ("docs/**", "**.md")
 CORE_TEST_FLOOR = 873
 AUDIT_COMMAND = "cargo deny --locked check advisories bans licenses sources"
@@ -360,6 +360,26 @@ def root_floor_violations(workflow):
     if int(floor[1]) < ROOT_TEST_FLOOR:
         return [f"root test floor {floor[1]} is below {ROOT_TEST_FLOOR}"]
     return []
+
+
+def repeated_run_violations(workflow):
+    """Only a push may skip the jobs, when they passed and main holds their cache."""
+    changes = workflow_jobs(workflow)["changes"]
+    found = []
+    if (
+        "REPEATED: ${{ github.event_name == 'push' && steps.tested.outcome == 'success' "
+        "&& steps.cache.outputs.cache-hit == 'true' }}\n"
+    ) not in changes:
+        found.append("changes: a run may be skipped without a passed run and a filled cache")
+    if not steps_running(changes, "sh .github/already-tested.sh"):
+        found.append("changes: nothing asks whether the pull request passed")
+    if not re.search(r"(?m)^          lookup-only: true$", changes):
+        found.append("changes: the cache is downloaded, not only looked up")
+    # Otherwise the lookup asks for a cache that no job saves, or for an old one.
+    keys = re.findall(r"(?m)^          key: (.*)$", workflow)
+    if len(keys) != 2 or keys[0] != keys[1].replace("${{ github.job }}", "release"):
+        found.append("changes: the cache looked up is not the one that release saves")
+    return found
 
 
 def workflow_steps(workflow):
@@ -562,6 +582,7 @@ def workflow_violations(workflow):
     return [
         *path_filter_violations(workflow),
         *job_graph_violations(workflow),
+        *repeated_run_violations(workflow),
         *apt_violations(workflow),
         *floor_violations(workflow),
         *root_and_script_violations(workflow),
@@ -631,6 +652,22 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("checks accepts other results when application is true", found)
         found = self.violations_after("*) exit 1 ;;", "*) exit 0 ;;")
         self.assertIn("checks accepts an unknown application value", found)
+
+    def test_skipping_without_a_filled_cache_is_rejected(self):
+        found = self.violations_after(" && steps.cache.outputs.cache-hit == 'true'", "")
+        self.assertIn("changes: a run may be skipped without a passed run and a filled cache", found)
+
+    def test_skipping_a_run_started_by_hand_is_rejected(self):
+        found = self.violations_after("REPEATED: ${{ github.event_name == 'push' && ", "REPEATED: ${{ ")
+        self.assertIn("changes: a run may be skipped without a passed run and a filled cache", found)
+
+    def test_skipping_without_asking_for_the_passed_run_is_rejected(self):
+        found = self.violations_after("run: sh .github/already-tested.sh", "run: true")
+        self.assertIn("changes: nothing asks whether the pull request passed", found)
+
+    def test_lookup_of_another_cache_is_rejected(self):
+        found = self.violations_after("key: cargo-2-release-", "key: cargo-1-release-")
+        self.assertIn("changes: the cache looked up is not the one that release saves", found)
 
     def test_docs_path_filter_is_rejected(self):
         found = self.violations_after(

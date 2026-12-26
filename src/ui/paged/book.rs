@@ -13,13 +13,14 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use stesura_core::manuscript::ChapterDocument;
-use stesura_core::manuscript::Manuscript;
+use stesura_core::manuscript::{Manuscript, PageSketch};
 use uuid::Uuid;
 
 use super::chapter::{log_refusal, ChapterPages, Piece, Place, Spot};
-use super::display::{paragraphs, Chip, Preedit};
+use super::display::{paragraphs, Chip, Preedit, Sketch};
+use super::sketches::NamedSketch;
 use super::typeset::Typesetter;
-use crate::ui::chapter_label::{heading, Heading};
+use crate::ui::chapter_label::{heading, section_name, sketch_name, Heading};
 use crate::ui::page_theme::PageTheme;
 
 /// Characters on a page of prose, to guess the pages of a chapter not set yet.
@@ -33,6 +34,8 @@ struct Slot {
     len: usize,
     /// The words of an input method in it.
     preedit: Option<Preedit>,
+    /// The sketches of its sections that stand on the page.
+    sketches: Vec<PageSketch>,
     pages: Option<ChapterPages>,
     /// `pages` are those of an older text.
     stale: bool,
@@ -122,6 +125,7 @@ impl BookPages {
                         document: document.clone(),
                         heading,
                         preedit: None,
+                        sketches: Vec::new(),
                         pages: None,
                         stale: true,
                         counted: None,
@@ -138,10 +142,65 @@ impl BookPages {
             at += slot.len;
             self.starts.push(at);
         }
+        changed |= self.take_sketches(book.page_sketches());
         self.book = Some(book);
         changed |= self.compose(preedit);
         self.renumber();
         changed
+    }
+
+    /// Gives each chapter its part of `sketches`, which are in reading order.
+    fn take_sketches(&mut self, sketches: Vec<PageSketch>) -> bool {
+        let mut sketches = sketches.into_iter().peekable();
+        let mut changed = false;
+        for slot in &mut self.slots {
+            let chapter = slot.document.id();
+            let mut own = Vec::new();
+            while let Some(sketch) = sketches.next_if(|next| next.chapter == chapter) {
+                own.push(sketch);
+            }
+            if slot.sketches != own {
+                slot.sketches = own;
+                slot.stale = true;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Every sketch of the book that stands on the page, in reading order.
+    pub(super) fn named_sketches(&self) -> Vec<NamedSketch> {
+        let mut found = Vec::new();
+        for (index, slot) in self.slots.iter().enumerate() {
+            if slot.sketches.is_empty() {
+                continue;
+            }
+            let book = self.book.as_ref();
+            let outline = book.and_then(|book| book.outline_of(slot.document.id()));
+            for sketch in &slot.sketches {
+                let section = outline
+                    .as_ref()
+                    .and_then(|chapter| chapter.section_at(sketch.start))
+                    .map_or(0, |section| section.place.index);
+                found.push(NamedSketch {
+                    sketch: Sketch::from(sketch),
+                    name: sketch_name(&section_name(index + 1, section)),
+                });
+            }
+        }
+        found
+    }
+
+    /// The sketches of the chapters that are set, with their page in the book and
+    /// their top on it.
+    pub(super) fn sketch_places(&self) -> Vec<(&Sketch, usize, f64)> {
+        let mut found = Vec::new();
+        for (index, slot) in self.slots.iter().enumerate() {
+            let first = self.first_page(index);
+            let own = slot.pages.iter().flat_map(ChapterPages::sketches);
+            found.extend(own.map(|(sketch, page, top)| (sketch, first + page, top)));
+        }
+        found
     }
 
     /// Shows the words of an input method where they belong now, and only there.
@@ -254,7 +313,7 @@ impl BookPages {
         };
         let before = slot.page_count();
         let head = self.typesetter.head_space(&slot.heading);
-        let text = paragraphs(&layout, slot.preedit.as_ref());
+        let text = paragraphs(&layout, slot.preedit.as_ref(), &slot.sketches);
         match ChapterPages::new(&self.typesetter, text, head, slot.pages.take()) {
             Ok(pages) => {
                 slot.counted = Some(pages.page_count());

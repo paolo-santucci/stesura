@@ -208,7 +208,7 @@ The third view is the Outline of the specification; its name in the interface is
 - Heading: `type.pane-heading`, 12 px start padding, 18 px top.
 - **BOOK** (left, structure): `.navigation-sidebar` list of the book's pages in order: editorial pages (title only), parts ("PART I" as `type.pane-heading` with the part's title under it) and chapters. A chapter row shows its number, title, word count and, under them, its outline note; an empty note shows the prompt "What happens here…" in `.dim-label` italics. The pane lists chapters only, never their sections (decision of 24 December 2026, as in NEO's Chapters pane).
 - **MARGIN** (right, marginalia of the current chapter): sections "Sections" (only with the Cards feature on; mockup 01 draws the older heading "Cards": the chapter's card and its section cards, the caret's section outlined in the system accent; OUT-08, NEO's cards beside the page), "Placeholders" (open ones first, with "Open" icon and label; a chapter without any shows one dim line with the shortcut, as in NEO), and "Darlings" (cut from this chapter, each with Restore). It has no link to the notes page: everything in the pane is read or edited there, as in NEO, and the view switcher opens the notes (owner decision of 26 December 2026; mockup 01 still draws the link). In the Outline it shows LOOSE CARDS instead.
-- Add actions sit at the bottom of each list as a flat row ("New Chapter", "New Loose Card"), never in the header bar (UX-14). "New Chapter" is also on Shift+Ctrl+N. MARGIN has no "New Placeholder" row, although mockup 01 draws it: a placeholder goes where the caret is, from Shift+Ctrl+X or the context menu of the text (owner decision of 26 December 2026). Its bottom row is "New Section", which adds an empty section to the current chapter; it comes with Milestone 8.
+- Add actions sit at the bottom of each list as a flat row ("New Chapter", "New Loose Card"), never in the header bar (UX-14). "New Chapter" is also on Shift+Ctrl+N. MARGIN has no "New Placeholder" row, although mockup 01 draws it: a placeholder goes where the caret is, from Shift+Ctrl+X or the context menu of the text (owner decision of 26 December 2026). Its bottom row is "New Section", which adds an empty section after the caret's, with or without the Cards feature. The author goes on in its sketch in the pane or, without cards, on the page. The row is not shown beside the Structure view, which has its own commands.
 - **Names of the structure views and of the section cards** (approved by the owner on 25 and 26 December 2026; the word "scheda" is not used in the interface):
 
   | Where | English | Italian |
@@ -221,7 +221,10 @@ The third view is the Outline of the specification; its name in the interface is
   | The note of a chapter or of a section, in every view (OUT-02, OUT-08) | Sketch | Traccia |
   | Prompt of an empty sketch | What happens in this section? | Che cosa succede in questa sezione? |
 
-  The sketch of a section is also shown in grey on the page; that of a chapter is not.
+  The sketch of a section is also shown in grey on the page (6.4); that of a chapter is not.
+- **Cards in MARGIN**: `.card` with 6 px 10 px padding, 6 px apart; the name (`.heading`: number and title of the chapter, first words of a section on one line) and the sketch under it, edited in place. The caret's section and the card with the focus have a 2 px outline in the system accent. A click on the name, and Ctrl+Enter in the sketch, go to the text. A card that takes the focus brings the caret to its section. The group is hidden beside the Structure view.
+
+<!-- CANON GAP (M8, mockup 01): the mockup gives sections a title; the format has none. Decision: 2026-12-26, assumed: the first words of the text in quotes, or "Section 2" while it is empty, as on the Corkboard. -->
 - Labels of buttons and menu items use header capitalisation, as the HIG asks ("New Chapter", "Move Up"); decision of 24 December 2026. The build still says "New chapter", "Move up" and "Move down" and is aligned when those widgets are next touched.
 - **Adding other pages (DOC-04).** The "New Chapter" row is an `AdwSplitButton` with the `.flat` style: the button adds a chapter after the caret's chapter, and its arrow opens a `GtkPopoverMenu` with the other ten kinds in three groups. Story pages, with no heading: Unnumbered Chapter, Part, Prologue, Epilogue. "Front of the Book": Copyright, Dedication, Epigraph, Contents. "Back of the Book": Acknowledgments, About the Author. Every item has an access key. Contents is left out of the menu while the book has one (one per book, and NAT-07 forbids items that do not apply).
 - **Where a new page goes.** The app picks the place, so the author does not aim at a gap: Copyright, Dedication, Epigraph and Contents go to the front in that order; a prologue before the first chapter; an epilogue after the last chapter; Acknowledgments and About the Author at the end; an unnumbered chapter after the caret's chapter; a part before the caret's chapter, which becomes its first chapter. The new row is scrolled into view with the caret on its page. Adding is one history step, so Undo removes it; when the app placed the page away from the caret's chapter (front, back, prologue, epilogue) an `AdwToast` names it and offers Undo (6.8), and a plain new chapter shows no toast. The author can then move the page anywhere (next rule): the order is proposed, never enforced.
@@ -247,7 +250,11 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Typewriter scrolling | Active line held at 45 % of the viewport height. |
 | Read-only content (unsupported inline elements, §14.2) | Shown as an inline block with `page.ink-muted` label "Kept as in the file" and a dashed 1 px edge; focusable, announced as read-only. |
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
+| Empty section with a sketch (OUT-08) | The sketch stands on the empty line: body font italic, `page.ink-muted`, `type.body.line-height`; the caret is in front of it. Hidden while an input method composes there. |
+| Section being written from its sketch (OUT-08) | The sketch goes 0.5 em under the last paragraph of the section and moves down with it. "Dismiss" at the end of its first line, 0.8 em in `page.ink-muted`, or Shift+Ctrl+K, takes it off the page; it stays in the other views. |
 | Saving error | Never on the page; see 6.8. |
+
+<!-- CANON GAP (M8, OUT-08): no mockup shows the sketch on the page. Decision: 2026-12-26, assumed: the two states above; a sketch written for a section that already has text does not appear on the page; dismissing is saved with the book and is one Undo step; it does not depend on the Cards feature. -->
 
 Chapter title (TIT-02): a click or a tap on the chapter head opens the rename popover under it, the same as F2, and leaves the caret where it is. The head shows the pointer cursor and the tooltip "Rename chapter".
 <!-- CANON GAP (TIT-02): no mockup shows how the page offers the chapter title. Decision: 2026-12-25, assumed: the head itself is the control. -->
@@ -264,19 +271,32 @@ Placeholders (4.2): the page draws a placeholder as a mark with its reminder tex
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
-### 6.5 Outline cards (OUT, ROW)
+### 6.5 The Corkboard (cards; OUT, ROW)
+
+One of the two faces of the Structure view, there while the Cards feature is on. With both faces the view has, over its top right corner, a switch Corkboard / Outline and, on the Corkboard, a menu with the zoom.
 
 | Part | Token |
 |---|---|
 | Card surface | `#f4f1e8` on Paper/Light, `#2b2a28` on Night; ink `#1c1c1c` / `#d6d2c6` |
-| Card head | `page.sheet`, title in body font 1.05 em |
+| Card head | `page.sheet`, padding 8/12 px, title in body font 1.05 em; a chapter title takes the lines it needs, the opening words of a section one line |
 | Secondary text | `#6f6a5e` (4.8:1) / `#a39d8f` |
 | Chapter mark | Drop-cap font of the book, `#7a6538` / `page.ornament` |
 | Radius / padding | `radius.card` / 12 px |
 | Card width | 220 px × card zoom (50–150 %) |
-| Grid gap | 12 px |
+| Grid gap | 12 px; 30 px between chapters and beside the board |
+| Place to drop | 4 px bar of the system accent on the side of the card; all round it when the drop goes into the chapter |
 
-Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a focusable grid item announced as "Chapter ⟨n⟩, ⟨title⟩, ⟨k⟩ scenes" or "Scene ⟨title⟩".
+Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Chapter ⟨n⟩, section ⟨m⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+
+Keys: those of 6.5.1, except that Tab goes to the next card and Enter on a section opens the next section, until one is left blank (OUT-03). Ctrl+] makes a chapter a section and Ctrl+[ a section a chapter, in both faces. The arrow keys go from the edge of a field to the card on that side.
+
+Drop: a section beside a section goes there, on a chapter card to the end of that chapter, between two chapters it becomes a chapter. A chapter on the middle half of another chapter card becomes a section of it, and elsewhere goes before or after it. The only section of a chapter takes the chapter along.
+
+<!-- CANON GAP (M8, mockup 15): the mockup gives sections a title; the format has none. The head of a section card shows the first words of its text, or "Section n" while it has no text. Decision: 2026-12-26, assumed. -->
+
+<!-- CANON GAP (M8, mockup 15): every card has a small button Go to Text (OUT-02), which the mockup does not show; without it a pointer has only the context menu. Decision: 2026-12-26, assumed. -->
+
+<!-- CANON GAP (M8, mockup 15): the zoom of the cards is the zoom of the page, held between 50 and 150 %, so Ctrl++ and Ctrl+- act in both. Decision: 2026-12-26, assumed. -->
 
 ### 6.5.1 Outline list (OUT-04, mockup 16)
 

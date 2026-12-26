@@ -5,7 +5,7 @@ use std::ops::Range;
 use gtk::glib;
 use stesura_core::layout::{Line, Pagination};
 
-use super::display::Paragraph;
+use super::display::{Paragraph, Sketch};
 use super::typeset::{pixels, SetParagraph, Typesetter};
 
 /// A place in a chapter: the line, and the page and height it has.
@@ -231,6 +231,21 @@ impl ChapterPages {
             line += count;
         }
         pieces
+    }
+
+    /// The sketches of the chapter with their page and their top on it. One that
+    /// the words of an input method cover is left out.
+    pub(super) fn sketches(&self) -> impl Iterator<Item = (&Sketch, usize, f64)> {
+        let sets = self.sets.iter().zip(&self.first_lines);
+        sets.filter_map(|(set, first)| {
+            let sketch = set.paragraph.sketch.as_ref()?;
+            if sketch.is_blank && set.paragraph.preedit.is_some() {
+                return None;
+            }
+            let line = first + set.lines.len() - 1;
+            let top = self.origin(line) + pixels(set.lines.last()?.top) + set.sketch_top();
+            Some((sketch, self.line_page(line), top))
+        })
     }
 
     /// The placeholder shown at character `at` of the chapter.

@@ -7,6 +7,7 @@
 use super::{count_words, Manuscript, Position};
 use crate::document::model::{ChapterDocument, SectionId, SectionMark};
 use crate::document::{ItemLists, SectionNote};
+use std::ops::Range;
 use uuid::Uuid;
 
 /// Scalars of a section's text that [`OutlineSection::opening`] keeps at most.
@@ -37,6 +38,22 @@ pub struct OutlineSection {
     pub dismissed: bool,
     /// The first words of the text on one line, empty while there are none.
     pub opening: String,
+}
+
+/// A sketch that stands on the page: in place of the text of a section that has
+/// none, or under the text the author is writing from it, until they close it
+/// (OUT-08). It is no part of the text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageSketch {
+    pub section: SectionId,
+    pub chapter: Uuid,
+    /// Scalar offset in the chapter of the first letter of the section.
+    pub start: usize,
+    /// Scalar offset of the end of its text.
+    pub end: usize,
+    /// The section has no text yet.
+    pub is_blank: bool,
+    pub text: String,
 }
 
 /// One chapter as the outline shows it.
@@ -86,6 +103,53 @@ impl Manuscript {
         Some(self.outline_entry(found))
     }
 
+    /// The sketches that stand on the page, in reading order: those of sections
+    /// that the author has not closed. Only chapters with one are read.
+    #[must_use]
+    pub fn page_sketches(&self) -> Vec<PageSketch> {
+        let open = |record: &&SectionNote| !record.dismissed && record.card.offsets().len() > 0;
+        if !self.items().sections().iter().any(|record| open(&record)) {
+            return Vec::new();
+        }
+        let mut found = Vec::new();
+        for chapter in self.chapters() {
+            let starts = chapter.section_starts();
+            let marks = starts.iter().map(|(_, mark)| mark);
+            let holds = marks.into_iter().any(|mark| match mark {
+                SectionMark::Marked(id) => self.items().section(*id).is_some_and(|r| open(&r)),
+                SectionMark::Unmarked => false,
+            });
+            if !holds {
+                continue;
+            }
+            let text: Vec<char> = chapter.body().visible_text().chars().collect();
+            for (index, (_, mark)) in starts.iter().enumerate() {
+                let SectionMark::Marked(id) = mark else {
+                    continue;
+                };
+                let Some(record) = self.items().section(*id).filter(|record| open(record)) else {
+                    continue;
+                };
+                let own = extent_of(&starts, index, text.len());
+                // Two breaks in a row, as another program may write them, leave no
+                // line between them for the sketch to stand on.
+                let next = starts.get(index + 1);
+                if next.is_some_and(|(next, _)| *next < own.start + 2) {
+                    continue;
+                }
+                found.push(PageSketch {
+                    section: *id,
+                    chapter: chapter.id(),
+                    start: own.start,
+                    end: own.end,
+                    is_blank: text[own.clone()].iter().all(|c| c.is_whitespace()),
+                    text: record.card.visible_text(),
+                });
+            }
+        }
+        found
+    }
+
     /// The place of the first letter of section `id`, or `None` when no chapter
     /// holds the section.
     #[must_use]
@@ -133,23 +197,28 @@ fn record_of(items: &ItemLists, id: Option<SectionId>) -> Option<&SectionNote> {
     id.and_then(|id| items.section(id))
 }
 
+/// The text of section `index` of a chapter whose text has `len` scalars.
+fn extent_of(starts: &[(usize, SectionMark)], index: usize, len: usize) -> Range<usize> {
+    // The first letter follows the separator of the break, and the last one
+    // precedes the separator of the next break.
+    let start = if index == 0 {
+        0
+    } else {
+        (starts[index].0 + 1).min(len)
+    };
+    let next = starts.get(index + 1);
+    let end = next.map_or(len, |(next, _)| next.saturating_sub(2));
+    start..end.max(start)
+}
+
 /// Every section of `chapter`, whose visible text is `text`.
 fn sections_of(chapter: &ChapterDocument, text: &[char], items: &ItemLists) -> Vec<OutlineSection> {
     let starts = chapter.section_starts();
     let mut sections = Vec::with_capacity(starts.len());
-    for (index, (opened, mark)) in starts.iter().enumerate() {
-        // The first letter follows the separator of the break, and the last one
-        // precedes the separator of the next break.
-        let start = if index == 0 {
-            0
-        } else {
-            (opened + 1).min(text.len())
-        };
-        let end = starts
-            .get(index + 1)
-            .map_or(text.len(), |(next, _)| next.saturating_sub(2))
-            .max(start);
-        let own = &text[start..end];
+    for (index, (_, mark)) in starts.iter().enumerate() {
+        let extent = extent_of(&starts, index, text.len());
+        let start = extent.start;
+        let own = &text[extent];
         let id = match mark {
             SectionMark::Marked(id) => Some(*id),
             SectionMark::Unmarked => None,
@@ -243,6 +312,50 @@ mod tests {
         assert_eq!(text[chapter.sections[1].start], 'c');
         let at = |offset| chapter.section_at(offset).unwrap().place.index;
         assert_eq!([at(0), at(2), at(5), at(7)], [0, 0, 1, 1]);
+    }
+
+    #[test]
+    fn a_section_without_a_line_has_no_sketch_on_the_page() {
+        let source = format!("ab\n\n***\n\n[]{{#s-{}}}\n\n***\n\ncd", id(8));
+        let book = book(&source, &[(8, "nowhere")]);
+        assert_eq!(book.outline()[0].sections.len(), 3);
+        assert_eq!(book.page_sketches(), []);
+    }
+
+    #[test]
+    fn a_sketch_stands_on_the_page_until_it_is_closed() {
+        let marked = |n: u128| format!("[]{{#s-{}}}", id(n));
+        let source = format!(
+            "ab\n\n***\n\n{}\n\ncd\n\nef\n\n***\n\n{}\n\n",
+            marked(8),
+            marked(9)
+        );
+        let mut book = book(&source, &[(8, "under"), (9, "in place")]);
+        let text: Vec<char> = book.project().text.chars().collect();
+        let seen: Vec<_> = book
+            .page_sketches()
+            .into_iter()
+            .map(|s| {
+                (
+                    text[s.start..s.end].iter().collect::<String>(),
+                    s.is_blank,
+                    s.text,
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("cd\nef".to_owned(), false, "under".to_owned()),
+                (String::new(), true, "in place".to_owned())
+            ]
+        );
+        let mut sections = book.items().sections().to_vec();
+        sections[0].dismissed = true;
+        let items = book.items().with_sections(sections).unwrap();
+        book.set_items(items);
+        let left: Vec<_> = book.page_sketches().into_iter().map(|s| s.text).collect();
+        assert_eq!(left, ["in place"]);
     }
 
     #[test]

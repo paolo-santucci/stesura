@@ -27,6 +27,12 @@ pub(in crate::ui) const MAIN_MENU_HOST: &str = "main-menu";
 /// The host id of the row menu; group slots are `row-menu.<group>`.
 pub(in crate::ui) const ROW_MENU_HOST: &str = "row-menu";
 
+/// The host id of the faces of the structure view; slot id of its items.
+pub(in crate::ui) const STRUCTURE_HOST: &str = "structure";
+/// The host id of the ways to show the sections of a chapter in the MARGIN pane;
+/// slot id of its items.
+pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
+
 /// The order given to an id the table does not list: after every ranked id.
 pub(in crate::ui) const UNRANKED: u32 = u32::MAX;
 
@@ -103,6 +109,10 @@ pub(in crate::ui) const VIEW_ORDER: &[(&str, u32)] = &[
 /// The MARGIN sections (bible 6.3).
 pub(in crate::ui) const MARGIN_ORDER: &[(&str, u32)] =
     &[("cards", 100), ("placeholders", 200), ("darlings", 300)];
+
+/// The faces of the structure view (mockups 15 and 16): the first one is shown
+/// until the author chooses.
+pub(in crate::ui) const FACE_ORDER: &[(&str, u32)] = &[("corkboard", 100), ("list", 200)];
 
 /// The pages of the Preferences window.
 pub(in crate::ui) const PREFERENCES_ORDER: &[(&str, u32)] = &[

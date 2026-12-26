@@ -14,6 +14,7 @@
 //! | `typeset` | the lines of a paragraph, set with Pango |
 //! | `chapter`, `book` | the pages of a chapter and of the book |
 //! | `view` | the widget: its state, layout, scroll and headings |
+//! | `sketches` | the sketches of the sections, over the text |
 //! | `draw`, `input`, `pointer`, `compose`, `accessible` | what the widget does |
 
 mod accessible;
@@ -25,6 +26,7 @@ mod draw;
 mod geometry;
 mod input;
 mod pointer;
+mod sketches;
 mod typeset;
 mod view;
 

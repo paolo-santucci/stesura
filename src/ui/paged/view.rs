@@ -3,7 +3,8 @@
 //! [`PagedView`] shows the shared buffer; it owns no text, no caret and no
 //! history. The other files of the module add to it what an author does with it:
 //! `draw` paints, `input` moves the caret and edits, `pointer` follows the mouse,
-//! `compose` talks to the input method and `accessible` to assistive technologies.
+//! `compose` talks to the input method, `sketches` puts the sketches of the sections
+//! on the pages and `accessible` answers to assistive technologies.
 //!
 //! # How a change reaches the screen
 //!
@@ -35,6 +36,7 @@ use super::book::BookPages;
 use super::chapter::Spot;
 use super::display::Preedit;
 use super::geometry::{reveal, Area, Desk, PageSize, Spread, SHEET_GAP};
+use super::sketches::SketchWidgets;
 use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
 use crate::ui::hosts::page_host::PageText;
@@ -115,6 +117,7 @@ pub(super) mod imp {
         /// An allocation is setting the adjustments.
         pub(super) placing: Cell<bool>,
         pub(super) heads: RefCell<Vec<Head>>,
+        pub(in crate::ui::paged) sketches: RefCell<Vec<SketchWidgets>>,
         /// Handlers on objects that outlive the widget.
         pub(super) connections: RefCell<Vec<(glib::Object, glib::SignalHandlerId)>>,
     }
@@ -147,6 +150,7 @@ pub(super) mod imp {
                 middle: Cell::new(0.5),
                 placing: Cell::new(false),
                 heads: RefCell::default(),
+                sketches: RefCell::default(),
                 connections: RefCell::default(),
             }
         }
@@ -209,6 +213,7 @@ pub(super) mod imp {
             for head in self.heads.borrow().iter() {
                 self.obj().snapshot_child(&head.label, snapshot);
             }
+            self.obj().paint_sketches(snapshot);
         }
 
         fn system_setting_changed(&self, setting: &gtk::SystemSetting) {
@@ -387,8 +392,11 @@ impl PagedView {
         };
         if changed {
             self.sync_heads();
+            self.sync_sketches();
             self.queue_allocate();
             self.queue_draw();
+        } else if imp.reveal.get().is_some() {
+            self.queue_allocate();
         }
     }
 
@@ -437,7 +445,13 @@ impl PagedView {
         if is_first {
             self.start_at_page_of(caret);
         }
-        let wanted = imp.reveal.take();
+        // Old pages do not know the place of the new caret: at the end of a chapter
+        // it would be taken for the start of the next. `sync` asks again.
+        let wanted = if imp.stale.get() {
+            None
+        } else {
+            imp.reveal.take()
+        };
         let (top, pages) = self.place_window(&desk, height, wanted, caret);
         let left = self.place_across(&desk, width, wanted, caret);
 
@@ -449,6 +463,7 @@ impl PagedView {
         configure(&imp.hadjustment, left, desk.width(), width);
         imp.placing.set(false);
         self.place_heads(&desk);
+        self.place_sketches(&desk);
         self.place_input_method();
         self.queue_measuring();
         self.queue_draw();

@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
-use stesura_core::manuscript::Manuscript;
+use stesura_core::manuscript::{Manuscript, SectionId};
 use uuid::Uuid;
 
 use super::ordered::{Keyed, Ordered};
@@ -41,6 +41,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) paste: Rc<dyn Fn(Result<String, glib::Error>)>,
     /// Asks for the title of a chapter; the area is that of its heading.
     pub(in crate::ui) rename: Rc<dyn Fn(Uuid, gdk::Rectangle)>,
+    /// Takes the sketch of a section off the page.
+    pub(in crate::ui) dismiss_sketch: Rc<dyn Fn(SectionId)>,
     /// What the context menu has after the entries of every text.
     pub(in crate::ui) menu: gio::Menu,
     /// Where the layout is shown.

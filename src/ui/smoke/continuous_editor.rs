@@ -446,7 +446,7 @@ fn press(editor: &BookEditor, key: gtk::gdk::Key, text: &str) -> bool {
     handled
 }
 
-fn enter(editor: &BookEditor) -> bool {
+pub(super) fn enter(editor: &BookEditor) -> bool {
     press(editor, gtk::gdk::Key::Return, "\n")
 }
 

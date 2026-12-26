@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 01:03+0000\n"
+"POT-Creation-Date: 2026-12-26 01:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -298,6 +298,10 @@ msgid "Send the selection to Darlings"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Dismiss the sketch on the page"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr ""
 
@@ -382,7 +386,8 @@ msgstr ""
 msgid "Book"
 msgstr ""
 
-#: src/ui/book_pane.rs src/ui/outline_list.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr ""
 
@@ -654,11 +659,16 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: src/ui/outline_list.rs
+#: src/ui/outline_face.rs src/ui/outline_list.rs
 msgid "Outline"
 msgstr ""
 
-#: src/ui/outline_list.rs
+#: src/ui/outline_face.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgstr ""
+
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "What happens in this section?"
 msgstr ""
 
@@ -667,17 +677,46 @@ msgctxt "the first words of a text"
 msgid "“{text}”"
 msgstr ""
 
-#: src/ui/outline_list.rs src/ui/chapter_label.rs
-msgid "Untitled chapter"
-msgstr ""
-
-#: src/ui/outline_list.rs src/ui/structure_view.rs
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
+#: src/ui/cards/side.rs
 msgid "Go to Text"
 msgstr ""
 
 #: src/ui/outline_list.rs
 msgctxt "go to a chapter or a section"
 msgid "Go to {place}"
+msgstr ""
+
+#: src/ui/title_field.rs src/ui/chapter_label.rs
+msgid "Untitled chapter"
+msgstr ""
+
+#: src/ui/cards.rs src/ui/cards/board.rs
+msgid "Corkboard"
+msgstr ""
+
+#: src/ui/cards.rs
+msgid "Chapters and sections as cards in the Structure view"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgid "{count} section"
+msgid_plural "{count} sections"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/cards/card.rs
+msgctxt "the foot of a card"
+msgid "{sections} · {words}"
+msgstr ""
+
+#: src/ui/cards/card.rs src/ui/cards/side.rs
+msgid "Section {number}"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "a card, spoken"
+msgid "{name}, {counts}"
 msgstr ""
 
 #: src/ui/structure_edit.rs
@@ -706,6 +745,10 @@ msgid "Make a section a chapter"
 msgstr ""
 
 #: src/ui/structure_keys.rs
+msgid "Make a chapter a section"
+msgstr ""
+
+#: src/ui/structure_keys.rs
 msgid "Move up"
 msgstr ""
 
@@ -717,7 +760,7 @@ msgstr ""
 msgid "Go to the text"
 msgstr ""
 
-#: src/ui/structure_view.rs
+#: src/ui/structure_view.rs src/ui/section_pane.rs
 msgid "New Section"
 msgstr ""
 
@@ -730,8 +773,24 @@ msgid "Make It a Chapter"
 msgstr ""
 
 #: src/ui/structure_view.rs
-msgid ""
-"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+msgid "Zoom In"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "Zoom Out"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "Reset Zoom"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "Zoom"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgctxt "zoom"
+msgid "{percent} %"
 msgstr ""
 
 #: src/ui/book_editor.rs
@@ -1073,6 +1132,14 @@ msgstr ""
 
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
+msgstr ""
+
+#: src/ui/section_pane.rs
+msgid "Sections"
+msgstr ""
+
+#: src/ui/sketch_notes.rs
+msgid "Dismiss"
 msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs

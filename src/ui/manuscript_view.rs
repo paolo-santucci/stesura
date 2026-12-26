@@ -177,7 +177,9 @@ mod imp {
         /// the two handlers.
         pub(super) vadjustment: RefCell<Option<(gtk::Adjustment, [glib::SignalHandlerId; 2])>>,
         /// Told, on an idle, that the sheets may have moved.
-        pub(super) layout_listener: RefCell<Option<Rc<dyn Fn()>>>,
+        pub(super) layout_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
+        /// The space a note takes under the text of each chapter; none past its end.
+        pub(super) end_spaces: RefCell<Vec<i32>>,
         /// True while that idle is queued, so many changes make one call.
         pub(super) layout_queued: Cell<bool>,
     }
@@ -191,7 +193,8 @@ mod imp {
                 paste_handler: RefCell::default(),
                 copy_handler: RefCell::default(),
                 vadjustment: RefCell::default(),
-                layout_listener: RefCell::default(),
+                layout_listeners: RefCell::default(),
+                end_spaces: RefCell::default(),
                 layout_queued: Cell::new(false),
             }
         }
@@ -384,10 +387,10 @@ mod imp {
             self.queue_layout_notice();
         }
 
-        /// Asks for one call of the layout listener on an idle that runs before
+        /// Asks for one call of the layout listeners on an idle that runs before
         /// the next frame; does nothing without a listener or while one is queued.
         pub(super) fn queue_layout_notice(&self) {
-            if self.layout_listener.borrow().is_none() || self.layout_queued.replace(true) {
+            if self.layout_listeners.borrow().is_empty() || self.layout_queued.replace(true) {
                 return;
             }
             let weak = self.obj().downgrade();
@@ -396,9 +399,9 @@ mod imp {
                     let imp = view.imp();
                     imp.layout_queued.set(false);
                     imp.sync_sheet_fill();
-                    // The borrow ends before the listener runs: it may reach back.
-                    let listener = imp.layout_listener.borrow().clone();
-                    if let Some(listener) = listener {
+                    // The borrow ends before a listener runs: it may reach back.
+                    let listeners = imp.layout_listeners.borrow().clone();
+                    for listener in listeners {
                         listener();
                     }
                 }
@@ -431,11 +434,13 @@ mod imp {
                 let buffer = view.buffer();
                 marks.iter().map(|mark| buffer.iter_at_mark(mark)).collect()
             };
-            let blank = sheet_fill::sync(view.upcast_ref(), &starts, &sizes, |iter| {
-                view.chapter_gap_at(iter)
-            });
+            let gap_above = |iter: &gtk::TextIter| view.chapter_gap_at(iter);
+            let note_below = |index| view.end_space(index);
+            let blank = sheet_fill::sync(view.upcast_ref(), &starts, &sizes, gap_above, note_below);
             if let Some(blank) = blank {
-                let margin = (below + f64::from(theme.desk_top) * zoom + blank).round() as i32;
+                let note = f64::from(view.end_space(starts.len().saturating_sub(1)));
+                let desk = f64::from(theme.desk_top) * zoom;
+                let margin = (below + desk + blank + note).round() as i32;
                 if view.bottom_margin() != margin {
                     view.set_bottom_margin(margin);
                 }
@@ -548,11 +553,26 @@ impl ManuscriptView {
         self.imp().queue_layout_notice();
     }
 
-    /// Sets the function called, once on an idle, after a change that may have
+    /// Calls `listener`, once on an idle, after a change that may have
     /// moved the sheets: the layout (width, zoom, theme), the buffer, the chapter
-    /// marks or the scroll position. The owner places the chapter heads there.
+    /// marks or the scroll position. What stands on the page is placed there.
     pub(super) fn connect_layout_changed(&self, listener: impl Fn() + 'static) {
-        self.imp().layout_listener.replace(Some(Rc::new(listener)));
+        let listeners = &self.imp().layout_listeners;
+        listeners.borrow_mut().push(Rc::new(listener));
+    }
+
+    /// Keeps `spaces` pixels of paper free under the text of each chapter, in book
+    /// order, for a note that stands there. A chapter past the end has none.
+    pub(super) fn set_end_spaces(&self, spaces: Vec<i32>) {
+        if *self.imp().end_spaces.borrow() != spaces {
+            self.imp().end_spaces.replace(spaces);
+            self.buffer_applied();
+        }
+    }
+
+    fn end_space(&self, chapter: usize) -> i32 {
+        let spaces = self.imp().end_spaces.borrow();
+        spaces.get(chapter).copied().unwrap_or(0)
     }
 
     /// The page theme in use, for the owner of the chapter heads.
@@ -637,7 +657,8 @@ impl ManuscriptView {
                 // GTK reports no height for a paragraph it has not laid out yet.
                 bottom: text_bottom
                     .unwrap_or_default()
-                    .max(f64::from(last.y() + last.height())),
+                    .max(f64::from(last.y() + last.height()))
+                    + f64::from(self.end_space(index)),
             },
         ))
     }

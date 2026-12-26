@@ -1868,6 +1868,8 @@ Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; M
 
 | Mockup | Result | Detail |
 |---|---|---|
+| 01 | CANON GAP | Lane 8-D, build with the Cards feature. The cards of the chapter and of its sections are at the top of MARGIN, the caret's section outlined, and the row at the bottom is New Section instead of the superseded New Placeholder. A section has no title, so its card shows its first words; decision assumed 2026-12-26, design bible 6.3. The heading is Sections, not Cards (owner). The number of the chapter is in the ink of the pane, not gold. Not delivered yet: the "today" count (M14), the drop cap, parts and the dedication (M13), Find (M9 or later). |
+| 15 | CANON GAP | Lane 8-C, build with the Cards feature. A section has no title, so its card shows its first words; a button Go to Text is on every card; the zoom button shows the zoom of the page (100 % here, 90 % in the mockup); decisions assumed 2026-12-26, design bible 6.5. Loose cards pane and its toggle: not delivered yet, M14. The first card is highlighted instead of a section because the capture focuses the chapter. The rest matches: a group for each chapter, indented continuation rows, number, title, sketch, count, switch at the top right. |
 | 16 | CANON GAP | A section has no title in the format, so its line is its sketch; decision assumed 2026-12-26, design bible 6.5.1. The switch Cards / List comes with lane 8-C, parts and the dedication with M13. The rest matches: number, title, sketch, words, highlighted line, hint. |
 
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
@@ -1942,6 +1944,27 @@ Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-
 
 **Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.
 
+## The Corkboard, lane 8-C (2026-12-26)
+
+Requirement IDs: OUT-02, OUT-03, OUT-05, ROW-01 to ROW-05, KEY-04, KEY-06; FR-05, FR-25, FR-30; R-17; MC-01 to MC-04; gap G-13.
+
+**Changes.**
+- New Cargo feature `cards`, off until the author turns it on in Preferences. The module `src/ui/cards.rs` offers one face of the Structure view through a new host slot, `structure`; it has no editor and no session, and every change goes through the commands and edits of the Outline (`src/ui/structure_edit.rs`), each one Undo step.
+- `src/ui/cards/geometry.rs` places the cards and `src/ui/cards/drop.rs` decides what a drop does, both without GTK. `layout.rs` is the GTK layout manager around the first.
+- The Outline is now a face too (`src/ui/outline_face.rs`); with one face the view shows no switch. The face can be turned on and off with a book open.
+- `EditingSession::section_to_own_chapter` in the core, for a section dropped between two chapters.
+- Ctrl+] and Ctrl+[ convert between chapter and section in both faces, because Tab goes to the next card on the Corkboard.
+- The Flatpak build enables `cards`; `tests/test_flatpak.py` pins the list of shipped features, and the fixture can still not be shipped. CI has the job `smoke-cards`: Clippy, application smoke and keyboard smoke with the feature alone. The jobs without it are the proof of the build that omits it.
+
+**Decisions assumed** (reversible): design bible 6.5 records three gaps (sections without a title, the button Go to Text, one zoom for page and cards) and the rules of dropping. The Corkboard comes first in the switch; the choice of the author lasts while the book is open. A section cannot be dropped above the first chapter.
+
+**Mockup check.** Mockups 15 and 16, in the table of lane 8-B above, captured in the same way with the `cards` build. The comparison found and fixed the controls (black box over the desk) and a long chapter title that was cut.
+
+**Evidence.** Development container, debug build, synthetic data. Green: core tests, application tests without optional features (403) and with `cards` (418), Clippy with `-D warnings` for both, rustfmt, the Python contract tests; the application smoke of the `cards` build, whose new scenario `src/ui/smoke/cards.rs` turns the feature on and off with a book open and compares the book with the Outline; the keyboard smoke of the same build, which drags a card onto another with a real pointer, undoes it, uses every key of the board, checks the saved files and turns the feature off in Preferences. The layout is tested at 1, 2, 4 and 8 columns. The tests were written with their code; the only failures seen were wrong expectations and rules of the repository (colours outside `page_theme.rs`).
+
+**Not run.** Orca, real GNOME on Wayland, a touch screen, real input methods; Italian smoke of the `cards` build; Flatpak (CI decides).
+
+**Next step.** Lane 8-D: the sections in MARGIN and the sketch on the page.
 ## Every test file runs in a workflow (2026-12-26)
 
 Requirement IDs: none; a gate that was missing.
@@ -1949,6 +1972,32 @@ Requirement IDs: none; a gate that was missing.
 `tests/test_shell_hosts.py` ran in no workflow, so its limit of 60 lines for `ProjectPage::new` was broken on main by 26955ef (Milestone 11) with every check green. The function is back under the limit since the merge of pull request 51, which moved the page area out of it. The `lint` job of `application.yml` now runs the file, and a new contract in `tests/test_packaging.py` fails when a `tests/test_*.py` is run by no workflow; it was seen failing for this file first.
 
 What stays out of the contract, by its name: `keyboard_smoke.py` and `check_pdf.py` are run by `application.yml`; `mockup_capture.py` is a library whose tests are in `test_documentation.py` and `test_capture_mockups.py`; `capture_mockups.py` makes pictures for a person to compare and judges nothing. `test_flatpak.py` runs in `flatpak.yml`, only when something that goes into the bundle changed.
+
+## The sections beside the page and the sketch on it, lane 8-D (2026-12-26)
+
+Requirement IDs: OUT-08, UX-14, UX-17, KEY-06; FR-05, FR-25, FR-30; MC-02 to MC-04; gap G-26. Names approved by the owner on 2026-12-25 and 26.
+
+**Changes.**
+- MARGIN has the group Sections (Sezioni) with the Cards feature: the card of the caret's chapter and those of its sections, with the sketch edited in place. It follows the caret, and a card that takes the focus brings the caret along. Undo of a sketch stays in the pane when the pane shows it.
+- The row New Section (Nuova sezione) at the bottom of MARGIN is there with and without cards.
+- The sketch of an empty section stands in grey on the page. It goes under the text when the author writes, until they press Dismiss (Nascondi) or Shift+Ctrl+K. It is a widget over the text view, never text: the space for it is a tag, or the blank paper at the end of a chapter.
+- Modules: `src/ui/section_pane.rs` (the group and the row), `src/ui/cards/side.rs` (the cards, offered through the new host slot `sections`), `src/ui/sketch_page.rs` and `src/ui/sketch_notes.rs` (which sketches are on the page, and their widgets), `src/ui/structure_writes.rs` (the commands the view and the pane share), `src/ui/paragraph_space.rs`. `FaceHost` became the generic `OfferHost`.
+- Core: `Manuscript::page_sketches`. A sketch made for a section that already has text is stored as dismissed, so only a sketch written before the text appears on the page.
+- `ManuscriptView::connect_layout_changed` takes more than one listener. A leftover check of the environment variable `NOHEADS` in `book_editor.rs` is gone.
+
+**Decisions assumed** (reversible): the design bible 6.3 and 6.4 records them as gaps.
+
+**Defects found by the captures and fixed.** Sketch fields in the pane were cut, or far too tall after the pane opened: the text view was not measured again at its new width. Two breaks in a row, which another program may write, have no line between them, so such a section shows no sketch on the page.
+
+**Mockup check.** Mockup 01, in the table of lane 8-B above, captured in the same way with the `cards` build. The sketch on the page has no mockup; it was looked at in two captures, empty and written section.
+
+**Evidence.** Development container, debug build, synthetic data. Green: core tests (1062), application tests without optional features (406) and with `cards` (421), Clippy with `-D warnings` for both, rustfmt, the Python contract tests; the application smoke of both builds with three new scenarios (New Section without cards, the sketch on the page, the cards beside the page); the keyboard smoke of both builds, which dismisses a sketch with its key and writes on a card of the pane. The tests were written with their code; they were not seen failing for it first.
+
+**Not run.** Orca, real GNOME on Wayland, a touch screen, a real input method; the Italian smoke; Flatpak (CI decides).
+
+**Open.** The page layouts of Milestone 10 draw their own text and do not show the sketch; `Manuscript::page_sketches` gives them what they need.
+
+**Next step.** Milestone 8 has no lane left. Milestone 12 follows when Milestones 9, 10 and 11 are closed.
 
 ## Milestone 10, lanes 10-B to 10-D: page views (2026-12-26)
 

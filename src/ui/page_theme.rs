@@ -33,7 +33,7 @@ pub(super) const BODY_FONTS: &str = "Gelasio, Georgia, serif";
 /// Size of the title of a page view, in em of the body: that of a chapter title.
 const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
-const POINTS_PER_PX: f64 = 72.0 / 96.0;
+pub(super) const POINTS_PER_PX: f64 = 72.0 / 96.0;
 
 /// An opaque sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +148,16 @@ pub(super) struct PageTheme {
     pub(super) desk_top: i32,
 }
 
+/// The look of a card of the Corkboard (bible 6.5).
+#[cfg(feature = "cards")]
+pub(super) struct CardLook {
+    pub(super) surface: Color,
+    pub(super) secondary: Color,
+    pub(super) number: Color,
+    /// The CSS shadow, or line, that parts the card from the desk.
+    pub(super) edge: String,
+}
+
 const PAPER_SHEET: Color = Color::rgb(0xfb, 0xfa, 0xf7);
 const PAPER_INK: Color = Color::rgb(0x1c, 0x1c, 0x1c);
 const PAPER_INK_MUTED: Color = Color::rgb(0x6a, 0x66, 0x5e);
@@ -166,6 +176,32 @@ impl PageTheme {
     pub(super) fn of_system() -> Self {
         let style = adw::StyleManager::default();
         Self::new(Profile::Paper, Contrast::of_system(), style.is_dark())
+    }
+
+    /// The colours of a card. High contrast has the ink on the sheet, with the
+    /// edge as the only shape.
+    #[cfg(feature = "cards")]
+    pub(super) fn card(&self) -> CardLook {
+        let (surface, secondary, number) = if self.placeholder.bordered {
+            (self.sheet, self.ink, self.ink)
+        } else if self.sheet == PAPER_SHEET {
+            let paper = Color::rgb(0xf4, 0xf1, 0xe8);
+            let secondary = Color::rgb(0x6f, 0x6a, 0x5e);
+            (paper, secondary, Color::rgb(0x7a, 0x65, 0x38))
+        } else {
+            let night = Color::rgb(0x2b, 0x2a, 0x28);
+            (night, Color::rgb(0xa3, 0x9d, 0x8f), self.ornament)
+        };
+        let edge = match self.sheet_edge.border {
+            Some(border) => format!("0 0 0 1px {}", border.css()),
+            None => "0 1px 3px rgba(0, 0, 0, 0.35)".to_owned(),
+        };
+        CardLook {
+            surface,
+            secondary,
+            number,
+            edge,
+        }
     }
 
     /// Paper on the light scheme, standard contrast.
@@ -334,6 +370,8 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          textview.page-surface popover {{\n  line-height: normal;\n}}\n\
          .page-surface .page-sheet {{\n  background-color: {sheet};\n{edge}}}\n\
          .page-surface .page-muted, .page-surface .page-title {{\n  color: {muted};\n}}\n\
+         .page-surface .page-note {{\n  font-style: italic;\n  line-height: {line_height}em;\n}}\n\
+         .page-surface .page-dismiss {{\n  font-size: 0.8em;\n  font-weight: normal;\n  min-height: 0;\n  margin-top: 0.4em;\n  padding: 2px 8px;\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
          .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
          .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
@@ -396,6 +434,8 @@ pub(super) fn zoom_rule(zoom: f64) -> String {
 pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
     css.push_str(&outline_rules(theme));
+    #[cfg(feature = "cards")]
+    css.push_str(&super::cards::rules(theme, zoom));
     css.push_str(&zoom_rule(zoom));
     css
 }

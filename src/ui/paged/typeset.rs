@@ -10,7 +10,7 @@ use gtk::pango;
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
 use stesura_core::manuscript::Mark;
 
-use super::display::{Display, Paragraph, Setting};
+use super::display::{Display, Paragraph, Setting, Sketch};
 use super::geometry::PageSize;
 use crate::ui::chapter_heads::{head_attributes, HEAD_ABOVE_EM, HEAD_BELOW_EM};
 use crate::ui::chapter_label::Heading;
@@ -55,6 +55,15 @@ pub(super) struct SetParagraph {
 }
 
 impl SetParagraph {
+    /// Top of the sketch on the page, from the top of the last line.
+    pub(super) fn sketch_top(&self) -> f64 {
+        let last = self.lines.last().map_or(0, |line| line.box_height);
+        match &self.paragraph.sketch {
+            Some(sketch) if !sketch.is_blank => pixels(last) + SKETCH_GAP,
+            _ => 0.0,
+        }
+    }
+
     /// Characters of the paragraph with the line break that ends it.
     pub(super) fn len(&self) -> usize {
         self.display.len() + 1
@@ -134,6 +143,14 @@ fn ink(colour: Color) -> pango::Attribute {
     let channel = |value: u8| u16::from(value) * 257;
     pango::AttrColor::new_foreground(channel(colour.r), channel(colour.g), channel(colour.b)).into()
 }
+
+/// Width at the right of a sketch under the text, for the button that closes it.
+pub(super) const DISMISS_WIDTH: f64 = 6.0 * BODY_SIZE_PX;
+/// Space between the text and the sketch under it, as on the continuous page.
+const SKETCH_GAP: f64 = 0.5 * BODY_SIZE_PX;
+/// Lines of the longest sketch on a page: with a chapter head and a line of text it
+/// takes less than the page. The Structure view and MARGIN have all of it.
+const SKETCH_LINES: usize = 10;
 
 /// The font of the text, `size` page units high.
 fn font(size: f64) -> pango::FontDescription {
@@ -215,6 +232,47 @@ impl Typesetter {
         layout
     }
 
+    /// The look of a sketch, set at zoom 1.
+    pub(super) fn sketch_attributes(&self) -> pango::AttrList {
+        let list = pango::AttrList::new();
+        list.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
+        list.insert(pango::AttrInt::new_style(pango::Style::Italic));
+        list.insert(ink(self.theme.ink_muted));
+        let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        list.insert(pango::AttrInt::new_line_height_absolute(line_height));
+        list
+    }
+
+    /// The width a sketch has on the page.
+    pub(super) fn sketch_width(&self, is_blank: bool) -> f64 {
+        let side = if is_blank { 0.0 } else { DISMISS_WIDTH };
+        self.page.body_width() - side
+    }
+
+    /// The words of `sketch` that the page shows, cut at a word after
+    /// [`SKETCH_LINES`] lines, and their height.
+    pub(super) fn sketch_words(&self, sketch: &Sketch) -> (String, i32) {
+        let layout = pango::Layout::new(&self.context);
+        layout.set_wrap(pango::WrapMode::WordChar);
+        layout.set_width(units(self.sketch_width(sketch.is_blank)));
+        layout.set_attributes(Some(&self.sketch_attributes()));
+        let mut words = sketch.text.clone();
+        layout.set_text(&words);
+        // The mark of the cut can need a line of its own: ends when all fits.
+        while let Some(line) = i32::try_from(SKETCH_LINES)
+            .ok()
+            .and_then(|line| layout.line_readonly(line))
+        {
+            words.truncate(usize::try_from(line.start_index()).unwrap_or(0));
+            let kept = words.trim_end().trim_end_matches('…');
+            let kept = kept.rfind(char::is_whitespace).unwrap_or(0);
+            words.truncate(kept);
+            words.push('…');
+            layout.set_text(&words);
+        }
+        (words, layout.size().1)
+    }
+
     /// Sets `paragraph` in lines.
     pub(super) fn set(&self, paragraph: Paragraph) -> SetParagraph {
         let justified = matches!(paragraph.setting, Setting::Flush | Setting::Indented);
@@ -245,7 +303,15 @@ impl Typesetter {
             Setting::SceneBreak => units(SCENE_BREAK_SPACE_EM * em),
             _ => 0,
         };
-        let lines = lines_of(&layout, &display, around);
+        let mut lines = lines_of(&layout, &display, around);
+        if let (Some(sketch), Some(last)) = (&paragraph.sketch, lines.last_mut()) {
+            let (_, height) = self.sketch_words(sketch);
+            last.height += if sketch.is_blank {
+                (height - last.box_height).max(0)
+            } else {
+                height + units(SKETCH_GAP)
+            };
+        }
         SetParagraph {
             paragraph,
             display,

@@ -244,6 +244,50 @@ fn a_section_becomes_a_chapter_and_a_chapter_a_section_in_one_step_each() {
 }
 
 #[test]
+fn a_section_alone_becomes_a_chapter_after_any_other_in_one_step() {
+    let mut book = fixture(&[(Some("First"), THREE), (Some("Last"), "four")]);
+    book.sketch(0, 0, "He arrives");
+    let before = shape(&book.saved());
+    let (first, last) = (book.ids[0], book.ids[1]);
+
+    // Out of the start of a chapter, which keeps its title and the rest.
+    let step = book
+        .session
+        .section_to_own_chapter(book.at(0, 0), last)
+        .unwrap()
+        .unwrap();
+    let outline = book.saved();
+    assert_eq!(
+        openings(&outline),
+        [vec!["two", "three"], vec!["four"], vec!["one"]]
+    );
+    assert_eq!(outline[0].title.as_deref(), Some("First"));
+    assert_eq!(outline[2].sketch, "He arrives");
+    assert_eq!(step.caret.chapter, outline[2].id);
+    book.session.undo().unwrap();
+    assert_eq!(shape(&book.saved()), before);
+
+    // Right after its own chapter: the sections after it stay behind.
+    book.session
+        .section_to_own_chapter(book.at(0, 1), first)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        openings(&book.saved()),
+        [vec!["one", "three"], vec!["two"], vec!["four"]]
+    );
+    book.session.undo().unwrap();
+    assert_eq!(shape(&book.saved()), before);
+
+    // The only section of a chapter is that chapter.
+    assert!(matches!(
+        book.session.section_to_own_chapter(book.at(1, 0), last),
+        Err(SessionError::Rejected(Error::InvalidStructuralEdit))
+    ));
+    assert_eq!(shape(&book.saved()), before);
+}
+
+#[test]
 fn a_chapter_joins_any_other_and_loses_nothing() {
     let mut book = fixture(&[
         (Some("A"), "a"),
@@ -311,6 +355,7 @@ fn a_conversion_that_means_nothing_is_refused_and_changes_nothing() {
 #[test]
 fn a_dismissed_sketch_stays_and_undo_shows_it_again() {
     let mut book = fixture(&[(None, THREE)]);
+    let _ = book.session.insert_section(book.at(0, 1)).unwrap();
     book.sketch(0, 1, "He leaves");
     let id = book.session.manuscript().outline()[0].sections[1]
         .id
@@ -323,6 +368,37 @@ fn a_dismissed_sketch_stays_and_undo_shows_it_again() {
     assert_eq!(section(&mut book), (true, "He leaves".to_owned()));
     book.session.undo().unwrap();
     assert_eq!(section(&mut book), (false, "He leaves".to_owned()));
+}
+
+#[test]
+fn only_a_sketch_made_before_the_text_stands_on_the_page() {
+    let mut book = fixture(&[(None, THREE)]);
+    book.sketch(0, 1, "Too late");
+    assert_eq!(book.session.manuscript().page_sketches(), []);
+    assert_eq!(book.saved()[0].sections[1].sketch, "Too late");
+
+    let (place, _) = book.session.insert_section(book.at(0, 3)).unwrap();
+    book.sketch(0, 3, "He leaves");
+    let stands = |book: &Fixture| {
+        let sketches = book.session.manuscript().page_sketches();
+        sketches.iter().map(|s| s.is_blank).collect::<Vec<_>>()
+    };
+    assert_eq!(stands(&book), [true]);
+    let start = book.session.manuscript().outline()[0].sections[3].start;
+    let at = Position {
+        chapter: place.chapter,
+        offset: start,
+    };
+    let typed = TextEdit {
+        start: at,
+        end: at,
+        text: "He",
+        source: EditSource::Typing,
+    };
+    let _ = book.session.replace(typed).unwrap();
+    assert_eq!(stands(&book), [false], "it stays under the text");
+    book.session.undo().unwrap();
+    assert_eq!(stands(&book), [true]);
 }
 
 /// Another program repeated a section: the save gives the copy an identity and

@@ -48,6 +48,7 @@ fn text(view: &ManuscriptView, area: &PageArea) -> PageText {
         copy: Rc::new(|_| false),
         paste: Rc::new(|_| ()),
         rename: Rc::new(|_, _| ()),
+        dismiss_sketch: Rc::new(|_| ()),
         menu: gio::Menu::new(),
         area: area.clone(),
     }

@@ -20,9 +20,11 @@ pub(super) struct ModuleUi {
 /// Whether this build has a module: only then are there Preferences.
 pub(super) const HAS_MODULES: bool = !MODULES.is_empty();
 
-/// The compiled modules in installation order, each listed in the builds that have
-/// its Cargo feature.
+/// The compiled modules in installation order. Each is listed only
+/// in a build with its Cargo feature.
 pub(super) const MODULES: &[ModuleUi] = &[
+    #[cfg(feature = "cards")]
+    super::cards::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
     #[cfg(feature = "fixture")]

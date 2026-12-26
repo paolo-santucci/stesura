@@ -13,15 +13,21 @@
 
 pub(super) mod margin_host;
 pub(super) mod menu_host;
+pub(super) mod offer_host;
 pub(super) mod ordered;
 pub(super) mod page_host;
 pub(super) mod slots;
 pub(super) mod view_host;
 
+use super::sections_face::SectionsItem;
+use super::structure_face::FaceItem;
 use margin_host::{MarginHost, MarginSection};
 use menu_host::{MenuEntry, MenuHost};
+use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
-use slots::{MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, VIEW_HOST};
+use slots::{
+    MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STRUCTURE_HOST, VIEW_HOST,
+};
 use view_host::{ViewHost, ViewItem};
 
 /// Who registered an item. Removing by owner is how a module turns itself off
@@ -59,6 +65,10 @@ pub(super) enum HostItem {
     Margin(MarginSection),
     /// An entry of a menu; slot `main-menu.<section>` or `row-menu.<group>`.
     Menu(MenuEntry),
+    /// A way to show the structure of the book; slot `structure`.
+    Face(FaceItem),
+    /// A way to show the sections of a chapter in MARGIN; slot `sections`.
+    Sections(SectionsItem),
 }
 
 /// The ids held by each host, in display order. Two reports of the same
@@ -75,9 +85,13 @@ pub(super) struct HostsReport {
     pub(super) main_menu: Vec<(&'static str, Vec<&'static str>)>,
     /// The linked row menu groups, each with its entry ids.
     pub(super) row_menu: Vec<(&'static str, Vec<&'static str>)>,
+    /// The face ids of the structure view.
+    pub(super) faces: Vec<&'static str>,
+    /// The ids of the ways to show the sections of a chapter in MARGIN.
+    pub(super) sections: Vec<&'static str>,
 }
 
-/// The five hosts of one book window, addressed by slot id. Cloning shares
+/// The hosts of one book window, addressed by slot id. Cloning shares
 /// the hosts.
 ///
 /// This type knows the host ids and nothing else: it names no feature and no
@@ -94,11 +108,15 @@ pub(super) struct BookHosts {
     pub(super) main_menu: MenuHost,
     /// The row menu of the book pane.
     pub(super) row_menu: MenuHost,
+    /// The faces of the structure view.
+    pub(super) faces: OfferHost<FaceItem>,
+    /// The ways to show the sections of a chapter in the MARGIN pane.
+    pub(super) sections: OfferHost<SectionsItem>,
 }
 
 impl BookHosts {
-    /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`,
-    /// `main-menu.<section>` or `row-menu.<group>`.
+    /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
+    /// `sections`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -123,6 +141,8 @@ impl BookHosts {
             (VIEW_HOST, None, HostItem::View(view)) => self.views.add(view),
             (PAGE_HOST, None, HostItem::Page(page)) => self.pages.add(page),
             (MARGIN_HOST, None, HostItem::Margin(section)) => self.margin.add(section),
+            (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
+            (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .main_menu
                 .add(section, entry)
@@ -131,13 +151,15 @@ impl BookHosts {
                 .row_menu
                 .add(section, entry)
                 .map_err(|error| Self::full_slot(error, slot)),
-            (VIEW_HOST | PAGE_HOST | MARGIN_HOST, None, _) => Err(wrong_kind()),
+            (VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST, None, _) => {
+                Err(wrong_kind())
+            }
             (MAIN_MENU_HOST | ROW_MENU_HOST, Some(_), _) => Err(wrong_kind()),
             _ => Err(HostError::UnknownSlot(slot.to_owned())),
         }
     }
 
-    /// Removes every item of `owner` from the five hosts and returns how many
+    /// Removes every item of `owner` from the hosts and returns how many
     /// were removed in total.
     pub(super) fn remove_owner(&self, owner: Owner) -> usize {
         self.views.remove_owner(owner)
@@ -145,6 +167,8 @@ impl BookHosts {
             + self.margin.remove_owner(owner)
             + self.main_menu.remove_owner(owner)
             + self.row_menu.remove_owner(owner)
+            + self.faces.remove_owner(owner)
+            + self.sections.remove_owner(owner)
     }
 
     /// The ids each host holds now, in display order.
@@ -155,6 +179,8 @@ impl BookHosts {
             margin: self.margin.ids(),
             main_menu: self.main_menu.sections(),
             row_menu: self.row_menu.sections(),
+            faces: self.faces.ids(),
+            sections: self.sections.ids(),
         }
     }
 

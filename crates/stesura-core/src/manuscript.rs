@@ -33,7 +33,7 @@ pub use crate::document::{
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };
-pub use outline::{OutlineChapter, OutlineSection, SectionPlace};
+pub use outline::{OutlineChapter, OutlineSection, PageSketch, SectionPlace};
 pub use placeholders::Placeholder;
 pub use words::count_words;
 

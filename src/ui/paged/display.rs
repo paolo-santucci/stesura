@@ -11,7 +11,8 @@ use std::ops::Range;
 
 use gettextrs::gettext;
 use stesura_core::manuscript::{
-    BlockKind, ChapterLayout, InlineAtom, MarkRun, ParagraphStyle, PlaceholderId,
+    BlockKind, ChapterLayout, InlineAtom, MarkRun, PageSketch, ParagraphStyle, PlaceholderId,
+    SectionId,
 };
 
 use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
@@ -55,6 +56,26 @@ pub(super) struct Preedit {
     pub(super) cursor: usize,
 }
 
+/// The sketch of a section, on the page in the place of its text or under it
+/// (OUT-08). It is no part of the text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Sketch {
+    pub(super) section: SectionId,
+    pub(super) text: String,
+    /// The section has no text yet: the sketch stands on its empty line.
+    pub(super) is_blank: bool,
+}
+
+impl From<&PageSketch> for Sketch {
+    fn from(sketch: &PageSketch) -> Self {
+        Self {
+            section: sketch.section,
+            text: sketch.text.clone(),
+            is_blank: sketch.is_blank,
+        }
+    }
+}
+
 /// One paragraph of a chapter. Every offset counts characters from its start, so
 /// a paragraph that only moved is equal to what it was.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,6 +89,8 @@ pub(super) struct Paragraph {
     /// Places in the text that show nothing.
     pub(super) hidden: Vec<usize>,
     pub(super) preedit: Option<Preedit>,
+    /// The sketch of the section that ends here.
+    pub(super) sketch: Option<Sketch>,
 }
 
 /// The part of `range` inside `block`, counted from the start of the block.
@@ -77,8 +100,13 @@ fn within(range: &Range<usize>, block: &Range<usize>) -> Option<Range<usize>> {
     (start < end).then(|| start - block.start..end - block.start)
 }
 
-/// The paragraphs of a chapter; `preedit` is placed in the chapter.
-pub(super) fn paragraphs(layout: &ChapterLayout, preedit: Option<&Preedit>) -> Vec<Paragraph> {
+/// The paragraphs of a chapter; `preedit` is placed in the chapter, and `sketches`
+/// are those of its sections.
+pub(super) fn paragraphs(
+    layout: &ChapterLayout,
+    preedit: Option<&Preedit>,
+    sketches: &[PageSketch],
+) -> Vec<Paragraph> {
     let mut scalars = layout.text.chars();
     let mut taken = 0;
     let mut found = Vec::with_capacity(layout.blocks.len());
@@ -106,6 +134,7 @@ pub(super) fn paragraphs(layout: &ChapterLayout, preedit: Option<&Preedit>) -> V
             chips: Vec::new(),
             hidden: Vec::new(),
             preedit: None,
+            sketch: None,
         };
         while let Some((run, rest)) = marks.split_first() {
             if run.range.start >= range.end {
@@ -154,6 +183,9 @@ pub(super) fn paragraphs(layout: &ChapterLayout, preedit: Option<&Preedit>) -> V
                 at: preedit.at - range.start,
                 ..preedit.clone()
             });
+        // A section ends where one of its paragraphs does.
+        let sketch = sketches.iter().find(|sketch| sketch.end == range.end);
+        paragraph.sketch = sketch.map(Sketch::from);
         found.push(paragraph);
     }
     found
@@ -292,6 +324,7 @@ mod tests {
             chips: Vec::new(),
             hidden: Vec::new(),
             preedit: None,
+            sketch: None,
         }
     }
 
@@ -399,7 +432,17 @@ mod tests {
             text: "e".to_owned(),
             cursor: 1,
         };
-        let found = paragraphs(&layout, Some(&preedit));
+        let sketch = PageSketch {
+            section: SectionId::from_uuid(Uuid::nil()),
+            chapter: Uuid::nil(),
+            start: 4,
+            end: 4,
+            is_blank: true,
+            text: "later".to_owned(),
+        };
+        let found = paragraphs(&layout, Some(&preedit), &[sketch]);
+        let sketched: Vec<bool> = found.iter().map(|p| p.sketch.is_some()).collect();
+        assert_eq!(sketched, [false, true, false]);
         assert_eq!(
             found.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(),
             ["one", "", "twè \u{fffc}"]

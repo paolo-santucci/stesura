@@ -22,6 +22,7 @@ use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
     place_caret, run_loop_for, settle, wait_until, Rig,
 };
+use super::structure::{fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::hosts::page_host::CONTINUOUS;
@@ -50,10 +51,12 @@ pub(super) fn run_all() {
     offered_only_while_on(&app);
     opens_where_the_caret_is(&app);
     goes_to_the_text_from_another_view(&app);
+    stays_at_the_end_of_a_chapter(&app);
     writing_and_history(&app);
     moving_and_selecting(&app);
     edited_pages_are_the_pages_of_the_text(&app);
     accessible_text(&app);
+    sketches_on_the_pages(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -209,6 +212,23 @@ fn goes_to_the_text_from_another_view(app: &adw::Application) {
         area.y() > 0 && f64::from(area.y() + area.height()) < surface.scroll().page_size(),
         "the caret is on screen: {area:?}"
     );
+    drop(editor);
+    rig.finish();
+}
+
+/// Writing at the end of a chapter leaves the page where it is: the caret is never
+/// taken for the start of the next chapter.
+fn stays_at_the_end_of_a_chapter(app: &adw::Application) {
+    let (rig, editor) = open(app, &["alfa", &long_chapter()], SINGLE);
+    place_caret(&editor, 4);
+    let scroll = editor.page().area.surface().scroll();
+    run_loop_for(Duration::from_millis(200));
+    let before = scroll.value();
+    for word in [" uno", " due", " tre"] {
+        commit(&editor, word);
+        run_loop_for(Duration::from_millis(60));
+        assert_eq!(scroll.value(), before, "the page stays");
+    }
     drop(editor);
     rig.finish();
 }
@@ -410,6 +430,76 @@ fn accessible_text(app: &adw::Application) {
     }
     assert_eq!(headings, 2);
     wait_until("the pages to have the focus", || view.has_focus());
+    drop(editor);
+    rig.finish();
+}
+
+/// The sketch of a section stands on its empty line, goes under the text with the
+/// first letter and leaves the page when the author closes it (OUT-08). The text
+/// after it makes room.
+fn sketches_on_the_pages(app: &adw::Application) {
+    let (rig, editor) = open(app, &["uno due", "fine"], SINGLE);
+    place_caret(&editor, 3);
+    new_section_row(&rig).emit_clicked();
+    settle();
+    commit(&editor, "tre");
+    // The section of the sketch goes between the two.
+    place_caret(&editor, 3);
+    new_section_row(&rig).emit_clicked();
+    settle();
+    let place = caret(&editor);
+    let long = "Elio parte senza deciderlo e Marta lo guarda dal molo. ".repeat(60);
+    show_view(&rig, "outline");
+    fields(&rig, 2).2.buffer().set_text(long.trim_end());
+    settle();
+    show_view(&rig, "manuscript");
+    place_caret(&editor, place);
+    let shown = || pages(&editor).sketches_shown();
+    let bounds = |child: &gtk::Widget| {
+        let bounds = child.compute_bounds(&pages(&editor));
+        bounds.expect("the sketch is on the page")
+    };
+    let line = |offset: i32| {
+        let area = editor.page().area.surface().character_area(offset);
+        area.expect("the character has a place")
+    };
+    wait_until("the sketch on the empty line", || {
+        let found = shown();
+        found.first().is_some_and(|(label, dismiss)| {
+            let top = bounds(label.upcast_ref()).y();
+            !dismiss.is_child_visible() && (top - line(place).y() as f32).abs() < 2.0
+        })
+    });
+    let (label, _) = shown().remove(0);
+    assert!(label.text().ends_with('…'), "a long one is cut");
+    assert!(!buffer_text(&editor).contains("Elio"), "never in the text");
+
+    commit(&editor, "Notte");
+    wait_until("the sketch under the text", || {
+        shown().first().is_some_and(|(label, dismiss)| {
+            let own = line(caret(&editor) - 1);
+            let is_under = bounds(label.upcast_ref()).y() >= (own.y() + own.height()) as f32;
+            dismiss.is_child_visible() && is_under
+        })
+    });
+    let (label, dismiss) = shown().remove(0);
+    let (words, button) = (bounds(label.upcast_ref()), bounds(dismiss.upcast_ref()));
+    assert!(words.x() + words.width() <= button.x(), "side by side");
+    // The break after the section stands under the sketch, on the same page.
+    let next = line(caret(&editor) + 1);
+    let below = next.y() as f32 - (words.y() + words.height());
+    assert!(
+        (-1.0..60.0).contains(&below),
+        "the text after it is under it: {next:?} {words:?}"
+    );
+
+    dismiss.emit_clicked();
+    settle();
+    wait_until("the sketch is closed", || shown().is_empty());
+    act(&rig.window, "undo");
+    settle();
+    wait_until("Undo shows it again", || shown().len() == 1);
+    assert_agree(&editor, "a sketch on the pages");
     drop(editor);
     rig.finish();
 }

@@ -36,6 +36,8 @@ description = "Native GNOME writing application"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = ["stesura-core/fixture"]
+# The Corkboard: chapters and sections as cards. Shipped, off until enabled.
+cards = ["stesura-core/cards"]
 # Page views (FR-27): single and facing pages. Off in the Features page by default.
 page-views = ["stesura-core/page-views"]
 

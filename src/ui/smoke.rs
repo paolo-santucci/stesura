@@ -2,6 +2,8 @@
 
 mod alignment;
 mod author_tools;
+#[cfg(feature = "cards")]
+mod cards;
 mod continuous_editor;
 mod editor_modules;
 mod failure;
@@ -96,6 +98,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     continuous_editor::run_all();
     author_tools::run_all();
     structure::run_all();
+    #[cfg(feature = "cards")]
+    cards::run_all();
     output::run_all();
     save_failure::run_all();
     #[cfg(feature = "page-views")]

@@ -775,8 +775,8 @@ msgctxt "the first words of a text"
 msgid "“{text}”"
 msgstr "«{text}»"
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
-#: src/ui/cards/side.rs
+#: src/ui/outline_list.rs src/ui/structure_view.rs src/ui/cards/side.rs
+msgctxt "command"
 msgid "Go to Text"
 msgstr "Vai al testo"
 
@@ -801,9 +801,15 @@ msgstr "Capitoli e sezioni come cartoncini nella vista Struttura"
 msgid "Title"
 msgstr "Titolo"
 
-#: src/ui/cards/card.rs src/ui/structure_view.rs src/ui/section_pane.rs
-msgid "New Section"
-msgstr "Nuova sezione"
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "Go to _Text"
+msgstr "Vai al _testo"
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Section"
+msgstr "_Nuova sezione"
 
 #: src/ui/cards/card.rs
 msgid "{count} section"
@@ -862,6 +868,11 @@ msgstr "Sposta giù"
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
 msgstr "Vai al testo"
+
+#: src/ui/structure_view.rs src/ui/section_pane.rs
+msgctxt "command"
+msgid "New Section"
+msgstr "Nuova sezione"
 
 #: src/ui/structure_view.rs
 msgid "Make It a Section"

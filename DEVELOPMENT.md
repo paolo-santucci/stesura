@@ -2379,3 +2379,21 @@ Requirement ID: FR-68 (parent FR-12). Owner report, 2026-12-26: on closing the a
 **Not run here.** The core tests (the core did not change), the `fixture`, `cards`, `page-views` and release smokes, and Flatpak: CI decides. The panel was reproduced as a window that stays open on Xvfb, not seen on real GNOME.
 
 **Next step.** The owner's review of the pull request, and a check on real GNOME. Its merge makes a new candidate commit.
+
+## The buttons of the open card follow the HIG (2026-12-26)
+
+Requirement IDs: OUT-02, OUT-03. The owner asked for a check of Go to Text and New Section on the open card against the GNOME HIG. The rules were read in the source of the HIG (`developer.gnome.org-hig`, revision 97028ea).
+
+**Findings.** Right: a label without an icon, short labels, the same commands in the context menu and on keys. Wrong: the outlined pill (the HIG keeps the pill for the primary action of a view in open space), two widths side by side, a height of 26 px, no access key.
+
+**Changes.** The buttons have the standard Libadwaita shape in the ink of the card, one width, that of the longer label, and 34 px of height. Alt+T and Alt+N are their access keys, in Italian too. The catalogs ask for a context where a label with an access key has a twin without one, so the menu entries and tooltips have the context "command". The buttons are still not stops of Tab, which goes to the next card (OUT-03).
+
+**Red, then green.** The new step of the application smoke failed on the old buttons (81 and 100 px wide) and passes on the new ones.
+
+**Verified here** (development container, debug build): 428 application unit tests of the `cards` build, Clippy with `-D warnings` for the default and all features, `cargo fmt --check`, the application smoke and the keyboard smoke of the `cards` build, the Python contract tests except Flatpak. The two access keys were pressed in a capture run: Alt+N made a section and Alt+T went to the text.
+
+**Mockup check.** No mockup shows an open card. It was captured at 1440 x 900 on Xvfb, before and after, in the light and the dark scheme. Mockup 15 has no open card and was not captured again.
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. High contrast, real GNOME on Wayland and Orca were not checked.
+
+**Next step.** The owner's review of the look.

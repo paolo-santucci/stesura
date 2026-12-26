@@ -83,12 +83,8 @@ fn rig(text: &str) -> Rig {
 }
 
 /// A build without modules offers no page (FR-17).
-#[cfg(not(any(feature = "cards", feature = "fixture")))]
+#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn no_module_no_page() {
-    // Another module offers the page.
-    if crate::ui::feature_modules::HAS_MODULES {
-        return;
-    }
     let rig = rig(WITH_UNKNOWN);
     assert!(
         features_page(&rig.state, &rig.context).is_none(),
@@ -98,7 +94,7 @@ fn no_module_no_page() {
 }
 
 pub(super) fn run() {
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
+    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
     no_module_no_page();
     #[cfg(feature = "fixture")]
     with_module::run();

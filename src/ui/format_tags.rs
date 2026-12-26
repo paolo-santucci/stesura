@@ -43,6 +43,9 @@ pub(super) const BOLD: &str = "bold";
 pub(super) const UNDERLINE: &str = "underline";
 /// Tag of a struck run.
 pub(super) const STRIKE: &str = "strike";
+/// Tag of a misspelled word (`mark.spelling`). It belongs to `page_spelling` and
+/// never comes from a layout.
+pub(super) const SPELLING: &str = "spelling";
 
 /// `type.body.indent`, in em.
 pub(super) const BODY_INDENT_EM: f64 = 2.0;
@@ -247,6 +250,14 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .name(KEPT_INLINE)
             .editable(false)
             .foreground_rgba(&theme.ink_muted.rgba())
+            .build(),
+    );
+    // Last, so that its line shows also on underlined text.
+    table.add(
+        &gtk::TextTag::builder()
+            .name(SPELLING)
+            .underline(pango::Underline::Error)
+            .underline_rgba(&theme.spelling.rgba())
             .build(),
     );
     apply_metrics(&table, theme, metrics);

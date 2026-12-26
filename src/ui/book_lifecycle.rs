@@ -76,8 +76,14 @@ impl Workspace {
         let title = editor.session().borrow().manifest().book.title.clone();
         editor.page().project.set_book_title(&title);
         self.contribute_to_hosts(&editor.page().hosts);
-        let shell =
-            BookShell::install(&editor, &window, &self.app, self.memory.clone(), show_toast);
+        let shell = BookShell::install(
+            &editor,
+            &window,
+            &self.app,
+            self.library.clone(),
+            self.memory.clone(),
+            show_toast,
+        );
         editor.page().project.header_start().prepend(&self.back);
         self.stack
             .add_named(editor.page().project.widget(), Some("manuscript"));
@@ -91,7 +97,7 @@ impl Workspace {
 
     /// Fills the hosts of a book that has just opened: the enabled modules install
     /// their contributions, and the Preferences entry joins the `app` section of
-    /// the main menu when the window has a page to show (FR-18, FR-21).
+    /// the main menu (FR-18, FR-21).
     ///
     /// A fault never stops the book from opening: a module that fails is removed
     /// again and logged by [`FeatureState::contribute`], and a refused Preferences
@@ -100,9 +106,6 @@ impl Workspace {
     fn contribute_to_hosts(&self, hosts: &BookHosts) {
         // The fault is already logged by the call; the book opens without that module.
         let _ = self.features.contribute(hosts);
-        if !self.preferences.has_content() {
-            return;
-        }
         let entry = table_entry(SHORTCUTS, "win.preferences", 0, false);
         if let Err(fault) = hosts.register("main-menu.app", HostItem::Menu(entry)) {
             glib::g_warning!(

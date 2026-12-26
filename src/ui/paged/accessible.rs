@@ -18,14 +18,15 @@ use gtk::{AccessibleTextContentChange, AccessibleTextGranularity, AccessibleText
 use super::chapter::Spot;
 use super::geometry::Area;
 use super::view::{imp, PagedView};
-use crate::ui::format_tags::{BOLD, ITALIC, STRIKE, UNDERLINE};
+use crate::ui::format_tags::{BOLD, ITALIC, SPELLING, STRIKE, UNDERLINE};
 
 /// The tags of the buffer that are told, each as an attribute and its value.
-const TOLD_TAGS: [(&str, &str, &str); 4] = [
+const TOLD_TAGS: [(&str, &str, &str); 5] = [
     (BOLD, "weight", "700"),
     (ITALIC, "style", "italic"),
     (UNDERLINE, "underline", "single"),
     (STRIKE, "strikethrough", "true"),
+    (SPELLING, "underline", "error"),
 ];
 
 /// UTF-8 bytes of `text` with the null at the end that GTK asks for.

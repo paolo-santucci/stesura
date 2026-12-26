@@ -17,9 +17,6 @@ pub(super) struct ModuleUi {
     pub(super) install: fn(&BookHosts) -> Result<(), HostError>,
 }
 
-/// Whether this build has a module: only then are there Preferences.
-pub(super) const HAS_MODULES: bool = !MODULES.is_empty();
-
 /// The compiled modules in installation order. Each is listed only
 /// in a build with its Cargo feature.
 pub(super) const MODULES: &[ModuleUi] = &[

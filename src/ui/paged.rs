@@ -161,6 +161,15 @@ impl PageSurface for PagedSurface {
         ))
     }
 
+    /// A point beside a line or between two is not on the text.
+    fn offset_at(&self, x: f64, y: f64) -> Option<i32> {
+        let spot = self.view.spot_at(x, y)?;
+        let line = self.view.area(spot)?;
+        let is_on_text =
+            (x - line.x).abs() <= line.height && (line.y..line.y + line.height).contains(&y);
+        i32::try_from(spot.offset).ok().filter(|_| is_on_text)
+    }
+
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {
         self.view.heading_area(index)
     }

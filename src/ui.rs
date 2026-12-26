@@ -56,6 +56,7 @@ mod output_tools;
 mod page_area;
 mod page_layer;
 mod page_place;
+mod page_spelling;
 mod page_surface;
 mod page_theme;
 #[cfg(feature = "page-views")]
@@ -79,6 +80,7 @@ mod sketch_field;
 mod sketch_notes;
 mod sketch_page;
 mod smoke;
+mod spelling_tools;
 mod step_render;
 mod structure_edit;
 mod structure_face;

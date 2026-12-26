@@ -2,10 +2,9 @@
 //! feature with a book open or closed (FR-18, FR-19, FR-20, FR-21, FR-32, FR-37,
 //! NFR-05, NFR-06; EC-13, EC-14).
 //!
-//! A build with no optional module has no Preferences page, so the main menu of
-//! a book holds the Format and Chapter sections and nothing else. The fixture
-//! build offers the Features page: opening a book installs the enabled
-//! modules and registers the Preferences entry in the `app` section, a toggle
+//! A build with no optional module has no Features page, and the main menu of a
+//! book holds only the entries of the shell. The fixture build offers that page:
+//! opening a book installs the enabled modules, a toggle
 //! with a book open follows into its hosts, and a toggle with none changes only
 //! the saved flag and the actions, which the next book reads.
 //!
@@ -68,24 +67,22 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     menu.iter().map(|(name, _)| *name).collect()
 }
 
-/// A build with no optional module: no Preferences entry, and exactly the
-/// Format, Chapter and output sections in the main menu (FR-18, FR-32).
-#[cfg(not(any(feature = "cards", feature = "fixture")))]
+/// A build with no optional module: Preferences has no Features page, and the
+/// main menu holds what the shell puts there and nothing else (FR-18, FR-32).
+#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn without_modules(app: &adw::Application) {
-    // Another module offers the page.
-    if crate::ui::feature_modules::HAS_MODULES {
-        return;
-    }
     let rig = rig(app);
-    assert!(!rig.state.preferences.has_content());
+    assert_eq!(rig.state.preferences.page_ids(), ["general"]);
     let hosts = open_book(&rig.state, "Il ponte");
     let report = hosts.describe();
-    assert_eq!(names(&report.main_menu), ["format", "chapter", "output"]);
-    assert_eq!(hosts.main_menu.model().n_items(), 3);
-    assert!(rig.window.lookup_action("preferences").is_none());
+    assert_eq!(
+        names(&report.main_menu),
+        ["view", "format", "chapter", "output", "app"]
+    );
+    assert_eq!(hosts.main_menu.model().n_items(), 5);
     crate::ui::smoke::return_to_library(&rig.state);
     rig.window.close();
-    println!("Preferences: absent with no optional module");
+    println!("Preferences: no Features page with no optional module");
 }
 
 /// The fixture build: toggling with and without a book open.
@@ -133,10 +130,10 @@ mod with_fixture {
         assert_eq!(report.margin, SHELL_MARGIN);
         assert_eq!(
             names(&report.main_menu),
-            ["format", "chapter", "output", "app"]
+            ["view", "format", "chapter", "output", "app"]
         );
-        assert_eq!(report.main_menu[2].1, OUTPUT);
-        assert_eq!(report.main_menu[3].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[3].1, OUTPUT);
+        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
         assert!(
             !names(&report.row_menu).contains(&"export"),
             "no export group without the module"
@@ -153,13 +150,13 @@ mod with_fixture {
         assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
         assert_eq!(
             names(&report.main_menu),
-            ["format", "chapter", "output", "app"]
+            ["view", "format", "chapter", "output", "app"]
         );
         assert_eq!(
-            report.main_menu[2].1,
+            report.main_menu[3].1,
             [OUTPUT[0], OUTPUT[1], "fixture-output"]
         );
-        assert_eq!(report.main_menu[3].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
         assert_eq!(
             export.map(|(_, ids)| ids.as_slice()),
@@ -172,7 +169,7 @@ mod with_fixture {
     /// entry (FR-19, FR-20).
     fn toggle_before_a_book(app: &adw::Application) {
         let rig = rig(app);
-        assert!(rig.state.preferences.has_content());
+        assert_eq!(rig.state.preferences.page_ids(), ["general", "features"]);
         assert!(!actions_registered(&rig.window));
 
         flip(&rig, None, true);
@@ -185,7 +182,7 @@ mod with_fixture {
 
         let hosts = open_book(&rig.state, "Il ponte");
         assert_with_fixture(&hosts.describe());
-        assert_eq!(hosts.main_menu.model().n_items(), 4);
+        assert_eq!(hosts.main_menu.model().n_items(), 5);
 
         // Toggle off with the book open: its four contributions and the actions go.
         flip(&rig, Some(&hosts), false);
@@ -255,7 +252,7 @@ pub(super) fn run() {
         .build();
     app.register(None::<&gio::Cancellable>)
         .expect("the preferences toggle smoke application registers");
-    #[cfg(not(any(feature = "cards", feature = "fixture")))]
+    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
     without_modules(&app);
     #[cfg(feature = "fixture")]
     with_fixture::run(&app);

@@ -2,7 +2,7 @@
 
 This is a development, not release build. It exists so the owner can run owner check 1 ([owner-check-1.md](owner-check-1.md)) and owner check 2 ([owner-check-2.md](owner-check-2.md)) on real GNOME. It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
 
-The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features page-views`, see `flatpak/io.github.paolosantucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
+The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,page-views`, see `flatpak/io.github.paolosantucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
 
 ## What you need
 

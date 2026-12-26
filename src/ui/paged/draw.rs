@@ -10,11 +10,17 @@ use super::chapter::Piece;
 use super::geometry::{Area, Desk};
 use super::typeset::{pixels, Typesetter};
 use super::view::PagedView;
+use crate::ui::format_tags::SPELLING;
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
 use crate::ui::page_theme::{self, PageTheme};
 
 /// Width of the caret, in page units, and at least one pixel.
 const CARET_WIDTH: f64 = 1.0;
+/// The zigzag under a misspelled word, in page units: its thickness, its height
+/// and the width of one stroke of it (`mark.spelling`, bible 4.2).
+const SPELLING_LINE: f32 = 1.0;
+const SPELLING_HEIGHT: f64 = 2.0;
+const SPELLING_STEP: f64 = 2.0;
 /// The line at the bottom of a placeholder and the border it has in high
 /// contrast (bible 4.2).
 const CHIP_EDGE: f64 = 2.0;
@@ -119,6 +125,58 @@ impl PagedView {
         if cut {
             snapshot.pop();
         }
+        self.paint_misspellings(snapshot, theme, typesetter, piece, start);
+    }
+
+    /// Paints the lines under the misspelled words of `piece`, whose first
+    /// character is `start` in the buffer.
+    fn paint_misspellings(
+        &self,
+        snapshot: &gtk::Snapshot,
+        theme: &PageTheme,
+        typesetter: &Typesetter,
+        piece: &Piece<'_>,
+        start: usize,
+    ) {
+        let first = piece.set.lines[piece.lines.start].source.start;
+        let last = piece.set.lines[piece.lines.end - 1].source.end;
+        let words = self.misspelled(start + first..start + last);
+        if words.is_empty() {
+            return;
+        }
+        let letters = typesetter.letter_height();
+        for word in words {
+            let word = word.start.saturating_sub(start)..word.end - start;
+            for line in piece.lines.clone() {
+                let (y, height) = piece.line_box(line);
+                let letters_end = y + (height + letters) / 2.0;
+                for span in piece.set.spans(line, &word) {
+                    paint_spelling_line(snapshot, theme, span, letters_end);
+                }
+            }
+        }
+    }
+
+    /// The parts of `shown` that the spelling check marked, in buffer offsets.
+    fn misspelled(&self, shown: Range<usize>) -> Vec<Range<usize>> {
+        let buffer = self.buffer();
+        let Some(tag) = buffer.tag_table().lookup(SPELLING) else {
+            return Vec::new();
+        };
+        let place = |offset: usize| buffer.iter_at_offset(i32::try_from(offset).unwrap_or(-1));
+        let offset = |iter: &gtk::TextIter| usize::try_from(iter.offset()).unwrap_or(0);
+        let (mut from, end) = (place(shown.start), place(shown.end));
+        let mut found = Vec::new();
+        // From one end of a marked part to the next, up to the end of `shown`.
+        while from < end {
+            let mut to = from;
+            to.forward_to_tag_toggle(Some(&tag));
+            if from.has_tag(&tag) {
+                found.push(offset(&from)..offset(&to));
+            }
+            from = to;
+        }
+        found
     }
 
     fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme, desk: &Desk) {
@@ -156,6 +214,27 @@ fn selected_spans(
         spans.push((from, right.max(from)));
     }
     spans
+}
+
+/// Paints the line under a misspelled word, over the bottom of its letters.
+fn paint_spelling_line(
+    snapshot: &gtk::Snapshot,
+    theme: &PageTheme,
+    (from, to): (f64, f64),
+    bottom: f64,
+) {
+    let path = gsk::PathBuilder::new();
+    let (low, high) = (bottom as f32, (bottom - SPELLING_HEIGHT) as f32);
+    path.move_to(from as f32, low);
+    let mut x = from + SPELLING_STEP;
+    let mut is_high = true;
+    while x <= to {
+        path.line_to(x as f32, if is_high { high } else { low });
+        is_high = !is_high;
+        x += SPELLING_STEP;
+    }
+    let stroke = gsk::Stroke::new(SPELLING_LINE);
+    snapshot.append_stroke(&path.to_path(), &stroke, &gdk_colour(theme.spelling));
 }
 
 fn paint_chip(

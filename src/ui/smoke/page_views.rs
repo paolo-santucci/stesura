@@ -22,9 +22,11 @@ use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
     place_caret, run_loop_for, settle, wait_until, Rig,
 };
+use super::spelling::tagged;
 use super::structure::{fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
+use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::CONTINUOUS;
 use crate::ui::page_place;
 use crate::ui::paged::{PagedView, FACING, SINGLE};
@@ -57,6 +59,7 @@ pub(super) fn run_all() {
     edited_pages_are_the_pages_of_the_text(&app);
     accessible_text(&app);
     sketches_on_the_pages(&app);
+    spelling_on_the_pages(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -501,5 +504,35 @@ fn sketches_on_the_pages(app: &adw::Application) {
     wait_until("Undo shows it again", || shown().len() == 1);
     assert_agree(&editor, "a sketch on the pages");
     drop(editor);
+    rig.finish();
+}
+
+/// The pages show the misspelled words, tell them to assistive technologies and
+/// know which word is under the pointer, the context menu included.
+fn spelling_on_the_pages(app: &adw::Application) {
+    let text = "Una parola sbagliatta qui.";
+    let (rig, editor) = open(app, &[text], SINGLE);
+    act(&rig.window, "check-spelling");
+    wait_until("the underline", || {
+        tagged(&editor, SPELLING) == ["sbagliatta"]
+    });
+    let view = pages(&editor);
+    let told = |at: u32| view.imp().attributes(at);
+    let (range, name, value) = told(14).remove(0);
+    assert_eq!((range.start(), range.length()), (11, 10));
+    assert_eq!((name.as_str(), value.as_str()), ("underline", "error"));
+    assert_ne!(told(2)[0].1, "underline", "the right words have none");
+
+    let surface = editor.page().area.surface();
+    let word = surface.character_area(14).expect("the word has a place");
+    let (x, y) = (f64::from(word.x()), f64::from(word.y() + word.height() / 2));
+    let at = surface.offset_at(x + 1.0, y).expect("the word is there");
+    assert!((11..=21).contains(&at), "{at} is in the word");
+    assert_eq!(surface.offset_at(x, y + 200.0), None, "no text there");
+    let end = surface.character_area(26).expect("the end has a place");
+    let beside = f64::from(end.x()) + 200.0;
+    assert_eq!(surface.offset_at(beside, y), None, "no text there");
+    assert_agree(&editor, "the spelling on the pages");
+    drop((surface, view, editor));
     rig.finish();
 }

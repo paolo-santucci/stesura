@@ -34,8 +34,8 @@ How to use it: do the rows in order, write what you observed in the empty result
 
 ### OC-02 Writing on pages
 
-- **Step:** Write for 20 minutes on single pages and 10 on facing pages, at the start, the middle and the end of the book. Fill a page until the text goes on to the next. Close the book and open it again.
-- **Expected:** No lost word. The caret stays on screen and never jumps. The text is the same after reopening.
+- **Step:** Write for 20 minutes on single pages and 10 on facing pages, at the start, the middle and the end of the book. Fill a page until the text goes on to the next. Close the book and open it again. Then write a section from its sketch, dismiss the sketch, and correct a word with Check Spelling.
+- **Expected:** The sketch and the red underlines are where they are in the continuous page. No lost word. The caret stays on screen and never jumps. The text is the same after reopening.
 - **Result:**
 
 ### OC-03 Selection, clipboard and Undo

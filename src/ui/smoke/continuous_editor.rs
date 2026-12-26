@@ -1623,15 +1623,6 @@ fn shortcuts_and_actions(app: &adw::Application) {
     let mut seen: Vec<&str> = Vec::new();
     for entry in SHORTCUTS.iter() {
         let name = entry.action.strip_prefix("win.").expect("a window action");
-        // Preferences exists only when a page has content (FR-18): without it the action
-        // is absent, which is the rule, so the check is that it is absent.
-        if entry.action == "win.preferences" && !rig.state.preferences.has_content() {
-            assert!(
-                rig.window.lookup_action(name).is_none(),
-                "{name} is absent while Preferences has no content"
-            );
-            continue;
-        }
         assert!(
             rig.window.lookup_action(name).is_some(),
             "{name} is in the map"
@@ -1656,7 +1647,7 @@ fn shortcuts_and_actions(app: &adw::Application) {
             assert!(!seen.contains(accelerator), "{accelerator} is bound twice");
             seen.push(accelerator);
         }
-        for forbidden in ["outline", "find", "spell"] {
+        for forbidden in ["outline", "find"] {
             assert!(!name.contains(forbidden), "{name} is outside the milestone");
         }
     }
@@ -1664,7 +1655,8 @@ fn shortcuts_and_actions(app: &adw::Application) {
     let captured = SHORTCUTS
         .iter()
         .filter(|entry| entry.scope == Scope::PageCaptureAndWindow)
-        .count();
+        .map(|entry| entry.accelerators.len())
+        .sum::<usize>();
     assert_eq!(
         editor.page().area.capture_shortcuts().n_items() as usize,
         captured

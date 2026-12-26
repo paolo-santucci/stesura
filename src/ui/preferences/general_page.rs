@@ -1,0 +1,121 @@
+//! The General page of Preferences: the language of the spell check (LNG-03,
+//! LNG-04, bible 6.9).
+//!
+//! The list holds the dictionaries of this build and nothing else, so a language
+//! that can be chosen always works. A choice that cannot be saved goes back to
+//! the stored one, with a toast.
+
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gettextrs::gettext;
+use stesura_core::spelling::Language;
+use stesura_core::storage::Library;
+
+use crate::ui::error_text;
+
+/// What the page needs to store the language and to tell about it.
+pub(in crate::ui) struct GeneralContext {
+    /// The library whose `custom-words.toml` holds the language.
+    pub(in crate::ui) library: Library,
+    /// Presents a toast; the window shows it over the dialog.
+    pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// Runs after another language was stored.
+    pub(in crate::ui) language_changed: Rc<dyn Fn()>,
+}
+
+/// The name of `language` in the list.
+fn name_of(language: Language) -> String {
+    match language {
+        Language::Italian => gettext("Italian"),
+        Language::EnglishUnitedStates => gettext("English (US)"),
+        Language::EnglishUnitedKingdom => gettext("English (UK)"),
+        Language::EnglishCanada => gettext("English (Canada)"),
+        Language::EnglishAustralia => gettext("English (Australia)"),
+    }
+}
+
+/// The stored choice. A file that cannot be read counts as no choice, which is
+/// what the spell check does with it.
+fn stored(library: &Library) -> Option<Language> {
+    library
+        .spelling_settings()
+        .ok()
+        .and_then(|settings| settings.language())
+}
+
+/// The row of the list that shows `language`: the first is that of the book.
+fn row_of(language: Option<Language>) -> u32 {
+    let index = language.and_then(|language| Language::ALL.iter().position(|l| *l == language));
+    index.map_or(0, |index| u32::try_from(index).unwrap_or(0) + 1)
+}
+
+/// The language of row `row`; `None` for that of the book.
+fn language_of(row: u32) -> Option<Language> {
+    let index = usize::try_from(row).ok()?.checked_sub(1)?;
+    Language::ALL.get(index).copied()
+}
+
+/// Builds the page from the stored state.
+pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::PreferencesPage {
+    let mut names = vec![gettext("Same as the Book")];
+    names.extend(Language::ALL.iter().copied().map(name_of));
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let row = adw::ComboRow::builder()
+        .title(gettext("Language"))
+        .model(&gtk::StringList::new(&names))
+        .selected(row_of(stored(&context.library)))
+        .build();
+    let context = context.clone();
+    row.connect_selected_notify(move |row| {
+        let chosen = language_of(row.selected());
+        // Also the end of the notification that going back causes below.
+        if chosen == stored(&context.library) {
+            return;
+        }
+        let saved = context
+            .library
+            .change_spelling_settings(|settings| settings.set_language(chosen));
+        match saved {
+            Ok(_) => (context.language_changed)(),
+            Err(error) => {
+                let toast = adw::Toast::builder()
+                    .title(error_text::message(&error))
+                    .use_markup(false)
+                    .build();
+                (context.show_toast)(&toast);
+                row.set_selected(row_of(stored(&context.library)));
+            }
+        }
+    });
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Spelling"))
+        .build();
+    group.add(&row);
+    let page = adw::PreferencesPage::builder()
+        .title(gettext("General"))
+        .icon_name("preferences-system-symbolic")
+        .build();
+    page.add(&group);
+    page
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_language_has_its_own_row_after_that_of_the_book() {
+        assert_eq!(row_of(None), 0);
+        assert_eq!(language_of(0), None);
+        for language in Language::ALL {
+            assert_ne!(row_of(Some(language)), 0);
+            assert_eq!(language_of(row_of(Some(language))), Some(language));
+        }
+    }
+
+    #[test]
+    fn a_row_past_the_list_is_no_choice() {
+        assert_eq!(language_of(u32::MAX), None);
+    }
+}

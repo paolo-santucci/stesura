@@ -39,6 +39,7 @@ use super::geometry::{reveal, Area, Desk, PageSize, Spread, SHEET_GAP};
 use super::sketches::SketchWidgets;
 use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
+use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::PageText;
 use crate::ui::page_place::REVEAL_MARGIN;
 use crate::ui::page_theme::{clamp_zoom, PageTheme, ZOOM_DEFAULT};
@@ -347,6 +348,22 @@ impl PagedView {
                 view.place_input_method();
             }
             if *mark == buffer.get_insert() || *mark == buffer.selection_bound() {
+                view.queue_draw();
+            }
+        });
+        self.own_handler(&buffer, handler);
+        // Every other tag follows a change of the session, which sets the pages
+        // again.
+        let weak = self.downgrade();
+        let handler = buffer.connect_apply_tag(move |_, tag, _, _| {
+            if let Some(view) = weak.upgrade().filter(|_| is_spelling(tag)) {
+                view.queue_draw();
+            }
+        });
+        self.own_handler(&buffer, handler);
+        let weak = self.downgrade();
+        let handler = buffer.connect_remove_tag(move |_, tag, _, _| {
+            if let Some(view) = weak.upgrade().filter(|_| is_spelling(tag)) {
                 view.queue_draw();
             }
         });
@@ -861,6 +878,11 @@ fn configure(slot: &RefCell<Option<gtk::Adjustment>>, value: f64, upper: f64, pa
     if let Some(adjustment) = adjustment {
         adjustment.configure(value, 0.0, upper.max(page), page * 0.1, page * 0.9, page);
     }
+}
+
+/// Whether `tag` is the one of the misspelled words.
+fn is_spelling(tag: &gtk::TextTag) -> bool {
+    tag.name().is_some_and(|name| name == SPELLING)
 }
 
 fn rectangle(bounds: &graphene::Rect) -> gdk::Rectangle {

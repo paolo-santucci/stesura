@@ -16,6 +16,7 @@ Outline: write in place, new, tuck, promote, move, go to the text, Undo in the v
 New Section: a section after the caret's, one Undo step, no group in MARGIN without cards
 Sketch on the page: in place of the text, under it, dismissed, Undo, never in the text
 Preview and PDF: same pages, fonts inside, cancel, failure, closing the book
+Spelling: off at first, underline, suggest, replace with Undo, personal words, another language
 Save failure: banner, retry, reconcile, guarded close
 Save failure: partial publish recovered, text kept
 Preferences: the Features page switches the fixture module and keeps unknown ids

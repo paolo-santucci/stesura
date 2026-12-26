@@ -47,4 +47,4 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 
 ## Not drawn yet
 
-No mockup exists for spelling suggestions (milestone 9), the single and facing page views (milestone 10), or the PDF preview and export (milestone 11). Those milestones follow the design bible alone unless the owner approves a mockup first; their check records "no mockup".
+No mockup exists for spelling suggestions (milestone 9, built without one), the single and facing page views (milestone 10), or the PDF preview and export (milestone 11). Those milestones follow the design bible alone unless the owner approves a mockup first; their check records "no mockup".

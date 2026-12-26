@@ -203,9 +203,16 @@ fn report_actions(window: &adw::ApplicationWindow) {
 }
 
 /// The window actions the keys drive that the shortcut table does not list:
-/// the view host owns `win.show-view` and its Primary+digit accelerators, and the
-/// page host `win.page-layout`, which is in the main menu.
-const EXTRA_REPORTED_ACTIONS: &[&str] = &["win.show-view", "win.page-layout"];
+/// the view host owns `win.show-view` and its Primary+digit accelerators, the page
+/// host `win.page-layout`, which is in the main menu, and the context menu of the
+/// text has the commands of a misspelled word.
+const EXTRA_REPORTED_ACTIONS: &[&str] = &[
+    "win.show-view",
+    "win.page-layout",
+    "win.replace-misspelling",
+    "win.add-personal-word",
+    "win.remove-personal-word",
+];
 
 /// The `action` line name of the window action `name`: the table's full name,
 /// or the extra one, or nothing for an action no key reaches.

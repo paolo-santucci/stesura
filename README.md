@@ -66,4 +66,4 @@ The development manifest targets GNOME 50 and its Rust SDK extension provisional
 
 The bundle is a release-profile build for testing on real GNOME: development, not release. It keeps its library under `stesura-development`, apart from any real data. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklists, whose result fields are empty until the owner fills them, are [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md) and [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md) for the page views. Each owner check stays open after the build.
 
-The bundle contains the optional modules, off until the author turns them on: today Page Views (`--features page-views`). A plain `cargo build` contains none.
+The bundle contains the optional modules, off until the author turns them on: today Corkboard and Page Views (`--features cards,page-views`). A plain `cargo build` contains none.

@@ -70,7 +70,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.footnote` | superscript numeral, `page.ornament` | |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Non-breaking marks and soft-hyphen ticks, only when the option is on (OPT-02). |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % | |
-| `mark.spelling` | Pango error underline, system error colour | On request only (spellcheck is on demand). |
+| `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
 ### 4.3 Typography (EDT-04, EDT-06, "Immediate typography")
 
@@ -134,6 +134,8 @@ The module Page Views delivers A4 only; US Letter comes with the page settings (
 | Facing pages | page 1 is alone on the right, as in a book |
 | Chapter | starts on a new page, with its head as in 6.4 |
 | Page number | centred in the bottom margin, 0.75 em, `page.ink-muted`; absent until the pages before it are counted, never provisional |
+| Sketch of a section | as in 6.4, but cut after 10 lines with "…"; its lines end before "Dismiss" |
+| Misspelled word | `mark.spelling`, drawn by the page itself |
 | Choice of the layout | main menu, section Page: Continuous, Single Page, Facing Pages; there only while the module is on |
 
 <!-- CANON GAP (M10, PAG-01, PAG-02): no mockup shows the page views. Decision: 2026-12-26, assumed: the table above. The layouts have no shortcut of their own: the HIG names none for them, and the menu is reached with F10. -->
@@ -264,6 +266,8 @@ Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.c
 Drop cap: designed for the first paragraph on the paginated page. Neither the continuous editor nor the page views draw it yet.
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
+
+Spelling (LNG-03): "Check Spelling" is a check item of the main menu, on Ctrl+; and F7, off whenever a book opens. F7 is there because the semicolon needs Shift on the Italian layout; Insert Emoji keeps Ctrl+. At a misspelled word the context menu of the text (right click, Shift+F10, Menu) lists up to five suggestions, then "Add to Personal Words"; at a personal word, "Remove From Personal Words". Both changes of the personal words show a toast with Undo. The language is that of the book unless one is chosen in Preferences, General. <!-- CANON GAP: no mockup shows spelling; the owner has not approved one. -->
 
 <!-- CANON GAP (M7, mockup 11): the mockup marks words of the text ("a lantern"); the format of ADR-15 has a placeholder at one point, with a reminder and no covered words. Decision: 2026-12-25, assumed: the mark shows the reminder. -->
 

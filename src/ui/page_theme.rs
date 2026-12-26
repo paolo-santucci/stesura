@@ -134,6 +134,9 @@ pub(super) struct PageTheme {
     pub(super) ink_muted: Color,
     pub(super) ink_dim: Color,
     pub(super) ornament: Color,
+    /// The line under a misspelled word (`mark.spelling`): the error colour of
+    /// libadwaita on a light or a dark background, as the sheet is.
+    pub(super) spelling: Color,
     pub(super) placeholder: PlaceholderLook,
     pub(super) sheet_edge: SheetEdge,
     /// Sheet width in logical pixels at zoom 100 %.
@@ -168,6 +171,8 @@ const NIGHT_INK: Color = Color::rgb(0xd6, 0xd2, 0xc6);
 const NIGHT_INK_MUTED: Color = Color::rgb(0x91, 0x8b, 0x7d);
 const NIGHT_INK_DIM: Color = Color::rgb(0x7c, 0x7a, 0x74);
 const NIGHT_ORNAMENT: Color = Color::rgb(0xc9, 0xa8, 0x6a);
+const LIGHT_ERROR: Color = Color::rgb(0xc3, 0x00, 0x00);
+const DARK_ERROR: Color = Color::rgb(0xff, 0x93, 0x8c);
 const WHITE: Color = Color::rgb(0xff, 0xff, 0xff);
 const BLACK: Color = Color::rgb(0x00, 0x00, 0x00);
 
@@ -249,6 +254,10 @@ impl PageTheme {
             ink_muted,
             ink_dim,
             ornament,
+            spelling: match profile {
+                Profile::Paper => LIGHT_ERROR,
+                Profile::Night => DARK_ERROR,
+            },
             placeholder: PLACEHOLDER,
             sheet_edge,
             page_width: 720,

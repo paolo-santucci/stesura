@@ -24,11 +24,14 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP_TIMEOUT = 5.0
+# Report lines a failed wait for a file shows.
+REPORTS_SHOWN = 12
 STARTUP_TIMEOUT = 10.0
 # NFR-09: the whole run, so that it stays cheap enough for every CI run.
 BUDGET = 60.0
@@ -46,7 +49,7 @@ EXTERNAL = b"external\n"
 # The actions of spec 5.1.11. The app reports `action <name>` after one ran, so
 # a line proves the key took effect; a disabled action reports nothing.
 ACTIONS = (
-    "win.undo", "win.redo",
+    "win.undo", "win.redo", "win.check-spelling",
     "win.bold", "win.italic", "win.underline",
     "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
     "win.rename-chapter", "win.new-chapter",
@@ -62,15 +65,16 @@ ACTIONS = (
     "win.show-shortcuts", "win.library",
     "win.preview", "win.export",
     "win.preferences", "win.show-view",
+    "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
-# The action that exists only while an optional module is compiled in: the plain
-# build does not have it (FR-18), so its key must stay quiet instead.
-OPTIONAL_ACTIONS = ("win.preferences",)
 # The choice of a page view: three entries of the main menu, one action.
 PAGE_LAYOUT = "win.page-layout"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
-EXTRA_ACTIONS = ("win.show-view",)
+EXTRA_ACTIONS = (
+    "win.show-view",
+    "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
+)
 
 # The F6 regions besides the page, in bible 6.1 order (the page is "editor").
 # The app names their widgets so that a `focus` line can carry them.
@@ -98,24 +102,18 @@ def action_line(name):
     return f"action {name}"
 
 
-def undriven_actions(driven, optional, actions=ACTIONS):
-    """The actions of the build that no step drove, sorted.
-
-    The optional actions are required only in a build with an optional module.
-    """
-    required = [
-        name for name in actions if optional or name not in OPTIONAL_ACTIONS
-    ]
-    return sorted(name for name in required if name not in driven)
+def undriven_actions(driven, actions=ACTIONS):
+    """The actions of the build that no step drove, sorted."""
+    return sorted(name for name in actions if name not in driven)
 
 
-def check_driven(driven, optional, actions=ACTIONS):
+def check_driven(driven, actions=ACTIONS):
     """Fails naming every action no step of the run drove (NFR-01).
 
     # Raises
     SmokeFailure listing the actions that have no key path in the run.
     """
-    missing = undriven_actions(driven, optional, actions)
+    missing = undriven_actions(driven, actions)
     if missing:
         raise SmokeFailure(f"no step drove the action(s): {', '.join(missing)}")
 
@@ -634,14 +632,8 @@ def region_steps(keys, library, fixture):
     keys.act("win.move-chapter-down", "ctrl+shift+Down")
 
 
-def preferences_steps(keys, optional):
-    """Ctrl+, opens Preferences only when a module offers a page; Escape closes it.
-
-    The plain build has no `win.preferences`, so the key stays quiet (FR-18, EC-04).
-    """
-    if not optional:
-        must_stay_quiet(keys, "Ctrl+, without a Preferences page", "ctrl+comma")
-        return
+def preferences_steps(keys):
+    """Ctrl+, opens Preferences and Escape closes it."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
     keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
 
@@ -736,7 +728,12 @@ def wait_for_items(report, library, folder, text, action):
         if sum(text.encode() in path.read_bytes() for path in files) == 1:
             return
         report.sleep(0.05)
-    raise SmokeFailure(f"{action}: no file of {folder} holds {text!r}")
+    # What is there instead tells a lost key from a save that did not come.
+    held = [path.read_text(encoding="utf-8") for path in sorted(library.glob(f"books/*/{folder}/*.md"))]
+    raise SmokeFailure(
+        f"{action}: not one file of {folder} holds {text!r}, but {held}; "
+        f"last reports {report.lines_since(0)[-REPORTS_SHOWN:]}"
+    )
 
 
 def author_steps(keys, library, fixture):
@@ -852,9 +849,53 @@ def structure_steps(keys, library, fixture):
     undo_to(keys, library, count, titles, ("Ferry", "Dawn"))
 
 
+def word_menu(keys, name, ups):
+    """Runs an entry the context menu has for the word before the caret.
+
+    Those entries come last but for the two of a selection, of which only
+    New Placeholder is enabled, so they are reached from the end of the menu.
+    """
+    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus *", visible=False)
+    for _ in range(ups):
+        send_key("Up")
+    keys.act(name, "Return", "focus editor", visible=False)
+
+
+def wait_for_words(keys, library, wanted):
+    """Waits until the personal words of the library are `wanted`."""
+    deadline = keys.report.clock() + STEP_TIMEOUT
+    while keys.report.clock() < deadline:
+        path = library / "custom-words.toml"
+        found = tomllib.loads(path.read_text())["personal_words"] if path.exists() else []
+        if found == wanted:
+            return
+        keys.report.sleep(0.05)
+    raise SmokeFailure(f"personal words: {found}, not {wanted}")
+
+
+def spelling_steps(keys, library):
+    """Checks, corrects and teaches a word with keys alone (LNG-03, FR-26, FR-30)."""
+    keys.act("win.check-spelling", "ctrl+semicolon")
+    keys.type("type an unknown name", " Zefirolda")
+    word_menu(keys, "win.add-personal-word", 2)
+    wait_for_words(keys, library, ["Zefirolda"])
+    word_menu(keys, "win.remove-personal-word", 2)
+    wait_for_words(keys, library, [])
+    keys.type("type a misspelled word", " sbagliatta", "status saved")
+    chapter_holding(library, "sbagliatta")
+    # One more step up from the entry of the personal words is a suggestion.
+    word_menu(keys, "win.replace-misspelling", 3)
+    keys.act("win.undo", "ctrl+z")
+    keys.act("win.check-spelling", "F7")
+
+
 def turn_off_module(keys, library, name):
-    """Preferences opens on the switch of the one module; Space turns it off."""
+    """The Features page of Preferences has the switch of the one module; Space turns it off."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
+    # The dialog opens on General, with the focus on its button in the switcher.
+    keys.press("Right to Features", "Right", visible=False)
+    keys.press("Space shows Features", "space", visible=False)
+    keys.press("Tab to the switch", "Tab", "focus *", visible=False)
     keys.press(f"Space turns {name} off", "space", visible=False)
     settings = library / "library.toml"
     wait_for_book(
@@ -954,14 +995,14 @@ def action_steps(keys, library, feature):
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
-    # Any module offers a page in Preferences.
-    preferences_steps(keys, feature is not None)
+    preferences_steps(keys)
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
     if feature == "cards":
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)
+    spelling_steps(keys, library)
     if feature == "page-views":
         page_view_steps(keys, library)
     menu_steps(keys, fixture)
@@ -1042,7 +1083,7 @@ def run_smoke(binary, library, report_path, feature):
         action_steps(keys, library, feature)
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
-        check_driven(keys.driven, feature is not None)
+        check_driven(keys.driven)
         check_accessible_names(report.lines_since(0))
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
@@ -1104,6 +1145,18 @@ class ReportTests(unittest.TestCase):
     def append(self, text):
         with self.path.open("a", encoding="utf-8") as stream:
             stream.write(text)
+
+    def test_should_say_what_the_folder_holds_when_the_text_is_missing(self):
+        book = self.path.parent / "library/books/one/darlings"
+        book.mkdir(parents=True)
+        (book / "cut.md").write_text("lantern", encoding="utf-8")
+        self.append("action win.move-to-darlings\nstatus unsaved\n")
+
+        with self.assertRaises(SmokeFailure) as failure:
+            wait_for_items(self.report, self.path.parent / "library", "darlings", "Lantern", "cut")
+
+        self.assertIn("['lantern']", str(failure.exception))
+        self.assertIn("'status unsaved'", str(failure.exception))
 
     def test_should_find_expected_line_after_repeated_focus_lines(self):
         self.append("focus title-entry\nfocus title-entry\npage library\nbooks 2\n")
@@ -1300,28 +1353,16 @@ class StepCoverageTests(unittest.TestCase):
         self.assertEqual(new - self.steps_literals(), set())
 
     def test_should_list_the_view_action_among_the_extra_actions(self):
-        self.assertEqual(EXTRA_ACTIONS, ("win.show-view",))
+        self.assertIn("win.show-view", EXTRA_ACTIONS)
 
     def test_should_pass_when_every_required_action_was_driven(self):
-        self.assertEqual(undriven_actions(set(ACTIONS), optional=True), [])
+        self.assertEqual(undriven_actions(set(ACTIONS)), [])
 
     def test_should_fail_naming_an_action_no_step_drove(self):
         fake = (*ACTIONS, "win.fake-action")
 
         with self.assertRaisesRegex(SmokeFailure, "win.fake-action"):
-            check_driven(set(ACTIONS), optional=True, actions=fake)
-
-    def test_should_not_require_the_fixture_only_actions_in_the_plain_build(self):
-        driven = set(ACTIONS) - set(OPTIONAL_ACTIONS)
-
-        self.assertEqual(undriven_actions(driven, optional=False), [])
-
-    def test_should_require_the_fixture_only_actions_in_the_fixture_build(self):
-        driven = set(ACTIONS) - set(OPTIONAL_ACTIONS)
-
-        self.assertEqual(
-            undriven_actions(driven, optional=True), sorted(OPTIONAL_ACTIONS)
-        )
+            check_driven(set(ACTIONS), actions=fake)
 
     def test_should_record_the_action_a_key_drove(self):
         report = Report(Path("unused"))

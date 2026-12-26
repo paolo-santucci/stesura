@@ -244,6 +244,9 @@ pub(super) struct BookEditor {
     /// True when the text was written while another view was on screen, so that the
     /// page must go to the caret when it comes back.
     written_behind: Cell<bool>,
+    /// A chapter made while another view was on screen: its page is shown when the
+    /// Manuscript comes back, if the caret is still in it.
+    new_page: Cell<Option<Uuid>>,
     /// Told at the end of every `refresh_chrome`.
     chrome_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Told when the caret moved inside its chapter.
@@ -298,6 +301,7 @@ impl BookEditor {
                 caret_moved: Cell::new(false),
                 chrome_queued: Cell::new(false),
                 written_behind: Cell::new(false),
+                new_page: Cell::new(None),
                 chrome_listeners: RefCell::new(Vec::new()),
                 caret_listeners: RefCell::new(Vec::new()),
             }
@@ -327,8 +331,16 @@ impl BookEditor {
             let Some(editor) = weak.upgrade() else {
                 return;
             };
-            if editor.shows_manuscript() && editor.written_behind.take() {
-                editor.surface().reveal_caret();
+            if !editor.shows_manuscript() {
+                return;
+            }
+            let written = editor.written_behind.take();
+            let new_page = editor.new_page.take();
+            let caret_chapter = editor.caret_place().map(|place| place.chapter);
+            match new_page.filter(|chapter| caret_chapter == Some(*chapter)) {
+                Some(chapter) => editor.show_page_of(chapter),
+                None if written => editor.surface().reveal_caret(),
+                None => {}
             }
         });
         editor.refresh_chrome();
@@ -412,6 +424,12 @@ impl BookEditor {
         };
         let buffer = self.page.view.buffer();
         buffer.place_cursor(&buffer.iter_at_mark(&start));
+        self.show_page_of(chapter);
+        self.refresh_chrome();
+    }
+
+    /// Brings the first page of `chapter` into view.
+    fn show_page_of(&self, chapter: Uuid) {
         let index = self
             .session
             .borrow()
@@ -422,7 +440,17 @@ impl BookEditor {
         if let Some(index) = index {
             self.surface().show_chapter(index);
         }
-        self.refresh_chrome();
+    }
+
+    /// Brings the page of `chapter`, which was just made and holds the caret, into
+    /// view: at once, or when the Manuscript comes back on screen.
+    pub(super) fn show_new_page(&self, chapter: Uuid) {
+        self.note_written();
+        if self.shows_manuscript() {
+            self.show_page_of(chapter);
+        } else {
+            self.new_page.set(Some(chapter));
+        }
     }
 
     /// Asks for one [`BookEditor::refresh_chrome`] on an idle, however many

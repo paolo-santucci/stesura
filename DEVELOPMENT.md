@@ -2254,6 +2254,28 @@ The bundle is the artifact `stesura-development-flatpak` of the Flatpak run. Git
 
 **Next step.** The owner checklist, on this commit.
 
+## The page of a new chapter comes to the window (2026-12-26)
+
+Requirement IDs: DOC-04, UX-17, PAG-01. Found by the owner in the second candidate, `b027193`: after a new chapter the caret was on its page and the window stayed on the page before.
+
+**Causes.**
+- The page scrolled to the caret before the blank paper of the chapter above was laid out. That paper then pushed the new sheet down, out of the window. After the third Enter the scroll went to the end of the old chapter, not to the new one.
+- The New Chapter row of the BOOK pane kept the keyboard focus, so the next letters did not reach the page.
+
+**Change.** Any step that makes the chapter of its caret shows the page of that chapter (`step_render.rs`): the New Chapter row, Shift+Ctrl+N, the third Enter, a split, and Redo of each. A step made in another view does so when the Manuscript comes back. The continuous view (`ManuscriptView::show_chapter`) goes on until every sheet has its paper and GTK has laid the text out, for two seconds at most. The page views centre a page that fits in the window (`Desk::top_showing`). Jumps to a chapter use the same path. After New Chapter, Split and Merge the focus is in the text.
+
+**Red, then green.** `smoke/new_page.rs` drives each way with a short and a long first chapter: without the change all 12 checks of the place failed, by 356 px to 3746 px, and the two checks of the focus on the row failed. The page-view check failed with the new step switched off (first line at 534 px of 704). The return from the Outline was added after the fix and was not seen to fail.
+
+**Verified here** (development container, X11). 427 and 1068 unit tests with `page-views`, 0 failed; Clippy with `-D warnings` and `cargo fmt`; the application smoke and the keyboard smoke of the default build and of the build with `cards,page-views`; the Python contract tests. Captured at 1440 × 900 before and after, for the third Enter and for Shift+Ctrl+N: the sheet stands with 28 px of desk above and below. No mockup shows a chapter just made; the mockup captures were not taken again.
+
+**Limits.** In the page views the last page of the book cannot reach the middle of a window much taller than a page, because the desk ends below it: the page is whole on screen, lower than the middle. Not checked on real GNOME on Wayland.
+
+**Seen on the way, not changed.** With 14 copies at once on 4 processors the continuous-editor smoke fails in about a third to a half of the runs, on `main` as well (7 of 14, against 4 of 14 here): `check_sheets` waits a fixed 100 ms for the layout.
+
+**First-line indent.** The owner confirmed it on 2026-12-26: every paragraph but the first of a chapter or scene is indented (`type.body.indent`), as in NEO.
+
+**Next step.** CI on the pull request. The merge changes the code, so it makes a new candidate commit.
+
 ## Sections have letters in the Structure view (2026-12-26)
 
 Requirement IDs: OUT-01, OUT-02, OUT-04. Owner request, 2026-12-26: as in NEO, the sections of a chapter are marked with letters in place of names.

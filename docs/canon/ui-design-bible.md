@@ -258,6 +258,7 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Empty section with a sketch (OUT-08) | The sketch stands on the empty line: body font italic, `page.ink-muted`, `type.body.line-height`; the caret is in front of it. Hidden while an input method composes there. |
 | Section being written from its sketch (OUT-08) | The sketch goes 0.5 em under the last paragraph of the section and moves down with it. "Dismiss" at the end of its first line, 0.8 em in `page.ink-muted`, or Shift+Ctrl+K, takes it off the page; it stays in the other views. |
+| New chapter | Whichever command made it, its page comes to the middle of the window with the caret on its first line and the focus in the text. In the continuous view the sheet has `page.desk-top` of desk above it and below it. A page taller than the window shows its top. Owner decision of 26 December 2026. |
 | Saving error | Never on the page; see 6.8. |
 
 <!-- CANON GAP (M8, OUT-08): no mockup shows the sketch on the page. Decision: 2026-12-26, assumed: the two states above; a sketch written for a section that already has text does not appear on the page; dismissing is saved with the book and is one Undo step; it does not depend on the Cards feature. -->

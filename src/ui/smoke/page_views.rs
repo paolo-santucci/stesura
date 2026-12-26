@@ -54,6 +54,7 @@ pub(super) fn run_all() {
     opens_where_the_caret_is(&app);
     goes_to_the_text_from_another_view(&app);
     comes_back_from_the_structure(&app);
+    new_pages_come_to_the_window(&app);
     stays_at_the_end_of_a_chapter(&app);
     writing_and_history(&app);
     moving_and_selecting(&app);
@@ -551,4 +552,53 @@ fn spelling_on_the_pages(app: &adw::Application) {
     assert_agree(&editor, "the spelling on the pages");
     drop((surface, view, editor));
     rig.finish();
+}
+
+/// The page of a new chapter comes to the window, from the page and from the view
+/// of the structure, and the author writes on in it.
+fn new_pages_come_to_the_window(app: &adw::Application) {
+    let long = long_chapter();
+    for layout in [SINGLE, FACING] {
+        let (rig, editor) = open(app, &["alfa", &long, "gamma"], layout);
+        for zoom in [1.0, 0.5] {
+            editor.surface().set_zoom(zoom);
+            place_caret(&editor, 4);
+            editor.surface().reveal_caret();
+            run_loop_for(Duration::from_millis(200));
+            act(&rig.window, "new-chapter");
+            assert_new_page(&editor, &format!("{layout} at {zoom}"));
+            act(&rig.window, "undo");
+
+            place_caret(&editor, 4);
+            show_view(&rig, "outline");
+            act(&rig.window, "redo");
+            show_view(&rig, "manuscript");
+            assert_new_page(
+                &editor,
+                &format!("{layout} at {zoom}, back from the Outline"),
+            );
+            act(&rig.window, "undo");
+        }
+        drop(editor);
+        rig.finish();
+    }
+}
+
+/// The empty second chapter has the caret, and its first line is in the upper half
+/// of the window with its heading above it.
+fn assert_new_page(editor: &BookEditor, how: &str) {
+    run_loop_for(Duration::from_millis(300));
+    assert_eq!(caret(editor), 5, "{how}: the caret is in the new chapter");
+    assert!(
+        pages(editor).has_focus(),
+        "{how}: the author goes on writing"
+    );
+    let surface = editor.surface();
+    let line = surface.character_area(5).expect("the caret has a place");
+    let head = surface.heading_area(1).expect("the heading has a place");
+    let middle = surface.scroll().page_size() / 2.0;
+    assert!(
+        head.y() > 0 && head.y() < line.y() && f64::from(line.y()) < middle,
+        "{how}: heading {head:?}, first line {line:?}, middle {middle}"
+    );
 }

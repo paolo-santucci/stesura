@@ -441,6 +441,8 @@ impl ChapterActions {
                     // Their result is in the text, with the caret in it.
                     ChapterCommand::New | ChapterCommand::Split | ChapterCommand::MergePrevious => {
                         editor.show_manuscript();
+                        // The row of the BOOK pane took the focus with the click.
+                        editor.surface().text().grab_focus();
                     }
                     _ => {}
                 }

@@ -32,6 +32,16 @@ pub(super) struct FillSizes {
     pub(super) chapter_gap: f64,
 }
 
+/// What one pass found and did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Filled {
+    /// The blank below the last chapter, or `None` while that is not known.
+    pub(super) below_last: Option<f64>,
+    /// Whether every chapter was measured and had its blank already, so that no
+    /// sheet moves after this pass.
+    pub(super) is_settled: bool,
+}
+
 /// Blank paper below a text of `text_height`, or 0 when the sheet is tall enough.
 pub(super) fn blank_below(text_height: f64, sizes: &FillSizes) -> f64 {
     (sizes.min_height - sizes.padding - text_height).max(0.0)
@@ -68,7 +78,7 @@ pub(super) fn text_height(
 }
 
 /// Gives every chapter but the last the space its blank paper needs, and
-/// returns the blank below the last one, or `None` while that is not known.
+/// returns the blank below the last one, which the caller sets.
 ///
 /// `starts` holds the first character of every chapter, in order, `gap_above`
 /// answers the space above the paragraph at an iterator and `note_below` the space
@@ -80,11 +90,12 @@ pub(super) fn sync(
     sizes: &FillSizes,
     gap_above: impl Fn(&gtk::TextIter) -> i32,
     note_below: impl Fn(usize) -> i32,
-) -> Option<f64> {
+) -> Filled {
     let buffer = view.buffer();
     let buffer_end = buffer.end_iter();
     let last_is_empty = starts.len() > 1 && starts.last() == Some(&buffer_end);
     let mut below_last = None;
+    let mut is_settled = true;
     // One pass over the chapters: measure each, then set the tag it owns.
     for (index, start) in starts.iter().enumerate() {
         let next = starts.get(index + 1);
@@ -103,6 +114,7 @@ pub(super) fn sync(
             text_height(view, start, &end, gap_above(start))
                 .map(|height| blank_below(height + note, sizes))
         };
+        is_settled &= blank.is_some();
         let Some(next) = next else {
             below_last = blank;
             continue;
@@ -118,21 +130,25 @@ pub(super) fn sync(
         };
         let mut paragraph = end;
         paragraph.set_line_offset(0);
-        paragraph_space::set_below(
+        let is_written = paragraph_space::set_below(
             &buffer,
             &format!("{TAG_PREFIX}{index}"),
             &paragraph,
             next,
             (blank + gap + note).round() as i32,
         );
+        is_settled &= !is_written;
     }
     // Tags of chapters the book no longer has, and of the one that is now last.
     let mut index = starts.len().saturating_sub(1);
     while let Some(tag) = buffer.tag_table().lookup(&format!("{TAG_PREFIX}{index}")) {
-        paragraph_space::clear(&buffer, &tag);
+        is_settled &= !paragraph_space::clear(&buffer, &tag);
         index += 1;
     }
-    below_last
+    Filled {
+        below_last,
+        is_settled,
+    }
 }
 
 #[cfg(test)]

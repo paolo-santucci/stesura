@@ -70,7 +70,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
 | `mark.footnote` | superscript numeral, `page.ornament` | |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Non-breaking marks and soft-hyphen ticks, only when the option is on (OPT-02). |
-| `mark.search-hit` | system selection colour at 40 %, current hit at 100 % | |
+| `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
 | `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
 ### 4.3 Typography (EDT-04, EDT-06, "Immediate typography")
@@ -193,6 +193,13 @@ The third view is the Outline of the specification; its name in the interface is
 - Panes mirror the caret: BOOK highlights the caret's chapter, MARGIN shows the caret's chapter and marks the caret's section among its cards. They have no selection of their own; navigation commands move the caret and the panes follow, open or closed (UX-17).
 - Ctrl+Page Up/Down: previous/next chapter. Ctrl+J / Shift+Ctrl+J: next/previous open placeholder. Ctrl+L: the Go to popover (below).
 - **Go to popover** (`GtkPopover` under the header centre, `GtkSearchEntry` + `GtkListView`): matches chapter titles, scene titles and notes as you type; each row shows the chapter number, the match with the typed letters in bold, and its kind (scene, note) as a `.caption .dim-label` suffix. Enter jumps; Esc closes and returns the caret.
+- **Find and Replace** (FIND-01, mockup 10; a `GtkSearchBar` under the header, over the panes and the page): two centred rows, 6 px apart. First: the field "Find" with the number of the hit ("2 of 7", "No results") at its end, Find Previous, Find Next, and the menu Search Options with Match Case and Whole Words. Second: the field "Replace with", Replace and Replace All, which go on a line of their own in a narrow window. The search button of the header (not there below `breakpoint.compact`, mockup 27), Ctrl+F and Ctrl+H (which goes to the second field when there are words to find) open it; it takes a short selection as the words to find.
+  - Each letter goes to the first hit from where the author was; Enter and Ctrl+G go to the next one, Shift+Enter and Shift+Ctrl+G to the previous one, around the ends of the book. Esc closes the bar and gives back the caret, the selection and the scroll. An author who goes on in the text, with the bar open, finds the hit selected and stays there when the bar closes.
+  - The hits are those of the whole manuscript. A hit in a title is shown and counted but not replaced. No hit crosses a chapter.
+  - A replacement takes the look of the first character it stands in for. Replace All is one Undo step, and a toast says how many it replaced, with Undo.
+  - For F6 the bar belongs to the region of the header, and it dims with it (6.2). It opens without a slide: letters typed at once must not get lost.
+
+  <!-- CANON GAP (M13, mockup 10): the mockup has no place for Match Case and Whole Words. Decision: 2026-12-26, assumed: a menu after the arrows. -->
 
 ### 6.2 Corner status and dimmed periphery (UX-15, UX-16)
 

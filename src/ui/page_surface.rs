@@ -11,6 +11,7 @@ use gtk::prelude::*;
 use super::manuscript_view::ManuscriptView;
 use super::page_glide::Travel;
 use super::page_place::REVEAL_MARGIN;
+use super::title_marks::TitleMarks;
 
 /// A widget that shows the shared text and lets the author edit it.
 ///
@@ -51,6 +52,10 @@ pub(super) trait PageSurface {
     fn offset_at(&self, _x: f64, _y: f64) -> Option<i32> {
         None
     }
+
+    /// Shows these hits of a search in the headings and no others. The continuous
+    /// view does nothing: its headings are those of `chapter_heads`.
+    fn mark_titles(&self, _marks: TitleMarks) {}
 
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.

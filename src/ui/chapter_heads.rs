@@ -26,6 +26,7 @@
 
 use super::chapter_label::{self, Heading};
 use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
+use super::title_marks::{self, TitleMarks};
 use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, pango};
@@ -161,8 +162,10 @@ pub(super) struct ChapterHeads {
     spare: Vec<HeadLabel>,
     /// The listener of the clicks, shared with the gesture of every label.
     clicked: Rc<RefCell<Option<HeadClicked>>>,
-    ink_muted: Color,
+    theme: PageTheme,
     zoom: f64,
+    /// The hits of a search in the titles.
+    marks: TitleMarks,
 }
 
 impl ChapterHeads {
@@ -173,8 +176,9 @@ impl ChapterHeads {
             heads: Vec::new(),
             spare: Vec::new(),
             clicked: Rc::default(),
-            ink_muted: theme.ink_muted,
+            theme: *theme,
             zoom: 1.0,
+            marks: TitleMarks::new(),
         }
     }
 
@@ -251,13 +255,24 @@ impl ChapterHeads {
     /// Sets the zoom and the colour used by every head and restyles them, when
     /// either differs from the current look.
     pub(super) fn set_look(&mut self, theme: &PageTheme, zoom: f64) {
-        if self.ink_muted == theme.ink_muted && self.zoom == zoom {
+        if self.theme == *theme && self.zoom == zoom {
             return;
         }
-        self.ink_muted = theme.ink_muted;
+        self.theme = *theme;
         self.zoom = zoom;
         for head in &self.heads {
             self.apply_style(head);
+        }
+    }
+
+    /// Shows the hits of a search in the titles. A head whose hits stay the same is
+    /// not touched, for the reason [`ChapterHeads::set_titles`] gives.
+    pub(super) fn set_marks(&mut self, marks: &TitleMarks) {
+        let before = std::mem::replace(&mut self.marks, marks.clone());
+        for head in &self.heads {
+            if before.get(&head.chapter) != self.marks.get(&head.chapter) {
+                self.apply_style(head);
+            }
         }
     }
 
@@ -338,7 +353,10 @@ impl ChapterHeads {
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self, head: &Head) {
         let em = BODY_SIZE_PX * self.zoom;
-        let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
+        let attributes = head_attributes(&head.heading.number, self.theme.ink_muted, em);
+        if let Some(marks) = self.marks.get(&head.chapter) {
+            title_marks::add_to(&attributes, &head.heading, marks, &self.theme);
+        }
         head.label.label.set_attributes(Some(&attributes));
     }
 }

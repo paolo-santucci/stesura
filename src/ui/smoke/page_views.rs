@@ -22,9 +22,12 @@ use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, end_group,
     manifest_ids, place_caret, run_loop_for, settle, wait_until, Rig,
 };
+use super::find::{count, look_for, tools};
 use super::new_page::{assert_glide, scroll_values};
 use super::spelling::tagged;
 use super::structure::{come_back_from_the_structure, fields, new_section_row};
+use stesura_core::editing_session::StructuralRequest;
+
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::format_tags::SPELLING;
@@ -63,6 +66,7 @@ pub(super) fn run_all() {
     accessible_text(&app);
     sketches_on_the_pages(&app);
     spelling_on_the_pages(&app);
+    finds_on_the_pages(&app);
     the_size_of_the_pages(&app);
     assert_no_toolkit_warnings();
 }
@@ -605,6 +609,62 @@ fn spelling_on_the_pages(app: &adw::Application) {
     assert_agree(&editor, "the spelling on the pages");
     drop((surface, view, editor));
     rig.finish();
+}
+
+/// A search goes over the pages and back, and marks the headings too.
+fn finds_on_the_pages(app: &adw::Application) {
+    let long = format!("{} Un segnale lontano.", long_chapter());
+    for layout in [SINGLE, FACING] {
+        let (rig, editor) = open(app, &["alfa segnale", &long], layout);
+        let rename = StructuralRequest::Rename {
+            chapter: manifest_ids(&editor)[1],
+            title: Some("Il segnale".to_owned()),
+        };
+        let step = editor.session().borrow_mut().execute(rename);
+        let step = step.expect("a title").expect("a new title");
+        crate::ui::step_render::present(&editor, &step);
+        place_caret(&editor, 2);
+        let surface = editor.page().area.surface();
+        surface.reveal_caret();
+        settle();
+        let scroll = || surface.scroll().value();
+        let marked = || {
+            let labels = descendants(rig.window.upcast_ref()).into_iter();
+            let labels = labels.filter_map(|widget| widget.downcast::<gtk::Label>().ok());
+            let labels = labels.filter(|label| label.is_mapped() && has_background(label));
+            labels
+                .map(|label| label.text().into())
+                .collect::<Vec<String>>()
+        };
+        let before = scroll();
+
+        act(&rig.window, "find");
+        look_for(&rig, "segnale");
+        assert_eq!(count(&rig), "1/3");
+        act(&rig.window, "find-next");
+        assert_eq!(count(&rig), "2/3");
+        wait_until("the hit in the heading", || {
+            marked() == ["Chapter Two\nIl segnale"]
+        });
+        act(&rig.window, "find-next");
+        assert_eq!(count(&rig), "3/3");
+        wait_until("the page of the hit", || scroll() > before + 1000.0);
+        tools(&rig).bar().bar.set_search_mode(false);
+        wait_until("the page before the search", || {
+            (scroll() - before).abs() < 1.0
+        });
+        assert_eq!(editor.view().buffer().cursor_position(), 2);
+        assert!(surface.text().has_focus());
+        assert_eq!(marked(), [""; 0]);
+        drop((surface, editor));
+        rig.finish();
+    }
+}
+
+fn has_background(label: &gtk::Label) -> bool {
+    let marks = label.attributes().map(|list| list.attributes());
+    let background = gtk::pango::AttrType::Background;
+    marks.is_some_and(|marks| marks.iter().any(|mark| mark.type_() == background))
 }
 
 /// The page of a new chapter comes to the window, from the page and from the view

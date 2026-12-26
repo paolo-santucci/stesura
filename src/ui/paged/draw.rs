@@ -10,7 +10,7 @@ use super::chapter::Piece;
 use super::geometry::{Area, Desk};
 use super::typeset::{pixels, Typesetter};
 use super::view::PagedView;
-use crate::ui::format_tags::SPELLING;
+use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
 use crate::ui::page_theme::{self, PageTheme};
 
@@ -108,6 +108,17 @@ impl PagedView {
                 snapshot.append_color(&colour, &rect(from, y, to - from, height));
             }
         }
+        let hits = [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start));
+        let letters = typesetter.letter_height();
+        let behind = |&((from, to), (y, height)): &((f64, f64), (f64, f64))| {
+            rect(from, y + (height - letters) / 2.0, to - from, letters)
+        };
+        for (spans, current) in hits.iter().zip([false, true]) {
+            let look = page_theme::search_hit_look(theme, current);
+            for span in spans {
+                snapshot.append_color(&look.background, &behind(span));
+            }
+        }
         // Lines of the paragraph on other pages are cut away.
         let cut = piece.lines.len() < piece.set.lines.len();
         if cut {
@@ -122,6 +133,17 @@ impl PagedView {
         snapshot.translate(&origin);
         snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
         snapshot.restore();
+        // The letters of the hit the author is at, once more in their own colour.
+        if let Some(ink) = page_theme::search_hit_look(theme, true).ink {
+            for span in &hits[1] {
+                snapshot.push_clip(&behind(span));
+                snapshot.save();
+                snapshot.translate(&origin);
+                snapshot.append_layout(&piece.set.layout, &ink);
+                snapshot.restore();
+                snapshot.pop();
+            }
+        }
         if cut {
             snapshot.pop();
         }
@@ -138,29 +160,40 @@ impl PagedView {
         piece: &Piece<'_>,
         start: usize,
     ) {
-        let first = piece.set.lines[piece.lines.start].source.start;
-        let last = piece.set.lines[piece.lines.end - 1].source.end;
-        let words = self.misspelled(start + first..start + last);
-        if words.is_empty() {
-            return;
-        }
         let letters = typesetter.letter_height();
-        for word in words {
-            let word = word.start.saturating_sub(start)..word.end - start;
-            for line in piece.lines.clone() {
-                let (y, height) = piece.line_box(line);
-                let letters_end = y + (height + letters) / 2.0;
-                for span in piece.set.spans(line, &word) {
-                    paint_spelling_line(snapshot, theme, span, letters_end);
-                }
-            }
+        for (span, (y, height)) in self.tagged_spans(SPELLING, piece, start) {
+            let letters_end = y + (height + letters) / 2.0;
+            paint_spelling_line(snapshot, theme, span, letters_end);
         }
     }
 
-    /// The parts of `shown` that the spelling check marked, in buffer offsets.
-    fn misspelled(&self, shown: Range<usize>) -> Vec<Range<usize>> {
+    /// The parts of the lines of `piece` that carry the tag `name`: from and to
+    /// across the line, then the top and the height of the line. The first
+    /// character of the piece is `start` in the buffer.
+    fn tagged_spans(
+        &self,
+        name: &str,
+        piece: &Piece<'_>,
+        start: usize,
+    ) -> Vec<((f64, f64), (f64, f64))> {
+        let first = piece.set.lines[piece.lines.start].source.start;
+        let last = piece.set.lines[piece.lines.end - 1].source.end;
+        let mut spans = Vec::new();
+        for part in self.tagged(name, start + first..start + last) {
+            let part = part.start.saturating_sub(start)..part.end - start;
+            for line in piece.lines.clone() {
+                let line_box = piece.line_box(line);
+                let parts = piece.set.spans(line, &part);
+                spans.extend(parts.into_iter().map(|span| (span, line_box)));
+            }
+        }
+        spans
+    }
+
+    /// The parts of `shown` that carry the tag `name`, in buffer offsets.
+    fn tagged(&self, name: &str, shown: Range<usize>) -> Vec<Range<usize>> {
         let buffer = self.buffer();
-        let Some(tag) = buffer.tag_table().lookup(SPELLING) else {
+        let Some(tag) = buffer.tag_table().lookup(name) else {
             return Vec::new();
         };
         let place = |offset: usize| buffer.iter_at_offset(i32::try_from(offset).unwrap_or(-1));

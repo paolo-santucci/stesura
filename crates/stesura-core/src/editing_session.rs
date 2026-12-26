@@ -26,6 +26,7 @@ mod change_report;
 mod clock;
 mod darlings;
 mod failure;
+mod find_replace;
 mod flush_schedule;
 mod flush_worker;
 mod formatting;
@@ -46,6 +47,7 @@ pub use change_report::{ChangeReport, ChapterChange, HistoryStep, NotePlace, Not
 pub use clock::{Clock, SystemClock};
 pub use darlings::DarlingRestore;
 pub use failure::{FlushState, SessionError, StorageFailure};
+pub use find_replace::Replaced;
 pub use formatting::{BlockLook, FormatRequest};
 pub use notes::{NoteOutcome, NoteSlot};
 pub use outline::SketchOf;

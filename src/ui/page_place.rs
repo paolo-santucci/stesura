@@ -7,7 +7,7 @@ use super::book_editor::BookEditor;
 
 /// The place of buffer offset `offset`; `None` while the registry and the
 /// buffer disagree.
-fn position(editor: &BookEditor, offset: i32) -> Option<Position> {
+pub(super) fn position(editor: &BookEditor, offset: i32) -> Option<Position> {
     let offset = usize::try_from(offset).ok()?;
     let registry = editor.registry().try_borrow().ok()?;
     registry.tally().spans().position(offset).ok()

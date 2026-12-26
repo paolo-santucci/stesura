@@ -25,11 +25,11 @@ from keyboard_smoke import SmokeFailure
 # The most steps of each task (specification 1.0, "Compiti di riferimento").
 LIMITS = {
     "BEN-01": 2, "BEN-02": 2, "BEN-03": 3, "BEN-04": 3, "BEN-05": 3, "BEN-07": 1,
-    "BEN-08": 1, "BEN-09": 3, "BEN-11": 3, "BEN-12": 2, "BEN-13": 2, "BEN-14": 4,
+    "BEN-08": 1, "BEN-09": 3, "BEN-10": 4, "BEN-11": 3, "BEN-12": 2, "BEN-13": 2, "BEN-14": 4,
     "BEN-17": 4, "BEN-18": 1,
 }
 NOT_DELIVERED = {
-    "BEN-06": "footnotes", "BEN-10": "Find", "BEN-15": "snapshots", "BEN-16": "goals",
+    "BEN-06": "footnotes", "BEN-15": "snapshots", "BEN-16": "goals",
 }
 
 
@@ -178,6 +178,25 @@ def moving_tasks(tasks):
     if "epsilon" not in text:
         raise SmokeFailure(f"BEN-11: the caret is in {text!r}")
 
+    def find(task):
+        task.key("ctrl+f", "focus find-field")
+        task.text("epsilon")
+        task.key("Return", "action win.find-next")
+        task.key("Escape", "focus editor")
+
+    # From the start of the book to a word of another chapter, and back.
+    keys.press("to the start of the book", "ctrl+Home")
+    tasks.run("BEN-10", find)
+    tasks.writes_on("BEN-10", "Rho")
+    text = smoke.chapter_holding(library, "Rho").read_text(encoding="utf-8")
+    if "RhoAlfa beta" not in text:
+        raise SmokeFailure(f"BEN-10: not the starting point, in {text!r}")
+    keys.press("to the word of the task before", "ctrl+l", "focus go-to", visible=False)
+    keys.type("its chapter", "Harbor")
+    keys.press("go there", "Return", "focus editor", visible=False)
+    for _ in "Iota":
+        keys.press("after the word", "Right")
+
     def structure(task):
         task.key("ctrl+3", "focus structure-page")
         task.key("ctrl+1", "focus editor")
@@ -246,6 +265,8 @@ def return_tasks(tasks):
     keys = tasks.keys
     places = {
         "Go to": [("ctrl+l", "focus go-to")],
+        "Find": [("ctrl+f", "focus find-field")],
+        "Replace": [("ctrl+h", "focus *")],
         "the shortcuts": [("ctrl+question", "focus other")],
         "Preferences": [("ctrl+comma", "focus other")],
         "the preview": [("ctrl+shift+p", "focus preview-page")],

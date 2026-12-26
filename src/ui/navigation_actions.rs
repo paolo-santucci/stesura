@@ -242,6 +242,8 @@ pub(super) struct Chrome {
     pub(super) menu_button: gtk::MenuButton,
     /// The corner status widget; it is made focusable here so F6 can land on it.
     pub(super) corner_status: gtk::Widget,
+    /// The Find and Replace bar, which belongs to the region of the header.
+    pub(super) find_bar: gtk::Widget,
 }
 
 /// The action names this module owns, without the `win.` prefix, in the order of
@@ -692,6 +694,7 @@ impl NavigationActions {
     pub(super) fn chrome_widgets(&self) -> Vec<gtk::Widget> {
         let mut widgets = vec![
             self.chrome.header.clone(),
+            self.chrome.find_bar.clone(),
             self.chrome.corner_status.clone(),
         ];
         if let Some(editor) = self.editor.upgrade() {
@@ -777,6 +780,7 @@ impl NavigationActions {
         let candidates = [
             (Region::CornerStatus, &status),
             (Region::HeaderBar, &self.chrome.header),
+            (Region::HeaderBar, &self.chrome.find_bar),
             (Region::Book, page.book_pane.widget()),
             (Region::Margin, page.margin_pane.widget()),
         ];

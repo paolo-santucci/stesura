@@ -124,6 +124,7 @@ pub(super) struct ProjectPage {
     header: adw::HeaderBar,
     header_start: gtk::Box,
     menu_button: gtk::MenuButton,
+    search_toggle: gtk::ToggleButton,
     left: Corner,
     right: Corner,
     /// The full corner text and what the short form of the right label needs.
@@ -168,7 +169,8 @@ impl ProjectPage {
         let desk = desk_around(views.stack(), &left, &right);
         let (book_split, margin_split) = pane_splits(book, margin, &desk, &left, &right);
         let main_menu = MainMenu::new();
-        let header_start = pack_header(&header, &book_split, &margin_split, &main_menu);
+        let (header_start, search_toggle) =
+            pack_header(&header, &book_split, &margin_split, &main_menu);
         toolbar.add_top_bar(&header);
         // Under the header across the whole window: a save error concerns the
         // book, whichever panes and view are open (mockup 25).
@@ -194,6 +196,7 @@ impl ProjectPage {
             header,
             header_start,
             menu_button: main_menu.button().clone(),
+            search_toggle,
             left,
             right,
             status: Rc::new(StatusState::new()),
@@ -232,6 +235,8 @@ impl ProjectPage {
 
         let compact = adw::Breakpoint::new(narrower_than(COMPACT_BREAKPOINT_SP));
         compact.add_setters(&pane_setters);
+        // The header has no room for it at 360 sp (mockup 27); the keys stay.
+        compact.add_setters(&[(&self.search_toggle, "visible", false)]);
         compact.connect_apply({
             let page = self.clone();
             move |_| {
@@ -289,6 +294,17 @@ impl ProjectPage {
     /// Adds `banner` under the header, below the save banner.
     pub(super) fn add_banner(&self, banner: &adw::Banner) {
         self.toolbar.add_top_bar(banner);
+    }
+
+    /// Adds the Find and Replace bar under the header, and lets the search button
+    /// of the header open and close it.
+    pub(super) fn add_find_bar(&self, bar: &gtk::SearchBar) {
+        self.toolbar.add_top_bar(bar);
+        self.search_toggle
+            .bind_property("active", bar, "search-mode-enabled")
+            .bidirectional()
+            .sync_create()
+            .build();
     }
 
     /// The start side of the header: the BOOK toggle, before which the window
@@ -485,18 +501,19 @@ fn pane_splits(
     (book_split, margin_split)
 }
 
-/// Packs the pane toggles and the main menu into `header`. The toggles follow
-/// `show-sidebar` of their split view both ways. The centre belongs to the
-/// view host. Returns the start side, where the window composition puts what
-/// comes before the BOOK toggle.
+/// Packs the pane toggles, the search button and the main menu into `header`. The
+/// toggles follow `show-sidebar` of their split view both ways. The centre belongs
+/// to the view host. Returns the start side, where the window composition puts what
+/// comes before the BOOK toggle, and the search button, which follows the bar given
+/// to [`ProjectPage::add_find_bar`].
 fn pack_header(
     header: &adw::HeaderBar,
     book_split: &adw::OverlaySplitView,
     margin_split: &adw::OverlaySplitView,
     main_menu: &MainMenu,
-) -> gtk::Box {
-    let book_toggle = pane_toggle("sidebar-show-symbolic", &label_of("win.toggle-book-pane"));
-    let margin_toggle = pane_toggle(
+) -> (gtk::Box, gtk::ToggleButton) {
+    let book_toggle = icon_toggle("sidebar-show-symbolic", &label_of("win.toggle-book-pane"));
+    let margin_toggle = icon_toggle(
         "sidebar-show-right-symbolic",
         &label_of("win.toggle-margin-pane"),
     );
@@ -512,11 +529,13 @@ fn pack_header(
     header.pack_start(&start);
     header.pack_end(main_menu.button());
     header.pack_end(&margin_toggle);
-    start
+    let search_toggle = icon_toggle("system-search-symbolic", &label_of("win.find"));
+    header.pack_end(&search_toggle);
+    (start, search_toggle)
 }
 
-/// A flat toggle button for one pane, labelled for assistive technology.
-fn pane_toggle(icon: &str, label: &str) -> gtk::ToggleButton {
+/// A flat toggle button of the header, labelled for assistive technology.
+fn icon_toggle(icon: &str, label: &str) -> gtk::ToggleButton {
     let toggle = gtk::ToggleButton::builder()
         .icon_name(icon)
         .tooltip_text(label)

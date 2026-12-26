@@ -29,6 +29,7 @@ use super::edit_actions::{EditActions, StepRenderer};
 use super::edit_bridge;
 use super::embedded_widgets;
 use super::enter_controller::{self, EnterController};
+use super::find_tools::FindTools;
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
 use super::hosts::BookHosts;
@@ -58,6 +59,7 @@ pub(super) struct BookShell {
     sketches: Rc<SketchPage>,
     darlings: Rc<DarlingTools>,
     spelling: Rc<SpellingTools>,
+    find: Rc<FindTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
     output: Option<Rc<OutputTools>>,
@@ -112,6 +114,7 @@ impl BookShell {
             &context_menu,
             Rc::clone(&show_toast),
         );
+        let find = FindTools::install(editor, window, undo_toast.clone());
         context_menu.append_section(None, &selection_menu());
         editor.view().set_extra_menu(Some(&context_menu));
 
@@ -157,6 +160,7 @@ impl BookShell {
             header: project.header().clone().upcast(),
             menu_button: project.menu_button().clone(),
             corner_status: project.corner_status().clone().upcast(),
+            find_bar: find.bar().bar.clone().upcast(),
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
         navigation.install(window, app);
@@ -194,6 +198,7 @@ impl BookShell {
             sketches,
             darlings,
             spelling,
+            find,
             navigation,
             output,
             hosts,
@@ -210,6 +215,7 @@ impl BookShell {
         self.sketches.uninstall(window);
         self.darlings.uninstall(window);
         self.spelling.uninstall(window);
+        self.find.uninstall(window);
         self.navigation.uninstall(window, app);
         if let Some(output) = &self.output {
             output.uninstall(window);
@@ -236,6 +242,11 @@ impl BookShell {
     /// The spelling tools, which follow the language chosen in Preferences.
     pub(super) fn spelling(&self) -> &Rc<SpellingTools> {
         &self.spelling
+    }
+
+    /// Find and Replace, for the smoke.
+    pub(super) fn find(&self) -> &Rc<FindTools> {
+        &self.find
     }
 
     /// The sections of the MARGIN pane, for the smoke.

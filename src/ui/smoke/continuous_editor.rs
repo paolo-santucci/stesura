@@ -1717,9 +1717,7 @@ fn shortcuts_and_actions(app: &adw::Application) {
             assert!(!seen.contains(accelerator), "{accelerator} is bound twice");
             seen.push(accelerator);
         }
-        for forbidden in ["outline", "find"] {
-            assert!(!name.contains(forbidden), "{name} is outside the milestone");
-        }
+        assert!(!name.contains("outline"), "{name} is outside the milestone");
     }
     // The capture shortcuts put Undo and Redo ahead of the text view's own bindings.
     let captured = SHORTCUTS

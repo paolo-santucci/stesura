@@ -204,7 +204,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-16 | Preview and PDF export: nothing built and no mockup | none (12 for the menu entry) | PAG-04, EXP-01 | 11-B, 11-C |
 | G-17 | No page kinds or Parts in the core; plain "New chapter" row instead of the split button and its menu; no app-chosen placement | 06, 07 | DOC-04, D-12 | 13-D |
 | G-18 | No Page Kind… item | 08 | DOC-04 | 13-D |
-| G-19 | No Find and Replace or header search button | 10 | FIND-01 | 13-E |
+| G-19 | Closed by M13. No Find and Replace or header search button | 10 | FIND-01 | 13-E |
 | G-20 | Night is declared but cannot be selected; no Light profile, Brighter Interface or drop cap | 04, 05, 22 | UX-05, UX-06, EDT-04 | 13-F |
 | G-21 | Preferences beyond the Features page | 21, 22 | OPT-02, OPT-04, UX-10 | 13-F |
 | G-22 | No onboarding | 20 | LIB-01 | 13-B |

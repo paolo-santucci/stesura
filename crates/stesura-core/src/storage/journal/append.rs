@@ -53,7 +53,7 @@ pub(in crate::storage) fn build_append_intent(
         title: chapter.title().map(str::to_owned),
         file: chapter_file(id),
     });
-    let manifest_after = toml::to_string_pretty(&manifest).map_err(|_| Error::Serialization)?;
+    let manifest_after = manifest.render(manifest_before, &[])?;
     let writes = vec![
         FileWrite {
             file: BookFile::Chapter(id),

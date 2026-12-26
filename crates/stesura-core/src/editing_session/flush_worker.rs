@@ -33,6 +33,8 @@
 
 use super::failure::{FlushState, StorageFailure};
 use super::{BookSlot, EditingSession};
+use crate::calendar::Moment;
+use crate::document::CutDate;
 use crate::manuscript::Manuscript;
 use crate::storage::{Library, OpenedBook, RecoveryOutcome};
 use crate::Error;
@@ -84,12 +86,15 @@ pub(super) struct FlushJob {
     pub(super) snapshot: Manuscript,
     /// Chapters whose text was typed and needs section identity (MR-08).
     pub(super) identify: HashSet<Uuid>,
+    /// The snapshot of the day to take before the write, when it is not known to
+    /// be there.
+    pub(super) day: Option<Moment>,
     #[cfg(test)]
     pub(super) hooks: FlushHooks,
 }
 
 impl FlushJob {
-    /// A job with no test hooks.
+    /// A job with no snapshot to take and no test hooks.
     pub(super) fn new(
         generation: u64,
         library: Library,
@@ -103,6 +108,7 @@ impl FlushJob {
             book,
             snapshot,
             identify,
+            day: None,
             #[cfg(test)]
             hooks: FlushHooks::default(),
         }
@@ -122,6 +128,8 @@ pub(super) struct FlushReply {
     pub(super) snapshot: Manuscript,
     /// Whether the text is durable, or how the write failed.
     pub(super) result: Result<(), StorageFailure>,
+    /// The day whose snapshot the job was asked to take, and how that went.
+    pub(super) day: Option<(CutDate, crate::Result<()>)>,
 }
 
 /// Handle to the flush thread: the job sender, the reply receiver and the join
@@ -274,6 +282,7 @@ fn flush(job: FlushJob) -> FlushReply {
         mut book,
         snapshot,
         identify,
+        day,
         #[cfg(test)]
         mut hooks,
     } = job;
@@ -290,6 +299,9 @@ fn flush(job: FlushJob) -> FlushReply {
             crate::storage::arm_fault(k);
         }
     }
+    // The book is still as it was before the first change of the day. A snapshot
+    // that fails is reported and never holds back the text.
+    let day = day.map(|moment| (moment.day, library.begin_day(&book, moment)));
     let (book, result) = match library.flush_manuscript(&mut book, &snapshot, &identify) {
         Ok(()) => (Some(book), Ok(())),
         Err(error) => {
@@ -302,6 +314,7 @@ fn flush(job: FlushJob) -> FlushReply {
         book,
         snapshot,
         result,
+        day,
     }
 }
 
@@ -474,6 +487,10 @@ impl EditingSession {
             self.live.clone(),
             self.identify.clone(),
         );
+        let job = FlushJob {
+            day: self.day.due(),
+            ..job
+        };
         #[cfg(test)]
         let job = FlushJob {
             hooks: std::mem::take(&mut self.worker.next_hooks),
@@ -518,8 +535,12 @@ impl EditingSession {
             book,
             snapshot,
             result,
+            day,
             ..
         } = reply;
+        if let Some((day, result)) = day {
+            self.day.settle(day, result);
+        }
         if let Err(failure) = result {
             match book {
                 Some(book) => {

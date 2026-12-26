@@ -31,6 +31,7 @@ pub(super) fn message(error: &Error) -> String {
         Error::InvalidEncoding => gettext("This book contains text that is not valid UTF-8. Nothing was changed."),
         Error::UnsupportedVersion => gettext("This book was saved in a format version that this Stesura cannot read. Nothing was changed."),
         Error::InvalidItem => gettext("A note, Darling or section file of this book is damaged. It was kept unchanged and nothing was changed."),
+        Error::InvalidSnapshot => gettext("This snapshot is incomplete or damaged."),
         Error::InvalidRegistry => gettext("The library settings file is damaged. Stesura is using default settings and will not change the file."),
         Error::UnknownFeature => gettext("This feature is not part of this version of Stesura. Nothing was changed."),
     }
@@ -74,6 +75,7 @@ mod tests {
             Error::CorruptJournal,
             Error::Serialization,
             Error::InvalidRegistry,
+            Error::InvalidSnapshot,
             Error::UnknownFeature,
         ]
     }

@@ -23,6 +23,10 @@ uuid = { version = "1", features = ["v4", "serde"] }
 tempfile = "3"
 spellbook = "0.3.5"
 unicode-normalization = "0.1"
+# Snapshots: the hash of each chapter text (STO-07).
+sha2 = { version = "0.11.3", default-features = false }
+# Backups: the archive of each day (STO-06). Deflate only, written in Rust.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [package]
 name = "stesura"

@@ -19,8 +19,8 @@ use crate::document::model::{Body, ChapterDocument, SectionId};
 use crate::document::{ItemLists, NoteTarget};
 use crate::manuscript::{ChapterChange, Manuscript, Position, SectionPlace};
 use crate::storage::{
-    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterRestoration, ChapterSplit,
-    Library, OpenedBook, StructuralCommand,
+    ChapterDeletion, ChapterMerge, ChapterMetadataChange, ChapterReplacement, ChapterRestoration,
+    ChapterSplit, Library, OpenedBook, StructuralCommand,
 };
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -73,6 +73,10 @@ pub enum CompositeStep {
         from: SectionPlace,
         to: SectionPlace,
     },
+    /// The chapters of a snapshot in place of those of the book. Prepared against
+    /// the book as it is before the first step, so only [`CompositeStep::Items`] may
+    /// go before it.
+    Chapters(Box<ChapterReplacement>),
     /// A structural edit, prepared after the preceding text is durable.
     Structure(StructuralRequest),
 }
@@ -219,26 +223,45 @@ impl<B: FnMut(&mut OpenedBook, &Manuscript) -> Result<()>> Composite<'_, B> {
             }
             CompositeStep::Structure(request) => {
                 // Preparing reads the baseline, so earlier text must be on disk.
-                if self.unflushed {
-                    (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
-                    self.unflushed = false;
-                    self.adopt_saved().map_err(CompositeFailure::Write)?;
-                }
+                self.make_durable()?;
                 let command = prepare(self.library, request, self.book)
                     .map_err(CompositeFailure::Rejected)?;
-                let manifest = self.book.manifest.clone();
-                command
-                    .apply(self.library, self.book)
-                    .map_err(CompositeFailure::Write)?;
-                if manifest == self.book.manifest {
-                    return Ok(());
-                }
-                // Recorded before the rebuild below, so a failure there still
-                // reverts the command that is already durable.
-                self.applied.push(AppliedStep::Structure(Box::new(command)));
-                *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
+                self.write(command)?;
+            }
+            CompositeStep::Chapters(replacement) => {
+                self.make_durable()?;
+                self.write(StructuralCommand::Replace(replacement.clone()))?;
             }
         }
+        Ok(())
+    }
+
+    /// Runs the barrier when a step before this one changed the text.
+    fn make_durable(&mut self) -> std::result::Result<(), CompositeFailure> {
+        if self.unflushed {
+            (self.barrier)(self.book, self.live).map_err(CompositeFailure::Write)?;
+            self.unflushed = false;
+            self.adopt_saved().map_err(CompositeFailure::Write)?;
+        }
+        Ok(())
+    }
+
+    /// Applies `command` and rebuilds the text from the book. A command that left
+    /// the book as it was is not recorded.
+    fn write(&mut self, command: StructuralCommand) -> std::result::Result<(), CompositeFailure> {
+        let manifest = self.book.manifest.clone();
+        command
+            .apply(self.library, self.book)
+            .map_err(CompositeFailure::Write)?;
+        // A replacement can change the texts alone; the caller drops an empty one.
+        let replaces = matches!(command, StructuralCommand::Replace(_));
+        if manifest == self.book.manifest && !replaces {
+            return Ok(());
+        }
+        // Recorded before the rebuild below, so a failure there still reverts the
+        // command that is already durable.
+        self.applied.push(AppliedStep::Structure(Box::new(command)));
+        *self.live = Manuscript::from_book(self.book).map_err(CompositeFailure::Write)?;
         Ok(())
     }
 
@@ -512,7 +535,7 @@ impl EditingSession {
         request: StructuralRequest,
     ) -> std::result::Result<Option<HistoryStep>, SessionError> {
         self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         self.apply_request(&request)
     }
 
@@ -618,7 +641,7 @@ impl EditingSession {
             return Ok(None);
         }
         self.close_group();
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         let BookSlot::Home(book) = &mut self.book else {
             return Err(book_not_home());
         };

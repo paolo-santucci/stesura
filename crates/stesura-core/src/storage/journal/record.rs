@@ -45,6 +45,8 @@ pub(in crate::storage) enum OperationKind {
     Delete,
     Restore,
     Metadata,
+    /// The chapters of the book replaced by those of a snapshot.
+    Replace,
 }
 
 /// One whole-file write: the file, the text it must hold before (`None` when

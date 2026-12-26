@@ -74,7 +74,7 @@ impl EditingSession {
         if let Some(reason) = reason {
             return Ok(BoundaryOutcome::Refused(reason));
         }
-        self.flush_and_wait().map_err(SessionError::Storage)?;
+        self.barrier()?;
         // The flush can give the absorbed chapter's first section an identity,
         // which makes it a marked section.
         let reason = refusal(&self.manifest, &self.live, key).map_err(SessionError::Rejected)?;

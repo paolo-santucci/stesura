@@ -20,10 +20,10 @@ const ARCHIVE_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DeletedChapter {
+pub(super) struct DeletedChapter {
     schema_version: u32,
-    chapter: Chapter,
-    index: usize,
+    pub(super) chapter: Chapter,
+    pub(super) index: usize,
 }
 
 impl DeletedChapter {
@@ -35,7 +35,7 @@ impl DeletedChapter {
     /// [`Error::CorruptJournal`] for text that is not TOML, a missing or
     /// negative version, or a strict-parse failure. Parser messages quote the
     /// text and are dropped.
-    fn parse(source: &str) -> Result<Self> {
+    pub(super) fn parse(source: &str) -> Result<Self> {
         parse_versioned(source, ARCHIVE_SCHEMA_VERSION, Error::CorruptJournal)?;
         toml::from_str(source).map_err(|_| Error::CorruptJournal)
     }
@@ -51,7 +51,7 @@ impl DeletedChapter {
 /// The archive text for the chapter entry `entry` that sat at `index`: the
 /// entry is copied as it stands in the manifest, so keys this build does not
 /// know come back with a restore.
-fn archive_source(index: usize, entry: &Table) -> Result<String> {
+pub(super) fn archive_source(index: usize, entry: &Table) -> Result<String> {
     let index = i64::try_from(index).map_err(|_| Error::Serialization)?;
     let mut archive = DocumentMut::new();
     archive.insert("schema_version", value(i64::from(ARCHIVE_SCHEMA_VERSION)));
@@ -148,7 +148,7 @@ fn archive_and_manifest(
 }
 
 /// The manifests before and after a manifest write.
-fn manifest_pair(write: &FileWrite) -> Result<(Manifest, Manifest)> {
+pub(super) fn manifest_pair(write: &FileWrite) -> Result<(Manifest, Manifest)> {
     let (Some(before), Some(after)) = (&write.before, &write.after) else {
         return Err(Error::CorruptJournal);
     };

@@ -190,25 +190,12 @@ impl EditingSession {
             .find(|candidate| candidate.id() == chapter)
             .ok_or(SessionError::Rejected(Error::InvalidLocation))?;
         let request = StructuralRequest::Delete { chapter };
-        if !holds_text(document.body()) {
-            return self.execute(request);
-        }
         let items = self.live.items();
+        let Some(darling) = chapter_darling(document, items, cut) else {
+            return self.execute(request);
+        };
         let mut darlings = items.darlings().to_vec();
-        darlings.push(Darling {
-            id: DarlingId::new(),
-            kind: DarlingKind::Chapter,
-            cut,
-            origin: Some(DarlingOrigin {
-                chapter,
-                title: document.title().map(str::to_owned),
-                section: None,
-                before: String::new(),
-                after: String::new(),
-            }),
-            order: items.next_darling_order(),
-            body: item_body(document.body()),
-        });
+        darlings.push(darling);
         let with = items
             .with_darlings(darlings)
             .map_err(SessionError::Rejected)?;
@@ -217,6 +204,29 @@ impl EditingSession {
             CompositeStep::Structure(request),
         ])
     }
+}
+
+/// The Darling that keeps the text of a chapter leaving the book, dated `cut` and
+/// put after those of `items`; `None` for a chapter without a word in it.
+pub(super) fn chapter_darling(
+    chapter: &ChapterDocument,
+    items: &ItemLists,
+    cut: Option<CutDate>,
+) -> Option<Darling> {
+    holds_text(chapter.body()).then(|| Darling {
+        id: DarlingId::new(),
+        kind: DarlingKind::Chapter,
+        cut,
+        origin: Some(DarlingOrigin {
+            chapter: chapter.id(),
+            title: chapter.title().map(str::to_owned),
+            section: None,
+            before: String::new(),
+            after: String::new(),
+        }),
+        order: items.next_darling_order(),
+        body: item_body(chapter.body()),
+    })
 }
 
 /// Whether the text has anything worth keeping: more than white space and marks

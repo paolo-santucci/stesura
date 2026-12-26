@@ -1,6 +1,6 @@
 # Milestones 13 to 15: clarification draft
 
-> **Status:** draft for the owner, 2026-12-26. Nothing here is approved unless a line cites an earlier owner decision. No code may start from it.
+> **Status:** draft for the owner, 2026-12-26. Only the answers recorded at the end of section 2 and lines that cite an earlier owner decision are approved. No code may start from it.
 > **Parent:** `lp-20261217-stesura-1-0-spec.md` (FR-31 to FR-34) and the plan of the same date, where these milestones are outlines.
 > **Basis:** specification v0.5, design bible, mockups, vision and NEO's documentation, read at `6900897`. The application was not run for this draft.
 > **Missing input:** the findings of the first user test (Milestone 12 is not accepted yet). Plan criterion MC-01 of Milestone 13 needs them, so this draft cannot close it.
@@ -31,6 +31,15 @@
 | Q15-1 | Which interface languages does 1.0 ship? | All 17 of LNG-01. Italian and English are reviewed; the others may be machine-assisted, are listed as such, and their review does not block the release. | NEO ships most of its languages this way. ADR-11 asks for native review, for which there is no reviewer today. |
 | Q15-2 | When does the NEO import arrive? | First lane of Milestone 15, as soon as Milestone 13 closes, before the modules. | It is what lets the owner move a real book from NEO (vision S2). |
 | Q15-3 | Is there direct printing? | No: export to PDF and print from the viewer. | Specification Q-07. The preview and the PDF are already the same composition. |
+
+### Answered by the owner
+
+| ID | Date | Decision |
+|---|---|---|
+| Q13-1 | 2026-12-26 | From the end of Milestone 13. The format is frozen there; every later change converts the books by itself, after a backup. |
+| Q14-1 | 2026-12-26 | Screenplay is a milestone of its own, after Milestone 14 and before 1.0. |
+| Q15-1 | 2026-12-26 | All 17 languages, as NEO: Italian and English reviewed, the others machine-assisted, declared as such, without blocking the release. |
+| Q15-2 | 2026-12-26 | The NEO import starts right after Milestone 13 (part of the answer to Q13-1). |
 
 ## 3. Contradictions found
 

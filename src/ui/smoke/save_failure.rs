@@ -49,6 +49,9 @@ pub(super) fn run_all() {
     external_change_reload_and_reapply();
     unrecoverable_copy_and_guarded_close();
     unrecoverable_reopen_after_the_fault_is_fixed();
+    one_close_request_closes_a_saved_book();
+    one_close_request_saves_then_closes();
+    one_close_request_closes_after_the_discard();
     println!("Save failure: banner, retry, reconcile, guarded close");
     #[cfg(feature = "fixture")]
     {
@@ -820,6 +823,47 @@ fn unrecoverable_reopen_after_the_fault_is_fixed() {
     drop(reopened);
     drop(editor);
     rig.finish();
+}
+
+/// FR-68: with nothing to save the close is decided inside the close request
+/// itself, where GTK ignores a second `close()`. The window must still go: it
+/// stayed on screen with no page and no header bar.
+fn one_close_request_closes_a_saved_book() {
+    let rig = Rig::new(&["uno"]);
+    assert!(matches!(flush_state(&rig.editor()), FlushState::Clean));
+    rig.window.close();
+    wait_until("the window to close", || !rig.window.is_visible());
+    assert!(rig.state.current.borrow().is_none());
+}
+
+/// FR-68: with text to save, one request writes it and then closes the window.
+fn one_close_request_saves_then_closes() {
+    let rig = Rig::new(&["uno"]);
+    let editor = rig.editor();
+    type_at_end(&editor, "abc");
+    drop(editor);
+    rig.window.close();
+    wait_until("the window to close", || !rig.window.is_visible());
+    assert!(rig.state.current.borrow().is_none());
+    assert_eq!(rig.disk_text(), "unoabc");
+}
+
+/// FR-68: 'Close Without Saving' ends the close request that asked for it.
+fn one_close_request_closes_after_the_discard() {
+    let rig = Rig::new(&["uno", "due"]);
+    let editor = unrecoverable_banner(&rig);
+    drop(editor);
+    rig.window.close();
+    wait_until("the guard dialog", || rig.window.visible_dialog().is_some());
+    assert!(rig.window.is_visible(), "the window waits for the answer");
+    let dialog = rig
+        .window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the guard is an alert dialog");
+    press_dialog_button(&dialog, "discard");
+    wait_until("the window to close", || !rig.window.is_visible());
+    assert!(rig.state.current.borrow().is_none());
 }
 
 // ----------------------------------------------------------------------------

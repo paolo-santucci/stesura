@@ -345,6 +345,10 @@ fn install_library_action(window: &adw::ApplicationWindow, state: &Rc<Workspace>
 /// A close request leaves the window open until the open book's text is
 /// durable, or the author chose to discard it (FR-68). With no book open, or
 /// once the book is gone, the request proceeds.
+///
+/// Text that is already durable ends the book before `close_book` returns, still
+/// inside this signal. GTK ignores a `close()` made there, so that case must be
+/// answered with `Proceed`; `close()` serves the waits that end later.
 fn connect_close_request(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     let weak = Rc::downgrade(state);
     window.connect_close_request(move |_| {
@@ -362,6 +366,9 @@ fn connect_close_request(window: &adw::ApplicationWindow, state: &Rc<Workspace>)
                 window.close();
             }
         });
+        if state.current.borrow().is_none() {
+            return glib::Propagation::Proceed;
+        }
         glib::Propagation::Stop
     });
 }

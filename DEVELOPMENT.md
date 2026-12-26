@@ -2362,6 +2362,54 @@ Requirement IDs: OUT-01, OUT-02, OUT-04, OUT-05. Found by the owner in the build
 
 **Next step.** The owner's review of the pull request. Its merge makes a new candidate commit.
 
+## One close request closes the window (2026-12-26)
+
+Requirement ID: FR-68 (parent FR-12). Owner report, 2026-12-26: on closing the application a white panel stays, with no header bar and no buttons, and only Alt+F4 closes it.
+
+**The defect.** With nothing left to save, `wait_clean` answers at once, so `close_book` took the page down and called `window.close()` while GTK was still in the `close-request` signal. GTK ignores a nested `close()`, and the handler then answered `Stop`: the window stayed with an empty stack. The second request found no book and closed it.
+
+**Change.** `connect_close_request` answers `Proceed` when the book is gone by the time `close_book` returns. A close that has to wait for a save, or for the author's answer, works as before.
+
+**Red, then green.** Three steps of the application smoke send one close request to a window with an open book: a saved book, a book with unsaved text, and 'Close Without Saving' after a failed save. The first timed out waiting for the window to close before the change; all three pass after it. The earlier scenarios returned to the library before they closed the window, so none covered this.
+
+**Mockup check.** Not made: no screen changes.
+
+**Verified here** (development container, debug build, default features): the application unit tests, the application smoke, equal to the golden file apart from the accessibility line, the keyboard smoke, Clippy with `-D warnings`, `cargo fmt --check`, the documentation and packaging contract tests.
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `cards`, `page-views` and release smokes, and Flatpak: CI decides. The panel was reproduced as a window that stays open on Xvfb, not seen on real GNOME.
+
+**Next step.** The owner's review of the pull request, and a check on real GNOME. Its merge makes a new candidate commit.
+
+## The buttons of the open card follow the HIG (2026-12-26)
+
+Requirement IDs: OUT-02, OUT-03. The owner asked for a check of Go to Text and New Section on the open card against the GNOME HIG. The rules were read in the source of the HIG (`developer.gnome.org-hig`, revision 97028ea).
+
+**Findings.** Right: a label without an icon, short labels, the same commands in the context menu and on keys. Wrong: the outlined pill (the HIG keeps the pill for the primary action of a view in open space), two widths side by side, a height of 26 px, no access key.
+
+**Changes.** The buttons have the standard Libadwaita shape in the ink of the card, one width, that of the longer label, and 34 px of height. Alt+T and Alt+N are their access keys, in Italian too. The catalogs ask for a context where a label with an access key has a twin without one, so the menu entries and tooltips have the context "command". The buttons are still not stops of Tab, which goes to the next card (OUT-03).
+
+**Red, then green.** The new step of the application smoke failed on the old buttons (81 and 100 px wide) and passes on the new ones.
+
+**Verified here** (development container, debug build): 428 application unit tests of the `cards` build, Clippy with `-D warnings` for the default and all features, `cargo fmt --check`, the application smoke and the keyboard smoke of the `cards` build, the Python contract tests except Flatpak. The two access keys were pressed in a capture run: Alt+N made a section and Alt+T went to the text.
+
+**Mockup check.** No mockup shows an open card. It was captured at 1440 x 900 on Xvfb, before and after, in the light and the dark scheme. Mockup 15 has no open card and was not captured again.
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. High contrast, real GNOME on Wayland and Orca were not checked.
+
+**Next step.** The owner's review of the look.
+
+## A smoother way to the page of a new chapter (2026-12-26)
+
+Requirement IDs: DOC-04, UX-17, PAG-01. Owner request of 2026-12-26, after PR #67.
+
+**What was seen.** Positions of the page logged at each change of the scroll, from a real run under Xvfb. The scroll of GTK took about 180 ms and covered 22 % of the way in its first frame (386 of 1682 px in a long chapter), which reads as a jump. The page views had no motion at all: one step of 1010 px.
+
+**Change.** `page_glide.rs` is a new module: one animation of `motion.page` (500 ms, ease-in-out; new token, values assumed) that starts and stops at rest. Both views use it for the page of a new chapter. Its end is read again at each frame, because the text above can still be laid out. A key, a move of the caret or the wheel ends it. With animations turned off the page comes at once. Jumps to a chapter are as before.
+
+**Red, then green.** `assert_glide` in `smoke/new_page.rs` asks for a way that never goes back, in six steps or more, whose first and last visible steps are under 15 % of it. With the glide switched off it failed in the continuous view (first step 23 %) and in the page view (one step). A second check types during the glide and finds the page there within 100 ms; it was written with the change and not seen to fail. Eight copies at once passed.
+
+**Limits.** Smoothness was measured by positions, not watched: Xvfb has no display to look at. Not checked on real GNOME on Wayland. Turning animations off was not exercised by a test.
+
 ## The size of the page is a choice in Preferences (2026-12-26)
 
 Requirement IDs: EDT-06, PAG-04, OPT-04 (the page size only); FR-27, FR-28, FR-29. Owner request, 2026-12-26: a choice between 6 × 9 in and 13.5 × 21.5 cm in Preferences. The page views were A4 and the PDF 6 × 9 in, so the page on the screen was not the page of the PDF.

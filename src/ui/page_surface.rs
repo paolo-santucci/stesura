@@ -9,6 +9,7 @@ use gtk::gdk;
 use gtk::prelude::*;
 
 use super::manuscript_view::ManuscriptView;
+use super::page_glide::Travel;
 use super::page_place::REVEAL_MARGIN;
 
 /// A widget that shows the shared text and lets the author edit it.
@@ -36,7 +37,7 @@ pub(super) trait PageSurface {
 
     /// Brings the first page of chapter `index` to the middle of the window, or
     /// its top into view when the page is taller. The chapter can be a new one.
-    fn show_chapter(&self, index: usize);
+    fn show_chapter(&self, index: usize, travel: Travel);
 
     /// The area of the character at buffer `offset`, which can be out of sight.
     /// `None` when it has no place yet.
@@ -88,8 +89,8 @@ impl PageSurface for ManuscriptView {
         self.scroll_to_mark(&caret, REVEAL_MARGIN, false, 0.0, 0.0);
     }
 
-    fn show_chapter(&self, index: usize) {
-        ManuscriptView::show_chapter(self, index);
+    fn show_chapter(&self, index: usize, travel: Travel) {
+        ManuscriptView::show_chapter(self, index, travel);
     }
 
     fn character_area(&self, offset: i32) -> Option<gdk::Rectangle> {

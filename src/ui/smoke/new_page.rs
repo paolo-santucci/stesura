@@ -4,6 +4,7 @@
 //! Every way of making a chapter is driven in the real window. Nothing is
 //! printed, so the golden output does not change; a failed check panics.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -12,8 +13,8 @@ use gtk::gio;
 
 use super::author_tools::show_view;
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, buffer_text, enter, manifest_ids, place_caret,
-    run_loop_for, wait_until, Rig,
+    act, assert_agree, assert_no_toolkit_warnings, buffer_text, commit, enter, manifest_ids,
+    place_caret, run_loop_for, wait_until, Rig,
 };
 use super::launch::find_named;
 use crate::ui::book_editor::BookEditor;
@@ -40,7 +41,86 @@ pub(super) fn run_all() {
         by_a_split(&app, first);
         behind_the_outline(&app, first);
     }
+    glides_to_the_page(&app, &long);
     assert_no_toolkit_warnings();
+}
+
+/// The page comes at rest and stops at rest, and the author who types meanwhile is
+/// on it at once (bible 7, `motion.page`).
+fn glides_to_the_page(app: &adw::Application, first: &str) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&[first]);
+    let scroll = editor.surface().scroll();
+    go_to_the_end(&editor);
+
+    let way = scroll_values(&editor, || act(&rig.window, "new-chapter"));
+    assert_new_page(&editor, 1, "a glide");
+    assert_glide(&way, "the continuous view");
+
+    act(&rig.window, "undo");
+    go_to_the_end(&editor);
+    let before = scroll.value();
+    act(&rig.window, "new-chapter");
+    wait_until("the glide", || scroll.value() > before + 1.0);
+    commit(&editor, "Qui");
+    // Well before the end of the glide.
+    run_loop_for(Duration::from_millis(100));
+    let sheet = editor.view().sheet_rect_of(1).expect("a sheet");
+    let above = sheet.top - f64::from(editor.view().visible_rect().y());
+    assert!(above.abs() < 60.0, "typing brings the page: {above} px off");
+    drop(editor);
+    rig.finish();
+}
+
+/// Puts the caret at the end of the book and waits until the page rests there, which
+/// takes a busy computer a while in a long text.
+fn go_to_the_end(editor: &BookEditor) {
+    let scroll = editor.surface().scroll();
+    place_caret(editor, editor.view().buffer().char_count());
+    let mut before = -1.0;
+    // Each turn scrolls as far as the text is laid out, until a turn adds nothing.
+    while (scroll.value() - before).abs() > 0.5 {
+        before = scroll.value();
+        editor.surface().reveal_caret();
+        run_loop_for(SETTLE);
+    }
+}
+
+/// The scroll before `command` and at each change after it, until it is over.
+pub(super) fn scroll_values(editor: &BookEditor, command: impl FnOnce()) -> Vec<f64> {
+    let scroll = editor.surface().scroll();
+    let values = Rc::new(RefCell::new(vec![scroll.value()]));
+    let seen = values.clone();
+    let handler = scroll.connect_value_changed(move |scroll| {
+        seen.borrow_mut().push(scroll.value());
+    });
+    command();
+    run_loop_for(Duration::from_millis(900));
+    scroll.disconnect(handler);
+    let values = values.borrow().clone();
+    values
+}
+
+/// `way` goes forward only, in many steps, and its first and last visible steps are
+/// a small part of it: what starts at full speed reads as a jump.
+///
+/// # Panics
+/// When it does not.
+pub(super) fn assert_glide(way: &[f64], how: &str) {
+    let whole = way[way.len() - 1] - way[0];
+    let steps: Vec<f64> = way.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    assert!(whole > 100.0, "{how}: there is a way to go: {way:?}");
+    assert!(
+        steps.iter().all(|step| *step >= -1.0),
+        "{how}: never backward: {way:?}"
+    );
+    assert!(steps.len() >= 6, "{how}: too few steps: {way:?}");
+    let seen: Vec<f64> = steps.into_iter().filter(|step| *step > 1.0).collect();
+    let (first, last) = (seen[0], seen[seen.len() - 1]);
+    assert!(
+        first < whole * 0.15 && last < whole * 0.15,
+        "{how}: starts and stops at rest: {way:?}"
+    );
 }
 
 /// Shift+Ctrl+N, at the end of the book and between two chapters, and its Redo.

@@ -52,6 +52,7 @@ use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
 use super::page_area::PageArea;
+use super::page_glide::Travel;
 use super::page_surface::PageSurface;
 use super::page_theme::BODY_SIZE_PX;
 use super::project_window::ProjectPage;
@@ -338,7 +339,7 @@ impl BookEditor {
             let new_page = editor.new_page.take();
             let caret_chapter = editor.caret_place().map(|place| place.chapter);
             match new_page.filter(|chapter| caret_chapter == Some(*chapter)) {
-                Some(chapter) => editor.show_page_of(chapter),
+                Some(chapter) => editor.show_page_of(chapter, Travel::AtOnce),
                 None if written => editor.surface().reveal_caret(),
                 None => {}
             }
@@ -424,12 +425,12 @@ impl BookEditor {
         };
         let buffer = self.page.view.buffer();
         buffer.place_cursor(&buffer.iter_at_mark(&start));
-        self.show_page_of(chapter);
+        self.show_page_of(chapter, Travel::AtOnce);
         self.refresh_chrome();
     }
 
     /// Brings the first page of `chapter` into view.
-    fn show_page_of(&self, chapter: Uuid) {
+    fn show_page_of(&self, chapter: Uuid, travel: Travel) {
         let index = self
             .session
             .borrow()
@@ -438,7 +439,7 @@ impl BookEditor {
             .iter()
             .position(|candidate| candidate.id == chapter);
         if let Some(index) = index {
-            self.surface().show_chapter(index);
+            self.surface().show_chapter(index, travel);
         }
     }
 
@@ -447,7 +448,7 @@ impl BookEditor {
     pub(super) fn show_new_page(&self, chapter: Uuid) {
         self.note_written();
         if self.shows_manuscript() {
-            self.show_page_of(chapter);
+            self.show_page_of(chapter, Travel::Glide);
         } else {
             self.new_page.set(Some(chapter));
         }

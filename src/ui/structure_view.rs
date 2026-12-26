@@ -91,10 +91,10 @@ fn line_menu(convert: (&str, &str)) -> gio::Menu {
         }
         menu.append_section(None, &section);
     };
-    section(&[(gettext("Go to Text"), "open")]);
+    section(&[(pgettext("command", "Go to Text"), "open")]);
     section(&[
         (gettext("New Chapter"), "new-chapter"),
-        (gettext("New Section"), "new-section"),
+        (pgettext("command", "New Section"), "new-section"),
         (convert.0.to_owned(), convert.1),
     ]);
     section(&[

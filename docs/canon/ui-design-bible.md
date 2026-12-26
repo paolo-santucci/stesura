@@ -258,7 +258,7 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Empty section with a sketch (OUT-08) | The sketch stands on the empty line: body font italic, `page.ink-muted`, `type.body.line-height`; the caret is in front of it. Hidden while an input method composes there. |
 | Section being written from its sketch (OUT-08) | The sketch goes 0.5 em under the last paragraph of the section and moves down with it. "Dismiss" at the end of its first line, 0.8 em in `page.ink-muted`, or Shift+Ctrl+K, takes it off the page; it stays in the other views. |
-| New chapter | Whichever command made it, its page comes to the middle of the window with the caret on its first line and the focus in the text. In the continuous view the sheet has `page.desk-top` of desk above it and below it. A page taller than the window shows its top. Owner decision of 26 December 2026. |
+| New chapter | Whichever command made it, its page comes to the middle of the window with the caret on its first line and the focus in the text. In the continuous view the sheet has `page.desk-top` of desk above it and below it. A page taller than the window shows its top. The window glides there with `motion.page`. Owner decisions of 26 December 2026. |
 | Saving error | Never on the page; see 6.8. |
 
 <!-- CANON GAP (M8, OUT-08): no mockup shows the sketch on the page. Decision: 2026-12-26, assumed: the two states above; a sketch written for a section that already has text does not appear on the page; dismissing is saved with the book and is one Undo step; it does not depend on the Cards feature. -->
@@ -303,7 +303,7 @@ One of the two faces of the Structure view, there while the Cards feature is on.
 
 Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (the ink at 6 %; `var(--card-shade-color)` made a paper card too dark in the dark scheme), open (below), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
 
-**Open and at rest** (owner request, 2026-12-26: as in NEO). At rest a card is one thing: a click anywhere on it opens it and any part of it can be dragged. The card that is written on is open: it lies over its neighbours, which do not move, and opens to the left where the board has no room on the right. It has two buttons, Go to Text and New Section. A click, the first letter typed on the card with the focus, and Enter or Alt+Enter for a new card open it; from there each card that takes the focus opens. A click beside the cards, a drag and leaving the view put it at rest. Entering the view opens none.
+**Open and at rest** (owner request, 2026-12-26: as in NEO). At rest a card is one thing: a click anywhere on it opens it and any part of it can be dragged. The card that is written on is open: it lies over its neighbours, which do not move, and opens to the left where the board has no room on the right. It has two buttons, Go to Text and New Section: standard Libadwaita buttons in the ink of the card, of one width, 34 px high, with the access keys Alt+T and Alt+N. They are not stops of Tab, which goes to the next card. A click, the first letter typed on the card with the focus, and Enter or Alt+Enter for a new card open it; from there each card that takes the focus opens. A click beside the cards, a drag and leaving the view put it at rest. Entering the view opens none.
 
 Keys: those of 6.5.1, except that Tab goes to the next card and Enter on a section opens the next section, until one is left blank (OUT-03). Ctrl+] makes a chapter a section and Ctrl+[ a section a chapter, in both faces. The arrow keys go from the edge of a field to the card on that side.
 
@@ -317,7 +317,7 @@ Drop: a section beside a section goes there, on a chapter card to the end of tha
 
 <!-- CANON GAP (M8, mockup 15): the mockup shows no open card, no dragged card and no place to drop. Owner request, 2026-12-26, with NEO as the model and a line that stands clear of the cards. Assumed: the dragged card is smaller than in NEO, because it lies over the line; between chapters the line lies, because they are rows (ROW-01). -->
 
-<!-- CANON GAP (M8, mockup 15): Go to Text (OUT-02) is a button of the open card, as in NEO, and in the context menu of every card. Decision: 2026-12-26, assumed. -->
+<!-- CANON GAP (M8, mockup 15): Go to Text (OUT-02) is a button of the open card, as in NEO, and in the context menu of every card. Decision: 2026-12-26, assumed. The buttons do not have the outlined pill of NEO: the HIG keeps the pill for the primary action of a view and gives neighbours one width. Decision: 2026-12-26, assumed, pending the owner's review. -->
 
 <!-- CANON GAP (M8, mockup 15): the zoom of the cards is the zoom of the page, held between 50 and 150 %, so Ctrl++ and Ctrl+- act in both. Decision: 2026-12-26, assumed. -->
 
@@ -391,9 +391,12 @@ The Page page has, for now, the group Page Size: "For single and facing pages, t
 |---|---|---|
 | `motion.fast` | 150 ms, ease-out | Focus-mode dimming, hover overlays |
 | `motion.base` | 250 ms, ease-out-cubic | View changes (NEO's fade), pane reveal (Libadwaita default) |
+| `motion.page` | 500 ms, ease-in-out | The window going to the page of a new chapter; from more than three windows off it starts three windows off |
 | `motion.dim` | 400 ms, ease-in-out, after 1.5 s of typing | Periphery dimming (UX-15); restoring is instant |
 
-Nothing animates while the author types, except the caret and the one-time periphery dimming. With animations disabled every transition is instant. No motion carries meaning on its own.
+Nothing animates while the author types, except the caret and the one-time periphery dimming. A key, a move of the caret or the wheel ends `motion.page` at once. With animations disabled every transition is instant. No motion carries meaning on its own.
+
+<!-- CANON GAP: no token for a scroll the application starts. The owner asked on 26 December 2026 for a smoother way to the page of a new chapter; the values of `motion.page` are assumed. -->
 
 ## 8. Accessibility checklist
 

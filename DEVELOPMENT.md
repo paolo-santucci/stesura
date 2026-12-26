@@ -2178,6 +2178,8 @@ Requirement IDs: CI-01. Owner request, 2026-12-25: every week, make the actions 
 
 Requirement IDs: MC-01, MC-02, MC-04 (LP Milestone 12); NFR-07, NFR-08, NFR-09.
 
+**Superseded** by the second candidate commit, below.
+
 **Commit: `a54f75a520e71ed156f1386c64d029d62da97eee`** on `main`, the merge of PR #60. It is ready for the owner to test. It is **not accepted**, and it is not a release.
 
 | Gate on that commit | Run | Result |
@@ -2201,7 +2203,7 @@ The bundle is the artifact `stesura-development-flatpak` of the Flatpak run. Git
 
 Requirement IDs: OUT-04, FR-07, FR-22 (Structure, Undo and Redo); FR-29 (preview).
 
-**Not merged when this was written.** The changes touch the code, so the merge makes a new candidate commit: `a54f75a` has all four defects. Record the new commit, its runs and the captures here and in install-test-build.md after the merge.
+The changes touch the code, so their merge makes a new candidate commit: `a54f75a` has all four defects.
 
 **The defects and their causes.**
 - *Redo failed after a section was moved behind another chapter.* A composite command writes the text before its structural step, and that write gives identifiers to the sections. The states recorded before it did not take them over, so Redo wrote the older text, and the structural command took it for a change from outside. `Manuscript::adopt_saved` is now the one place that takes over what a save added; the flush, the history and the composite use it.
@@ -2225,4 +2227,29 @@ Requirement IDs: OUT-04, FR-07, FR-22 (Structure, Undo and Redo); FR-29 (preview
 
 **Open.** The other findings of the review wait for the owner's decision. The rare failure of the application smoke stays open.
 
-**Next step.** The owner's decision on the merge, then the new candidate commit and the owner checklist.
+**Next step.** Merged in PR #62 with the owner's approval; see the next checkpoint.
+
+## The second candidate commit (2026-12-26)
+
+Requirement IDs: MC-01, MC-02, MC-04 (LP Milestone 12); NFR-07, NFR-08, NFR-09.
+
+**Commit: `b027193282d6d44c16fc64bf5bf8f8a3fce14f5b`** on `main`, the merge of PR #62. It takes the place of `a54f75a`, which has the four defects of the checkpoint above. It is ready for the owner to test. It is **not accepted**, and it is not a release.
+
+| Gate | Run | Result |
+|---|---|---|
+| Offline build in the release profile, isolated installation, sandbox smoke in English and Italian, bundle | [Flatpak](https://github.com/paolo-santucci/stesura/actions/runs/51918021968) on this commit | success |
+| Format, Clippy, Rust tests, Python contracts, catalogs, licence inventory, dependency audit, five application smokes, keyboard smokes; in the release profile also the application and keyboard smokes and the reference tasks | [application](https://github.com/paolo-santucci/stesura/actions/runs/51898446473) on `d40e24e`, the head of PR #62 | success, every job |
+| The same jobs on this commit | [application](https://github.com/paolo-santucci/stesura/actions/runs/51918022002) | **cancelled**: PR #63 was merged three minutes later and its run took the place of this one |
+| The same jobs on `ff7227c`, the merge of PR #63 | [application](https://github.com/paolo-santucci/stesura/actions/runs/51918281391) | success |
+
+`d40e24e` and this commit have the same tree (`git rev-parse`), so the green run tested the same files. PR #63 changed the workflow, its contract test and documents, and nothing that goes into the bundle.
+
+The bundle is the artifact `stesura-development-flatpak` of the Flatpak run. GitHub keeps it until 2027-03-26.
+
+**Mockup check (MC-04).** The 18 captures were taken from builds of the first candidate and of this one, and compared pixel by pixel: 11 are the same, 6 differ only by the blinking caret (01, 03, 09, 11, 15, 27) and one, 23, by a fading scroll bar. The results of the table in the Milestone 12 checkpoint stand.
+
+**Not done.** The bundle was not downloaded or installed here. The large-book measurement was not repeated. Real GNOME on Wayland, Orca, IBus, a touch screen, fractional scaling, the document portal, owner hardware and aarch64 were not checked.
+
+**Open.** Milestone 12 MC-03 and Milestone 10 MC-03 and MC-04, all with the owner through [owner-check-2.md](docs/testing/owner-check-2.md); the other findings of the review; the rare failure of the application smoke.
+
+**Next step.** The owner checklist, on this commit.

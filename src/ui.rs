@@ -58,6 +58,7 @@ mod outline_list;
 mod output_text;
 mod output_tools;
 mod page_area;
+mod page_glide;
 mod page_layer;
 mod page_place;
 mod page_spelling;

@@ -2332,3 +2332,15 @@ Requirement IDs: OUT-02, OUT-03, OUT-05, OUT-08, ROW-05. Owner requests, 2026-12
 **Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. Xvfb has no compositor, so the shadow of a dragged card over the board was not seen. Real GNOME on Wayland, Orca and a touch screen were not checked.
 
 **Next step.** The owner's review of the pull request, after PR #66. Its merge makes a new candidate commit.
+
+## A smoother way to the page of a new chapter (2026-12-26)
+
+Requirement IDs: DOC-04, UX-17, PAG-01. Owner request of 2026-12-26, after PR #67.
+
+**What was seen.** Positions of the page logged at each change of the scroll, from a real run under Xvfb. The scroll of GTK took about 180 ms and covered 22 % of the way in its first frame (386 of 1682 px in a long chapter), which reads as a jump. The page views had no motion at all: one step of 1010 px.
+
+**Change.** `page_glide.rs` is a new module: one animation of `motion.page` (500 ms, ease-in-out; new token, values assumed) that starts and stops at rest. Both views use it for the page of a new chapter. Its end is read again at each frame, because the text above can still be laid out. A key, a move of the caret or the wheel ends it. With animations turned off the page comes at once. Jumps to a chapter are as before.
+
+**Red, then green.** `assert_glide` in `smoke/new_page.rs` asks for a way that never goes back, in six steps or more, whose first and last visible steps are under 15 % of it. With the glide switched off it failed in the continuous view (first step 23 %) and in the page view (one step). A second check types during the glide and finds the page there within 100 ms; it was written with the change and not seen to fail. Eight copies at once passed.
+
+**Limits.** Smoothness was measured by positions, not watched: Xvfb has no display to look at. Not checked on real GNOME on Wayland. Turning animations off was not exercised by a test.

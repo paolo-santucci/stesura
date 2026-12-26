@@ -51,6 +51,7 @@ use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::chapter_heads::head_reserve;
 use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
+use super::page_glide::{PageGlide, Travel};
 use super::page_theme::{self, Color, Desk, PageTheme, BODY_SIZE_PX};
 use super::selection_rows::selection_rows;
 use super::sheet_fill::{self, FillSizes};
@@ -69,6 +70,25 @@ const ARRIVED_PX: f64 = 2.0;
 /// How long the view goes after a chapter it was asked to show, so that it never
 /// takes the scroll from the author later.
 const SHOW_CHAPTER_LIMIT: Duration = Duration::from_secs(2);
+/// How long a glide waits for the text to be laid out before the view goes without
+/// one: longer would read as a command that did nothing.
+const GLIDE_WAIT: Duration = Duration::from_millis(150);
+
+/// The place of the window that shows a chapter.
+struct ChapterPlace {
+    /// The top of the window, in buffer coordinates.
+    top: f64,
+    /// Where that puts the first line, as a part of the window.
+    align: f64,
+}
+
+/// A chapter the view was asked to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Wanted {
+    index: usize,
+    travel: Travel,
+    asked: Instant,
+}
 
 /// Indexes of the chapters whose sheet intersects `viewport`, in the same
 /// vertical coordinates as `sheet_span`.
@@ -191,7 +211,9 @@ mod imp {
         pub(super) layout_queued: Cell<bool>,
         /// The chapter to bring into view, until its sheet is there, and when to
         /// give up.
-        pub(super) wanted_chapter: Cell<Option<(usize, Instant)>>,
+        pub(super) wanted_chapter: Cell<Option<Wanted>>,
+        /// The scroll to that chapter, while the author watches it.
+        pub(super) glide: PageGlide,
         /// Whether every sheet had its blank paper at the last layout notice.
         pub(super) sheets_settled: Cell<bool>,
     }
@@ -209,6 +231,7 @@ mod imp {
                 end_spaces: RefCell::default(),
                 layout_queued: Cell::new(false),
                 wanted_chapter: Cell::new(None),
+                glide: PageGlide::default(),
                 sheets_settled: Cell::new(false),
             }
         }
@@ -244,6 +267,22 @@ mod imp {
             // view is put in a scrolled window.
             self.watch_vadjustment();
             view.connect_vadjustment_notify(|view| view.imp().watch_vadjustment());
+
+            // The author who writes, moves the caret or scrolls does not wait for
+            // the page to arrive.
+            view.connect_buffer_notify(|view| view.imp().watch_caret());
+            self.watch_caret();
+            let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+            wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let weak = view.downgrade();
+            wheel.connect_scroll(move |_, _, _| {
+                if let Some(view) = weak.upgrade() {
+                    view.imp().wanted_chapter.set(None);
+                    view.imp().glide.stop();
+                }
+                glib::Propagation::Proceed
+            });
+            view.add_controller(wheel);
 
             // The system high-contrast and dark settings change the theme.
             let style = adw::StyleManager::default();
@@ -335,6 +374,24 @@ mod imp {
             // The borrow ends before the handler runs: a cut writes the buffer.
             let handler = self.copy_handler.borrow().clone();
             handler.is_some_and(|handler| handler(cut))
+        }
+
+        /// Brings a chapter that is on its way at once when the caret moves.
+        fn watch_caret(&self) {
+            let weak = self.obj().downgrade();
+            let buffer = self.obj().buffer();
+            buffer.connect_cursor_position_notify(move |_| {
+                if let Some(view) = weak.upgrade() {
+                    let imp = view.imp();
+                    imp.glide.land();
+                    let at_once = |wanted| Wanted {
+                        travel: Travel::AtOnce,
+                        ..wanted
+                    };
+                    imp.wanted_chapter
+                        .set(imp.wanted_chapter.get().map(at_once));
+                }
+            });
         }
 
         /// Connects `value-changed` and `changed` of the current vertical
@@ -470,20 +527,27 @@ mod imp {
         /// is there. One scroll is not enough: the paper of a new chapter and of the
         /// one before it is known only after GTK laid their text out, and in a long
         /// book the text above still grows while the scroll is under way.
+        ///
+        /// A glide waits for the paper first, or the page would set off for a place
+        /// that moves away.
         fn follow_wanted_chapter(&self) {
-            let Some((index, deadline)) = self.wanted_chapter.get() else {
+            let Some(wanted) = self.wanted_chapter.get() else {
                 return;
             };
-            if Instant::now() > deadline {
+            if wanted.asked.elapsed() > SHOW_CHAPTER_LIMIT {
                 self.wanted_chapter.set(None);
                 return;
             }
-            self.scroll_to_chapter(index);
             let view = self.obj();
             // A view off screen is not laid out, so it gets one scroll and no more.
             if !view.is_mapped() {
                 self.wanted_chapter.set(None);
+                self.scroll_to_chapter(wanted.index);
                 return;
+            }
+            let glides = wanted.travel == Travel::Glide && wanted.asked.elapsed() < GLIDE_WAIT;
+            if !glides {
+                self.scroll_to_chapter(wanted.index);
             }
             // GTK lays text out on idles of a higher priority than this one, so only
             // here is the place of the sheet the last one.
@@ -493,39 +557,83 @@ mod imp {
                     return;
                 };
                 let imp = view.imp();
-                if imp.wanted_chapter.get() != Some((index, deadline)) {
+                if imp.wanted_chapter.get() != Some(wanted) {
                     return;
                 }
                 if !imp.sheets_settled.get() {
                     imp.queue_layout_notice();
-                } else if imp.scroll_to_chapter(index) {
+                } else if glides {
+                    imp.wanted_chapter.set(None);
+                    imp.glide_to_chapter(wanted.index);
+                } else if imp.scroll_to_chapter(wanted.index) {
                     imp.wanted_chapter.set(None);
                 }
                 // A scroll under way queues the next notice itself.
             });
         }
 
-        /// Scrolls to the desk above the sheet of chapter `index` (mockup 01), and
-        /// returns whether the view was there already. A window too low for it keeps
-        /// the first line at its middle.
-        fn scroll_to_chapter(&self, index: usize) -> bool {
+        /// Glides to chapter `index`, and then sets right what the layout moved after
+        /// the last frame.
+        fn glide_to_chapter(&self, index: usize) {
             let view = self.obj();
-            let (Some(sheet), Some(start)) = (view.sheet_rect_of(index), view.chapter_start(index))
-            else {
-                return false;
+            let Some(scroll) = view.vadjustment() else {
+                return;
             };
-            let line = view.iter_location(&start);
+            let weak = view.downgrade();
+            let target = move || {
+                let view = weak.upgrade()?;
+                let scroll = view.vadjustment()?;
+                // Buffer coordinates start below the top margin of the view.
+                let shown = f64::from(view.visible_rect().y());
+                let value = scroll.value() + view.imp().chapter_place(index)?.top - shown;
+                let last = (scroll.upper() - scroll.page_size()).max(0.0);
+                Some(value.clamp(0.0, last))
+            };
+            let weak = view.downgrade();
+            let done = move || {
+                if let Some(view) = weak.upgrade() {
+                    view.imp().wanted_chapter.set(Some(Wanted {
+                        index,
+                        travel: Travel::AtOnce,
+                        asked: Instant::now(),
+                    }));
+                    view.imp().queue_layout_notice();
+                }
+            };
+            self.glide.start(&*view, &scroll, target, done);
+        }
+
+        /// Where the window goes to show chapter `index`: at the desk above its sheet
+        /// (mockup 01). A window too low for it keeps the first line at its middle.
+        fn chapter_place(&self, index: usize) -> Option<ChapterPlace> {
+            let view = self.obj();
+            let sheet = view.sheet_rect_of(index)?;
+            let line = view.iter_location(&view.chapter_start(index)?);
             let desk = f64::from(self.theme.get().desk_top) * self.zoom.get();
             let room = f64::from(line.y()) - sheet.top + desk;
             // GTK aligns a point of the line with the same point of the window, so
             // the height that the fraction divides is the window's less the line's.
-            let shown = view.visible_rect();
-            let height = f64::from((shown.height() - line.height()).max(1));
+            let height = f64::from((view.visible_rect().height() - line.height()).max(1));
             let align = (room / height).min(0.5);
+            Some(ChapterPlace {
+                top: f64::from(line.y()) - align * height,
+                align,
+            })
+        }
+
+        /// Scrolls to chapter `index`, and returns whether the view was there already.
+        fn scroll_to_chapter(&self, index: usize) -> bool {
+            let Some(place) = self.chapter_place(index) else {
+                return false;
+            };
+            let view = self.obj();
+            let shown = f64::from(view.visible_rect().y());
+            if (shown - place.top).abs() <= ARRIVED_PX {
+                return true;
+            }
             let mark = self.chapter_starts.borrow()[index].clone();
-            view.scroll_to_mark(&mark, 0.0, true, 0.0, align);
-            let top = f64::from(line.y()) - align * height;
-            (f64::from(shown.y()) - top).abs() <= ARRIVED_PX
+            view.scroll_to_mark(&mark, 0.0, true, 0.0, place.align);
+            false
         }
 
         /// Sets the side margins for `width`; does nothing before the first
@@ -638,10 +746,23 @@ impl ManuscriptView {
     ///
     /// The scroll waits for the next layout notice: a chapter that was just made has
     /// no mark here before that.
-    pub(super) fn show_chapter(&self, index: usize) {
-        let deadline = Instant::now() + SHOW_CHAPTER_LIMIT;
-        self.imp().wanted_chapter.set(Some((index, deadline)));
-        self.imp().queue_layout_notice();
+    ///
+    /// A second chapter asked for while the first is on its way comes at once: the
+    /// author is not waiting for either.
+    pub(super) fn show_chapter(&self, index: usize, travel: Travel) {
+        let imp = self.imp();
+        let is_on_the_way = imp.glide.is_running() || imp.wanted_chapter.get().is_some();
+        imp.glide.stop();
+        imp.wanted_chapter.set(Some(Wanted {
+            index,
+            travel: if is_on_the_way {
+                Travel::AtOnce
+            } else {
+                travel
+            },
+            asked: Instant::now(),
+        }));
+        imp.queue_layout_notice();
     }
 
     /// Calls `listener`, once on an idle, after a change that may have

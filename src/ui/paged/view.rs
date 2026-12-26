@@ -41,6 +41,7 @@ use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
 use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::PageText;
+use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
 use crate::ui::page_theme::{clamp_zoom, PageTheme, ZOOM_DEFAULT};
 
@@ -113,6 +114,9 @@ pub(super) mod imp {
         pub(super) measuring: RefCell<Option<glib::SourceId>>,
         pub(super) anchor: Cell<Anchor>,
         pub(super) reveal: Cell<Option<Reveal>>,
+        /// A chapter to glide to, once the pages are those of the text.
+        pub(super) destination: Cell<Option<usize>>,
+        pub(super) glide: PageGlide,
         /// The part of the desk's width at the middle of the window.
         pub(super) middle: Cell<f64>,
         /// An allocation is setting the adjustments.
@@ -148,6 +152,8 @@ pub(super) mod imp {
                 measuring: RefCell::default(),
                 anchor: Cell::default(),
                 reveal: Cell::new(None),
+                destination: Cell::new(None),
+                glide: PageGlide::default(),
                 middle: Cell::new(0.5),
                 placing: Cell::new(false),
                 heads: RefCell::default(),
@@ -280,6 +286,7 @@ impl PagedView {
         view.connect_input_method();
         view.connect_keys();
         view.connect_pointer();
+        view.connect_wheel();
         view.sync();
         view
     }
@@ -343,6 +350,8 @@ impl PagedView {
                 return;
             };
             if *mark == buffer.get_insert() {
+                // The author writes or moves on and does not wait for the page.
+                view.imp().glide.land();
                 view.imp().upstream.set(false);
                 view.restart_blinking();
                 view.place_input_method();
@@ -368,6 +377,21 @@ impl PagedView {
             }
         });
         self.own_handler(&buffer, handler);
+    }
+
+    /// The author who scrolls does not wait for a page to arrive.
+    fn connect_wheel(&self) {
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = self.downgrade();
+        wheel.connect_scroll(move |_, _, _| {
+            if let Some(view) = weak.upgrade() {
+                view.imp().destination.set(None);
+                view.imp().glide.stop();
+            }
+            glib::Propagation::Proceed
+        });
+        self.add_controller(wheel);
     }
 
     /// Notes that the text changed. The pages follow before the next frame.
@@ -465,6 +489,11 @@ impl PagedView {
         // Old pages do not know the place of the new caret: at the end of a chapter
         // it would be taken for the start of the next. `sync` asks again.
         let wanted = if imp.stale.get() {
+            None
+        } else if let Some(index) = imp.destination.take() {
+            // The author watches the way there: the window stays for this frame.
+            imp.reveal.set(None);
+            self.queue_glide(index);
             None
         } else {
             imp.reveal.take()
@@ -675,8 +704,55 @@ impl PagedView {
 
     /// Brings the first page of chapter `index` to the middle of the window, or to
     /// its top when the page is taller.
-    pub(super) fn show_chapter(&self, index: usize) {
-        self.reveal(Reveal::Chapter(index));
+    ///
+    /// A second chapter asked for while the first is on its way comes at once: the
+    /// author is not waiting for either.
+    pub(super) fn show_chapter(&self, index: usize, travel: Travel) {
+        let imp = self.imp();
+        let is_on_the_way = imp.glide.is_running() || imp.destination.get().is_some();
+        imp.glide.stop();
+        // The first allocation has no place to leave from.
+        if travel == Travel::Glide && !is_on_the_way && self.is_mapped() && imp.desk.get().is_some()
+        {
+            imp.destination.set(Some(index));
+            self.queue_allocate();
+        } else {
+            imp.destination.set(None);
+            self.reveal(Reveal::Chapter(index));
+        }
+    }
+
+    /// Glides to chapter `index` after the allocation, which must not scroll.
+    fn queue_glide(&self, index: usize) {
+        let weak = self.downgrade();
+        glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+            if let Some(view) = weak.upgrade() {
+                view.glide_to_chapter(index);
+            }
+            glib::ControlFlow::Break
+        });
+    }
+
+    /// Glides to the first page of chapter `index`. The pages before it can still be
+    /// counted meanwhile, so the end is asked for once more by its name.
+    fn glide_to_chapter(&self, index: usize) {
+        let weak = self.downgrade();
+        let target = move || {
+            let view = weak.upgrade()?;
+            let desk = view.imp().desk.get()?;
+            let height = f64::from(view.height());
+            let pages = view.pages().borrow();
+            let last = (desk.height(pages.page_count()) - height).max(0.0);
+            let top = desk.top_showing(pages.first_page(index), height);
+            Some(top.clamp(0.0, last))
+        };
+        let weak = self.downgrade();
+        let done = move || {
+            if let Some(view) = weak.upgrade() {
+                view.reveal(Reveal::Chapter(index));
+            }
+        };
+        self.imp().glide.start(self, &self.vertical(), target, done);
     }
 
     pub(super) fn zoom(&self) -> f64 {

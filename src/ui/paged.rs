@@ -40,6 +40,7 @@ use super::feature_modules::ModuleUi;
 use super::hosts::menu_host::MenuEntry;
 use super::hosts::page_host::{PageItem, PageText, CONTINUOUS};
 use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::page_glide::Travel;
 use super::page_surface::PageSurface;
 use chapter::Spot;
 use geometry::Spread;
@@ -136,8 +137,8 @@ impl PageSurface for PagedSurface {
         self.view.show_caret();
     }
 
-    fn show_chapter(&self, index: usize) {
-        self.view.show_chapter(index);
+    fn show_chapter(&self, index: usize, travel: Travel) {
+        self.view.show_chapter(index, travel);
     }
 
     fn character_area(&self, offset: i32) -> Option<gdk::Rectangle> {

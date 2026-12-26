@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:45+0000\n"
+"POT-Creation-Date: 2026-12-26 00:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -345,6 +345,14 @@ msgstr ""
 msgid "Reset zoom"
 msgstr ""
 
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Preview"
+msgstr ""
+
+#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+msgid "Export…"
+msgstr ""
+
 #: src/ui/accelerators.rs
 msgid "Preferences"
 msgstr ""
@@ -581,7 +589,7 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr ""
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs src/ui/preview_dialog.rs
 msgctxt "save banner action"
 msgid "Try Again"
 msgstr ""
@@ -606,7 +614,7 @@ msgctxt "save banner action"
 msgid "Reopen Book"
 msgstr ""
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Show Details"
 msgstr ""
@@ -616,7 +624,7 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr ""
 
-#: src/ui/save_banner.rs
+#: src/ui/save_banner.rs src/ui/pdf_export.rs
 msgctxt "save banner action"
 msgid "Close"
 msgstr ""
@@ -855,6 +863,129 @@ msgstr ""
 #: src/ui/placeholder_tools.rs
 msgctxt "state of a placeholder"
 msgid "Open"
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "Untitled book"
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The work was stopped."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "Composing the pages took too long and was stopped."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The part of Stesura that composes the pages could not start."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid "The pages of this book could not be composed."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The temporary files could not be written or read. Check that the disk is not "
+"full."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"A file with this name appeared after you chose it. It was left as it is. "
+"Choose the name again to replace it."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "The PDF was not exported"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "PDF documents"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export to PDF"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Choose a folder on this computer."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "The file chooser could not open."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Exporting…"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export cancelled. No file was written"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "“{file}” exported"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "Export stopped because the book was closed"
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "No preview"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Page number"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Previous page"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Next page"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid ""
+"Some passages are printed as they are in the file, because Stesura does not "
+"know their format"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgctxt "page number field"
+msgid "of {total}"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Page {page} of {total}"
+msgstr ""
+
+#: src/ui/preview_dialog.rs
+msgid "Composing the pages…"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

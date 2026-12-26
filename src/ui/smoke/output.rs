@@ -1,0 +1,160 @@
+//! Smoke scenarios of Preview and Export… (FR-29, FR-30), driven through the
+//! real window with the real compiler. The file chooser belongs to the desktop
+//! and is only opened by the keyboard smoke.
+//!
+//! The same run inside the Flatpak shows that the pages need no network.
+
+use std::fs;
+use std::path::Path;
+
+use adw::prelude::*;
+
+use super::continuous_editor::{
+    act, action_enabled, assert_no_toolkit_warnings, commit, place_caret, settle, wait_until, Rig,
+};
+
+const LINE: &str = "Preview and PDF: same pages, fonts inside, cancel, failure, closing the book";
+
+/// Runs the scenarios.
+///
+/// # Panics
+/// On the first failed assertion or toolkit warning, and where there is no Typst
+/// compiler: a build that ships without it must not pass.
+pub(super) fn run_all() {
+    let app = adw::Application::builder()
+        .application_id("io.github.paolosantucci.Stesura.SmokeOutput")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(None::<&gtk::gio::Cancellable>)
+        .expect("the smoke application registers");
+    preview_and_export(&app);
+    closing_the_book(&app);
+    println!("{LINE}");
+    assert_no_toolkit_warnings();
+}
+
+/// Whether the bytes of `file` hold `text`. Typst leaves the page tree and the
+/// font descriptors of a PDF uncompressed.
+fn holds(file: &[u8], text: &str) -> bool {
+    file.windows(text.len()).any(|part| part == text.as_bytes())
+}
+
+fn output(rig: &Rig) -> std::rc::Rc<crate::ui::output_tools::OutputTools> {
+    let shell = rig.state.shell.borrow();
+    let shell = shell.as_ref().expect("the shell");
+    shell.output().expect("the Typst compiler").clone()
+}
+
+fn preview_and_export(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["Elisa arrivò sul ponte.", "«Sono qui», disse."]);
+    let folder = tempfile::tempdir().expect("a folder");
+    let tools = output(&rig);
+    let export = tools.export().clone();
+    let (progress, banner) = export.parts();
+
+    // The preview: a title page and a page for each chapter. Esc gives the caret back.
+    act(&rig.window, "preview");
+    let preview = tools.preview().expect("the preview");
+    wait_until("the first page", || preview.shown().is_some());
+    assert_eq!(preview.shown(), Some((1, 3)));
+    preview.go_to(9);
+    assert_eq!(
+        preview.shown(),
+        Some((3, 3)),
+        "past the end is the last page"
+    );
+    act(&rig.window, "preview");
+    let same = tools.preview().expect("the preview");
+    assert!(
+        std::rc::Rc::ptr_eq(&preview, &same),
+        "one preview at a time"
+    );
+    preview.close();
+    settle();
+    wait_until("the caret", || editor.view().has_focus());
+    assert!(!preview.is_open());
+
+    // The PDF has the text of now, saved or not, and the pages of the preview.
+    let path = folder.path().join("Il ponte.pdf");
+    place_caret(&editor, 0);
+    commit(&editor, "Ieri ");
+    export.write_to(path.clone());
+    assert!(export.is_running() && progress.is_visible());
+    assert!(
+        !action_enabled(&rig.window, "export"),
+        "one export at a time"
+    );
+    commit(&editor, "sera ");
+    wait_until("the PDF", || !export.is_running());
+    assert!(!progress.is_visible() && !banner.is_revealed());
+    assert!(action_enabled(&rig.window, "export"));
+    let pdf = fs::read(&path).expect("the PDF");
+    assert!(pdf.starts_with(b"%PDF-"));
+    for part in ["/Count 3", "/FontFile3", "/ToUnicode"] {
+        assert!(holds(&pdf, part), "the PDF has {part}");
+    }
+
+    // Cancel leaves the file the author wanted to replace as it was.
+    export.write_to(path.clone());
+    let cancel = progress
+        .last_child()
+        .and_downcast::<gtk::Button>()
+        .expect("Cancel");
+    cancel.emit_clicked();
+    wait_until("the export to stop", || !export.is_running());
+    assert_eq!(
+        fs::read(&path).expect("the PDF"),
+        pdf,
+        "Cancel changes nothing"
+    );
+    assert!(!banner.is_revealed(), "Cancel is not a failure");
+
+    // A failure stays on screen until the next export.
+    export.write_to(folder.path().join("gone").join("a.pdf"));
+    wait_until("the failure", || !export.is_running());
+    assert!(banner.is_revealed());
+    export.write_to(path.clone());
+    assert!(!banner.is_revealed());
+    wait_until("the second PDF", || !export.is_running());
+    assert_eq!(
+        files(folder.path()),
+        ["Il ponte.pdf"],
+        "nothing is left behind"
+    );
+    drop(editor);
+    rig.finish();
+}
+
+/// A book that closes takes its export and its preview with it.
+fn closing_the_book(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["Uno."]);
+    let folder = tempfile::tempdir().expect("a folder");
+    let tools = output(&rig);
+    act(&rig.window, "preview");
+    let preview = tools.preview().expect("the preview");
+    let long = "Il mare era calmo. ".repeat(20_000);
+    editor.view().buffer().insert_at_cursor(&long);
+    drop(editor);
+    tools.export().write_to(folder.path().join("a.pdf"));
+    super::return_to_library(&rig.state);
+    assert!(!tools.export().is_running() && !preview.is_open());
+    for name in ["preview", "export"] {
+        assert!(rig.window.lookup_action(name).is_none(), "{name} is gone");
+    }
+    rig.finish();
+}
+
+fn files(folder: &Path) -> Vec<String> {
+    fs::read_dir(folder)
+        .expect("the folder")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}

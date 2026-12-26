@@ -333,6 +333,22 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.preview",
+        accelerators: &["<Primary><Shift>p"],
+        scope: Scope::Window,
+        label: || gettext("Preview"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.export",
+        accelerators: &["<Primary><Shift>e"],
+        scope: Scope::Window,
+        label: || gettext("Export…"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.preferences",
         accelerators: &["<Primary>comma"],
         scope: Scope::Window,
@@ -515,6 +531,7 @@ mod tests {
             ("win.flush", "Flush Paragraph"),
             ("win.poetry", "Poetry"),
             ("win.body-paragraph", "Body Paragraph"),
+            ("win.export", "Export…"),
             ("win.preferences", "Preferences"),
         ] {
             assert_eq!((entry_of(action).label)(), label, "{action}");
@@ -643,6 +660,8 @@ mod tests {
             "win.zoom-in",
             "win.zoom-out",
             "win.zoom-reset",
+            "win.preview",
+            "win.export",
             "win.preferences",
             "win.show-shortcuts",
             "win.library",

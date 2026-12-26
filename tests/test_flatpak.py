@@ -1,6 +1,7 @@
 """Manifest contract checks independent of a Flatpak installation."""
 import json
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -37,6 +38,26 @@ class FlatpakTests(unittest.TestCase):
             (ROOT / "flatpak" / f"{APP_ID}.json").read_text()
         )
 
+    def module(self, name):
+        return next(module for module in self.manifest["modules"] if module["name"] == name)
+
+    def test_typst_is_the_pinned_release_of_the_container(self):
+        """Offline PDF export (FR-29): the compiler is in the bundle, checked and with its licence."""
+        containerfile = (ROOT / "container" / "Containerfile").read_text()
+        version, checksum = (
+            re.search(rf"(?m)^ARG {name}=(\S+)$", containerfile).group(1)
+            for name in ("TYPST_VERSION", "TYPST_SHA256")
+        )
+        module = self.module("typst")
+        [source] = module["sources"]
+        self.assertIn(f"/typst/typst/releases/download/v{version}/typst-x86_64-", source["url"])
+        self.assertEqual(source["sha256"], checksum)
+        self.assertEqual(module["only-arches"], ["x86_64"])
+        self.assertIn("install -Dm755 typst /app/bin/typst", module["build-commands"])
+        self.assertIn(
+            "install -Dm644 -t /app/share/licenses/typst LICENSE NOTICE", module["build-commands"]
+        )
+
     def test_identity_and_minimal_permissions(self):
         self.assertEqual(self.manifest["id"], APP_ID)
         self.assertEqual(self.manifest["command"], "stesura")
@@ -49,7 +70,7 @@ class FlatpakTests(unittest.TestCase):
 
     def test_offline_locked_build(self):
         self.assertEqual(self.manifest["build-options"]["env"]["CARGO_NET_OFFLINE"], "true")
-        module = self.manifest["modules"][0]
+        module = self.module("stesura")
         self.assertIn(RELEASE_BUILD, module["build-commands"])
         self.assertIn(RELEASE_INSTALL, module["build-commands"])
         self.assertTrue(any(s.get("dest") == "vendor" for s in module["sources"]))
@@ -64,7 +85,7 @@ class FlatpakTests(unittest.TestCase):
         ])
 
     def test_build_commands_are_pinned(self):
-        commands = self.manifest["modules"][0]["build-commands"]
+        commands = self.module("stesura")["build-commands"]
         self.assertEqual(commands, PINNED_BUILD_COMMANDS)
         self.assertEqual(build_command_violations(commands), [])
 

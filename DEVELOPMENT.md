@@ -1849,3 +1849,53 @@ Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12
 **Evidence.** Development container, debug build, synthetic data: 1003, 3 and 1 core tests passed. The tests were written with their code and were not seen failing for it, except one that failed for an error of its own.
 
 **Open.** Nothing of this is reachable from the interface yet; lanes 8-B to 8-D follow.
+
+## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
+
+Requirement IDs: FR-29 (PAG-04, PAG-05, EXP-01 PDF, EXP-08), NFR-08. Milestone 11, lanes 11-A and 11-B. The interface is lane 11-C, in the next pull request.
+
+**Changes.**
+- New module `export` of `stesura-core`. `Composition` turns the chapters of a `Manuscript` into Typst source; the look is in `export/book.typ`. The author's text reaches Typst only inside string literals, so no character of it can be read as code.
+- `Typst` runs the compiler as a child process: absolute path, empty environment, private temporary directory, time limit of five minutes, stopped within milliseconds by a `CancelFlag`. `export_pdf` publishes the PDF; `render_pages` draws pages of the same source as PNG for the preview.
+- `Destination` holds what the author agreed to. A file that appears after the choice is never overwritten; one the author agreed to replace is replaced by rename, so a failure leaves the old one.
+- The Flatpak manifest has the pinned Typst 0.13.1 (x86_64, same checksum as the container) with its LICENSE and NOTICE. Permissions are unchanged.
+
+**Decisions, assumed and easy to change.**
+- Pages of 6 x 9 in (the size of the pagination and packaging experiments), a title page, a new page for each chapter, page numbers at the bottom from the first chapter, one bookmark for each chapter in the form of TIT-04.
+- The PDF uses Libertinus Serif, which is inside the Typst binary, and not Gelasio (bible 4.3), which the application does not ship yet. Other fonts of the computer are used only for characters that Libertinus lacks, so that no character is lost; the experiment ignored them.
+- Placeholders and anchors are left out, with paragraphs that hold nothing else; notes and Darlings are never part of a chapter. Content kept as in the file is printed as its source and counted. No drop cap.
+
+**Evidence.** Development container, debug build, synthetic data. The unit tests were written with their code and were not seen failing for it. They cover cancellation (the child process is gone), the time limit, a refused book, output that is no PDF, a file that appears before or during the run, a link, and the real compiler. `tests/check_pdf.py` exports a book of three chapters and reads it with poppler: 6 pages of 432 x 648 pt, every font embedded with a text map, text in order, three bookmarks, no reminder of a placeholder; the preview pages differ from the pages poppler draws by at most 6.3 of 255 in a cell of 24 px, against a limit of 15, and a wrong page is told apart. A synthetic book of 500 pages took 6.5 s in the container for the PDF, and as long for 20 preview pages, because Typst lays out the whole book each time.
+
+**Open.** aarch64 has no Typst here, so no export. The licence texts of the fonts inside the Typst binary are not in its archive: they belong to the inventory of Milestone 12.
+
+**Not run.** Writing through the document portal of a real GNOME session; the Flatpak build and the sandbox export (CI, lane 11-C).
+
+## Preview and Export… in the window (2026-12-26)
+
+Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-08, NFR-09. Milestone 11, lane 11-C and the interface side of 11-B; gap G-16.
+
+**Changes.**
+- The output section of the main menu has Preview (Shift+Ctrl+P) and Export… (Shift+Ctrl+E). Both work on the text of the moment, saved or not. Where there is no Typst compiler neither the entries nor the actions exist.
+- Preview (`ui/preview_dialog.rs`): one page at a time, with buttons, a page number field, Page Up, Page Down, Home, End and the arrows. Typst lays out the whole book on every run, so pages are drawn 24 at a time and the next 24 ahead of the reader. Esc gives the caret back.
+- Export (`ui/pdf_export.rs`): the file chooser of the desktop, then a run in the background while the page stays editable, with Cancel. A failure is a banner that says why and offers Try Again. Closing the book stops the export and says so.
+- `ui/output_tools.rs` takes the snapshot of the book, `ui/output_text.rs` holds the words; Italian and English catalogs are complete.
+
+**Evidence.** Development container, debug build, synthetic books: 396 tests of the application crate; the smoke of both builds, with a new scenario that previews, exports, cancels, fails and closes the book with the real compiler; the keyboard smoke of both builds, which opens the preview and the file chooser by their keys. The scenario also asserts on the PDF: the same number of pages as the preview, embedded fonts, a text map. The same smoke runs in the Flatpak sandbox, which has no network permission; its result is that of the CI run of the pull request.
+
+**Mockup check.** Real binary under Xvfb without a window manager, cairo renderer; 12 with `tests/capture_mockups.py`, the others with a throwaway script on the same functions.
+
+| Mockup | Result |
+|---|---|
+| 12 | Export… matches: section, label and shortcut. Preview, above it, is not in the mockup (`CANON GAP`). Snapshots…, the Page and view groups, Keyboard Shortcuts and About Stesura are not delivered yet |
+| none | Preview: no mockup. Looked at in the dark and light schemes at 1280 x 800, at 360 x 640, and on the last page |
+| none | Progress, finished toast, failure banner, file chooser: no mockup. Looked at in the dark scheme |
+
+**Decisions, assumed and easy to change.** Shift+Ctrl+P is the print preview shortcut of the HIG. The other choices of the interface are `CANON GAP`s in bible 6.8.
+
+**Open.**
+- The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book.
+- The preview shows pages as pictures: Orca hears the number of the page, not its text, which is in the editor.
+- The chooser does not remember the last folder by itself; the portal of the desktop may.
+
+**Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.

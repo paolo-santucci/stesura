@@ -118,6 +118,9 @@ pub(super) struct ProjectPage {
     title: adw::WindowTitle,
     book_split: adw::OverlaySplitView,
     margin_split: adw::OverlaySplitView,
+    toolbar: adw::ToolbarView,
+    /// What lies under every view, with the corner labels over it.
+    desk: gtk::Overlay,
     header: adw::HeaderBar,
     header_start: gtk::Box,
     left: Corner,
@@ -185,6 +188,8 @@ impl ProjectPage {
             title,
             book_split,
             margin_split,
+            toolbar,
+            desk,
             header,
             header_start,
             left,
@@ -272,6 +277,16 @@ impl ProjectPage {
     /// The widget to put in the window.
     pub(super) fn widget(&self) -> &adw::BreakpointBin {
         &self.root
+    }
+
+    /// Lays `widget` over the desk, where its alignment puts it.
+    pub(super) fn add_to_desk(&self, widget: &impl IsA<gtk::Widget>) {
+        self.desk.add_overlay(widget);
+    }
+
+    /// Adds `banner` under the header, below the save banner.
+    pub(super) fn add_banner(&self, banner: &adw::Banner) {
+        self.toolbar.add_top_bar(banner);
     }
 
     /// The start side of the header: the BOOK toggle, before which the window

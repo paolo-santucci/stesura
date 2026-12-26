@@ -31,6 +31,7 @@ use super::hosts::BookHosts;
 use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
+use super::output_tools::OutputTools;
 use super::placeholder_tools::PlaceholderTools;
 use super::undo_toast::UndoToast;
 use super::{passage_clipboard, step_render};
@@ -46,6 +47,8 @@ pub(super) struct BookShell {
     notes: Rc<NoteTools>,
     darlings: Rc<DarlingTools>,
     navigation: Rc<NavigationActions>,
+    /// Absent where Stesura has no compiler for the pages.
+    output: Option<Rc<OutputTools>>,
     /// The hosts of the page, kept to take the view actions away again.
     hosts: BookHosts,
     // The bridge is kept alive by the buffer's handlers and the controller by the
@@ -76,7 +79,7 @@ impl BookShell {
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
         let (copy, paste) = passage_clipboard::connect(editor, bridge);
         let enter = enter_controller::connect(editor, render.clone());
-        let undo_toast = UndoToast::new(show_toast);
+        let undo_toast = UndoToast::new(show_toast.clone());
         let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
         let notes = NoteTools::install(editor, undo_toast.clone());
         let darlings = DarlingTools::install(editor, window, undo_toast.clone());
@@ -124,6 +127,7 @@ impl BookShell {
         hosts.pages.install_action(window);
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
+        let output = OutputTools::install(editor, window, app, show_toast);
 
         Self {
             edit_actions,
@@ -132,6 +136,7 @@ impl BookShell {
             notes,
             darlings,
             navigation,
+            output,
             hosts,
             _enter: enter,
         }
@@ -145,6 +150,9 @@ impl BookShell {
         self.placeholders.uninstall(window);
         self.darlings.uninstall(window);
         self.navigation.uninstall(window, app);
+        if let Some(output) = &self.output {
+            output.uninstall(window);
+        }
         self.hosts.views.uninstall_actions(window, app);
         self.hosts.pages.uninstall_action();
     }
@@ -162,6 +170,11 @@ impl BookShell {
     /// The placeholder tools, for the smoke.
     pub(super) fn placeholders(&self) -> &Rc<PlaceholderTools> {
         &self.placeholders
+    }
+
+    /// Preview and Export…, for the smoke.
+    pub(super) fn output(&self) -> Option<&Rc<OutputTools>> {
+        self.output.as_ref()
     }
 
     /// The navigation actions: pane jumps and the caret memory of the library return.

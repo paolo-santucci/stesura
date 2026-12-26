@@ -1,6 +1,6 @@
 # Licence inventory
 
-What the Flatpak of Stesura contains besides its own code, and under which licence (NFR-08). Stesura itself is GPL-3.0-only, in `LICENSE`. `data/install.sh` installs `LICENSE`, this folder and the dictionary texts under `share/licenses/io.github.paolosantucci.Stesura/`.
+What the Flatpak of Stesura contains besides its own code, and under which licence (NFR-08). Stesura itself is GPL-3.0-only, in `LICENSE`. `data/install.sh` installs `LICENSE`, this folder, the font texts and the dictionary texts under `share/licenses/io.github.paolosantucci.Stesura/`.
 
 | Part | Version | Licence | Texts |
 |---|---|---|---|
@@ -8,6 +8,8 @@ What the Flatpak of Stesura contains besides its own code, and under which licen
 | Rust crates linked into `stesura` | those of `Cargo.lock` | mostly MIT or Apache-2.0; `spellbook` MPL-2.0; Zlib and Unicode-3.0 for some | `crates.txt`, one line for each crate, then the texts |
 | Rust standard library, in both programs | the pinned toolchain; for Typst the one of its release | MIT or Apache-2.0, copyright the Rust Project contributors | the two licences are in `crates.txt`; source at <https://github.com/rust-lang/rust> |
 | Spelling dictionaries, inside `stesura` | see `dictionaries/README.md` | GPL-3.0, MIT and BSD style, LGPL 2.1 | folder `dictionaries` |
+| Page fonts: Gelasio, Libre Baskerville, Source Serif 4, Jost, Stesura Quattro (from iA Writer Quattro), Libre Bodoni | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
+| Page fonts: TeX Gyre Pagella and Chorus | see `fonts/README.md` | GUST Font License | folder `fonts` |
 | Typst 0.13.1, a separate program, on x86_64 only | the archive named, with its checksum, in the Flatpak manifest | Apache-2.0 | `LICENSE` and `NOTICE` of the archive, in `share/licenses/typst/` |
 | Rust crates and OpenSSL inside Typst | the `Cargo.lock` of Typst 0.13.1 | permissive; three crates MPL-2.0 | `typst-crates.txt` |
 | musl, the C library inside Typst | 1.2.5 for the text; the version in the Typst release is not stated by its project | MIT | `musl.txt` |

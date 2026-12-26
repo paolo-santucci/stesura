@@ -77,9 +77,9 @@ fn without_modules(app: &adw::Application) {
     let report = hosts.describe();
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
-    assert_eq!(hosts.main_menu.model().n_items(), 5);
+    assert_eq!(hosts.main_menu.model().n_items(), 6);
     crate::ui::smoke::return_to_library(&rig.state);
     rig.window.close();
     println!("Preferences: no Features page with no optional module");
@@ -94,7 +94,7 @@ mod with_fixture {
     use super::*;
     use crate::ui::feature_state::ToggleContext;
     use crate::ui::hosts::{HostsReport, Owner};
-    use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
+    use crate::ui::smoke::launch::{APP, OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
 
     /// The owner of every contribution of the fixture module.
     const OWNER: Owner = Owner::Feature("fixture");
@@ -130,10 +130,10 @@ mod with_fixture {
         assert_eq!(report.margin, SHELL_MARGIN);
         assert_eq!(
             names(&report.main_menu),
-            ["view", "format", "chapter", "output", "app"]
+            ["page", "view", "format", "chapter", "output", "app"]
         );
-        assert_eq!(report.main_menu[3].1, OUTPUT);
-        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[4].1, OUTPUT);
+        assert_eq!(report.main_menu[5].1, APP);
         assert!(
             !names(&report.row_menu).contains(&"export"),
             "no export group without the module"
@@ -150,13 +150,13 @@ mod with_fixture {
         assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
         assert_eq!(
             names(&report.main_menu),
-            ["view", "format", "chapter", "output", "app"]
+            ["page", "view", "format", "chapter", "output", "app"]
         );
         assert_eq!(
-            report.main_menu[3].1,
+            report.main_menu[4].1,
             [OUTPUT[0], OUTPUT[1], "fixture-output"]
         );
-        assert_eq!(report.main_menu[4].1, ["win.preferences"]);
+        assert_eq!(report.main_menu[5].1, APP);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
         assert_eq!(
             export.map(|(_, ids)| ids.as_slice()),
@@ -185,7 +185,7 @@ mod with_fixture {
 
         let hosts = open_book(&rig.state, "Il ponte");
         assert_with_fixture(&hosts.describe());
-        assert_eq!(hosts.main_menu.model().n_items(), 5);
+        assert_eq!(hosts.main_menu.model().n_items(), 6);
 
         // Toggle off with the book open: its four contributions and the actions go.
         flip(&rig, Some(&hosts), false);

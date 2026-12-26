@@ -198,10 +198,10 @@ fn offered_only_while_on(app: &adw::Application) {
     let (editor, _) = rig.open(&["alfa", "beta"]);
     assert!(rig.window.lookup_action(ACTION).is_none(), "off at first");
     let sections = || editor.page().hosts.describe().main_menu;
-    assert!(!sections().iter().any(|(name, _)| *name == "page"));
+    assert!(!sections().iter().any(|(name, _)| *name == "layout"));
 
     switch(&rig, Some(&editor), true);
-    let page = sections().into_iter().find(|(name, _)| *name == "page");
+    let page = sections().into_iter().find(|(name, _)| *name == "layout");
     let (_, entries) = page.expect("the menu has the layouts");
     assert_eq!(entries.len(), 3);
     place_caret(&editor, 6);

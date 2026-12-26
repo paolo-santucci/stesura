@@ -1,7 +1,7 @@
 //! The menu host: the ordered sections of the main menu and of the row menu.
 //!
 //! A host owns one root `gio::Menu`. Each slot of its table is a section
-//! menu that is linked into the root, at the slot's position, only while it
+//! menu (or a submenu) that is linked into the root, at the slot's position, only while it
 //! holds an entry: an empty section leaves no gap and no separator. The host
 //! needs no display, so every rule here is tested without one.
 
@@ -209,7 +209,12 @@ impl MenuHost {
     fn link(root: &gio::Menu, sections: &mut [Section], index: usize) {
         let position = Self::root_position(sections, index);
         let heading = sections[index].slot.heading.map(|heading| heading());
-        root.insert_section(position, heading.as_deref(), &sections[index].menu);
+        let menu = &sections[index].menu;
+        if sections[index].slot.is_submenu {
+            root.insert_submenu(position, heading.as_deref(), menu);
+        } else {
+            root.insert_section(position, heading.as_deref(), menu);
+        }
         sections[index].linked = true;
     }
 
@@ -249,8 +254,16 @@ mod tests {
         value.str().map(str::to_owned)
     }
 
+    /// The menu of the linked slot at `position`, a section or a submenu.
+    fn linked(host: &MenuHost, position: i32) -> Option<gio::MenuModel> {
+        let links = ["section", "submenu"];
+        links
+            .iter()
+            .find_map(|link| host.model().item_link(position, link))
+    }
+
     fn first_item_attribute(host: &MenuHost, section: i32, name: &str) -> Option<glib::Variant> {
-        let model = host.model().item_link(section, "section")?;
+        let model = linked(host, section)?;
         model.item_attribute_value(0, name, None)
     }
 
@@ -276,6 +289,15 @@ mod tests {
     }
 
     #[test]
+    fn a_submenu_slot_is_linked_as_a_menu_of_its_own() {
+        let host = MenuHost::new(MAIN_MENU);
+        host.add("format", entry("a", Owner::Shell, 0)).unwrap();
+        host.add("output", entry("b", Owner::Shell, 0)).unwrap();
+        assert!(host.model().item_link(0, "submenu").is_some());
+        assert!(host.model().item_link(1, "section").is_some());
+    }
+
+    #[test]
     fn unknown_section_and_duplicate_id_are_refused_and_change_nothing() {
         let host = MenuHost::new(MAIN_MENU);
         host.add("format", entry("a", Owner::Shell, 0)).unwrap();
@@ -290,7 +312,7 @@ mod tests {
         );
         assert_eq!(host.sections(), before);
         assert_eq!(host.model().n_items(), 1);
-        assert_eq!(host.model().item_link(0, "section").unwrap().n_items(), 1);
+        assert_eq!(linked(&host, 0).unwrap().n_items(), 1);
     }
 
     #[test]
@@ -313,7 +335,7 @@ mod tests {
         assert_eq!(host.remove_owner(feature), 2);
         assert_eq!(host.model().n_items(), 1);
         assert_eq!(host.sections(), [("chapter", vec!["shell"])]);
-        assert_eq!(host.model().item_link(0, "section").unwrap().n_items(), 1);
+        assert_eq!(linked(&host, 0).unwrap().n_items(), 1);
         assert_eq!(host.remove_owner(feature), 0);
     }
 

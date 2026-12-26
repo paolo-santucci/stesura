@@ -76,6 +76,7 @@ jobs:
           rustc --version
       # The key names everything that decides what the dependencies compile to.
       # A pull request reads the cache that the last run on main saved.
+      # A cache is never saved twice: raise the number when a job compiles more.
       - &cargo-cache
         name: Compiled dependencies
         uses: actions/cache@v5
@@ -84,7 +85,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: cargo-${{ github.job }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
+          key: cargo-2-${{ github.job }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - name: Desktop integration tests
         run: |
           python3 tests/test_packaging.py
@@ -118,6 +119,10 @@ jobs:
           done
       - name: Strict Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Strict Clippy, cards feature
+        run: cargo clippy --locked --workspace --all-targets --features cards -- -D warnings
+      - name: Strict Clippy, page views
+        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/page-views -- -D warnings
       - name: Core for Android
         run: |
           rustup target add aarch64-linux-android
@@ -152,6 +157,32 @@ jobs:
           expect_rejection banned bans banned
           sed '/^    "MIT",$/d' deny.toml > "$RUNNER_TEMP/no-mit.toml"
           expect_rejection no-mit licenses rejected
+      - &typst
+        name: Typst
+        shell: bash
+        env:
+          TYPST_VERSION: '0.13.1'
+          TYPST_SHA256: 7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f
+        run: |
+          dist=typst-x86_64-unknown-linux-musl
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/typst.tar.xz" \
+            "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/$dist.tar.xz"
+          echo "${TYPST_SHA256}  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/$dist/typst" /usr/local/bin/typst
+          typst --version
+      # Catalogs go next to the debug binary, where the application looks for them.
+      - name: Italian smoke
+        shell: bash
+        run: |
+          sudo locale-gen it_IT.UTF-8 > /dev/null
+          locale -a | grep -i '^it_IT' || { echo '::error::no Italian locale'; exit 1; }
+          for lang in $(sed 's/#.*//' po/LINGUAS); do
+            mkdir -p "target/share/locale/$lang/LC_MESSAGES"
+            msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"
+          done
+          unset LC_ALL
+          LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4
@@ -189,20 +220,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc
           pandoc --version
-      - &typst
-        name: Typst
-        shell: bash
-        env:
-          TYPST_VERSION: '0.13.1'
-          TYPST_SHA256: 7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f
-        run: |
-          dist=typst-x86_64-unknown-linux-musl
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/typst.tar.xz" \
-            "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/$dist.tar.xz"
-          echo "${TYPST_SHA256}  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
-          tar -xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP"
-          sudo install -m 0755 "$RUNNER_TEMP/$dist/typst" /usr/local/bin/typst
-          typst --version
+      - *typst
       - name: Core tests (counted)
         shell: bash
         run: |
@@ -272,18 +290,6 @@ jobs:
         run: |
           xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura -- --smoke > "$RUNNER_TEMP/smoke-en.txt"'
           diff -u tests/golden/smoke-en.txt "$RUNNER_TEMP/smoke-en.txt"
-      # Catalogs go next to the debug binary, where the application looks for them.
-      - name: Italian smoke
-        shell: bash
-        run: |
-          sudo locale-gen it_IT.UTF-8 > /dev/null
-          locale -a | grep -i '^it_IT' || { echo '::error::no Italian locale'; exit 1; }
-          for lang in $(sed 's/#.*//' po/LINGUAS); do
-            mkdir -p "target/share/locale/$lang/LC_MESSAGES"
-            msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"
-          done
-          unset LC_ALL
-          LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
       # The script enforces its own 60 s budget; the build stays outside it.
       - name: Keyboard smoke
         run: |
@@ -324,8 +330,6 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
-      - name: Strict Clippy, cards feature
-        run: cargo clippy --locked --workspace --all-targets --features cards -- -D warnings
       - name: Application smoke, cards feature
         shell: bash
         run: |
@@ -348,8 +352,6 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
-      - name: Strict Clippy, page views
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/page-views -- -D warnings
       - name: Application smoke, page views
         shell: bash
         run: |
@@ -374,11 +376,6 @@ jobs:
       # The profile and the modules of the test bundle: what the author will run.
       - name: Application smoke, release profile
         run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,page-views -- --smoke
-      - name: Keyboard smoke, release profile
-        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,page-views
-      # The steps of each reference task against the limits of the specification (NAT-09).
-      - name: Reference tasks by keys alone
-        run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic
@@ -401,11 +398,31 @@ jobs:
           name: stesura-long-book-fixture
           path: ${{ runner.temp }}/long-book
           if-no-files-found: error
+  # The same build as `release`, in a job of its own to run beside it.
+  release-keys:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - name: Release build, as shipped
+        run: cargo build --locked --release -p stesura --features cards,page-views
+      - name: Keyboard smoke, release profile
+        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,page-views
+      # The steps of each reference task against the limits of the specification (NAT-09).
+      - name: Reference tasks by keys alone
+        run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
   # The one check that branch protection requires. It always runs, because a
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-page-views, release]
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-page-views, release, release-keys]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -417,7 +434,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

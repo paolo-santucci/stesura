@@ -2362,6 +2362,24 @@ Requirement IDs: OUT-01, OUT-02, OUT-04, OUT-05. Found by the owner in the build
 
 **Next step.** The owner's review of the pull request. Its merge makes a new candidate commit.
 
+## One close request closes the window (2026-12-26)
+
+Requirement ID: FR-68 (parent FR-12). Owner report, 2026-12-26: on closing the application a white panel stays, with no header bar and no buttons, and only Alt+F4 closes it.
+
+**The defect.** With nothing left to save, `wait_clean` answers at once, so `close_book` took the page down and called `window.close()` while GTK was still in the `close-request` signal. GTK ignores a nested `close()`, and the handler then answered `Stop`: the window stayed with an empty stack. The second request found no book and closed it.
+
+**Change.** `connect_close_request` answers `Proceed` when the book is gone by the time `close_book` returns. A close that has to wait for a save, or for the author's answer, works as before.
+
+**Red, then green.** Three steps of the application smoke send one close request to a window with an open book: a saved book, a book with unsaved text, and 'Close Without Saving' after a failed save. The first timed out waiting for the window to close before the change; all three pass after it. The earlier scenarios returned to the library before they closed the window, so none covered this.
+
+**Mockup check.** Not made: no screen changes.
+
+**Verified here** (development container, debug build, default features): the application unit tests, the application smoke, equal to the golden file apart from the accessibility line, the keyboard smoke, Clippy with `-D warnings`, `cargo fmt --check`, the documentation and packaging contract tests.
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `cards`, `page-views` and release smokes, and Flatpak: CI decides. The panel was reproduced as a window that stays open on Xvfb, not seen on real GNOME.
+
+**Next step.** The owner's review of the pull request, and a check on real GNOME. Its merge makes a new candidate commit.
+
 ## The buttons of the open card follow the HIG (2026-12-26)
 
 Requirement IDs: OUT-02, OUT-03. The owner asked for a check of Go to Text and New Section on the open card against the GNOME HIG. The rules were read in the source of the HIG (`developer.gnome.org-hig`, revision 97028ea).

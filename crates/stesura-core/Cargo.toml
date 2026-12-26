@@ -17,3 +17,5 @@ toml.workspace = true
 toml_edit.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
+spellbook.workspace = true
+unicode-normalization.workspace = true

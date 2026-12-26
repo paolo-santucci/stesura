@@ -66,9 +66,8 @@ pub struct SectionIssues {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookDocument {
     chapters: Vec<Arc<ChapterDocument>>,
-    /// The notes and the Darlings, shared with the manuscript.
+    /// The notes, the Darlings and the section notes, shared with the manuscript.
     items: ItemLists,
-    sections: Vec<SectionNote>,
 }
 
 impl BookDocument {
@@ -126,8 +125,7 @@ impl BookDocument {
         check_item_bodies(&notes, &darlings, &sections)?;
         Ok(Self {
             chapters,
-            items: ItemLists::from_checked(notes, darlings),
-            sections,
+            items: ItemLists::from_checked(notes, darlings, sections),
         })
     }
 
@@ -174,8 +172,7 @@ impl BookDocument {
         }
         Ok(Self {
             chapters: assembled_chapters,
-            items: ItemLists::from_checked(notes, darlings),
-            sections,
+            items: ItemLists::from_checked(notes, darlings, sections),
         })
     }
 
@@ -219,7 +216,7 @@ impl BookDocument {
         }
         // `marked` now holds every identifier some chapter marks.
         let orphans = self
-            .sections
+            .sections()
             .iter()
             .map(|section| section.id)
             .filter(|id| !marked.contains(id))
@@ -237,7 +234,6 @@ impl BookDocument {
         Self {
             chapters: chapters.into_iter().map(Arc::new).collect(),
             items: ItemLists::default(),
-            sections: Vec::new(),
         }
     }
 
@@ -254,12 +250,12 @@ impl BookDocument {
         Some(Arc::make_mut(chapter))
     }
 
-    /// The notes and Darlings as one shared value.
+    /// The notes, Darlings and section notes as one shared value.
     pub(crate) fn items(&self) -> &ItemLists {
         &self.items
     }
 
-    /// Replaces the notes and the Darlings together.
+    /// Replaces the notes, the Darlings and the section notes together.
     pub(crate) fn set_items(&mut self, items: ItemLists) {
         self.items = items;
     }
@@ -278,9 +274,8 @@ impl BookDocument {
 
     /// The section notes in stored order.
     #[must_use]
-    #[allow(dead_code)] // Read by the item read and write paths of a later M4 task.
     pub fn sections(&self) -> &[SectionNote] {
-        &self.sections
+        self.items.sections()
     }
 
     /// Replaces the notes; they are then listed by `(order, id)`.
@@ -317,11 +312,8 @@ impl BookDocument {
     /// - [`Error::InvalidDocument`]: a card body holds a typed identifier.
     ///
     /// The book is left unchanged on error.
-    #[allow(dead_code)] // Called by the item write path of a later M4 task.
     pub fn set_sections(&mut self, sections: Vec<SectionNote>) -> Result<()> {
-        check_distinct(sections.iter().map(|section| section.id))?;
-        check_item_bodies(&[], &[], &sections)?;
-        self.sections = sections;
+        self.items = self.items.with_sections(sections)?;
         Ok(())
     }
 }
@@ -537,6 +529,7 @@ mod tests {
         SectionNote {
             id,
             card: body(plain()),
+            dismissed: false,
         }
     }
 
@@ -679,6 +672,7 @@ mod tests {
         let cards = SectionNote {
             id: SectionId::new(),
             card: item(),
+            dismissed: false,
         };
         let orphan = cards.id;
         let book = build(
@@ -781,6 +775,7 @@ mod tests {
             let in_section = SectionNote {
                 id: SectionId::new(),
                 card: item,
+                dismissed: false,
             };
             let results = [
                 build(vec![chapter(plain())], vec![in_note], vec![], vec![]),
@@ -910,6 +905,7 @@ mod tests {
         let typed_section = SectionNote {
             id: SectionId::new(),
             card: item,
+            dismissed: false,
         };
         let results = [
             book.set_notes(vec![typed_note]),

@@ -171,8 +171,10 @@ impl Darling {
 pub struct SectionNote {
     /// The section this data belongs to.
     pub id: SectionId,
-    /// The section's card note.
+    /// The sketch of the section: what happens in it, in the author's words.
     pub card: Body,
+    /// The author closed the sketch shown beside the text of the section.
+    pub dismissed: bool,
 }
 
 #[cfg(test)]
@@ -271,6 +273,7 @@ mod tests {
         let section = SectionNote {
             id,
             card: body("card"),
+            dismissed: false,
         };
         assert_eq!(section.id, id);
         assert_eq!(section.card, body("card"));

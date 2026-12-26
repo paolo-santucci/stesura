@@ -55,12 +55,13 @@ pub(super) fn read(
         baseline,
         report,
         |id, header, body| {
-            let unknown = parse_section(header)?;
+            let parsed = parse_section(header)?;
             let card = SectionNote {
                 id: SectionId::from_uuid(id),
                 card: parse_item_body(body),
+                dismissed: parsed.value,
             };
-            Ok((card, unknown))
+            Ok((card, parsed.unknown_keys))
         },
     )?;
     let notes = read_kind(

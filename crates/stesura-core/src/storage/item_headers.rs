@@ -4,7 +4,7 @@
 //!
 //! | Kind | Keys |
 //! |---|---|
-//! | section | `schema_version` only: the identifier is the file name |
+//! | section | `schema_version`, optional `dismissed`: the identifier is the file name |
 //! | note | `schema_version`, `order`, `target` (inline table: `kind` and, but for a book, `id`), optional `role` |
 //! | Darling | `schema_version`, `order`, optional `kind` and `cut`, optional `[origin]` (`chapter`, `title`, `section`, `before`, `after`) |
 //!
@@ -23,12 +23,14 @@ use super::load_report::ItemDamage;
 use super::manifest::SCHEMA_VERSION;
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use crate::document::model::{AnchorId, SectionId};
-use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget};
+use crate::document::{
+    CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+};
 use crate::Error;
 use toml_edit::{value, Date, Datetime, DocumentMut, InlineTable, Item, Table, TableLike};
 use uuid::Uuid;
 
-const SECTION_KEYS: [&str; 1] = ["schema_version"];
+const SECTION_KEYS: [&str; 2] = ["schema_version", "dismissed"];
 const NOTE_KEYS: [&str; 4] = ["schema_version", "order", "target", "role"];
 const TARGET_KEYS: [&str; 2] = ["kind", "id"];
 const DARLING_KEYS: [&str; 5] = ["schema_version", "order", "kind", "cut", "origin"];
@@ -141,19 +143,26 @@ fn read_cut(document: &DocumentMut) -> Result<Option<CutDate>, ItemDamage> {
         .ok_or(ItemDamage::InvalidHeader)
 }
 
-/// Parses a section header and returns how many keys it did not know.
+/// Parses a section header: whether the author dismissed its sketch.
 ///
 /// # Errors
 ///
 /// [`ItemDamage::UnsupportedVersion`] or [`ItemDamage::InvalidHeader`] as for
 /// every kind; an `id` key is also invalid, because the file name is the
-/// identifier (FR-31).
-pub(super) fn parse_section(header: &str) -> Result<usize, ItemDamage> {
+/// identifier (FR-31), and so is a `dismissed` that is not a boolean.
+pub(super) fn parse_section(header: &str) -> Result<Parsed<bool>, ItemDamage> {
     let document = read_document(header)?;
     if document.contains_key("id") {
         return Err(ItemDamage::InvalidHeader);
     }
-    Ok(unknown_key_count(document.as_table(), &SECTION_KEYS))
+    let dismissed = match document.get("dismissed") {
+        None => false,
+        Some(flag) => flag.as_bool().ok_or(ItemDamage::InvalidHeader)?,
+    };
+    Ok(Parsed {
+        value: dismissed,
+        unknown_keys: unknown_key_count(document.as_table(), &SECTION_KEYS),
+    })
 }
 
 /// Parses a note header.
@@ -251,12 +260,17 @@ fn base_document(previous: Option<&str>) -> DocumentMut {
         .unwrap_or_default()
 }
 
-/// Renders the header of a section file. The header holds `schema_version`
-/// alone, because the file name is the identifier. `previous` is the text of
-/// the file being replaced, if any; its unknown keys and comments are kept.
-pub(super) fn render_section(previous: Option<&str>) -> String {
+/// Renders the header of `section`, without its identifier, which is the file
+/// name. `previous` is the text of the file being replaced, if any; its unknown
+/// keys and comments are kept.
+pub(super) fn render_section(section: &SectionNote, previous: Option<&str>) -> String {
     let mut document = base_document(previous);
     document["schema_version"] = value(i64::from(SCHEMA_VERSION));
+    if section.dismissed {
+        document["dismissed"] = value(true);
+    } else {
+        document.remove("dismissed");
+    }
     document.to_string()
 }
 
@@ -374,14 +388,38 @@ mod tests {
 
     #[test]
     fn section_header_accepts_the_version_alone_and_counts_other_keys() {
-        assert_eq!(parse_section("schema_version = 2\n"), Ok(0));
-        assert_eq!(parse_section(&header("tags = [\"a\"]\nmood = 1\n")), Ok(2));
+        let read = |header: &str| parse_section(header).map(|read| (read.value, read.unknown_keys));
+        assert_eq!(read("schema_version = 2\n"), Ok((false, 0)));
+        assert_eq!(read(&header("tags = [\"a\"]\nmood = 1\n")), Ok((false, 2)));
+        assert_eq!(read(&header("dismissed = true\n")), Ok((true, 0)));
+        assert_eq!(
+            read(&header("dismissed = \"yes\"\n")),
+            Err(ItemDamage::InvalidHeader)
+        );
+    }
+
+    #[test]
+    fn a_section_header_keeps_unknown_keys_and_says_dismissed_only_when_it_is() {
+        let mut section = SectionNote {
+            id: SectionId::from_uuid(SECTION),
+            card: crate::markdown::parse_item_body("x"),
+            dismissed: true,
+        };
+        let previous = format!("+++\n{}+++\n\nx\n", header("mood = 1\n"));
+        let closed = render_section(&section, Some(&previous));
+        assert_eq!(closed, header("mood = 1\ndismissed = true\n"));
+        section.dismissed = false;
+        let open = render_section(&section, Some(&format!("+++\n{closed}+++\n\nx\n")));
+        assert_eq!(open, header("mood = 1\n"));
     }
 
     #[test]
     fn section_header_never_repeats_the_identifier() {
         let source = header(&format!("id = \"{SECTION}\"\n"));
-        assert_eq!(parse_section(&source), Err(ItemDamage::InvalidHeader));
+        assert_eq!(
+            parse_section(&source).map(drop),
+            Err(ItemDamage::InvalidHeader)
+        );
     }
 
     #[test]

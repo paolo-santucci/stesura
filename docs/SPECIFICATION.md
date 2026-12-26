@@ -384,7 +384,7 @@ Stesura conserva la modularità di NEO e la estende: ogni funzionalità attivabi
 ```text
 library/
   library.toml              # autori, scaffali, ordine libri, preferenze condivise
-  custom-words.toml
+  custom-words.toml         # parole personali e lingua scelta per l’ortografia
   books/<book-uuid>/
     book.toml               # titolo, autore, lingua, capitoli ordinati, opzioni export
     manuscript/<chapter-uuid>.md

@@ -29,3 +29,8 @@ install -Dm644 "$work/$id.metainfo.xml" "$2/share/metainfo/$id.metainfo.xml"
 # Use the current repository artwork without modifying its source.
 install -Dm644 "$root/design/icons/stesura.svg" "$2/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$root/design/icons/stesura-symbolic.svg" "$2/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"
+# The spelling dictionaries are inside the binary; their licences go with it.
+dictionaries=crates/stesura-core/dictionaries
+licenses="$2/share/licenses/$id/dictionaries"
+install -Dm644 "$root/$dictionaries/README.md" "$licenses/README.md"
+install -Dm644 -t "$licenses" "$root/$dictionaries"/licenses/*

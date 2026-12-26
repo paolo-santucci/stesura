@@ -1874,6 +1874,24 @@ Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; M
 **Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
 
 **Next step.** Lane 8-C, the Corkboard.
+## Milestone 9, lane 9-A: spelling in the core (2026-12-26)
+
+Requirement IDs: FR-26 (core half), NFR-08, NFR-09; LNG-03, LNG-05, LNG-06, PORT-06, LNG-04 for Italian and English. Owner request in the project chat, 2026-12-26: implement the milestones up to 12 directly.
+
+**Changes.**
+- `stesura_core::spelling`: `Speller` finds the misspelled words of a text and suggests spellings, for Italian and the four baseline kinds of English (US, UK, Canada, Australia). It uses spellbook 0.3.5, as decided in M3 (b), and changes no text.
+- It accepts typographic and keyboard apostrophes, composed and decomposed accents, soft hyphens, elisions, hyphenated words and an apostrophe at the end (`po’`). Only the wrong part of a word is given: `etàx` of `l’etàx`. `perche` suggests `perché` first.
+- The dictionaries are compiled into the core crate instead of read from the runtime. M3 (b) found that the runtime files belong to the Locale extension, so a system without Italian would have had no dictionary. They add 4.3 MB to the binary. Sources, checksums and licences: `crates/stesura-core/dictionaries/README.md`; the licence texts are installed with the application.
+- The author's words, and the language they chose, are in `custom-words.toml` at the library root (specification 14.1). Each change reads the file again under the library lock, so words added elsewhere stay. A damaged file is refused and kept.
+- `deny.toml` allows MPL-2.0 (spellbook) and Zlib (foldhash).
+
+**Defect avoided.** The library tries every combination of the letters in the MAP table of a dictionary: suggestions for `precipitevolissimevolmentee` did not end in two minutes. The table is left out when the dictionary is loaded; the word then takes 0.2 s. A test covers it.
+
+**Measured** (cloud VM, release build, one run each, no gate): loading 9 to 26 ms; a check about 2 µs a word; suggestions 7 to 60 ms for common words.
+
+**Open.** The English of a word is not told from its Italian: one language at a time. Words with digits are not checked.
+
+**Next step.** Lane 9-B: the interface.
 
 ## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
 

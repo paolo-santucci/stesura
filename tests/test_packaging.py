@@ -1,5 +1,6 @@
 """Check desktop integration identifiers and staged installation without GTK."""
 import configparser
+import hashlib
 import os
 import pathlib
 import re
@@ -13,6 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 INSTALL = ROOT / "data/install.sh"
+DICTIONARIES = ROOT / "crates/stesura-core/dictionaries"
 
 
 def linguas():
@@ -69,6 +71,27 @@ class ReleaseProfileTests(unittest.TestCase):
             self.cargo_toml.replace('lto = "thin"', 'lto = "fat"')
         )
         self.assertIn("profile.release lto is 'fat', expected 'thin'", found)
+
+
+class DictionaryTests(unittest.TestCase):
+    """The spelling dictionaries are the audited ones, each with its licence (NFR-08)."""
+
+    def test_dictionaries_are_the_recorded_bytes(self):
+        lines = (DICTIONARIES / "SHA256SUMS").read_text().splitlines()
+        recorded = {name: digest for digest, name in (line.split() for line in lines)}
+        actual = {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in DICTIONARIES.iterdir()
+            if path.suffix in (".aff", ".dic")
+        }
+        self.assertEqual(actual, recorded)
+
+    def test_every_dictionary_has_a_licence_text_and_a_row(self):
+        readme = (DICTIONARIES / "README.md").read_text()
+        for word_list in DICTIONARIES.glob("*.dic"):
+            name = word_list.stem
+            self.assertTrue((DICTIONARIES / "licenses" / f"README_{name}.txt").is_file(), name)
+            self.assertIn(f"| `{name}` |", readme)
 
 
 class PackagingTests(unittest.TestCase):
@@ -165,6 +188,10 @@ class PackagingTests(unittest.TestCase):
                 f"share/icons/hicolor/scalable/apps/{APP_ID}.svg": ROOT / "design/icons/stesura.svg",
                 f"share/icons/hicolor/symbolic/apps/{APP_ID}-symbolic.svg": ROOT / "design/icons/stesura-symbolic.svg",
             }
+            licences = f"share/licenses/{APP_ID}/dictionaries"
+            expected[f"{licences}/README.md"] = DICTIONARIES / "README.md"
+            for text in (DICTIONARIES / "licenses").iterdir():
+                expected[f"{licences}/{text.name}"] = text
             installed = files_under(prefix)
             generated = set(merged) | set(catalogs)
             self.assertEqual(generated - installed, set())

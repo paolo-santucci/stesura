@@ -21,6 +21,7 @@ mod chapter_registry;
 mod chrome_dimming;
 mod close_guard;
 mod corner_status;
+mod cover;
 mod cut_date;
 mod darling_tools;
 mod edit_actions;

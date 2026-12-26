@@ -199,6 +199,17 @@ fn typing_group(context: &PageContext) -> adw::PreferencesGroup {
         ),
         &context.show_toast,
     ));
+    // CANON GAP: mockup 22 has no row for the typographic help (EDT-02). It changes
+    // what the author types, so it can be turned off, as Markdown Emphasis can.
+    group.add(&switch_row(
+        &gettext("Smart Typography"),
+        &gettext("Quotation marks, dashes and capitals in the language of the book"),
+        context.device(
+            || look::current().device.smart_typography,
+            |look, on| look.smart_typography = on,
+        ),
+        &context.show_toast,
+    ));
     group.add(&switch_row(
         &gettext("Show Non-Breaking Marks"),
         &gettext("Mark non-breaking spaces and soft hyphens"),

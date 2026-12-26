@@ -4,18 +4,21 @@
 //! text has no formatting and no placeholders. So a copy also keeps the
 //! [`Passage`] it was made from, and a paste of that same text puts the passage
 //! back: formatting survives, and a placeholder that was cut keeps its identity
-//! where it lands. A text from anywhere else is pasted as text.
+//! where it lands. A text from anywhere else is pasted as text,
+//! and its Markdown emphasis becomes formatting when that help is on (EDT-01).
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
 use stesura_core::editing_session::Passage;
+use stesura_core::manuscript::Position;
+use stesura_core::Error;
 
 use super::book_editor::BookEditor;
 use super::edit_bridge::EditBridge;
 use super::manuscript_view::{CopyHandler, PasteHandler};
-use super::{error_text, page_place, step_render};
+use super::{error_text, page_place, step_render, typing_correction};
 
 /// The last passage the author copied or cut in this book.
 struct Kept {
@@ -102,6 +105,9 @@ impl State {
             .or_else(|| page_place::caret(&editor).map(|caret| (caret, caret)));
         let (Some((passage, moved)), Some((start, end))) = (kept, place) else {
             self.bridge.paste_selection(text);
+            if let Some((start, _)) = place {
+                emphasise(&editor, start);
+            }
             return;
         };
         let result = {
@@ -114,5 +120,30 @@ impl State {
             }
             Err(error) => (editor.page().toast)(&error_text::message(&error)),
         }
+    }
+}
+
+/// Formats the Markdown emphasis of the text pasted from `start` to the caret, when
+/// the author has that help on.
+fn emphasise(editor: &Rc<BookEditor>, start: Position) {
+    if !typing_correction::help().emphasis {
+        return;
+    }
+    let pasted = page_place::caret(editor)
+        .filter(|end| end.chapter == start.chapter && end.offset > start.offset);
+    let Some(end) = pasted else {
+        return;
+    };
+    let result = {
+        let mut session = editor.session().borrow_mut();
+        session.emphasise_pasted(start, end)
+    };
+    match result {
+        Ok(outcome) => {
+            step_render::present_edit(editor, outcome);
+        }
+        // Text that has no spelling with the formatting stays as it was pasted.
+        Err(Error::ProtectedContent) => {}
+        Err(error) => (editor.page().toast)(&error_text::message(&error)),
     }
 }

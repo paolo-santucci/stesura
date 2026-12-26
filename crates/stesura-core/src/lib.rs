@@ -21,5 +21,6 @@ pub mod spelling;
 pub mod storage;
 #[cfg(test)]
 mod testing;
+pub mod typing;
 
 pub use error::{Error, Result};

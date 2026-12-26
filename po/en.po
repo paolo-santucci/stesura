@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:23+0000\n"
+"POT-Creation-Date: 2026-12-26 18:53+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -384,6 +384,10 @@ msgstr "Zoom out"
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
+#: src/ui/accelerators.rs
+msgid "Fullscreen"
+msgstr "Fullscreen"
+
 #: src/ui/accelerators.rs src/ui/preview_dialog.rs
 msgid "Preview"
 msgstr "Preview"
@@ -397,8 +401,12 @@ msgid "Preferences"
 msgstr "Preferences"
 
 #: src/ui/accelerators.rs
-msgid "Keyboard shortcuts"
-msgstr "Keyboard shortcuts"
+msgid "Keyboard Shortcuts"
+msgstr "Keyboard Shortcuts"
+
+#: src/ui/accelerators.rs
+msgid "About Stesura"
+msgstr "About Stesura"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
 #: src/ui/outline_list.rs
@@ -961,8 +969,41 @@ msgid "Page"
 msgstr "Page"
 
 #: src/ui/hosts/slots.rs
+msgid "Layout"
+msgstr "Layout"
+
+#: src/ui/hosts/slots.rs
 msgid "Chapter"
 msgstr "Chapter"
+
+#: src/ui/about_dialog.rs
+msgid ""
+"The page follows the light or dark style of the system, or the profile you "
+"choose: Paper, Night or Light."
+msgstr "The page follows the light or dark style of the system, or the profile you choose: Paper, Night or Light."
+
+#: src/ui/about_dialog.rs
+msgid ""
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
+msgstr "Six body fonts and three styles of drop cap, on the pages, in the preview and in the PDF."
+
+#: src/ui/about_dialog.rs
+msgid "The page fills the whole screen with F11."
+msgstr "The page fills the whole screen with F11."
+
+#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr "Write and organize books"
+
+#: src/ui/about_dialog.rs
+msgid "Fonts"
+msgstr "Fonts"
+
+#: src/ui/app_actions.rs
+msgid "Leave Fullscreen"
+msgstr "Leave Fullscreen"
 
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
@@ -1005,6 +1046,60 @@ msgid "Spelling"
 msgstr "Spelling"
 
 #: src/ui/preferences/page_page.rs
+msgid "Follow System"
+msgstr "Follow System"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Paper"
+msgstr "Paper"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Night"
+msgstr "Night"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Light"
+msgstr "Light"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Off"
+msgstr "Off"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Literary"
+msgstr "Literary"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Fantasy"
+msgstr "Fantasy"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Sci-Fi"
+msgstr "Sci-Fi"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Regular"
+msgstr "Regular"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wide"
+msgstr "Wide"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wider"
+msgstr "Wider"
+
+#: src/ui/preferences/page_page.rs
 msgid "13.5 × 21.5 cm"
 msgstr "13.5 × 21.5 cm"
 
@@ -1019,6 +1114,98 @@ msgstr "6 × 9 inches"
 #: src/ui/preferences/page_page.rs
 msgid "15.2 × 22.9 cm"
 msgstr "15.2 × 22.9 cm"
+
+#: src/ui/preferences/page_page.rs
+msgid "Profile"
+msgstr "Profile"
+
+#: src/ui/preferences/page_page.rs
+msgid "Follows the system style unless you choose one"
+msgstr "Follows the system style unless you choose one"
+
+#: src/ui/preferences/page_page.rs
+msgid "Body Font"
+msgstr "Body Font"
+
+#: src/ui/preferences/page_page.rs
+msgid "Drop Cap"
+msgstr "Drop Cap"
+
+#: src/ui/preferences/page_page.rs
+msgid "In single and facing pages, the preview and the PDF"
+msgstr "In single and facing pages, the preview and the PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "{size} px"
+msgstr "{size} px"
+
+#: src/ui/preferences/page_page.rs
+msgid "Text Size"
+msgstr "Text Size"
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Width"
+msgstr "Page Width"
+
+#: src/ui/preferences/page_page.rs
+msgid "Brighter Interface"
+msgstr "Brighter Interface"
+
+#: src/ui/preferences/page_page.rs
+msgid "Writing and Library"
+msgstr "Writing and Library"
+
+#: src/ui/preferences/page_page.rs
+msgid "Make the quiet text of these views easier to read"
+msgstr "Make the quiet text of these views easier to read"
+
+#: src/ui/preferences/page_page.rs
+msgid "Outline, Notes and Darlings"
+msgstr "Outline, Notes and Darlings"
+
+#: src/ui/preferences/page_page.rs
+msgid "The same for these views and for the side panes"
+msgstr "The same for these views and for the side panes"
+
+#: src/ui/preferences/page_page.rs
+msgid "Typing"
+msgstr "Typing"
+
+#: src/ui/preferences/page_page.rs
+msgid "Markdown Emphasis"
+msgstr "Markdown Emphasis"
+
+#: src/ui/preferences/page_page.rs
+msgid "Type *word* for italics and **word** for bold"
+msgstr "Type *word* for italics and **word** for bold"
+
+#: src/ui/preferences/page_page.rs
+msgid "Smart Typography"
+msgstr "Smart Typography"
+
+#: src/ui/preferences/page_page.rs
+msgid "Quotation marks, dashes and capitals in the language of the book"
+msgstr "Quotation marks, dashes and capitals in the language of the book"
+
+#: src/ui/preferences/page_page.rs
+msgid "Show Non-Breaking Marks"
+msgstr "Show Non-Breaking Marks"
+
+#: src/ui/preferences/page_page.rs
+msgid "Mark non-breaking spaces and soft hyphens"
+msgstr "Mark non-breaking spaces and soft hyphens"
+
+#: src/ui/preferences/page_page.rs
+msgid "Preview and PDF"
+msgstr "Preview and PDF"
+
+#: src/ui/preferences/page_page.rs
+msgid "Chapter Titles Only"
+msgstr "Chapter Titles Only"
+
+#: src/ui/preferences/page_page.rs
+msgid "Leave the chapter number out where a chapter has a title"
+msgstr "Leave the chapter number out where a chapter has a title"
 
 #: src/ui/preferences/page_page.rs
 msgid "Page Size"
@@ -1381,11 +1568,6 @@ msgstr "Insert Emoji"
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
-
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
-msgid "Write and organize books"
-msgstr "Write and organize books"
 
 #: data/io.github.paolosantucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"

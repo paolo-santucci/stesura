@@ -111,6 +111,9 @@ pub struct PageLook {
     pub brighter_panes: bool,
     /// `*word*` and `**word**` become italic and bold as they are typed.
     pub markdown_emphasis: bool,
+    /// Quotation marks, apostrophes, dashes, ellipses and capitals are corrected as
+    /// they are typed, in the language of the book.
+    pub smart_typography: bool,
     /// The spaces, hyphens and soft hyphens that never break a line are marked.
     pub show_marks: bool,
 }
@@ -124,6 +127,7 @@ impl Default for PageLook {
             brighter_writing: false,
             brighter_panes: true,
             markdown_emphasis: true,
+            smart_typography: true,
             show_marks: false,
         }
     }

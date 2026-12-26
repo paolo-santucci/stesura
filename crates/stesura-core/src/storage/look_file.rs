@@ -30,6 +30,8 @@ struct LookFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     markdown_emphasis: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    smart_typography: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     show_marks: Option<bool>,
 }
 
@@ -45,6 +47,7 @@ impl From<LookFile> for PageLook {
             brighter_writing: file.brighter_writing.unwrap_or(plain.brighter_writing),
             brighter_panes: file.brighter_panes.unwrap_or(plain.brighter_panes),
             markdown_emphasis: file.markdown_emphasis.unwrap_or(plain.markdown_emphasis),
+            smart_typography: file.smart_typography.unwrap_or(plain.smart_typography),
             show_marks: file.show_marks.unwrap_or(plain.show_marks),
         }
     }
@@ -60,6 +63,7 @@ impl From<PageLook> for LookFile {
             brighter_writing: Some(look.brighter_writing),
             brighter_panes: Some(look.brighter_panes),
             markdown_emphasis: Some(look.markdown_emphasis),
+            smart_typography: Some(look.smart_typography),
             show_marks: Some(look.show_marks),
         }
     }
@@ -144,6 +148,7 @@ mod tests {
                 look.brighter_writing = true;
                 look.brighter_panes = false;
                 look.markdown_emphasis = false;
+                look.smart_typography = false;
                 look.show_marks = true;
             })
             .unwrap();

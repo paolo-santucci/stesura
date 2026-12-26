@@ -27,7 +27,8 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use gtk::glib;
 use stesura_core::manuscript::{BlockKind, Mark, MarkRun};
-use stesura_core::storage::Library;
+use stesura_core::page_look::PageLook;
+use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
 
 use crate::ui::accelerators::{Scope, SHORTCUTS};
@@ -37,7 +38,7 @@ use crate::ui::chapter_label;
 use crate::ui::format_tags::BOLD;
 use crate::ui::selection_rows::selection_rows;
 use crate::ui::sheet_geometry::SheetRect;
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::window::{build_window_with, Workspace};
 
 const LINE_OPEN: &str = "Continuous editor: open three chapters, buffer equals projection";
 const LINE_INPUT: &str =
@@ -169,17 +170,37 @@ pub(super) fn run_loop_for(duration: Duration) {
 /// A window on a library in a temporary directory.
 pub(super) struct Rig {
     pub(super) root: tempfile::TempDir,
+    /// The settings of the computer, so that a smoke never touches the real ones.
+    pub(super) device: tempfile::TempDir,
     pub(super) window: adw::ApplicationWindow,
     pub(super) state: Rc<Workspace>,
 }
 
 impl Rig {
+    /// A window without the help with typing: the scenarios look at the path of the
+    /// keys themselves.
     pub(super) fn new(app: &adw::Application) -> Self {
+        Self::build(app, |look| {
+            look.smart_typography = false;
+            look.markdown_emphasis = false;
+        })
+    }
+
+    /// A window as the author first sees it.
+    pub(super) fn with_defaults(app: &adw::Application) -> Self {
+        Self::build(app, |_| {})
+    }
+
+    fn build(app: &adw::Application, settings: impl FnOnce(&mut PageLook)) -> Self {
         let root = tempfile::tempdir().expect("a temporary library");
         let library = Library::open(root.path()).expect("the library opens");
-        let (window, state) = build_window(app, library);
+        let device = tempfile::tempdir().expect("a temporary settings folder");
+        let stored = DeviceSettings::at(device.path().to_path_buf());
+        stored.change_page_look(settings).expect("the settings");
+        let (window, state) = build_window_with(app, library, stored);
         Self {
             root,
+            device,
             window,
             state,
         }

@@ -14,6 +14,7 @@ mod launch;
 mod locale_check;
 mod new_page;
 mod output;
+mod page_look;
 #[cfg(feature = "page-views")]
 mod page_views;
 mod preferences;
@@ -121,6 +122,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "page-views")]
     page_views::run_all();
     preferences::run_all();
+    page_look::run_all();
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
     Ok(())

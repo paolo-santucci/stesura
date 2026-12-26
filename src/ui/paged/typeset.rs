@@ -405,7 +405,7 @@ impl Typesetter {
         // The baseline of the first line of the text, whose height is fixed.
         let line = pango::Layout::new(&self.context);
         line.set_font_description(Some(&self.font(em)));
-        line.set_text("H");
+        line.set_text(CAPITAL);
         let look = pango::AttrList::new();
         look.insert(pango::AttrInt::new_line_height_absolute(units(
             BODY_LINE_HEIGHT * em,
@@ -426,7 +426,7 @@ impl Typesetter {
     fn capital(&self, font: &pango::FontDescription) -> pango::Rectangle {
         let layout = pango::Layout::new(&self.context);
         layout.set_font_description(Some(font));
-        layout.set_text("H");
+        layout.set_text(CAPITAL);
         layout.extents().0
     }
 
@@ -507,6 +507,8 @@ impl Typesetter {
     }
 }
 
+/// A flat letter, as high as the capitals of a font.
+const CAPITAL: &str = "H";
 /// The size at which the font of the initial is measured, to find the one it needs.
 const TRIAL_SIZE: f64 = 100.0;
 /// Space between the initial and the text beside it, as in the PDF.

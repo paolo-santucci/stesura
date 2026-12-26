@@ -40,7 +40,7 @@ use super::sketch_page::SketchPage;
 use super::spelling_tools::SpellingTools;
 use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
-use super::{passage_clipboard, return_to_text, step_render};
+use super::{passage_clipboard, return_to_text, step_render, typing_correction};
 
 /// The installed actions and controllers of one open book.
 ///
@@ -89,6 +89,7 @@ impl BookShell {
         });
 
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
+        typing_correction::connect(editor);
         // After the bridge, which refuses deletions.
         embedded_widgets::leave_before_deletion(editor.view());
         let (copy, paste) = passage_clipboard::connect(editor, bridge);

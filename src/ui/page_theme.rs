@@ -136,6 +136,9 @@ pub(super) struct PageTheme {
     /// The line under a misspelled word (`mark.spelling`): the error colour of
     /// libadwaita on a light or a dark background, as the sheet is.
     pub(super) spelling: Color,
+    /// How much of the ink the marks of non-breaking characters have (`mark.nb-space`,
+    /// bible 4.2); `None` while the author does not ask for them.
+    pub(super) break_marks: Option<f32>,
     pub(super) placeholder: PlaceholderLook,
     pub(super) sheet_edge: SheetEdge,
     pub(super) font: BodyFont,
@@ -211,6 +214,10 @@ impl PageTheme {
         theme.font = look.library.body_font;
         theme.drop_cap = look.library.drop_cap;
         theme.body_px = f64::from(look.device.text_size.pixels());
+        theme.break_marks = look.device.show_marks.then_some(match profile {
+            Profile::Night => 0.22,
+            Profile::Paper | Profile::Light => 0.15,
+        });
         (theme.page_width, theme.pad_x) = match look.device.page_width {
             PageWidth::Regular => (720, 72),
             PageWidth::Wide => (900, 56),
@@ -232,7 +239,14 @@ impl PageTheme {
         theme
     }
 
+    /// The colour of the marks of non-breaking characters, when they show.
+    pub(super) fn break_mark_colour(&self) -> Option<gdk::RGBA> {
+        self.break_marks
+            .map(|alpha| self.ink.rgba().with_alpha(alpha))
+    }
+
     /// The families of the body font and of what stands in for it, for Pango.
+    #[cfg(feature = "page-views")]
     pub(super) fn font_families(&self) -> String {
         format!("{}, {FALLBACK_FONTS}", self.font.family())
     }
@@ -335,6 +349,7 @@ impl PageTheme {
                 Profile::Paper | Profile::Light => LIGHT_ERROR,
                 Profile::Night => DARK_ERROR,
             },
+            break_marks: None,
             placeholder: PLACEHOLDER,
             sheet_edge,
             font: BodyFont::default(),

@@ -21,4 +21,5 @@ Spelling: off at first, underline, suggest, replace with Undo, personal words, a
 Save failure: banner, retry, reconcile, guarded close
 Save failure: partial publish recovered, text kept
 Preferences: the Features page switches the fixture module and keeps unknown ids
+Page look: profile kept and shown, a refused save goes back, typing help with Undo, About
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

@@ -34,12 +34,7 @@ pub(super) fn install(
     workspace: &Rc<Workspace>,
     store: &LookStore,
 ) {
-    // A property action: the menu, F11 and the window manager change one state.
-    window.add_action(&gio::PropertyAction::new(
-        "fullscreen",
-        window,
-        "fullscreened",
-    ));
+    window.add_action(&full_screen_action(window));
     window.add_action(&profile_action(window, workspace, store));
 
     let shortcuts = gio::SimpleAction::new("show-shortcuts", None);
@@ -60,6 +55,24 @@ pub(super) fn install(
         }
     });
     window.add_action(&about);
+}
+
+/// `win.fullscreen`: a switch whose state is that of the window, which the window
+/// manager can change too.
+fn full_screen_action(window: &adw::ApplicationWindow) -> gio::SimpleAction {
+    let state = window.is_fullscreen().to_variant();
+    let action = gio::SimpleAction::new_stateful("fullscreen", None, &state);
+    let weak = window.downgrade();
+    action.connect_activate(move |_, _| {
+        if let Some(window) = weak.upgrade() {
+            window.set_fullscreened(!window.is_fullscreen());
+        }
+    });
+    let follower = action.clone();
+    window.connect_fullscreened_notify(move |window| {
+        follower.set_state(&window.is_fullscreen().to_variant());
+    });
+    action
 }
 
 /// `win.page-profile`: a radio action whose state follows the look in use.

@@ -2280,3 +2280,33 @@ Requirement IDs: OUT-01, OUT-02, OUT-04. Owner request, 2026-12-26: as in NEO, t
 **Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. Orca and real GNOME were not checked.
 
 **Next step.** The owner's review of the pull request. Its merge makes a new candidate commit.
+
+## The cards of the Corkboard work as in NEO (2026-12-26)
+
+Requirement IDs: OUT-02, OUT-03, OUT-05, OUT-08, ROW-05. Owner requests, 2026-12-26: a dragged card is visible, a card grows while it is written on, the heads are those of NEO without "Untitled chapter", and a solid line that stands clear of the cards shows where a card will go. It stands on the branch of PR #66 (section letters), which goes first.
+
+**The defect.** The picture of a dragged card was empty. It was taken from a `GtkWidgetPaintable` at the moment of the drag, when the press had left the card waiting for a layout; until that is done the paintable holds no drawing. `Card::picture` lays the card out and draws it itself.
+
+**Changes.**
+- *Drag.* The picture is the card at 70 %, leaning, with a shadow. In NEO it has its full size, but there it hides the line under it. Any part of a card at rest can be dragged, its text included.
+- *Place to drop.* `drop::line` gives the line: in the middle of the space beside the card, a third of it thick. It is upright between sections and lies between chapters, which are rows. The frame GTK draws round a board that takes a drop is gone.
+- *Open card.* `geometry::enlarged` gives its place, over neighbours that do not move. `surface.rs` is the new widget under the cards: it keeps them in the order of the book for Tab, because the open card is drawn last.
+- *Heads.* A chapter has its number and words over a rule, with the title under it when there is one; a section has its letter. A chapter without a title is "Chapter 3" beside the page, where it was "Untitled chapter". The Outline and the BOOK pane still say "Untitled chapter".
+- *Buttons.* Go to Text moved from every card to the open one, beside New Section, as in NEO. The context menu and Ctrl+Enter are as before.
+- *Hover.* `--card-shade-color` made a paper card grey in the dark scheme; the shade is now the ink at 6 %.
+
+**Red, then green.** The empty picture was seen in a capture and in a probe (no render node) before the correction, and the card is there in the capture after it. No automated test covers the picture. The tests of the line, of the place of the open card and the steps of the application smoke (a card grows with the first letter, only one is large, an absent title is not shown) were written with the code and not seen to fail for the lack of it.
+
+**Verified here** (development container, debug build): the application unit tests of the default and `cards` builds, Clippy with `-D warnings` for the default and all features, `cargo fmt --check`, the application smoke and the keyboard smoke of the default and `cards` builds, the Python contract tests except Flatpak.
+
+**Mockup check.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, `cards` build, compared by eye. Open cards, drags and an untitled chapter have no mockup; they were captured with a throwaway script on the same functions, the open card and the untitled chapter in the light scheme too.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | Unchanged by this work: the chapter has a title |
+| 15 | CANON GAP | The mockup draws the title beside the number, a band behind the heads and a foot on a chapter; the heads are those of NEO (owner decision, 2026-12-26) |
+| 16 | CANON GAP | Unchanged by this work |
+
+**Not run here.** The core tests (the core did not change), the `fixture`, `page-views` and release smokes, the reference tasks and Flatpak: CI decides. Xvfb has no compositor, so the shadow of a dragged card over the board was not seen. Real GNOME on Wayland, Orca and a touch screen were not checked.
+
+**Next step.** The owner's review of the pull request, after PR #66. Its merge makes a new candidate commit.

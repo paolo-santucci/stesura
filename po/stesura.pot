@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 10:56+0000\n"
+"POT-Creation-Date: 2026-12-26 11:21+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -705,13 +705,21 @@ msgid "Chapters and sections as cards in the Structure view"
 msgstr ""
 
 #: src/ui/cards/card.rs
+msgid "Title"
+msgstr ""
+
+#: src/ui/cards/card.rs src/ui/structure_view.rs src/ui/section_pane.rs
+msgid "New Section"
+msgstr ""
+
+#: src/ui/cards/card.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
 msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/cards/card.rs
-msgctxt "the foot of a card"
+msgctxt "the length of a chapter, spoken"
 msgid "{sections} · {words}"
 msgstr ""
 
@@ -759,10 +767,6 @@ msgstr ""
 
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
-msgstr ""
-
-#: src/ui/structure_view.rs src/ui/section_pane.rs
-msgid "New Section"
 msgstr ""
 
 #: src/ui/structure_view.rs

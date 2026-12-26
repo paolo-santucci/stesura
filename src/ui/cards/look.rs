@@ -6,31 +6,40 @@ use crate::ui::page_theme::{PageTheme, BODY_SIZE_PX, POINTS_PER_PX};
 
 /// The stylesheet of the cards for `theme` at the zoom of the page.
 ///
-/// A place to drop is a bar of the accent on the side of the card, inside it, so
-/// that it moves nothing.
+/// The head is that of NEO: the number of a chapter and its words over a rule, or
+/// the letter of a section alone.
 pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
     let tokens = theme.card();
     let edge = tokens.edge;
-    let bar = |class: &str, offset: &str| {
-        format!(".page-surface .book-card.{class} {{\n  box-shadow: {offset} 0 0 @accent_bg_color;\n}}\n")
-    };
     let mut css = format!(
         ".page-surface .page-cards {{\n  font-size: {size:.3}pt;\n}}\n\
          .page-surface .book-card {{\n  border-radius: 12px;\n  background-color: {surface};\n  \
          color: {ink};\n  box-shadow: {edge};\n}}\n\
-         .page-surface .book-card:hover {{\n  background-image: linear-gradient(var(--card-shade-color), var(--card-shade-color));\n}}\n\
-         .page-surface .card-head {{\n  padding: 8px 12px;\n  background-color: {sheet};\n}}\n\
-         .page-surface .card-body {{\n  padding: 8px 12px 0;\n}}\n\
-         .page-surface .card-foot {{\n  padding: 0 4px 4px 12px;\n  color: {secondary};\n}}\n\
-         .page-surface .card-number, .page-surface .book-card .section-letter, .page-surface .card-title, .page-surface .book-card .outline-title, \
+         .page-surface .book-card:hover:not(.open) {{\n  background-image: linear-gradient(alpha({ink}, 0.06), alpha({ink}, 0.06));\n}}\n\
+         .page-surface .book-card.chapter {{\n  background-color: {sheet};\n}}\n\
+         .page-surface .card-head {{\n  margin: 6px 12px 0;\n}}\n\
+         .page-surface .chapter .card-head {{\n  border-bottom: 1px solid {rule};\n}}\n\
+         .page-surface .card-words, .page-surface .card-foot, .page-surface .card-tool {{\n  font-size: 0.82em;\n  color: {secondary};\n}}\n\
+         .page-surface .card-heading {{\n  margin: 6px 12px 0;\n}}\n\
+         .page-surface .card-body {{\n  padding: 4px 12px 0;\n}}\n\
+         .page-surface .card-foot {{\n  padding: 4px 12px 8px;\n}}\n\
+         .page-surface .card-tools {{\n  padding: 0 12px 10px;\n}}\n\
+         .page-surface .card-tool {{\n  min-height: 24px;\n  padding: 0 10px;\n  border: 1px solid {secondary};\n  \
+         border-radius: 999px;\n  background: none;\n  font-weight: normal;\n}}\n\
+         .page-surface .card-tool:hover {{\n  color: {ink};\n  border-color: {ink};\n}}\n\
+         .page-surface .card-number, .page-surface .card-title, .page-surface .book-card .outline-title, \
          .page-surface .book-card .sketch, .page-surface .book-card .sketch-prompt {{\n  \
          font-family: Gelasio, Georgia, serif;\n}}\n\
          .page-surface .card-number {{\n  font-size: 1.6em;\n  font-weight: bold;\n  color: {number};\n}}\n\
-         .page-surface .book-card .section-letter {{\n  font-size: 1.05em;\n  font-weight: bold;\n  color: {number};\n}}\n\
+         .page-surface .book-card .section-letter {{\n  font-size: 0.82em;\n  font-weight: 600;\n  color: {number};\n}}\n\
          .page-surface .book-card .outline-title, .page-surface .card-title {{\n  font-size: 1.05em;\n  font-weight: bold;\n}}\n\
          .page-surface .book-card .sketch, .page-surface .book-card .sketch text, .page-surface .book-card .sketch-prompt {{\n  \
          color: {secondary};\n}}\n\
          .page-surface .book-card:focus-within {{\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}}\n\
+         .page-surface .book-card.open {{\n  font-size: 1.15em;\n  \
+         box-shadow: 0 0 0 2px @accent_bg_color, {lift};\n}}\n\
+         .page-surface .page-cards:drop(active) {{\n  box-shadow: none;\n}}\n\
+         .page-surface .drop-line {{\n  border-radius: 999px;\n  background-color: @accent_bg_color;\n}}\n\
          .page-surface .book-card.dragged {{\n  opacity: 0.4;\n  outline: 2px dashed {secondary};\n  outline-offset: -2px;\n}}\n",
         size = BODY_SIZE_PX * POINTS_PER_PX * card_zoom(zoom),
         surface = tokens.surface.css(),
@@ -38,11 +47,9 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
         sheet = theme.sheet.css(),
         secondary = tokens.secondary.css(),
         number = tokens.number.css(),
+        rule = tokens.rule.css(),
+        lift = tokens.lift,
     );
-    css.push_str(&bar("drop-before", "-4px 0"));
-    css.push_str(&bar("drop-after", "4px 0"));
-    css.push_str(&bar("drop-above", "0 -4px"));
-    css.push_str(&bar("drop-below", "0 4px"));
     css.push_str(
         ".page-surface .book-card.drop-into {\n  box-shadow: 0 0 0 4px @accent_bg_color;\n}\n",
     );
@@ -74,6 +81,13 @@ mod tests {
         let high = PageTheme::new(Profile::Paper, Contrast::High, false);
         let high = rules(&high, 1.0);
         assert!(!high.contains("#6f6a5e") && high.contains("0 0 0 1px #000000"));
+    }
+
+    #[test]
+    fn a_dragged_card_shows_a_line_and_the_board_no_frame() {
+        let css = rules(&PageTheme::paper(), 1.0);
+        assert!(css.contains(".drop-line {") && css.contains(".page-cards:drop(active)"));
+        assert!(css.contains("border-bottom: 1px solid #e3b4ae"));
     }
 
     #[test]

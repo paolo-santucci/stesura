@@ -13,6 +13,7 @@ mod geometry;
 mod layout;
 mod look;
 mod side;
+mod surface;
 
 pub(super) use look::rules;
 

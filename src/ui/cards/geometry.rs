@@ -15,6 +15,8 @@ const GAP: f64 = 12.0;
 const GROUP_GAP: f64 = 30.0;
 /// How far a section is set in where only one card fits in a row.
 const INDENT: i32 = 24;
+/// The least height of the card that is written on, for its height at rest.
+const OPEN_GROWTH: f64 = 1.6;
 /// The zoom of the cards (bible 6.5: 50 % to 150 %).
 const ZOOM: std::ops::RangeInclusive<f64> = 0.5..=1.5;
 
@@ -29,7 +31,7 @@ pub(super) struct Measures {
     pub(super) columns: usize,
     width: i32,
     pub(super) min_height: i32,
-    gap: i32,
+    pub(super) gap: i32,
     pub(super) group_gap: i32,
 }
 
@@ -179,6 +181,33 @@ pub(super) fn arrange(slots: &[Slot], heights: &[i32], measures: Measures) -> (V
     (slots.iter().map(rect).collect(), y)
 }
 
+/// Where the card in `rect` is while it is written on: two cards wide, over its
+/// neighbours, which stay where they are. It goes to the left when the board, wide
+/// `available`, has no room for it on the right. `needed` is the height of what is
+/// in it, for the width that it is called with.
+pub(super) fn enlarged(
+    rect: Rect,
+    measures: Measures,
+    available: i32,
+    needed: impl FnOnce(i32) -> i32,
+) -> Rect {
+    let width = (2 * measures.width + measures.gap)
+        .min(available)
+        .max(rect.width);
+    let x = if rect.x + width <= available {
+        rect.x
+    } else {
+        (rect.x + rect.width - width).max(0)
+    };
+    let least = (f64::from(measures.min_height) * OPEN_GROWTH).round() as i32;
+    Rect {
+        x,
+        y: rect.y,
+        width,
+        height: needed(width).max(least).max(rect.height),
+    }
+}
+
 /// The card above or below the one at `from`: in the next row, the one that is
 /// nearest in its column.
 pub(super) fn neighbour(slots: &[Slot], from: usize, up: bool) -> Option<usize> {
@@ -274,6 +303,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_card_that_is_written_on_is_two_wide_and_stays_on_the_board() {
+        let available = Measures::width_of(3, 1.0);
+        let measures = Measures::new(available, 1.0);
+        let slots = slots(&[2], measures.columns);
+        let (rects, _) = arrange(&slots, &[0; 3], measures);
+        let open = |index: usize| enlarged(rects[index], measures, available, |_| 0);
+        let first = open(0);
+        assert_eq!((first.x, first.y), (rects[0].x, rects[0].y));
+        assert_eq!(first.x + first.width, rects[1].x + rects[1].width);
+        assert!(first.height > rects[0].height);
+        let last = open(2);
+        assert_eq!(last.x, rects[1].x, "no room on the right");
+        assert_eq!(last.x + last.width, available);
+        let long = enlarged(rects[0], measures, available, |width| 2 * width);
+        assert_eq!(long.height, 2 * long.width, "as high as its text");
+        // A board of one card gives it all its width.
+        let narrow = Measures::new(200, 1.0);
+        let alone = Rect {
+            x: 24,
+            width: 176,
+            ..rects[0]
+        };
+        let alone = enlarged(alone, narrow, 200, |_| 0);
+        assert_eq!((alone.x, alone.width), (0, 200));
     }
 
     #[test]

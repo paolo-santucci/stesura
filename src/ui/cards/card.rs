@@ -1,20 +1,24 @@
 //! One card: a chapter or a section (bible 6.5, mockup 15).
 //!
-//! The head names the card, the body is its sketch, the foot counts its words. A
-//! section has no title: its head shows its letter, as in NEO, and its first words
-//! stand in the body until it has a sketch.
+//! The heads are those of NEO. A chapter has its number and its words over a rule,
+//! and its title under them only when it has one. A section has its letter alone;
+//! its words are counted in the foot, and its first ones stand in the body until it
+//! has a sketch.
+//!
+//! At rest a card is one thing: a click opens it to write on, and any part of it
+//! can be dragged. Only an open card gives its fields to the pointer.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gettextrs::{gettext, ngettext, pgettext};
 use gtk::prelude::*;
-use gtk::{gdk, pango};
+use gtk::{gdk, graphene, gsk, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 
-use super::drop::Edge;
 use crate::ui::chapter_label;
 use crate::ui::outline_list::{section_prompt, word_count};
+use crate::ui::page_theme::DRAG_SHADE;
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::Menus;
@@ -22,12 +26,26 @@ use crate::ui::title_field::TitleField;
 
 /// Space between the parts of the head.
 const HEAD_GAP: i32 = 8;
+/// Space between the buttons of an open card.
+const TOOL_GAP: i32 = 6;
+/// Room round the picture of a dragged card, for its shadow and its corners.
+const PICTURE_ROOM: f32 = 48.0;
+/// The size of a dragged card for its own: it lies under the pointer, right over the
+/// place to drop, and leaves the ends of the line there in sight.
+const PICTURE_SCALE: f32 = 0.7;
+/// How a dragged card leans, in degrees.
+const PICTURE_ANGLE: f32 = -2.0;
+/// The radius of the corners of a card (bible 6.5).
+const RADIUS: f32 = 12.0;
 
 /// What names the card.
 enum Head {
     Chapter {
         number: gtk::Label,
+        words: gtk::Label,
         title: TitleField,
+        /// Holds the title; hidden when there is none and the card is at rest.
+        heading: gtk::Overlay,
     },
     /// The letter of a section.
     Section(gtk::Label),
@@ -39,18 +57,24 @@ pub(super) struct Card {
     head: Head,
     sketch: SketchField,
     foot: gtk::Label,
-    open: gtk::Button,
+    /// The buttons, there while the card is open.
+    tools: gtk::Box,
+    text_button: gtk::Button,
+    section_button: gtk::Button,
 }
 
-/// The style class that shows a place to drop.
-fn edge_class(edge: Edge) -> &'static str {
-    match edge {
-        Edge::Before => "drop-before",
-        Edge::After => "drop-after",
-        Edge::Above => "drop-above",
-        Edge::Below => "drop-below",
-        Edge::Into => "drop-into",
-    }
+/// The picture of a dragged card and the point of it that is under the pointer.
+pub(super) struct Picture {
+    pub(super) paintable: Option<gdk::Paintable>,
+    pub(super) hot: (i32, i32),
+}
+
+/// A button of an open card.
+fn tool(label: &str) -> gtk::Button {
+    // Tab goes from card to card; the keys of the view do the same as the buttons.
+    let button = gtk::Button::builder().label(label).focusable(false).build();
+    button.add_css_class("card-tool");
+    button
 }
 
 /// The field of a title with, until it has the focus, the whole title in its
@@ -89,15 +113,42 @@ impl Card {
     pub(super) fn new(line: Line, menus: &Menus, composing: &Rc<Cell<bool>>) -> Self {
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, HEAD_GAP);
         bar.add_css_class("card-head");
+        let root = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .accessible_role(gtk::AccessibleRole::Group)
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        root.add_css_class("book-card");
+        root.append(&bar);
         let (head, menu) = match line {
             Line::Chapter(_) => {
+                root.add_css_class("chapter");
                 let number = gtk::Label::new(None);
                 number.add_css_class("card-number");
+                let words = gtk::Label::builder()
+                    .xalign(1.0)
+                    .hexpand(true)
+                    .valign(gtk::Align::End)
+                    .ellipsize(pango::EllipsizeMode::End)
+                    .build();
+                for class in ["card-words", "numeric"] {
+                    words.add_css_class(class);
+                }
                 let title = TitleField::new(composing);
+                title.set_prompt(&gettext("Title"));
                 title.text().set_extra_menu(Some(&menus.chapter));
+                let heading = wrapped(title.text());
+                heading.add_css_class("card-heading");
                 bar.append(&number);
-                bar.append(&wrapped(title.text()));
-                (Head::Chapter { number, title }, &menus.chapter)
+                bar.append(&words);
+                root.append(&heading);
+                let head = Head::Chapter {
+                    number,
+                    words,
+                    title,
+                    heading,
+                };
+                (head, &menus.chapter)
             }
             Line::Section(_) => {
                 let letter = gtk::Label::new(None);
@@ -113,40 +164,34 @@ impl Card {
         sketch.widget().add_css_class("card-body");
         let foot = gtk::Label::builder()
             .xalign(0.0)
-            .hexpand(true)
             .ellipsize(pango::EllipsizeMode::End)
+            // The head of a chapter counts its words.
+            .visible(matches!(line, Line::Section(_)))
             .build();
-        for class in ["caption", "numeric"] {
+        for class in ["card-foot", "numeric"] {
             foot.add_css_class(class);
         }
-        // Tab goes from card to card; the key of the button is Ctrl+Enter.
-        let open = gtk::Button::builder()
-            .icon_name("go-next-symbolic")
-            .tooltip_text(gettext("Go to Text"))
-            .focusable(false)
-            .build();
-        open.add_css_class("flat");
-        let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        bottom.add_css_class("card-foot");
-        bottom.append(&foot);
-        bottom.append(&open);
-        let root = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .accessible_role(gtk::AccessibleRole::Group)
-            .overflow(gtk::Overflow::Hidden)
-            .build();
-        root.add_css_class("book-card");
-        root.append(&bar);
+        let text_button = tool(&gettext("Go to Text"));
+        let section_button = tool(&gettext("New Section"));
+        let tools = gtk::Box::new(gtk::Orientation::Horizontal, TOOL_GAP);
+        tools.add_css_class("card-tools");
+        tools.append(&text_button);
+        tools.append(&section_button);
         root.append(sketch.widget());
-        root.append(&bottom);
-        Self {
+        root.append(&foot);
+        root.append(&tools);
+        let card = Self {
             line: Cell::new(line),
             root,
             head,
             sketch,
             foot,
-            open,
-        }
+            tools,
+            text_button,
+            section_button,
+        };
+        card.set_open(false);
+        card
     }
 
     pub(super) fn line(&self) -> Line {
@@ -161,8 +206,61 @@ impl Card {
         &self.sketch
     }
 
-    pub(super) fn open_button(&self) -> &gtk::Button {
-        &self.open
+    pub(super) fn text_button(&self) -> &gtk::Button {
+        &self.text_button
+    }
+
+    pub(super) fn section_button(&self) -> &gtk::Button {
+        &self.section_button
+    }
+
+    /// Opens the card to write on it, or puts it at rest.
+    pub(super) fn set_open(&self, open: bool) {
+        if open {
+            self.root.add_css_class("open");
+        } else {
+            self.root.remove_css_class("open");
+        }
+        self.tools.set_visible(open);
+        self.sketch.widget().set_can_target(open);
+        if let Head::Chapter { heading, .. } = &self.head {
+            heading.set_can_target(open);
+        }
+        self.show_heading(open);
+    }
+
+    pub(super) fn has_title(&self) -> bool {
+        self.title()
+            .is_some_and(|title| title.text().text_length() > 0)
+    }
+
+    /// Shows the place of the title when there is one or when it is `wanted`.
+    fn show_heading(&self, wanted: bool) {
+        if let Head::Chapter { heading, .. } = &self.head {
+            heading.set_visible(wanted || self.has_title());
+        }
+    }
+
+    /// Takes the focus to the title of a chapter, also when it has none yet.
+    pub(super) fn focus_title(&self) {
+        if let Head::Chapter { title, .. } = &self.head {
+            self.show_heading(true);
+            title.focus();
+        }
+    }
+
+    /// Takes the focus to the field at this point of the card at rest: the title of
+    /// a chapter when it is there, the sketch otherwise.
+    pub(super) fn focus_at(&self, x: f64, y: f64) {
+        if let Head::Chapter { heading, .. } = &self.head {
+            let point = graphene::Point::new(x as f32, y as f32);
+            let bounds = heading.compute_bounds(&self.root);
+            if heading.is_visible() && bounds.is_some_and(|bounds| bounds.contains_point(&point)) {
+                self.focus_title();
+                return;
+            }
+        }
+        self.sketch.focus_at(None);
     }
 
     pub(super) fn title(&self) -> Option<&TitleField> {
@@ -180,22 +278,30 @@ impl Card {
         let sections = ngettext("{count} section", "{count} sections", count)
             .replace("{count}", &count.to_string());
         let counts = if count == 0 {
-            words
+            words.clone()
         } else {
-            pgettext("the foot of a card", "{sections} · {words}")
+            pgettext("the length of a chapter, spoken", "{sections} · {words}")
                 .replace("{sections}", &sections)
                 .replace("{words}", &words)
         };
-        self.foot.set_label(&counts);
         let name = chapter_label::numbered(index);
-        if let Head::Chapter { number, title } = &self.head {
+        if let Head::Chapter {
+            number,
+            words: length,
+            title,
+            ..
+        } = &self.head
+        {
             number.set_label(&index.to_string());
+            // As in NEO, a chapter without words has nothing there.
+            length.set_label(if chapter.words == 0 { "" } else { &words });
             let text = chapter.title.as_deref().unwrap_or_default();
             title.load(text);
             title
                 .text()
                 .update_property(&[gtk::accessible::Property::Label(&name)]);
         }
+        self.show_heading(self.root.has_css_class("open"));
         self.sketch
             .load(&chapter.sketch, &gettext("What happens here…"));
         self.name(&name, &counts);
@@ -228,12 +334,12 @@ impl Card {
         section.words == 0 && self.sketch.text().buffer().char_count() == 0
     }
 
-    /// Shows or hides the place to drop at `edge`.
-    pub(super) fn mark_drop(&self, edge: Edge, shown: bool) {
+    /// Shows or hides that a drop goes into the chapter of the card.
+    pub(super) fn mark_into(&self, shown: bool) {
         if shown {
-            self.root.add_css_class(edge_class(edge));
+            self.root.add_css_class("drop-into");
         } else {
-            self.root.remove_css_class(edge_class(edge));
+            self.root.remove_css_class("drop-into");
         }
     }
 
@@ -246,9 +352,42 @@ impl Card {
         }
     }
 
-    /// The picture of the card under the pointer.
-    pub(super) fn picture(&self) -> gdk::Paintable {
-        // The current image: a live one would show the card as it is while dragged.
-        gtk::WidgetPaintable::new(Some(&self.root)).current_image()
+    /// The picture that follows the pointer, which took the card at `x` and `y`: the
+    /// card as it is now, small beside its place, which is `width` wide.
+    pub(super) fn picture(&self, width: i32, x: f64, y: f64) -> Picture {
+        let (own_width, own_height) = (self.root.width() as f32, self.root.height() as f32);
+        let scale = PICTURE_SCALE * width as f32 / own_width.max(1.0);
+        let (x, y) = (x as f32, y as f32);
+        let (hot_x, hot_y) = (PICTURE_ROOM + x * scale, PICTURE_ROOM + y * scale);
+        let snapshot = gtk::Snapshot::new();
+        // It leans round the pointer, which so stays where it took the card.
+        snapshot.translate(&graphene::Point::new(hot_x, hot_y));
+        snapshot.rotate(PICTURE_ANGLE);
+        snapshot.scale(scale, scale);
+        snapshot.translate(&graphene::Point::new(-x, -y));
+        let bounds = graphene::Rect::new(0.0, 0.0, own_width, own_height);
+        let outline = gsk::RoundedRect::from_rect(bounds, RADIUS);
+        snapshot.append_outset_shadow(&outline, &DRAG_SHADE, 0.0, 14.0, 0.0, 28.0);
+        // Laid out and drawn here: the press leaves the card waiting for both, and
+        // until then a paintable of the widget is empty.
+        if let Some(board) = self.root.parent() {
+            let place = self.root.compute_point(&board, &graphene::Point::zero());
+            let place = place.unwrap_or_else(graphene::Point::zero);
+            let (width, height) = (self.root.width(), self.root.height());
+            self.root.measure(gtk::Orientation::Horizontal, -1);
+            self.root.measure(gtk::Orientation::Vertical, width);
+            let at = gtk::Allocation::new(place.x() as i32, place.y() as i32, width, height);
+            self.root.size_allocate(&at, -1);
+            snapshot.translate(&graphene::Point::new(-place.x(), -place.y()));
+            board.snapshot_child(&self.root, &snapshot);
+        }
+        let size = graphene::Size::new(
+            own_width * scale + 2.0 * PICTURE_ROOM,
+            own_height * scale + 2.0 * PICTURE_ROOM,
+        );
+        Picture {
+            paintable: snapshot.to_paintable(Some(&size)),
+            hot: (hot_x.round() as i32, hot_y.round() as i32),
+        }
     }
 }

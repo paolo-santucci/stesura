@@ -36,6 +36,12 @@ impl TitleField {
         &self.text
     }
 
+    /// The words that stand in place of an empty title.
+    #[cfg(feature = "cards")]
+    pub(super) fn set_prompt(&self, prompt: &str) {
+        self.text.set_placeholder_text(Some(prompt));
+    }
+
     /// Shows the title of the book. One that is being typed stays, unless the
     /// book has another title by now.
     pub(super) fn load(&self, title: &str) {

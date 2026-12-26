@@ -6,7 +6,7 @@
 
 use stesura_core::manuscript::{OutlineChapter, SectionPlace};
 
-use super::geometry::{Rect, Slot};
+use super::geometry::{Measures, Rect, Slot};
 use crate::ui::structure_edit::{end_of, Edit, Line};
 
 /// The side of a card where a drop would put what is dragged.
@@ -86,6 +86,35 @@ pub(super) fn hit(
         card: found.0,
         edge: found.1,
     })
+}
+
+/// The line that shows the place `hit`: in the middle of the space beside the card,
+/// a third of it wide, so that it touches no card. It stands between two sections
+/// and lies between two chapters, which are one under the other. A drop into a
+/// chapter has no line.
+pub(super) fn line(rects: &[Rect], hit: Hit, measures: Measures) -> Option<Rect> {
+    let card = rects.get(hit.card)?;
+    let thickness = (measures.gap / 3).max(2);
+    let across = |y| Rect {
+        x: 0,
+        y,
+        width: rects.iter().map(|r| r.x + r.width).max().unwrap_or(0),
+        height: thickness,
+    };
+    let upright = |x| Rect {
+        x,
+        y: card.y,
+        width: thickness,
+        height: card.height,
+    };
+    let (beside, between) = (measures.gap, measures.group_gap);
+    match hit.edge {
+        Edge::Before => Some(upright(card.x - (beside + thickness) / 2)),
+        Edge::After => Some(upright(card.x + card.width + (beside - thickness) / 2)),
+        Edge::Above => Some(across(card.y - (between + thickness) / 2)),
+        Edge::Below => Some(across(card.bottom() + (between - thickness) / 2)),
+        Edge::Into => None,
+    }
 }
 
 /// The place after `group`: above the card of the next chapter or, after the last
@@ -357,6 +386,35 @@ mod tests {
                 destination: 0
             })
         );
+    }
+
+    #[test]
+    fn the_line_touches_no_card_and_one_space_has_one_line() {
+        for zoom in [0.5, 1.0, 1.5] {
+            let measures = Measures::new(Measures::width_of(4, zoom), zoom);
+            let slots = slots(&[3, 1], measures.columns);
+            let (rects, _) = arrange(&slots, &[0; 6], measures);
+            let at = |card, edge| line(&rects, Hit { card, edge }, measures);
+            for card in 0..rects.len() {
+                for edge in [Edge::Before, Edge::After, Edge::Above, Edge::Below] {
+                    let line = at(card, edge).unwrap();
+                    let apart = |r: &Rect| {
+                        line.x + line.width < r.x
+                            || r.x + r.width < line.x
+                            || line.bottom() < r.y
+                            || r.bottom() < line.y
+                    };
+                    assert!(rects.iter().all(apart), "{card} {edge:?} at {zoom}");
+                }
+                assert_eq!(at(card, Edge::Into), None);
+            }
+            let upright = at(1, Edge::After).unwrap();
+            assert_eq!(Some(upright), at(2, Edge::Before));
+            assert_eq!(upright.height, rects[1].height);
+            assert!(upright.width < upright.height);
+            let between = at(4, Edge::Above).unwrap();
+            assert!(between.width > between.height, "chapters are rows");
+        }
     }
 
     #[test]

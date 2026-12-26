@@ -36,6 +36,7 @@ const FOCUS_NAMES: &[&str] = &[
     "go-to",
     // The views besides the page, and the popover that edits a short note.
     "notes-page",
+    "structure-page",
     "darlings-page",
     "note-popover",
     "preview-page",

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 01:02+0000\n"
+"POT-Creation-Date: 2026-12-26 01:03+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -265,15 +265,15 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "New Chapter"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr ""
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr ""
 
@@ -362,6 +362,7 @@ msgid "Keyboard shortcuts"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
+#: src/ui/outline_list.rs
 msgid "{count} word"
 msgid_plural "{count} words"
 msgstr[0] ""
@@ -381,12 +382,8 @@ msgstr ""
 msgid "Book"
 msgstr ""
 
-#: src/ui/book_pane.rs
+#: src/ui/book_pane.rs src/ui/outline_list.rs
 msgid "What happens here…"
-msgstr ""
-
-#: src/ui/book_pane.rs
-msgid "Note on {chapter}"
 msgstr ""
 
 #: src/ui/close_guard.rs
@@ -645,12 +642,96 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
+#: src/ui/shortcuts_dialog.rs src/ui/structure_view.rs
+msgid "Structure"
+msgstr ""
+
 #: src/ui/shortcuts_dialog.rs
 msgid "Navigation"
 msgstr ""
 
 #: src/ui/shortcuts_dialog.rs
 msgid "View"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "Outline"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "What happens in this section?"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgctxt "the first words of a text"
+msgid "“{text}”"
+msgstr ""
+
+#: src/ui/outline_list.rs src/ui/chapter_label.rs
+msgid "Untitled chapter"
+msgstr ""
+
+#: src/ui/outline_list.rs src/ui/structure_view.rs
+msgid "Go to Text"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgctxt "go to a chapter or a section"
+msgid "Go to {place}"
+msgstr ""
+
+#: src/ui/structure_edit.rs
+msgid ""
+"The first chapter cannot become a section: there is no chapter above it."
+msgstr ""
+
+#: src/ui/structure_edit.rs
+msgid "The first section already starts its chapter."
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "New chapter"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "New section"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "Make a chapter a section, or add a section"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "Make a section a chapter"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "Move up"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "Move down"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgid "Go to the text"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "New Section"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "Make It a Section"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid "Make It a Chapter"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgid ""
+"Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
 
 #: src/ui/book_editor.rs
@@ -696,7 +777,12 @@ msgid "Chapter {number}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
-msgid "Untitled chapter"
+msgid "Section {section} of {chapter}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "the note on a chapter or a section"
+msgid "Sketch: {place}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
@@ -829,7 +915,7 @@ msgid "Show Chapter Notes"
 msgstr ""
 
 #: src/ui/note_tools.rs
-msgid "What happens here"
+msgid "Sketch"
 msgstr ""
 
 #: src/ui/note_tools.rs

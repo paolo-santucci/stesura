@@ -50,7 +50,7 @@ pub(super) fn run_all() {
 const MARK: char = '\u{FFFC}';
 
 /// Returns to the library, then hands the book as the disk has it to `check`.
-fn reopened(rig: &Rig, book: Uuid, check: impl FnOnce(&Manuscript)) {
+pub(super) fn reopened(rig: &Rig, book: Uuid, check: impl FnOnce(&Manuscript)) {
     super::return_to_library(&rig.state);
     let library = rig.state.library.clone();
     let session = EditingSession::open(library, book).expect("the saved book opens");
@@ -58,12 +58,12 @@ fn reopened(rig: &Rig, book: Uuid, check: impl FnOnce(&Manuscript)) {
 }
 
 /// The view on screen.
-fn shown_view(editor: &BookEditor) -> String {
+pub(super) fn shown_view(editor: &BookEditor) -> String {
     let views = editor.page().hosts.views.stack().clone();
     views.visible_child_name().expect("a view").into()
 }
 
-fn show_view(rig: &Rig, id: &str) {
+pub(super) fn show_view(rig: &Rig, id: &str) {
     rig.window
         .lookup_action("show-view")
         .expect("the view action")

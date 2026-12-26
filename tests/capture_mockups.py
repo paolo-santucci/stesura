@@ -75,6 +75,19 @@ OUTLINE = {
     "The Night Ferry": "He leaves without deciding to.",
     "Fog Signals": "First night alone; the wrong light.",
 }
+# The sketches of the sections of mockups 01, 15 and 16, one for each section.
+SKETCHES = {
+    "The Harbour Office": (
+        "Open on the sound of the harbour.", "She knows more than she says about the ferry.",
+    ),
+    "Salt and Paraffin": ("", "The debt is older than Elio."),
+    "The Night Ferry": (
+        "Marta with the lantern.", "Glass sea; the island becomes a rumour.",
+        "Nicola and the broken gauge.", "A stop that should not be on the timetable.",
+        "First sight of the mainland lights.",
+    ),
+}
+BREAK = "\n\n***\n\n"
 NIGHT_FERRY_NOTES = (
     "Elio leaves without deciding to: the reader should feel the ferry decide for him.\n\n"
     "The light is seen three times. Only the third is his.\n\n"
@@ -108,10 +121,31 @@ def seed_library(library):
         file = f"manuscript/{chapter}.md"
         lines += ["", "[[chapters]]", f'id = "{chapter}"', 'kind = "chapter"',
                   f'title = "{title}"', f'file = "{file}"']
+        prose = divided(book_id, title, prose)
         (book / file).write_text(prose.rstrip("\n") + "\n" if prose else "", encoding="utf-8")
     seed_items(book, book_id)
     (book / "book.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return book
+
+
+def section_id(book_id, title, index):
+    return uuid.uuid5(book_id, f"section {title} {index}")
+
+
+def divided(book_id, title, prose):
+    """The prose with a break and a marker for each sketch of the chapter."""
+    count = len(SKETCHES.get(title, ()))
+    if not count:
+        return prose
+    parts = prose.rstrip("\n").split(BREAK)
+    if len(parts) == 1:
+        paragraphs = parts[0].split("\n\n")
+        size = -(-len(paragraphs) // count)
+        parts = ["\n\n".join(paragraphs[at : at + size]) for at in range(0, len(paragraphs), size)]
+    parts += [FILLER.rstrip("\n")] * (count - len(parts))
+    return BREAK.join(
+        f"[]{{#s-{section_id(book_id, title, index)}}}\n\n{part}" for index, part in enumerate(parts)
+    )
 
 
 def seed_items(book, book_id):
@@ -133,6 +167,12 @@ def seed_items(book, book_id):
     target = f'target = {{ kind = "chapter", id = "{chapter("The Night Ferry")}" }}'
     item("notes", "page", f"order = 10\n{target}", NIGHT_FERRY_NOTES)
     item("notes", "book", 'order = 11\ntarget = { kind = "book" }', BOOK_NOTES)
+    (book / "sections").mkdir()
+    for title, sketches in SKETCHES.items():
+        for index, sketch in enumerate(sketches):
+            path = book / "sections" / f"{section_id(book_id, title, index)}.md"
+            if sketch:
+                path.write_text(f"+++\nschema_version = 2\n+++\n\n{sketch}\n", encoding="utf-8")
     for order, (title, day, text) in enumerate(DARLINGS):
         origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
         item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
@@ -256,9 +296,14 @@ def notes(_book):
     press("ctrl+2")
 
 
+def outline(_book):
+    manuscript(True, False)
+    press("ctrl+3")
+
+
 def darlings(_book):
     manuscript(False, False)
-    press("ctrl+3")
+    press("ctrl+4")
 
 
 def main_menu(_book):
@@ -324,6 +369,7 @@ STATES = {
     "11": placeholder,
     "12": main_menu,
     "14": notes,
+    "16": outline,
     "17": darlings,
     "21": features,
     "23": shortcuts,

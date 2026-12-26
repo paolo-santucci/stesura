@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 INSTALL = ROOT / "docs/testing/install-test-build.md"
 CHECKLIST = ROOT / "docs/testing/owner-check-1.md"
+CHECKLIST_2 = ROOT / "docs/testing/owner-check-2.md"
 
 sys.path.insert(0, str(ROOT / "tests"))
 import mockup_capture  # noqa: E402  (the capture-size contract lives next to the capture script)
@@ -25,7 +26,7 @@ SIGN_OFF_FIELDS = ["Owner", "Date", "Outcome", "Follow-up items"]
 KNOWN_TOOLS = {"cd", "cp", "mkdir", "ls", "sha256sum", "flatpak", "gh", "cargo", "sh"}
 REPO_DIRS = ("docs/", "data/", "crates/", "tests/", "flatpak/", "src/", "design/", "po/")
 CLAIM = re.compile(
-    r"\b(orca|ibus|ime|wayland|owner check 1)\b[^.\n]{0,60}"
+    r"\b(orca|ibus|ime|wayland|owner check [12])\b[^.\n]{0,60}"
     r"\b(works?|passe[sd]|passing|verified|accepted|confirmed|approved)\b"
     r"|\b(works?|passe[sd]|verified|accepted|confirmed|approved)\b[^.\n]{0,40}"
     r"\b(on|with|by|in)\s+(orca|ibus|wayland|gnome)\b",
@@ -120,7 +121,7 @@ def checklist_violations(text):
         elif sign_off[name].strip():
             found.append(f"sign-off field {name} is not empty")
     if "stays open" not in text:
-        found.append("text does not say owner check 1 stays open after the build")
+        found.append("text does not say the owner check stays open after the build")
     found.extend(f"claim: {s}" for s in claim_violations(text))
     return found
 
@@ -285,6 +286,7 @@ class ReadmeTests(unittest.TestCase):
         text = README.read_text()
         self.assertIn("docs/testing/install-test-build.md", text)
         self.assertIn("docs/testing/owner-check-1.md", text)
+        self.assertIn("docs/testing/owner-check-2.md", text)
         self.assertIn(NOT_RELEASE, text)
         self.assertEqual(claim_violations(text), [])
 
@@ -295,6 +297,11 @@ class ChecklistTests(unittest.TestCase):
 
     def test_checklist_holds(self):
         self.assertEqual(checklist_violations(self.text), [])
+
+    def test_second_checklist_holds_and_says_it_is_not_done(self):
+        text = CHECKLIST_2.read_text()
+        self.assertEqual(checklist_violations(text), [])
+        self.assertIn("**Status: not done.**", text)
 
     def test_filled_result_field_is_rejected(self):
         mutated = self.text.replace("- **Result:**", "- **Result:** pass", 1)

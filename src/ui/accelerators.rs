@@ -26,6 +26,8 @@ pub(super) enum Section {
     Format,
     Chapters,
     Notes,
+    /// The keys of the structure view, which `structure_keys` lists.
+    Structure,
     Navigation,
     View,
 }

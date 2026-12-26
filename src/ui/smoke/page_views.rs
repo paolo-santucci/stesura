@@ -17,6 +17,7 @@ use gtk::subclass::accessible_text::AccessibleTextImpl;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib, AccessibleTextGranularity};
 
+use super::author_tools::show_view;
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
     place_caret, run_loop_for, settle, wait_until, Rig,
@@ -24,6 +25,7 @@ use super::continuous_editor::{
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::hosts::page_host::CONTINUOUS;
+use crate::ui::page_place;
 use crate::ui::paged::{PagedView, FACING, SINGLE};
 
 const FEATURE: &str = "page-views";
@@ -47,6 +49,7 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     offered_only_while_on(&app);
     opens_where_the_caret_is(&app);
+    goes_to_the_text_from_another_view(&app);
     writing_and_history(&app);
     moving_and_selecting(&app);
     edited_pages_are_the_pages_of_the_text(&app);
@@ -178,6 +181,34 @@ fn opens_where_the_caret_is(app: &adw::Application) {
             "{layout}: the caret is on screen: {area:?}"
         );
     }
+    drop(editor);
+    rig.finish();
+}
+
+/// A line of the Outline leads to its chapter on the pages, which were hidden while
+/// the caret moved.
+fn goes_to_the_text_from_another_view(app: &adw::Application) {
+    let (rig, editor) = open(app, &["alfa", &long_chapter(), "Qui."], SINGLE);
+    place_caret(&editor, 0);
+    show_view(&rig, "outline");
+    let last = editor.view().buffer().char_count() - 4;
+    let spans = |offset| {
+        let registry = editor.registry().borrow();
+        registry.tally().spans().position(offset)
+    };
+    let place = spans(last as usize).expect("the last chapter has a place");
+    page_place::go_to(&editor, place);
+    run_loop_for(Duration::from_millis(400));
+
+    assert!(pages(&editor).has_focus(), "the author goes on writing");
+    assert_eq!(caret(&editor), last);
+    let surface = editor.page().area.surface();
+    let area = surface.character_area(last);
+    let area = area.expect("the caret has a place");
+    assert!(
+        area.y() > 0 && f64::from(area.y() + area.height()) < surface.scroll().page_size(),
+        "the caret is on screen: {area:?}"
+    );
     drop(editor);
     rig.finish();
 }

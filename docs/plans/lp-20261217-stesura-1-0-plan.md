@@ -516,7 +516,7 @@ lanes: [8-A outline core, 8-B outline list, 8-C cards module, 8-D side cards]
 ### Milestone 9 — Italian spellcheck
 
 **Target date**: none (D-10); after owner check 1
-**Status**: [ ] not started
+**Status**: [ ] built on 2026-12-26 (lanes 10-A to 10-D); open: owner check 2, which only the owner can do ([checklist](../testing/owner-check-2.md)). Evidence in `DEVELOPMENT.md`
 **Effort**: S
 **Spec phase**: Phase 9
 **FRs in scope**: FR-26, FR-30
@@ -570,8 +570,8 @@ lanes: [9-A checker core, 9-B spelling interface]
 - **10-D — Page views module** (after 10-B, 10-C and 6A-A; G-15): single and facing views as a Cargo feature sharing the session, enabled from the Features page.
 
 **Phase transition criteria**:
-- [ ] MC-01 — Selection, caret, IME preedit, Undo and keyboard navigation (word, line, page, grapheme) work across pages and chapters through the shared session, and accessible text is exposed to Orca.
-- [ ] MC-02 — Incremental layout equals full layout in tests; NFR-01 is measured on the page views; Page views omitted from the build keeps the gates green.
+- [x] MC-01 — Selection, caret, IME preedit, Undo and keyboard navigation (word, line, page, grapheme) work across pages and chapters through the shared session, and accessible text is exposed to Orca.
+- [x] MC-02 — Incremental layout equals full layout in tests; NFR-01 is measured on the page views; Page views omitted from the build keeps the gates green.
 - [ ] MC-03 — Owner check 2 on real GNOME Wayland including Orca is recorded with no open data-loss defect.
 - [ ] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone, and owner check 2 includes the side-by-side look at the mockups of the delivered screens.
 

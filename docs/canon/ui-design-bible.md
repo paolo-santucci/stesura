@@ -97,7 +97,9 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 
 `type.body.align` in the continuous editor: justification is on (`GtkJustification::Fill`); hyphenation is not rendered, because `GtkTextView` offers no guarantee of it. Lines may therefore show wider word gaps than the paginated page will. The values of the token do not change.
 
-<!-- CANON GAP (OQ-M6-09, FR-82): `type.body.align` asks for language hyphenation and `GtkTextView` gives justification without a hyphenation guarantee. Decision: 2026-12-23, the continuous editor keeps justification on and renders no hyphenation; hyphenation is left to the paginated widget and the Typst export. Owner: the paginated widget. -->
+The page views hyphenate with the patterns of the book's language, in words of five letters or more; a language without patterns is justified without hyphens. The hyphen hangs past the margin by about its own width.
+
+<!-- CANON GAP (OQ-M6-09, FR-82): `type.body.align` asks for language hyphenation and `GtkTextView` gives justification without a hyphenation guarantee. Decision: 2026-12-23, the continuous editor keeps justification on and renders no hyphenation; hyphenation is left to the paginated widget and the Typst export. Closed for the page views on 2026-12-26 (Milestone 10); the continuous editor stays as decided. -->
 
 ### 4.4 Page geometry
 
@@ -120,7 +122,21 @@ The scene break mark is an owner decision of 25 December 2026, as in NEO; it rep
 
 The background of selected text is the system selection colour (the accent at 30 %, the ink at 10 % without focus) and is as tall as its line: it never covers the chapter head, the blank paper or the desk between sheets.
 
-Page views (off by default, decision of 15 December): sheet ratio A4 `1.4142` or US Letter `1.2941`, margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). Below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
+Page views (off by default, decision of 15 December): sheet ratio A4 `1.4142` or US Letter `1.2941`, margins 12 % of the sheet width, gap between sheets 28 px × zoom, single or facing pages. Zoom scales the whole page layer, 50–200 %, per view (EDT-06). In the continuous page, below `page.width + 2 × 24 px` of window width the sheet fills the window with `page.pad-x` reduced to 24 px.
+
+The module Page Views delivers A4 only; US Letter comes with the page settings (mockup 22, Milestone 13).
+
+| Page view | Rule |
+|---|---|
+| Sheet at zoom 100 % | as wide as `page.width`, A4 |
+| Window narrower than the sheets and 24 px on each side | the sheets shrink to fit, down to half their size; below that the desk scrolls sideways |
+| Line breaks | those of zoom 100 %, whatever the zoom or the window: drawing is scaled, the text is not laid out again |
+| Facing pages | page 1 is alone on the right, as in a book |
+| Chapter | starts on a new page, with its head as in 6.4 |
+| Page number | centred in the bottom margin, 0.75 em, `page.ink-muted`; absent until the pages before it are counted, never provisional |
+| Choice of the layout | main menu, section Page: Continuous, Single Page, Facing Pages; there only while the module is on |
+
+<!-- CANON GAP (M10, PAG-01, PAG-02): no mockup shows the page views. Decision: 2026-12-26, assumed: the table above. The layouts have no shortcut of their own: the HIG names none for them, and the menu is reached with F10. -->
 
 ### 4.5 Contrast variants
 
@@ -238,13 +254,13 @@ Chapter title (TIT-02): a click or a tap on the chapter head opens the rename po
 
 Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up; the first chapter head is not pulled up into the padding.
 
-Drop cap: the paginated page draws it on the first paragraph. The continuous editor does not draw it yet.
+Drop cap: designed for the first paragraph on the paginated page. Neither the continuous editor nor the page views draw it yet.
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 
 <!-- CANON GAP (M7, mockup 11): the mockup marks words of the text ("a lantern"); the format of ADR-15 has a placeholder at one point, with a reminder and no covered words. Decision: 2026-12-25, assumed: the mark shows the reminder. -->
 
-<!-- CANON GAP (FR-82, section 10 point 5): drop cap on the first paragraph is not drawn by the continuous editor. Decision: 2026-12-23, deferred to the paginated widget; no token changes. -->
+<!-- CANON GAP (FR-82, section 10 point 5): drop cap on the first paragraph is not drawn by the continuous editor. Decision: 2026-12-23, deferred to the paginated widget; no token changes. Decision: 2026-12-26, assumed: the page views of Milestone 10 leave it out too; it comes with the drop cap of Milestone 13 (lane 13-F), so that the page and the PDF get it together. -->
 
 Accessibility: the page is one text region exposed to Orca with paragraph, heading and list-like roles from the semantic model; placeholders are announced as "placeholder: ⟨note text⟩"; footnote markers as "footnote ⟨n⟩".
 
@@ -261,6 +277,26 @@ Accessibility: the page is one text region exposed to Orca with paragraph, headi
 | Grid gap | 12 px |
 
 Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a focusable grid item announced as "Chapter ⟨n⟩, ⟨title⟩, ⟨k⟩ scenes" or "Scene ⟨title⟩".
+
+### 6.5.1 Outline list (OUT-04, mockup 16)
+
+One sheet of the page layer without its small line and title; the lines are written in place.
+
+| Part | Token |
+|---|---|
+| Chapter number | `page.ornament`, body font 1.6 em, right-aligned in 30 px |
+| Section bullet | `page.ornament`, in a 24 px column that starts under the titles |
+| Title | `page.ink`, body font 1.05 em |
+| Sketch | `page.ink`, body font 0.88 em italic; the words in place of an empty one in `page.ink-muted` |
+| Word counts | caption, numeric, `page.ink-muted`; "words" only for a chapter |
+| Line with the focus | accent at 15 %, `radius.small` |
+| Space | 12 px above a chapter, 4 px and 10 px inside a line |
+
+The number and the bullet are buttons that go to the text. The keys act on the line with the focus: Enter, Alt+Enter, Tab, Shift+Tab, Shift+Ctrl+↑/↓, Ctrl+Enter; ↑ and ↓ go from field to field; Ctrl+Tab leaves the list. The context menu of a line has the same commands, and the shortcuts window lists the keys under Structure. The caret of the manuscript follows the line, so the panes do too. Undo stays in the view for a change the view shows.
+
+<!-- CANON GAP (M8, mockup 16): the mockup gives sections a title; the format has none (docs/FILE-FORMAT.md). Decision: 2026-12-26, assumed: a section line is its sketch or, without one, the first words of its text in quotes. -->
+
+<!-- CANON GAP (M8, OUT-03): the HIG keeps Alt for the system and mnemonics, and OUT-03 names Alt+Enter. Decision: 2026-12-26, assumed: the approved requirement wins; the key acts only in the structure view and the menu has the command. -->
 
 ### 6.6 Bookshelf (LIB-02)
 
@@ -353,4 +389,4 @@ The full rule is `docs/specs/lp-20261217-stesura-1-0-spec.md` §5.4, and the sch
 2. Card surface colours in Night are a new value (NEO has no dark cards); confirm on screen.
 3. Periphery dimming needs a usability check against NAT-02: dimmed chrome must never read as disabled.
 4. The symbolic app icon is a first version; check it and the full-colour icon in App Icon Preview (contexts, uniqueness, nightly variant) before the first release.
-5. Drop cap on the first paragraph of a chapter (6.4): drawn by the paginated widget only. The continuous editor leaves it out until that widget exists. Owner: the paginated widget.
+5. Drop cap on the first paragraph of a chapter (6.4): not drawn yet. The page views of Milestone 10 leave it out; owner: lane 13-F, with the PDF.

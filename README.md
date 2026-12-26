@@ -62,6 +62,8 @@ Then complete the new or fuzzy entries in `po/it.po` and `po/en.po`. To add a la
 
 The development manifest targets GNOME 50 and its Rust SDK extension provisionally. CI fetches locked Cargo sources with `sh flatpak/prepare.sh`, resolves SDK dependencies, builds with `flatpak-builder --disable-download` and runs the synthetic smoke in an isolated runner installation. The build itself uses Cargo frozen/offline mode. A successful CI run uploads a development bundle and SHA-256 checksum, not a release. Do not install for real manuscript work. SDK compatibility, portal integration and user acceptance remain unverified.
 
-### Test build for owner check 1
+### Test build for the owner checks
 
-The bundle is a release-profile build for testing on real GNOME: development, not release. It keeps its library under `stesura-development`, apart from any real data. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklist, whose result fields are empty until the owner fills them, is [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md). Owner check 1 stays open after the build.
+The bundle is a release-profile build for testing on real GNOME: development, not release. It keeps its library under `stesura-development`, apart from any real data. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklists, whose result fields are empty until the owner fills them, are [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md) and [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md) for the page views. Each owner check stays open after the build.
+
+The bundle contains the optional modules, off until the author turns them on: today Page Views (`--features page-views`). A plain `cargo build` contains none.

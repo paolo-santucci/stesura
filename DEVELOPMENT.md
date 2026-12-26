@@ -1850,6 +1850,29 @@ Requirement IDs: OUT-01 to OUT-05, OUT-08, UX-04; FR-24, FR-25, FR-05; gaps G-12
 
 **Open.** Nothing of this is reachable from the interface yet; lanes 8-B to 8-D follow.
 
+## Milestone 8 mockup check and the Outline, lane 8-B (2026-12-26)
+
+Requirement IDs: OUT-01 to OUT-05, TIT-02, UX-14, KEY-06; FR-24, FR-30, FR-38; MC-01 and MC-02 for the list, MC-04; gap G-12.
+
+**Changes.**
+- New view Structure (Struttura), Ctrl+3, between Notes and Darlings; Darlings is now Ctrl+4. It shows the Outline (Scaletta): titles and sketches written in place, words, first words of the text where a sketch is empty.
+- Keys on the line with the focus, one table for the view and the shortcuts window (`src/ui/structure_keys.rs`): Enter new chapter, Alt+Enter new section, Tab makes a chapter a section or adds a section, Shift+Tab makes a section a chapter, Shift+Ctrl+Up and Down move, Ctrl+Enter goes to the text. The context menu of a line has the same commands. A second Enter on an untouched chapter makes none; a conversion that is not possible is told by a toast.
+- `src/ui/structure_edit.rs` plans each command against the outline without GTK; the Corkboard will use the same commands.
+- Undo and Redo stay in the view when the view shows the change, and otherwise go where they went before. A title that is still being typed is written before Undo, before a command and before the book closes.
+
+**Decisions assumed** (reversible): the design bible 6.5.1 records two gaps, sections without a title and Alt+Enter. Focusing a line moves the caret of the manuscript to it, so the panes and the chapter commands act on that line.
+
+**Evidence.** Development container, debug build, synthetic data. Green: 396 application tests, the application smoke (new scenario `src/ui/smoke/structure.rs`; equal to its golden file apart from the accessibility bus line), the keyboard smoke, which presses every key of the list and checks the saved files, Clippy with `-D warnings`, rustfmt, the Python contract tests. The tests were written with their code and were not seen failing for it.
+
+**Means of capture.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, debug build, compared by eye. The container has neither the fonts nor the blue accent of the mockups.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 16 | CANON GAP | A section has no title in the format, so its line is its sketch; decision assumed 2026-12-26, design bible 6.5.1. The switch Cards / List comes with lane 8-C, parts and the dedication with M13. The rest matches: number, title, sketch, words, highlighted line, hint. |
+
+**Not run.** Italian and release smokes and Flatpak (CI decides), real GNOME, Orca, a touch screen.
+
+**Next step.** Lane 8-C, the Corkboard.
 ## A book as pages: composition, PDF and preview pages in the core (2026-12-26)
 
 Requirement IDs: FR-29 (PAG-04, PAG-05, EXP-01 PDF, EXP-08), NFR-08. Milestone 11, lanes 11-A and 11-B. The interface is lane 11-C, in the next pull request.
@@ -1899,3 +1922,47 @@ Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-
 - The chooser does not remember the last folder by itself; the portal of the desktop may.
 
 **Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.
+
+## Every test file runs in a workflow (2026-12-26)
+
+Requirement IDs: none; a gate that was missing.
+
+`tests/test_shell_hosts.py` ran in no workflow, so its limit of 60 lines for `ProjectPage::new` was broken on main by 26955ef (Milestone 11) with every check green. The function is back under the limit since the merge of pull request 51, which moved the page area out of it. The `lint` job of `application.yml` now runs the file, and a new contract in `tests/test_packaging.py` fails when a `tests/test_*.py` is run by no workflow; it was seen failing for this file first.
+
+What stays out of the contract, by its name: `keyboard_smoke.py` and `check_pdf.py` are run by `application.yml`; `mockup_capture.py` is a library whose tests are in `test_documentation.py` and `test_capture_mockups.py`; `capture_mockups.py` makes pictures for a person to compare and judges nothing. `test_flatpak.py` runs in `flatpak.yml`, only when something that goes into the bundle changed.
+
+## Milestone 10, lanes 10-B to 10-D: page views (2026-12-26)
+
+Requirement IDs: FR-27, FR-28, FR-05, FR-30, FR-38; PAG-01 to PAG-03, EDT-06 (partial), UX-09, KEY-05, MOD-03, MOD-04; NFR-01, NFR-02, NFR-04, NFR-05; MC-01, MC-02; gap G-15; risks R-06, R-15, R-17.
+
+**Changes.**
+- New optional module Page Views (Viste a pagine), Cargo feature `page-views`, off until the author turns it on in Preferences, page Features. The main menu then has Continuous, Single Page and Facing Pages.
+- `src/ui/paged/` is a new widget on the layout of lane 10-A. It holds no text: it draws the shared buffer and writes through the same bridge as the continuous page, so session, history, save, notes and placeholders are the same objects.
+  - `geometry` places the sheets, `typeset` and `display` turn a chapter into lines and pages, `chapter` and `book` count them, again only where the text changed; `draw` paints; `input`, `pointer` and `compose` take keys, mouse and input method; `accessible` answers to assistive technologies.
+- Text is measured once at zoom 100 % and drawn scaled, so a zoom or a narrow window never moves a line break. Pages before the one on screen are counted when the application is idle; until then their number is not shown.
+- Hyphenation by language in `stesura_core::layout::hyphens`, on the crate `hypher` 0.1.8 (MIT or Apache-2.0, no dependency), compiled only with the module.
+- The Flatpak bundle is built with `--features page-views`, so that the owner can turn the module on. `tests/test_flatpak.py` pins the list of shipped modules and still refuses the test-only `fixture`.
+- CI has the job `smoke-page-views`: Clippy, application smoke and keyboard smoke of a build with the module alone. The jobs `smoke`, `lint` and `release` stay without any module.
+- `--measure-editor` measures every layout of the build.
+
+**Decisions assumed** (reversible, for the owner to confirm): the table in design bible 4.4, `CANON GAP`. A chapter starts on a new page. Turning the module off with pages on screen brings the continuous page back. The drop cap goes to lane 13-F, US Letter and the page settings to Milestone 13.
+
+**Evidence.** Development container, debug build, synthetic data, after the merge with main at 94d64a6. Green: 403 and 1037 unit tests of the default build and 431 and 1045 with all features; the application smoke of four builds (no module, `fixture`, `page-views`, both), each equal to its golden file; the keyboard smoke of the build with the module, which writes with a dead key, corrects, selects, formats and uses Undo on both layouts and checks the saved files; Clippy with `-D warnings` for the four builds; the Python contract tests. Incremental layout equals full layout in the tests of the core and, on the real widget, in `src/ui/smoke/page_views.rs`. The tests were written with their code; those seen failing first are the ones for the page of the caret and for the extents of a character.
+
+On the accessibility bus of the container a script found the page as a text, with its caret, selection, words, lines, attributes and headings, could move the caret, and received the events of typing. This is not a test with Orca.
+
+**Measurements.** [docs/testing/m10-measurements.md](docs/testing/m10-measurements.md): on 150,000 words the page views take at most 20.061 ms (p95) from a key to the screen, against a limit of 50 ms. On the same machine the continuous editor takes 95 to 99 ms and does not meet NFR-01. The build before Milestone 10 is as slow there, so this is an open point of the continuous editor and not of the pages.
+
+**Mockup check.** No mockup exists for the page views: recorded as "no mockup". Looked at from a real run under Xvfb: single and facing pages, light and dark, zoom, a narrow window, a selection by mouse, text being composed, the context menu. The side-by-side look at the mockups of the delivered screens is row OC-10 of owner check 2: not made.
+
+**Owner check 2: not done.** The checklist is [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md). MC-03 and MC-04 stay open until the owner fills it.
+
+**Open.**
+- The layout is not remembered: a book opens in the continuous page.
+- On pages there is no drag and drop of text, no paste with the middle button and no selection handles for touch.
+- Home and End, and the arrows, assume text from left to right.
+- The continuous page is hidden, not removed, while pages are on screen; it sends its own events on the accessibility bus from an object without the focus. Orca must show whether that is heard twice (row OC-06).
+
+**Not run.** Orca, IBus, real GNOME Wayland, fractional scaling, a touch screen, Flatpak (CI decides).
+
+**Next step.** Owner check 2.

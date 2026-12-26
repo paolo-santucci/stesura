@@ -39,7 +39,7 @@ use super::sketch_page::SketchPage;
 use super::spelling_tools::SpellingTools;
 use super::structure_view::StructureTools;
 use super::undo_toast::UndoToast;
-use super::{passage_clipboard, step_render};
+use super::{passage_clipboard, return_to_text, step_render};
 
 /// The installed actions and controllers of one open book.
 ///
@@ -148,6 +148,7 @@ impl BookShell {
         let project = &editor.page().project;
         let chrome = Chrome {
             header: project.header().clone().upcast(),
+            menu_button: project.menu_button().clone(),
             corner_status: project.corner_status().clone().upcast(),
         };
         let navigation = NavigationActions::new(editor, chrome, memory);
@@ -160,6 +161,7 @@ impl BookShell {
                 places
             }
         });
+        return_to_text::install(editor);
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
         hosts

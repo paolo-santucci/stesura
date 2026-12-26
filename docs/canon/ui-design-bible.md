@@ -187,6 +187,7 @@ The third view is the Outline of the specification; its name in the interface is
 - F9 toggles BOOK and Shift+F9 toggles MARGIN. F9 is the HIG's standard side-pane key; Shift+F9 is Stesura's convention for the second pane. Each pane remembers its state per view.
 - F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
 - Esc from any pane or popover returns the caret to where it was (NAT-04).
+  <!-- CANON GAP (M12, BEN-18): "any pane" also covers the header, the corner status and the other views of the switcher. A popover, a field, an input method or a drag that uses Esc keeps it. Closing the main menu gives the keyboard back to the text too. The shortcuts window does not list Esc. Decision: 2026-12-26, assumed. -->
 - Ctrl+? opens the standard shortcuts window (`AdwShortcutsDialog`), filtered by active features (OPT-05).
 - Panes mirror the caret: BOOK highlights the caret's chapter, MARGIN shows the caret's chapter and marks the caret's section among its cards. They have no selection of their own; navigation commands move the caret and the panes follow, open or closed (UX-17).
 - Ctrl+Page Up/Down: previous/next chapter. Ctrl+J / Shift+Ctrl+J: next/previous open placeholder. Ctrl+L: the Go to popover (below).
@@ -239,6 +240,8 @@ The third view is the Outline of the specification; its name in the interface is
 
 <!-- CANON GAP (M6D-21, FR-32, FR-82): Shift+Ctrl+Up/Down are bound to reorder, yet on the page they extend the selection by paragraph. Decision: 2026-12-23, scoped to the BOOK pane; the "Move up" and "Move down" menu entries work from anywhere. -->
 
+<!-- CANON GAP (M12, NAT-04, BEN-14): the caret inside a section or chapter that moves goes with its text and keeps its place among the letters. Decision: 2026-12-26, assumed. -->
+
 - Current chapter: selected row state of the BOOK list.
 
 ### 6.4 Manuscript page
@@ -268,6 +271,8 @@ Drop cap: designed for the first paragraph on the paginated page. Neither the co
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 
 Spelling (LNG-03): "Check Spelling" is a check item of the main menu, on Ctrl+; and F7, off whenever a book opens. F7 is there because the semicolon needs Shift on the Italian layout; Insert Emoji keeps Ctrl+. At a misspelled word the context menu of the text (right click, Shift+F10, Menu) lists up to five suggestions, then "Add to Personal Words"; at a personal word, "Remove From Personal Words". Both changes of the personal words show a toast with Undo. The language is that of the book unless one is chosen in Preferences, General. <!-- CANON GAP: no mockup shows spelling; the owner has not approved one. -->
+
+<!-- CANON GAP (M12, BEN-09, NAT-09): opened by a key at a misspelled word, the menu has the focus on the first suggestion, or on Add to Personal Dictionary without one; a toolkit menu starts from its first entry, and the correction then took five keys against a limit of three. Decision: 2026-12-26, assumed. The pointer opens the menu as before. -->
 
 <!-- CANON GAP (M7, mockup 11): the mockup marks words of the text ("a lantern"); the format of ADR-15 has a placeholder at one point, with a reminder and no covered words. Decision: 2026-12-25, assumed: the mark shows the reminder. -->
 

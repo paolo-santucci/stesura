@@ -7,6 +7,7 @@ mod cards;
 mod continuous_editor;
 mod editor_modules;
 mod failure;
+mod fast_input;
 mod hosts;
 pub(super) mod keyboard;
 mod launch;
@@ -97,6 +98,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     recovery_smoke(&state, root.path(), id)?;
     editor_modules::run_all();
     continuous_editor::run_all();
+    fast_input::run_all();
     author_tools::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]

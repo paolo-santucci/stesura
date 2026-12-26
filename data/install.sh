@@ -34,3 +34,6 @@ dictionaries=crates/stesura-core/dictionaries
 licenses="$2/share/licenses/$id/dictionaries"
 install -Dm644 "$root/$dictionaries/README.md" "$licenses/README.md"
 install -Dm644 -t "$licenses" "$root/$dictionaries"/licenses/*
+# The inventory of what the bundle contains, with the texts of each part.
+install -Dm644 "$root/LICENSE" "$2/share/licenses/$id/LICENSE"
+install -Dm644 -t "$2/share/licenses/$id" "$root"/data/licenses/README.md "$root"/data/licenses/*.txt

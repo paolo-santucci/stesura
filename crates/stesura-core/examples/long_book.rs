@@ -1,7 +1,7 @@
 //! Deterministic long-book generator for the M6 performance measurements
-//! (FR-74, NFR-01).
+//! (FR-74, NFR-01) and those of the first user test (NFR-02).
 //!
-//! Usage: `cargo run -p stesura-core --example long_book -- DIR`
+//! Usage: `cargo run -p stesura-core --example long_book -- DIR [large]`
 //!
 //! Writes one book of 100 chapters and 150,000 words below the library root
 //! `DIR`, through the public `Library` API only. `DIR` is create-only: it must
@@ -12,23 +12,32 @@
 //! `0x5EED_0006`, so two runs write the same content. Book and chapter UUIDs
 //! are assigned by `Library` (random v4) and differ between runs.
 //!
+//! With `large` the book has 200,000 words and each chapter is divided into five
+//! sections, each with a sketch: 500 cards.
+//!
 //! Shape: chapter 0 is the only untitled chapter, chapters 50 (the middle one)
 //! and 99 (the last) are empty, and every other chapter holds Unicode prose
 //! that includes `È🌱` and `漢é`. This is an example, never part of the shipped
 //! application binary.
 
 use std::fs;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use stesura_core::editing_session::{EditSource, EditingSession, SketchOf, TextEdit};
+use stesura_core::manuscript::{Position, SectionPlace};
 use stesura_core::storage::Library;
+use uuid::Uuid;
 
 const SEED: u64 = 0x5EED_0006;
 const CHAPTERS: usize = 100;
 const MIDDLE_CHAPTER: usize = 50;
 const TOTAL_WORDS: usize = 150_000;
+const LARGE_WORDS: usize = 200_000;
+const LARGE_SECTIONS: usize = 5;
 const WORDS_PER_PARAGRAPH: usize = 100;
-const USAGE: &str = "usage: long_book DIR   (DIR must not exist; its parent must)";
+const USAGE: &str = "usage: long_book DIR [large]   (DIR must not exist; its parent must)";
 
 /// Plain letters and two Unicode tokens; no Markdown-significant character.
 const VOCABULARY: &[&str] = &[
@@ -109,7 +118,7 @@ fn prose(rng: &mut XorShift64, words: usize) -> String {
     text
 }
 
-fn generate(root: &Path) -> stesura_core::Result<usize> {
+fn generate(root: &Path, total_words: usize) -> stesura_core::Result<usize> {
     let library = Library::open(root)?;
     let mut opened = library.create("Long book", "en")?;
     let mut rng = XorShift64(SEED);
@@ -119,8 +128,8 @@ fn generate(root: &Path) -> stesura_core::Result<usize> {
     let filled = (0..CHAPTERS)
         .filter(|index| !is_empty_chapter(*index))
         .count();
-    let base = TOTAL_WORDS / filled;
-    let extra = TOTAL_WORDS % filled;
+    let base = total_words / filled;
+    let extra = total_words % filled;
     let mut written = 0;
     let mut filled_so_far = 0;
     for index in 0..CHAPTERS {
@@ -144,11 +153,77 @@ fn generate(root: &Path) -> stesura_core::Result<usize> {
     Ok(written)
 }
 
+/// The edit that puts `text` in place of `range` of `chapter`.
+fn pasted(chapter: Uuid, range: Range<usize>, text: &str) -> TextEdit<'_> {
+    TextEdit {
+        start: Position {
+            chapter,
+            offset: range.start,
+        },
+        end: Position {
+            chapter,
+            offset: range.end,
+        },
+        text,
+        source: EditSource::Paste,
+    }
+}
+
+/// Divides each chapter of the only book into sections and gives each a sketch.
+fn divide(root: &Path) -> stesura_core::Result<usize> {
+    let library = Library::open(root)?;
+    let book = library.list()?.books[0].manifest.book.id;
+    let mut session = EditingSession::open(library, book)?;
+    let chapters: Vec<_> = session.manuscript().chapters().to_vec();
+    let mut cards = 0;
+    for chapter in chapters {
+        let text = chapter.body().visible_text();
+        let paragraphs: Vec<&str> = text.split('\n').collect();
+        let part = |index: usize| {
+            let at = |index: usize| paragraphs.len() * index / LARGE_SECTIONS;
+            paragraphs[at(index)..at(index + 1)].join("\n")
+        };
+        let _ = session.replace(pasted(chapter.id(), 0..text.chars().count(), &part(0)))?;
+        // The first section of a chapter with text is there already.
+        for index in usize::from(!text.is_empty())..LARGE_SECTIONS {
+            let _ = session.insert_section(SectionPlace {
+                chapter: chapter.id(),
+                index,
+            })?;
+        }
+        let outline = session.manuscript().outline_of(chapter.id());
+        let starts: Vec<usize> =
+            outline.map_or_else(Vec::new, |c| c.sections.iter().map(|s| s.start).collect());
+        // From the last, so that the places before stay valid.
+        for (index, start) in starts.iter().enumerate().skip(1).rev() {
+            let _ = session.replace(pasted(chapter.id(), *start..*start, &part(index)))?;
+        }
+        let sections = starts.len();
+        for index in 0..sections {
+            let place = SectionPlace {
+                chapter: chapter.id(),
+                index,
+            };
+            let sketch = format!("What happens in part {} of this chapter.", index + 1);
+            session.write_sketch(SketchOf::Section(place), &sketch)?;
+        }
+        cards += sections;
+    }
+    session
+        .flush_and_wait()
+        .map_err(|failure| std::io::Error::other(format!("{failure:?}")))?;
+    Ok(cards)
+}
+
 fn main() -> ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    let (Some(dir), None) = (args.next(), args.next()) else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(1);
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let (dir, large) = match args.as_slice() {
+        [dir] => (dir, false),
+        [dir, size] if size == "large" => (dir, true),
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(1);
+        }
     };
     let root = PathBuf::from(dir);
     // `create_dir` fails when `DIR` exists or its parent does not, before
@@ -157,10 +232,13 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(1);
     }
-    match generate(&root) {
-        Ok(words) => {
+    let total_words = if large { LARGE_WORDS } else { TOTAL_WORDS };
+    let written = generate(&root, total_words)
+        .and_then(|words| Ok((words, if large { divide(&root)? } else { 0 })));
+    match written {
+        Ok((words, cards)) => {
             println!(
-                "wrote {CHAPTERS} chapters, {words} words to {}",
+                "wrote {CHAPTERS} chapters, {words} words, {cards} cards to {}",
                 root.display()
             );
             ExitCode::SUCCESS

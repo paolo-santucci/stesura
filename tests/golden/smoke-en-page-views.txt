@@ -8,6 +8,7 @@ Continuous editor: formatting and Enter gestures
 Continuous editor: sheets align with text
 Continuous editor: panes, status and caret return
 Continuous editor: chapter headings in the accessibility tree
+Fast typing: the next key finds the command done
 Placeholders: insert, remind, walk, follow cut text, resolve, never in the reading text
 Darlings: cut a selection, delete a chapter, restore, choose a place, Undo
 Notes: outline, chapter and book pages, Undo across views, kept on a move

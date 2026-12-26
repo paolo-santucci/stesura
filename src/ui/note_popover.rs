@@ -13,7 +13,7 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 use super::enter_controller::is_enter_press;
-use super::style;
+use super::{before_input, style};
 
 /// Width of the text box and height for three lines of it. The size is fixed:
 /// an X11 popover that grows while it is open is dismissed.
@@ -136,7 +136,7 @@ impl NotePopover {
             let done = this.done.take();
             if let Some(done) = done {
                 // After the signal: the answer writes the book and moves the focus.
-                glib::idle_add_local_once(move || done(answer));
+                before_input::run(move || done(answer));
             }
         });
     }

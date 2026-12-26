@@ -1,0 +1,61 @@
+# Known limitations of the first user-test candidate
+
+What the candidate of Milestone 12 does not do, or does with a limit. It is development, not release. The milestones are those of [the plan](../plans/lp-20261217-stesura-1-0-plan.md). What only the owner can check is in [owner-check-2.md](owner-check-2.md).
+
+## Before you start
+
+- **Not checked on real GNOME.** Wayland, Orca, IBus, a touch screen, fractional scaling and the document portal were never tried by a person. Owner check 1 and owner check 2 are open.
+- **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
+- **The data format is not frozen.** Use synthetic books only.
+- **The optional modules Corkboard and Page Views are off** until you turn them on in Preferences, page Features.
+
+## Limits of what is there
+
+| Area | Limit |
+|---|---|
+| Writing | Three Enters in the middle of a paragraph make empty paragraphs. Split Chapter is the command for that. |
+| Writing | Dragging text inside the page drops the placeholders in it. Cut and paste keeps them, and Undo brings them back. |
+| Writing | A line that mixes left-to-right and right-to-left text shows the selection as one block. |
+| Page | The typeface is the serif of the system, and Libertinus Serif in the preview and the PDF. Gelasio, the one of the design, is not in the bundle. No drop cap, no hyphenation in the continuous page, no setting for justified text (M13). |
+| Page views | The layout is not remembered: a book opens in the continuous page. No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
+| Structure | A section has no title in the format: its card and its line show its sketch or its first words. |
+| Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |
+| Preview | The pages are pictures: Orca hears the number of the page, not its text. |
+| Preview and PDF | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. PDF is the only format. |
+| Long books | On 200,000 words the first opening of Structure and each zoom step of the continuous page take longer than typing: see [m12-measurements.md](m12-measurements.md). |
+| Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
+| Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
+
+## Not built yet
+
+Against the reference tasks of the specification: footnotes (BEN-06, M14), Find and Replace (BEN-10, M13), snapshots (BEN-15, M13), goals and sprints (BEN-16, M14).
+
+Against the mockups, from the gap map of the plan:
+
+| Mockup | Missing | Gap | Milestone |
+|---|---|---|---|
+| 01, 13 | Goals popover and the "today" count | G-24 | M14 |
+| 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
+| 04, 05, 22 | Night and Light page, Brighter Interface, drop cap | G-20 | M13 |
+| 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
+| 08 | Page Kind… | G-18 | M13 |
+| 08 | Export Chapter… | G-28 | M15 |
+| 10 | Find and Replace, search button in the header | G-19 | M13 |
+| 12 | In the main menu: Snapshots…, Keyboard Shortcuts, About Stesura, Fullscreen, the group Page, Focus | G-04 | M13; Focus M14 |
+| 15 | Loose cards pane | G-27 | M14 |
+| 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13; covers M14 |
+| 20 | First-run page | G-22 | M13 |
+| 21, 22 | Preferences other than the Features page and the spelling language | G-21 | M13 |
+| 26 | The alert for deleting a book | G-23 | M13 |
+
+The keyboard shortcuts window exists and opens with Ctrl+?.
+
+## Requirements
+
+Built, with automated checks: FR-01 to FR-30 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-31 to FR-35, which are Milestones 13 to 16 and stay binding.
+
+## The project
+
+- **Branch protection (R-18).** `main` requires the check `checks`, but the rule does not bind the administrators, and the Flatpak workflow is not required. A merge by the owner can pass both. To be settled before the release (M16).
+- **Rare failures of the application smoke.** See the last checkpoint of [DEVELOPMENT.md](../../DEVELOPMENT.md).
+- **Complexity.** No tool measures the cyclomatic complexity limit of `AGENTS.md`.

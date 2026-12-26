@@ -12,7 +12,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::{gdk, glib};
+use gtk::gdk;
 use stesura_core::editing_session::{NoteOutcome, NotePlace, NoteSlot, NoteSubject};
 use stesura_core::manuscript::{ItemLists, Note, NoteRole, NoteTarget};
 use uuid::Uuid;
@@ -26,7 +26,7 @@ use super::hosts::{HostItem, Owner};
 use super::note_popover::{Answer, NotePopover};
 use super::page_layer::PageLayer;
 use super::undo_toast::UndoToast;
-use super::{chapter_label, error_text, style};
+use super::{before_input, chapter_label, error_text, style};
 
 /// The id of the view.
 const NOTES: &str = "notes";
@@ -404,7 +404,7 @@ impl NoteTools {
     /// an idle: the buffer is still emitting the change.
     fn restore_text(&self, source: Rc<NoteEditor>) {
         let weak = self.editor.clone();
-        glib::idle_add_local_once(move || {
+        before_input::run(move || {
             let Some(editor) = weak.upgrade() else {
                 return;
             };

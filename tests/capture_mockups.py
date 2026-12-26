@@ -344,9 +344,9 @@ def fail_save(book):
 
 
 def delete_toast(_book):
-    manuscript(True, True)
-    # The last entry of the main menu is Delete Chapter: Up wraps to it.
-    press("F10", "Up", "Return")
+    row_menu(_book)
+    # The last entry of the menu of a chapter is Move to Darlings: Up wraps to it.
+    press("Up", "Return")
 
 
 def save_error(book):

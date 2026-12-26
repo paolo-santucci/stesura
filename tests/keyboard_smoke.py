@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|cards,page-views]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -237,9 +237,9 @@ class Report:
 
 
 @contextlib.contextmanager
-def running_app(command, env=None):
+def running_app(command, env=None, cwd=None):
     """Runs the app and ends its process however the block is left."""
-    process = subprocess.Popen(command, env=env)
+    process = subprocess.Popen(command, env=env, cwd=cwd)
     try:
         yield process
     finally:
@@ -561,8 +561,8 @@ def menu_steps(keys, fixture):
             check_menu_lists(line, FIXTURE_MAIN_ENTRY, "F10")
         for _ in range(menu_down_count(line, name)):
             send_key("Down")
-        # The menu closes on its own; the focus stays on its button in the header.
-        keys.act(name, "Return", "focus header-bar", visible=False)
+        # The menu closes on its own, and the author is back in the text (NAT-04).
+        keys.act(name, "Return", "focus editor", visible=False)
     keys.act("win.new-chapter", "ctrl+shift+n")
 
 
@@ -613,8 +613,6 @@ def rename_steps(keys, library, fixture):
 
 def region_steps(keys, library, fixture):
     """F6 visits the regions in bible 6.1 order; the BOOK pane moves chapters (FR-32, FR-49)."""
-    # The menu left the focus on its header button: F6 wraps from there to the page.
-    keys.act("win.next-region", "F6", "focus editor")
     keys.act("win.toggle-margin-pane", "shift+F9")
     for name in REGION_FOCUS_NAMES + ("editor",):
         landing = HEADER_FIRST_FOCUS if name == "header-bar" else name
@@ -849,15 +847,12 @@ def structure_steps(keys, library, fixture):
     undo_to(keys, library, count, titles, ("Ferry", "Dawn"))
 
 
-def word_menu(keys, name, ups):
-    """Runs an entry the context menu has for the word before the caret.
+def word_menu(keys, name):
+    """Runs the first entry the context menu has for the word before the caret.
 
-    Those entries come last but for the two of a selection, of which only
-    New Placeholder is enabled, so they are reached from the end of the menu.
+    A key opens the menu with the focus there (BEN-09).
     """
     keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus *", visible=False)
-    for _ in range(ups):
-        send_key("Up")
     keys.act(name, "Return", "focus editor", visible=False)
 
 
@@ -876,21 +871,21 @@ def wait_for_words(keys, library, wanted):
 def spelling_steps(keys, library):
     """Checks, corrects and teaches a word with keys alone (LNG-03, FR-26, FR-30)."""
     keys.act("win.check-spelling", "ctrl+semicolon")
-    keys.type("type an unknown name", " Zefirolda")
-    word_menu(keys, "win.add-personal-word", 2)
-    wait_for_words(keys, library, ["Zefirolda"])
-    word_menu(keys, "win.remove-personal-word", 2)
+    # Like no word of a dictionary, so it has no suggestion.
+    keys.type("type an unknown name", " Xqzwk")
+    word_menu(keys, "win.add-personal-word")
+    wait_for_words(keys, library, ["Xqzwk"])
+    word_menu(keys, "win.remove-personal-word")
     wait_for_words(keys, library, [])
     keys.type("type a misspelled word", " sbagliatta", "status saved")
     chapter_holding(library, "sbagliatta")
-    # One more step up from the entry of the personal words is a suggestion.
-    word_menu(keys, "win.replace-misspelling", 3)
+    word_menu(keys, "win.replace-misspelling")
     keys.act("win.undo", "ctrl+z")
     keys.act("win.check-spelling", "F7")
 
 
 def turn_off_module(keys, library, name):
-    """The Features page of Preferences has the switch of the one module; Space turns it off."""
+    """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
     # The dialog opens on General, with the focus on its button in the switcher.
     keys.press("Right to Features", "Right", visible=False)
@@ -989,9 +984,9 @@ def cards_steps(keys, library):
     turn_off_module(keys, library, "cards")
 
 
-def action_steps(keys, library, feature):
+def action_steps(keys, library, features):
     """Every action of spec 5.1.11 by keys alone; ends back in the library."""
-    fixture = feature == "fixture"
+    fixture = "fixture" in features
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
@@ -999,11 +994,11 @@ def action_steps(keys, library, feature):
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
-    if feature == "cards":
+    if "cards" in features:
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
-    if feature == "page-views":
+    if "page-views" in features:
         page_view_steps(keys, library)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
@@ -1061,7 +1056,7 @@ def focus_window():
     xdotool("windowfocus", "--sync", found.splitlines()[-1])
 
 
-def run_smoke(binary, library, report_path, feature):
+def run_smoke(binary, library, report_path, features):
     """Drives every action of the shell by key events (spec 5.1.6)."""
     started = time.monotonic()
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
@@ -1079,8 +1074,8 @@ def run_smoke(binary, library, report_path, feature):
         focus_window()
         recovery_steps(keys)
         create_and_open_steps(keys)
-        fixture_steps(keys, feature == "fixture")
-        action_steps(keys, library, feature)
+        fixture_steps(keys, "fixture" in features)
+        action_steps(keys, library, features)
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
         check_driven(keys.driven)
@@ -1095,8 +1090,8 @@ def parse_arguments(argv):
     parser = argparse.ArgumentParser(description="Keyboard smoke of Stesura")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--features", choices=["fixture", "cards", "page-views"],
-        help="the binary was built with this feature: its keys must act",
+        "--features", type=lambda names: names.split(","), default=[],
+        help="the features the binary was built with, as cargo takes them: their keys must act",
     )
     parser.add_argument("--library-dir", type=Path, help="must not exist yet")
     return parser.parse_args(argv)

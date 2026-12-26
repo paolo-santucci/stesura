@@ -2083,3 +2083,77 @@ Requirement IDs: NFR-01, FR-80; plan Milestone 12 (hardening), risk R-02.
 **Not run.** Owner hardware, real GNOME on Wayland, Orca, Flatpak (CI decides).
 
 **Next step.** The candidate of Milestone 12.
+
+## Milestone 12 mockup check (2026-12-26)
+
+Requirement IDs: MC-04, FR-38, UX-17. Every mockup of a screen that is delivered, in one pass.
+
+**Means of capture.** `tests/capture_mockups.py` ran the application under Xvfb at the size of each mockup and drove it with the keyboard, on synthetic data; the build had the features of the bundle (`cards,page-views`) in the debug profile. Each capture was then compared with its mockup by eye. Under Xvfb there is no compositor and no Inter or Gelasio: square popovers and the typefaces are the environment, not the application. A capture on real GNOME is row OC-10 of the owner checklist.
+
+**Common to all screens**, and recorded before: the view is named Structure (owner decision), no "today" count (M14), no search button (M13), no Parts, Dedication or split button (M13), no drop cap and no Gelasio (M13), "* * *" for a scene break, figures of the status not bold.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | MARGIN lists sections by their first words, because a section has no title in the format; no notes link and no New Placeholder (owner decisions); a resolved placeholder is not listed. |
+| 02 | matches | Panes and header fade while typing. |
+| 03 | matches | Both panes closed, position and count in the corners. |
+| 08 | not delivered yet | Page Kind… (M13) and Export Chapter… (M15) are absent. Rename, Move Up, Move Down and Move to Darlings match. |
+| 09 | CANON GAP | Kind and chapter of a result stand under it, not at its end; sections are not found; matches are bold, not in the accent colour. |
+| 11 | CANON GAP | The mark shows the text of the reminder, not a word of the prose. |
+| 12 | CANON GAP | Order and entries of OQ-10 and OQ-18. Absent: Page, Fullscreen, Snapshots…, Keyboard Shortcuts, About Stesura (M13), Focus (M14). |
+| 14 | CANON GAP | Notes are plain text; the button Show Book Notes. |
+| 15 | CANON GAP | Section cards show their first words; the button that goes to the text; no loose cards (M14). |
+| 16 | CANON GAP | A section is one line, its sketch or its first words; no line with the key hints under the list. |
+| 17 | matches | Heading, origin and date, Restore, rules between the entries. |
+| 21 | CANON GAP | One group with the two modules that exist (OQ-09); the pages General and Features. |
+| 23 | CANON GAP | The standard shortcuts dialog of Libadwaita with its own grouping. |
+| 24 | matches | The toast names what was moved and offers Undo. |
+| 25 | matches | The banner names the failure and offers a retry; the wording is that of the error met. |
+| 26 | not delivered yet | The alert for deleting a book comes with the bookshelf (M13). The other alert of the application, Close Without Saving?, has the same form: heading, consequence, destructive button, Cancel. |
+| 27 | matches | Title and status in the header, views at the bottom, page to the edges. |
+| 28 | matches | BOOK over the page, focus on the current chapter. |
+
+The driver of the captures had one error that this pass found: for mockup 24 it took the last entry of the main menu, which is now Preferences, for Delete Chapter. It uses the menu of the chapter now.
+
+Not drawn in any mockup, so not compared: the page views, Preview, the export dialog. Mockups 04 to 07, 10, 13, 18 to 20 and 22 belong to later milestones; [known-limitations.md](docs/testing/known-limitations.md) lists them.
+
+## Milestone 12: hardening for the first user test (2026-12-26)
+
+Requirement IDs: MC-01 to MC-04 (LP Milestone 12); NFR-01 to NFR-09; NAT-04, NAT-09; FR-80; CI-06; R-18.
+
+**Not accepted.** This checkpoint prepares the candidate. It does not declare it: owner check 1, owner check 2 and the acceptance of MC-03 are open. The commit and its runs are recorded after the merge.
+
+**Changes.**
+- *A key lost after a command.* The keyboard smoke failed once at the Darlings step. Cause: some commands ran in an idle callback, after the keys already in the queue, and the focus went back to the page before the answer of a popover. `src/ui/before_input.rs` runs them before the next key. `src/ui/smoke/fast_input.rs` types without pauses and covers it.
+- *Reference tasks.* `src/ui/return_to_text.rs` and changes in Go to, Structure and spelling bring the delivered tasks within their limits. `tests/reference_tasks.py` counts the steps with real keys and runs in the release job. Three `CANON GAP` notes in design bible: what Esc does, the caret after a jump, the first suggestion.
+- *Licences.* `data/licenses/` holds the inventory: 4 lists with the texts, for the crates of the application, the crates and the fonts inside the Typst program, and musl. `collect.py --check` runs in `lint` and fails when the lock file and the lists differ. `data/install.sh` installs them.
+- *The build as shipped.* The `release` job builds with the features of the bundle and runs the keyboard smoke and the reference tasks on that build.
+- *Measurement on a large book.* The example `long_book` writes 200,000 words, 100 chapters and 500 sections; `--measure-editor` (feature `fixture` only) also measures scroll, resize, zoom, moving a chapter, Structure and moving a section.
+- *Documents.* One owner checklist, [owner-check-2.md](docs/testing/owner-check-2.md), with everything that needs a person; [known-limitations.md](docs/testing/known-limitations.md); install and isolation steps in [install-test-build.md](docs/testing/install-test-build.md).
+
+**Reference tasks (steps used / limit).** BEN-01 2/2, 02 2/2, 03 3/3, 04 3/3, 05 3/3, 07 1/1, 08 1/1, 09 3/3 for the first two suggestions, 11 3/3, 12 2/2, 13 2/2, 14 3/4, 17 2/4, 18 1/1. Not delivered: 06, 10, 15, 16. BEN-09 takes 4 for the third suggestion.
+
+**The candidate bar of [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (MC-01).**
+
+| Item | Evidence | State |
+|---|---|---|
+| Flatpak, isolated test library, native theme | Workflow `flatpak.yml`; install-test-build.md | Built and run in the sandbox by CI; not installed by a person |
+| Library, open, continuous writing, titles, scene breaks, save, stable IDs, recovery, no fake control | Unit tests of the core; application and keyboard smoke | Met by automated checks |
+| Single and facing pages, continuity, Unicode, Undo, keyboard | Milestone 10 checkpoint; job `smoke-page-views` | Met by automated checks |
+| Input method and accessible text, with local checks listed | Interface checks in the smoke; rows OC of the checklist | Automated part met; Orca, IBus and Wayland not checked |
+| Structure, chapter navigation, notes, Darlings, formatting, Italian spelling | Milestones 7 to 9; `reference_tasks.py` | Met by automated checks |
+| Preview and PDF export | Milestone 11; sandbox smoke | Met on x86_64; absent on aarch64; the document portal not checked |
+| All CI on the exact commit, coverage of gaps | Recorded after the merge | Open until then |
+| Install steps, checklist, limitations | The three documents above | Written; acceptance open |
+
+**Measurements.** [docs/testing/m12-measurements.md](docs/testing/m12-measurements.md).
+
+**The rare failure of the application smoke** (open defect recorded earlier: a stray line at the start of a text, 2 of 45 runs on another host). 48 of 48 runs passed here, 8 at a time, each equal to the golden file apart from the accessibility line. Not reproduced and its cause is not known. It stays open.
+
+**Branch protection (R-18).** `main` requires `checks`, for non-administrators only; there is no ruleset and Flatpak is not required.
+
+**Verified here** (development container, on the tree with main at 846098e). 408 and 1062 unit tests in the default build, 451 and 1071 with all features, 0 failed; Clippy with `-D warnings` for both; `cargo fmt --check`; the application smoke, the keyboard smoke and the reference tasks of the debug build; every Python contract test. The large-book measurement ran in the release profile.
+
+**Not run.** Real GNOME on Wayland, Orca, IBus, a touch screen, fractional scaling, the document portal, owner hardware, aarch64.
+
+**Next step.** Merge, record the exact commit and its runs, then the owner checklist.

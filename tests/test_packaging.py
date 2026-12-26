@@ -14,6 +14,8 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 INSTALL = ROOT / "data/install.sh"
+LICENCES = ROOT / "data/licenses"
+LICENCE_TEXTS = ("README.md", "crates.txt", "musl.txt", "typst-crates.txt", "typst-fonts.txt")
 DICTIONARIES = ROOT / "crates/stesura-core/dictionaries"
 
 
@@ -192,6 +194,10 @@ class PackagingTests(unittest.TestCase):
             expected[f"{licences}/README.md"] = DICTIONARIES / "README.md"
             for text in (DICTIONARIES / "licenses").iterdir():
                 expected[f"{licences}/{text.name}"] = text
+            # The project's own licence, and the inventory with the texts of the parts in the bundle.
+            expected[f"share/licenses/{APP_ID}/LICENSE"] = ROOT / "LICENSE"
+            for text in LICENCE_TEXTS:
+                expected[f"share/licenses/{APP_ID}/{text}"] = LICENCES / text
             installed = files_under(prefix)
             generated = set(merged) | set(catalogs)
             self.assertEqual(generated - installed, set())
@@ -210,6 +216,46 @@ class PackagingTests(unittest.TestCase):
             installed_icon = prefix / f"share/icons/hicolor/scalable/apps/{APP_ID}.svg"
             self.assertEqual(ET.parse(installed_icon).getroot().tag, "{http://www.w3.org/2000/svg}svg")
             self.assertTrue((prefix / "bin/stesura").stat().st_mode & 0o111)
+
+
+class LicenceInventoryTests(unittest.TestCase):
+    """The licence inventory of the bundle (NFR-08); CI rebuilds `crates.txt` and compares it."""
+
+    def test_the_inventory_names_each_text(self):
+        inventory = (LICENCES / "README.md").read_text()
+        for name in LICENCE_TEXTS[1:]:
+            self.assertIn(f"`{name}`", inventory)
+        self.assertEqual(
+            {path.name for path in LICENCES.iterdir()} - {"__pycache__"},
+            {*LICENCE_TEXTS, "collect.py"},
+        )
+
+    def test_the_fonts_inside_typst_have_their_texts(self):
+        texts = (LICENCES / "typst-fonts.txt").read_text()
+        for part in (
+            "The Libertinus Project Authors", "SIL OPEN FONT LICENSE Version 1.1",
+            "GUST Font License", "Bitstream Vera Fonts Copyright",
+        ):
+            self.assertIn(part, texts)
+
+    def test_the_typst_texts_are_of_the_bundled_version(self):
+        manifest = (ROOT / f"flatpak/{APP_ID}.json").read_text()
+        version = re.search(r"typst/releases/download/v([\d.]+)/", manifest).group(1)
+        self.assertIn(f"typst-assets {version} |", (LICENCES / "typst-crates.txt").read_text())
+        self.assertIn(f"Typst {version}", (LICENCES / "README.md").read_text())
+
+    def test_the_crates_of_the_lock_file_are_listed(self):
+        locked = {
+            f"{package['name']} {package['version']}"
+            for package in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+        }
+        listed = {
+            line.split(" | ")[0]
+            for line in (LICENCES / "crates.txt").read_text().splitlines()
+            if line.count(" | ") == 2
+        }
+        self.assertGreater(len(listed), 50)
+        self.assertEqual(listed - locked, set())
 
 
 APT_PACKAGES = ("gettext", "xdotool", "locales")
@@ -365,7 +411,26 @@ KEYBOARD_BUILD = "cargo build --locked -p stesura"
 ROOT_TEST_FLOOR = 307
 CORE_TESTS = "cargo test --locked -p stesura-core --no-default-features 2>&1 | tee core-tests.log"
 CORE_NO_IGNORED = 'test "$ignored" -eq 0'
-RELEASE_SMOKE = "xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke"
+# The optional modules of the bundle, as the Flatpak manifest names them.
+SHIPPED_FEATURES = re.search(
+    r"cargo build --frozen --release --features (\S+?)\"",
+    (ROOT / f"flatpak/{APP_ID}.json").read_text(),
+).group(1)
+RELEASE_SMOKE = (
+    "xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura "
+    f"--features {SHIPPED_FEATURES} -- --smoke"
+)
+RELEASE_KEYBOARD_SMOKE = (
+    f"{KEYBOARD_SMOKE} --binary target/release/stesura --features {SHIPPED_FEATURES}"
+)
+LICENCE_INVENTORY = (
+    "python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura "
+    f"--features {SHIPPED_FEATURES} data/licenses/crates.txt"
+)
+REFERENCE_TASKS = (
+    "xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py "
+    "--binary target/release/stesura"
+)
 DOCUMENTATION_TESTS = "python3 tests/test_documentation.py"
 LONG_BOOK = "cargo run --locked --release -p stesura-core --example long_book -- "
 LONG_BOOK_FIRST = LONG_BOOK + '"$RUNNER_TEMP/long-book"'
@@ -466,7 +531,10 @@ def root_and_script_violations(workflow):
     """The root crate tests and the display-free keyboard script tests are blocking steps."""
     return [
         *gate_violations(workflow, "core tests", [CORE_TESTS, CORE_NO_IGNORED]),
+        *gate_violations(workflow, "licence inventory", [LICENCE_INVENTORY]),
         *gate_violations(workflow, "release smoke", [RELEASE_SMOKE]),
+        *gate_violations(workflow, "release keyboard smoke", [RELEASE_KEYBOARD_SMOKE]),
+        *gate_violations(workflow, "reference tasks", [REFERENCE_TASKS]),
         *gate_violations(workflow, "documentation tests", [DOCUMENTATION_TESTS]),
         *long_book_violations(workflow),
         *gate_violations(workflow, "root crate tests", [ROOT_TESTS, ROOT_NO_IGNORED]),
@@ -668,6 +736,14 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_debug_profile_release_smoke_is_rejected(self):
         found = self.violations_after(RELEASE_SMOKE, RELEASE_SMOKE.replace(" --release", ""))
         self.assertIn(f"release smoke: no step runs {RELEASE_SMOKE}", found)
+
+    def test_missing_checks_of_the_shipped_build_are_rejected(self):
+        for name, command in (
+            ("release keyboard smoke", RELEASE_KEYBOARD_SMOKE), ("reference tasks", REFERENCE_TASKS),
+            ("licence inventory", LICENCE_INVENTORY),
+        ):
+            found = self.violations_after(command, "true")
+            self.assertIn(f"{name}: no step runs {command}", found)
 
     def test_non_blocking_release_smoke_is_rejected(self):
         name = "      - name: Application smoke, release profile\n"

@@ -1,11 +1,12 @@
 # Install the release-profile test build
 
-This is a development, not release build. It exists so the owner can run owner check 1 ([owner-check-1.md](owner-check-1.md)) and owner check 2 ([owner-check-2.md](owner-check-2.md)) on real GNOME. It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
+This is a development, not release build. It exists so the owner can run the one checklist, [owner-check-2.md](owner-check-2.md), on real GNOME. The commit and the run of the first user-test candidate are in the last checkpoint of [DEVELOPMENT.md](../../DEVELOPMENT.md); what the candidate cannot do is in [known-limitations.md](known-limitations.md). It is not a product release, it carries no stability promise and it must never hold a real manuscript. The data format is not frozen.
 
 The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,page-views`, see `flatpak/io.github.paolosantucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
 
 ## What you need
 
+- A computer with an x86_64 processor. The bundle is built for it only.
 - A GNOME session with Flatpak and the Flathub or GNOME runtime remotes configured for your user.
 - The GitHub CLI (`gh`), logged in, to download the CI artifact. A browser download of the same artifact from the workflow run page works as well.
 - The commit and the workflow run you were told to test. Record both in the session record of the checklist.
@@ -59,9 +60,11 @@ cp -r <fixture-dir>/books/. ~/.var/app/io.github.paolosantucci.Stesura/data/stes
 
 Start the application again with the command of step 4. The long book is in the library. Book and chapter identifiers differ from run to run, the text does not.
 
+For a longer book with cards on the Corkboard, add the word `large` after `<fixture-dir>`: 200,000 words and 500 sections with a sketch.
+
 ## 6. Run the checklist
 
-Follow [owner-check-1.md](owner-check-1.md) and [owner-check-2.md](owner-check-2.md). Every result field is yours to fill. The build does not fill any of them and each owner check stays open until you record an outcome.
+Follow [owner-check-2.md](owner-check-2.md), which includes the rows of owner check 1. Every result field is yours to fill. The build does not fill any of them and the check stays open until you record an outcome.
 
 ## 7. Uninstall
 
@@ -74,4 +77,5 @@ flatpak uninstall --user --delete-data io.github.paolosantucci.Stesura
 ## Limits of this build
 
 - Development, not release: no signing, no update channel, no support promise.
+- The licences of everything in the bundle are below `/app/share/licenses/`, first `io.github.paolosantucci.Stesura/README.md`.
 - Typing and scrolling feel on your hardware, IBus, Orca and the Wayland session are observed by you in the checklist. Automated runs under Xvfb and the Flatpak sandbox smoke do not stand in for them.

@@ -122,6 +122,8 @@ jobs:
         run: |
           rustup target add aarch64-linux-android
           cargo build --locked -p stesura-core --target aarch64-linux-android
+      - name: Licence inventory
+        run: python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura --features cards,page-views data/licenses/crates.txt
       # The two temporary policies prove that a violation turns the audit red.
       - name: Dependency audit
         shell: bash
@@ -369,9 +371,14 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
-      # The release profile is what the test bundle ships: it must also run the smoke.
+      # The profile and the modules of the test bundle: what the author will run.
       - name: Application smoke, release profile
-        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke
+        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,page-views -- --smoke
+      - name: Keyboard smoke, release profile
+        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,page-views
+      # The steps of each reference task against the limits of the specification (NAT-09).
+      - name: Reference tasks by keys alone
+        run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic

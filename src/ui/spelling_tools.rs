@@ -23,13 +23,13 @@ use stesura_core::Result;
 
 use super::accelerators::{page_shortcuts, SHORTCUTS};
 use super::book_editor::BookEditor;
-use super::error_text;
 use super::hosts::menu_host::table_entry;
 use super::hosts::slots::MANUSCRIPT_VIEW;
 use super::hosts::HostItem;
 use super::page_area::PageArea;
 use super::page_spelling::{PageSpelling, PageWord};
 use super::window_actions::WindowActions;
+use super::{before_input, error_text};
 
 /// The place of the menu entry in its section: after the entries of mockup 12.
 const MENU_ORDER: u32 = 900;
@@ -192,6 +192,12 @@ impl SpellingTools {
             if let (true, Some(this)) = (opens, weak.upgrade()) {
                 let editor = this.editor.upgrade();
                 this.fill_menu(editor.map(|editor| editor.view().buffer().cursor_position()));
+                let weak = Rc::downgrade(&this);
+                before_input::run(move || {
+                    if let Some(this) = weak.upgrade() {
+                        this.focus_word_entry();
+                    }
+                });
             }
             glib::Propagation::Proceed
         });
@@ -224,6 +230,34 @@ impl SpellingTools {
             ));
         }
         self.word.replace(word);
+    }
+
+    /// Starts the open context menu at the first entry for the word it is about,
+    /// when a key opened it.
+    ///
+    /// The text view puts its own entries before those of an application, so the
+    /// first suggestion would be ten keys away, against the three steps of the
+    /// specification for the whole correction (BEN-09).
+    fn focus_word_entry(&self) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let sections = [&self.suggestions, &self.personal];
+        // GIO does not check the index, so an empty section must not be asked.
+        let mut filled = sections.iter().filter(|section| section.n_items() > 0);
+        let label = filled.find_map(|section| {
+            let value = section.item_attribute_value(0, "label", Some(glib::VariantTy::STRING));
+            value?.get::<String>()
+        });
+        let text = editor.surface().text();
+        let menu =
+            children(&text).find(|child| child.is::<gtk::PopoverMenu>() && child.is_mapped());
+        let (Some(label), Some(menu)) = (label, menu) else {
+            return;
+        };
+        if let Some(entry) = entry_named(&menu, &label) {
+            entry.grab_focus();
+        }
     }
 
     fn toggle(&self) {
@@ -350,6 +384,26 @@ impl SpellingTools {
             editor.page().project.announce(message);
         }
     }
+}
+
+/// The direct children of `widget`, in order.
+fn children(widget: &gtk::Widget) -> impl Iterator<Item = gtk::Widget> {
+    std::iter::successors(widget.first_child(), gtk::Widget::next_sibling)
+}
+
+/// The entry of an open menu that says `label`. GTK does not export the type of
+/// an entry; its words are in the property `text`.
+fn entry_named(menu: &gtk::Widget, label: &str) -> Option<gtk::Widget> {
+    children(menu).find_map(|child| {
+        let words = child
+            .find_property("text")
+            .filter(|property| property.value_type() == glib::Type::STRING)
+            .and_then(|_| child.property::<Option<String>>("text"));
+        if words.as_deref() == Some(label) {
+            return Some(child);
+        }
+        entry_named(&child, label)
+    })
 }
 
 /// A menu item that runs `action` on `word`.

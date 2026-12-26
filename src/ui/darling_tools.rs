@@ -25,7 +25,9 @@ use super::hosts::{HostItem, Owner};
 use super::page_layer::PageLayer;
 use super::undo_toast::UndoToast;
 use super::window_actions::WindowActions;
-use super::{chapter_label, cut_date, error_text, failure_text, page_place, step_render, style};
+use super::{
+    before_input, chapter_label, cut_date, error_text, failure_text, page_place, step_render, style,
+};
 
 /// The id of the view and of the MARGIN section.
 const DARLINGS: &str = "darlings";
@@ -153,7 +155,7 @@ impl DarlingTools {
             if this.selected_text() != value.get::<String>().ok() {
                 return false;
             }
-            glib::idle_add_local_once(move || this.cut_selection());
+            before_input::run(move || this.cut_selection());
             true
         });
         pane.add_controller(target);
@@ -364,7 +366,7 @@ impl DarlingTools {
         button.connect_clicked(move |_| {
             let weak = weak.clone();
             // The click ends first: restoring removes the button.
-            glib::idle_add_local_once(move || {
+            before_input::run(move || {
                 if let Some(this) = weak.upgrade() {
                     this.restore(id, None);
                 }

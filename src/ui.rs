@@ -4,6 +4,7 @@
 
 mod accelerators;
 mod banner_actions;
+mod before_input;
 mod book_editor;
 mod book_lifecycle;
 mod book_page;
@@ -46,6 +47,8 @@ mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]
 mod measure;
+#[cfg(feature = "fixture")]
+mod measure_whole;
 mod navigation_actions;
 mod note_popover;
 mod note_tools;
@@ -69,6 +72,7 @@ mod preferences;
 mod preview_dialog;
 mod project_window;
 mod rename_popover;
+mod return_to_text;
 mod save_banner;
 mod section_pane;
 mod sections_face;

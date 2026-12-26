@@ -2172,7 +2172,7 @@ Requirement IDs: CI-01. Owner request, 2026-12-25: every week, make the actions 
 
 **Evidence.** Commit 4ea00f4 with an empty cache: 260 s, every job green ([run](https://github.com/paolo-santucci/stesura/actions/runs/51909896510)). The time with a filled cache is in PR #63.
 
-**Open, with the owner.** 15 of the last 19 merges to `main` ran the checks again on the same files that the pull request had passed. Whether to skip those runs is a decision of the owner, because the candidate record uses the runs of the exact commit on `main`.
+**Repeated runs on `main`.** 15 of the last 19 merges ran the checks again on the same files that the pull request had passed. Owner decision, 2026-12-26: skip them. `.github/already-tested.sh` allows it only for a merge commit whose pull request contained `main`, with an equal tree and a successful run without skipped jobs. The jobs still run when `main` lacks the cache that pull requests read, when a request to GitHub fails, and always when started by hand. Flatpak is unchanged and runs on `main`. A user-test candidate needs an application run started by hand on its commit. The rule was tried on nine real merges: it accepts seven, and refuses 4ab9afa (documents only, jobs skipped) and 94d64a6 (behind `main`). `tests/test_already_tested.py` covers it. Skipping on `main` itself can only be observed after the merge.
 
 ## The candidate commit (2026-12-26)
 

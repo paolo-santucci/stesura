@@ -169,7 +169,7 @@ python3 tests/test_flatpak.py
 
 Use the Flatpak workflow for locked source preparation, offline build, isolated installation, sandbox smoke and development bundle verification. Use synthetic data only. Do not install a development bundle over a real user library.
 
-Consult CI on the exact candidate SHA. A workflow omitted by path filters is **not run**, not green. Cancelled, skipped, pending and unavailable checks are not successful checks. A GTK smoke without the accessibility bus does not establish Orca/accessibility acceptance; Xvfb does not establish real GNOME Wayland behavior. Keep the UAT gates and full release criteria separate.
+Consult CI on the exact candidate SHA. A workflow omitted by path filters is **not run**, not green. After a merge, `application.yml` skips its jobs on `main` when the pull request passed them on the same files (owner decision, 2026-12-26): cite the pull request run, and for a user-test candidate start the workflow by hand on the exact commit. Cancelled, skipped, pending and unavailable checks are not successful checks. A GTK smoke without the accessibility bus does not establish Orca/accessibility acceptance; Xvfb does not establish real GNOME Wayland behavior. Keep the UAT gates and full release criteria separate.
 
 ### Testing the Flatpak
 

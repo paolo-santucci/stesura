@@ -556,6 +556,42 @@ per item, item 7 with TOML headers instead of YAML; 4 inline placeholder text, i
 keys and the rest is later work; 7 verse as consecutive lines, item 2; 8, 9, 10 and 12,
 later work; 11 merge by identifier, deferred.
 
+### ADR-15, first amendment: footnotes, alignment, LitRPG boxes and page kinds (proposed 2026-12-26)
+
+Status: Proposed, owner approval pending. It closes T-5 of the clarification of 2026-12-26
+and is a condition of the format freeze (Milestone 13, MC-04).
+
+Context. The format is frozen when Milestone 13 closes, but footnotes, alignment and
+LitRPG boxes are features of Milestone 14. Their syntax is fixed now, so that a book
+written with them needs no conversion. Until each feature arrives, Stesura keeps these
+constructs byte for byte (item 3); only page kinds are read and written today.
+
+Decision.
+1. Footnote: `^[text of the note]`, Pandoc's inline note, at the place of the reference.
+   The text is one paragraph with the marks of the prose, and `[` and `]` in it are
+   escaped. The number is never stored (NOT-03). The note is inside the sentence, so it
+   follows every move, split, cut and paste, and no reference can lose its note.
+2. Alignment: a span around the whole paragraph, as `.flush` is today: `[text]{.left}`,
+   `[text]{.center}`, `[text]{.right}` or `[text]{.justify}`. A paragraph has one of these
+   or `.flush`, never two. The alignment of the prose of the whole book is one key,
+   `alignment`, under `[book]` in `book.toml` with the same four words; absent means
+   `justify`. A paragraph with a span keeps its own (EDT-05).
+3. LitRPG box: a fenced code block with the class `litrpg`. It opens with three backticks,
+   a space and `litrpg`, and closes with three backticks. The text between is literal:
+   spaces, columns and blank lines stay, and nothing is escaped. A box with a line that
+   starts with three or more backticks has a fence one backtick longer than that line.
+4. Page kind: `kind` in the `[[chapters]]` entry of `book.toml`, with the eleven values of
+   `docs/FILE-FORMAT.md`, and `restart_numbering_by_part` under `[book]`.
+
+Alternatives. Reference notes (`[^1]` with the text at the end of the chapter) read better
+in long notes, but a move or a cut between chapters has to carry two pieces, and an
+external edit can part them. Fenced divs (`::: center`) for alignment take three lines for
+one paragraph and are a second way to say what `.flush` says with a span.
+
+Consequences. A footnote cannot have two paragraphs. The dialect stays a subset of
+`pandoc -f markdown`: the reference version 3.15 reads the samples of points 1 to 3 as a
+note, a span with a class and a code block with the class `litrpg`.
+
 ## M4 checkpoint: versioned book format and lossless round trip (2026-12-21)
 
 Requirement IDs: NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-07, NFR-09, NFR-10, FR-12 (SP-spec M4), built on ADR-15 (format version 2, OQ-19).
@@ -2465,3 +2501,35 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 **Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.
+
+## Page kinds and Parts (Milestone 13, lane 13-D, 2026-12-26)
+
+Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-12; FR-31. Gaps G-17 and G-18 are closed.
+
+**Open before this lane.** The plan asks for the owner's check of Milestone 12 on real GNOME before Milestone 13. It was not made: on 2026-12-26 the owner asked to implement all the remaining milestones directly. The check stays open.
+
+**Changes.**
+- `page_kind` in the core has the eleven kinds, their groups, their numbers and the place the application proposes for a new page. Adding a page, changing its kind and restarting the numbers in each Part are each one history step, written through the journal. The Contents take no text, and a page with text cannot become the Contents, so no change of kind hides a word. Only pages of the story have sections.
+- The PDF and the preview set every kind: Parts and titles on pages of their own, Dedication and Epigraph without a heading and centred, Contents with page numbers.
+- BOOK has the split button with the menu of the other ten kinds, Page Kind… in the menu of a row and, on a Part, Restart Chapter Numbers in Each Part. A page placed away from the caret's chapter is named in a toast with Undo, and its row is scrolled into view.
+- `page_stand_in` gives the words in the place of an empty Dedication and of the Contents, in the continuous view and in the page views. They are never in the text.
+- The total and the corner count the words of chapters, unnumbered chapters, prologue and epilogue only.
+- The format of the kinds is in `docs/FILE-FORMAT.md`. The first amendment of ADR-15 (above) is proposed and waits for the owner.
+
+**A defect found by the captures, older than this lane.** When another page became the first of the book, the page that was first got no space above it, so two sheets touched. `buffer_render/apply.rs` now looks for such pages after each structural step. Red first: the check of the buffer test failed with `page at 15` for a chapter moved to the front, and the new smoke scenario failed with two sheets that overlapped; both pass.
+
+**Decisions assumed** (`CANON GAP` in the bible, 6.3): where the list of Page Kind… opens; the item for the numbers of the Parts; the look of the Contents and of centred pages.
+
+**Known limits.** In the page views the Contents stop at the end of the page; the continuous view, the preview and the PDF show all of them. The order of the pages is proposed and not enforced. Checked under Xvfb: not on real GNOME on Wayland, with Orca or with input methods that compose.
+
+### Milestone 13-D mockup check
+
+**Means of capture.** `tests/capture_mockups.py --only 06,07,08` on Xvfb, 1440 x 900, dark scheme, debug build with `cards,page-views`, on a synthetic book with two Parts; compared by eye. The container has neither the fonts nor the blue accent of the mockups, and Xvfb has no compositor, so menus have no arrow, shadow or round corners there.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 06 | deviation fixed | Xvfb capture: the ten kinds in three groups, Parts with their title in italics; the menu stood over the page and the arrow was 24 px wide, now it stands over the pane and the arrow is 36 px. GTK centres the headings of the groups. Search in the header is lane 13-E and the drop cap 13-F |
+| 07 | deviation fixed | Xvfb capture: the sheet of the Dedication touched the next one (see above). Row, centred prompt, toast and Undo as drawn; MARGIN follows the new page, where the mockup keeps chapter 3 |
+| 08 | matches | Xvfb capture: Page Kind… under Rename. Export Chapter… comes in M15 |
+
+The Contents, a Part, the Page Kind… list and the Corkboard with a Dedication and Parts have no mockup; they were captured and looked at.

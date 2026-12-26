@@ -159,8 +159,9 @@ fn section_at_caret(editor: &BookEditor) -> Option<SectionId> {
     chapter.section_at(caret.offset)?.id
 }
 
-/// The sketches that stand on the page and the words in the place of an empty one, with their places in the buffer. A place
-/// the registry does not know, in the middle of an edit, leaves its sketch out.
+/// The sketches that stand on the page and the words in the place of an empty one,
+/// with their places in the buffer. A place the registry does not know, in the
+/// middle of an edit, leaves its sketch out.
 fn notes_of(editor: &BookEditor) -> Vec<PageNote> {
     let session = editor.session().borrow();
     let manuscript = session.manuscript();

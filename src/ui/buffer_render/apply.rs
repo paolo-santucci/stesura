@@ -524,6 +524,20 @@ fn finish(
             WriteOp::Remove { .. } => {}
         }
     }
+    // Another page may be the first now. The first has no gap above it and every
+    // other has one, so look for the pages where that is no longer so.
+    if request.report.structure_changed {
+        let gap = buffer.tag_table().lookup(CHAPTER_GAP);
+        let gap = gap.ok_or(RenderMismatch)?;
+        for (chapter, span) in spans.chapters() {
+            // An empty last page has no character to carry the gap.
+            let has_paragraph = span.start < buffer_len;
+            let has_gap = buffer.iter_at_offset(gtk_offset(span.start)?).has_tag(&gap);
+            if has_paragraph && has_gap != (span.start > 0) && !written.contains(&chapter) {
+                written.push(chapter);
+            }
+        }
+    }
     // A structural edit can move any start; a text edit only those it wrote.
     let to_check: Vec<(Uuid, Range<usize>)> = if request.report.structure_changed {
         spans.chapters().collect()
@@ -962,6 +976,12 @@ pub(super) mod tests {
                 },
             );
         }
+        for (_, span) in registry.tally().spans().chapters().skip(1) {
+            let from = buffer.iter_at_offset(span.start as i32);
+            let mut to = from;
+            to.forward_line();
+            buffer.apply_tag_by_name(CHAPTER_GAP, &from, &to);
+        }
         Rendered {
             buffer,
             guard: Cell::new(false),
@@ -1029,6 +1049,12 @@ pub(super) mod tests {
                 usize::try_from(rendered.buffer.iter_at_mark(mark).offset()),
                 Ok(span.start)
             );
+            // Between two sheets there is a gap, and above the first none.
+            if span.start < projection(manuscript).chars().count() {
+                let gap = rendered.buffer.tag_table().lookup(CHAPTER_GAP).unwrap();
+                let at = rendered.buffer.iter_at_offset(span.start as i32);
+                assert_eq!(at.has_tag(&gap), span.start > 0, "page at {}", span.start);
+            }
         }
         if let Some(position) = caret {
             let offset = registry.tally().spans().offset(position).unwrap();

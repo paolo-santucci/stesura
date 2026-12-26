@@ -108,6 +108,10 @@ pub(super) fn add_split_row(label: &str, more: &str) -> adw::SplitButton {
         .height_request(ADD_ROW_HEIGHT)
         .build();
     row.add_css_class("flat");
+    // The arrow alone is too narrow to hit: it is as wide as the row is high.
+    if let Some(arrow) = row.last_child() {
+        arrow.set_width_request(ADD_ROW_HEIGHT);
+    }
     row
 }
 

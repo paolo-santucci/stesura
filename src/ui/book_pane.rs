@@ -307,6 +307,14 @@ struct State {
     widgets: RefCell<HashMap<Uuid, RowWidgets>>,
 }
 
+/// Gives `add` its menu, which stands over the pane and not over the page.
+fn offer_pages(add: &adw::SplitButton, with_contents: bool) {
+    add.set_menu_model(Some(&other_pages(with_contents)));
+    if let Some(menu) = add.popover() {
+        menu.set_halign(gtk::Align::End);
+    }
+}
+
 /// Scrolls the pane to `row`, which may be so new that it has no place yet.
 fn bring_into_view(row: &gtk::ListBoxRow) {
     if !row.is_mapped() {
@@ -364,7 +372,7 @@ impl BookPane {
             &gettext("Add Another Kind of Page"),
         );
         new_chapter.set_widget_name("new-chapter");
-        new_chapter.set_menu_model(Some(&other_pages(true)));
+        offer_pages(&new_chapter, true);
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&heading);
@@ -410,7 +418,7 @@ impl BookPane {
         let had_contents = state.rows.borrow().iter().any(is_contents);
         let has_contents = model.rows.iter().any(is_contents);
         if had_contents != has_contents {
-            self.add.set_menu_model(Some(&other_pages(!has_contents)));
+            offer_pages(&self.add, !has_contents);
         }
         for edit in edits {
             match edit {

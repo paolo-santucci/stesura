@@ -287,6 +287,23 @@ It holds the book's title and settings, then one `[[chapters]]` entry per chapte
 **in reading order**, each with its identifier, kind, file and, when it has one, title. This is
 the only place that records chapter titles and order.
 
+`kind` says what the page is (DOC-04) and is never left out.
+
+| `kind` | Page |
+|---|---|
+| `chapter` | A numbered chapter |
+| `unnumbered-chapter` | A chapter outside the numbering |
+| `part` | The page that opens a Part; the chapters after it, up to the next Part, are in it |
+| `prologue`, `epilogue` | Told like a chapter, not numbered |
+| `copyright`, `dedication`, `epigraph`, `contents` | Front of the book |
+| `acknowledgments`, `about-the-author` | Back of the book |
+
+Every kind has its own Markdown file, and changing the kind never changes the text.
+The file of the `contents` page is empty, because its list is made from the titles, and
+a book has at most one. Numbers are never stored: they follow from the order and the
+kinds. `restart_numbering_by_part = true` under `[book]` numbers the chapters from 1 in
+each Part. A kind Stesura does not know is refused and the book is left as it is.
+
 Every TOML document in a book has `schema_version = 2`. Stesura refuses to write
 to a document with another version. It keeps keys it does not know.
 

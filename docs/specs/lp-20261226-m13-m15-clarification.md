@@ -40,6 +40,17 @@
 | Q14-1 | 2026-12-26 | Screenplay is a milestone of its own, after Milestone 14 and before 1.0. |
 | Q15-1 | 2026-12-26 | All 17 languages, as NEO: Italian and English reviewed, the others machine-assisted, declared as such, without blocking the release. |
 | Q15-2 | 2026-12-26 | The NEO import starts right after Milestone 13 (part of the answer to Q13-1). |
+| Q13-2 | 2026-12-26 | Abstract covers as in NEO: six graphic styles and six type layouts (COV-01 stands). **Not the recommendation.** Mockups 18 and 19 and bible 6.6 must be redone and approved before lane 13-C builds its interface. |
+| Q13-3 | 2026-12-26 | The page follows the system style until the author chooses a profile: Night with the dark style, Light with the light one. **Not the recommendation.** Bible 4.1, which names Paper as the default, changes; Paper stays as an explicit choice. |
+| Q13-4 | 2026-12-26 | An elision is one word ("l'amico" is one). |
+| Q13-5 | 2026-12-26 | Only the story counts: chapters, numbered or not, prologue and epilogue. |
+| Q13-6 | 2026-12-26 | Backups go to the library folder; another folder can be chosen in Preferences. |
+| Q13-7 | 2026-12-26 | One book at a time, in one window. |
+| Q14-2 | 2026-12-26 | Goals, Focus Mode, the rest of the Corkboard and Footnotes come first. |
+| Q14-3 | 2026-12-26 | Painted covers are in 1.0, in the standard package. **Not the recommendation.** The network permission enters the manifest with that module and not before. Acceptance: no network traffic unless the module is on and the author asks for a cover (PKG-05, SEC-01). |
+| Q14-4 | 2026-12-26 | A sprint ends at a number of words or after a time, as the author chooses when it starts. |
+| Q14-5 | 2026-12-26 | A writing day begins at 04:00 local time, for goals and for the daily snapshot. |
+| Q15-3 | 2026-12-26 | No direct printing: the author exports the PDF and prints it from the viewer. |
 
 ## 3. Contradictions found
 
@@ -54,7 +65,7 @@
 | C-7 | OPT-04 keeps visual choices on the device; the page size is stored in the library because the PDF uses it. | Page size stays in the library, as built. Profile, font size, zoom, panes and layout are per device. Body font and drop cap are per library, because the export uses them. |
 | C-8 | Onboarding (mockup 20) offers Gelasio, Literata and Courier Prime; bible 4.3 lists Gelasio, TeX Gyre Pagella, Libre Baskerville, Source Serif, Jost and iA Writer Quattro. | The bible's list, in Preferences. Onboarding shows three of them. Any other installed font needs the module Alignment and Other Fonts. |
 | C-9 | EXP-05 lists the trim 5.5 × 8; NEO's own list has 5.5 × 8.5. | 5.5 × 8.5, to be checked against KDP's pages when the lane starts. |
-| C-10 | COV-03 and Look Up need the network; the standard package has no network permission. | Look Up opens the word in the author's browser through the portal, which needs no permission. Painted covers: Q14-3. |
+| C-10 | COV-03 and Look Up need the network; the standard package has no network permission. | Look Up opens the word in the author's browser through the portal, which needs no permission. Painted covers bring the permission with them (answer to Q14-3). |
 
 ## 4. Milestone 13: core completion
 
@@ -64,7 +75,7 @@
 |---|---|---|
 | 13-A Library folder | Folder chosen through the portal, `~/Documents/Stesura` proposed; reopening it at the next start; change of folder without moving data, with a clear message; revoked, missing or slow folder; outside changes seen while the book is open (STO-04, STO-11, LIB-06, PKG-04) | Atomic replace, locks, outside changes, revocation and trash are shown to work in the real Flatpak. This lane is first and can change the others. |
 | 13-B Onboarding | At most four pages: author name (optional), how you start (page or outline), look of the page, folder. Every page can be skipped (LIB-01) | Keyboard only, from first start to the first typed word; nothing asked again for a new book (UX-11) |
-| 13-C Bookshelf | Shelves, New Book, generated covers, search, details, rename, reorder and move by drag and by command, delete with Undo (LIB-02 to LIB-04, COV-01) | A new book is writable in two steps (BEN-01). New Screenplay is absent until 14S. |
+| 13-C Bookshelf | Shelves, New Book, generated covers, search, details, rename, reorder and move by drag and by command, delete with Undo (LIB-02 to LIB-04, COV-01, with covers as answered in Q13-2) | A new book is writable in two steps (BEN-01). New Screenplay is absent until 14S. |
 | 13-D Page kinds and Parts | The eleven kinds, the split button, the place chosen by the application, Page Kind…, numbering that skips unnumbered pages, optional restart in each Part; Contents is generated and never typed (DOC-04, DOC-05) | The kinds survive save, Undo, move, Structure, preview and PDF; no change of kind hides text |
 | 13-E Find and Replace | The whole manuscript, titles included for finding only; Match Case and Whole Words; Replace, Replace All as one Undo; Ctrl+F, Ctrl+H, Ctrl+G and Shift+Ctrl+G. Notes stay with Go to (FIND-01) | BEN-10 in four steps; formatting around a replaced word is kept; matches may not cross a chapter |
 | 13-F Page and Preferences | Paper, Night, Light; Brighter Interface; body font, drop cap and text size; Markdown emphasis; non-breaking marks; smart typography in the language of the book (EDT-02, EDT-04, EDT-06, UX-05, UX-06, OPT-02, OPT-04) | Page, preview and PDF show the same font and drop cap; fonts are bundled with audited licences |
@@ -83,7 +94,7 @@
 |---|---|---|
 | 14-1 | Goals and Sprints; Focus Mode (with typewriter scrolling); Corkboard, the rest: loose cards, multiple selection, paste of an outline; Footnotes | Mockups 13, 04 and 15. Goals bring "today" to the corner status and the bar under a cover. A deleted footnote goes to Darlings. |
 | 14-2 | Poetry; Chapter Notes Pages; Alignment and Other Fonts; LitRPG; Vim Keys; Read Aloud and Look Up | The first two exist and only gain a switch (C-6). The key order of MOD-07 is tested here. |
-| 14-3 | Pen Names and Bound Shelves; Covers (imported art; painted covers by Q14-3) | Binding never copies or changes the books it holds (BND-01). |
+| 14-3 | Pen Names and Bound Shelves; Covers (imported art; painted covers, with the network permission) | Binding never copies or changes the books it holds (BND-01). |
 | 14S | Screenplay, with its cards, page layout, title page, counters, Fountain, FDX and PDF (SCR-01 to SCR-07, GOA-04, ROW-06, MOD-08, IMP-03) | A milestone of its own (Q14-1). It starts with an experiment on the round trip of Fountain, including the convention for Shot. |
 
 **Rules for every module.** Off in a new library; off or absent, it hides commands and never content (OPT-03, MOD-05); no dependency on another module (MOD-04); built alone in CI (MOD-03). Modules without a mockup (Footnotes, sprint in progress, loose cards of a chapter, Pen Names, Covers, Screenplay) need one, or the owner's word that the design bible is enough, before their interface starts.

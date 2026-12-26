@@ -261,6 +261,7 @@ jobs:
       - *native-dependencies
       - *rust-toolchain
       - *cargo-cache
+      - *typst
       # xvfb-run merges stderr into stdout, so the redirect is inside it.
       - name: Application smoke
         shell: bash
@@ -295,6 +296,7 @@ jobs:
       - *native-dependencies
       - *rust-toolchain
       - *cargo-cache
+      - *typst
       # The fixture build also runs the recovery flows, which need a staged pending save.
       - name: Application smoke, fixture feature
         shell: bash
@@ -316,6 +318,7 @@ jobs:
       - *native-dependencies
       - *rust-toolchain
       - *cargo-cache
+      - *typst
       # The release profile is what the test bundle ships: it must also run the smoke.
       - name: Application smoke, release profile
         run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura -- --smoke

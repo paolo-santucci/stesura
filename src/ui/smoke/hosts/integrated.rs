@@ -213,11 +213,12 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     // The fixture build offers Preferences, so its main menu also has the app section.
     let app = usize::from(cfg!(feature = "fixture"));
     let shell_sections = if app == 1 {
-        vec!["format", "chapter", "app"]
+        vec!["format", "chapter", "output", "app"]
     } else {
-        vec!["format", "chapter"]
+        vec!["format", "chapter", "output"]
     };
     assert_eq!(names(&start.main_menu), shell_sections);
+    assert_eq!(start.main_menu[2].1, launch::OUTPUT);
     assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
     let navigation = state
         .shell
@@ -262,7 +263,7 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
             .and_then(|button| button.menu_model())
             .expect("the main menu has a model")
     };
-    assert_eq!(main_menu().n_items() as usize, 2 + app);
+    assert_eq!(main_menu().n_items() as usize, 3 + app);
     hosts
         .register("main-menu.output", menu_entry("t-output", MENU_OWNER))
         .expect("an entry joins the output section");
@@ -270,11 +271,11 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
         .register("main-menu.page", menu_entry("t-page", MENU_OWNER))
         .expect("an entry joins the page section");
     let mut with_entries = vec!["page", "format", "chapter", "output"];
-    with_entries.extend(&shell_sections[2..]);
+    with_entries.extend(&shell_sections[3..]);
     assert_eq!(names(&hosts.describe().main_menu), with_entries);
     assert_eq!(main_menu().n_items() as usize, 4 + app);
     assert_eq!(hosts.remove_owner(MENU_OWNER), 2);
-    assert_eq!(main_menu().n_items() as usize, 2 + app);
+    assert_eq!(main_menu().n_items() as usize, 3 + app);
     assert_eq!(hosts.describe(), start);
 
     // Another view brings one row more; removing it takes the row.

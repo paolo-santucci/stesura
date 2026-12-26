@@ -594,7 +594,7 @@ lanes: [10-A layout core, 10-B widget input, 10-C widget accessible text, 10-D p
 ### Milestone 11 — Basic PDF preview and export
 
 **Target date**: none (D-10); after owner check 1
-**Status**: [ ] not started
+**Status**: [x] implemented 2026-12-26; evidence in `DEVELOPMENT.md`
 **Effort**: M
 **Spec phase**: Phase 11
 **FRs in scope**: FR-29, FR-30
@@ -609,10 +609,10 @@ lanes: [10-A layout core, 10-B widget input, 10-C widget accessible text, 10-D p
 - **11-C — Preview interface** (after 11-B and 6A-A; G-16): in-app preview and the export entry through the main menu host.
 
 **Phase transition criteria**:
-- [ ] MC-01 — The fixture PDF has the expected pages, embedded fonts and selectable text, and the preview matches it.
-- [ ] MC-02 — Export is cancellable and never overwrites silently.
+- [x] MC-01 — The fixture PDF has the expected pages, embedded fonts and selectable text, and the preview matches it.
+- [x] MC-02 — Export is cancellable and never overwrites silently.
 - [ ] MC-03 — The export runs offline inside the Flatpak sandbox smoke.
-- [ ] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.
+- [x] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.
 
 **SP generation brief**:
 ```yaml

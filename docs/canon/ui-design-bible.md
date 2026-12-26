@@ -289,6 +289,8 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 | Save error with several choices | The first action is the `AdwBanner` button; the others sit in a `GtkMenuButton` beside it, "Show details" always among them. |
 | Release notes, donation | Only in `AdwAboutDialog` (UX-10). No "What's new" pop-up. |
 
+<!-- CANON GAP (FR-29, FR-30, Milestone 11): the bible has no preview and does not say where the progress sits beside the save state. Decision: 2026-12-26, assumed. The preview is an `AdwDialog` titled "Preview": one page on the desk with the sheet shadow, a page number field between Previous page and Next page at the bottom, Export… at the start of the header. The progress is an `.osd.toolbar` box right above the corner status, with a spinner, "Exporting…" and Cancel. An export failure is an `AdwBanner` with "Show Details", gone once the details are read or another export starts. A finished export is a toast with Open. -->
+<!-- CANON GAP (FR-29, PAG-04, Milestone 11): the PDF and the preview use Libertinus Serif, not Gelasio (4.3), until the application ships Gelasio, and have no drop cap. Decision: 2026-12-26, assumed. -->
 <!-- CANON GAP (OQ-M6-14, FR-35, FR-82): 6.8 has no pattern for a refused action. Decision: 2026-12-23, short AdwToast without Undo, announced politely, wording per refusal. -->
 <!-- CANON GAP (OQ-M6-QA-14, FR-63, FR-82): 6.8 gives AdwBanner one "Show details" action, and the failure classes need up to three (Keep my text, Load the file and reapply my edits, Show details). Decision: 2026-12-23, first action as the banner button, the others in a menu button beside it. -->
 

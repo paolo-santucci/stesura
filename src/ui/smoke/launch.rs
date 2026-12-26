@@ -48,13 +48,16 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
     false
 }
 
+/// The output entries of the main menu, in order.
+pub(super) const OUTPUT: [&str; 2] = ["win.preview", "win.export"];
+
 /// The views the shell registers for every book.
 pub(super) const SHELL_VIEWS: [&str; 3] = ["manuscript", "notes", "darlings"];
 /// The MARGIN sections the shell registers for every book.
 pub(super) const SHELL_MARGIN: [&str; 2] = ["placeholders", "darlings"];
 
 /// What a book without optional modules shows: a switcher for the views of the
-/// shell, and a main menu of exactly Format and Chapter.
+/// shell, and a main menu of exactly Format, Chapter and the output entries.
 ///
 /// # Panics
 /// When the chrome or the menu differs from that.
@@ -80,14 +83,15 @@ pub(super) fn assert_shell_chrome(content: &gtk::Widget, view_count: usize) {
         .collect();
     let format = gettextrs::gettext("Format");
     let chapter = gettextrs::gettext("Chapter");
-    // The fixture build offers Preferences, which adds the unlabelled app section.
-    let mut expected = vec![Some(format), Some(chapter)];
+    // Preview and Export… have no label. The fixture build offers Preferences,
+    // which adds the app section, also without one.
+    let mut expected = vec![Some(format), Some(chapter), None];
     if cfg!(feature = "fixture") {
         expected.push(None);
     }
     assert_eq!(
         sections, expected,
-        "the main menu lists the Format and Chapter sections, and the app section only where Preferences exists"
+        "the main menu lists the Format, Chapter and output sections, and the app section only where Preferences exists"
     );
 }
 

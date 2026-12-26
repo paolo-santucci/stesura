@@ -776,6 +776,9 @@ class TypstWorkflowTests(unittest.TestCase):
     JOBS = {
         "tests": "Core tests (counted)",
         "tests-all-features": "Workspace tests, all features",
+        "smoke": "Application smoke",
+        "smoke-fixture": "Application smoke, fixture feature",
+        "release": "Application smoke, release profile",
     }
 
     def setUp(self):
@@ -797,7 +800,7 @@ class TypstWorkflowTests(unittest.TestCase):
 
     def test_typst_is_there_before_a_book_is_exported(self):
         for job, first_use in self.JOBS.items():
-            install = self.index(job, lambda step: "name: Typst\n" in step or step.strip() == "*typst")
+            install = self.index(job, lambda step: "name: Typst\n" in step or step.split()[:1] == ["*typst"])
             use = self.index(job, lambda step: f"name: {first_use}\n" in step)
             self.assertLess(install, use, job)
 

@@ -13,6 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use stesura_core::editing_session::{ChangeReport, SpanMap, SpanStep};
 use stesura_core::manuscript::{count_words, Manuscript};
+use stesura_core::page_kind::ChapterKind;
 use stesura_core::{Error, Result};
 use uuid::Uuid;
 
@@ -24,6 +25,9 @@ use uuid::Uuid;
 pub(super) struct ChapterTally {
     spans: SpanMap,
     words: HashMap<Uuid, usize>,
+    /// Pages whose words are not the story: Parts and those of the front and of
+    /// the back of the book.
+    outside: HashSet<Uuid>,
     /// Chapters whose words were counted since the tally was built. A text edit
     /// adds one per touched chapter, a reorder adds none.
     scans: usize,
@@ -40,6 +44,7 @@ impl ChapterTally {
         Self {
             spans: SpanMap::from_manuscript(manuscript),
             scans: words.len(),
+            outside: outside_the_story(manuscript),
             words,
         }
     }
@@ -131,6 +136,7 @@ impl ChapterTally {
         // The diff verified that replaying its steps gives this map.
         self.spans = SpanMap::from_manuscript(after);
         self.words = words;
+        self.outside = outside_the_story(after);
         self.scans += scans;
         Ok(steps)
     }
@@ -154,11 +160,23 @@ impl ChapterTally {
         self.words.get(&chapter).copied()
     }
 
-    /// Words of the whole book, from the per-chapter counts.
+    /// Words of the story, from the counts of its chapters, prologue and epilogue.
     #[must_use]
     pub(super) fn total_words(&self) -> usize {
-        self.words.values().sum()
+        let story = self.words.iter();
+        story
+            .filter(|(page, _)| !self.outside.contains(page))
+            .map(|(_, words)| words)
+            .sum()
     }
+}
+
+fn outside_the_story(manuscript: &Manuscript) -> HashSet<Uuid> {
+    let pages = manuscript.chapters().iter();
+    pages
+        .filter(|page| !page.kind().tells_story())
+        .map(|page| page.id())
+        .collect()
 }
 
 /// Widget state of one chapter. The start mark sits at the first scalar of the
@@ -171,6 +189,8 @@ pub(super) struct ChapterView {
     pub(super) start: gtk::TextMark,
     pub(super) head: gtk::Label,
     pub(super) title: Option<String>,
+    /// The kind whose look the text has in the buffer.
+    pub(super) kind: ChapterKind,
 }
 
 /// The tally and the view state of every chapter, keyed by chapter UUID. There
@@ -335,6 +355,31 @@ mod tests {
             SpanMap::from_manuscript(rig.session.manuscript())
         );
         assert_eq!(tally.scans(), scans_at_open);
+    }
+
+    #[test]
+    fn only_the_words_of_the_story_make_the_total() {
+        let mut rig = rig(&["per te", "uno due tre"]);
+        let mut tally = ChapterTally::from_manuscript(rig.session.manuscript());
+        assert_eq!(tally.total_words(), 5);
+        let scans_at_open = tally.scans();
+
+        let step = rig.session.execute(StructuralRequest::SetKind {
+            chapter: rig.chapters[0],
+            kind: ChapterKind::Dedication,
+        });
+        let report = step.unwrap().expect("the kind changes").report;
+        tally
+            .apply_report(rig.session.manuscript(), &report)
+            .unwrap();
+
+        assert_eq!(tally.total_words(), 3);
+        assert_eq!(tally.words(rig.chapters[0]), Some(2));
+        assert_eq!(tally.scans(), scans_at_open);
+        assert_eq!(
+            tally.total_words(),
+            ChapterTally::from_manuscript(rig.session.manuscript()).total_words()
+        );
     }
 
     #[test]

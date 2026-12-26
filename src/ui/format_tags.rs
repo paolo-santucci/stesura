@@ -28,6 +28,8 @@ pub(super) const FLUSH: &str = "flush";
 /// Tag of a stanza line: `type.poetry.inset` on both sides, no indent,
 /// not justified.
 pub(super) const POETRY: &str = "poetry";
+/// Tag of a paragraph of a dedication or an epigraph: in the middle, no indent.
+pub(super) const CENTRED: &str = "centred";
 /// Tag of the scene break paragraph.
 pub(super) const SCENE_BREAK: &str = "scene-break";
 /// Tag of an unknown inline: read-only text.
@@ -74,6 +76,7 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
     let mut spans = Vec::new();
     for block in &layout.blocks {
         let name = match block.kind {
+            BlockKind::Paragraph(_) if layout.kind.is_centred() => CENTRED,
             BlockKind::Paragraph(ParagraphStyle::Flush) => FLUSH,
             BlockKind::Paragraph(ParagraphStyle::Body) if block.opens_section => INDENT_NONE,
             BlockKind::Paragraph(ParagraphStyle::Body) => INDENT,
@@ -203,6 +206,13 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
     table.add(&gtk::TextTag::builder().name(INDENT).build());
     table.add(
         &gtk::TextTag::builder()
+            .name(CENTRED)
+            .indent(0)
+            .justification(gtk::Justification::Center)
+            .build(),
+    );
+    table.add(
+        &gtk::TextTag::builder()
             .name(POETRY)
             .indent(0)
             // The view justifies its text; verse keeps its own line lengths.
@@ -268,6 +278,7 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
 mod tests {
     use super::*;
     use stesura_core::manuscript::{BlockLayout, MarkRun, MarkSet};
+    use stesura_core::page_kind::ChapterKind;
     use uuid::Uuid;
 
     fn block(range: std::ops::Range<usize>, kind: BlockKind, opens_section: bool) -> BlockLayout {
@@ -281,6 +292,7 @@ mod tests {
     fn layout(blocks: Vec<BlockLayout>, marks: Vec<MarkRun>) -> ChapterLayout {
         ChapterLayout {
             chapter: Uuid::nil(),
+            kind: ChapterKind::Chapter,
             title: None,
             text: String::new(),
             blocks,

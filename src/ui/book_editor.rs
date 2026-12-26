@@ -43,6 +43,7 @@ use super::book_pane::BookPane;
 use super::book_pane::{Chapter, Snapshot};
 use super::buffer_render::{self, RenderTarget};
 use super::chapter_heads::{ChapterHeads, Placement};
+use super::chapter_label::{heading, Heading};
 use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::corner_status::{CornerText, SaveState};
 use super::error_text;
@@ -208,8 +209,6 @@ pub(super) struct CloseBlocked {
 /// Where the caret is, for the chrome.
 struct CaretPlace {
     chapter: Uuid,
-    /// The number of the chapter, from 1.
-    number: usize,
     /// How far into the chapter the caret is, 0 to 100.
     percent: u8,
 }
@@ -617,17 +616,15 @@ impl BookEditor {
         let caret = usize::try_from(self.page.view.buffer().cursor_position()).unwrap_or(0);
         let registry = self.registry.borrow();
         // Walk the chapters in book order to the one whose text, its end
-        // included, holds the caret; the walk also gives its number.
-        let (index, (chapter, text)) = registry
+        // included, holds the caret.
+        let (chapter, text) = registry
             .tally()
             .spans()
             .chapters()
-            .enumerate()
-            .find(|(_, (_, text))| caret <= text.end)
-            .or_else(|| registry.tally().spans().chapters().enumerate().next())?;
+            .find(|(_, text)| caret <= text.end)
+            .or_else(|| registry.tally().spans().chapters().next())?;
         Some(CaretPlace {
             chapter,
-            number: index + 1,
             percent: percent_of(caret.saturating_sub(text.start), text.len()),
         })
     }
@@ -675,13 +672,22 @@ impl BookEditor {
                 session.manifest().book.title.clone(),
             )
         };
-        let (number, percent) = self
-            .caret_place()
-            .map_or((1, 0), |place| (place.number, place.percent));
+        // A book has one page at least, and the caret is in one of them.
+        let place = self.caret_place();
+        let percent = place.as_ref().map_or(0, |place| place.percent);
+        let role = {
+            let session = self.session.borrow();
+            let roles = session.manuscript().page_roles();
+            let own = place.and_then(|place| session.manuscript().role_of(place.chapter));
+            own.or(roles.first().copied())
+        };
+        let Some(role) = role else {
+            return;
+        };
         let total_words = self.registry.borrow().tally().total_words();
         let state = SaveState::from(&flush);
         let text = CornerText::new(
-            number,
+            role,
             percent,
             u64::try_from(total_words).unwrap_or(u64::MAX),
             state,
@@ -715,6 +721,12 @@ impl BookEditor {
             .iter()
             .map(|chapter| (chapter.id, chapter.title.clone()))
             .collect();
+        let roles = self.session.borrow().manuscript().page_roles();
+        let headings: Vec<(Uuid, Heading)> = titles
+            .iter()
+            .zip(&roles)
+            .map(|((id, title), role)| (*id, heading(*role, title.as_deref())))
+            .collect();
         let (notes, placeholders): (Vec<String>, Vec<usize>) = {
             let session = self.session.borrow();
             let manuscript = session.manuscript();
@@ -727,13 +739,15 @@ impl BookEditor {
             let mut registry = self.registry.borrow_mut();
             let mut rows = Vec::with_capacity(titles.len());
             let mut marks = Vec::with_capacity(titles.len());
-            for (((id, title), note), placeholders) in titles.iter().zip(notes).zip(placeholders) {
+            let pages = titles.iter().zip(&roles).zip(notes).zip(placeholders);
+            for ((((id, title), role), note), placeholders) in pages {
                 if let Some(view) = registry.view_mut(*id) {
                     view.title.clone_from(title);
                     marks.push(view.start.clone());
                 }
                 rows.push(Chapter {
                     id: *id,
+                    role: *role,
                     title: title.clone().unwrap_or_default(),
                     words: registry.tally().words(*id).unwrap_or(0),
                     note,
@@ -749,20 +763,20 @@ impl BookEditor {
         );
         let margin = rows
             .iter()
-            .position(|row| row.id == caret)
-            .map(|index| (index + 1, rows[index].title.clone(), rows[index].words));
+            .find(|row| row.id == caret)
+            .map(|row| (row.role, row.title.clone(), row.words));
 
         // Borrows are gone: widgets may emit signals now.
         self.shown_chapter.set(caret);
-        self.heads.borrow_mut().set_titles(&titles);
+        self.heads.borrow_mut().set_titles(&headings);
         self.page.view.set_chapter_starts(marks);
         self.place_heads();
         self.page.book_pane.refresh(&Snapshot {
             chapters: rows,
             caret,
         });
-        if let Some((number, title, words)) = margin {
-            self.page.margin_pane.refresh(number, &title, words);
+        if let Some((role, title, words)) = margin {
+            self.page.margin_pane.refresh(role, &title, words);
         }
         self.refresh_status();
         self.surface().book_changed();

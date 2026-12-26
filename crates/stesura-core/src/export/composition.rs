@@ -101,7 +101,7 @@ impl Composition {
             if kind == ChapterKind::Contents {
                 composition.source.push_str("#contents()\n");
             }
-            let is_centred = matches!(kind, ChapterKind::Dedication | ChapterKind::Epigraph);
+            let is_centred = kind.is_centred();
             if is_centred {
                 composition.source.push_str("#centred[\n");
             }

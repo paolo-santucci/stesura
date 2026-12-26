@@ -188,6 +188,22 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.page-kind",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Page Kind…"),
+        section: Section::Chapters,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.number-by-part",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Restart Chapter Numbers in Each Part"),
+        section: Section::Chapters,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.new-chapter",
         accelerators: &["<Primary><Shift>n"],
         scope: Scope::Window,
@@ -557,6 +573,7 @@ mod tests {
     fn the_chapter_labels_are_the_mockup_labels() {
         for (action, label) in [
             ("win.rename-chapter", "Rename"),
+            ("win.page-kind", "Page Kind…"),
             ("win.new-chapter", "New Chapter"),
             ("win.move-chapter-up", "Move Up"),
             ("win.move-chapter-down", "Move Down"),
@@ -673,6 +690,8 @@ mod tests {
             "win.poetry",
             "win.body-paragraph",
             "win.rename-chapter",
+            "win.page-kind",
+            "win.number-by-part",
             "win.new-chapter",
             "win.move-chapter-up",
             "win.move-chapter-down",
@@ -783,6 +802,8 @@ mod tests {
             "win.flush",
             "win.poetry",
             "win.body-paragraph",
+            "win.page-kind",
+            "win.number-by-part",
             "win.split-chapter",
             "win.merge-previous",
             "win.delete-chapter",

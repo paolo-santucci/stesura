@@ -12,10 +12,10 @@ use std::ops::Range;
 use gettextrs::gettext;
 use stesura_core::manuscript::{
     BlockKind, ChapterLayout, InlineAtom, MarkRun, PageSketch, ParagraphStyle, PlaceholderId,
-    SectionId,
 };
 
 use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
+use crate::ui::page_stand_in::{NoteKey, NoteLook, StandIn};
 
 /// Where Pango can divide a word, with a hyphen that shows only there.
 const SOFT_HYPHEN: char = '\u{ad}';
@@ -29,6 +29,8 @@ pub(super) enum Setting {
     Flush,
     /// Justified, with the first line indented.
     Indented,
+    /// In the middle, line by line: a dedication or an epigraph.
+    Centred,
     /// A line of verse.
     Verse,
     /// The ornament between two scenes.
@@ -57,10 +59,11 @@ pub(super) struct Preedit {
 }
 
 /// The sketch of a section, on the page in the place of its text or under it
-/// (OUT-08). It is no part of the text.
+/// (OUT-08), or the words in the place of an empty page. It is no part of the text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Sketch {
-    pub(super) section: SectionId,
+    pub(super) key: NoteKey,
+    pub(super) look: NoteLook,
     pub(super) text: String,
     /// The section has no text yet: the sketch stands on its empty line.
     pub(super) is_blank: bool,
@@ -69,9 +72,21 @@ pub(super) struct Sketch {
 impl From<&PageSketch> for Sketch {
     fn from(sketch: &PageSketch) -> Self {
         Self {
-            section: sketch.section,
+            key: NoteKey::Section(sketch.section),
+            look: NoteLook::Sketch,
             text: sketch.text.clone(),
             is_blank: sketch.is_blank,
+        }
+    }
+}
+
+impl From<&StandIn> for Sketch {
+    fn from(own: &StandIn) -> Self {
+        Self {
+            key: NoteKey::Page(own.page),
+            look: own.look,
+            text: own.text.clone(),
+            is_blank: true,
         }
     }
 }
@@ -101,11 +116,12 @@ fn within(range: &Range<usize>, block: &Range<usize>) -> Option<Range<usize>> {
 }
 
 /// The paragraphs of a chapter; `preedit` is placed in the chapter, and `sketches`
-/// are those of its sections.
+/// are those of its sections. `stand_in` is there only while the page is empty.
 pub(super) fn paragraphs(
     layout: &ChapterLayout,
     preedit: Option<&Preedit>,
     sketches: &[PageSketch],
+    stand_in: Option<&StandIn>,
 ) -> Vec<Paragraph> {
     let mut scalars = layout.text.chars();
     let mut taken = 0;
@@ -120,6 +136,7 @@ pub(super) fn paragraphs(
         let text: String = scalars.by_ref().take(range.len()).collect();
         taken = range.end;
         let setting = match block.kind {
+            BlockKind::Paragraph(_) if layout.kind.is_centred() => Setting::Centred,
             BlockKind::Paragraph(ParagraphStyle::Body) if !block.opens_section => Setting::Indented,
             BlockKind::Paragraph(_) => Setting::Flush,
             BlockKind::StanzaLine { .. } => Setting::Verse,
@@ -185,7 +202,7 @@ pub(super) fn paragraphs(
             });
         // A section ends where one of its paragraphs does.
         let sketch = sketches.iter().find(|sketch| sketch.end == range.end);
-        paragraph.sketch = sketch.map(Sketch::from);
+        paragraph.sketch = sketch.map(Sketch::from).or(stand_in.map(Sketch::from));
         found.push(paragraph);
     }
     found
@@ -313,6 +330,7 @@ impl Display {
 mod tests {
     use super::*;
     use stesura_core::manuscript::{BlockLayout, Mark, MarkSet};
+    use stesura_core::page_kind::ChapterKind;
     use uuid::Uuid;
 
     fn plain(text: &str) -> Paragraph {
@@ -407,6 +425,7 @@ mod tests {
         let strong = MarkSet::default().with(Mark::Strong);
         let layout = ChapterLayout {
             chapter: Uuid::nil(),
+            kind: ChapterKind::Chapter,
             title: None,
             text: "one\n\ntwè \u{fffc}".to_owned(),
             blocks: vec![block(0..3, true), block(4..4, false), block(5..10, false)],
@@ -433,14 +452,14 @@ mod tests {
             cursor: 1,
         };
         let sketch = PageSketch {
-            section: SectionId::from_uuid(Uuid::nil()),
+            section: stesura_core::manuscript::SectionId::from_uuid(Uuid::nil()),
             chapter: Uuid::nil(),
             start: 4,
             end: 4,
             is_blank: true,
             text: "later".to_owned(),
         };
-        let found = paragraphs(&layout, Some(&preedit), &[sketch]);
+        let found = paragraphs(&layout, Some(&preedit), &[sketch], None);
         let sketched: Vec<bool> = found.iter().map(|p| p.sketch.is_some()).collect();
         assert_eq!(sketched, [false, true, false]);
         assert_eq!(

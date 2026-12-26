@@ -8,6 +8,7 @@ use crate::ui::hosts::margin_host::MarginSection;
 use crate::ui::hosts::{HostError, Owner};
 use crate::ui::margin_pane::MarginPane;
 use gtk::prelude::*;
+use stesura_core::page_kind::{ChapterKind, PageRole};
 
 const FEATURE: Owner = Owner::Feature("margin-smoke");
 
@@ -68,7 +69,12 @@ fn heading_texts(widget: &gtk::Widget) -> Vec<String> {
 
 pub(super) fn run() {
     let pane = MarginPane::new();
-    pane.refresh(1, "Arrival", 3);
+    let role = PageRole {
+        kind: ChapterKind::Chapter,
+        number: Some(1),
+        is_alone: false,
+    };
+    pane.refresh(role, "Arrival", 3);
     let host = pane.host();
     let container = host.widget();
 

@@ -88,14 +88,32 @@ pub(super) fn section_item() -> gtk::Box {
     item
 }
 
-/// A flat row at the bottom of a pane that adds something (bible 6.3).
-pub(super) fn add_row(label: &str) -> gtk::Button {
-    let content = adw::ButtonContent::builder()
+/// What an add row shows: the sign and the name of what it adds.
+fn add_content(label: &str) -> adw::ButtonContent {
+    adw::ButtonContent::builder()
         .icon_name("list-add-symbolic")
         .label(label)
         .halign(gtk::Align::Start)
         .can_shrink(true)
+        .build()
+}
+
+/// An add row with a second button at its end, for a menu of the less frequent
+/// things to add, which opens upwards (bible 6.3, mockup 06).
+pub(super) fn add_split_row(label: &str, more: &str) -> adw::SplitButton {
+    let row = adw::SplitButton::builder()
+        .child(&add_content(label))
+        .dropdown_tooltip(more)
+        .direction(gtk::ArrowType::Up)
+        .height_request(ADD_ROW_HEIGHT)
         .build();
+    row.add_css_class("flat");
+    row
+}
+
+/// A flat row at the bottom of a pane that adds something (bible 6.3).
+pub(super) fn add_row(label: &str) -> gtk::Button {
+    let content = add_content(label);
     let row = gtk::Button::builder()
         .child(&content)
         .height_request(ADD_ROW_HEIGHT)

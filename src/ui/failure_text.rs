@@ -96,6 +96,9 @@ pub(super) fn boundary_refusal(refusal: &BoundaryRefusal) -> String {
         BoundaryRefusal::MarkedSection => gettext(
             "This chapter starts with a marked section, so it cannot be joined to the one before it.",
         ),
+        BoundaryRefusal::OtherKind => gettext(
+            "These two pages are not of the same kind, so they cannot be joined.",
+        ),
     }
 }
 
@@ -187,6 +190,7 @@ mod tests {
     fn boundary_refusals_and_reconciliations_are_clean() {
         assert_clean(&boundary_refusal(&BoundaryRefusal::TitledChapter));
         assert_clean(&boundary_refusal(&BoundaryRefusal::MarkedSection));
+        assert_clean(&boundary_refusal(&BoundaryRefusal::OtherKind));
         let kept = Reconciled::KeptMine { retained: vec![] };
         let reapplied = Reconciled::Reapplied { conflicts: vec![] };
         assert_clean(&reconciled(&kept));

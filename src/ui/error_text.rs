@@ -26,6 +26,7 @@ pub(super) fn message(error: &Error) -> String {
         Error::Serialization => gettext("The book data could not be prepared for saving. Nothing was changed."),
         Error::ExternalChange => gettext("A file of this book changed outside Stesura. Nothing was changed."),
         Error::ProtectedContent => gettext("This edit would alter content that Stesura protects. Nothing was changed."),
+        Error::GeneratedContents => gettext("The Contents are made from the titles of the chapters and cannot be typed. Nothing was changed."),
         Error::InvalidDocument => gettext("The text of this book does not form a valid document. Nothing was changed."),
         Error::DuplicateIdentifier => gettext("Two parts of this book share the same identifier. Nothing was changed."),
         Error::InvalidEncoding => gettext("This book contains text that is not valid UTF-8. Nothing was changed."),
@@ -46,11 +47,12 @@ mod tests {
     const IO_TEXT: &str = "SEGRETO-7f3a /home/x/book.toml 0f8fad5b-d9cb-469f-a165-70867728950e";
     const NOTHING_CHANGED: &str = "nothing was changed.";
 
-    /// The messages of the seven document format errors of M4.
-    fn document_format_errors() -> [Error; 7] {
+    /// The messages of the eight document format errors of M4.
+    fn document_format_errors() -> [Error; 8] {
         [
             Error::ExternalChange,
             Error::ProtectedContent,
+            Error::GeneratedContents,
             Error::InvalidDocument,
             Error::DuplicateIdentifier,
             Error::InvalidEncoding,
@@ -95,7 +97,7 @@ mod tests {
             }
             assert!(seen.insert(shown), "duplicate message for {variant}");
         }
-        assert_eq!(seen.len(), 21);
+        assert_eq!(seen.len(), 22);
     }
 
     #[test]

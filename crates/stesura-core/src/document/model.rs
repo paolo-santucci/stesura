@@ -576,11 +576,11 @@ impl ChapterDocument {
     /// The same page with `body` as its text. Every edit of a text ends here.
     ///
     /// # Errors
-    /// [`Error::ProtectedContent`] when the page is the Contents and would gain
+    /// [`Error::GeneratedContents`] when the page is the Contents and would gain
     /// text: its list is generated, never written (DOC-04).
     pub(crate) fn with_body(&self, body: Body) -> Result<Self> {
         if self.kind == ChapterKind::Contents && body.offsets().len() > self.body.offsets().len() {
-            return Err(Error::ProtectedContent);
+            return Err(Error::GeneratedContents);
         }
         Ok(Self {
             id: self.id,

@@ -158,7 +158,11 @@ pub(super) fn edit(
     let target = outline.get(slot.group)?;
     let own = outline.iter().position(|c| c.id == dragged.chapter())?;
     match (dragged, hit.edge) {
-        (Line::Chapter(chapter), Edge::Into) => (target.id != chapter).then_some({
+        // Only the pages of the story hold sections.
+        (Line::Chapter(chapter), Edge::Into) => (target.id != chapter
+            && target.role.kind.tells_story()
+            && outline[own].role.kind.tells_story())
+        .then_some({
             Edit::ChapterToSection {
                 chapter,
                 into: target.id,
@@ -180,6 +184,7 @@ pub(super) fn edit(
                 above: above.id,
             })
         }
+        (Line::Section(_), Edge::Into) if !target.role.kind.tells_story() => None,
         (Line::Section(from), Edge::Into) => move_section(from, end_of(target)),
         (Line::Section(from), edge) => {
             let beside = target.sections.get(slot.section?)?.place;
@@ -214,6 +219,7 @@ mod tests {
     use super::super::geometry::{arrange, slots, Measures};
     use super::*;
     use stesura_core::manuscript::OutlineSection;
+    use stesura_core::page_kind::{ChapterKind, PageRole};
     use uuid::Uuid;
 
     /// Two chapters: one with three sections in two rows, one that is one text.
@@ -237,6 +243,11 @@ mod tests {
         };
         OutlineChapter {
             id,
+            role: PageRole {
+                kind: ChapterKind::Chapter,
+                number: Some(1),
+                is_alone: false,
+            },
             title: None,
             words: sections,
             sketch: String::new(),

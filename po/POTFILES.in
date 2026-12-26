@@ -59,3 +59,5 @@ crates/stesura-core/src/features/page_views.rs
 src/ui/paged.rs
 src/ui/paged/input.rs
 src/ui/paged/accessible.rs
+src/ui/page_menu.rs
+src/ui/page_stand_in.rs

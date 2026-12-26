@@ -206,10 +206,10 @@ fn by_the_row_of_the_pane(app: &adw::Application, first: &str) {
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&[first]);
     let row = find_named(rig.window.upcast_ref(), "new-chapter")
-        .and_downcast::<gtk::Button>()
+        .and_downcast::<adw::SplitButton>()
         .expect("the row of the pane");
     row.grab_focus();
-    row.emit_clicked();
+    row.emit_by_name::<()>("clicked", &[]);
     assert_new_page(&editor, 1, "the row of the pane");
     drop(editor);
     rig.finish();

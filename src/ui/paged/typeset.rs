@@ -12,9 +12,10 @@ use stesura_core::manuscript::Mark;
 
 use super::display::{Display, Paragraph, Setting, Sketch};
 use super::geometry::PageSize;
-use crate::ui::chapter_heads::{head_attributes, HEAD_ABOVE_EM, HEAD_BELOW_EM};
+use crate::ui::chapter_heads::{head_attributes, head_reserve, HEAD_ABOVE_EM, HEAD_BELOW_EM};
 use crate::ui::chapter_label::Heading;
 use crate::ui::format_tags::{BODY_INDENT_EM, POETRY_INSET_EM, SCENE_BREAK_SPACE_EM};
+use crate::ui::page_stand_in::NoteLook;
 use crate::ui::page_theme::{Color, PageTheme, BODY_FONTS, BODY_LINE_HEIGHT, BODY_SIZE_PX};
 
 /// Page units as Pango units.
@@ -209,7 +210,7 @@ impl Typesetter {
 
     /// The text of a chapter head, set at zoom 1.
     pub(super) fn head_attributes(&self, heading: &Heading) -> pango::AttrList {
-        let attributes = head_attributes(&heading.number, self.theme.ink_muted, BODY_SIZE_PX);
+        let attributes = head_attributes(heading, self.theme.ink_muted, BODY_SIZE_PX);
         attributes.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
         attributes
     }
@@ -238,10 +239,12 @@ impl Typesetter {
     }
 
     /// The look of a sketch, set at zoom 1.
-    pub(super) fn sketch_attributes(&self) -> pango::AttrList {
+    pub(super) fn sketch_attributes(&self, look: NoteLook) -> pango::AttrList {
         let list = pango::AttrList::new();
         list.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
-        list.insert(pango::AttrInt::new_style(pango::Style::Italic));
+        if look != NoteLook::Contents {
+            list.insert(pango::AttrInt::new_style(pango::Style::Italic));
+        }
         list.insert(ink(self.theme.ink_muted));
         let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
@@ -254,17 +257,30 @@ impl Typesetter {
         self.page.body_width() - side
     }
 
+    /// The lines of Contents that a page holds under the highest head
+    /// ([`Typesetter::head_space`] takes half of it at most).
+    fn contents_lines(&self) -> usize {
+        let one_title = units(head_reserve(BODY_SIZE_PX));
+        let room = self.body() - one_title.min(self.body() / 2);
+        let lines = room / units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        usize::try_from(lines).unwrap_or(1).max(1)
+    }
+
     /// The words of `sketch` that the page shows, cut at a word after
-    /// [`SKETCH_LINES`] lines, and their height.
+    /// [`SKETCH_LINES`] lines, or after a page of Contents, and their height.
     pub(super) fn sketch_words(&self, sketch: &Sketch) -> (String, i32) {
         let layout = pango::Layout::new(&self.context);
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_width(units(self.sketch_width(sketch.is_blank)));
-        layout.set_attributes(Some(&self.sketch_attributes()));
+        layout.set_attributes(Some(&self.sketch_attributes(sketch.look)));
         let mut words = sketch.text.clone();
         layout.set_text(&words);
         // The mark of the cut can need a line of its own: ends when all fits.
-        while let Some(line) = i32::try_from(SKETCH_LINES)
+        let most = match sketch.look {
+            NoteLook::Contents => self.contents_lines(),
+            NoteLook::Sketch | NoteLook::Prompt => SKETCH_LINES,
+        };
+        while let Some(line) = i32::try_from(most)
             .ok()
             .and_then(|line| layout.line_readonly(line))
         {
@@ -298,7 +314,9 @@ impl Typesetter {
         layout.set_justify(justified);
         match paragraph.setting {
             Setting::Indented => layout.set_indent(units(BODY_INDENT_EM * em)),
-            Setting::SceneBreak => layout.set_alignment(pango::Alignment::Center),
+            Setting::SceneBreak | Setting::Centred => {
+                layout.set_alignment(pango::Alignment::Center);
+            }
             _ => {}
         }
         layout.set_text(&display.text);

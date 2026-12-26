@@ -26,6 +26,7 @@ use gettextrs::gettext;
 use gtk::accessible::Property as AccessibleProperty;
 use gtk::prelude::*;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, InlineAtom, PlaceholderId};
+use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::chapter_registry::{ChapterRegistry, ChapterView};
@@ -81,6 +82,7 @@ pub(super) enum Piece {
 pub(super) struct ChapterPlan {
     pub(super) chapter: Uuid,
     pub(super) title: Option<String>,
+    pub(super) kind: ChapterKind,
     /// Book offset of the chapter's first scalar.
     pub(super) start: usize,
     /// The chapter's scalars, without the separator after it.
@@ -226,6 +228,7 @@ pub(super) fn plan_book(layouts: &[ChapterLayout]) -> BookPlan {
         chapters.push(ChapterPlan {
             chapter: layout.chapter,
             title: layout.title.clone(),
+            kind: layout.kind,
             start,
             len: lengths[index],
             pieces,
@@ -377,6 +380,7 @@ pub(super) fn fill(target: &RenderTarget<'_>, layouts: &[ChapterLayout]) {
                 start,
                 head: gtk::Label::new(chapter.title.as_deref()),
                 title: chapter.title.clone(),
+                kind: chapter.kind,
             },
         ));
     }
@@ -448,6 +452,7 @@ mod tests {
     use super::*;
     use stesura_core::editing_session::{EditOutcome, EditingSession};
     use stesura_core::manuscript::{BlockLayout, ParagraphStyle, Position};
+    use stesura_core::page_kind::ChapterKind;
     use stesura_core::storage::Library;
 
     use crate::ui::chapter_registry::ChapterTally;
@@ -522,6 +527,7 @@ mod tests {
     fn hand_layout(text: &str, blocks: Vec<BlockLayout>) -> ChapterLayout {
         ChapterLayout {
             chapter: Uuid::nil(),
+            kind: ChapterKind::Chapter,
             title: None,
             text: text.to_owned(),
             blocks,

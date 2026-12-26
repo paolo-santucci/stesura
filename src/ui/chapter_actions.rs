@@ -1,8 +1,9 @@
 //! Window actions for chapter operations (FR-29, FR-31 to FR-37).
 //!
-//! Seven actions, `win.rename-chapter`, `win.new-chapter`, `win.move-chapter-up`, `win.move-chapter-down`, `win.split-chapter`, `win.merge-previous` and `win.delete-chapter`,
+//! One window action for each command: rename, the kind of the page, a new page of
+//! any kind, move, split, merge and delete,
 //! and one entry point, [`ChapterActions::dispatch`], that the BOOK pane (new-chapter row,
-//! drag reorder, Move up and Move down entries) calls too, so every route to a
+//! drag reorder, Move Up and Move Down entries) calls too, so every route to a
 //! structural change runs the same code (FR-33).
 //!
 //! # Layers
@@ -40,13 +41,14 @@ use stesura_core::editing_session::{
     StructuralRequest,
 };
 use stesura_core::manuscript::Position;
+use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::edit_actions::StepRenderer;
 use super::rename_popover::RenamePopover;
 use super::undo_toast::UndoToast;
-use super::{before_input, chapter_label, cut_date, failure_text};
+use super::{before_input, chapter_label, cut_date, failure_text, page_menu};
 
 /// What the author asked for, before it is tied to the book as it is now.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,8 +58,12 @@ pub(super) enum ChapterCommand {
         chapter: Uuid,
         title: Option<String>,
     },
-    /// Insert an empty untitled chapter after the caret's chapter.
-    New,
+    /// Add an empty page of this kind; its place follows from the kind.
+    Add(ChapterKind),
+    /// Make the caret's page one of this kind.
+    SetKind(ChapterKind),
+    /// Number the chapters from 1 in each Part, or through the whole book.
+    NumberByPart(bool),
     /// Move the caret's chapter one place up.
     MoveUp,
     /// Move the caret's chapter one place down.
@@ -79,8 +85,6 @@ pub(super) struct Situation {
     pub(super) chapters: Vec<Uuid>,
     /// The caret, in the chapter's own scalar offsets.
     pub(super) caret: Position,
-    /// Scalars in the caret's chapter: where "New chapter" splits.
-    pub(super) caret_chapter_len: usize,
 }
 
 /// One session call, ready to run.
@@ -88,6 +92,8 @@ pub(super) struct Situation {
 pub(super) enum Resolved {
     /// `EditingSession::execute` with this request.
     Structural(StructuralRequest),
+    /// `EditingSession::add_page` for an author on the page `current`.
+    Add { kind: ChapterKind, current: Uuid },
     /// `EditingSession::join_at_boundary` with this key.
     Join(BoundaryKey),
     /// `EditingSession::delete_to_darlings` with this chapter.
@@ -118,7 +124,7 @@ pub(super) struct Sensitivity {
 /// The action names and the command each one asks for. Rename is not here: it
 /// opens the popover first and runs the command with the typed title.
 pub(super) const COMMAND_ACTIONS: [(&str, ChapterCommand); 6] = [
-    ("new-chapter", ChapterCommand::New),
+    ("new-chapter", ChapterCommand::Add(ChapterKind::Chapter)),
     ("move-chapter-up", ChapterCommand::MoveUp),
     ("move-chapter-down", ChapterCommand::MoveDown),
     ("split-chapter", ChapterCommand::Split),
@@ -128,6 +134,14 @@ pub(super) const COMMAND_ACTIONS: [(&str, ChapterCommand); 6] = [
 
 /// The name of the rename action.
 pub(super) const RENAME_ACTION: &str = "rename-chapter";
+/// Opens the menu of the kinds for the caret's page.
+pub(super) const KIND_ACTION: &str = "page-kind";
+/// Checked while the book numbers its chapters from 1 in each Part.
+pub(super) const NUMBER_BY_PART_ACTION: &str = "number-by-part";
+/// Adds a page; the target is the key of its kind.
+const ADD_ACTION: &str = "add-page";
+/// The kind of the caret's page; the state and the target are keys of kinds.
+const SET_KIND_ACTION: &str = "set-page-kind";
 
 /// Ties `command` to the book as it is now, or `None` when it does not apply:
 /// a move past either end, a merge of the first chapter, a delete of the only
@@ -145,10 +159,19 @@ pub(super) fn resolve(situation: &Situation, command: &ChapterCommand) -> Option
                 })
             })
         }
-        ChapterCommand::New => Some(Resolved::Structural(StructuralRequest::Split {
+        ChapterCommand::Add(kind) => Some(Resolved::Add {
+            kind: *kind,
+            current,
+        }),
+        ChapterCommand::SetKind(kind) => Some(Resolved::Structural(StructuralRequest::SetKind {
             chapter: current,
-            offset: situation.caret_chapter_len,
+            kind: *kind,
         })),
+        ChapterCommand::NumberByPart(by_part) => {
+            Some(Resolved::Structural(StructuralRequest::RestartNumbering {
+                by_part: *by_part,
+            }))
+        }
         ChapterCommand::MoveUp => {
             let destination = index.checked_sub(1)?;
             Some(Resolved::Structural(StructuralRequest::Reorder {
@@ -221,6 +244,10 @@ pub(super) fn perform(
             Some(step) => Ok(Performed::Done { step }),
             None => Ok(Performed::Unchanged),
         },
+        Resolved::Add { kind, current } => match session.add_page(kind, current)? {
+            Some(step) => Ok(Performed::Done { step }),
+            None => Ok(Performed::Unchanged),
+        },
         Resolved::Delete(chapter) => {
             match session.delete_to_darlings(chapter, cut_date::today())? {
                 Some(step) => Ok(Performed::Done { step }),
@@ -235,8 +262,7 @@ pub(super) fn perform(
 }
 
 impl Situation {
-    /// Reads the manifest order, the caret and the length of the caret's
-    /// chapter from the editor. `None` when the session or the registry is
+    /// Reads the manifest order and the caret from the editor. `None` when the session or the registry is
     /// borrowed (a signal arrived in the middle of a call) or cannot place the
     /// caret; the caller then keeps what it showed.
     fn read(editor: &BookEditor) -> Option<Self> {
@@ -253,12 +279,7 @@ impl Situation {
         let registry = editor.registry().try_borrow().ok()?;
         let spans = registry.tally().spans();
         let caret = spans.position(offset).ok()?;
-        let caret_chapter_len = spans.span(caret.chapter)?.len();
-        Some(Self {
-            chapters,
-            caret,
-            caret_chapter_len,
-        })
+        Some(Self { chapters, caret })
     }
 }
 
@@ -274,11 +295,13 @@ pub(super) struct ChapterActions {
     /// The chapter the rename popover is open for.
     renaming: Cell<Option<Uuid>>,
     popover: RenamePopover,
+    /// "Page Kind…", filled each time it opens.
+    kinds: gtk::PopoverMenu,
     actions: Vec<(&'static str, gio::SimpleAction)>,
 }
 
 impl ChapterActions {
-    /// Adds the seven `<name>` actions to `map` (the window, so they are
+    /// Adds the `<name>` actions to `map` (the window, so they are
     /// `win.<name>`) and keeps their sensitivity in step with the caret.
     ///
     /// Accelerators are not set here: `accelerators.rs` owns the table.
@@ -309,7 +332,8 @@ impl ChapterActions {
                 }
             });
 
-            let mut actions = Vec::with_capacity(COMMAND_ACTIONS.len() + 1);
+            let mut actions = Vec::with_capacity(COMMAND_ACTIONS.len() + 5);
+            actions.extend(kind_actions(weak));
             let rename = gio::SimpleAction::new(RENAME_ACTION, None);
             rename.connect_activate({
                 let weak = weak.clone();
@@ -338,6 +362,7 @@ impl ChapterActions {
                 render,
                 renaming: Cell::new(None),
                 popover,
+                kinds: kinds_popover(editor),
                 actions,
             }
         });
@@ -365,6 +390,15 @@ impl ChapterActions {
                 };
                 if let Some(editor) = this.editor.upgrade() {
                     this.ask_title(&editor, chapter, Some(&place));
+                }
+            }
+        });
+        // Undo changes the kind of a page and leaves the caret where it is.
+        editor.connect_chrome_refreshed({
+            let weak = Rc::downgrade(&this);
+            move || {
+                if let Some(this) = weak.upgrade() {
+                    this.refresh_sensitivity();
                 }
             }
         });
@@ -405,15 +439,15 @@ impl ChapterActions {
             return;
         };
         self.undo_toast.dismiss();
-        // Read before the call: a deletion takes the title with the chapter.
-        let title = editor
-            .session()
-            .borrow()
-            .manifest()
-            .chapters
-            .iter()
-            .find(|chapter| chapter.id == situation.caret.chapter)
-            .and_then(|chapter| chapter.title.clone());
+        // Read before the call: a deletion takes the title with the page.
+        let page = {
+            let session = editor.session().borrow();
+            let mut pages = session.manuscript().chapters().iter();
+            let page = pages.find(|page| page.id() == situation.caret.chapter);
+            let role = session.manuscript().role_of(situation.caret.chapter);
+            let page = page.zip(role);
+            page.map(|(page, role)| (role.kind, chapter_label::list_title(role, page.title())))
+        };
         let (result, kept) = {
             let mut session = editor.session().borrow_mut();
             let before = session.manuscript().items().darlings().len();
@@ -429,20 +463,35 @@ impl ChapterActions {
                 (editor.page().toast)(&failure_text::boundary_refusal(&reason));
             }
             Ok(Performed::Done { step }) => {
-                // A rename leaves the text as it is; the chrome follows the manifest.
-                if !matches!(command, ChapterCommand::Rename { .. }) {
+                // These leave the text as it is; the chrome follows the manifest.
+                let is_text_same = matches!(
+                    command,
+                    ChapterCommand::Rename { .. } | ChapterCommand::NumberByPart(_)
+                );
+                if !is_text_same {
                     self.show_step(&editor, &step);
                 }
                 editor.pump().rearm();
                 editor.refresh_chrome();
                 editor.verify_full();
                 match command {
-                    ChapterCommand::Delete => self.offer_undo(&editor, title.as_deref(), kept),
+                    ChapterCommand::Delete => {
+                        if let Some((kind, title)) = page {
+                            self.offer_undo(&editor, kind, &title, kept);
+                        }
+                    }
                     // Their result is in the text, with the caret in it.
-                    ChapterCommand::New | ChapterCommand::Split | ChapterCommand::MergePrevious => {
+                    ChapterCommand::Add(_)
+                    | ChapterCommand::Split
+                    | ChapterCommand::MergePrevious => {
                         editor.show_manuscript();
                         // The row of the BOOK pane took the focus with the click.
                         editor.surface().text().grab_focus();
+                        if let ChapterCommand::Add(kind) = command {
+                            if let Some(message) = page_menu::added(kind) {
+                                self.undo_toast.offer(&editor.view().buffer(), &message);
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -485,17 +534,37 @@ impl ChapterActions {
         let Some(situation) = Situation::read(&editor) else {
             return;
         };
-        // The popover points at the head of the chapter on its sheet.
-        editor.show_manuscript();
-        let chapter = situation.caret.chapter;
-        let index = situation.chapters.iter().position(|id| *id == chapter);
-        // The popover points at the heading of the chapter, or at the edge of the
-        // page while that is out of sight.
-        let area = &editor.page().area;
-        let place = index
-            .and_then(|index| editor.surface().heading_area(index))
-            .map(|heading| area.within(&heading));
-        self.ask_title(&editor, chapter, place.as_ref());
+        let place = heading_place(&editor, &situation);
+        self.ask_title(&editor, situation.caret.chapter, place.as_ref());
+    }
+
+    /// Opens the menu of the kinds for the caret's page. A kind that would hide
+    /// its text is left out: Contents is generated, so it takes no words, and a
+    /// book has one.
+    fn begin_kind(&self) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let Some(situation) = Situation::read(&editor) else {
+            return;
+        };
+        let can_be_contents = {
+            let session = editor.session().borrow();
+            let manuscript = session.manuscript();
+            let own = situation.caret.chapter;
+            let mut others = manuscript.chapters().iter().filter(|page| page.id() != own);
+            manuscript.chapter_len(own).is_ok_and(|len| len == 0)
+                && others.all(|page| page.kind() != ChapterKind::Contents)
+        };
+        let action = format!("win.{SET_KIND_ACTION}");
+        let menu = page_menu::kinds_menu(&action, |kind| {
+            kind != ChapterKind::Contents || can_be_contents
+        });
+        self.kinds.set_menu_model(Some(&menu));
+        if let Some(place) = heading_place(&editor, &situation) {
+            self.kinds.set_pointing_to(Some(&place));
+        }
+        self.kinds.popup();
     }
 
     /// Opens the rename popover at `place` with the title `chapter` has now.
@@ -533,29 +602,131 @@ impl ChapterActions {
             return;
         };
         let can = sensitivity(&situation);
+        let (kind, by_part) = {
+            let Ok(session) = editor.session().try_borrow() else {
+                return;
+            };
+            let Some(role) = session.manuscript().role_of(situation.caret.chapter) else {
+                return;
+            };
+            (role.kind, session.manifest().book.restart_numbering_by_part)
+        };
         for (name, action) in &self.actions {
             let enabled = match *name {
                 "move-chapter-up" => can.move_up,
                 "move-chapter-down" => can.move_down,
                 "merge-previous" => can.merge_previous,
                 "delete-chapter" => can.delete,
+                // The choice is about the Parts, so it is offered on one of them.
+                NUMBER_BY_PART_ACTION => kind == ChapterKind::Part,
                 _ => true,
             };
+            match *name {
+                SET_KIND_ACTION => action.set_state(&kind.key().to_variant()),
+                NUMBER_BY_PART_ACTION => action.set_state(&by_part.to_variant()),
+                _ => {}
+            }
             action.set_enabled(enabled);
         }
     }
 
-    /// Offers Undo for a deletion: with `kept` the text of the chapter is in
-    /// the Darlings, and the toast says so.
-    fn offer_undo(&self, editor: &BookEditor, title: Option<&str>, kept: bool) {
+    /// Offers Undo for the deletion of a page: with `kept` its text is in the
+    /// Darlings, and the toast says so.
+    fn offer_undo(&self, editor: &BookEditor, kind: ChapterKind, title: &str, kept: bool) {
         let message = if kept {
-            gettext("“{title}” moved to Darlings")
-                .replace("{title}", &chapter_label::list_title(title))
-        } else {
+            gettext("“{title}” moved to Darlings").replace("{title}", title)
+        } else if kind.tells_story() {
             gettext("Chapter deleted")
+        } else {
+            gettext("Page deleted")
         };
         self.undo_toast.offer(&editor.view().buffer(), &message);
     }
+}
+
+/// Where a popover about the caret's page points: at its heading, or `None`
+/// while that is out of sight.
+fn heading_place(editor: &BookEditor, situation: &Situation) -> Option<gtk::gdk::Rectangle> {
+    // The heading is on the sheet, so the text must be on screen.
+    editor.show_manuscript();
+    let mut pages = situation.chapters.iter();
+    let index = pages.position(|id| *id == situation.caret.chapter)?;
+    let heading = editor.surface().heading_area(index)?;
+    Some(editor.page().area.within(&heading))
+}
+
+/// The popover of "Page Kind…", which gives the focus back to the page.
+fn kinds_popover(editor: &Rc<BookEditor>) -> gtk::PopoverMenu {
+    let area = &editor.page().area;
+    let popover = gtk::PopoverMenu::from_model(None::<&gio::Menu>);
+    popover.set_parent(area);
+    popover.set_widget_name("page-kinds");
+    popover.update_property(&[gtk::accessible::Property::Label(&gettext("Page Kind"))]);
+    area.connect_destroy({
+        let popover = popover.clone();
+        move |_| popover.unparent()
+    });
+    let editor = Rc::downgrade(editor);
+    popover.connect_closed(move |_| {
+        if let Some(editor) = editor.upgrade() {
+            editor.page().area.grab_focus();
+        }
+    });
+    popover
+}
+
+/// The actions about the kind of a page, which take a target or have a state.
+fn kind_actions(weak: &Weak<ChapterActions>) -> [(&'static str, gio::SimpleAction); 4] {
+    let key = gtk::glib::VariantTy::STRING;
+    let open = gio::SimpleAction::new(KIND_ACTION, None);
+    open.connect_activate({
+        let weak = weak.clone();
+        move |_, _| {
+            // The menu that ran the action closes first, and its popover gives the
+            // focus back.
+            let weak = weak.clone();
+            before_input::run(move || {
+                if let Some(this) = weak.upgrade() {
+                    this.begin_kind();
+                }
+            });
+        }
+    });
+    let add = gio::SimpleAction::new(ADD_ACTION, Some(key));
+    add.connect_activate({
+        let weak = weak.clone();
+        move |_, target| {
+            if let (Some(this), Some(kind)) = (weak.upgrade(), page_menu::kind_of(target)) {
+                this.dispatch(ChapterCommand::Add(kind));
+            }
+        }
+    });
+    let initial = ChapterKind::default().key().to_variant();
+    let set = gio::SimpleAction::new_stateful(SET_KIND_ACTION, Some(key), &initial);
+    set.connect_activate({
+        let weak = weak.clone();
+        move |_, target| {
+            if let (Some(this), Some(kind)) = (weak.upgrade(), page_menu::kind_of(target)) {
+                this.dispatch(ChapterCommand::SetKind(kind));
+            }
+        }
+    });
+    let by_part = gio::SimpleAction::new_stateful(NUMBER_BY_PART_ACTION, None, &false.to_variant());
+    by_part.connect_activate({
+        let weak = weak.clone();
+        move |action, _| {
+            let is_on = action.state().and_then(|state| state.get::<bool>());
+            if let (Some(this), Some(is_on)) = (weak.upgrade(), is_on) {
+                this.dispatch(ChapterCommand::NumberByPart(!is_on));
+            }
+        }
+    });
+    [
+        (KIND_ACTION, open),
+        (ADD_ACTION, add),
+        (SET_KIND_ACTION, set),
+        (NUMBER_BY_PART_ACTION, by_part),
+    ]
 }
 
 #[cfg(test)]
@@ -610,7 +781,6 @@ mod tests {
         Situation {
             chapters: order(rig),
             caret: Position { chapter, offset },
-            caret_chapter_len: rig.session.manuscript().chapter_len(chapter).unwrap(),
         }
     }
 
@@ -689,12 +859,45 @@ mod tests {
     }
 
     #[test]
-    fn new_chapter_splits_at_the_end_of_the_current_one() {
+    fn a_new_chapter_goes_after_the_current_one() {
         let mut rig = rig(&[A, B, C]);
         let (before_order, before_text) = (order(&rig), text(&rig));
-        run(&mut rig, 1, 1, ChapterCommand::New);
+        run(&mut rig, 1, 1, ChapterCommand::Add(ChapterKind::Chapter));
         assert_eq!(text(&rig), "alfa\nxyzw\n\ngamma");
         assert_eq!(order(&rig).len(), 4);
+        assert_one_undo(&mut rig, &before_order, &before_text);
+    }
+
+    #[test]
+    fn the_kind_of_a_page_changes_in_one_step_and_keeps_its_text() {
+        let mut rig = rig(&[A, B, C]);
+        let (before_order, before_text) = (order(&rig), text(&rig));
+        run(
+            &mut rig,
+            0,
+            0,
+            ChapterCommand::SetKind(ChapterKind::Dedication),
+        );
+        let kinds = |rig: &Rig| -> Vec<ChapterKind> {
+            let pages = rig.session.manuscript().chapters().iter();
+            pages.map(|page| page.kind()).collect()
+        };
+        assert_eq!(kinds(&rig)[0], ChapterKind::Dedication);
+        assert_eq!(text(&rig), before_text);
+        assert_one_undo(&mut rig, &before_order, &before_text);
+        assert_eq!(kinds(&rig)[0], ChapterKind::Chapter);
+    }
+
+    #[test]
+    fn a_dedication_is_added_at_the_front_with_the_caret_on_it() {
+        let mut rig = rig(&[A, B]);
+        let (before_order, before_text) = (order(&rig), text(&rig));
+        let added = ChapterCommand::Add(ChapterKind::Dedication);
+        let Performed::Done { step } = run(&mut rig, 1, 2, added) else {
+            panic!("adding a page is one history step");
+        };
+        assert_eq!(order(&rig)[0], step.caret.chapter);
+        assert_eq!(text(&rig), "\nalfa\nxyzw");
         assert_one_undo(&mut rig, &before_order, &before_text);
     }
 
@@ -797,7 +1000,7 @@ mod tests {
         assert!(resolve(&single, &ChapterCommand::MoveUp).is_none());
         assert!(resolve(&single, &ChapterCommand::MoveDown).is_none());
         assert!(resolve(&single, &ChapterCommand::MergePrevious).is_none());
-        assert!(resolve(&single, &ChapterCommand::New).is_some());
+        assert!(resolve(&single, &ChapterCommand::Add(ChapterKind::Part)).is_some());
         assert!(resolve(&single, &ChapterCommand::Split).is_some());
 
         let three = rig(&[A, B, C]);
@@ -843,7 +1046,9 @@ mod tests {
                 .iter()
                 .find(|entry| entry.action == format!("win.{name}"))
         };
-        for name in std::iter::once(RENAME_ACTION).chain(COMMAND_ACTIONS.iter().map(|(n, _)| *n)) {
+        let others = [RENAME_ACTION, KIND_ACTION, NUMBER_BY_PART_ACTION];
+        let commands = COMMAND_ACTIONS.iter().map(|(name, _)| *name);
+        for name in others.into_iter().chain(commands) {
             assert!(in_table(name).is_some(), "{name} has no table entry");
         }
         for name in ["move-chapter-up", "move-chapter-down"] {

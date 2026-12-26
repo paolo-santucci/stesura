@@ -17,7 +17,7 @@
 
 use super::super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::super::format_tags::{
-    tag_spans, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
+    tag_spans, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
     SCENE_BREAK, STRIKE, UNDERLINE,
 };
 use super::{chapter_pieces, insert_pieces, Piece};
@@ -35,7 +35,8 @@ const REVEAL_MARK: &str = "stesura-reveal";
 
 /// Tags that follow the layout of a chapter and are therefore cleared and
 /// applied again when a chapter is retagged.
-const LAYOUT_TAGS: [&str; 11] = [
+const LAYOUT_TAGS: [&str; 12] = [
+    CENTRED,
     INDENT_NONE,
     INDENT,
     FLUSH,
@@ -51,7 +52,7 @@ const LAYOUT_TAGS: [&str; 11] = [
 
 /// Tags of whole paragraphs: their range includes the separator the paragraph
 /// owns.
-const PARAGRAPH_TAGS: [&str; 5] = [INDENT_NONE, INDENT, FLUSH, POETRY, SCENE_BREAK];
+const PARAGRAPH_TAGS: [&str; 6] = [INDENT_NONE, INDENT, FLUSH, CENTRED, POETRY, SCENE_BREAK];
 
 /// The registry and the buffer disagree, or the report does not fit them. The
 /// caller reads the projection again (`verify_full`).
@@ -442,6 +443,7 @@ fn write_ops(
                                 start: mark,
                                 head: gtk::Label::new(layout.title.as_deref()),
                                 title: layout.title.clone(),
+                                kind: layout.kind,
                             },
                         ));
                     }
@@ -489,8 +491,14 @@ fn finish(
             buffer.delete_mark(mark);
         }
     }
+    // A page that became one of another kind keeps its text and is set anew.
+    let mut written: Vec<Uuid> = Vec::new();
     for layout in request.layouts {
         if let Some(view) = reg.view_mut(layout.chapter) {
+            if view.kind != layout.kind {
+                view.kind = layout.kind;
+                written.push(layout.chapter);
+            }
             if view.title != layout.title {
                 view.title.clone_from(&layout.title);
                 view.head.set_label(layout.title.as_deref().unwrap_or(""));
@@ -506,7 +514,6 @@ fn finish(
     if buffer_len != spans.len() {
         return Err(RenderMismatch);
     }
-    let mut written: Vec<Uuid> = Vec::new();
     for op in ops {
         match op {
             WriteOp::Replace { chapter, .. } | WriteOp::Insert { chapter, .. } => {
@@ -951,6 +958,7 @@ pub(super) mod tests {
                     start: mark,
                     head: gtk::Label::new(None),
                     title: None,
+                    kind: chapter.kind(),
                 },
             );
         }

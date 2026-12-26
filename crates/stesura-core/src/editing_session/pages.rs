@@ -209,7 +209,8 @@ mod tests {
             chapter: contents,
             offset: 0,
         };
-        assert!(f.session.replace(typed(start, start, "x")).is_err());
+        let typed = f.session.replace(typed(start, start, "x"));
+        assert!(matches!(typed, Err(Error::GeneratedContents)));
         assert!(matches!(
             Fixture::rejected(f.session.add_page(Contents, first)),
             Error::InvalidStructuralEdit

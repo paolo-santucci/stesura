@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 use gtk::glib;
 use gtk::prelude::*;
+use stesura_core::page_kind::ChapterKind;
 use stesura_core::Result;
 use uuid::Uuid;
 
@@ -260,7 +261,7 @@ impl Workspace {
                     .upgrade()
                     .and_then(|state| state.chapter_actions());
                 if let Some(actions) = actions {
-                    actions.dispatch(ChapterCommand::New);
+                    actions.dispatch(ChapterCommand::Add(ChapterKind::Chapter));
                 }
             }),
         }

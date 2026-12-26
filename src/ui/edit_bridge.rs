@@ -557,6 +557,7 @@ mod tests {
     use super::*;
     use std::collections::VecDeque;
     use stesura_core::editing_session::EditingSession;
+    use stesura_core::page_kind::ChapterKind;
     use stesura_core::storage::Library;
     use uuid::Uuid;
 
@@ -808,6 +809,7 @@ mod tests {
         };
         let layout = ChapterLayout {
             chapter: Uuid::nil(),
+            kind: ChapterKind::Chapter,
             title: None,
             text: "aaaa\nbbbb\ncccc".to_owned(),
             blocks: vec![block(0..4), block(5..9), block(10..14)],

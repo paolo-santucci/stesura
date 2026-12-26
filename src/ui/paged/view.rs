@@ -829,8 +829,18 @@ impl PagedView {
     /// The area of the heading of chapter `index`, in the coordinates of the widget.
     pub(super) fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {
         let heads = self.imp().heads.borrow();
-        let bounds = heads.get(index)?.label.compute_bounds(self)?;
-        Some(rectangle(&bounds))
+        let label = &heads.get(index)?.label;
+        if label.is_visible() {
+            return Some(rectangle(&label.compute_bounds(self)?));
+        }
+        // A page without a heading: the top of its text.
+        let desk = self.imp().desk.get()?;
+        let (left, top) = self.scroll_offset();
+        let pages = self.pages().borrow();
+        let (x, y) = desk.body_origin(pages.first_page(index));
+        let width = pages.typesetter().page().body_width() * desk.scale();
+        let (x, y) = ((x - left).round() as i32, (y - top).round() as i32);
+        Some(gdk::Rectangle::new(x, y, width.round() as i32, 1))
     }
 
     // --- Headings ---------------------------------------------------------------
@@ -856,6 +866,7 @@ impl PagedView {
             if head.heading.as_ref() == Some(heading) {
                 continue;
             }
+            head.label.set_visible(!heading.is_empty());
             head.label.set_text(&heading.text());
             let look = pages.typesetter().head_attributes(heading);
             head.label.set_attributes(Some(&look));

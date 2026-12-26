@@ -9,7 +9,7 @@
 //! [`ChapterHeads::place`]. Nothing here runs on a frame tick.
 //!
 //! Each label exposes the accessible role `heading` at level 1. Its text is
-//! [`chapter_label::heading`]: the number in words in small spaced capitals, and
+//! [`super::chapter_label::heading`]: the number in words in small spaced capitals, and
 //! the title under it when the chapter has one (mockup 01).
 //!
 //! A click or a tap on a head asks for the title of its chapter (TIT-02): the
@@ -24,7 +24,7 @@
 //! fixed height for the number and a one-line title: a title that wraps grows
 //! into the reserved 2 em and, when long enough, over the first lines.
 
-use super::chapter_label::{self, Heading};
+use super::chapter_label::Heading;
 use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
 use gettextrs::gettext;
 use gtk::prelude::*;
@@ -83,11 +83,12 @@ pub(super) fn heading_label() -> gtk::Label {
 }
 
 /// How a head is drawn, for a font of `em` pixels that the attributes do not name:
-/// the title at 1.6 times its size, the `number` over it small and spaced.
-pub(super) fn head_attributes(number: &str, colour: Color, em: f64) -> pango::AttrList {
+/// the title at 1.6 times its size, the number over it small and spaced.
+pub(super) fn head_attributes(heading: &Heading, colour: Color, em: f64) -> pango::AttrList {
     let channel = |value: u8| u16::from(value) * 257;
     // The attributes of the number stop at its last byte; the title and
     // the line break before it take the head size.
+    let number = heading.number.as_deref().unwrap_or_default();
     let number_end = u32::try_from(number.len()).unwrap_or(u32::MAX);
     let attributes = pango::AttrList::new();
     attributes.insert(pango::AttrColor::new_foreground(
@@ -190,30 +191,27 @@ impl ChapterHeads {
     }
 
     /// Makes the overlays match `chapters`, in order: removes the heads of
-    /// chapters that are gone, adds the new ones and updates the titles. A
-    /// `None` title is an untitled chapter. Call `place` afterwards.
+    /// chapters that are gone, adds the new ones and updates the headings. Call `place` afterwards.
     ///
     /// This runs after every key. A head that reads as before is not touched:
     /// giving a label its text or its attributes again, even the same ones,
     /// drops its measured size, and the view then measures the heads of the
     /// whole book in the next frame (NFR-01).
-    pub(super) fn set_titles(&mut self, chapters: &[(Uuid, Option<String>)]) {
+    pub(super) fn set_titles(&mut self, chapters: &[(Uuid, Heading)]) {
         let mut next = Vec::with_capacity(chapters.len());
         // Walk the new chapter list once; reuse the label of a known id so a
         // rename does not recreate the widget, and build one for a new id.
-        for (index, (chapter, title)) in chapters.iter().enumerate() {
-            let heading = chapter_label::heading(index + 1, title.as_deref());
+        for (chapter, heading) in chapters {
             let known = self.heads.iter().position(|head| head.chapter == *chapter);
             let (label, at) = match known.map(|index| self.heads.remove(index)) {
-                Some(head) if head.heading == heading => {
+                Some(head) if head.heading == *heading => {
                     next.push(head);
                     continue;
                 }
                 Some(head) => (head.label, head.at),
                 None => match self.spare.pop() {
                     Some(label) => {
-                        // A new label is visible and parked until `place`; so is a reused one.
-                        label.label.set_visible(true);
+                        // A new label is parked until `place`; so is a reused one.
                         self.view.move_overlay(&label.label, 0, PARKED_Y);
                         (label, (0, PARKED_Y))
                     }
@@ -225,13 +223,15 @@ impl ChapterHeads {
                 },
             };
             label.chapter.set(*chapter);
+            // A page without a heading has none for a screen reader either.
+            label.label.set_visible(!heading.is_empty());
             label.label.set_label(&heading.text());
             label
                 .label
                 .update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
             let head = Head {
                 chapter: *chapter,
-                heading,
+                heading: heading.clone(),
                 label,
                 at,
             };
@@ -338,7 +338,7 @@ impl ChapterHeads {
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self, head: &Head) {
         let em = BODY_SIZE_PX * self.zoom;
-        let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
+        let attributes = head_attributes(&head.heading, self.ink_muted, em);
         head.label.label.set_attributes(Some(&attributes));
     }
 }

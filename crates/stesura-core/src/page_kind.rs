@@ -80,8 +80,15 @@ impl ChapterKind {
         )
     }
 
-    /// The key of the kind in the manifest.
-    pub(crate) const fn key(self) -> &'static str {
+    /// Whether the text of the page stands in the middle of its lines.
+    #[must_use]
+    pub const fn is_centred(self) -> bool {
+        matches!(self, Self::Dedication | Self::Epigraph)
+    }
+
+    /// The key of the kind, in the manifest and wherever a kind is a word.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
         match self {
             Self::Chapter => "chapter",
             Self::UnnumberedChapter => "unnumbered-chapter",

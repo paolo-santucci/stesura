@@ -15,6 +15,7 @@ use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gdk, gio, glib};
 use stesura_core::features::FeatureRegistry;
+use stesura_core::page_kind::PageRole;
 use uuid::Uuid;
 
 use super::accelerators::{page_shortcuts, Scope, Section, SHORTCUTS};
@@ -892,14 +893,14 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let chapters: Vec<(Uuid, String)> = editor
-            .session()
-            .borrow()
-            .manifest()
-            .chapters
-            .iter()
-            .map(|chapter| (chapter.id, chapter.title.clone().unwrap_or_default()))
-            .collect();
+        let chapters: Vec<(Uuid, PageRole, String)> = {
+            let session = editor.session().borrow();
+            let pages = session.manifest().chapters.iter();
+            pages
+                .zip(session.manuscript().page_roles())
+                .map(|(page, role)| (page.id, role, page.title.clone().unwrap_or_default()))
+                .collect()
+        };
         // The borrow ends before the places are read: they are the callers' own.
         let source = self.places.borrow().clone();
         let places = source.map(|places| places()).unwrap_or_default();

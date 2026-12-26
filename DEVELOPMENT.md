@@ -2065,3 +2065,21 @@ On the accessibility bus of the container a script found the page as a text, wit
 **Not run.** Orca, IBus, real GNOME Wayland, fractional scaling, a touch screen, Flatpak (CI decides).
 
 **Next step.** Owner check 2.
+
+## Typing in the continuous editor on a long book (2026-12-26)
+
+Requirement IDs: NFR-01, FR-80; plan Milestone 12 (hardening), risk R-02.
+
+**Cause.** After every key `ChapterHeads::set_titles` gave the label of every chapter head its text and attributes again. GTK drops the measured size of a label that is written, even with the same values, so each frame measured the heads of the whole book: 84 % of the processor time on 100 chapters.
+
+**Change.** `src/ui/chapter_heads.rs`: a head that reads as before is not touched. A new, renamed or renumbered head, and a change of zoom or theme, are written as before. No change on screen.
+
+**Test.** The application smoke, scenario "input path", counts the writes of the heads while a letter is typed and wants none. Seen red without the change (3 writes for 3 chapters) and green with it.
+
+**Measurements.** [docs/testing/continuous-typing-measurements.md](docs/testing/continuous-typing-measurements.md): 150,000 words, same machine, three runs of each build in turn. p95 from a key to the screen went from 109.708-114.450 ms to 17.595-18.354 ms, limit 50 ms. The virtual display is not the cause: drawing was 6 % of the samples, and two renderers gave the same figures. This closes the open point of the Milestone 10 checkpoint.
+
+**Mockup check.** Not made: the change alters no screen.
+
+**Not run.** Owner hardware, real GNOME on Wayland, Orca, Flatpak (CI decides).
+
+**Next step.** The candidate of Milestone 12.

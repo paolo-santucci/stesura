@@ -97,3 +97,5 @@ The continuous editor does not meet NFR-01 here: p95 95.452, 98.768 and 97.509 m
 The page views did not cause it. The build of commit b5367b3, before any change of Milestone 10, was measured on the same machine on the same day: p50 between 83 and 86 ms, p95 between 96 and 138 ms.
 
 This is an open point for the hardening of Milestone 12, not a pass. Whether it is felt on real hardware is for owner check 2.
+
+**Closed on 2026-12-26.** The cause was found and fixed: [continuous-typing-measurements.md](continuous-typing-measurements.md).

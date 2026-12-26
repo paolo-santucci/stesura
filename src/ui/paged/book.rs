@@ -181,7 +181,7 @@ impl BookPages {
                 let section = outline
                     .as_ref()
                     .and_then(|chapter| chapter.section_at(sketch.start))
-                    .map_or(0, |section| section.place.index);
+                    .map_or(0, |section| section.ordinal);
                 found.push(NamedSketch {
                     sketch: Sketch::from(sketch),
                     name: sketch_name(&section_name(index + 1, section)),

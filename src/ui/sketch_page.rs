@@ -175,8 +175,7 @@ fn notes_of(editor: &BookEditor) -> Vec<PageNote> {
         let index = manuscript
             .outline_of(sketch.chapter)?
             .section_at(sketch.start)?
-            .place
-            .index;
+            .ordinal;
         Some(PageNote {
             section: sketch.section,
             chapter,

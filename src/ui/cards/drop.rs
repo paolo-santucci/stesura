@@ -170,7 +170,7 @@ pub(super) fn edit(
         }
         (Line::Section(from), Edge::Above | Edge::Below) => {
             let before = slot.group + usize::from(hit.edge == Edge::Below);
-            if outline[own].sections.len() < 2 {
+            if outline[own].parts < 2 {
                 return move_chapter(from.chapter, own, before);
             }
             // Nothing is above the first chapter that the section could follow.
@@ -182,12 +182,9 @@ pub(super) fn edit(
         }
         (Line::Section(from), Edge::Into) => move_section(from, end_of(target)),
         (Line::Section(from), edge) => {
-            let index = slot.section? + usize::from(edge == Edge::After);
-            let to = SectionPlace {
-                chapter: target.id,
-                index,
-            };
-            move_section(from, to)
+            let beside = target.sections.get(slot.section?)?.place;
+            let index = beside.index + usize::from(edge == Edge::After);
+            move_section(from, SectionPlace { index, ..beside })
         }
     }
 }
@@ -230,6 +227,7 @@ mod tests {
         let id = Uuid::new_v4();
         let section = |index| OutlineSection {
             place: SectionPlace { chapter: id, index },
+            ordinal: index,
             id: None,
             start: 0,
             words: 1,
@@ -244,6 +242,7 @@ mod tests {
             sketch: String::new(),
             opening: "one".to_owned(),
             sections: (0..sections).map(section).collect(),
+            parts: sections.max(1),
         }
     }
 
@@ -301,6 +300,28 @@ mod tests {
         assert_eq!(drop(3, 1.8), to(0, 2), "the space after the last card");
         assert_eq!(drop(6, 0.2), to(2, 0));
         assert_eq!(drop(7, 0.8), to(2, 2));
+    }
+
+    #[test]
+    fn a_section_stays_after_the_text_that_is_the_own_of_the_chapter() {
+        let mut board = board();
+        let chapter = &mut board.outline[2];
+        chapter.parts = 3;
+        for section in &mut chapter.sections {
+            section.place.index += 1;
+        }
+        let from = board.at(0, 0);
+        let drop = |card, across| board.drop(Line::Section(from), card, across, 0.5);
+        let to = |index| {
+            Some(Edit::MoveSection {
+                from,
+                to: board.at(2, index),
+            })
+        };
+        // Cards: 5 is the chapter, 6 and 7 its sections.
+        assert_eq!(drop(6, 0.2), to(1));
+        assert_eq!(drop(7, 0.8), to(3));
+        assert_eq!(drop(5, 0.5), to(3));
     }
 
     #[test]

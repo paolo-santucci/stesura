@@ -612,7 +612,7 @@ lanes: [10-A layout core, 10-B widget input, 10-C widget accessible text, 10-D p
 **Phase transition criteria**:
 - [x] MC-01 — The fixture PDF has the expected pages, embedded fonts and selectable text, and the preview matches it.
 - [x] MC-02 — Export is cancellable and never overwrites silently.
-- [ ] MC-03 — The export runs offline inside the Flatpak sandbox smoke.
+- [x] MC-03 — The export runs offline inside the Flatpak sandbox smoke.
 - [x] MC-04 — The mockup check of spec §5.4 is recorded as "no mockup", or against a mockup the owner approved for this milestone.
 
 **SP generation brief**:

@@ -22,6 +22,7 @@ use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, end_group, manifest_ids,
     place_caret, run_loop_for, settle, wait_until, Rig,
 };
+use super::new_page::{assert_glide, scroll_values};
 use super::spelling::tagged;
 use super::structure::{come_back_from_the_structure, fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
@@ -565,8 +566,11 @@ fn new_pages_come_to_the_window(app: &adw::Application) {
             place_caret(&editor, 4);
             editor.surface().reveal_caret();
             run_loop_for(Duration::from_millis(200));
-            act(&rig.window, "new-chapter");
+            let way = scroll_values(&editor, || act(&rig.window, "new-chapter"));
             assert_new_page(&editor, &format!("{layout} at {zoom}"));
+            if zoom == 1.0 {
+                assert_glide(&way, layout);
+            }
             act(&rig.window, "undo");
 
             place_caret(&editor, 4);

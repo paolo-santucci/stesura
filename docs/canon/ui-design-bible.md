@@ -258,7 +258,7 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
 | Empty section with a sketch (OUT-08) | The sketch stands on the empty line: body font italic, `page.ink-muted`, `type.body.line-height`; the caret is in front of it. Hidden while an input method composes there. |
 | Section being written from its sketch (OUT-08) | The sketch goes 0.5 em under the last paragraph of the section and moves down with it. "Dismiss" at the end of its first line, 0.8 em in `page.ink-muted`, or Shift+Ctrl+K, takes it off the page; it stays in the other views. |
-| New chapter | Whichever command made it, its page comes to the middle of the window with the caret on its first line and the focus in the text. In the continuous view the sheet has `page.desk-top` of desk above it and below it. A page taller than the window shows its top. Owner decision of 26 December 2026. |
+| New chapter | Whichever command made it, its page comes to the middle of the window with the caret on its first line and the focus in the text. In the continuous view the sheet has `page.desk-top` of desk above it and below it. A page taller than the window shows its top. The window glides there with `motion.page`. Owner decisions of 26 December 2026. |
 | Saving error | Never on the page; see 6.8. |
 
 <!-- CANON GAP (M8, OUT-08): no mockup shows the sketch on the page. Decision: 2026-12-26, assumed: the two states above; a sketch written for a section that already has text does not appear on the page; dismissing is saved with the book and is one Undo step; it does not depend on the Cards feature. -->
@@ -387,9 +387,12 @@ Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read
 |---|---|---|
 | `motion.fast` | 150 ms, ease-out | Focus-mode dimming, hover overlays |
 | `motion.base` | 250 ms, ease-out-cubic | View changes (NEO's fade), pane reveal (Libadwaita default) |
+| `motion.page` | 500 ms, ease-in-out | The window going to the page of a new chapter; from more than three windows off it starts three windows off |
 | `motion.dim` | 400 ms, ease-in-out, after 1.5 s of typing | Periphery dimming (UX-15); restoring is instant |
 
-Nothing animates while the author types, except the caret and the one-time periphery dimming. With animations disabled every transition is instant. No motion carries meaning on its own.
+Nothing animates while the author types, except the caret and the one-time periphery dimming. A key, a move of the caret or the wheel ends `motion.page` at once. With animations disabled every transition is instant. No motion carries meaning on its own.
+
+<!-- CANON GAP: no token for a scroll the application starts. The owner asked on 26 December 2026 for a smoother way to the page of a new chapter; the values of `motion.page` are assumed. -->
 
 ## 8. Accessibility checklist
 

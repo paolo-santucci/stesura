@@ -315,7 +315,7 @@ fn lines_of(chapter: &OutlineChapter) -> Vec<Line> {
 /// The words in place of the sketch of a chapter that has none: the first words
 /// of its text, when no section shows them, or the question it answers.
 pub(super) fn chapter_prompt(chapter: &OutlineChapter) -> String {
-    if chapter.sections.is_empty() && !chapter.opening.is_empty() {
+    if !chapter.opening.is_empty() {
         return quoted(&chapter.opening);
     }
     gettext("What happens here…")
@@ -418,11 +418,11 @@ impl Row {
 
     fn show_section(&self, chapter: usize, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
-        let letter = chapter_label::section_letter(section.place.index);
+        let letter = chapter_label::section_letter(section.ordinal);
         self.number.set_label(&letter);
         self.words.set_label(&number(section.words));
         self.sketch.load(&section.sketch, &section_prompt(section));
-        self.name(&chapter_label::section_name(chapter, section.place.index));
+        self.name(&chapter_label::section_name(chapter, section.ordinal));
     }
 
     fn name(&self, name: &str) {

@@ -1899,3 +1899,11 @@ Requirement IDs: FR-29, FR-30 (PAG-05, EXP-01 PDF, EXP-08), KEY-06, KEY-08, NFR-
 - The chooser does not remember the last folder by itself; the portal of the desktop may.
 
 **Not run.** The export through the document portal of a real GNOME session, Orca, real GNOME Wayland.
+
+## Every test file runs in a workflow (2026-12-26)
+
+Requirement IDs: none; a gate that was missing.
+
+`tests/test_shell_hosts.py` ran in no workflow, so its limit of 60 lines for `ProjectPage::new` was broken on main by 26955ef (Milestone 11) with every check green. The function is back under the limit since the merge of pull request 51, which moved the page area out of it. The `lint` job of `application.yml` now runs the file, and a new contract in `tests/test_packaging.py` fails when a `tests/test_*.py` is run by no workflow; it was seen failing for this file first.
+
+What stays out of the contract, by its name: `keyboard_smoke.py` and `check_pdf.py` are run by `application.yml`; `mockup_capture.py` is a library whose tests are in `test_documentation.py` and `test_capture_mockups.py`; `capture_mockups.py` makes pictures for a person to compare and judges nothing. `test_flatpak.py` runs in `flatpak.yml`, only when something that goes into the bundle changed.

@@ -1,5 +1,7 @@
 # Owner check 1: continuous editor on real GNOME Wayland
 
+> Not done, and superseded on 2026-12-26: its rows are in the one list, [owner-check-2.md](owner-check-2.md).
+
 Owner-run checklist for the release-profile test build (milestone 6, MC-03). Install the build and the synthetic long book first: [install-test-build.md](install-test-build.md). This build is development, not release.
 
 Owner check 1 stays open after the build. The build, the automated smokes and the CI runs do not fill any field below, and no row in this document records an outcome until the owner writes one. Earlier spike notes on screen readers or input methods do not count for this editor. Xvfb runs and the Flatpak sandbox smoke prove structure and timing only.

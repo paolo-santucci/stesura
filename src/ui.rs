@@ -47,6 +47,8 @@ mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]
 mod measure;
+#[cfg(feature = "fixture")]
+mod measure_whole;
 mod navigation_actions;
 mod note_popover;
 mod note_tools;

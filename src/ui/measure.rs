@@ -22,6 +22,7 @@
 //!   redraw, not of a first layout);
 //! * the time to show each layout of the page views, where the build has them,
 //!   until its first frame; the typing is then measured in it too;
+//! * scrolling, resizing, zooming and reordering, in `measure_whole`;
 //! * closing-flush time: the close request until the book is closed, after
 //!   the typing, with the flush pump waiting for a clean session;
 //! * resident memory (`VmRSS`) after open and at the end.
@@ -48,6 +49,7 @@ use stesura_core::features::FeatureRegistry;
 use stesura_core::storage::Library;
 
 use super::hosts::page_host::CONTINUOUS;
+use super::measure_whole::{self, Operation};
 use super::page_surface::PageSurface;
 use super::window::build_window;
 
@@ -56,7 +58,7 @@ const EDITS_PER_PLACE: usize = 60;
 /// Snapshots of the sheets taken at each place.
 const SNAPSHOTS_PER_PLACE: usize = 20;
 /// The longest wait for one painted frame.
-const FRAME_WAIT: Duration = Duration::from_secs(1);
+const FRAME_WAIT: Duration = Duration::from_secs(3);
 /// The longest wait for the book to close.
 const CLOSE_WAIT: Duration = Duration::from_secs(60);
 /// Initial window size, in pixels: a common desktop window.
@@ -246,6 +248,8 @@ struct LayoutFigures {
     /// From the choice to the first frame; `None` for the layout the book opens in.
     shown: Option<Duration>,
     places: Vec<PlaceFigures>,
+    /// Scrolling, resizing and zooming.
+    operations: Vec<Operation>,
 }
 
 /// The figures of typing at one place.
@@ -268,6 +272,8 @@ struct Measured {
     open: Duration,
     open_painted: bool,
     layouts: Vec<LayoutFigures>,
+    /// Reordering, after the layouts.
+    structure: Vec<Operation>,
     closing: Duration,
     resident_open_kib: Option<u64>,
     resident_end_kib: Option<u64>,
@@ -293,6 +299,9 @@ fn measured_block(measured: &Measured) -> String {
     );
     for layout in &measured.layouts {
         layout_block(&mut text, layout);
+    }
+    for operation in &measured.structure {
+        let _ = writeln!(text, "{}", operation.line());
     }
     let _ = writeln!(text, "closing flush: {} ms", millis(measured.closing));
     for (label, value) in [
@@ -340,6 +349,9 @@ fn layout_block(text: &mut String, layout: &LayoutFigures) {
             figures.attempted, figures.applied, figures.missed_frames
         );
     }
+    for operation in &layout.operations {
+        let _ = writeln!(text, "{}", operation.line());
+    }
 }
 
 /// The first value of `key` in a `/proc` style file: the text after the colon.
@@ -385,7 +397,12 @@ fn build_block() -> String {
     let flags = option_env!("RUSTFLAGS").unwrap_or("none in the build environment");
     format!(
         "== Build ==\nrustc at run time: {toolchain}\nprofile: {profile}\nflags: RUSTFLAGS={flags}; features={}\ntarget: {} {}\n",
-        if cfg!(feature = "page-views") { "fixture,page-views" } else { "fixture" },
+        FeatureRegistry::compiled()
+            .descriptors()
+            .iter()
+            .map(|feature| feature.id)
+            .collect::<Vec<_>>()
+            .join(","),
         std::env::consts::ARCH,
         std::env::consts::OS
     )
@@ -411,7 +428,7 @@ enum Stop {
 
 /// Runs the main loop until the frame clock of `widget` has painted once after
 /// this call, or [`FRAME_WAIT`] passes. True when a frame was painted.
-struct PaintWatch {
+pub(super) struct PaintWatch {
     clock: gtk::gdk::FrameClock,
     handler: Option<glib::SignalHandlerId>,
     painted: Rc<Cell<bool>>,
@@ -419,7 +436,7 @@ struct PaintWatch {
 
 impl PaintWatch {
     /// Starts watching; the widget must be realised.
-    fn start(widget: &impl IsA<gtk::Widget>) -> Option<Self> {
+    pub(super) fn start(widget: &impl IsA<gtk::Widget>) -> Option<Self> {
         let clock = widget.frame_clock()?;
         let painted = Rc::new(Cell::new(false));
         let seen = painted.clone();
@@ -432,7 +449,7 @@ impl PaintWatch {
     }
 
     /// Iterates the main loop until a frame was painted or the wait ran out.
-    fn finish(mut self) -> bool {
+    pub(super) fn finish(mut self) -> bool {
         let expired = Rc::new(Cell::new(false));
         let flag = expired.clone();
         glib::timeout_add_local_once(FRAME_WAIT, move || flag.set(true));
@@ -448,11 +465,13 @@ impl PaintWatch {
 }
 
 /// Lets pending work run and two frames paint, so the next sample starts idle.
-fn settle(widget: &impl IsA<gtk::Widget>) {
+pub(super) fn settle(widget: &impl IsA<gtk::Widget>) {
     let context = glib::MainContext::default();
     for _ in 0..2 {
         while context.iteration(false) {}
         if let Some(watch) = PaintWatch::start(widget) {
+            // A window at rest paints no frame, and the wait would run out.
+            widget.queue_draw();
             watch.finish();
         }
     }
@@ -594,8 +613,17 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
             .iter()
             .map(|place| type_at(surface.as_ref(), &buffer, *place))
             .collect();
-        layouts.push(LayoutFigures { id, shown, places });
+        let operations = measure_whole::of_layout(&window, surface.as_ref());
+        layouts.push(LayoutFigures {
+            id,
+            shown,
+            places,
+            operations,
+        });
     }
+    page.hosts.pages.show(CONTINUOUS);
+    settle(&window);
+    let structure = measure_whole::of_structure(&window, &state);
     let resident_end_kib = resident_kib();
 
     drop(buffer);
@@ -616,6 +644,7 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
         open,
         open_painted,
         layouts,
+        structure,
         closing,
         resident_open_kib,
         resident_end_kib,
@@ -821,7 +850,9 @@ mod tests {
                         snapshot: Series::of(millis(&[4, 5, 6])),
                     })
                     .collect(),
+                operations: Vec::new(),
             }],
+            structure: Vec::new(),
             closing: Duration::from_millis(40),
             resident_open_kib: Some(1_000),
             resident_end_kib: Some(2_000),

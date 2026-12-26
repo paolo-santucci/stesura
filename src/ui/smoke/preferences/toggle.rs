@@ -72,7 +72,10 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
-    assert_eq!(rig.state.preferences.page_ids(), ["general", "page"]);
+    assert_eq!(
+        rig.state.preferences.page_ids(),
+        ["general", "page", "shortcuts"]
+    );
     let hosts = open_book(&rig.state, "Il ponte");
     let report = hosts.describe();
     assert_eq!(
@@ -171,7 +174,7 @@ mod with_fixture {
         let rig = rig(app);
         assert_eq!(
             rig.state.preferences.page_ids(),
-            ["general", "page", "features"]
+            ["general", "page", "features", "shortcuts"]
         );
         assert!(!actions_registered(&rig.window));
 

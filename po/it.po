@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 19:00+0000\n"
+"POT-Creation-Date: 2026-12-26 19:03+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1588,6 +1588,10 @@ msgstr "Formato della pagina"
 #: src/ui/preferences/page_page.rs
 msgid "For single and facing pages, the preview and the PDF"
 msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
+
+#: src/ui/preferences/shortcuts_page.rs
+msgid "Shortcuts"
+msgstr "Scorciatoie"
 
 #: src/ui/preview_dialog.rs
 msgid "No preview"

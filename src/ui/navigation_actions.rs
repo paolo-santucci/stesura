@@ -18,6 +18,7 @@ use stesura_core::features::FeatureRegistry;
 use uuid::Uuid;
 
 use super::accelerators::{page_shortcuts, Scope, Section, SHORTCUTS};
+use super::app_actions;
 use super::before_input;
 use super::book_editor::BookEditor;
 use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
@@ -927,18 +928,11 @@ impl NavigationActions {
         // A row is listed only for an action the window or the application
         // has, so a feature or page that is not built adds no dead key.
         let window = self.window();
-        let application = window.as_ref().and_then(|window| window.application());
         let is_present = |name: &str| {
-            if let Some(own) = name.strip_prefix("win.") {
-                return window
-                    .as_ref()
-                    .and_then(|window| window.downcast_ref::<adw::ApplicationWindow>())
-                    .is_some_and(|map| map.lookup_action(own).is_some());
-            }
-            match (name.strip_prefix("app."), application.as_ref()) {
-                (Some(own), Some(app)) => app.lookup_action(own).is_some(),
-                _ => false,
-            }
+            window
+                .as_ref()
+                .and_then(|window| window.downcast_ref::<adw::ApplicationWindow>())
+                .is_some_and(|window| app_actions::is_offered(window, name))
         };
         let extras = self.extra_shortcuts();
         match shortcuts_dialog::build(SHORTCUTS, &extras, &is_present) {
@@ -960,12 +954,10 @@ impl NavigationActions {
     pub(super) fn extra_shortcuts(&self) -> Vec<ExtraShortcut> {
         let window = self.window();
         let is_present = |name: &str| {
-            let own = name.strip_prefix("win.");
             window
                 .as_ref()
                 .and_then(|window| window.downcast_ref::<adw::ApplicationWindow>())
-                .zip(own)
-                .is_some_and(|(map, own)| map.lookup_action(own).is_some())
+                .is_some_and(|window| app_actions::is_offered(window, name))
         };
         let mut extras: Vec<ExtraShortcut> = FeatureRegistry::compiled()
             .descriptors()

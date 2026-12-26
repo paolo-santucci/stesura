@@ -52,7 +52,7 @@ ACTIONS = (
     "win.undo", "win.redo", "win.check-spelling",
     "win.bold", "win.italic", "win.underline",
     "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
-    "win.rename-chapter", "win.new-chapter",
+    "win.rename-chapter", "win.page-kind", "win.number-by-part", "win.new-chapter",
     "win.move-chapter-up", "win.move-chapter-down",
     "win.split-chapter", "win.merge-previous", "win.delete-chapter",
     "win.toggle-book-pane", "win.toggle-margin-pane",

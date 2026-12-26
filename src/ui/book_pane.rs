@@ -23,7 +23,7 @@ use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, pango};
 use row_menu::RowMenu;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use stesura_core::page_kind::{ChapterKind, PageRole};
@@ -305,6 +305,8 @@ struct State {
     callbacks: Callbacks,
     rows: RefCell<Vec<Row>>,
     widgets: RefCell<HashMap<Uuid, RowWidgets>>,
+    /// The selected row is another one and was not brought into view yet.
+    sought: Cell<bool>,
 }
 
 /// Gives `add` its menu, which stands over the pane and not over the page.
@@ -315,20 +317,23 @@ fn offer_pages(add: &adw::SplitButton, with_contents: bool) {
     }
 }
 
-/// Scrolls the pane to `row`, which may be so new that it has no place yet.
-fn bring_into_view(row: &gtk::ListBoxRow) {
-    if !row.is_mapped() {
-        return;
-    }
-    row.add_tick_callback(|row, _| {
-        if row.is_mapped() && row.height() == 0 {
-            return glib::ControlFlow::Continue;
-        }
+/// Scrolls the pane to its selected row when that is `sought`, once GTK is done with
+/// the layout. A row so new that it has no place yet stays sought: the scrolled
+/// area reports it when it has grown.
+fn bring_into_view(state: &Rc<State>) {
+    let state = Rc::downgrade(state);
+    glib::idle_add_local_once(move || {
+        let Some(state) = state.upgrade().filter(|state| state.sought.get()) else {
+            return;
+        };
+        let Some(row) = state.list.selected_row().filter(|row| row.height() > 0) else {
+            return;
+        };
         let viewport = row.ancestor(gtk::Viewport::static_type());
         if let Some(viewport) = viewport.and_downcast::<gtk::Viewport>() {
-            viewport.scroll_to(row, None);
+            viewport.scroll_to(&row, None);
         }
-        glib::ControlFlow::Break
+        state.sought.set(false);
     });
 }
 
@@ -357,6 +362,7 @@ impl BookPane {
             callbacks,
             rows: RefCell::new(Vec::new()),
             widgets: RefCell::new(HashMap::new()),
+            sought: Cell::new(false),
         });
 
         let heading = style::pane_heading(&gettext("Book"));
@@ -366,6 +372,17 @@ impl BookPane {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .vexpand(true)
             .build();
+
+        scrolled.vadjustment().connect_changed({
+            let state = Rc::downgrade(&state);
+            move |_| {
+                if let Some(state) = state.upgrade() {
+                    if state.sought.get() {
+                        bring_into_view(&state);
+                    }
+                }
+            }
+        });
 
         let new_chapter = style::add_split_row(
             &label_of("win.new-chapter"),
@@ -464,7 +481,8 @@ impl BookPane {
         {
             Some(row) if !row.is_selected() => {
                 state.list.select_row(Some(&row));
-                bring_into_view(&row);
+                state.sought.set(true);
+                bring_into_view(state);
             }
             Some(_) => {}
             None => state.list.unselect_all(),

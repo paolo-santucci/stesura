@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 11:21+0000\n"
+"POT-Creation-Date: 2026-12-26 12:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -682,8 +682,8 @@ msgctxt "the first words of a text"
 msgid "“{text}”"
 msgstr ""
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
-#: src/ui/cards/side.rs
+#: src/ui/outline_list.rs src/ui/structure_view.rs src/ui/cards/side.rs
+msgctxt "command"
 msgid "Go to Text"
 msgstr ""
 
@@ -708,8 +708,14 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: src/ui/cards/card.rs src/ui/structure_view.rs src/ui/section_pane.rs
-msgid "New Section"
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "Go to _Text"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Section"
 msgstr ""
 
 #: src/ui/cards/card.rs
@@ -767,6 +773,11 @@ msgstr ""
 
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
+msgstr ""
+
+#: src/ui/structure_view.rs src/ui/section_pane.rs
+msgctxt "command"
+msgid "New Section"
 msgstr ""
 
 #: src/ui/structure_view.rs

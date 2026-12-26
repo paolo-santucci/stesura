@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use stesura_core::editing_session::HistoryStep;
 use stesura_core::manuscript::{NoteRole, NoteTarget};
 
@@ -43,7 +43,7 @@ pub(super) struct SectionTools {
 impl SectionTools {
     /// Adds the row to the pane and the group once a module offers one.
     pub(super) fn install(editor: &Rc<BookEditor>, undo_toast: Rc<UndoToast>) -> Rc<Self> {
-        let add_row = style::add_row(&gettext("New Section"));
+        let add_row = style::add_row(&pgettext("command", "New Section"));
         add_row.set_widget_name("new-section");
         editor.page().margin_pane.add_bottom_row(&add_row);
         let this = Rc::new(Self {

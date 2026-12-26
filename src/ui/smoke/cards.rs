@@ -8,7 +8,8 @@ use adw::prelude::*;
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, place_caret, settle, wait_until, Rig,
+    act, assert_agree, assert_no_toolkit_warnings, descendants, place_caret, settle, wait_until,
+    Rig,
 };
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
@@ -50,6 +51,16 @@ fn card_of(rig: &Rig, index: usize) -> gtk::Widget {
         widget = widget.parent().expect("the sketch is on a card");
     }
     widget
+}
+
+/// The buttons of a card.
+fn tools_of(card: &gtk::Widget) -> Vec<gtk::Button> {
+    let buttons = descendants(card)
+        .into_iter()
+        .filter_map(|widget| widget.downcast().ok());
+    buttons
+        .filter(|button: &gtk::Button| button.has_css_class("card-tool"))
+        .collect()
 }
 
 fn title_shown(rig: &Rig, index: usize) -> bool {
@@ -113,6 +124,19 @@ fn corkboard(app: &adw::Application) {
         title_shown(&rig, 1),
         "an open card has a place for the title"
     );
+    let tools = tools_of(&second);
+    assert_eq!(tools.len(), 2);
+    assert_eq!(
+        tools[0].width(),
+        tools[1].width(),
+        "neighbours have one width"
+    );
+    for tool in &tools {
+        // The height of a widget leaves out its padding; its bounds do not.
+        let bounds = tool.compute_bounds(tool).expect("a button on screen");
+        assert!(bounds.height() >= 34.0, "a comfortable target");
+        assert!(tool.uses_underline(), "an access key");
+    }
     fields(&rig, 0).2.grab_focus();
     settle();
     wait_until("only the card with the focus is large", || {

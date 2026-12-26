@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 11:21+0000\n"
+"POT-Creation-Date: 2026-12-26 12:13+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -741,8 +741,8 @@ msgctxt "the first words of a text"
 msgid "“{text}”"
 msgstr "“{text}”"
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
-#: src/ui/cards/side.rs
+#: src/ui/outline_list.rs src/ui/structure_view.rs src/ui/cards/side.rs
+msgctxt "command"
 msgid "Go to Text"
 msgstr "Go to Text"
 
@@ -767,9 +767,15 @@ msgstr "Chapters and sections as cards in the Structure view"
 msgid "Title"
 msgstr "Title"
 
-#: src/ui/cards/card.rs src/ui/structure_view.rs src/ui/section_pane.rs
-msgid "New Section"
-msgstr "New Section"
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "Go to _Text"
+msgstr "Go to _Text"
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Section"
+msgstr "_New Section"
 
 #: src/ui/cards/card.rs
 msgid "{count} section"
@@ -828,6 +834,11 @@ msgstr "Move down"
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
 msgstr "Go to the text"
+
+#: src/ui/structure_view.rs src/ui/section_pane.rs
+msgctxt "command"
+msgid "New Section"
+msgstr "New Section"
 
 #: src/ui/structure_view.rs
 msgid "Make It a Section"

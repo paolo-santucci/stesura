@@ -7,7 +7,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
 use stesura_core::manuscript::OutlineSection;
@@ -48,7 +48,7 @@ impl SideCard {
         name.add_css_class("heading");
         let head = gtk::Box::builder()
             .spacing(NUMBER_GAP)
-            .tooltip_text(gettext("Go to Text"))
+            .tooltip_text(pgettext("command", "Go to Text"))
             .build();
         head.set_cursor_from_name(Some("pointer"));
         head.append(&number);

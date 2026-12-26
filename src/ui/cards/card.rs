@@ -69,10 +69,11 @@ pub(super) struct Picture {
     pub(super) hot: (i32, i32),
 }
 
-/// A button of an open card.
+/// A button of an open card, with an access key in its label.
 fn tool(label: &str) -> gtk::Button {
-    // Tab goes from card to card; the keys of the view do the same as the buttons.
-    let button = gtk::Button::builder().label(label).focusable(false).build();
+    let button = gtk::Button::with_mnemonic(label);
+    // Tab goes from card to card, so the access key takes the place of the focus.
+    button.set_focusable(false);
     button.add_css_class("card-tool");
     button
 }
@@ -171,9 +172,12 @@ impl Card {
         for class in ["card-foot", "numeric"] {
             foot.add_css_class(class);
         }
-        let text_button = tool(&gettext("Go to Text"));
-        let section_button = tool(&gettext("New Section"));
+        let text_button = tool(&pgettext("button", "Go to _Text"));
+        let section_button = tool(&pgettext("button", "_New Section"));
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, TOOL_GAP);
+        // Buttons side by side have one width (HIG), that of the longer label.
+        tools.set_homogeneous(true);
+        tools.set_halign(gtk::Align::Start);
         tools.add_css_class("card-tools");
         tools.append(&text_button);
         tools.append(&section_button);

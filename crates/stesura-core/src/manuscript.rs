@@ -349,6 +349,29 @@ impl Manuscript {
         }
     }
 
+    /// Takes over what a save of `sent` added to it, as `saved` holds it: each
+    /// chapter that is still the allocation sent becomes the saved one, with the
+    /// identifiers of its sections, and the sketches copied for sections that got
+    /// a new identifier are added. Without them the next save would read their
+    /// absence as a removal.
+    ///
+    /// A chapter edited since is another allocation and stays as it is.
+    pub(crate) fn adopt_saved(&mut self, sent: &Self, saved: &Self) {
+        for (from, to) in sent.chapters.iter().zip(&saved.chapters) {
+            if !Arc::ptr_eq(from, to) {
+                self.replace_shared(from, to);
+            }
+        }
+        let sections = saved.items.sections().iter();
+        let copies: Vec<SectionNote> = sections
+            .filter(|section| sent.items.section(section.id).is_none())
+            .cloned()
+            .collect();
+        if !copies.is_empty() {
+            self.add_sketch_copies(&copies);
+        }
+    }
+
     /// The chapters of `self` that are not the same allocation as the chapter
     /// at the same place in `baseline`.
     ///

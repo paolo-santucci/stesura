@@ -9,7 +9,7 @@
 //! Text states are whole [`Manuscript`] values. They are cheap because a
 //! manuscript is a vector of `Arc` chapters: a group only allocates the
 //! chapters it touched, and the other chapters stay shared by pointer with
-//! every other state. [`History::fold_back`] relies on the same identity to
+//! every other state. [`History::adopt_saved`] relies on the same identity to
 //! write the section identifiers of a flush into every stored state (M5D-06).
 //!
 //! Invariant: while a group is open, `cursor == closed.len()`. Any new group
@@ -19,12 +19,10 @@
 use super::change_report::{ChangeReport, NoteSubject, Place};
 use super::grouping::{decide, ends_word, Decision, EditIntent, EditShape, GroupKind, OpenGroup};
 use super::user_action::UserActionEnd;
-use crate::document::model::ChapterDocument;
-use crate::manuscript::{ChapterChange, Manuscript, Position, SectionNote};
+use crate::manuscript::{ChapterChange, Manuscript, Position};
 use crate::storage::StructuralCommand;
 use crate::{Error, Result};
 use std::collections::VecDeque;
-use std::sync::Arc;
 use std::time::Duration;
 
 /// Most closed groups the history keeps; closing one more evicts the oldest.
@@ -472,29 +470,15 @@ impl History {
         })
     }
 
-    /// Replaces, in every stored text state, the chapter that is the same
-    /// allocation as `from` by `to`, the chapter a save left in the book
-    /// (M5D-06, FR-22). Chapters that are other allocations, even equal ones,
-    /// stay as they are, and a second call finds nothing left to replace.
-    pub(super) fn fold_back(&mut self, from: &Arc<ChapterDocument>, to: &Arc<ChapterDocument>) {
+    /// Gives every stored text state what a save of `sent` added to it, as
+    /// `saved` holds it (M5D-06, FR-22); see [`Manuscript::adopt_saved`]. A second
+    /// call finds nothing left to replace.
+    pub(super) fn adopt_saved(&mut self, sent: &Manuscript, saved: &Manuscript) {
         for entry in self.closed.iter_mut().chain(self.open.iter_mut()) {
             for step in &mut entry.steps {
                 if let Step::Text { before, after } = step {
-                    before.replace_shared(from, to);
-                    after.replace_shared(from, to);
-                }
-            }
-        }
-    }
-
-    /// Adds, in every stored text state, the sketches a save copied for the
-    /// sections it gave a new identifier.
-    pub(super) fn add_sketch_copies(&mut self, copies: &[SectionNote]) {
-        for entry in self.closed.iter_mut().chain(self.open.iter_mut()) {
-            for step in &mut entry.steps {
-                if let Step::Text { before, after } = step {
-                    before.add_sketch_copies(copies);
-                    after.add_sketch_copies(copies);
+                    before.adopt_saved(sent, saved);
+                    after.adopt_saved(sent, saved);
                 }
             }
         }
@@ -504,10 +488,11 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::model::ChapterDocument;
     use crate::manuscript::Manuscript;
     use crate::markdown::parse_chapter;
     use std::collections::HashSet;
-    use std::sync::Weak;
+    use std::sync::{Arc, Weak};
     use uuid::Uuid;
 
     fn chapter(number: u128, text: &str) -> ChapterDocument {
@@ -890,9 +875,10 @@ mod tests {
     }
 
     #[test]
-    fn fold_back_replaces_every_state_that_shares_the_chapter() {
+    fn a_save_replaces_every_state_that_shares_the_chapter() {
         let mut history = History::default();
         let mut live = fixture(3);
+        let sent = live.clone();
         let from = Arc::clone(&live.chapters()[0]);
         let unrelated = Arc::clone(&live.chapters()[1]);
         type_text(&mut history, &mut live, 1, 4, "x", 0);
@@ -900,8 +886,10 @@ mod tests {
         let mut saved = (*from).clone();
         saved.replace(0..0, "S").unwrap();
         let to = Arc::new(saved);
-        history.fold_back(&from, &to);
-        history.fold_back(&from, &to);
+        let mut persisted = sent.clone();
+        persisted.replace_shared(&from, &to);
+        history.adopt_saved(&sent, &persisted);
+        history.adopt_saved(&sent, &persisted);
         let mut states = 0;
         for entry in history.closed.iter().chain(history.open.iter()) {
             for step in &entry.steps {
@@ -922,15 +910,18 @@ mod tests {
     }
 
     #[test]
-    fn fold_back_leaves_a_chapter_edited_after_the_snapshot() {
+    fn a_save_leaves_a_chapter_edited_after_the_snapshot() {
         let mut history = History::default();
         let mut live = fixture(2);
+        let sent = live.clone();
         let snapshot_chapter = Arc::clone(&live.chapters()[0]);
         type_text(&mut history, &mut live, 0, 4, "x", 0);
         let mut saved = (*snapshot_chapter).clone();
         saved.replace(0..0, "S").unwrap();
         let to = Arc::new(saved);
-        history.fold_back(&snapshot_chapter, &to);
+        let mut persisted = sent.clone();
+        persisted.replace_shared(&snapshot_chapter, &to);
+        history.adopt_saved(&sent, &persisted);
         let Step::Text { before, after } = &history.open.as_ref().unwrap().steps[0] else {
             panic!("expected a text step");
         };

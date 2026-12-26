@@ -33,7 +33,7 @@
 
 use super::failure::{FlushState, StorageFailure};
 use super::{BookSlot, EditingSession};
-use crate::manuscript::{Manuscript, SectionNote};
+use crate::manuscript::Manuscript;
 use crate::storage::{Library, OpenedBook, RecoveryOutcome};
 use crate::Error;
 use std::collections::HashSet;
@@ -560,29 +560,10 @@ impl EditingSession {
             .map(|(sent, _)| sent.id())
             .collect();
         self.identify.retain(|chapter| !written.contains(chapter));
-        // Pairs (allocation sent, chapter the save left): every history state
-        // is folded, the live text only where it is still the sent allocation.
-        for (sent, saved) in snapshot.chapters().iter().zip(persisted.chapters()) {
-            if Arc::ptr_eq(sent, saved) {
-                continue;
-            }
-            self.history.fold_back(sent, saved);
-            self.live.replace_shared(sent, saved);
-        }
-        // A section given a new identifier took a copy of its sketch along. The
-        // copy joins the live state and the history, or the next save would
-        // read its absence as a removal.
-        let copies: Vec<SectionNote> = persisted
-            .items()
-            .sections()
-            .iter()
-            .filter(|saved| snapshot.items().section(saved.id).is_none())
-            .cloned()
-            .collect();
-        if !copies.is_empty() {
-            self.history.add_sketch_copies(&copies);
-            self.live.add_sketch_copies(&copies);
-        }
+        // Every state of the history takes over what the save added, and the live
+        // text where it is still what was sent.
+        self.history.adopt_saved(&snapshot, &persisted);
+        self.live.adopt_saved(&snapshot, &persisted);
         // A durable flush ends any suspension: the cause is gone (FR-28).
         self.schedule.resume();
         self.state = if self.schedule.is_dirty() {

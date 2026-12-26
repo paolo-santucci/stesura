@@ -23,7 +23,7 @@ use super::continuous_editor::{
     place_caret, run_loop_for, settle, wait_until, Rig,
 };
 use super::spelling::tagged;
-use super::structure::{fields, new_section_row};
+use super::structure::{come_back_from_the_structure, fields, new_section_row};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::format_tags::SPELLING;
@@ -53,6 +53,7 @@ pub(super) fn run_all() {
     offered_only_while_on(&app);
     opens_where_the_caret_is(&app);
     goes_to_the_text_from_another_view(&app);
+    comes_back_from_the_structure(&app);
     stays_at_the_end_of_a_chapter(&app);
     writing_and_history(&app);
     moving_and_selecting(&app);
@@ -215,6 +216,21 @@ fn goes_to_the_text_from_another_view(app: &adw::Application) {
         area.y() > 0 && f64::from(area.y() + area.height()) < surface.scroll().page_size(),
         "the caret is on screen: {area:?}"
     );
+    drop(editor);
+    rig.finish();
+}
+
+/// A command of the structure, its Undo and its Redo change the text while the
+/// pages are off screen: they open at the caret.
+fn comes_back_from_the_structure(app: &adw::Application) {
+    let rig = Rig::new(app);
+    switch(&rig, None, true);
+    let long = long_chapter();
+    let (editor, ids) = rig.open(&[&long, &long, &long, &long]);
+    choose(&rig, SINGLE);
+    let second = long.chars().count() as i32 + 40;
+    place_caret(&editor, second);
+    come_back_from_the_structure(&rig, &editor, &ids);
     drop(editor);
     rig.finish();
 }

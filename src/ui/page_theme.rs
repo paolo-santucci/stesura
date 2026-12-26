@@ -129,6 +129,8 @@ const PLACEHOLDER: PlaceholderLook = PlaceholderLook {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct PageTheme {
     pub(super) desk: Desk,
+    /// `page.desk-ink`: a message written on the desk, where there is no sheet.
+    desk_ink: Color,
     pub(super) sheet: Color,
     pub(super) ink: Color,
     pub(super) ink_muted: Color,
@@ -249,6 +251,7 @@ impl PageTheme {
         };
         let mut theme = Self {
             desk,
+            desk_ink: ink,
             sheet,
             ink,
             ink_muted,
@@ -293,6 +296,12 @@ impl PageTheme {
                 };
             }
         }
+        // The desk of Paper is dark behind a light sheet, so its ink would be lost
+        // on it; the desk of Night is as dark as the sheet.
+        theme.desk_ink = match profile {
+            Profile::Paper => theme.sheet,
+            Profile::Night => theme.ink,
+        };
         theme
     }
 }
@@ -319,6 +328,16 @@ fn outline_rules(theme: &PageTheme) -> String {
          .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n",
         ink = theme.ink.css(),
         muted = theme.ink_muted.css(),
+    )
+}
+
+/// The messages that stand on the desk in place of a page, such as the wait for
+/// the preview. The colours of the chrome follow its scheme and the desk does
+/// not, so a message in them can be dark on dark.
+fn desk_message_rule(theme: &PageTheme) -> String {
+    format!(
+        ".page-surface .desk-message {{\n  color: {};\n}}\n",
+        theme.desk_ink.css()
     )
 }
 
@@ -443,6 +462,7 @@ pub(super) fn zoom_rule(zoom: f64) -> String {
 pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
     css.push_str(&outline_rules(theme));
+    css.push_str(&desk_message_rule(theme));
     #[cfg(feature = "cards")]
     css.push_str(&super::cards::rules(theme, zoom));
     css.push_str(&zoom_rule(zoom));
@@ -696,6 +716,29 @@ mod tests {
         let both = page_stylesheet(&theme, 1.5);
         assert!(both.starts_with(&stylesheet(&theme)));
         assert!(both.ends_with(&zoom_rule(1.5)));
+    }
+
+    #[test]
+    fn a_message_on_the_desk_is_readable_on_every_desk() {
+        // `@view_bg_color` of the dark scheme, the only one that Paper takes it in.
+        let dark_view = Color::rgb(0x1d, 0x1d, 0x20);
+        for profile in [Profile::Paper, Profile::Night] {
+            for level in [Contrast::Standard, Contrast::High] {
+                for dark_scheme in [false, true] {
+                    let theme = PageTheme::new(profile, level, dark_scheme);
+                    let desk = match theme.desk {
+                        Desk::Fixed(colour) => colour,
+                        Desk::ViewBackground => dark_view,
+                    };
+                    let css = page_stylesheet(&theme, 1.0);
+                    let rule = ".page-surface .desk-message {\n  color: ";
+                    let (_, rest) = css.split_once(rule).expect("the rule");
+                    assert!(rest.starts_with(&theme.desk_ink.css()));
+                    let ratio = contrast(theme.desk_ink, desk);
+                    assert!(ratio >= 7.0, "{profile:?} {level:?}: {ratio}");
+                }
+            }
+        }
     }
 
     /// Positions of colour literals (`#rgb` to `#rrggbbaa`, `rgb(`, `rgba(`, `hsl(`) in `text`.

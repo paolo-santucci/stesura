@@ -3,18 +3,24 @@
 //!
 //! The keys themselves are pressed by `tests/keyboard_smoke.py`.
 
+use std::rc::Rc;
+use std::time::Duration;
+
 use adw::prelude::*;
 use gtk::glib;
-use stesura_core::manuscript::OutlineChapter;
+use stesura_core::manuscript::{OutlineChapter, SectionPlace};
+use uuid::Uuid;
 
 use super::author_tools::{reopened, show_view, shown_view};
 use super::continuous_editor::{
     act, action_enabled, assert_agree, assert_no_toolkit_warnings, buffer_text, enter, place_caret,
-    settle, wait_until, Rig,
+    run_loop_for, settle, wait_until, Rig,
 };
 use super::launch::find_named;
 use crate::ui::book_editor::BookEditor;
-use crate::ui::structure_edit::Line;
+use crate::ui::structure_edit::{Edit, Line};
+use crate::ui::structure_writes::run_edit;
+use crate::ui::undo_toast::UndoToast;
 
 /// What the author types; synthetic.
 const TITLE: &str = "La lampada";
@@ -40,6 +46,7 @@ pub(super) fn run_all() {
     app.register(None::<&gtk::gio::Cancellable>)
         .expect("the smoke application registers");
     outline(&app);
+    back_to_the_text(&app);
     println!("{LINE_OUTLINE}");
     new_section(&app);
     println!("{LINE_NEW_SECTION}");
@@ -215,6 +222,83 @@ fn on_the_page(app: &adw::Application) {
         assert_eq!(manuscript.page_sketches(), []);
         assert_eq!(manuscript.outline()[0].sections[1].sketch, long.trim_end());
     });
+    rig.finish();
+}
+
+/// A chapter that is taller than the window; synthetic.
+fn tall_chapter() -> String {
+    vec!["Il faro gira piano sul mare fermo."; 40].join("\n\n")
+}
+
+/// Asserts that the text shows its caret a moment after it came on screen.
+fn assert_caret_on_screen(editor: &BookEditor, step: &str) {
+    run_loop_for(Duration::from_millis(400));
+    let surface = editor.page().area.surface();
+    let caret = editor.view().buffer().cursor_position();
+    let area = surface.character_area(caret);
+    let area = area.expect("the caret has a place");
+    let height = surface.scroll().page_size();
+    assert!(
+        area.y() >= 0 && f64::from(area.y() + area.height()) <= height,
+        "{step}: the caret is at {area:?} in {height} px"
+    );
+}
+
+/// Moves a chapter from the view of the structure and comes back to the text,
+/// after the command, after Undo and after Redo: the author is where the caret
+/// is, and no page was written again (OUT-04, FR-07).
+pub(super) fn come_back_from_the_structure(rig: &Rig, editor: &Rc<BookEditor>, ids: &[Uuid]) {
+    let undo_toast = UndoToast::new(Rc::new(|_: &adw::Toast| {}));
+    let run = |edit| {
+        run_edit(editor, &undo_toast, edit).expect("the command runs");
+        settle();
+    };
+    let into_the_first = Edit::ChapterToSection {
+        chapter: ids[1],
+        into: ids[0],
+    };
+    show_view(rig, "outline");
+    run(into_the_first);
+    let section = SectionPlace {
+        chapter: ids[0],
+        index: 1,
+    };
+    // At the end of the book, with a chapter between the two places.
+    run(Edit::SectionToOwnChapter {
+        section,
+        above: ids[3],
+    });
+    assert_agree(editor, "a section as the last chapter");
+    show_view(rig, "manuscript");
+    assert_caret_on_screen(editor, "the command");
+    for name in ["undo", "redo", "undo", "redo"] {
+        show_view(rig, "outline");
+        act(&rig.window, name);
+        settle();
+        assert_agree(editor, name);
+        show_view(rig, "manuscript");
+        assert_caret_on_screen(editor, name);
+    }
+    assert_eq!(shape(editor).len(), 4);
+}
+
+fn back_to_the_text(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let tall = tall_chapter();
+    let (editor, ids) = rig.open(&[&tall, &tall, &tall, &tall]);
+    place_caret(&editor, i32::try_from(tall.len()).expect("a length") + 40);
+    come_back_from_the_structure(&rig, &editor, &ids);
+
+    // Nothing changed behind the view: the author's place in the text is kept.
+    let scroll = editor.surface().scroll();
+    scroll.set_value(0.0);
+    run_loop_for(Duration::from_millis(200));
+    show_view(&rig, "outline");
+    run_loop_for(Duration::from_millis(200));
+    show_view(&rig, "manuscript");
+    run_loop_for(Duration::from_millis(400));
+    assert_eq!(scroll.value(), 0.0, "a look at the outline scrolls nothing");
+    drop(editor);
     rig.finish();
 }
 

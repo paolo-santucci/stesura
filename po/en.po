@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 19:03+0000\n"
+"POT-Creation-Date: 2026-12-26 19:18+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -166,15 +166,15 @@ msgstr "Previous open placeholder"
 msgid "Go to"
 msgstr "Go to"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
 msgid "Zoom out"
 msgstr "Zoom out"
 
-#: src/ui/accelerators.rs
+#: src/ui/accelerators.rs src/ui/bookshelf.rs src/ui/bookshelf/keys.rs
 msgid "Reset zoom"
 msgstr "Reset zoom"
 

@@ -17,8 +17,9 @@ mod style;
 mod tile;
 mod watch;
 mod word_counts;
+mod zoom;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -26,7 +27,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookState, Library, LibraryListing, Manifest, Shelf, Shelves,
+    BookDetails, BookState, Library, LibraryListing, Manifest, Shelf, ShelfZoom, Shelves,
 };
 use uuid::Uuid;
 
@@ -85,6 +86,8 @@ pub(super) struct Bookshelf {
     /// The covers on screen, kept so that a refresh paints only new ones.
     covers: RefCell<HashMap<CoverText, Cover>>,
     words: WordCounts,
+    /// How large the covers are.
+    zoom: Cell<ShelfZoom>,
     /// Deleted books whose toast still offers Undo: off the shelf, still on disk.
     leaving: RefCell<Vec<deletion::Leaving>>,
 }
@@ -182,6 +185,7 @@ impl Bookshelf {
             arranged: RefCell::default(),
             covers: RefCell::default(),
             words: WordCounts::default(),
+            zoom: Cell::default(),
             leaving: RefCell::default(),
         }
     }
@@ -348,6 +352,14 @@ fn header(
     header.pack_start(add);
 
     let menu = gio::Menu::new();
+    let zoom = gio::Menu::new();
+    zoom.append_item(&keys::menu_item(&gettext("Zoom in"), "library.zoom-in"));
+    zoom.append_item(&keys::menu_item(&gettext("Zoom out"), "library.zoom-out"));
+    zoom.append_item(&keys::menu_item(
+        &gettext("Reset zoom"),
+        "library.zoom-reset",
+    ));
+    menu.append_section(None, &zoom);
     for actions in [
         &["win.fullscreen"][..],
         &["win.preferences", "win.show-shortcuts", "win.about"],
@@ -429,6 +441,7 @@ pub(super) fn connect(state: &Rc<Workspace>, window: &adw::ApplicationWindow) {
     });
     recovery::connect(state);
     commands::install(state);
+    zoom::install(state);
     watch::install(state, window);
 }
 
@@ -498,6 +511,7 @@ impl Workspace {
                 covers.insert(text, cover.clone());
                 let needs_recovery = book.state == BookState::RecoveryPending;
                 let tile = Tile::new(self, &book.manifest, one.id, &cover, needs_recovery);
+                zoom::resize(&tile.button, shelf.zoom.get());
                 line.append(&tile.button);
                 tiles.push(tile);
             }

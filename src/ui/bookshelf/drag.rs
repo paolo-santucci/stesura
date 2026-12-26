@@ -8,7 +8,7 @@ use gtk::{gdk, glib};
 use stesura_core::storage::ShelfPlace;
 use uuid::Uuid;
 
-use crate::ui::cover::{Cover, HEIGHT, WIDTH};
+use crate::ui::cover::Cover;
 use crate::ui::window::Workspace;
 
 /// A book being dragged. A type of its own, so that no other application takes it for
@@ -25,7 +25,11 @@ pub(super) fn offer(button: &gtk::Button, id: Uuid, cover: &Cover) {
             &DraggedBook(id).to_value(),
         ))
         .build();
-    source.set_icon(Some(cover), WIDTH / 2, HEIGHT / 2);
+    source.set_icon(
+        Some(cover),
+        cover.intrinsic_width() / 2,
+        cover.intrinsic_height() / 2,
+    );
     button.add_controller(source);
 }
 

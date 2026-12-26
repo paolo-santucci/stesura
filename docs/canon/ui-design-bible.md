@@ -358,6 +358,7 @@ Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026).
 Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts are in the bundle with their licences (`data/fonts/README.md`).
 
 <!-- CANON GAP (LIB-03, mockups 18 and 19): the mockups do not show how to command a shelf. Decision: 2026-12-26, assumed: the heading of a shelf is a flat menu button with a small arrow (Rename, Move Up, Move Down, Remove Shelf). A book has the same commands in its context menu and on keys as by drag. -->
+<!-- CANON GAP (LIB-06, 6.6): the covers are zoomable, with no sizes given. Decision: 2026-12-26, assumed: 75, 100, 125, 150, 175 and 200 % of 140 px, on the zoom keys of the page and in the main menu; titles and word counts keep their size. -->
 <!-- CANON GAP (LIB-04): when the system trash refuses the folder of the library, as the portal does today, the deleted book goes to `deleted-books` in the library, and a toast says so. Decision: 2026-12-26, assumed; asked to the owner. -->
 <!-- CANON GAP (LIB-06): no mockup shows a missing library folder or a library in the hidden folder of the sandbox. Decision: 2026-12-26, assumed: an `AdwStatusPage` with Try Again and Choose Folder…; an `AdwBanner` with Choose Folder…. -->
 

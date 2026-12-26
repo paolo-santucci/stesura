@@ -388,6 +388,8 @@ def create_and_open_steps(keys):
     keys.press("Alt+Left back again", "alt+Left", *in_library, "books 4")
     keys.press("Enter opens the book in focus", "Return", *in_manuscript)
     keys.press("Alt+Left after opening", "alt+Left", *in_library)
+    for key in ("ctrl+plus", "ctrl+minus", "ctrl+0"):
+        keys.press(f"{key} on the shelf", key)
     keys.press("Ctrl+F searches the library", "ctrl+f", "focus library-search")
     keys.type("search for a book", "key")
     # The writer looks at what it found.

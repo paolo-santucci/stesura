@@ -8,12 +8,12 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use gettextrs::pgettext;
 use gtk::glib;
-use stesura_core::storage::Library;
+use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
 
 use super::launch::find_named;
 use crate::ui::book_watch;
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::window::{build_window_with, Workspace};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -60,7 +60,10 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     let root = tempfile::tempdir()?;
     let library = Library::open(root.path())?;
     library.change_shelves(&[], |shelves| shelves.set_author(Some("E. Marini")))?;
-    let (window, state) = build_window(app, library.clone());
+    // The size of the covers is a setting of the computer: not of this one.
+    let config = tempfile::tempdir()?;
+    let device = DeviceSettings::at(config.path().to_path_buf());
+    let (window, state) = build_window_with(app, library.clone(), device);
 
     // One click, no question asked, and the book has a page (BEN-01).
     let new_book = find_named(window.upcast_ref(), "new-book").and_downcast::<gtk::Button>();
@@ -90,6 +93,7 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     reads_again(&state, &library, first);
     moves_books(&state, &library, first)?;
     searches(&state);
+    zooms(&state);
     deletes(&state, &library, first);
 
     // A new book comes first, in front of the others.
@@ -97,7 +101,7 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     super::return_to_library(&state);
     assert_eq!(titles(&state), [untitled.as_str(), "Vie del sale"]);
     window.close();
-    println!("Bookshelf: new, rename, cover, shelves, order, search, delete and undo");
+    println!("Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo");
     Ok(())
 }
 
@@ -151,6 +155,41 @@ fn moves_books(
     assert_eq!(shelves[1].name.as_deref(), Some("Finiti"));
     assert_eq!(titles(state), ["Vie del sale", "Il faro"]);
     Ok(())
+}
+
+/// The covers grow and shrink by steps, and this computer remembers the size.
+fn zooms(state: &Rc<Workspace>) {
+    let page = state.shelf.page();
+    let run = |name: &str| {
+        let found = page.activate_action(&format!("library.{name}"), None);
+        found.expect("a zoom command");
+    };
+    let widths = || -> Vec<i32> {
+        let new_book = find_named(page.upcast_ref(), "new-book").expect("New Book");
+        let tiles = state.shelf.rows().into_iter().chain([new_book]);
+        tiles.map(|tile| tile.width()).collect()
+    };
+    wait_until("the covers are laid out", || {
+        widths().iter().all(|it| *it > 0)
+    });
+    let usual = widths();
+    run("zoom-in");
+    wait_until("larger covers", || {
+        widths().iter().zip(&usual).all(|(now, was)| now > was)
+    });
+    let kept = state.device.start().expect("the settings").shelf_zoom;
+    assert_eq!(kept.percent(), 125);
+    state.refresh_library();
+    wait_until("the size stays when the shelf is read again", || {
+        widths().iter().zip(&usual).all(|(now, was)| now > was)
+    });
+    run("zoom-reset");
+    run("zoom-out");
+    wait_until("smaller covers", || {
+        widths().iter().zip(&usual).all(|(now, was)| now < was)
+    });
+    run("zoom-reset");
+    wait_until("the usual covers", || widths() == usual);
 }
 
 /// The search looks at the title and the author, and hides nothing when it ends.

@@ -39,6 +39,7 @@ impl Tile {
         let author = manifest.book.author.clone().unwrap_or_default();
         let picture = gtk::Picture::builder()
             .paintable(cover)
+            .content_fit(gtk::ContentFit::Fill)
             .width_request(WIDTH)
             .height_request(HEIGHT)
             .halign(gtk::Align::Center)

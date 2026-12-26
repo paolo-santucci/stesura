@@ -194,7 +194,7 @@ mod scenarios {
         let label = fixture.expect("this build has the fixture module").label;
         // Other pages of Preferences have switches of their own.
         let mut rows = descendants::<adw::SwitchRow>(root).into_iter();
-        rows.find(|row| row.title() == gettextrs::gettext(label))
+        rows.find(|row| row.title() == crate::ui::preferences::features_page::translated(label))
             .expect("the switch of the fixture module")
     }
 

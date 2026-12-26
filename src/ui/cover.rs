@@ -22,6 +22,9 @@ use art::Art;
 pub(super) const WIDTH: i32 = 140;
 /// Its height: 2:3.
 pub(super) const HEIGHT: i32 = 210;
+/// The size a cover asks for by itself: under the smallest of the shelf, which gives
+/// each cover its size, and that of a cover while it is dragged.
+const OWN_SIZE: (i32, i32) = (100, 150);
 
 /// What the cover shows.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -59,11 +62,11 @@ mod imp {
 
     impl PaintableImpl for Cover {
         fn intrinsic_width(&self) -> i32 {
-            WIDTH
+            OWN_SIZE.0
         }
 
         fn intrinsic_height(&self) -> i32 {
-            HEIGHT
+            OWN_SIZE.1
         }
 
         fn flags(&self) -> gdk::PaintableFlags {

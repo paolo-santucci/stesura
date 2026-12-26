@@ -3,7 +3,7 @@
 //! start (LIB-01, LIB-06).
 
 use super::root::Root;
-use super::{settings_file, DeviceSettings};
+use super::{settings_file, DeviceSettings, ShelfZoom};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -32,6 +32,8 @@ pub struct StartSettings {
     pub welcomed: bool,
     /// Where a new book begins.
     pub first_view: FirstView,
+    /// How large the covers of the library are.
+    pub shelf_zoom: ShelfZoom,
 }
 
 /// The accepted and written shape of the file. An unknown key is refused, so that
@@ -46,6 +48,9 @@ struct StartFile {
     welcomed: bool,
     #[serde(default)]
     first_view: FirstView,
+    /// In percent; missing while the author has not changed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shelf_zoom: Option<u16>,
 }
 
 impl DeviceSettings {
@@ -70,6 +75,9 @@ impl DeviceSettings {
             library: file.library,
             welcomed: file.welcomed,
             first_view: file.first_view,
+            shelf_zoom: file
+                .shelf_zoom
+                .map_or_else(ShelfZoom::default, ShelfZoom::nearest),
         })
     }
 
@@ -93,6 +101,8 @@ impl DeviceSettings {
                 library: start.library.clone(),
                 welcomed: start.welcomed,
                 first_view: start.first_view,
+                shelf_zoom: (start.shelf_zoom != ShelfZoom::default())
+                    .then_some(start.shelf_zoom.percent()),
             };
             let source = toml::to_string_pretty(&file).map_err(|_| Error::Serialization)?;
             Ok(Some(source))
@@ -119,6 +129,7 @@ mod tests {
             library: Some(PathBuf::from("/run/user/1000/doc/ab12/Documenti è/Stesura")),
             welcomed: true,
             first_view: FirstView::Structure,
+            shelf_zoom: ShelfZoom::nearest(150),
         };
         device
             .change_start(|start| *start = chosen.clone())

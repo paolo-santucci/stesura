@@ -41,6 +41,7 @@ mod metadata_change;
 mod page_file;
 mod root;
 mod settings_file;
+mod shelf_zoom;
 mod shelves_file;
 mod spelling_file;
 mod start_file;
@@ -69,6 +70,7 @@ pub use load_report::{
 pub use look_file::DeviceSettings;
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};

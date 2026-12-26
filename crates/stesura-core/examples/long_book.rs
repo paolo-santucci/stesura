@@ -192,13 +192,15 @@ fn divide(root: &Path) -> stesura_core::Result<usize> {
             })?;
         }
         let outline = session.manuscript().outline_of(chapter.id());
-        let starts: Vec<usize> =
-            outline.map_or_else(Vec::new, |c| c.sections.iter().map(|s| s.start).collect());
-        // From the last, so that the places before stay valid.
-        for (index, start) in starts.iter().enumerate().skip(1).rev() {
-            let _ = session.replace(pasted(chapter.id(), *start..*start, &part(index)))?;
+        let sections = outline.as_ref().map_or(0, |chapter| chapter.parts);
+        let listed = outline.map_or_else(Vec::new, |chapter| chapter.sections);
+        // From the last, so that the places before stay valid. The first part of the
+        // text is there already.
+        for section in listed.iter().rev().filter(|s| s.place.index > 0) {
+            let text = part(section.place.index);
+            let start = section.start;
+            let _ = session.replace(pasted(chapter.id(), start..start, &text))?;
         }
-        let sections = starts.len();
         for index in 0..sections {
             let place = SectionPlace {
                 chapter: chapter.id(),

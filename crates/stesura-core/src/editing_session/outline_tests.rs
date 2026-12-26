@@ -68,9 +68,9 @@ impl Fixture {
     }
 }
 
-/// Title, sketch and sections of every chapter; a section is its sketch and its
-/// opening words.
-type Shape = Vec<(Option<String>, String, Vec<(String, String)>)>;
+/// Title, sketch, opening words and sections of every chapter; a section is its
+/// sketch and its opening words.
+type Shape = Vec<(Option<String>, String, String, Vec<(String, String)>)>;
 
 fn shape(outline: &[OutlineChapter]) -> Shape {
     let section = |s: &crate::manuscript::OutlineSection| (s.sketch.clone(), s.opening.clone());
@@ -78,17 +78,35 @@ fn shape(outline: &[OutlineChapter]) -> Shape {
         .iter()
         .map(|c| {
             let sections = c.sections.iter().map(section).collect();
-            (c.title.clone(), c.sketch.clone(), sections)
+            (
+                c.title.clone(),
+                c.sketch.clone(),
+                c.opening.clone(),
+                sections,
+            )
         })
         .collect()
 }
 
+/// The section of `chapter` that is this part of its text.
+fn part(chapter: &OutlineChapter, index: usize) -> &crate::manuscript::OutlineSection {
+    let place = SectionPlace {
+        chapter: chapter.id,
+        index,
+    };
+    chapter
+        .section(place)
+        .expect("the chapter lists the section")
+}
+
+/// The first words of every part of each chapter, listed as a section or not.
 fn openings(outline: &[OutlineChapter]) -> Vec<Vec<String>> {
     let of = |chapter: &OutlineChapter| {
-        if chapter.sections.is_empty() {
-            return vec![chapter.opening.clone()];
-        }
-        chapter.sections.iter().map(|s| s.opening.clone()).collect()
+        // The text that is the chapter's own, unless a section shows it.
+        let is_listed = chapter.sections.first().is_some_and(|s| s.place.index == 0);
+        let own = (!is_listed).then(|| chapter.opening.clone());
+        let sections = chapter.sections.iter().map(|s| s.opening.clone());
+        own.into_iter().chain(sections).collect()
     };
     outline.iter().map(of).collect()
 }
@@ -100,7 +118,7 @@ fn a_sketch_is_written_saved_and_undone_like_a_note() {
     let mut book = fixture(&[(None, THREE)]);
     book.sketch(0, 1, "He");
     book.sketch(0, 1, "He leaves");
-    assert_eq!(book.saved()[0].sections[1].sketch, "He leaves");
+    assert_eq!(part(&book.saved()[0], 1).sketch, "He leaves");
     let chapter = SketchOf::Chapter(book.ids[0]);
     assert!(book.session.write_sketch(chapter, "Tide").unwrap());
     assert!(!book.session.write_sketch(chapter, "Tide").unwrap());
@@ -117,7 +135,7 @@ fn a_sketch_is_written_saved_and_undone_like_a_note() {
     assert_eq!(note.role, NoteRole::Outline);
     book.session.redo().unwrap();
     book.sketch(0, 1, "");
-    assert_eq!(book.saved()[0].sections[1].sketch, "");
+    assert_eq!(part(&book.saved()[0], 1).sketch, "");
 }
 
 #[test]
@@ -163,7 +181,7 @@ fn a_section_moves_with_its_sketch_within_and_between_chapters() {
         openings(&outline)[..2],
         [vec!["two", "three"], vec!["four", "one"]]
     );
-    assert_eq!(outline[1].sections[1].sketch, "S1");
+    assert_eq!(part(&outline[1], 1).sketch, "S1");
     // A blank chapter takes the section as its text.
     let (from, to) = (book.at(1, 1), book.at(2, 1));
     let _ = book.session.move_section(from, to).unwrap();
@@ -202,7 +220,7 @@ fn moving_a_section_keeps_every_word_and_the_words_of_the_book() {
         book.saved();
     }
     let outline = book.saved();
-    assert_eq!(outline[0].sections.len(), 5);
+    assert_eq!(outline[0].parts, 5);
     assert_eq!((outline[1].words, outline[1].sections.len()), (0, 0));
 }
 
@@ -241,6 +259,34 @@ fn a_section_becomes_a_chapter_and_a_chapter_a_section_in_one_step_each() {
     assert_eq!(shape(&book.saved()), before);
     book.session.redo().unwrap();
     assert_eq!(shape(&book.saved()), promoted);
+}
+
+/// The owner's report: Tab on a chapter showed two sections, and Shift+Tab made
+/// one chapter of both.
+#[test]
+fn a_chapter_without_sections_takes_another_as_its_one_section() {
+    for chapters in [
+        [(None, "one"), (None, "two")],
+        [(None, ""), (None, "two")],
+        [(None, "one"), (None, "")],
+        [(None, ""), (None, "")],
+        [(Some("First"), "one"), (Some("Last"), "two")],
+    ] {
+        let mut book = fixture(&chapters);
+        let texts = openings(&book.saved());
+        let (first, last) = (book.ids[0], book.ids[1]);
+        let _ = book.session.chapter_to_section(last, first).unwrap();
+        let outline = book.saved();
+        assert_eq!(outline.len(), 1);
+        assert_eq!(outline[0].sections.len(), 1, "{chapters:?}");
+        let section = outline[0].sections[0].clone();
+        assert_eq!((section.place.index, section.ordinal), (1, 0));
+
+        let _ = book.session.section_to_chapter(section.place).unwrap();
+        let outline = book.saved();
+        assert_eq!(openings(&outline), texts, "{chapters:?}");
+        assert!(outline.iter().all(|chapter| chapter.sections.is_empty()));
+    }
 }
 
 #[test]
@@ -317,7 +363,7 @@ fn a_chapter_joins_any_other_and_loses_nothing() {
         .unwrap();
     let outline = book.saved();
     assert_eq!(openings(&outline), [vec!["a", "c", "d"], vec!["b"]]);
-    assert_eq!(outline[0].sections[1].sketch, "C\nwhy\nown");
+    assert_eq!(part(&outline[0], 1).sketch, "C\nwhy\nown");
     assert_eq!(book.session.manuscript().page_notes(Some(first)).len(), 1);
     book.session.undo().unwrap();
     assert_eq!(shape(&book.saved()), before);
@@ -357,12 +403,10 @@ fn a_dismissed_sketch_stays_and_undo_shows_it_again() {
     let mut book = fixture(&[(None, THREE)]);
     let _ = book.session.insert_section(book.at(0, 1)).unwrap();
     book.sketch(0, 1, "He leaves");
-    let id = book.session.manuscript().outline()[0].sections[1]
-        .id
-        .unwrap();
+    let id = part(&book.session.manuscript().outline()[0], 1).id.unwrap();
     book.session.dismiss_sketch(id).unwrap();
     let section = |book: &mut Fixture| {
-        let section = book.saved()[0].sections[1].clone();
+        let section = part(&book.saved()[0], 1).clone();
         (section.dismissed, section.sketch)
     };
     assert_eq!(section(&mut book), (true, "He leaves".to_owned()));
@@ -375,7 +419,7 @@ fn only_a_sketch_made_before_the_text_stands_on_the_page() {
     let mut book = fixture(&[(None, THREE)]);
     book.sketch(0, 1, "Too late");
     assert_eq!(book.session.manuscript().page_sketches(), []);
-    assert_eq!(book.saved()[0].sections[1].sketch, "Too late");
+    assert_eq!(part(&book.saved()[0], 1).sketch, "Too late");
 
     let (place, _) = book.session.insert_section(book.at(0, 3)).unwrap();
     book.sketch(0, 3, "He leaves");
@@ -384,7 +428,7 @@ fn only_a_sketch_made_before_the_text_stands_on_the_page() {
         sketches.iter().map(|s| s.is_blank).collect::<Vec<_>>()
     };
     assert_eq!(stands(&book), [true]);
-    let start = book.session.manuscript().outline()[0].sections[3].start;
+    let start = part(&book.session.manuscript().outline()[0], 3).start;
     let at = Position {
         chapter: place.chapter,
         offset: start,

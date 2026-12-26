@@ -1,6 +1,6 @@
 # Milestones 13 to 15: agreed scope
 
-> **Status:** scope agreed with the owner on 2026-12-26 (answers in section 2; C-1, C-6 and C-8 in section 3). The other readings of section 3 were told to the owner the same day without an answer yet; the review of the pull request settles them. This is scope, not a design, and it does not authorise any implementation.
+> **Status:** scope agreed with the owner on 2026-12-26 (answers in section 2; C-1, C-6 and C-8 in section 3). The owner confirmed the other readings of section 3 the same day, with the merge of the pull request. This is scope, not a design, and it does not authorise any implementation.
 > **Parent:** `lp-20261217-stesura-1-0-spec.md` (FR-31 to FR-34) and the plan of the same date, where these milestones are outlines.
 > **Basis:** specification v0.5, design bible, mockups, vision and NEO's documentation, read at `6900897`. The application was not run for this draft.
 > **Missing input:** the findings of the first user test (Milestone 12 is not accepted yet). Plan criterion MC-01 of Milestone 13 needs them, so this document cannot close it.

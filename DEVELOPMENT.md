@@ -2462,6 +2462,6 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 
 **Where the build differs today.** It counts an elision as two words, opens on Paper whatever the system style, and shows no Undo for a deleted book because it cannot delete one. These are work for Milestone 13.
 
-**Not settled.** The other readings of section 3 of that document await the owner's review of the pull request. The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
+**Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.

@@ -2333,6 +2333,35 @@ Requirement IDs: OUT-02, OUT-03, OUT-05, OUT-08, ROW-05. Owner requests, 2026-12
 
 **Next step.** The owner's review of the pull request, after PR #66. Its merge makes a new candidate commit.
 
+## A chapter that becomes a section is one section (2026-12-26)
+
+Requirement IDs: OUT-01, OUT-02, OUT-04, OUT-05. Found by the owner in the build with PR #66, #67 and #68: Tab on a chapter in the Outline showed two sections, A and B, and Shift+Tab made one chapter of both.
+
+**Cause.** The text was right: Tab joined the two chapters with one break. The outline was not. A chapter without breaks listed no section, but with the first break it listed the text before it as well. So the text of the chapter above became section A at the moment the other chapter became B. The letters of PR #66 made it plain; the extra line is older.
+
+**Change.** The text before the first break belongs to the line or card of the chapter, as in NEO, with or without sections after it (`manuscript/outline.rs`). It is a section only when it has a sketch, or was made as a section and is still empty: the rule that a chapter without breaks had already. This replaces the decision of the section letters checkpoint that it is always section A.
+- `OutlineSection::ordinal` gives the letter; `place.index` still counts every part of the text, so the edits of the session are the same. `OutlineChapter::parts` counts the parts, `OutlineChapter::section` finds one by its place.
+- Move Up, Move Down and a drop leave that text at the start of its chapter. Move Up on the first section goes to the end of the chapter above.
+- New Section in MARGIN with the caret in that text puts the section right after it.
+- The card of a chapter shows the first words of that text in place of a sketch, as the Outline does.
+- The file format does not change.
+
+**Red, then green.** `a_chapter_without_sections_takes_another_as_its_one_section` does Tab and Shift+Tab on five pairs of chapters, blank and written: with the old rule it failed with 2 sections for 1, and it passes. Two new tests cover the rule and the drop on a card. The tests of the outline that counted the text as a section were changed with the rule.
+
+**Verified here** (development container, debug build). 1067 core and 410 application unit tests, 0 failed; Clippy with `-D warnings`, default and all features; `cargo fmt --check`; the application smoke and the keyboard smoke of the default, `cards` and `cards,page-views` builds, the first two equal to the golden files apart from the accessibility line; the Python contract tests; the large example book (500 cards, as before). The case of the owner was captured on Xvfb in the Outline and on the Corkboard, with two titled chapters: one section A after Tab, two chapters after Shift+Tab. The title is then the sketch of the chapter, as before this work.
+
+**Mockup check.** `tests/capture_mockups.py` on Xvfb, 1440 x 900, dark scheme, `cards` build, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | Unchanged by this work; the gaps of the checkpoints above stand |
+| 15 | CANON GAP | The sections of the mockup are the same, because each has a sketch. The gaps of the checkpoints above stand |
+| 16 | CANON GAP | "The supplier" of chapter 2 is the text before the first break and has no sketch: it is on the line of the chapter, not a section (owner report, 2026-12-26). The other gaps of the checkpoints above stand |
+
+**Limits.** When the sketch of that text is emptied, its line goes and the letters after it move back by one; before, this happened only in a chapter with no other section. Real GNOME on Wayland and Orca were not checked.
+
+**Next step.** The owner's review of the pull request. Its merge makes a new candidate commit.
+
 ## The buttons of the open card follow the HIG (2026-12-26)
 
 Requirement IDs: OUT-02, OUT-03. The owner asked for a check of Go to Text and New Section on the open card against the GNOME HIG. The rules were read in the source of the HIG (`developer.gnome.org-hig`, revision 97028ea).

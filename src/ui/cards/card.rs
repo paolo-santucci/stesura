@@ -17,7 +17,7 @@ use gtk::{gdk, graphene, gsk, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 
 use crate::ui::chapter_label;
-use crate::ui::outline_list::{section_prompt, word_count};
+use crate::ui::outline_list::{chapter_prompt, section_prompt, word_count};
 use crate::ui::page_theme::DRAG_SHADE;
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
@@ -306,8 +306,7 @@ impl Card {
                 .update_property(&[gtk::accessible::Property::Label(&name)]);
         }
         self.show_heading(self.root.has_css_class("open"));
-        self.sketch
-            .load(&chapter.sketch, &gettext("What happens here…"));
+        self.sketch.load(&chapter.sketch, &chapter_prompt(chapter));
         self.name(&name, &counts);
     }
 
@@ -317,10 +316,10 @@ impl Card {
         let counts = word_count(section.words);
         self.foot.set_label(&counts);
         if let Head::Section(letter) = &self.head {
-            letter.set_label(&chapter_label::section_letter(section.place.index));
+            letter.set_label(&chapter_label::section_letter(section.ordinal));
         }
         self.sketch.load(&section.sketch, &section_prompt(section));
-        let name = chapter_label::section_name(chapter, section.place.index);
+        let name = chapter_label::section_name(chapter, section.ordinal);
         self.name(&name, &counts);
     }
 

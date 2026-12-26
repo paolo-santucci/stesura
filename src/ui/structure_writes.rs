@@ -131,7 +131,7 @@ pub(super) fn start_of(editor: &BookEditor, line: Line) -> Option<Position> {
         Line::Section(place) => {
             let session = editor.session().borrow();
             let chapter = session.manuscript().outline_of(place.chapter)?;
-            chapter.sections.get(place.index)?.start
+            chapter.section(place)?.start
         }
     };
     Some(Position {

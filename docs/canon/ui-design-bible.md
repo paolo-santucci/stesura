@@ -311,7 +311,7 @@ Drop: a section beside a section goes there, on a chapter card to the end of tha
 
 <!-- CANON GAP (M8, mockup 15): the mockup gives sections a title; the format has none. Owner decision, 2026-12-26: the head of a section card shows a letter in place of a name, as NEO does. The sketch is in the body; without one, the first words of the text in quotes stand there, on three lines at most. -->
 
-**Section letters** (both faces). The sections of a chapter are A, B, C… by their place, counted again in every chapter and after every move; nothing is stored. After Z come AA, AB. <!-- CANON GAP: NEO starts again from A after Z, so two sections of a chapter share a letter. Decision: 2026-12-26, assumed: letters do not repeat. -->
+**Section letters** (both faces). The sections of a chapter are A, B, C… by their place, counted again in every chapter and after every move; nothing is stored. The text before the first break is the chapter's own, not a section, so a chapter that goes under one without sections is its section A; the line or card of the chapter shows the first words of that text while it has no sketch. That text is section A only when it has a sketch of its own, or was made as a section and is still empty (as in NEO; owner report, 2026-12-26). After Z come AA, AB. <!-- CANON GAP: NEO starts again from A after Z, so two sections of a chapter share a letter. Decision: 2026-12-26, assumed: letters do not repeat. -->
 
 <!-- CANON GAP (M8, mockup 15): the mockup draws the title beside the number, a band behind each head and "2 scenes · 3,410 words" in the foot of a chapter. Owner decision, 2026-12-26: the heads are those of NEO, and "Untitled chapter" is not written on a card. The number of sections is still spoken. -->
 

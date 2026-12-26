@@ -19,7 +19,8 @@ pub(super) struct ChapterSections {
     /// The number of the chapter in the book, from 1.
     pub(super) number: usize,
     pub(super) chapter: OutlineChapter,
-    /// The section that holds the caret; `None` in a chapter that lists none.
+    /// The index of the section that holds the caret; `None` in the text that is
+    /// the chapter's own.
     pub(super) current: Option<usize>,
 }
 

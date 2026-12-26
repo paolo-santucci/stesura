@@ -45,8 +45,10 @@ commit on GitHub; spec §21 maps NEO source files to Stesura requirement areas.
   it alone in its head with the note or the quoted first line under it, and the
   cards beside the page say "Section A". On the cards the text before the first
   `***` belongs to the chapter card while it has no note, so A is then the
-  section after the first break. In Stesura the first section is always listed,
-  and is A.
+  section after the first break. The List shows only sections with a note, so it
+  does not show that text either. Stesura does the same (owner report, 2026-12-26).
+- **A chapter made a section** (`joinChapter` in `app/cards.js`) is one new section,
+  A in a chapter that had none. Shift+Tab makes it a chapter again.
 - **Cards** (`app/cards.js`, `styles.css`, "OUTLINE CARDS"). The head of a chapter
   is its number and, at the end, its words, over a pink rule; without words the
   count is empty. The title is on no card. A section has its letter, and its words

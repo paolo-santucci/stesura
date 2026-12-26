@@ -94,7 +94,7 @@ impl SideCard {
         self.line.set(Line::Section(section.place));
         self.number.set_visible(false);
         let name = if section.opening.is_empty() {
-            chapter_label::section_alone(section.place.index)
+            chapter_label::section_alone(section.ordinal)
         } else {
             quoted(&section.opening)
         };
@@ -104,7 +104,7 @@ impl SideCard {
         self.name.set_lines(1);
         let prompt = gettext("What happens in this section?");
         self.sketch.load(&section.sketch, &prompt);
-        self.speak(&chapter_label::section_name(chapter, section.place.index));
+        self.speak(&chapter_label::section_name(chapter, section.ordinal));
     }
 
     fn speak(&self, name: &str) {

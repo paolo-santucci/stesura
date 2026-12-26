@@ -11,14 +11,14 @@ use std::rc::{Rc, Weak};
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use stesura_core::editing_session::HistoryStep;
-use stesura_core::manuscript::{NoteRole, NoteTarget};
+use stesura_core::manuscript::{NoteRole, NoteTarget, SectionPlace};
 
 use super::book_editor::BookEditor;
 use super::hosts::margin_host::MarginSection;
 use super::hosts::slots::MARGIN_HOST;
 use super::hosts::HostItem;
 use super::sections_face::{Callbacks, ChapterSections, SectionsFace};
-use super::structure_edit::{line_at, Command, Line};
+use super::structure_edit::{line_at, Edit, Line};
 use super::structure_view::{note_line, STRUCTURE};
 use super::undo_toast::UndoToast;
 use super::{before_input, page_place, structure_writes, style};
@@ -160,7 +160,16 @@ impl SectionTools {
             return;
         };
         let line = line_at(&editor.session().borrow(), caret);
-        let made = structure_writes::run(&editor, &self.undo_toast, line, Command::NewSection);
+        // The text that is the chapter's own comes before its sections.
+        let index = match line {
+            Line::Chapter(_) => 1,
+            Line::Section(place) => place.index + 1,
+        };
+        let edit = Edit::NewSection(SectionPlace {
+            chapter: line.chapter(),
+            index,
+        });
+        let made = structure_writes::run_edit(&editor, &self.undo_toast, edit);
         let Some(made) = made else {
             return;
         };

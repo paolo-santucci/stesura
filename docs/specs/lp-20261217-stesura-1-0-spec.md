@@ -320,7 +320,7 @@ A lane is a part of a phase that one contributor can build and test on its own b
 | 10 | none (22 for the page settings it needs) | Single and facing page views, by the design bible |
 | 11 | none | Preview and export, by the design bible; Export entry in the main menu (12) |
 | 12 | all delivered | One recorded check of every delivered screen on the candidate |
-| 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf with generated covers (18 and 19 redrawn and approved first) |
+| 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf with generated covers (29) |
 | 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; loose cards; imported and painted covers |
 | 14S | none | A mockup, or the owner's word that the bible is enough, comes before its interface |
 | 15 | 08 | Export Chapter… in the row menu |
@@ -451,7 +451,7 @@ Revision of 2026-12-26, from the owner's answers on phases 13 to 15. The answers
 |--------|----------|------------------|
 | Screenplay becomes phase 14S | FR-32, FR-34, §6 | After phase 14 and before 16; takes IMP-03 and SCR-06 |
 | The file format is frozen at the end of phase 13 | FR-31 | Syntax for footnotes, alignment, LitRPG boxes and page kinds is fixed before the freeze, even where the feature comes later |
-| Generated covers move from phase 14 to 13 | FR-31, FR-32, §6.2 | Come with the bookshelf; mockups 18 and 19 are redrawn first |
+| Generated covers move from phase 14 to 13 | FR-31, FR-32, §6.2 | Come with the bookshelf; mockups 18 and 19 redrawn, 29 added, approved on 2026-12-26 |
 | The NEO import opens phase 15 | FR-34 | Starts when phase 13 closes, beside phase 14 |
 | The module More Exports is delivered by phase 15 | FR-32, FR-34 | "All 15 modules exist" is checked when phases 14, 14S and 15 are closed |
 | Painted covers in the standard package | FR-32 | The network permission enters the manifest with that module in phase 14, and not before |

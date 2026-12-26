@@ -343,9 +343,19 @@ The number and the letter are buttons that go to the text. The keys act on the l
 
 ### 6.6 Bookshelf (LIB-02)
 
-Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in six graphic styles and six type layouts, with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
+Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in seven graphic styles and seven type layouts (below), with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
 
-<!-- CANON GAP (COV-01, Milestone 13): the colours, styles and type layouts of the generated covers are not defined here, and mockups 18 and 19 show typographic covers. Decision: open; new mockups and tokens need the owner's approval before the bookshelf is built. -->
+Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026). They follow `covers.js` of NEO at the pinned commit, which has seven of each kind where its documentation says six. The picture and the type layout come from a seed: the same seed gives the same cover, and a new title sets only the text again.
+
+| Part | Choices |
+|---|---|
+| Graphic style | Orbs, Horizon, Ring, Bands, Shards, Waves, Solitary form |
+| Type layout | Tall from the top (Anton), Rule and title (Oswald), Tall centred (Bebas Neue), Serif centred (Playfair Display), Serif at the foot (Abril Fatface), Framed capitals (Cinzel), Title on a band (Josefin Sans) |
+| Author line | Josefin Sans in capitals; a plate behind it where the picture is busy |
+| Colours | One base hue from the seed, a neighbour or its opposite, one accent; about seven covers in ten are dark, as in NEO. These colours belong to the picture and are not page or chrome tokens |
+| Ink | White on a dark picture, near-black on a light one; a veil where the picture is busy |
+
+Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts need the SEC-02 licence check before bundling, as in section 4.3.
 
 ### 6.7 Notes, placeholders and Darlings
 

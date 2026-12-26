@@ -40,7 +40,7 @@
 | Q14-1 | 2026-12-26 | Screenplay is a milestone of its own, after Milestone 14 and before 1.0. |
 | Q15-1 | 2026-12-26 | All 17 languages, as NEO: Italian and English reviewed, the others machine-assisted, declared as such, without blocking the release. |
 | Q15-2 | 2026-12-26 | The NEO import starts right after Milestone 13 (part of the answer to Q13-1). |
-| Q13-2 | 2026-12-26 | Abstract covers as in NEO: six graphic styles and six type layouts (COV-01 stands). **Not the recommendation.** Mockups 18 and 19 and bible 6.6 must be redone and approved before lane 13-C builds its interface. |
+| Q13-2 | 2026-12-26 | Abstract covers as in NEO (COV-01 stands). **Not the recommendation.** Mockups 18, 19 and 29, approved the same day, show them; NEO has seven graphic styles and seven type layouts, and all are kept (bible 6.6). |
 | Q13-3 | 2026-12-26 | The page follows the system style until the author chooses a profile: Night with the dark style, Light with the light one. **Not the recommendation.** Bible 4.1, which names Paper as the default, changes; Paper stays as an explicit choice. |
 | Q13-4 | 2026-12-26 | An elision is one word ("l'amico" is one). |
 | Q13-5 | 2026-12-26 | Only the story counts: chapters, numbered or not, prologue and epilogue. |
@@ -129,5 +129,4 @@
 The plan, the 1.0 specification, `docs/SPECIFICATION.md` (v0.6), the design bible, the mockup index and `docs/FILE-FORMAT.md` hold these decisions since 2026-12-26. Next:
 
 1. The owner's check of Milestone 12 on real GNOME, whose findings close MC-01 of Milestone 13.
-2. New versions of mockups 18 and 19 with abstract covers, for approval.
-3. A specification of its own for each lane, starting from 13-A, once the owner authorises the work.
+2. A specification of its own for each lane, starting from 13-A, once the owner authorises the work.

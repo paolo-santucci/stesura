@@ -2458,10 +2458,10 @@ Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, 
 
 **Decided by the owner.** Fifteen questions and three contradictions between the documents, listed with their answers in `docs/specs/lp-20261226-m13-m15-clarification.md`. Three answers differ from the recommendation: abstract covers as in NEO, a page that follows the system style, and painted covers in the standard package, which brings the network permission in Milestone 14.
 
-**Changes.** Specification v0.6; the 1.0 specification and the plan have the agreed scope, the new Milestone 14S for screenplays and the freeze of the file format at the end of Milestone 13; the design bible, the mockup index, the format page and the known limitations follow.
+**Changes.** Specification v0.6; the 1.0 specification and the plan have the agreed scope, the new Milestone 14S for screenplays and the freeze of the file format at the end of Milestone 13; new mockups 18, 19 and 29 with abstract covers, approved by the owner and drawn with the cover code of NEO; the design bible, the mockup index, the format page and the known limitations follow.
 
 **Where the build differs today.** It counts an elision as two words, opens on Paper whatever the system style, and shows no Undo for a deleted book because it cannot delete one. These are work for Milestone 13.
 
-**Not settled.** The other readings of section 3 of that document await the owner's review of the pull request. The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The look of the abstract covers needs new mockups. The technical points T-1 to T-6 need experiments.
+**Not settled.** The other readings of section 3 of that document await the owner's review of the pull request. The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
 
 **Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.

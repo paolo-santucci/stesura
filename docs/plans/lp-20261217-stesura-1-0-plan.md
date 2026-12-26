@@ -677,7 +677,7 @@ mockups: all delivered
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 4. It is scope, not a design: no code starts from it.
 
-**Mockups**: 04 (Night profile), 05, 06, 07, 08 (Page Kind…), 10, 18, 19, 20, 21, 22. The owner approves new versions of 18 and 19 (abstract covers) before 13-C builds its interface.
+**Mockups**: 04 (Night profile), 05, 06, 07, 08 (Page Kind…), 10, 18, 19, 20, 21, 22. 18 and 19 have abstract covers since 2026-12-26, and 29 shows their variants; the owner approved them.
 
 **Lanes** (outline; confirmed when the milestone is re-specified):
 - **13-A — Portal file access and library folder** (first; R-19).
@@ -706,7 +706,7 @@ scope: docs/specs/lp-20261226-m13-m15-clarification.md §4, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 12 candidate and first user-test findings"
 canon: docs/canon/ui-design-bible.md §4.1, §6.3, §6.6, §6.9
-mockups: [04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22]
+mockups: [04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22, 29]
 gaps: [G-17, G-18, G-19, G-20, G-21, G-22, G-23]
 lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts, 13-E find and replace, 13-F page profiles and preferences, 13-G snapshots and backups, 13-H full screen and About]
 ```
@@ -890,4 +890,4 @@ mockups: all
 
 - 2026-12-26 — manual (owner) — Names of the structure views settled: Structure (Struttura) for the view, Outline (Scaletta) for the list, Corkboard (Bacheca) for the cards, Sketch (Traccia) for the note of a chapter as well as of a section. The sketch in grey on the page is in Milestone 8 — impact: lane 8-D has no open name left. The owner also asked for Milestones 8 to 11 to be implemented in parallel, and allowed each of their pull requests, and those of Milestone 12, to be merged once its checks pass.
 
-- 2026-12-26 — manual (owner) — Fifteen questions on Milestones 13 to 15 and three contradictions between the documents answered by the owner; record and agreed scope in `docs/specs/lp-20261226-m13-m15-clarification.md` — impact: new Milestone 14S (Screenplay) between M14 and M16; the file format is frozen when M13 closes, with new criterion MC-04; generated covers move from M14 to M13, and mockups 18 and 19 are redrawn first; the NEO import is lane 15-A and starts when M13 closes; the module More Exports is delivered by M15; the network permission enters the package with painted covers in M14. MC-01 of M13 stays open: it needs the findings of the first user test. No implementation is authorised by this entry.
+- 2026-12-26 — manual (owner) — Fifteen questions on Milestones 13 to 15 and three contradictions between the documents answered by the owner; record and agreed scope in `docs/specs/lp-20261226-m13-m15-clarification.md` — impact: new Milestone 14S (Screenplay) between M14 and M16; the file format is frozen when M13 closes, with new criterion MC-04; generated covers move from M14 to M13, with mockups 18 and 19 redrawn and mockup 29 added, approved the same day; the NEO import is lane 15-A and starts when M13 closes; the module More Exports is delivered by M15; the network permission enters the package with painted covers in M14. MC-01 of M13 stays open: it needs the findings of the first user test. No implementation is authorised by this entry.

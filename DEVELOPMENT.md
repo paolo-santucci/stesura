@@ -2158,6 +2158,22 @@ Requirement IDs: MC-01 to MC-04 (LP Milestone 12); NFR-01 to NFR-09; NAT-04, NAT
 
 **Next step.** Merge, record the exact commit and its runs, then the owner checklist.
 
+## Weekly pass on the workflows (2026-12-26)
+
+Requirement IDs: CI-01. Owner request, 2026-12-25: every week, make the actions faster and avoid duplicate runs, above all for pull requests.
+
+**Measured**, from the change of 2026-12-25 to 2026-12-26 06:30 UTC. 29 successful pull request runs of `application.yml` that ran the checks: median 301 s, longest 554 s, waiting for a runner included (median 669 s before that change). The new modules made `release` (224 s to 253 s) and `smoke` (195 s) the longest jobs on the latest pull requests; `lint` took less than 70 s.
+
+**Changes in `application.yml`.** No check is removed.
+- `release-keys` is a new job: the keyboard smoke and the reference tasks on the release build, beside `release`.
+- The Italian smoke moves from `smoke` to `lint`, next to the other translation checks. The Clippy runs with `cards` and `page-views` move to `lint` too.
+- The cache key has a number, because `lint` compiles more than its old cache holds.
+- The contract tests require that a job which drives the release binary first builds it with the shipped features. They were seen failing before the workflow changed.
+
+**Evidence.** Commit 4ea00f4 with an empty cache: 260 s, every job green ([run](https://github.com/paolo-santucci/stesura/actions/runs/51909896510)). The time with a filled cache is in PR #63.
+
+**Open, with the owner.** 15 of the last 19 merges to `main` ran the checks again on the same files that the pull request had passed. Whether to skip those runs is a decision of the owner, because the candidate record uses the runs of the exact commit on `main`.
+
 ## The candidate commit (2026-12-26)
 
 Requirement IDs: MC-01, MC-02, MC-04 (LP Milestone 12); NFR-07, NFR-08, NFR-09.

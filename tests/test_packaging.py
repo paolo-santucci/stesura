@@ -420,6 +420,7 @@ RELEASE_SMOKE = (
     "xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura "
     f"--features {SHIPPED_FEATURES} -- --smoke"
 )
+RELEASE_BUILD = f"cargo build --locked --release -p stesura --features {SHIPPED_FEATURES}"
 RELEASE_KEYBOARD_SMOKE = (
     f"{KEYBOARD_SMOKE} --binary target/release/stesura --features {SHIPPED_FEATURES}"
 )
@@ -447,6 +448,18 @@ SANDBOX_ITALIAN_SMOKE = (
     "xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it "
     f"--env=LANG=it_IT.UTF-8 {APP_ID} --smoke --expect-locale it"
 )
+
+
+def shipped_binary_violations(workflow):
+    """A job that drives the release binary first builds it with the shipped features."""
+    found = []
+    for name, job in workflow_jobs(workflow).items():
+        steps = workflow_steps(job)
+        uses = [i for i, step in enumerate(steps) if "--binary target/release/stesura" in step]
+        builds = [i for i, step in enumerate(steps) if RELEASE_BUILD in step or RELEASE_SMOKE in step]
+        if uses and (not builds or min(builds) >= min(uses)):
+            found.append(f"{name}: drives target/release/stesura before it is built as shipped")
+    return found
 
 
 def gate_violations(workflow, name, commands):
@@ -533,6 +546,7 @@ def root_and_script_violations(workflow):
         *gate_violations(workflow, "core tests", [CORE_TESTS, CORE_NO_IGNORED]),
         *gate_violations(workflow, "licence inventory", [LICENCE_INVENTORY]),
         *gate_violations(workflow, "release smoke", [RELEASE_SMOKE]),
+        *shipped_binary_violations(workflow),
         *gate_violations(workflow, "release keyboard smoke", [RELEASE_KEYBOARD_SMOKE]),
         *gate_violations(workflow, "reference tasks", [REFERENCE_TASKS]),
         *gate_violations(workflow, "documentation tests", [DOCUMENTATION_TESTS]),
@@ -603,8 +617,8 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("lint may fail without failing the workflow", found)
 
     def test_required_check_that_ignores_a_job_is_rejected(self):
-        found = self.violations_after("smoke-page-views, release]", "smoke-page-views]")
-        self.assertIn("checks does not wait for release", found)
+        found = self.violations_after("release, release-keys]", "release]")
+        self.assertIn("checks does not wait for release-keys", found)
 
     def test_required_check_that_may_be_skipped_is_rejected(self):
         found = self.violations_after("    if: always()\n", "")
@@ -732,6 +746,14 @@ class ApplicationWorkflowTests(unittest.TestCase):
     def test_missing_release_smoke_is_rejected(self):
         found = self.violations_after(RELEASE_SMOKE, "true")
         self.assertIn(f"release smoke: no step runs {RELEASE_SMOKE}", found)
+
+    def test_release_keys_without_the_shipped_build_is_rejected(self):
+        for replacement in ("true", RELEASE_BUILD.replace(" --features " + SHIPPED_FEATURES, "")):
+            with self.subTest(replacement=replacement):
+                found = self.violations_after(RELEASE_BUILD, replacement)
+                self.assertIn(
+                    "release-keys: drives target/release/stesura before it is built as shipped", found
+                )
 
     def test_debug_profile_release_smoke_is_rejected(self):
         found = self.violations_after(RELEASE_SMOKE, RELEASE_SMOKE.replace(" --release", ""))
@@ -916,6 +938,7 @@ class TypstWorkflowTests(unittest.TestCase):
     """Every job that exports a book has the Typst release that the container and the bundle pin."""
 
     JOBS = {
+        "lint": "Italian smoke",
         "tests": "Core tests (counted)",
         "tests-all-features": "Workspace tests, all features",
         "smoke": "Application smoke",
@@ -923,6 +946,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke-cards": "Application smoke, cards feature",
         "smoke-page-views": "Application smoke, page views",
         "release": "Application smoke, release profile",
+        "release-keys": "Keyboard smoke, release profile",
     }
 
     def setUp(self):
@@ -936,7 +960,7 @@ class TypstWorkflowTests(unittest.TestCase):
 
     def test_typst_is_pinned_and_checked(self):
         containerfile = (ROOT / "container/Containerfile").read_text()
-        step = self.jobs["tests"][self.index("tests", lambda step: "name: Typst\n" in step)]
+        step = self.jobs["lint"][self.index("lint", lambda step: "name: Typst\n" in step)]
         for name in ("TYPST_VERSION", "TYPST_SHA256"):
             value = re.search(rf"(?m)^ARG {name}=(\S+)$", containerfile).group(1)
             self.assertIn(value, step)

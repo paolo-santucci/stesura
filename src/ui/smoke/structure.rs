@@ -120,11 +120,11 @@ fn new_section(app: &adw::Application) {
     row.emit_clicked();
     settle();
     let first = |editor: &BookEditor| shape(editor).swap_remove(0);
-    assert!(first(&editor).ends_with(":2,0"), "{}", first(&editor));
+    assert!(first(&editor).ends_with(":0"), "{}", first(&editor));
     assert!(editor.view().has_focus(), "the caret is in the text");
     super::continuous_editor::commit(&editor, "x");
     settle();
-    assert!(first(&editor).ends_with(":2,1"), "{}", first(&editor));
+    assert!(first(&editor).ends_with(":1"), "{}", first(&editor));
     assert_agree(&editor, "a new section");
     act(&rig.window, "undo");
     act(&rig.window, "undo");
@@ -173,7 +173,7 @@ fn on_the_page(app: &adw::Application) {
     // Long enough for more lines than the one of the empty section.
     let long = "Elio parte senza deciderlo e Marta lo guarda dal molo. ".repeat(6);
     show_view(&rig, "outline");
-    fields(&rig, 2).2.buffer().set_text(long.trim_end());
+    fields(&rig, 1).2.buffer().set_text(long.trim_end());
     settle();
     show_view(&rig, "manuscript");
     place_caret(&editor, place);
@@ -227,7 +227,7 @@ fn on_the_page(app: &adw::Application) {
     let kept = |editor: &BookEditor| {
         let session = editor.session().borrow();
         let outline = session.manuscript().outline();
-        outline[0].sections[1].sketch.clone()
+        outline[0].sections[0].sketch.clone()
     };
     assert_eq!(kept(&editor), long.trim_end());
     act(&rig.window, "undo");
@@ -241,7 +241,7 @@ fn on_the_page(app: &adw::Application) {
     drop(editor);
     reopened(&rig, book, |manuscript| {
         assert_eq!(manuscript.page_sketches(), []);
-        assert_eq!(manuscript.outline()[0].sections[1].sketch, long.trim_end());
+        assert_eq!(manuscript.outline()[0].sections[0].sketch, long.trim_end());
     });
     rig.finish();
 }
@@ -361,14 +361,14 @@ fn outline(app: &adw::Application) {
     // The chapter goes under the one above: its title and sketch are kept.
     on_line(&rig, "to-section");
     assert_eq!(shape(&editor).len(), 1);
-    let (line, title, sketch) = fields(&rig, 2);
+    let (line, title, sketch) = fields(&rig, 1);
     assert!(title.is_none() && matches!(line, Line::Section(place) if place.index == 1));
     assert!(sketch.has_focus(), "the caret follows the line");
     let kept = sketch.buffer();
     let kept = kept.text(&kept.start_iter(), &kept.end_iter(), false);
     assert_eq!(kept, "La lampada\nElio parte");
     assert_agree(&editor, "a tucked chapter");
-    assert_eq!(letters(&rig), ["A", "B"]);
+    assert_eq!(letters(&rig), ["A"], "one chapter makes one section");
 
     // Undo runs in the view that shows its change.
     act(&rig.window, "undo");
@@ -381,8 +381,9 @@ fn outline(app: &adw::Application) {
 
     // A new section, moved to the start, then a chapter again.
     on_line(&rig, "new-section");
-    assert!(fields(&rig, 3).2.has_focus());
+    assert!(fields(&rig, 2).2.has_focus());
     on_line(&rig, "move-up");
+    // The text of the chapter stays before its sections.
     on_line(&rig, "move-up");
     assert!(
         fields(&rig, 1).2.has_focus(),
@@ -392,10 +393,12 @@ fn outline(app: &adw::Application) {
     let words = |outline: Vec<OutlineChapter>| -> Vec<usize> {
         outline[0].sections.iter().map(|s| s.words).collect()
     };
-    assert_eq!(words(session.manuscript().outline()), [0, 2, 1]);
+    assert_eq!(words(session.manuscript().outline()), [0, 1]);
     drop(session);
-    assert_eq!(letters(&rig), ["A", "B", "C"], "by place, not by section");
+    assert_eq!(letters(&rig), ["A", "B"], "by place, not by section");
     on_line(&rig, "move-down");
+    on_line(&rig, "move-up");
+    // The section after it goes along.
     on_line(&rig, "to-chapter");
     assert_eq!(shape(&editor).len(), 2);
     assert_agree(&editor, "a promoted section");

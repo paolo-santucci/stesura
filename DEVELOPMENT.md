@@ -2386,6 +2386,8 @@ Requirement IDs: EDT-06, PAG-04, OPT-04 (the page size only); FR-27, FR-28, FR-2
 
 **Open.** At 100 % a page is 1147 px high (1080 px for 6 × 9 in), where A4 was 1018 px, so less of it fits in a low window. The screen and the PDF have the same shape but not the same line breaks: the font and the margins differ.
 
+**A red smoke, not of this change.** The `fixture` smoke failed once in CI with "the book did not close" ([run](https://github.com/paolo-santucci/stesura/actions/runs/51948804031), first attempt) and passed when it was run again. The likely cause is a slow disk: the application waits two seconds for the text and then asks whether to discard it, as it should, and the smoke never answered. With every sync slowed by 0.7 s for four seconds the same failure came in 2 of 6 runs. The smoke now answers Cancel and asks again, for ten seconds as before: 5 of 5 slowed runs pass. That the disk of CI was slow at that moment was not observed.
+
 **Not run.** The Flatpak build, the release profile, Orca, real GNOME on Wayland.
 
 **Next step.** The owner's review of the pull request.

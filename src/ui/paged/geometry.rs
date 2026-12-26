@@ -158,6 +158,14 @@ impl Desk {
         }
     }
 
+    /// The scroll value that has the sheet of `page` in the middle of a window of
+    /// `height`, or at its top, below the gap, when the sheet is taller.
+    pub(super) fn top_showing(&self, page: usize, height: f64) -> f64 {
+        let sheet = self.sheet(page);
+        let above = (height - sheet.height) / 2.0;
+        sheet.y - above.max(SHEET_GAP * self.scale)
+    }
+
     /// The pages whose rows meet `rows`, a range of desk heights.
     pub(super) fn pages_in(&self, rows: Range<f64>, pages: usize) -> Range<usize> {
         let row_at = |y: f64| (y / self.pitch()).floor().max(0.0) as usize;
@@ -287,6 +295,15 @@ mod tests {
         assert_eq!(facing.page_at(0.0, 9000.0, 4), 3);
         let (x, y) = facing.body_origin(2);
         assert_eq!(facing.body_point(2, x, y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_page_is_shown_in_the_middle_or_from_its_top_when_it_is_taller() {
+        let desk = Desk::new(Spread::Single, PAGE, 1.0, 300.0);
+        let sheet = desk.sheet(2);
+        for (window, above) in [(250.0, 50.0), (150.0, SHEET_GAP), (80.0, SHEET_GAP)] {
+            assert_eq!(sheet.y - desk.top_showing(2, window), above);
+        }
     }
 
     #[test]

@@ -300,6 +300,7 @@ impl BookPane {
             .build();
 
         let new_chapter = style::add_row(&label_of("win.new-chapter"));
+        new_chapter.set_widget_name("new-chapter");
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&heading);

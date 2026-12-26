@@ -43,6 +43,7 @@
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::subclass::prelude::*;
@@ -62,6 +63,12 @@ const EDGE_BORDER_PX: f32 = 1.0;
 /// Blur radius and vertical offset of the sheet shadow `0 4px 30px` (bible 4.1).
 const SHADOW_BLUR_PX: f32 = 30.0;
 const SHADOW_DY_PX: f32 = 4.0;
+/// How far from its place a sheet can be and still count as there: GTK rounds the
+/// lines and the scroll on their own.
+const ARRIVED_PX: f64 = 2.0;
+/// How long the view goes after a chapter it was asked to show, so that it never
+/// takes the scroll from the author later.
+const SHOW_CHAPTER_LIMIT: Duration = Duration::from_secs(2);
 
 /// Indexes of the chapters whose sheet intersects `viewport`, in the same
 /// vertical coordinates as `sheet_span`.
@@ -182,6 +189,11 @@ mod imp {
         pub(super) end_spaces: RefCell<Vec<i32>>,
         /// True while that idle is queued, so many changes make one call.
         pub(super) layout_queued: Cell<bool>,
+        /// The chapter to bring into view, until its sheet is there, and when to
+        /// give up.
+        pub(super) wanted_chapter: Cell<Option<(usize, Instant)>>,
+        /// Whether every sheet had its blank paper at the last layout notice.
+        pub(super) sheets_settled: Cell<bool>,
     }
 
     impl Default for ManuscriptView {
@@ -196,6 +208,8 @@ mod imp {
                 layout_listeners: RefCell::default(),
                 end_spaces: RefCell::default(),
                 layout_queued: Cell::new(false),
+                wanted_chapter: Cell::new(None),
+                sheets_settled: Cell::new(false),
             }
         }
     }
@@ -399,6 +413,7 @@ mod imp {
                     let imp = view.imp();
                     imp.layout_queued.set(false);
                     imp.sync_sheet_fill();
+                    imp.follow_wanted_chapter();
                     // The borrow ends before a listener runs: it may reach back.
                     let listeners = imp.layout_listeners.borrow().clone();
                     for listener in listeners {
@@ -436,15 +451,81 @@ mod imp {
             };
             let gap_above = |iter: &gtk::TextIter| view.chapter_gap_at(iter);
             let note_below = |index| view.end_space(index);
-            let blank = sheet_fill::sync(view.upcast_ref(), &starts, &sizes, gap_above, note_below);
-            if let Some(blank) = blank {
+            let filled =
+                sheet_fill::sync(view.upcast_ref(), &starts, &sizes, gap_above, note_below);
+            let mut is_settled = filled.is_settled;
+            if let Some(blank) = filled.below_last {
                 let note = f64::from(view.end_space(starts.len().saturating_sub(1)));
                 let desk = f64::from(theme.desk_top) * zoom;
                 let margin = (below + desk + blank + note).round() as i32;
                 if view.bottom_margin() != margin {
                     view.set_bottom_margin(margin);
+                    is_settled = false;
                 }
             }
+            self.sheets_settled.set(is_settled);
+        }
+
+        /// Scrolls to the chapter that is wanted on screen, and again until its sheet
+        /// is there. One scroll is not enough: the paper of a new chapter and of the
+        /// one before it is known only after GTK laid their text out, and in a long
+        /// book the text above still grows while the scroll is under way.
+        fn follow_wanted_chapter(&self) {
+            let Some((index, deadline)) = self.wanted_chapter.get() else {
+                return;
+            };
+            if Instant::now() > deadline {
+                self.wanted_chapter.set(None);
+                return;
+            }
+            self.scroll_to_chapter(index);
+            let view = self.obj();
+            // A view off screen is not laid out, so it gets one scroll and no more.
+            if !view.is_mapped() {
+                self.wanted_chapter.set(None);
+                return;
+            }
+            // GTK lays text out on idles of a higher priority than this one, so only
+            // here is the place of the sheet the last one.
+            let weak = view.downgrade();
+            glib::idle_add_local_once(move || {
+                let Some(view) = weak.upgrade() else {
+                    return;
+                };
+                let imp = view.imp();
+                if imp.wanted_chapter.get() != Some((index, deadline)) {
+                    return;
+                }
+                if !imp.sheets_settled.get() {
+                    imp.queue_layout_notice();
+                } else if imp.scroll_to_chapter(index) {
+                    imp.wanted_chapter.set(None);
+                }
+                // A scroll under way queues the next notice itself.
+            });
+        }
+
+        /// Scrolls to the desk above the sheet of chapter `index` (mockup 01), and
+        /// returns whether the view was there already. A window too low for it keeps
+        /// the first line at its middle.
+        fn scroll_to_chapter(&self, index: usize) -> bool {
+            let view = self.obj();
+            let (Some(sheet), Some(start)) = (view.sheet_rect_of(index), view.chapter_start(index))
+            else {
+                return false;
+            };
+            let line = view.iter_location(&start);
+            let desk = f64::from(self.theme.get().desk_top) * self.zoom.get();
+            let room = f64::from(line.y()) - sheet.top + desk;
+            // GTK aligns a point of the line with the same point of the window, so
+            // the height that the fraction divides is the window's less the line's.
+            let shown = view.visible_rect();
+            let height = f64::from((shown.height() - line.height()).max(1));
+            let align = (room / height).min(0.5);
+            let mark = self.chapter_starts.borrow()[index].clone();
+            view.scroll_to_mark(&mark, 0.0, true, 0.0, align);
+            let top = f64::from(line.y()) - align * height;
+            (f64::from(shown.y()) - top).abs() <= ARRIVED_PX
         }
 
         /// Sets the side margins for `width`; does nothing before the first
@@ -550,6 +631,16 @@ impl ManuscriptView {
     /// Tells the view that a buffer apply ended: text, marks or heads moved.
     pub(super) fn buffer_applied(&self) {
         self.queue_draw();
+        self.imp().queue_layout_notice();
+    }
+
+    /// Brings the sheet of chapter `index` into view, from the desk above it.
+    ///
+    /// The scroll waits for the next layout notice: a chapter that was just made has
+    /// no mark here before that.
+    pub(super) fn show_chapter(&self, index: usize) {
+        let deadline = Instant::now() + SHOW_CHAPTER_LIMIT;
+        self.imp().wanted_chapter.set(Some((index, deadline)));
         self.imp().queue_layout_notice();
     }
 

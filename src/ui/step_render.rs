@@ -26,6 +26,9 @@ use super::buffer_render::{self, ApplyRequest};
 /// Applies `step` to the page of `editor`: the text and the tags of the
 /// chapters it names, the caret and the reveal of its place.
 ///
+/// A step that made the chapter of its caret shows the page of that chapter, so
+/// that the author sees the page they are about to write on.
+///
 /// Returns `false` when the registry and the buffer disagree or a layout cannot
 /// be read; the caller then runs [`BookEditor::verify_full`], which refills the
 /// buffer from the session.
@@ -75,17 +78,23 @@ pub(super) fn render(editor: &Rc<BookEditor>, step: &HistoryStep) -> bool {
     };
 
     let buffer = editor.view().buffer();
+    let caret_chapter = step.caret.chapter;
+    let is_new_page = editor.registry().borrow().view(caret_chapter).is_none();
     let request = ApplyRequest {
         after: &after,
         report: &step.report,
         layouts: &layouts,
         caret: Some(step.caret),
-        reveal: Some(step.place.clone()),
+        reveal: (!is_new_page).then(|| step.place.clone()),
         view: Some(editor.view().upcast_ref::<gtk::TextView>()),
     };
     let applied = buffer_render::apply(&buffer, editor.applying(), editor.registry(), &request);
     editor.view().buffer_applied();
-    editor.note_written();
+    if is_new_page {
+        editor.show_new_page(caret_chapter);
+    } else {
+        editor.note_written();
+    }
     applied.is_ok()
 }
 

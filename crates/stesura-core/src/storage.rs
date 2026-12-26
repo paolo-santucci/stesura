@@ -3,12 +3,14 @@
 
 use crate::document::model::{ChapterDocument, SectionId};
 use crate::document::BookDocument;
+use crate::manuscript::Manuscript;
 use crate::markdown::parse_chapter;
 use crate::{Error, Result};
 use baseline::Baseline;
 use book_file::{BookDir, BookFile};
 use journal::{build_append_intent, state_after};
 use manifest::SCHEMA_VERSION;
+use root::Root;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -19,7 +21,10 @@ use uuid::Uuid;
 #[cfg(test)]
 mod acceptance;
 mod baseline;
+mod book_copy;
+mod book_details;
 mod book_file;
+mod disk_check;
 #[cfg(feature = "fixture")]
 mod fixture;
 mod item_file;
@@ -32,11 +37,16 @@ mod load_report;
 mod manifest;
 mod metadata_change;
 mod page_file;
+mod root;
 mod settings_file;
+mod shelves_file;
 mod spelling_file;
 mod structural_command;
 mod toml_doc;
 
+pub use book_copy::CopiedBooks;
+pub use book_details::BookDetails;
+pub use disk_check::{BaselineCheck, BookStamp};
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
 #[cfg(test)]
@@ -55,6 +65,7 @@ pub use load_report::{
 };
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub use spelling_file::SpellingSettings;
 pub use structural_command::StructuralCommand;
 
@@ -184,7 +195,7 @@ pub(crate) fn reset_storage_calls() {
 #[derive(Clone)]
 pub struct Library {
     /// The directory given to [`Library::open`]; library-level files live here.
-    root: PathBuf,
+    root: Root,
     books: PathBuf,
 }
 
@@ -196,27 +207,77 @@ impl Library {
         fs::create_dir_all(&books)?;
         directory(&books)?;
         Ok(Self {
-            root: root.to_path_buf(),
+            root: Root::new(root),
             books,
         })
     }
 
+    /// Opens the library in `root` without creating anything, for a folder that
+    /// was a library before: one that is missing now, because a disk is not
+    /// mounted or an access was revoked, must not become an empty library.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when `root` or its `books` folder is missing or cannot be
+    /// read, and [`Error::InvalidBook`] when one of them is not a directory.
+    pub fn open_existing(root: &Path) -> Result<Self> {
+        directory(root)?;
+        let books = root.join("books");
+        directory(&books)?;
+        fs::read_dir(&books)?;
+        Ok(Self {
+            root: Root::new(root),
+            books,
+        })
+    }
+
+    /// The folder of the library.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        &self.root
+    }
+
+    /// The folder that holds everything of book `id`, for the system trash.
+    #[must_use]
+    pub fn book_folder(&self, id: Uuid) -> PathBuf {
+        self.books.join(id.to_string())
+    }
+
+    /// The words of book `id`, counted as the open book counts them.
+    ///
+    /// # Errors
+    /// Those of [`Library::load`].
+    pub fn book_words(&self, id: Uuid) -> Result<usize> {
+        let book = self.load(id)?;
+        let chapters = Manuscript::from_book(&book)?.outline();
+        Ok(chapters.iter().map(|chapter| chapter.words).sum())
+    }
+
+    /// The same library with a place for its locks on this device, used only when
+    /// the file system of the library has no locks (a folder given by the document
+    /// portal). Every handle to one library on one device must name the same
+    /// `directory`; it is created when it is first needed.
+    #[must_use]
+    pub fn with_local_locks(mut self, directory: PathBuf) -> Self {
+        self.root.set_local_locks(directory);
+        self
+    }
+
     pub fn create(&self, title: &str, language: &str) -> Result<OpenedBook> {
         directory(&self.books)?;
-        let title = title.trim();
-        if title.is_empty() || title.chars().any(char::is_control) {
-            return Err(Error::InvalidTitle);
-        }
+        let title = book_details::book_title(title)?;
         let book_id = Uuid::new_v4();
         let chapter_id = Uuid::new_v4();
         let manifest = Manifest {
             schema_version: SCHEMA_VERSION,
             book: Book {
                 id: book_id,
-                title: title.into(),
+                title,
                 language: language.into(),
                 format: BookFormat::Novel,
                 restart_numbering_by_part: false,
+                author: None,
+                cover_seed: None,
             },
             chapters: vec![Chapter {
                 id: chapter_id,

@@ -24,6 +24,7 @@ fn main() -> std::process::ExitCode {
         LaunchOptions::Smoke {
             expect_italian: true,
         } => ui::smoke().and_then(|()| ui::check_italian_locale(binding)),
+        LaunchOptions::CheckLibraryFolder(folder) => ui::check_library_folder(&folder),
         LaunchOptions::KeyboardSmoke { library, report } => ui::keyboard_smoke(&library, &report),
         #[cfg(feature = "fixture")]
         LaunchOptions::MeasureEditor { fixture, report } => {

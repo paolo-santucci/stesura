@@ -5,13 +5,13 @@
 //! on an advisory lock on `.library-lock`, independent of the per-book locks,
 //! and never overwrite bytes they have not read.
 
-use super::{sync_directory, Library};
+use super::{settings_file, sync_directory, Library};
 use crate::features::FeatureStates;
 use crate::{Error, Result};
 use fault::FaultPoint;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Write};
 
 const FILE_NAME: &str = "library.toml";
@@ -107,13 +107,7 @@ impl Library {
             Err(error) => return Err(error.into()),
         }
         // Held until the end of this function.
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(lock_path)?;
-        lock.lock()?;
+        let _lock = self.root.lock(&lock_path, settings_file::LOCK_ROLE)?;
 
         if self.library_state()?.baseline != state.baseline {
             return Err(Error::ExternalChange);
@@ -128,7 +122,7 @@ impl Library {
         if state.baseline.as_ref() != Some(&bytes) {
             // Not `prepared_file`: the write and the sync are separate
             // interruption points. An early return removes the temporary file.
-            let mut temp = tempfile::NamedTempFile::new_in(&self.root)?;
+            let mut temp = tempfile::NamedTempFile::new_in(&*self.root)?;
             temp.write_all(&bytes)?;
             fault::reach(FaultPoint::TempWritten)?;
             temp.as_file().sync_all()?;

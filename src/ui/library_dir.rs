@@ -19,6 +19,8 @@ pub(crate) enum LaunchOptions {
     LibraryDir(PathBuf),
     /// `stesura --smoke [--expect-locale it]`.
     Smoke { expect_italian: bool },
+    /// `stesura --check-library-folder DIR`: DIR must exist and be empty.
+    CheckLibraryFolder(PathBuf),
     /// `stesura --keyboard-smoke LIBRARY-DIR REPORT`: both paths must not exist.
     KeyboardSmoke { library: PathBuf, report: PathBuf },
     /// `stesura --measure-editor FIXTURE REPORT`: REPORT must not exist.
@@ -67,6 +69,9 @@ pub(crate) fn parse<S: AsRef<str>>(args: &[S]) -> Result<LaunchOptions, UsageErr
         ["--smoke", "--expect-locale", "it"] => Ok(LaunchOptions::Smoke {
             expect_italian: true,
         }),
+        ["--check-library-folder", directory] => {
+            Ok(LaunchOptions::CheckLibraryFolder(PathBuf::from(directory)))
+        }
         ["--keyboard-smoke", library, report] => {
             let (library, report) = (PathBuf::from(library), PathBuf::from(report));
             require_absent(&library)?;
@@ -128,11 +133,11 @@ fn require_absent(path: &Path) -> Result<(), UsageError> {
 pub(crate) fn usage() -> String {
     #[cfg(not(feature = "fixture"))]
     let text = gettext(
-        "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR REPORT]",
+        "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT]",
     );
     #[cfg(feature = "fixture")]
     let text = gettext(
-        "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --keyboard-smoke LIBRARY-DIR REPORT | --measure-editor FIXTURE REPORT]",
+        "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT | --measure-editor FIXTURE REPORT]",
     );
     text
 }
@@ -358,6 +363,7 @@ mod tests {
         for option in [
             "--library-dir DIR",
             "--smoke [--expect-locale it]",
+            "--check-library-folder DIR",
             "--keyboard-smoke LIBRARY-DIR REPORT",
         ] {
             assert!(text.contains(option), "usage lacks {option}");

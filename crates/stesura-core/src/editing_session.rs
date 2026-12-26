@@ -14,7 +14,7 @@
 
 use crate::document::model::PlaceholderId;
 use crate::manuscript::{Manuscript, Position, Projection};
-use crate::storage::{Library, Manifest, OpenedBook};
+use crate::storage::{BaselineCheck, Library, Manifest, OpenedBook};
 use crate::{Error, Result};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -477,6 +477,17 @@ impl EditingSession {
     #[must_use]
     pub fn requires_reopen(&self) -> bool {
         matches!(&self.state, FlushState::Failed(failure) if failure.requires_reopen())
+    }
+
+    /// A comparison of the book with the disk, to run on another thread (STO-04).
+    /// `None` while text waits to be saved or a save is under way: the save finds
+    /// an outside change itself.
+    #[must_use]
+    pub fn disk_check(&self) -> Option<BaselineCheck> {
+        match (&self.book, &self.state) {
+            (BookSlot::Home(book), FlushState::Clean) => Some(book.disk_check(&self.library)),
+            _ => None,
+        }
     }
 
     /// The state of the text against the disk (FR-29).

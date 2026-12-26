@@ -1,0 +1,73 @@
+//! `--check-library-folder DIR`: whether a real folder can hold a library (PKG-04).
+//!
+//! It runs what the application needs from a folder, on synthetic data, and says
+//! what happened: whole replacement of a file, the lock, a change from outside and
+//! the system trash. CI runs it in the sandbox on a folder granted through the
+//! document portal, because that folder is not an ordinary file system.
+//!
+//! DIR must exist and be empty. What the check made there goes to the trash.
+
+use std::path::{Path, PathBuf};
+
+use gtk::gio;
+use gtk::prelude::*;
+use stesura_core::storage::Library;
+
+use super::library_folder;
+
+type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+/// Runs the check and prints one line for each thing that works.
+///
+/// # Errors
+/// The first thing that does not work, or a folder that is not empty.
+pub fn check_library_folder(directory: &Path) -> Outcome {
+    if std::fs::read_dir(directory)?.next().is_some() {
+        return Err("the folder is not empty".into());
+    }
+    let library = library_folder::open_new(directory)?;
+    let mut book = library.create("Prova", "it-IT")?;
+    let id = book.manifest.book.id;
+    library.save(&mut book, "Elisa arrivò. 🌱")?;
+    library.change_shelves(&[id], |shelves| shelves.add_shelf("Finiti").map(drop))?;
+    let reopened = Library::open_existing(directory)?;
+    require(
+        library_folder::with_locks(reopened).load(id)?.prose()? == "Elisa arrivò. 🌱",
+        "a saved book is read back",
+    )?;
+    outside_change(&library, id)?;
+    trash(library.book_folder(id))?;
+    require(
+        library.list()?.books.is_empty(),
+        "a book in the trash is gone",
+    )
+}
+
+/// Changes a chapter behind the back of the library, as another program would.
+fn outside_change(library: &Library, id: uuid::Uuid) -> Outcome {
+    let session = stesura_core::editing_session::EditingSession::open(library.clone(), id)?;
+    let before = library.book_stamp(id)?;
+    let chapter = library
+        .book_folder(id)
+        .join(&session.manifest().chapters[0].file);
+    std::fs::write(chapter, "Da fuori.\n")?;
+    let check = session.disk_check().ok_or("the session is not clean")?;
+    require(
+        library.book_stamp(id)? != before && check.finds_another_version(),
+        "a change from outside is seen",
+    )
+}
+
+fn trash(folder: PathBuf) -> Outcome {
+    gio::File::for_path(folder).trash(gio::Cancellable::NONE)?;
+    println!("ok: the system trash takes the folder of a book");
+    Ok(())
+}
+
+fn require(holds: bool, what: &str) -> Outcome {
+    if !holds {
+        return Err(format!("failed: {what}").into());
+    }
+    println!("ok: {what}");
+    Ok(())
+}

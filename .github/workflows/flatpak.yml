@@ -45,7 +45,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11
+          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11 xdg-desktop-portal xdg-desktop-portal-gtk python3-gi
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           # Before the runtime install, so that the Italian locale data is fetched.
           flatpak config --user --set extra-languages "en;it"
@@ -62,6 +62,9 @@ jobs:
           flatpak info --user --show-permissions io.github.paolosantucci.Stesura
       - name: Sandbox smoke
         run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolosantucci.Stesura --smoke
+      # A folder chosen by the author is not an ordinary one in the sandbox (PKG-04).
+      - name: Library in a folder of the document portal
+        run: xvfb-run -a dbus-run-session -- /usr/bin/python3 flatpak/check-portal-folder.py
       - name: Sandbox translation catalogs
         run: |
           set -eu

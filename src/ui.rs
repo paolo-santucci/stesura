@@ -36,12 +36,14 @@ mod feature_state;
 #[cfg(feature = "fixture")]
 mod fixture_module;
 mod flush_pump;
+mod folder_check;
 mod format_tags;
 mod go_to;
 mod go_to_place;
 mod hosts;
 mod i18n;
 mod library_dir;
+mod library_folder;
 mod library_text;
 mod library_view;
 mod manuscript_view;
@@ -99,6 +101,7 @@ mod undo_toast;
 mod window;
 mod window_actions;
 
+pub use folder_check::check_library_folder;
 pub(crate) use i18n::init;
 pub(crate) use library_dir::{parse as parse_launch, usage as usage_text, LaunchOptions};
 pub(crate) use smoke::check_italian_locale;

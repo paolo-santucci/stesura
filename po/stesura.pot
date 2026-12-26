@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 00:57+0000\n"
+"POT-Creation-Date: 2026-12-26 01:16+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -298,6 +298,10 @@ msgid "Send the selection to Darlings"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Dismiss the sketch on the page"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Show or hide the book pane"
 msgstr ""
 
@@ -383,6 +387,7 @@ msgid "Book"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/cards/side.rs
 msgid "What happens here…"
 msgstr ""
 
@@ -663,7 +668,7 @@ msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs
+#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "What happens in this section?"
 msgstr ""
 
@@ -673,6 +678,7 @@ msgid "“{text}”"
 msgstr ""
 
 #: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/structure_view.rs
+#: src/ui/cards/side.rs
 msgid "Go to Text"
 msgstr ""
 
@@ -704,7 +710,7 @@ msgctxt "the foot of a card"
 msgid "{sections} · {words}"
 msgstr ""
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/cards/side.rs
 msgid "Section {number}"
 msgstr ""
 
@@ -754,7 +760,7 @@ msgstr ""
 msgid "Go to the text"
 msgstr ""
 
-#: src/ui/structure_view.rs
+#: src/ui/structure_view.rs src/ui/section_pane.rs
 msgid "New Section"
 msgstr ""
 
@@ -1125,6 +1131,14 @@ msgstr ""
 
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
+msgstr ""
+
+#: src/ui/section_pane.rs
+msgid "Sections"
+msgstr ""
+
+#: src/ui/sketch_notes.rs
+msgid "Dismiss"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

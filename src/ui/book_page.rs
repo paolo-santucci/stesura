@@ -18,7 +18,7 @@ use super::book_editor::Page;
 use super::book_pane::{BookPane, Callbacks};
 use super::chapter_heads::ChapterHeads;
 use super::format_tags::{build_tag_table, TagMetrics};
-use super::hosts::face_host::FaceHost;
+use super::hosts::offer_host::OfferHost;
 use super::hosts::page_host::PageHost;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
@@ -61,7 +61,8 @@ pub(super) fn build(
         margin: margin_pane.host().clone(),
         main_menu: shell.main_menu,
         row_menu: book_pane.row_menu_host().clone(),
-        faces: FaceHost::default(),
+        faces: OfferHost::new(),
+        sections: OfferHost::new(),
     };
     let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
     let page = Page {

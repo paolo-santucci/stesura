@@ -7,6 +7,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use gtk::glib;
 use gtk::prelude::*;
 
 use super::style;
@@ -19,6 +20,21 @@ pub(super) struct SketchField {
     prompt: gtk::Label,
     /// True while [`SketchField::load`] writes the text.
     loading: Rc<Cell<bool>>,
+}
+
+/// Has `text` measured again after the layout that is running, when the height of
+/// its lines is not the one it was given.
+fn measure_again(text: &gtk::TextView) {
+    let text = text.downgrade();
+    glib::idle_add_local_once(move || {
+        let Some(text) = text.upgrade() else {
+            return;
+        };
+        let (_, wanted, _, _) = text.measure(gtk::Orientation::Vertical, text.width());
+        if wanted != text.height() {
+            text.queue_resize();
+        }
+    });
 }
 
 impl SketchField {
@@ -35,6 +51,18 @@ impl SketchField {
             let composing = composing.clone();
             move |_, preedit| composing.set(!preedit.is_empty())
         });
+        // A text view lays its lines out after it was measured, and does not always
+        // ask for the height they need at a new width.
+        for change in [text.hadjustment(), text.vadjustment()] {
+            let text = text.downgrade();
+            change.inspect(|change| {
+                change.connect_changed(move |_| {
+                    if let Some(text) = text.upgrade() {
+                        measure_again(&text);
+                    }
+                });
+            });
+        }
         let prompt = gtk::Label::builder()
             .xalign(0.0)
             .valign(gtk::Align::Start)

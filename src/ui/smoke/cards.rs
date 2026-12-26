@@ -1,5 +1,6 @@
-//! Smoke scenario of the Corkboard: the feature is turned on and off with a book
-//! open, and the cards write the same book as the Outline (OUT-01, OUT-02, ROW).
+//! Smoke scenarios of the cards: the feature is turned on and off with a book
+//! open, and the cards write the same book as the Outline (OUT-01, OUT-02, ROW),
+//! those beside the page too (OUT-08).
 //!
 //! The keys and the drag of a real pointer are in `tests/keyboard_smoke.py`.
 
@@ -9,10 +10,11 @@ use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, place_caret, settle, wait_until, Rig,
 };
-use super::structure::{fields, on_line, shape};
+use super::structure::{fields, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::structure_edit::Line;
+use crate::ui::structure_face::LineFields;
 
 /// What the author types; synthetic.
 const SKETCH: &str = "Elio parte";
@@ -20,7 +22,10 @@ const SKETCH: &str = "Elio parte";
 const LINE_CARDS: &str =
     "Corkboard: off at first, on with a book open, same book as the Outline, off again";
 
-/// Runs the scenario.
+const LINE_SIDE: &str =
+    "Sections in MARGIN: follow the caret, lead it, edit a sketch, Undo in place, new section";
+
+/// Runs the scenarios.
 ///
 /// # Panics
 /// On the first failed assertion or toolkit warning.
@@ -33,6 +38,8 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     corkboard(&app);
     println!("{LINE_CARDS}");
+    beside_the_page(&app);
+    println!("{LINE_SIDE}");
     assert_no_toolkit_warnings();
 }
 
@@ -100,6 +107,87 @@ fn corkboard(app: &adw::Application) {
     wait_until("the list again", || fields(&rig, 0).2.is_mapped());
     assert_eq!(shape(&editor), before);
     assert_eq!(sketch_of(&editor), SKETCH);
+    drop(editor);
+    rig.finish();
+}
+
+/// The lines and the sketches on the MARGIN pane, and the one that is outlined.
+fn side(rig: &Rig) -> (Vec<(Line, gtk::TextView)>, Vec<usize>) {
+    let shell = rig.state.shell.borrow();
+    let sections = shell.as_ref().expect("the shell").sections().clone();
+    let fields = sections.face().expect("the group").fields();
+    let outlined = |(index, (_, _, sketch)): (usize, &LineFields)| {
+        let card = sketch.ancestor(gtk::Box::static_type()).expect("a card");
+        card.has_css_class("current").then_some(index)
+    };
+    let current = fields.iter().enumerate().filter_map(outlined).collect();
+    let fields = fields.into_iter().map(|(line, _, sketch)| (line, sketch));
+    (fields.collect(), current)
+}
+
+fn beside_the_page(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, ids) = rig.open(&["uno due", "tre"]);
+    let row = new_section_row(&rig);
+    let margin = editor.page().margin_pane.host().clone();
+    assert!(!margin.ids().contains(&"cards"), "off until enabled");
+    switch_feature(&rig, &editor, true);
+    assert_eq!(margin.ids().first(), Some(&"cards"), "the first group");
+    let lines = |rig: &Rig| {
+        side(rig)
+            .0
+            .iter()
+            .map(|(line, _)| *line)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines(&rig), [Line::Chapter(ids[0])]);
+
+    // A new section goes after the caret's, and its card has the caret.
+    row.emit_clicked();
+    settle();
+    let (cards, current) = side(&rig);
+    assert_eq!((cards.len(), current), (3, vec![2]));
+    assert!(cards[2].1.has_focus());
+    cards[2].1.buffer().set_text(SKETCH);
+    settle();
+    let sketch_of = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        let outline = session.manuscript().outline();
+        outline[0].sections[1].sketch.clone()
+    };
+    assert_eq!(sketch_of(&editor), SKETCH);
+
+    // The cards follow the caret, and a card that is entered brings it along.
+    place_caret(&editor, 0);
+    settle();
+    assert_eq!(side(&rig).1, [1]);
+    editor.view().grab_focus();
+    side(&rig).0[2].1.grab_focus();
+    settle();
+    assert_eq!(side(&rig).1, [2]);
+    place_caret(&editor, editor.view().buffer().char_count());
+    settle();
+    assert_eq!(lines(&rig), [Line::Chapter(ids[1])]);
+
+    // Undo shows the change beside the page, where it was made.
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(shown_view(&editor), "manuscript");
+    assert_eq!(sketch_of(&editor), "");
+    let (cards, current) = side(&rig);
+    assert_eq!((cards.len(), current), (3, vec![2]));
+    assert!(cards[2].1.has_focus());
+    act(&rig.window, "redo");
+    settle();
+    assert_eq!(sketch_of(&editor), SKETCH);
+
+    show_view(&rig, "outline");
+    assert!(!cards[2].1.is_mapped(), "the view shows the same sections");
+    show_view(&rig, "manuscript");
+    switch_feature(&rig, &editor, false);
+    assert!(!margin.ids().contains(&"cards"));
+    assert_eq!(sketch_of(&editor), SKETCH, "nothing is lost");
+    assert_agree(&editor, "the cards beside the page");
     drop(editor);
     rig.finish();
 }

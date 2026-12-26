@@ -243,6 +243,8 @@ pub(super) struct BookEditor {
     chrome_queued: Cell<bool>,
     /// Told at the end of every `refresh_chrome`.
     chrome_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
+    /// Told when the caret moved inside its chapter.
+    caret_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
 impl BookEditor {
@@ -293,20 +295,19 @@ impl BookEditor {
                 caret_moved: Cell::new(false),
                 chrome_queued: Cell::new(false),
                 chrome_listeners: RefCell::new(Vec::new()),
+                caret_listeners: RefCell::new(Vec::new()),
             }
         });
 
         // The sheets move with the width, the zoom, the scroll and every apply:
         // the view says so on an idle, and the heads follow (FR-20 to FR-22).
         let weak = Rc::downgrade(&editor);
-        if std::env::var("NOHEADS").is_err() {
-            editor.page.view.connect_layout_changed(move || {
-                if let Some(editor) = weak.upgrade() {
-                    editor.place_heads();
-                    editor.place_desk_margin();
-                }
-            });
-        }
+        editor.page.view.connect_layout_changed(move || {
+            if let Some(editor) = weak.upgrade() {
+                editor.place_heads();
+                editor.place_desk_margin();
+            }
+        });
         editor.fill(&layouts);
         let buffer = editor.page.view.buffer();
         buffer.place_cursor(&buffer.start_iter());
@@ -422,6 +423,13 @@ impl BookEditor {
     /// shows changed. It holds the editor weakly.
     pub(super) fn connect_chrome_refreshed(&self, listener: impl Fn() + 'static) {
         self.chrome_listeners.borrow_mut().push(Rc::new(listener));
+    }
+
+    /// Calls `listener` on an idle after the caret moved inside its chapter; a move
+    /// to another chapter refreshes the chrome. It must do little, as an arrow key
+    /// that is held calls it again and again, and it holds the editor weakly.
+    pub(super) fn connect_caret_moved(&self, listener: impl Fn() + 'static) {
+        self.caret_listeners.borrow_mut().push(Rc::new(listener));
     }
 
     /// The flush pump; `rearm` it after every state-changing session call.
@@ -591,6 +599,11 @@ impl BookEditor {
             let chapter = editor.caret_place().map(|place| place.chapter);
             if chapter == Some(editor.shown_chapter.get()) {
                 editor.refresh_status();
+                // The borrow ends before a listener runs: it may reach back.
+                let listeners = editor.caret_listeners.borrow().clone();
+                for listener in listeners {
+                    listener();
+                }
             } else {
                 editor.refresh_chrome();
             }

@@ -70,9 +70,9 @@ mod toggling {
     use super::*;
     use crate::ui::feature_modules::ModuleUi;
     use crate::ui::feature_state::ToggleContext;
-    use crate::ui::hosts::face_host::FaceHost;
     use crate::ui::hosts::margin_host::{MarginHost, MarginSection};
     use crate::ui::hosts::menu_host::MenuHost;
+    use crate::ui::hosts::offer_host::OfferHost;
     use crate::ui::hosts::page_host::PageHost;
     use crate::ui::hosts::slots::{MAIN_MENU, ROW_MENU};
     use crate::ui::hosts::view_host::{ViewHost, ViewItem};
@@ -98,7 +98,8 @@ mod toggling {
             margin: MarginHost::new(&gtk::Box::new(gtk::Orientation::Vertical, 0)),
             main_menu: MenuHost::new(MAIN_MENU),
             row_menu: MenuHost::new(ROW_MENU),
-            faces: FaceHost::default(),
+            faces: OfferHost::new(),
+            sections: OfferHost::new(),
         }
     }
 

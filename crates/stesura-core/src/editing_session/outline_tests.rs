@@ -355,6 +355,7 @@ fn a_conversion_that_means_nothing_is_refused_and_changes_nothing() {
 #[test]
 fn a_dismissed_sketch_stays_and_undo_shows_it_again() {
     let mut book = fixture(&[(None, THREE)]);
+    let _ = book.session.insert_section(book.at(0, 1)).unwrap();
     book.sketch(0, 1, "He leaves");
     let id = book.session.manuscript().outline()[0].sections[1]
         .id
@@ -367,6 +368,37 @@ fn a_dismissed_sketch_stays_and_undo_shows_it_again() {
     assert_eq!(section(&mut book), (true, "He leaves".to_owned()));
     book.session.undo().unwrap();
     assert_eq!(section(&mut book), (false, "He leaves".to_owned()));
+}
+
+#[test]
+fn only_a_sketch_made_before_the_text_stands_on_the_page() {
+    let mut book = fixture(&[(None, THREE)]);
+    book.sketch(0, 1, "Too late");
+    assert_eq!(book.session.manuscript().page_sketches(), []);
+    assert_eq!(book.saved()[0].sections[1].sketch, "Too late");
+
+    let (place, _) = book.session.insert_section(book.at(0, 3)).unwrap();
+    book.sketch(0, 3, "He leaves");
+    let stands = |book: &Fixture| {
+        let sketches = book.session.manuscript().page_sketches();
+        sketches.iter().map(|s| s.is_blank).collect::<Vec<_>>()
+    };
+    assert_eq!(stands(&book), [true]);
+    let start = book.session.manuscript().outline()[0].sections[3].start;
+    let at = Position {
+        chapter: place.chapter,
+        offset: start,
+    };
+    let typed = TextEdit {
+        start: at,
+        end: at,
+        text: "He",
+        source: EditSource::Typing,
+    };
+    let _ = book.session.replace(typed).unwrap();
+    assert_eq!(stands(&book), [false], "it stays under the text");
+    book.session.undo().unwrap();
+    assert_eq!(stands(&book), [true]);
 }
 
 /// Another program repeated a section: the save gives the copy an identity and

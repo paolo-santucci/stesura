@@ -15,23 +15,22 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
 use stesura_core::editing_session::StructuralRequest;
-use stesura_core::editing_session::{EditingSession, HistoryStep, SessionError, SketchOf};
-use stesura_core::manuscript::{NoteRole, NoteTarget, OutlineChapter, Position, SectionId};
+use stesura_core::editing_session::{EditingSession, HistoryStep};
+use stesura_core::manuscript::{NoteRole, NoteTarget, OutlineChapter, SectionId};
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
-use super::edit_bridge::sanitize_paste;
 use super::hosts::slots::{order_of, STRUCTURE_HOST, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
 use super::hosts::{HostItem, Owner};
-use super::structure_edit::{apply, line_at, plan, section_of, Command, Edit, Line, Plan};
+use super::structure_edit::{line_at, Command, Edit, Line};
 use super::structure_face::{Callbacks, Menus, StructureFace};
 use super::structure_keys::StructureKey;
 use super::undo_toast::UndoToast;
-use super::{error_text, failure_text, outline_face, page_place, step_render};
+use super::{outline_face, page_place, structure_writes};
 
 /// The id of the view.
-const STRUCTURE: &str = "outline";
+pub(super) const STRUCTURE: &str = "outline";
 /// The group of the actions of the context menus.
 const GROUP: &str = "structure";
 /// The actions, each with the key it stands for.
@@ -389,38 +388,12 @@ impl StructureTools {
         }
     }
 
-    /// The focus entered `line`: the caret of the manuscript goes there, unless it
-    /// is in the text of the line already.
+    /// The focus entered `line`: the caret of the manuscript follows.
     fn line_entered(&self, line: Line) {
         self.current.set(Some(line));
-        let Some(editor) = self.editor.upgrade() else {
-            return;
-        };
-        let Some(caret) = page_place::caret(&editor) else {
-            return;
-        };
-        let is_there = match line {
-            Line::Chapter(chapter) => chapter == caret.chapter,
-            Line::Section(_) => line_at(&editor.session().borrow(), caret) == line,
-        };
-        if is_there {
-            return;
+        if let Some(editor) = self.editor.upgrade() {
+            structure_writes::enter_line(&editor, line);
         }
-        if let Some(place) = self.start_of(line) {
-            page_place::put_caret(&editor, place);
-        }
-    }
-
-    /// The first letter of `line`.
-    fn start_of(&self, line: Line) -> Option<Position> {
-        let (chapter, offset) = match line {
-            Line::Chapter(chapter) => (chapter, 0),
-            Line::Section(place) => {
-                let shown = self.shown.borrow();
-                (place.chapter, section_of(shown.as_ref()?, place)?.start)
-            }
-        };
-        Some(Position { chapter, offset })
     }
 
     /// Runs `key` on `line` once the signal that asked for it has ended.
@@ -439,23 +412,21 @@ impl StructureTools {
     }
 
     fn open(&self, line: Line) {
-        if let (Some(editor), Some(place)) = (self.editor.upgrade(), self.start_of(line)) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        if let Some(place) = structure_writes::start_of(&editor, line) {
             page_place::go_to(&editor, place);
         }
     }
 
-    /// Runs `command` on `line`, or tells why it does not apply.
+    /// Runs `command` on `line` and leaves the caret in the line it changed.
     fn run(&self, line: Line, command: Command) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let outline = editor.session().borrow().manuscript().outline();
-        let plan = plan(&outline, line, command);
-        if let Some(reason) = plan.refusal() {
-            (editor.page().toast)(&reason);
-        }
-        if let Plan::Run(edit) = plan {
-            self.run_edit(edit);
+        if let Some(line) = structure_writes::run(&editor, &self.undo_toast, line, command) {
+            self.focus_line(line, None);
         }
     }
 
@@ -464,15 +435,8 @@ impl StructureTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        self.undo_toast.dismiss();
-        let result = apply(&mut editor.session().borrow_mut(), edit);
-        match result {
-            Ok(Some(applied)) => {
-                step_render::present_behind(&editor, &applied.step);
-                self.focus_line(applied.line, None);
-            }
-            Ok(None) => {}
-            Err(error) => show_failure(&editor, &error),
+        if let Some(line) = structure_writes::run_edit(&editor, &self.undo_toast, edit) {
+            self.focus_line(line, None);
         }
     }
 
@@ -493,7 +457,7 @@ impl StructureTools {
                 editor.queue_chrome();
             }
             Ok(None) => {}
-            Err(error) => show_failure(&editor, &error),
+            Err(error) => structure_writes::show_failure(&editor, &error),
         }
     }
 
@@ -502,27 +466,9 @@ impl StructureTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        self.undo_toast.dismiss();
-        let of = match line {
-            Line::Chapter(chapter) => SketchOf::Chapter(chapter),
-            Line::Section(place) => SketchOf::Section(place),
-        };
-        let result = {
-            let mut session = editor.session().borrow_mut();
-            session.write_sketch(of, sanitize_paste(text).as_ref())
-        };
-        match result {
-            Ok(true) => {
-                editor.pump().rearm();
-                editor.queue_chrome();
-            }
-            Ok(false) => {}
-            Err(error) => {
-                (editor.page().toast)(&error_text::message(&error));
-                // The field shows the sketch again: what is shown is stale.
-                self.shown.replace(None);
-                editor.queue_chrome();
-            }
+        if !structure_writes::write_sketch(&editor, &self.undo_toast, line, text) {
+            // The field shows the sketch again: what is shown is stale.
+            self.shown.replace(None);
         }
     }
 
@@ -628,7 +574,7 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
 }
 
 /// The line whose sketch is the note on `target`.
-fn note_line(session: &EditingSession, target: NoteTarget) -> Option<Line> {
+pub(super) fn note_line(session: &EditingSession, target: NoteTarget) -> Option<Line> {
     match target {
         NoteTarget::Chapter(chapter) => Some(Line::Chapter(chapter)),
         NoteTarget::Section(id) => {
@@ -637,16 +583,4 @@ fn note_line(session: &EditingSession, target: NoteTarget) -> Option<Line> {
         }
         NoteTarget::Book | NoteTarget::Anchor(_) => None,
     }
-}
-
-/// Tells a failed session call: a rejection as a toast, a storage failure through
-/// the banner. The page is compared with the session either way, because a failed
-/// write can have moved the text.
-fn show_failure(editor: &BookEditor, error: &SessionError) {
-    if matches!(error, SessionError::Rejected(_)) {
-        (editor.page().toast)(&failure_text::session_error(error));
-    }
-    editor.verify_full();
-    editor.refresh_chrome();
-    editor.pump().rearm();
 }

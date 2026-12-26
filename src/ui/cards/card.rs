@@ -1,7 +1,8 @@
 //! One card: a chapter or a section (bible 6.5, mockup 15).
 //!
 //! The head names the card, the body is its sketch, the foot counts its words. A
-//! section has no title, so its head shows the first words of its text.
+//! section has no title: its head shows its letter, as in NEO, and its first words
+//! stand in the body until it has a sketch.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,7 +14,7 @@ use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 
 use super::drop::Edge;
 use crate::ui::chapter_label;
-use crate::ui::outline_list::{quoted, word_count};
+use crate::ui::outline_list::{section_prompt, word_count};
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::Menus;
@@ -28,7 +29,7 @@ enum Head {
         number: gtk::Label,
         title: TitleField,
     },
-    /// The first words of the text of a section.
+    /// The letter of a section.
     Section(gtk::Label),
 }
 
@@ -99,14 +100,10 @@ impl Card {
                 (Head::Chapter { number, title }, &menus.chapter)
             }
             Line::Section(_) => {
-                let opening = gtk::Label::builder()
-                    .xalign(0.0)
-                    .hexpand(true)
-                    .ellipsize(pango::EllipsizeMode::End)
-                    .build();
-                opening.add_css_class("card-opening");
-                bar.append(&opening);
-                (Head::Section(opening), &menus.section)
+                let letter = gtk::Label::new(None);
+                letter.add_css_class("section-letter");
+                bar.append(&letter);
+                (Head::Section(letter), &menus.section)
             }
         };
         let sketch = SketchField::new(composing);
@@ -209,17 +206,10 @@ impl Card {
         self.line.set(Line::Section(section.place));
         let counts = word_count(section.words);
         self.foot.set_label(&counts);
-        let opening = if section.opening.is_empty() {
-            let number = (section.place.index + 1).to_string();
-            gettext("Section {number}").replace("{number}", &number)
-        } else {
-            quoted(&section.opening)
-        };
-        if let Head::Section(label) = &self.head {
-            label.set_label(&opening);
+        if let Head::Section(letter) = &self.head {
+            letter.set_label(&chapter_label::section_letter(section.place.index));
         }
-        let prompt = gettext("What happens in this section?");
-        self.sketch.load(&section.sketch, &prompt);
+        self.sketch.load(&section.sketch, &section_prompt(section));
         let name = chapter_label::section_name(chapter, section.place.index);
         self.name(&name, &counts);
     }

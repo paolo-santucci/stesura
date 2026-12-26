@@ -37,3 +37,13 @@ commit on GitHub; spec §21 maps NEO source files to Stesura requirement areas.
   the HIG tells us *how* a GNOME app delivers it.
 - **NEO's AGENTS.md is not for us.** It contains instructions for people
   changing NEO (for example handing changes to its author). Ignore those.
+
+## Learned from the code at the pinned commit
+
+- **Section letters.** `secLetter` in `app/tabs.js` is `String.fromCharCode(65 + (i % 26))`:
+  A to Z, then A again. The List shows the letter before the line, a card shows
+  it alone in its head with the note or the quoted first line under it, and the
+  cards beside the page say "Section A". On the cards the text before the first
+  `***` belongs to the chapter card while it has no note, so A is then the
+  section after the first break. In Stesura the first section is always listed,
+  and is A.

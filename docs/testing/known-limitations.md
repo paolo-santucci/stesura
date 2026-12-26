@@ -18,7 +18,7 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Writing | A line that mixes left-to-right and right-to-left text shows the selection as one block. |
 | Page | The typeface is the serif of the system, and Libertinus Serif in the preview and the PDF. Gelasio, the one of the design, is not in the bundle. No drop cap, no hyphenation in the continuous page, no setting for justified text (M13). |
 | Page views | The layout is not remembered: a book opens in the continuous page. No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
-| Structure | A section has no title in the format: its card and its line show its sketch or its first words. |
+| Structure | A section has no title in the format: its card and its line show a letter, with its sketch or its first words. |
 | Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |
 | Preview | The pages are pictures: Orca hears the number of the page, not its text. |
 | Preview and PDF | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. PDF is the only format. |

@@ -63,6 +63,27 @@ pub(super) fn fields(rig: &Rig, index: usize) -> (Line, Option<gtk::Text>, gtk::
     fields.swap_remove(index)
 }
 
+/// The letters of the sections on screen, in reading order (OUT-02).
+pub(super) fn letters(rig: &Rig) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut waiting = vec![rig.window.clone().upcast::<gtk::Widget>()];
+    // Depth-first over the window; the children go in backwards, so that the
+    // first one comes out first.
+    while let Some(widget) = waiting.pop() {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            if label.has_css_class("section-letter") && label.is_mapped() {
+                found.push(label.text().to_string());
+            }
+        }
+        let mut child = widget.last_child();
+        while let Some(widget) = child {
+            child = widget.prev_sibling();
+            waiting.push(widget);
+        }
+    }
+    found
+}
+
 /// Runs an action of the context menu on the line that has the focus.
 pub(super) fn on_line(rig: &Rig, action: &str) {
     let focused = gtk::prelude::GtkWindowExt::focus(&rig.window).expect("a focused field");
@@ -347,6 +368,7 @@ fn outline(app: &adw::Application) {
     let kept = kept.text(&kept.start_iter(), &kept.end_iter(), false);
     assert_eq!(kept, "La lampada\nElio parte");
     assert_agree(&editor, "a tucked chapter");
+    assert_eq!(letters(&rig), ["A", "B"]);
 
     // Undo runs in the view that shows its change.
     act(&rig.window, "undo");
@@ -372,6 +394,7 @@ fn outline(app: &adw::Application) {
     };
     assert_eq!(words(session.manuscript().outline()), [0, 2, 1]);
     drop(session);
+    assert_eq!(letters(&rig), ["A", "B", "C"], "by place, not by section");
     on_line(&rig, "move-down");
     on_line(&rig, "to-chapter");
     assert_eq!(shape(&editor).len(), 2);

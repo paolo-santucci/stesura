@@ -30,8 +30,8 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `12-primary-menu.png` | Main menu | UX-14, KEY-06 | Sections 6A; each entry with its feature |
 | `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14 |
 | `14-notes.png` | Notes view | NOT-01 | 7 |
-| `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14 |
-| `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8 |
+| `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14; a section has a letter in place of its title (owner decision, 2026-12-26) |
+| `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26) |
 | `17-darlings.png` | Darlings view | NOT-04, NOT-05 | 7 |
 | `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13; covers 14 |
 | `19-library-dark.png` | Bookshelf, dark style | LIB-02, UX-05 | 13; covers 14 |

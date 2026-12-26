@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 01:44+0000\n"
+"POT-Creation-Date: 2026-12-26 10:56+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -767,7 +767,7 @@ msgid ""
 msgstr ""
 "Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
 
-#: src/ui/outline_list.rs src/ui/cards/card.rs src/ui/cards/side.rs
+#: src/ui/outline_list.rs src/ui/cards/side.rs
 msgid "What happens in this section?"
 msgstr "Che cosa succede in questa sezione?"
 
@@ -808,10 +808,6 @@ msgstr[1] "{count} sezioni"
 msgctxt "the foot of a card"
 msgid "{sections} · {words}"
 msgstr "{sections} · {words}"
-
-#: src/ui/cards/card.rs src/ui/cards/side.rs
-msgid "Section {number}"
-msgstr "Sezione {number}"
 
 #: src/ui/cards/card.rs
 msgctxt "a card, spoken"
@@ -934,6 +930,10 @@ msgstr "{chapter}: {title}"
 #: src/ui/chapter_label.rs
 msgid "Chapter {number}"
 msgstr "Capitolo {number}"
+
+#: src/ui/chapter_label.rs
+msgid "Section {letter}"
+msgstr "Sezione {letter}"
 
 #: src/ui/chapter_label.rs
 msgid "Section {section} of {chapter}"

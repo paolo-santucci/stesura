@@ -228,7 +228,7 @@ The third view is the Outline of the specification; its name in the interface is
   The sketch of a section is also shown in grey on the page (6.4); that of a chapter is not.
 - **Cards in MARGIN**: `.card` with 6 px 10 px padding, 6 px apart; the name (`.heading`: number and title of the chapter, first words of a section on one line) and the sketch under it, edited in place. The caret's section and the card with the focus have a 2 px outline in the system accent. A click on the name, and Ctrl+Enter in the sketch, go to the text. A card that takes the focus brings the caret to its section. The group is hidden beside the Structure view.
 
-<!-- CANON GAP (M8, mockup 01): the mockup gives sections a title; the format has none. Decision: 2026-12-26, assumed: the first words of the text in quotes, or "Section 2" while it is empty, as on the Corkboard. -->
+<!-- CANON GAP (M8, mockup 01): the mockup gives sections a title; the format has none. Decision: 2026-12-26, assumed: the first words of the text in quotes, or "Section B" while it is empty, with the letter it has in the Structure view. -->
 - Labels of buttons and menu items use header capitalisation, as the HIG asks ("New Chapter", "Move Up"); decision of 24 December 2026. The build still says "New chapter", "Move up" and "Move down" and is aligned when those widgets are next touched.
 - **Adding other pages (DOC-04).** The "New Chapter" row is an `AdwSplitButton` with the `.flat` style: the button adds a chapter after the caret's chapter, and its arrow opens a `GtkPopoverMenu` with the other ten kinds in three groups. Story pages, with no heading: Unnumbered Chapter, Part, Prologue, Epilogue. "Front of the Book": Copyright, Dedication, Epigraph, Contents. "Back of the Book": Acknowledgments, About the Author. Every item has an access key. Contents is left out of the menu while the book has one (one per book, and NAT-07 forbids items that do not apply).
 - **Where a new page goes.** The app picks the place, so the author does not aim at a gap: Copyright, Dedication, Epigraph and Contents go to the front in that order; a prologue before the first chapter; an epilogue after the last chapter; Acknowledgments and About the Author at the end; an unnumbered chapter after the caret's chapter; a part before the caret's chapter, which becomes its first chapter. The new row is scrolled into view with the caret on its page. Adding is one history step, so Undo removes it; when the app placed the page away from the caret's chapter (front, back, prologue, epilogue) an `AdwToast` names it and offers Undo (6.8), and a plain new chapter shows no toast. The author can then move the page anywhere (next rule): the order is proposed, never enforced.
@@ -288,7 +288,8 @@ One of the two faces of the Structure view, there while the Cards feature is on.
 | Part | Token |
 |---|---|
 | Card surface | `#f4f1e8` on Paper/Light, `#2b2a28` on Night; ink `#1c1c1c` / `#d6d2c6` |
-| Card head | `page.sheet`, padding 8/12 px, title in body font 1.05 em; a chapter title takes the lines it needs, the opening words of a section one line |
+| Card head | `page.sheet`, padding 8/12 px, title in body font 1.05 em; a chapter title takes the lines it needs |
+| Section letter | body font 1.05 em bold, the colour of the chapter mark, alone in the head |
 | Secondary text | `#6f6a5e` (4.8:1) / `#a39d8f` |
 | Chapter mark | Drop-cap font of the book, `#7a6538` / `page.ornament` |
 | Radius / padding | `radius.card` / 12 px |
@@ -296,13 +297,15 @@ One of the two faces of the Structure view, there while the Cards feature is on.
 | Grid gap | 12 px; 30 px between chapters and beside the board |
 | Place to drop | 4 px bar of the system accent on the side of the card; all round it when the drop goes into the chapter |
 
-Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Chapter ⟨n⟩, section ⟨m⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (`var(--card-shade-color)` overlay), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
 
 Keys: those of 6.5.1, except that Tab goes to the next card and Enter on a section opens the next section, until one is left blank (OUT-03). Ctrl+] makes a chapter a section and Ctrl+[ a section a chapter, in both faces. The arrow keys go from the edge of a field to the card on that side.
 
 Drop: a section beside a section goes there, on a chapter card to the end of that chapter, between two chapters it becomes a chapter. A chapter on the middle half of another chapter card becomes a section of it, and elsewhere goes before or after it. The only section of a chapter takes the chapter along.
 
-<!-- CANON GAP (M8, mockup 15): the mockup gives sections a title; the format has none. The head of a section card shows the first words of its text, or "Section n" while it has no text. Decision: 2026-12-26, assumed. -->
+<!-- CANON GAP (M8, mockup 15): the mockup gives sections a title; the format has none. Owner decision, 2026-12-26: the head of a section card shows a letter in place of a name, as NEO does. The sketch is in the body; without one, the first words of the text in quotes stand there, on three lines at most. -->
+
+**Section letters** (both faces). The sections of a chapter are A, B, C… by their place, counted again in every chapter and after every move; nothing is stored. After Z come AA, AB. <!-- CANON GAP: NEO starts again from A after Z, so two sections of a chapter share a letter. Decision: 2026-12-26, assumed: letters do not repeat. -->
 
 <!-- CANON GAP (M8, mockup 15): every card has a small button Go to Text (OUT-02), which the mockup does not show; without it a pointer has only the context menu. Decision: 2026-12-26, assumed. -->
 
@@ -315,14 +318,14 @@ One sheet of the page layer without its small line and title; the lines are writ
 | Part | Token |
 |---|---|
 | Chapter number | `page.ornament`, body font 1.6 em, right-aligned in 30 px |
-| Section bullet | `page.ornament`, in a 24 px column that starts under the titles |
+| Section letter | `page.ornament`, body font 0.88 em, right-aligned in a 24 px column that starts under the titles, on the line of the sketch; mockup 16 draws a bullet (owner decision, 2026-12-26) |
 | Title | `page.ink`, body font 1.05 em |
 | Sketch | `page.ink`, body font 0.88 em italic; the words in place of an empty one in `page.ink-muted` |
 | Word counts | caption, numeric, `page.ink-muted`; "words" only for a chapter |
 | Line with the focus | accent at 15 %, `radius.small` |
 | Space | 12 px above a chapter, 4 px and 10 px inside a line |
 
-The number and the bullet are buttons that go to the text. The keys act on the line with the focus: Enter, Alt+Enter, Tab, Shift+Tab, Shift+Ctrl+↑/↓, Ctrl+Enter; ↑ and ↓ go from field to field; Ctrl+Tab leaves the list. The context menu of a line has the same commands, and the shortcuts window lists the keys under Structure. The caret of the manuscript follows the line, so the panes do too. Undo stays in the view for a change the view shows.
+The number and the letter are buttons that go to the text. The keys act on the line with the focus: Enter, Alt+Enter, Tab, Shift+Tab, Shift+Ctrl+↑/↓, Ctrl+Enter; ↑ and ↓ go from field to field; Ctrl+Tab leaves the list. The context menu of a line has the same commands, and the shortcuts window lists the keys under Structure. The caret of the manuscript follows the line, so the panes do too. Undo stays in the view for a change the view shows.
 
 <!-- CANON GAP (M8, mockup 16): the mockup gives sections a title; the format has none (docs/FILE-FORMAT.md). Decision: 2026-12-26, assumed: a section line is its sketch or, without one, the first words of its text in quotes. -->
 

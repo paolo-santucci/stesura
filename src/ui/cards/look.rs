@@ -22,11 +22,11 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .card-head {{\n  padding: 8px 12px;\n  background-color: {sheet};\n}}\n\
          .page-surface .card-body {{\n  padding: 8px 12px 0;\n}}\n\
          .page-surface .card-foot {{\n  padding: 0 4px 4px 12px;\n  color: {secondary};\n}}\n\
-         .page-surface .card-number, .page-surface .card-opening, .page-surface .card-title, .page-surface .book-card .outline-title, \
+         .page-surface .card-number, .page-surface .book-card .section-letter, .page-surface .card-title, .page-surface .book-card .outline-title, \
          .page-surface .book-card .sketch, .page-surface .book-card .sketch-prompt {{\n  \
          font-family: Gelasio, Georgia, serif;\n}}\n\
          .page-surface .card-number {{\n  font-size: 1.6em;\n  font-weight: bold;\n  color: {number};\n}}\n\
-         .page-surface .card-opening {{\n  font-size: 1.05em;\n}}\n\
+         .page-surface .book-card .section-letter {{\n  font-size: 1.05em;\n  font-weight: bold;\n  color: {number};\n}}\n\
          .page-surface .book-card .outline-title, .page-surface .card-title {{\n  font-size: 1.05em;\n  font-weight: bold;\n}}\n\
          .page-surface .book-card .sketch, .page-surface .book-card .sketch text, .page-surface .book-card .sketch-prompt {{\n  \
          color: {secondary};\n}}\n\

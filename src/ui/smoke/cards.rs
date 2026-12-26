@@ -10,7 +10,7 @@ use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, place_caret, settle, wait_until, Rig,
 };
-use super::structure::{fields, new_section_row, on_line, shape};
+use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::structure_edit::Line;
@@ -89,6 +89,7 @@ fn corkboard(app: &adw::Application) {
     on_line(&rig, "to-section");
     assert_eq!(shape(&editor).len(), 1);
     assert_agree(&editor, "a tucked card");
+    assert_eq!(letters(&rig), ["A", "B"]);
     act(&rig.window, "undo");
     settle();
     assert_eq!(shown_view(&editor), "outline");

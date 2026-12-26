@@ -10,7 +10,7 @@ context-priority: high
 
 **Date**: 2026-12-17
 **Author**: lp-planner
-**Revised**: 2026-12-24 (Milestone 6A, mockup gap map and parallel lanes; see §8)
+**Revised**: 2026-12-26 (scope of Milestones 13 to 15 and new Milestone 14S; see §8)
 **Status**: draft
 **Spec ref**: `docs/specs/lp-20261217-stesura-1-0-spec.md`
 
@@ -86,7 +86,7 @@ The domain layer is a sound but narrow base and the live GTK editor cannot edit 
 | OQ-19 | M4 freezes the Markdown dialect and sidecar layout; its approval is MC-03 of M4. M5 does not start before it. |
 | OQ-09 / OQ-17 | Cards (M8) and Page views (M10) are real modules, off by default; the paginated widget shares session state per ADR-03, and a new ADR is raised inside M10 if a shared buffer proves unsuitable. |
 | OQ-14 | Spelling uses a Rust Hunspell-compatible checker and Typst runs as a controlled process; M3 (b) confirms or overturns this before M9 and M11 are briefed. |
-| OQ-06 / OQ-07 / OQ-08 | The first test requires STO-01 to STO-05 and STO-10, NOT-01/02/04/05 and EDT-01/03; snapshots, backups, Find and Replace and footnotes are in M13. |
+| OQ-06 / OQ-07 / OQ-08 | The first test requires STO-01 to STO-05 and STO-10, NOT-01/02/04/05 and EDT-01/03; snapshots, backups and Find and Replace are in M13, footnotes in M14. |
 | OQ-16 | The owner is the first user tester; M12 has no external tester logistics. |
 
 ### Active risks
@@ -145,7 +145,8 @@ gantt
     M13 Core completion           :m13, after m12, 1d
     M14 Feature modules           :m14, after m13, 1d
     M15 Import, export, languages :m15, after m13, 1d
-    M16 Release 1.0               :m16, after m14 m15, 1d
+    M14S Screenplay               :m14s, after m14, 1d
+    M16 Release 1.0               :m16, after m14s m15, 1d
 ```
 
 The bars of M7, M9, M10 and M11 start at owner check 1 because their core lanes do; their interface lanes start when the M6A hosts are merged (§6, "Parallel work").
@@ -176,7 +177,8 @@ What can run at the same time:
 | C | M7 closed | 8-A core, then 8-B and 8-C together; 10-D and 11-C integration as their lanes finish |
 | D | M8, M9, M11 closed and owner check 2 recorded | M12 verification |
 | E | M12 accepted, M13 re-specified | 13-A portals first; 13-D to 13-H at once; 13-B and 13-C after 13-A |
-| F | M13 closed | Every M14 module is its own lane; M15 import, export and languages lanes alongside |
+| F | M13 closed | 15-A NEO import and wave 14-1 first; then waves 14-2 and 14-3, and 15-B and 15-C, alongside |
+| G | M14 closed | M14S; 15-D after 15-C; 15-E last, when the strings of M14S are final |
 
 ### Mockup gap map
 
@@ -206,12 +208,12 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-20 | Night is declared but cannot be selected; no Light profile, Brighter Interface or drop cap | 04, 05, 22 | UX-05, UX-06, EDT-04 | 13-F |
 | G-21 | Preferences beyond the Features page | 21, 22 | OPT-02, OPT-04, UX-10 | 13-F |
 | G-22 | No onboarding | 20 | LIB-01 | 13-B |
-| G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-05 | 13-C; covers in M14 |
-| G-24 | No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, goals lane |
-| G-25 | No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, focus lane |
+| G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-04, COV-01 | 13-C, with generated covers; imported and painted covers in 14-3 |
+| G-24 | No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, wave 14-1 |
+| G-25 | No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, wave 14-1 |
 | G-26 | Closed by M8. No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
-| G-27 | No loose cards pane | 15 | OUT-07 | M14, cards lane |
-| G-28 | No Export Chapter… item | 08 | EXP-02 | M15 |
+| G-27 | No loose cards pane | 15 | OUT-07 | M14, wave 14-1 |
+| G-28 | No Export Chapter… item | 08 | EXP-02 | 15-C |
 
 G-09 is "not found by a search", not a full reading of `src/ui/book_pane.rs`; the M7 SP-spec confirms it.
 
@@ -673,21 +675,24 @@ mockups: all delivered
 
 **Description**: The always-on core is completed: library and onboarding with portals, snapshots, backups, Find and Replace, editorial pages and Parts, preferences.
 
-**Mockups**: 04 (Night profile), 05, 06, 07, 08 (Page Kind…), 10, 18, 19, 20, 21, 22.
+**Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 4. It is scope, not a design: no code starts from it.
+
+**Mockups**: 04 (Night profile), 05, 06, 07, 08 (Page Kind…), 10, 18, 19, 20, 21, 22. 18 and 19 have abstract covers since 2026-12-26, and 29 shows their variants; the owner approved them.
 
 **Lanes** (outline; confirmed when the milestone is re-specified):
 - **13-A — Portal file access and library folder** (first; R-19).
 - **13-B — Onboarding** (after 13-A; G-22).
-- **13-C — Bookshelf** (after 13-A; G-23): shelves, book actions, authors; covers arrive in M14.
+- **13-C — Bookshelf** (after 13-A; G-23): shelves, search, details, rename, delete with Undo and then the system trash, and generated covers. Several authors, Duplicate and Reshelve are in M14.
 - **13-D — Page kinds and Parts** (independent; G-17, G-18): the kinds and their ordering rules in the core, then the split button "New Chapter" with its menu, app-chosen placement with Undo and toast, and Page Kind… in the row menu (bible §6.3).
 - **13-E — Find and Replace** (independent; G-19).
-- **13-F — Page profiles and Preferences** (independent; G-20, G-21): Night and Light, Brighter Interface, drop cap, and the Preferences pages beyond Features.
+- **13-F — Page profiles and Preferences** (independent; G-20, G-21): a page that follows the system style until the author chooses, Paper, Night and Light, Brighter Interface, the six body fonts, drop cap, and the Preferences pages beyond Features. The word count takes the rules of 2026-12-26.
 - **13-G — Snapshots and backups** (independent).
 - **13-H — Full screen, About and contextual shortcuts** (independent).
 
 **Phase transition criteria**:
 - [ ] MC-01 — A revised LP-spec details Phase 13 with first-test feedback incorporated, and portal file access (LIB-06, PKG-04) is validated first (R-19).
 - [ ] MC-02 — Every FR-31 requirement has a passing gate recorded in `DEVELOPMENT.md`.
+- [ ] MC-04 — The file format is frozen: footnotes, alignment, LitRPG boxes and page kinds have their syntax (ADR-15 amendment approved by the owner), and `docs/FILE-FORMAT.md` says that every later change converts the books after a backup.
 - [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
 
 **SP generation brief**:
@@ -697,17 +702,18 @@ milestone: 13
 frs: [FR-31]
 nfrs: [NFR-03, NFR-04]
 risks: [R-19]
+scope: docs/specs/lp-20261226-m13-m15-clarification.md §4, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 12 candidate and first user-test findings"
 canon: docs/canon/ui-design-bible.md §4.1, §6.3, §6.6, §6.9
-mockups: [04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22]
+mockups: [04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22, 29]
 gaps: [G-17, G-18, G-19, G-20, G-21, G-22, G-23]
 lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts, 13-E find and replace, 13-F page profiles and preferences, 13-G snapshots and backups, 13-H full screen and About]
 ```
 
 ---
 
-### Milestone 14 — Remaining feature modules (outline)
+### Milestone 14 — Feature modules for prose (outline)
 
 **Target date**: none (D-10); after M13, parallel with M15
 **Status**: [ ] not started
@@ -715,15 +721,21 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 **Spec phase**: Phase 14
 **FRs in scope**: FR-32, FR-05
 
-**Description**: The remaining optional features are delivered as independent modules until all 15 of OPT-01 exist.
+**Description**: The optional features for prose are delivered as independent modules. Screenplay is Milestone 14S; the module More Exports is delivered by Milestone 15 with its formats.
 
-**Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (covers).
+**Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
 
-**Lanes** (outline): one lane per module, all in parallel, because modules do not depend on each other (MOD-04). The modules the mockups already show are goals (G-24), focus modes (G-25), loose cards (G-27) and covers (G-23).
+**Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
+
+**Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
+- **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
+- **14-2**: Poetry and Chapter Notes Pages (built already, they gain a switch; on in libraries that exist), Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
+- **14-3**: Pen Names and Bound Shelves; Covers, imported and painted, with the network permission.
 
 **Phase transition criteria**:
-- [ ] MC-01 — All 15 OPT-01 modules exist, each off by default, omittable and without dependency on another module.
+- [ ] MC-01 — The modules of waves 14-1 to 14-3 exist, each off by default in a new library, omittable and without dependency on another module.
 - [ ] MC-02 — CI builds the core alone, each module alone, all modules and each declared profile (R-17).
+- [ ] MC-04 — A test shows no network traffic unless painted covers are on and the author asks for a cover (PKG-05, SEC-01).
 - [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
 
 **SP generation brief**:
@@ -733,18 +745,53 @@ milestone: 14
 frs: [FR-32, FR-05]
 nfrs: [NFR-04, NFR-05, NFR-07]
 risks: [R-17]
+scope: docs/specs/lp-20261226-m13-m15-clarification.md §5, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
 mockups: [01, 04, 13, 15, 18, 19]
-gaps: [G-23, G-24, G-25, G-27]
-lanes: one per OPT-01 module
+gaps: [G-24, G-25, G-27]
+lanes: one per module, in waves 14-1, 14-2, 14-3
+```
+
+---
+
+### Milestone 14S — Screenplay (outline)
+
+**Target date**: none (D-10); after M14
+**Status**: [ ] not started
+**Effort**: L
+**Spec phase**: Phase 14S
+**FRs in scope**: FR-32 (SCR-01 to SCR-07, GOA-04, ROW-06, MOD-08, IMP-03), FR-05
+
+**Description**: The Screenplay module, separated from M14 by the owner on 2026-12-26: its editor, cards, page layout, title page, counters, and Fountain, FDX and PDF files.
+
+**Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
+
+**Mockups**: none; one, or the owner's word that the bible is enough, comes before the interface starts.
+
+**Phase transition criteria**:
+- [ ] MC-01 — An experiment on the round trip of Fountain, with the convention for Shot, is decided first.
+- [ ] MC-02 — SCR-01 to SCR-07, GOA-04, ROW-06 and IMP-03 pass their specification checks on synthetic fixtures, with Cards on, off and left out of the build (MOD-08).
+- [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md`.
+
+**SP generation brief**:
+```yaml
+parent_spec: docs/specs/lp-20261217-stesura-1-0-spec.md
+milestone: 14S
+frs: [FR-32, FR-05]
+nfrs: [NFR-04, NFR-05, NFR-07]
+risks: [R-17]
+scope: docs/specs/lp-20261226-m13-m15-clarification.md §5
+constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
+input_from_previous: "Milestone 14 deliverables"
+mockups: []
 ```
 
 ---
 
 ### Milestone 15 — Import, export, publication, languages (outline)
 
-**Target date**: none (D-10); after M13, parallel with M14
+**Target date**: none (D-10); after M13, beside M14; 15-E closes after M14S
 **Status**: [ ] not started
 **Effort**: L
 **Spec phase**: Phase 15
@@ -752,13 +799,21 @@ lanes: one per OPT-01 module
 
 **Description**: Import and export reach the specification's full set, including NEO library import, and all baseline interface languages and dictionaries are delivered.
 
+**Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 6. It is scope, not a design: no code starts from it.
+
 **Mockups**: 08 (Export Chapter…; G-28).
 
-**Lanes** (outline): import formats, export formats, and languages with dictionaries run in parallel.
+**Lanes** (outline):
+- **15-A — NEO library** (first, as soon as M13 closes).
+- **15-B — Manuscripts in**: DOCX, TXT and Markdown.
+- **15-C — Books out**: EPUB, DOCX, Export Chapter… (G-28), and the module More Exports.
+- **15-D — Agents and printers** (after 15-C): Manuscript Format, Paperback for KDP, Email Draft to Myself.
+- **15-E — Languages and dictionaries** (closes last): 17 interface languages, Italian and English reviewed, the others declared as machine-assisted.
 
 **Phase transition criteria**:
-- [ ] MC-01 — IMP-01 to IMP-04 and EXP-01 to EXP-08 pass their specification acceptance criteria on synthetic fixtures.
+- [ ] MC-01 — IMP-01, IMP-02, IMP-04 and EXP-01 to EXP-08 pass their specification acceptance criteria on synthetic fixtures.
 - [ ] MC-02 — All LNG-01 languages have complete catalogs and all LNG-04 dictionaries are bundled with audited licences.
+- [ ] MC-04 — With M14 and M14S closed, all 15 OPT-01 modules exist.
 - [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
 
 **SP generation brief**:
@@ -768,18 +823,19 @@ milestone: 15
 frs: [FR-33, FR-34]
 nfrs: [NFR-06, NFR-08, NFR-09]
 risks: [R-09, R-10]
+scope: docs/specs/lp-20261226-m13-m15-clarification.md §6, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01); NEO is read-only
 input_from_previous: "Milestone 13 deliverables"
 mockups: [08]
 gaps: [G-28]
-lanes: [15-A import, 15-B export, 15-C languages and dictionaries]
+lanes: [15-A NEO library, 15-B manuscripts in, 15-C books out, 15-D agents and printers, 15-E languages and dictionaries]
 ```
 
 ---
 
 ### Milestone 16 — Stesura 1.0 (outline)
 
-**Target date**: none (D-10); after M14 and M15
+**Target date**: none (D-10); after M14S and M15
 **Status**: [ ] not started
 **Effort**: L
 **Spec phase**: Phase 16
@@ -802,7 +858,7 @@ frs: [FR-35]
 nfrs: [NFR-07, NFR-08, NFR-09]
 risks: [R-18]
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01); release needs owner authorization
-input_from_previous: "Milestones 14 and 15 deliverables"
+input_from_previous: "Milestones 14, 14S and 15 deliverables"
 mockups: all
 ```
 
@@ -810,7 +866,7 @@ mockups: all
 
 ## 7. Definition of Done
 
-- [ ] All milestone phase-transition criteria (M1 to M16, including M6A) are met with evidence recorded in `DEVELOPMENT.md` on the exact candidate commits.
+- [ ] All milestone phase-transition criteria (M1 to M16, including M6A and M14S) are met with evidence recorded in `DEVELOPMENT.md` on the exact candidate commits.
 - [ ] Both owner checks and the first user test are recorded, and all open questions from spec §8 are resolved or explicitly deferred with an ADR.
 - [ ] Milestones 13 to 16 have been re-specified after the first user test and their revised briefs applied.
 - [ ] Every gap of the mockup gap map (§6) is closed or has a logged decision, and the final mockup check of M16 is recorded.
@@ -833,3 +889,5 @@ mockups: all
 - 2026-12-24 — manual (owner) — The owner approved the mockup set (`design/mockups/`), asked for the gaps between the build at `0c66aed` and the mockups to be scheduled in the remaining or new milestones, for the work to be parallelised, and for a directive to check the interface against the mockups. Added Milestone 6A (shell hosts and mockup alignment), the mockup gap map G-01 to G-28, lanes and waves for M6A to M16, a mockup criterion in every interface milestone and `mockups`, `gaps` and `lanes` keys in the briefs — impact: seventeen milestones; M12 now also waits for M6A; the interface lanes of M7 to M11 wait for lane 6A-A; the first user-test bar (D-02) and spec non-goals are unchanged, so page kinds, Find and Replace, page profiles, onboarding and the bookshelf stay in M13 and goals, focus modes, MARGIN cards and covers in M14. FR-19 named four views in M6 and the build has the Manuscript view only: the others are completed by M6A, M7 and M8.
 
 - 2026-12-26 — manual (owner) — Names of the structure views settled: Structure (Struttura) for the view, Outline (Scaletta) for the list, Corkboard (Bacheca) for the cards, Sketch (Traccia) for the note of a chapter as well as of a section. The sketch in grey on the page is in Milestone 8 — impact: lane 8-D has no open name left. The owner also asked for Milestones 8 to 11 to be implemented in parallel, and allowed each of their pull requests, and those of Milestone 12, to be merged once its checks pass.
+
+- 2026-12-26 — manual (owner) — Fifteen questions on Milestones 13 to 15 and three contradictions between the documents answered by the owner; record and agreed scope in `docs/specs/lp-20261226-m13-m15-clarification.md` — impact: new Milestone 14S (Screenplay) between M14 and M16; the file format is frozen when M13 closes, with new criterion MC-04; generated covers move from M14 to M13, with mockups 18 and 19 redrawn and mockup 29 added, approved the same day; the NEO import is lane 15-A and starts when M13 closes; the module More Exports is delivered by M15; the network permission enters the package with painted covers in M14. MC-01 of M13 stays open: it needs the findings of the first user test. No implementation is authorised by this entry.

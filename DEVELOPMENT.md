@@ -2451,3 +2451,17 @@ Requirement IDs: DOC-04, UX-17. Found by the owner in the build with PR #72: the
 **Red, then green.** `stays_still_under_the_first_letter` in `smoke/new_page.rs` reads the scroll at each frame drawn, for the first two letters, their deletion, Undo and Redo. Without the change it failed (333 for 692); with it, eight copies at once passed. With real keys, 96 of 96 runs ended where they started, in the continuous, single-page and facing-page views, in windows from 1100 x 700 to 2560 x 1500. The page views were still before the change too.
 
 **Limits.** Checked under Xvfb, not on real GNOME on Wayland. Input methods that compose (IBus) were not tried.
+
+## The scope of Milestones 13 to 15 is agreed (2026-12-26)
+
+Requirement IDs: UX-05, LIB-04, EDT-04, COV-01, COV-03, GOA-01, GOA-02, LNG-01, LNG-07, EXP-05, OPT-01, OPT-04, DAT-05, STO-06, STO-07, PKG-05; FR-31, FR-32, FR-34. Documents only: no code changed, and no implementation of these milestones is authorised yet.
+
+**Decided by the owner.** Fifteen questions and three contradictions between the documents, listed with their answers in `docs/specs/lp-20261226-m13-m15-clarification.md`. Three answers differ from the recommendation: abstract covers as in NEO, a page that follows the system style, and painted covers in the standard package, which brings the network permission in Milestone 14.
+
+**Changes.** Specification v0.6; the 1.0 specification and the plan have the agreed scope, the new Milestone 14S for screenplays and the freeze of the file format at the end of Milestone 13; new mockups 18, 19 and 29 with abstract covers, approved by the owner and drawn with the cover code of NEO; the design bible, the mockup index, the format page and the known limitations follow.
+
+**Where the build differs today.** It counts an elision as two words, opens on Paper whatever the system style, and shows no Undo for a deleted book because it cannot delete one. These are work for Milestone 13.
+
+**Not settled.** The KDP size 5.5 x 8.5 was taken from NEO's list and not checked with KDP. The technical points T-1 to T-6 need experiments.
+
+**Next step.** The owner's check of Milestone 12 on real GNOME; then lane 13-A.

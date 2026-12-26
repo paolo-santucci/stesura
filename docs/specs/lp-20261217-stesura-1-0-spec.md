@@ -10,11 +10,11 @@ context-priority: high
 
 **Date**: 2026-12-17
 **Author**: lp-spec-writer
-**Revised**: 2026-12-24 (mockup set, phase 6A and parallel lanes; see §10)
+**Revised**: 2026-12-26 (scope of phases 13 to 15 and new phase 14S; see §10)
 **Status**: draft
 **Plan ref**: `docs/plans/lp-20261217-stesura-1-0-plan.md`
 
-**Binding baseline.** `docs/SPECIFICATION.md` v0.5 remains the product baseline. This document references its requirement IDs and does not restate, reduce or replace them. It adds scope boundaries, sequencing, global constraints and acceptance gates. Where the two disagree, the specification wins, except for the owner decisions listed in §1.1, which must be written back into the specification or an ADR before the phase that depends on them closes.
+**Binding baseline.** `docs/SPECIFICATION.md` v0.6 remains the product baseline. This document references its requirement IDs and does not restate, reduce or replace them. It adds scope boundaries, sequencing, global constraints and acceptance gates. Where the two disagree, the specification wins, except for the owner decisions listed in §1.1, which must be written back into the specification or an ADR before the phase that depends on them closes.
 
 **Related inputs:** `docs/canon/product-vision.md`, `docs/canon/ui-design-bible.md`, `design/mockups/` (index in its `README.md`), `docs/IMPLEMENTATION.md`, `DEVELOPMENT.md`, and the assessment at `docs/specs/lp-20261217-stesura-1-0-assessment/lp-20261217-stesura-1-0-assessment.md` (static reading at commit 98056ac; its statements marked inferred are unverified).
 
@@ -143,10 +143,10 @@ A first user test lets the owner write in Stesura and judge the north star (visi
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-31 | The remaining core is completed: library and onboarding, snapshots, backups, Find and Replace, editorial pages and Parts added from the BOOK pane split button with the Page Kind… item (D-12), the Night and Light page profiles, preferences (LIB, STO-06 to STO-09, STO-11, STO-12, FIND-01, DOC-04, UX-05, UX-06, UX-07, UX-10, OPT-02, OPT-04). | Must |
-| FR-32 | The remaining optional features are delivered as modules until all 15 of OPT-01 exist (OUT-06 to OUT-09, ROW-06, NOT-03, NOT-06, EDT, GOA, SCR, BND, COV, LNG-07). | Must |
+| FR-31 | The remaining core is completed: library and onboarding, snapshots, backups, Find and Replace, editorial pages and Parts added from the BOOK pane split button with the Page Kind… item (D-12), the page profiles, generated covers, preferences, and the freeze of the file format with migration after a backup (LIB-01 to LIB-04, LIB-06, COV-01, DOC-05, EDT-02, EDT-04, EDT-06, NOT-06, PKG-04, STO-04, DAT-05, STO-06 to STO-09, STO-11, STO-12, FIND-01, DOC-04, UX-05, UX-06, UX-07, UX-10, OPT-02, OPT-04). | Must |
+| FR-32 | The remaining optional features are delivered as modules until all 15 of OPT-01 exist (OUT-06, OUT-07, OUT-09, ROW-06, NOT-03, EDT, GOA, SCR, IMP-03, LIB-05, BND, COV-02 to COV-04, LNG-07). Screenplay is phase 14S; the module More Exports is delivered by phase 15. | Must |
 | FR-33 | All baseline interface languages and dictionaries are delivered (LNG-01, LNG-02, LNG-04, LNG-05, LNG-06). | Must |
-| FR-34 | Import and export reach the specification's full set, including NEO library import (IMP-01 to IMP-04, EXP-01 to EXP-08, SCR-06). | Must |
+| FR-34 | Import and export reach the specification's full set, including NEO library import (IMP-01, IMP-02, IMP-04, EXP-01 to EXP-08, TIT-04; Fountain and FDX, IMP-03 and SCR-06, are in phase 14S). | Must |
 | FR-35 | The 1.0 release meets the definition of done, parity audit and release pipeline (specification §19.3; PKG-01 to PKG-07; SEC-01, SEC-02; CI-01 to CI-10; E2E-01 to E2E-20). | Must |
 
 Priority key: **Must** blocks the milestone that maps to the requirement. **Should** is included if it does not block the milestone's gate. **Could** is deferred unless trivial to add.
@@ -260,7 +260,8 @@ flowchart TD
     P12 --> P13[13 Core completion]
     P13 --> P14[14 Feature modules]
     P13 --> P15[15 Import, export, languages]
-    P14 --> P16[16 Release 1.0]
+    P14 --> P14S[14S Screenplay]
+    P14S --> P16[16 Release 1.0]
     P15 --> P16
 ```
 
@@ -279,10 +280,11 @@ flowchart TD
 | 10 | Layout core promoted from the spike; new paginated widget; Page views module | Single and facing pages, owner check 2 | FR-27, FR-28, FR-05, FR-30, FR-38 | Phases 3, 6; integration lane also 6A |
 | 11 | Basic narrative preview and PDF export | Offline PDF in the sandbox | FR-29, FR-30, FR-38 | Phases 3, 4, 6; interface lane also 6A |
 | 12 | User-test readiness: full gates, audit, licence inventory, install steps, acceptance checklist, known limitations | First user-test candidate | FR-01 to FR-30, FR-36 to FR-38 (verification) | Phases 6A, 7 to 11 and owner check 2 |
-| 13 | Core completion (outline) | Complete always-on core | FR-31, FR-38 | Phase 12 |
-| 14 | Remaining feature modules (outline) | 15 modules | FR-32, FR-05, FR-38 | Phase 13 |
-| 15 | Import, export, publication, languages (outline) | Full interchange and localization | FR-33, FR-34 | Phase 13 |
-| 16 | Parity audit, hardening, release pipeline (outline) | Stesura 1.0 | FR-35, FR-38 | Phases 14, 15 |
+| 13 | Core completion (scope agreed, not specified) | Complete always-on core; a real book can live in it | FR-31, FR-38 | Phase 12 |
+| 14 | Feature modules for prose (scope agreed, not specified) | The modules of OPT-01 except Screenplay and More Exports | FR-32, FR-05, FR-38 | Phase 13 |
+| 14S | Screenplay module (scope agreed, not specified) | Screenplays from the first line to PDF, Fountain and FDX | FR-32 (SCR, GOA-04, ROW-06, IMP-03), FR-05, FR-38 | Phase 14 |
+| 15 | Import, export, publication, languages (scope agreed, not specified) | Full interchange and localization; the NEO import first | FR-33, FR-34, FR-05, FR-38 | Phase 13; last lanes also 14 and 14S |
+| 16 | Parity audit, hardening, release pipeline (outline) | Stesura 1.0 | FR-35, FR-38 | Phases 14, 14S, 15 |
 
 ### 6.1 Acceptance gates
 
@@ -318,8 +320,9 @@ A lane is a part of a phase that one contributor can build and test on its own b
 | 10 | none (22 for the page settings it needs) | Single and facing page views, by the design bible |
 | 11 | none | Preview and export, by the design bible; Export entry in the main menu (12) |
 | 12 | all delivered | One recorded check of every delivered screen on the candidate |
-| 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf |
-| 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; loose cards; covers |
+| 13 | 04, 05, 06, 07, 08, 10, 18, 19, 20, 21, 22 | Page kinds and Parts with the split button, its menu, app-chosen placement and Page Kind…; Find and Replace; Night and Light profiles and drop cap; complete Preferences; onboarding; bookshelf with generated covers (29) |
+| 14 | 01, 04, 13, 15, 18, 19 | Goals and the "today" count in the corner status; focus modes; loose cards; imported and painted covers |
+| 14S | none | A mockup, or the owner's word that the bible is enough, comes before its interface |
 | 15 | 08 | Export Chapter… in the row menu |
 | 16 | all | Final check of every mockup as part of the parity audit |
 
@@ -369,17 +372,17 @@ All items are defensible defaults chosen without asking; the owner reviews them 
 - [ ] **OQ-08** — [ASSUMED] "Core formatting" means EDT-01 and EDT-03 plus default book typography. Smart typography (EDT-02), alignment (EDT-05) and font choices come later; drop caps are optional for the first test and recorded as a canon gap if absent.
 - [ ] **OQ-09** — [ASSUMED] Cards and Page views are delivered as real modules, off by default, enabled from a minimal Features page that lists only modules that exist. The full list of 15 (OPT-01) appears as modules arrive.
 - [ ] **OQ-10** — [ASSUMED] The first test uses an isolated library inside the application's data. The portal-chosen visible folder (LIB-06) and onboarding (LIB-01) come in phase 13.
-- [ ] **OQ-11** — [ASSUMED] One window and one open book at a time until Q-04 is decided.
+- [x] **OQ-11** — One window and one open book at a time in 1.0 (owner, 2026-12-26).
 - [ ] **OQ-12** — [ASSUMED] The GTK and Libadwaita floor moves to the GNOME 50 runtime level, including native CI and the development image.
 - [ ] **OQ-13** — [ASSUMED] The first test targets x86_64 only; aarch64 is validated before release.
 - [ ] **OQ-14** — [ASSUMED] Spelling uses a Rust Hunspell-compatible checker in the core and Typst runs as a controlled, cancellable process, unless experiment 3b shows otherwise.
-- [ ] **OQ-15** — [ASSUMED] "Print/PDF preview" means an in-app preview of the Typst output and PDF export; direct printing (Q-07) is decided later.
+- [x] **OQ-15** — "Print/PDF preview" means an in-app preview of the Typst output and PDF export. There is no direct printing (owner, 2026-12-26).
 - [ ] **OQ-16** — [ASSUMED] The owner is the first user tester.
 - [ ] **OQ-17** — [ASSUMED] The paginated widget keeps the approved sharing of editing content with the continuous view (ADR-03); if the session model makes a shared `GtkTextBuffer` unsuitable, a new ADR needs owner approval.
 - [ ] **OQ-18** — The canon rule logs deviations in `docs/decisions/`, which does not exist; the project records ADRs in `DEVELOPMENT.md`. [ASSUMED] The directory is created at the first deviation and linked from `DEVELOPMENT.md`.
 - [ ] **OQ-19** — The Markdown dialect and sidecar layout (ADR-02, ADR-04) are frozen in phase 4 and need owner approval. Footnote, LitRPG and screenplay syntax must be preservable then, even if created later (MOD-05).
-- [ ] **OQ-20** — Specification Q-01 (word counting) affects the corner status in phase 6. [ASSUMED] Words are Unicode word segments of body text, excluding titles and notes; Italian elisions count as two words until Q-01 is decided.
-- [ ] **OQ-21** — Specification Q-02, Q-05, Q-06, Q-08 to Q-11, Q-13 and Q-14 remain open and are decided no later than the phase that needs them. Q-11 (bundled fonts) is needed in phase 6, Q-09 (logs) before phase 12.
+- [ ] **OQ-20** — Specification Q-01 (word counting) affects the corner status in phase 6. [ASSUMED] Words are Unicode word segments of body text, excluding titles and notes; The owner decided on 2026-12-26 that an elision is one word; the build still counts two, and phase 13 changes it before goals are stored. Hyphenated words, numbers and LitRPG boxes stay open.
+- [ ] **OQ-21** — Specification Q-06, Q-09, Q-10, Q-13, Q-14 and the parts of Q-01, Q-02, Q-05, Q-08 and Q-11 not answered on 2026-12-26 remain open and are decided no later than the phase that needs them. Q-11 (bundled fonts) is needed in phase 6, Q-09 (logs) before phase 12.
 
 ---
 
@@ -441,3 +444,16 @@ Revision of 2026-12-24, requested by the owner after the mockup set and the comp
 | Parallel lanes | §6.2, R-22, glossary | Phases are split into lanes in the plan; no requirement is added or removed |
 
 The first user-test bar (D-02) and the non-goals of §2 are unchanged: nothing listed there as "not before the first user test" moves earlier. FR-19 named the Notes, Outline and Darlings views in phase 6; the build delivers the Manuscript view only, because a control for a view that does not exist is forbidden (§5.3). The view stack is completed by phase 6A (host), phase 7 (Notes, Darlings) and phase 8 (Outline).
+
+Revision of 2026-12-26, from the owner's answers on phases 13 to 15. The answers, the agreed scope of each lane and the open technical points are in `docs/specs/lp-20261226-m13-m15-clarification.md`.
+
+| Change | Sections | Effect on phases |
+|--------|----------|------------------|
+| Screenplay becomes phase 14S | FR-32, FR-34, §6 | After phase 14 and before 16; takes IMP-03 and SCR-06 |
+| The file format is frozen at the end of phase 13 | FR-31 | Syntax for footnotes, alignment, LitRPG boxes and page kinds is fixed before the freeze, even where the feature comes later |
+| Generated covers move from phase 14 to 13 | FR-31, FR-32, §6.2 | Come with the bookshelf; mockups 18 and 19 redrawn, 29 added, approved on 2026-12-26 |
+| The NEO import opens phase 15 | FR-34 | Starts when phase 13 closes, beside phase 14 |
+| The module More Exports is delivered by phase 15 | FR-32, FR-34 | "All 15 modules exist" is checked when phases 14, 14S and 15 are closed |
+| Painted covers in the standard package | FR-32 | The network permission enters the manifest with that module in phase 14, and not before |
+
+D-01 is unchanged: no lane has a detailed design, and phase 13 is specified after the findings of the first user test.

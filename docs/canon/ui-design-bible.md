@@ -46,7 +46,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 
 ### 4.1 Page profiles (UX-05, from NEO)
 
-| Token | Paper (default) | Night | Light |
+| Token | Paper | Night | Light |
 |---|---|---|---|
 | `page.desk` | `var(--view-bg-color)` in dark scheme, `#2a2928` otherwise | `#191919` | `#efede8` |
 | `page.desk-ink` (a message on the desk where there is no sheet) | `page.sheet` | `page.ink` | `page.ink` |
@@ -58,7 +58,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 | `page.sheet-edge` | shadow `0 4px 30px rgb(0 0 0 / .45)` | shadow `0 4px 30px rgb(0 0 0 / .7)` + 1 px `#2e2d2b` | 1 px `#e2dfd8`, no shadow |
 | `page.selection` | system selection colour | system selection colour | system selection colour |
 
-Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04) and is independent of the chrome's colour scheme.
+Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04). Until the author chooses one, the page follows the system style: Night with the dark style, Light with the light one. A chosen profile, Paper included, is independent of the chrome's colour scheme (owner decision of 26 December 2026; Milestone 13, until then the build shows Paper).
 
 ### 4.2 Marks on the page
 
@@ -80,7 +80,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | Token | Value |
 |---|---|
 | `type.body.default` | Gelasio (metric-compatible with Georgia, NEO's default) |
-| `type.body.choices` | Gelasio, TeX Gyre Pagella (Palatino), Libre Baskerville, Source Serif, Jost, iA Writer Quattro, plus any installed font through the font chooser |
+| `type.body.choices` | Gelasio, TeX Gyre Pagella (Palatino), Libre Baskerville, Source Serif, Jost, iA Writer Quattro (owner decision of 26 December 2026). Any other installed font needs the feature Alignment and Other Fonts |
 | `type.body.size` | 17 px default, 8–22 px range (NEO), step 1 px |
 | `type.body.line-height` | 1.75 |
 | `type.body.indent` | 2 em; 0 for the first paragraph of a chapter or scene and for flush paragraphs |
@@ -343,7 +343,19 @@ The number and the letter are buttons that go to the text. The keys act on the l
 
 ### 6.6 Bookshelf (LIB-02)
 
-Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated cover: title in the book's body font on `page.sheet` with `page.ornament` rule. Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf.
+Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in seven graphic styles and seven type layouts (below), with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
+
+Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026). They follow `covers.js` of NEO at the pinned commit, which has seven of each kind where its documentation says six. The picture and the type layout come from a seed: the same seed gives the same cover, and a new title sets only the text again.
+
+| Part | Choices |
+|---|---|
+| Graphic style | Orbs, Horizon, Ring, Bands, Shards, Waves, Solitary form |
+| Type layout | Tall from the top (Anton), Rule and title (Oswald), Tall centred (Bebas Neue), Serif centred (Playfair Display), Serif at the foot (Abril Fatface), Framed capitals (Cinzel), Title on a band (Josefin Sans) |
+| Author line | Josefin Sans in capitals; a plate behind it where the picture is busy |
+| Colours | One base hue from the seed, a neighbour or its opposite, one accent; about seven covers in ten are dark, as in NEO. These colours belong to the picture and are not page or chrome tokens |
+| Ink | White on a dark picture, near-black on a light one; a veil where the picture is busy |
+
+Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts need the SEC-02 licence check before bundling, as in section 4.3.
 
 ### 6.7 Notes, placeholders and Darlings
 

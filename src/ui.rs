@@ -2,7 +2,9 @@
 //! its durable save. The specialized paginated widget remains a separately
 //! tested spike.
 
+mod about_dialog;
 mod accelerators;
+mod app_actions;
 mod banner_actions;
 mod before_input;
 mod book_editor;
@@ -10,6 +12,7 @@ mod book_lifecycle;
 mod book_page;
 mod book_pane;
 mod book_shell;
+mod brighter;
 mod buffer_render;
 #[cfg(feature = "cards")]
 mod cards;
@@ -38,6 +41,7 @@ mod feature_state;
 mod fixture_module;
 mod flush_pump;
 mod folder_check;
+mod fonts;
 mod format_tags;
 mod go_to;
 mod go_to_place;
@@ -47,6 +51,8 @@ mod library_dir;
 mod library_folder;
 mod library_text;
 mod library_view;
+mod look;
+mod look_store;
 mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]

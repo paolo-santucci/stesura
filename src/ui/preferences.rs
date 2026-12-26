@@ -25,6 +25,7 @@ use adw::prelude::*;
 pub(super) mod features_page;
 pub(super) mod general_page;
 pub(super) mod page_page;
+pub(super) mod setting_rows;
 
 use super::hosts::ordered::{Keyed, Ordered};
 use super::hosts::slots::{order_of, PREFERENCES_ORDER};

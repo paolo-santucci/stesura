@@ -4,19 +4,19 @@
 //! it away from the main thread. Where Stesura has no Typst compiler neither the
 //! actions nor the menu entries exist.
 
-use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::gio;
 use stesura_core::export::{Composition, Typst};
 use stesura_core::manuscript::Manuscript;
-use stesura_core::page_format::PageFormat;
+use stesura_core::page_style::PageSettings;
 
 use super::accelerators::SHORTCUTS;
 use super::book_editor::BookEditor;
 use super::hosts::menu_host::table_entry;
 use super::hosts::HostItem;
+use super::look;
 use super::output_text;
 use super::pdf_export::PdfExport;
 use super::preview_dialog::PreviewDialog;
@@ -27,19 +27,20 @@ pub(super) struct BookSnapshot {
     manuscript: Manuscript,
     pub(super) title: String,
     language: String,
-    pub(super) format: PageFormat,
+    pub(super) settings: PageSettings,
     titles: Vec<Option<String>>,
 }
 
 impl BookSnapshot {
-    pub(super) fn of(editor: &BookEditor, format: PageFormat) -> Self {
+    /// The book of `editor` as it is now, with the page the author has in use.
+    pub(super) fn of(editor: &BookEditor) -> Self {
         let session = editor.session().borrow();
         let manifest = session.manifest();
         Self {
             manuscript: session.manuscript().clone(),
             title: manifest.book.title.clone(),
             language: manifest.book.language.clone(),
-            format,
+            settings: look::current().library,
             titles: manifest
                 .chapters
                 .iter()
@@ -54,7 +55,7 @@ impl BookSnapshot {
             &self.manuscript,
             &self.title,
             &self.language,
-            self.format,
+            &self.settings,
             &output_text::headings(&self.titles),
         )
     }
@@ -65,7 +66,6 @@ pub(super) struct OutputTools {
     editor: Weak<BookEditor>,
     typst: Typst,
     app: adw::Application,
-    page_format: Rc<Cell<PageFormat>>,
     export: Rc<PdfExport>,
     /// The preview on screen, or the last one.
     preview: std::cell::RefCell<Option<Rc<PreviewDialog>>>,
@@ -79,7 +79,6 @@ impl OutputTools {
         editor: &Rc<BookEditor>,
         window: &adw::ApplicationWindow,
         app: &adw::Application,
-        page_format: Rc<Cell<PageFormat>>,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Option<Rc<Self>> {
         let typst = Typst::find()?;
@@ -99,16 +98,7 @@ impl OutputTools {
                 editor: Rc::downgrade(editor),
                 typst: typst.clone(),
                 app: app.clone(),
-                export: PdfExport::new(
-                    editor,
-                    window,
-                    app,
-                    typst,
-                    Rc::clone(&page_format),
-                    export,
-                    show_toast,
-                ),
-                page_format: Rc::clone(&page_format),
+                export: PdfExport::new(editor, window, app, typst, export, show_toast),
                 preview: std::cell::RefCell::new(None),
                 actions,
             }
@@ -160,7 +150,7 @@ impl OutputTools {
         let parent = editor.page().project.widget().clone();
         let weak = Rc::downgrade(self);
         let preview = PreviewDialog::new(
-            BookSnapshot::of(&editor, self.page_format.get()),
+            BookSnapshot::of(&editor),
             self.typst.clone(),
             self.app.upcast_ref::<gio::Application>(),
             move || {

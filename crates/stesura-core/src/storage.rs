@@ -35,6 +35,7 @@ mod journal;
 mod library_state;
 mod listing;
 mod load_report;
+mod look_file;
 mod manifest;
 mod metadata_change;
 mod page_file;
@@ -64,6 +65,7 @@ pub use load_report::{
     DamagedItem, ItemDamage, ItemKind, LoadReport, ReportedDuplicate, SectionReassignment,
     TomlSource, UnknownKeys,
 };
+pub use look_file::DeviceSettings;
 pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};

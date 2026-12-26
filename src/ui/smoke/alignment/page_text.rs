@@ -18,7 +18,7 @@ use stesura_core::storage::Library;
 use crate::ui::chapter_heads::HEAD_SCALE;
 use crate::ui::format_tags::INDENT;
 use crate::ui::manuscript_view::ManuscriptView;
-use crate::ui::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
+use crate::ui::page_theme::{PageTheme, BODY_LINE_HEIGHT};
 use crate::ui::window::build_window;
 
 /// A paragraph and a verse line, each long enough to wrap at every zoom checked.
@@ -86,7 +86,7 @@ pub(super) fn run() {
             family.starts_with("Gelasio"),
             "the text is set in the body font, not in {family}"
         );
-        let body = BODY_SIZE_PX * zoom * system_text_scale();
+        let body = PageTheme::current().body_px * zoom * system_text_scale();
         assert_close(size_px(&font), body, "the body size follows the zoom");
         assert_close(
             head_size_px(&view),
@@ -105,7 +105,7 @@ pub(super) fn run() {
             .indent();
         assert_close(
             f64::from(indent),
-            2.0 * BODY_SIZE_PX * zoom,
+            2.0 * PageTheme::current().body_px * zoom,
             "the first-line indent is 2 em of the zoomed body",
         );
         assert!(

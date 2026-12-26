@@ -13,7 +13,6 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use stesura_core::manuscript::{Manuscript, SectionId};
-use stesura_core::page_format::PageFormat;
 use uuid::Uuid;
 
 use super::ordered::{Keyed, Ordered};
@@ -35,8 +34,6 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
     /// The tag of the book's language, such as `it-IT`.
     pub(in crate::ui) language: String,
-    /// The size of the pages, as it is now.
-    pub(in crate::ui) page_format: Rc<Cell<PageFormat>>,
     /// Copies the selection, and cuts it for `true`; `false` when the text has to
     /// be copied in the plain way.
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,

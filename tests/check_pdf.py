@@ -30,10 +30,14 @@ CHAPTERS = (
 )
 # Title page, two pages of long chapter at least, and one for each short chapter.
 FEWEST_PAGES = 5
-# The text of `page.toml`, if any, and the page size it gives.
+# The text of `page.toml`, if any, the page size it gives, and the fonts of the PDF:
+# the body font and that of the initials (EDT-04).
 FORMATS = (
-    (None, "382.677 x 609.449 pts"),
-    ('schema_version = 1\nformat = "6x9in"\n', "432 x 648 pts"),
+    (None, "382.677 x 609.449 pts", ("Gelasio", "LibreBodoni")),
+    ('schema_version = 1\nformat = "6x9in"\nbody_font = "quattro"\ndrop_cap = "fantasy"\n',
+     "432 x 648 pts", ("StesuraQuattro", "TeXGyreChorus")),
+    ('schema_version = 1\nbody_font = "source-serif"\ndrop_cap = "off"\n',
+     "382.677 x 609.449 pts", ("SourceSerif4",)),
 )
 PPI = 144
 # A page is compared as a grid of cells this many pixels wide, by their mean grey.
@@ -121,7 +125,7 @@ def difference(one, other):
     return max(gaps), sum(gaps) / len(gaps)
 
 
-def check(work, program, settings, size):
+def check(work, program, settings, size, families):
     library, out = work / "library", work / "out"
     out.mkdir()
     seed_library(library)
@@ -140,17 +144,21 @@ def check(work, program, settings, size):
     for font in fonts:
         # ... emb sub uni object ID
         assert font[-5] == "yes" and font[-3] == "yes", f"not embedded, or no text map: {font}"
-        assert "Libertinus" in font[0], f"an unexpected font: {font}"
+        assert any(family in font[0] for family in families), f"an unexpected font: {font}"
+    for family in families:
+        assert any(family in font[0] for font in fonts), f"{family} is not in the PDF: {fonts}"
+    assert any("Bold" in font[0] for font in fonts) and any("It" in font[0] for font in fonts), fonts
 
-    text = " ".join(tool("pdftotext", pdf, "-").split())
+    # Without spaces: an initial stands apart from the word it begins.
+    text = "".join(tool("pdftotext", "-raw", pdf, "-").split())
     at = 0
     for words in (TITLE, "CHAPTER 1", "La notte", "Il ponte attraversava", "Seconda parte corsiva, forte e è già città.",
                   "CHAPTER 2", "Il mattino \\$x\\$", "Prima.", "* * *", "Un verso", "e un altro", "Dopo tolto sotto.",
                   "CHAPTER 3", "`#eval(1+1)` resta testo."):
-        found = text.find(words, at)
+        found = text.find("".join(words.split()), at)
         assert found >= 0, f"{words!r} is not in the text after position {at}: {text[at:at + 300]!r}"
         at = found
-    assert SECRET not in text and SECRET.encode() not in (out / "book.pdf").read_bytes()
+    assert SECRET.replace(" ", "") not in text and SECRET.encode() not in (out / "book.pdf").read_bytes()
 
     # One bookmark for each chapter, and none for the title page.
     outline = re.search(rb"/Type /Outlines[^>]*?/Count (\d+)", (out / "book.pdf").read_bytes(), re.S)
@@ -174,6 +182,6 @@ def check(work, program, settings, size):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    for page_settings, page_size in FORMATS:
+    for page_settings, page_size, page_fonts in FORMATS:
         with tempfile.TemporaryDirectory() as directory:
-            check(pathlib.Path(directory), str(pathlib.Path(sys.argv[1]).resolve()), page_settings, page_size)
+            check(pathlib.Path(directory), str(pathlib.Path(sys.argv[1]).resolve()), page_settings, page_size, page_fonts)

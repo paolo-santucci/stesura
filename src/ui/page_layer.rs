@@ -1,10 +1,14 @@
 //! The sheet of the views that are not the manuscript: Notes and Darlings are set
 //! in the page layer too (bible 6.7), on the same desk, sheet and body type.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use adw::prelude::*;
 use gtk::pango;
 
-use super::page_theme::PageTheme;
+use super::look;
+use super::page_theme::{PageTheme, PANE_PAGE};
 
 /// Space between the small heading and the title.
 const TITLE_GAP: i32 = 12;
@@ -12,13 +16,43 @@ const TITLE_GAP: i32 = 12;
 /// One scrolling sheet with a small line and a title over its content.
 pub(super) struct PageLayer {
     scroller: gtk::ScrolledWindow,
-    clamp: adw::Clamp,
     sheet: gtk::Box,
-    /// The content of the sheet, inside its padding.
-    paper: gtk::Box,
     kicker: gtk::Label,
     title: gtk::Label,
     content: gtk::Box,
+    measures: Rc<Measures>,
+}
+
+/// The parts whose size follows the zoom and the look.
+struct Measures {
+    clamp: adw::Clamp,
+    /// The content of the sheet, inside its padding.
+    paper: gtk::Box,
+    title: gtk::Label,
+    content: gtk::Box,
+    zoom: Cell<f64>,
+}
+
+impl Measures {
+    fn apply(&self) {
+        let theme = PageTheme::current();
+        let scaled = |px: i32| (f64::from(px) * self.zoom.get()).round() as i32;
+        let width = scaled(theme.page_width);
+        self.clamp.set_maximum_size(width);
+        self.clamp.set_tightening_threshold(width);
+        self.paper.set_margin_start(scaled(theme.pad_x));
+        self.paper.set_margin_end(scaled(theme.pad_x));
+        self.paper.set_margin_top(scaled(theme.pad_top));
+        self.paper.set_margin_bottom(scaled(theme.pad_bottom));
+        let under_heading = if self.title.is_visible() {
+            theme.pad_top / 2
+        } else {
+            0
+        };
+        self.content.set_margin_top(scaled(under_heading));
+        self.clamp.set_margin_top(scaled(theme.desk_top));
+        self.clamp.set_margin_bottom(scaled(theme.desk_top));
+    }
 }
 
 impl PageLayer {
@@ -45,6 +79,7 @@ impl PageLayer {
         let sheet = gtk::Box::new(gtk::Orientation::Vertical, 0);
         sheet.set_focusable(true);
         sheet.add_css_class("page-sheet");
+        sheet.add_css_class(PANE_PAGE);
         let paper = gtk::Box::new(gtk::Orientation::Vertical, 0);
         paper.append(&kicker);
         title.set_margin_top(TITLE_GAP);
@@ -56,17 +91,24 @@ impl PageLayer {
             .child(&clamp)
             .hscrollbar_policy(gtk::PolicyType::Never)
             .build();
-        let layer = Self {
-            scroller,
+        let measures = Rc::new(Measures {
             clamp,
-            sheet,
             paper,
+            title: title.clone(),
+            content: content.clone(),
+            zoom: Cell::new(1.0),
+        });
+        measures.apply();
+        let follower = Rc::clone(&measures);
+        look::connect_changed(&scroller, move |_| follower.apply());
+        Self {
+            scroller,
+            sheet,
             kicker,
             title,
             content,
-        };
-        layer.set_zoom(1.0);
-        layer
+            measures,
+        }
     }
 
     /// The widget of the view.
@@ -104,22 +146,7 @@ impl PageLayer {
     /// Follows the zoom of the page: the type sizes come with the page
     /// stylesheet, the sheet, its padding and the desk around it are set here.
     pub(super) fn set_zoom(&self, zoom: f64) {
-        let theme = PageTheme::paper();
-        let scaled = |px: i32| (f64::from(px) * zoom).round() as i32;
-        let width = scaled(theme.page_width);
-        self.clamp.set_maximum_size(width);
-        self.clamp.set_tightening_threshold(width);
-        self.paper.set_margin_start(scaled(theme.pad_x));
-        self.paper.set_margin_end(scaled(theme.pad_x));
-        self.paper.set_margin_top(scaled(theme.pad_top));
-        self.paper.set_margin_bottom(scaled(theme.pad_bottom));
-        let under_heading = if self.title.is_visible() {
-            theme.pad_top / 2
-        } else {
-            0
-        };
-        self.content.set_margin_top(scaled(under_heading));
-        self.clamp.set_margin_top(scaled(theme.desk_top));
-        self.clamp.set_margin_bottom(scaled(theme.desk_top));
+        self.measures.zoom.set(zoom);
+        self.measures.apply();
     }
 }

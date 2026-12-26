@@ -2,7 +2,7 @@
 //! not follow the chrome; their sizes are in em of the board, which is zoomed.
 
 use super::geometry::card_zoom;
-use crate::ui::page_theme::{PageTheme, BODY_SIZE_PX, POINTS_PER_PX};
+use crate::ui::page_theme::{PageTheme, POINTS_PER_PX};
 
 /// The stylesheet of the cards for `theme` at the zoom of the page.
 ///
@@ -27,7 +27,7 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .card-tool {{\n  font-size: 0.82em;\n  color: {ink};\n}}\n\
          .page-surface .card-number, .page-surface .card-title, .page-surface .book-card .outline-title, \
          .page-surface .book-card .sketch, .page-surface .book-card .sketch-prompt {{\n  \
-         font-family: Gelasio, Georgia, serif;\n}}\n\
+         font-family: {fonts};\n}}\n\
          .page-surface .card-number {{\n  font-size: 1.6em;\n  font-weight: bold;\n  color: {number};\n}}\n\
          .page-surface .book-card .section-letter {{\n  font-size: 0.82em;\n  font-weight: 600;\n  color: {number};\n}}\n\
          .page-surface .book-card .outline-title, .page-surface .card-title {{\n  font-size: 1.05em;\n  font-weight: bold;\n}}\n\
@@ -39,7 +39,8 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .page-cards:drop(active) {{\n  box-shadow: none;\n}}\n\
          .page-surface .drop-line {{\n  border-radius: 999px;\n  background-color: @accent_bg_color;\n}}\n\
          .page-surface .book-card.dragged {{\n  opacity: 0.4;\n  outline: 2px dashed {secondary};\n  outline-offset: -2px;\n}}\n",
-        size = BODY_SIZE_PX * POINTS_PER_PX * card_zoom(zoom),
+        size = theme.body_px * POINTS_PER_PX * card_zoom(zoom),
+        fonts = theme.css_fonts(),
         surface = tokens.surface.css(),
         ink = theme.ink.css(),
         sheet = theme.sheet.css(),
@@ -52,6 +53,10 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
         ".page-surface .book-card.drop-into {\n  box-shadow: 0 0 0 4px @accent_bg_color;\n}\n",
     );
     css.push_str(SIDE_RULES);
+    css.push_str(&format!(
+        ".side-card .side-number {{\n  font-family: {};\n  font-size: 1.25em;\n}}\n",
+        theme.css_fonts()
+    ));
     css
 }
 
@@ -59,7 +64,6 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
 const SIDE_RULES: &str = "\
     .side-card {\n  padding: 6px 10px;\n}\n\
     .side-card.current, .side-card:focus-within {\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}\n\
-    .side-card .side-number {\n  font-family: Gelasio, Georgia, serif;\n  font-size: 1.25em;\n}\n\
     .side-card .sketch, .side-card .sketch text {\n  background-color: transparent;\n}\n\
     .side-card .sketch, .side-card .sketch-prompt {\n  font-size: 0.9em;\n}\n\
     .side-card .sketch {\n  min-height: 1.6em;\n  color: alpha(currentColor, 0.8);\n}\n\
@@ -68,7 +72,8 @@ const SIDE_RULES: &str = "\
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::page_theme::{Contrast, Profile};
+    use crate::ui::page_theme::Contrast;
+    use stesura_core::page_look::PageProfile as Profile;
 
     #[test]
     fn every_profile_has_its_card_and_high_contrast_has_the_ink() {

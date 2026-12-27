@@ -53,8 +53,8 @@ books/<book-uuid>/
   or reordering chapters changes `book.toml`, not the file names.
 - **One file per item** keeps conflicts small when a tool such as Syncthing
   copies the library between computers.
-- **`loose/` is part of the format but not yet written.** No operation creates a
-  loose card yet (it belongs to its own milestone); Stesura reads no file there.
+- **`loose/` holds what waits outside the manuscript**: sections and chapters taken
+  out of it, and ideas without words yet. The Corkboard writes it.
 
 You may also see `.deleted-<chapter-uuid>.toml` (the record of a deleted
 chapter), `conflicts/` (versions kept after an interrupted save met an outside
@@ -67,8 +67,8 @@ Before a save that touches more than one file, Stesura writes
 `.pending-save.toml`: the operation (`text`, `document`, `append`, `split`,
 `merge`, `delete`, `restore`, `replace` or `metadata`) and an ordered list of whole-file
 writes, each with the text the file must hold before and after. A file is named
-by its kind (`manifest`, `chapter`, `deleted-chapter`, `section`, `note` or
-`darling`) and its identifier, and its place in the book folder follows from
+by its kind (`manifest`, `chapter`, `deleted-chapter`, `section`, `note`,
+`darling` or `loose`) and its identifier, and its place in the book folder follows from
 those two alone; a record never carries a path. `book.toml` is written last.
 Replaying the record any number of times leaves the same files. A record that
 names another kind, an identifier that is not a lowercase UUID, a repeated file
@@ -285,12 +285,19 @@ Elisa trova il biglietto e capisce di essere seguita.
 | `sections/` | Data about the section, such as tags | The sketch of the section (its card note), **not** its prose |
 | `notes/` | What the note refers to (book, chapter, section or point) and its order | The note |
 | `darlings/` | Where the passage came from: chapter, section and nearby words | The cut passage |
-| `loose/` | `kind` (`"section"` or `"chapter"`), order, and the title of a chapter | The parked prose |
+| `loose/` | `kind` (`"section"` or `"chapter"`), `order`, and the title and the page of a chapter | The parked prose, empty for an idea |
 
 - The identifier links a section to its file: `#s-0b9f…` in the chapter is
   `sections/0b9f….md`. The file exists only if there is something to store.
-- A parked section keeps its identifier, so its file in `sections/` stays valid.
-  Loose cards do not count as words and are not exported.
+- A loose card has the identifier that the section or the chapter had in the
+  manuscript, so its sketch and its notes stay valid: the sketch of a section is the
+  file of the same name in `sections/`, that of a chapter a note with
+  `role = "outline"` and the chapter as its target. An identifier is in the
+  manuscript or in `loose/`, never in both.
+- A loose chapter can have two more keys, `title` and `page`: the kind of page it was,
+  one of the names listed under the manifest below, left out for a plain chapter. A
+  loose section has neither. Loose cards are listed by `order`, and those with the
+  same `order` by identifier. They do not count as words and are not exported.
 - A Darling leaves no mark in the chapter it came from.
 - A section file has `schema_version` and, when the author closed the sketch shown
   beside the text of the section, `dismissed = true`; its identifier is the file
@@ -320,7 +327,7 @@ Elisa trova il biglietto e capisce di essere seguita.
 - A folder that does not exist is the same as an empty one: nothing is deleted
   because it is missing. A folder that is a link or a file is reported, not read,
   and Stesura does not write into it.
-- There is no index of notes, Darlings or sections: each is one file, and nothing
+- There is no index of notes, Darlings, loose cards or sections: each is one file, and nothing
   lists them. Stesura creates, rewrites and removes these files as steps of a
   saved change, the same way as chapters (a change that is interrupted is
   finished or kept apart the next time the book is opened). The first file written

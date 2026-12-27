@@ -17,6 +17,8 @@ use crate::ui::feature_state::ToggleContext;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::LineFields;
 
+/// A list of two lines; synthetic.
+const LIST: &str = "Il faro\nLa barca";
 /// What the author types; synthetic.
 const SKETCH: &str = "Elio parte";
 
@@ -25,6 +27,9 @@ const LINE_CARDS: &str =
 
 const LINE_SIDE: &str =
     "Sections in MARGIN: follow the caret, lead it, edit a sketch, Undo in place, new section";
+
+const LINE_LOOSE: &str =
+    "Loose Cards: out of the manuscript and back, an idea, a pasted list, Darlings, one Undo each";
 
 /// Runs the scenarios.
 ///
@@ -39,6 +44,8 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     corkboard(&app);
     println!("{LINE_CARDS}");
+    loose_cards(&app);
+    println!("{LINE_LOOSE}");
     beside_the_page(&app);
     println!("{LINE_SIDE}");
     assert_no_toolkit_warnings();
@@ -167,6 +174,139 @@ fn corkboard(app: &adw::Application) {
     wait_until("the list again", || fields(&rig, 0).2.is_mapped());
     assert_eq!(shape(&editor), before);
     assert_eq!(sketch_of(&editor), SKETCH);
+    drop(editor);
+    rig.finish();
+}
+
+/// The sketches of the loose cards, each with its caption.
+fn loose(rig: &Rig) -> Vec<(gtk::TextView, String)> {
+    let Some(pane) = super::launch::find_named(rig.window.upcast_ref(), "loose-cards") else {
+        return Vec::new();
+    };
+    let cards = descendants(&pane);
+    let cards = cards
+        .iter()
+        .filter(|widget| widget.has_css_class("loose-card"));
+    let parts = |card: &gtk::Widget| {
+        let parts = descendants(card);
+        let sketch = parts.iter().find_map(|w| w.clone().downcast().ok());
+        let caption = parts.iter().find(|w| w.has_css_class("loose-caption"));
+        let caption = caption
+            .and_then(|w| w.downcast_ref::<gtk::Label>())
+            .expect("a caption");
+        (sketch.expect("a sketch"), caption.text().to_string())
+    };
+    cards.map(parts).collect()
+}
+
+/// Runs an entry of the menu of the card with the focus.
+fn on_card(rig: &Rig, action: &str) {
+    let focused = gtk::prelude::GtkWindowExt::focus(&rig.window).expect("a focused field");
+    let run = focused.activate_action(&format!("cards.{action}"), None);
+    run.expect("the action of the cards");
+    settle();
+}
+
+fn loose_cards(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, ids) = rig.open(&["uno due", "tre"]);
+    switch_feature(&rig, &editor, true);
+    act(&rig.window, "toggle-margin-pane");
+    show_view(&rig, "outline");
+    let controls = super::launch::find_named(rig.window.upcast_ref(), "structure-faces")
+        .and_downcast::<adw::ToggleGroup>()
+        .expect("the switch of the faces");
+    controls.set_active_name(Some("corkboard"));
+    settle();
+    wait_until("the cards", || fields(&rig, 0).2.is_mapped());
+    let before = shape(&editor);
+    assert!(loose(&rig).is_empty());
+
+    // A chapter goes out with its words, and one Undo brings it back.
+    fields(&rig, 1).2.grab_focus();
+    settle();
+    on_card(&rig, "across");
+    wait_until("the loose chapter", || loose(&rig).len() == 1);
+    assert_eq!(shape(&editor).len(), 1);
+    let (sketch, caption) = &loose(&rig)[0];
+    assert_eq!(caption, "Chapter · 1 word · out of the manuscript");
+    assert!(sketch.has_focus(), "the caret goes along");
+    assert_agree(&editor, "a loose chapter");
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(shown_view(&editor), "outline");
+    assert_eq!(shape(&editor), before);
+    assert!(loose(&rig).is_empty());
+    act(&rig.window, "redo");
+    settle();
+    wait_until("the loose chapter again", || loose(&rig).len() == 1);
+
+    // An idea is a card without words; its sketch is typed there.
+    let pane = super::launch::find_named(rig.window.upcast_ref(), "loose-cards");
+    let row = pane.and_then(|pane| pane.last_child());
+    let row = row.and_downcast::<gtk::Button>().expect("the row");
+    row.emit_clicked();
+    settle();
+    wait_until("the idea", || loose(&rig).len() == 2);
+    let (idea, caption) = loose(&rig).swap_remove(1);
+    assert_eq!(caption, "Idea");
+    assert!(idea.has_focus());
+    idea.buffer().set_text(SKETCH);
+    settle();
+    let sketches = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        let loose = session.manuscript().loose_outline();
+        loose
+            .into_iter()
+            .map(|card| card.sketch)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sketches(&editor), ["", SKETCH]);
+    on_card(&rig, "move-up");
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // Each line of a pasted text is a card, after the one it was pasted on.
+    editor.view().clipboard().set_text(LIST);
+    settle();
+    on_card(&rig, "paste");
+    wait_until("the pasted cards", || loose(&rig).len() == 4);
+    assert_eq!(sketches(&editor), [SKETCH, "Il faro", "La barca", ""]);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // Deleted words wait in the Darlings, and the sketch of an idea too (MOD-06).
+    let darlings = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        session.manuscript().items().darlings().len()
+    };
+    loose(&rig)[1].0.grab_focus();
+    settle();
+    on_card(&rig, "delete");
+    wait_until("one card less", || loose(&rig).len() == 1);
+    assert_eq!(darlings(&editor), 1);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!((loose(&rig).len(), darlings(&editor)), (2, 0));
+
+    // The chapter comes back, after the card of the book the author was on last.
+    loose(&rig)[1].0.grab_focus();
+    settle();
+    on_card(&rig, "across");
+    wait_until("the chapter is back", || shape(&editor).len() == 2);
+    assert_eq!(shape(&editor), before);
+    assert_eq!(fields(&rig, 1).0, Line::Chapter(ids[1]), "the same chapter");
+    assert_agree(&editor, "a chapter that came back");
+
+    // The page shows its own MARGIN pane, and the module off hides the cards only.
+    show_view(&rig, "manuscript");
+    assert!(loose(&rig).is_empty());
+    show_view(&rig, "outline");
+    wait_until("the pane again", || loose(&rig).len() == 1);
+    switch_feature(&rig, &editor, false);
+    assert!(loose(&rig).is_empty());
+    assert_eq!(sketches(&editor), [SKETCH], "nothing is lost");
+    act(&rig.window, "toggle-margin-pane");
     drop(editor);
     rig.finish();
 }

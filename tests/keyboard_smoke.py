@@ -1021,12 +1021,16 @@ def drag(start, end):
     for point in points[1:]:
         xdotool("mousemove", *point)
         time.sleep(0.03)
+    # A hand rests before it lets go; without it the drop can come before the place.
+    time.sleep(0.1)
     xdotool("mouseup", "1")
 
 
 # Points of the first two chapters' cards at 100 %, from the corner of the window:
 # the foot of the first and the middle of the second (bible 6.5).
 FIRST_CARD, SECOND_CARD = (330, 250), (400, 368)
+# The empty board at the start edge of the first card.
+BESIDE_CARDS = (278, 200)
 
 
 def side_steps(keys, library):
@@ -1039,6 +1043,23 @@ def side_steps(keys, library):
     wait_for_items(keys.report, library, "notes", "Quay", "the sketch beside the page")
     keys.press("Ctrl+Return goes to its text", "ctrl+Return", "focus editor", visible=False)
     keys.act("win.toggle-margin-pane", "shift+F9")
+
+
+def loose_steps(keys, library, count):
+    """Two cards taken with a rectangle leave the manuscript, one is deleted by keys (OUT-06, OUT-07)."""
+    left = max(count - 2, 1)
+    drag(BESIDE_CARDS, SECOND_CARD)
+    keys.press("Shift+Ctrl+L moves the selected cards", "ctrl+shift+l", visible=False)
+    wait_for_book(
+        keys, "Shift+Ctrl+L on two selected cards",
+        lambda: chapter_count(library) == left and len(list(library.rglob("loose/*.md"))) == 2,
+    )
+    keys.act("win.undo", "ctrl+z")
+    wait_for_book(keys, "one Undo for both", lambda: chapter_count(library) == count)
+    keys.press("Ctrl+Space selects the card", "ctrl+space", visible=False)
+    keys.press("Delete takes it", "Delete", visible=False)
+    wait_for_book(keys, "Delete", lambda: chapter_count(library) == count - 1)
+    keys.act("win.undo", "ctrl+z")
 
 
 def cards_steps(keys, library):
@@ -1061,6 +1082,7 @@ def cards_steps(keys, library):
     drag(FIRST_CARD, SECOND_CARD)
     wait_for_book(keys, "a card dropped on another", lambda: chapter_count(library) == count - 1)
     keys.act("win.undo", "ctrl+z")
+    loose_steps(keys, library, count)
     on_cards("Return makes a chapter", "Return")
     wait_for_book(keys, "Return", lambda: chapter_count(library) == count + 1)
     keys.type("type its title", "Lamp")

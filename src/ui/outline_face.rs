@@ -30,6 +30,7 @@ pub(super) fn item() -> FaceItem {
         order: order_of(FACE_ORDER, LIST),
         title: || gettext("Outline"),
         build: |callbacks, menus| Rc::new(OutlineFace::new(callbacks, menus)),
+        shortcuts: Vec::new,
     }
 }
 

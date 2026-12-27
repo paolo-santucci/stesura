@@ -13,13 +13,12 @@ use std::rc::Rc;
 
 use gettextrs::{gettext, ngettext, pgettext};
 use gtk::prelude::*;
-use gtk::{gdk, graphene, gsk, pango};
+use gtk::{graphene, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 use stesura_core::page_kind::PageRole;
 
 use crate::ui::chapter_label;
 use crate::ui::outline_list::{chapter_prompt, section_prompt, word_count};
-use crate::ui::page_theme::DRAG_SHADE;
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::Menus;
@@ -29,15 +28,8 @@ use crate::ui::title_field::TitleField;
 const HEAD_GAP: i32 = 8;
 /// Space between the buttons of an open card.
 const TOOL_GAP: i32 = 6;
-/// Room round the picture of a dragged card, for its shadow and its corners.
-const PICTURE_ROOM: f32 = 48.0;
-/// The size of a dragged card for its own: it lies under the pointer, right over the
-/// place to drop, and leaves the ends of the line there in sight.
-const PICTURE_SCALE: f32 = 0.7;
-/// How a dragged card leans, in degrees.
-const PICTURE_ANGLE: f32 = -2.0;
-/// The radius of the corners of a card (bible 6.5).
-const RADIUS: f32 = 12.0;
+/// Size of the icon of a selected card: the head keeps its height.
+const SELECT_MARK: i32 = 12;
 
 /// What names the card.
 enum Head {
@@ -60,14 +52,44 @@ pub(super) struct Card {
     foot: gtk::Label,
     /// The buttons, there while the card is open.
     tools: gtk::Box,
+    /// Shows that the card is selected.
+    check: gtk::Image,
     text_button: gtk::Button,
     section_button: gtk::Button,
 }
 
-/// The picture of a dragged card and the point of it that is under the pointer.
-pub(super) struct Picture {
-    pub(super) paintable: Option<gdk::Paintable>,
-    pub(super) hot: (i32, i32),
+/// The icon that tells a selected card from one with the focus, in its head.
+pub(super) fn select_mark() -> gtk::Image {
+    let mark = gtk::Image::builder()
+        .icon_name("object-select-symbolic")
+        .pixel_size(SELECT_MARK)
+        .halign(gtk::Align::End)
+        .hexpand(true)
+        .visible(false)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    mark.add_css_class("card-check");
+    mark
+}
+
+/// Shows or hides that the card `root` with `mark` is selected.
+pub(super) fn show_selected(root: &gtk::Box, mark: &gtk::Image, selected: bool) {
+    mark.set_visible(selected);
+    if selected {
+        root.add_css_class("selected");
+    } else {
+        root.remove_css_class("selected");
+    }
+    root.update_state(&[gtk::accessible::State::Selected(Some(selected))]);
+}
+
+/// Shows or hides that the card `root` is lifted from its place to be dragged.
+pub(super) fn show_dragged(root: &gtk::Box, dragged: bool) {
+    if dragged {
+        root.add_css_class("dragged");
+    } else {
+        root.remove_css_class("dragged");
+    }
 }
 
 /// A button of an open card, with an access key in its label.
@@ -159,6 +181,10 @@ impl Card {
                 (Head::Section(letter), &menus.section)
             }
         };
+        let check = select_mark();
+        // The words of a chapter keep their end of the head.
+        check.set_hexpand(matches!(line, Line::Section(_)));
+        bar.append(&check);
         let sketch = SketchField::new(composing);
         sketch.wrap_prompt();
         sketch.text().set_extra_menu(Some(menu));
@@ -192,6 +218,7 @@ impl Card {
             sketch,
             foot,
             tools,
+            check,
             text_button,
             section_button,
         };
@@ -354,51 +381,9 @@ impl Card {
         }
     }
 
-    /// Shows the card as lifted from its place while it is dragged.
-    pub(super) fn set_dragged(&self, dragged: bool) {
-        if dragged {
-            self.root.add_css_class("dragged");
-        } else {
-            self.root.remove_css_class("dragged");
-        }
-    }
-
-    /// The picture that follows the pointer, which took the card at `x` and `y`: the
-    /// card as it is now, small beside its place, which is `width` wide.
-    pub(super) fn picture(&self, width: i32, x: f64, y: f64) -> Picture {
-        let (own_width, own_height) = (self.root.width() as f32, self.root.height() as f32);
-        let scale = PICTURE_SCALE * width as f32 / own_width.max(1.0);
-        let (x, y) = (x as f32, y as f32);
-        let (hot_x, hot_y) = (PICTURE_ROOM + x * scale, PICTURE_ROOM + y * scale);
-        let snapshot = gtk::Snapshot::new();
-        // It leans round the pointer, which so stays where it took the card.
-        snapshot.translate(&graphene::Point::new(hot_x, hot_y));
-        snapshot.rotate(PICTURE_ANGLE);
-        snapshot.scale(scale, scale);
-        snapshot.translate(&graphene::Point::new(-x, -y));
-        let bounds = graphene::Rect::new(0.0, 0.0, own_width, own_height);
-        let outline = gsk::RoundedRect::from_rect(bounds, RADIUS);
-        snapshot.append_outset_shadow(&outline, &DRAG_SHADE, 0.0, 14.0, 0.0, 28.0);
-        // Laid out and drawn here: the press leaves the card waiting for both, and
-        // until then a paintable of the widget is empty.
-        if let Some(board) = self.root.parent() {
-            let place = self.root.compute_point(&board, &graphene::Point::zero());
-            let place = place.unwrap_or_else(graphene::Point::zero);
-            let (width, height) = (self.root.width(), self.root.height());
-            self.root.measure(gtk::Orientation::Horizontal, -1);
-            self.root.measure(gtk::Orientation::Vertical, width);
-            let at = gtk::Allocation::new(place.x() as i32, place.y() as i32, width, height);
-            self.root.size_allocate(&at, -1);
-            snapshot.translate(&graphene::Point::new(-place.x(), -place.y()));
-            board.snapshot_child(&self.root, &snapshot);
-        }
-        let size = graphene::Size::new(
-            own_width * scale + 2.0 * PICTURE_ROOM,
-            own_height * scale + 2.0 * PICTURE_ROOM,
-        );
-        Picture {
-            paintable: snapshot.to_paintable(Some(&size)),
-            hot: (hot_x.round() as i32, hot_y.round() as i32),
-        }
+    /// Shows whether the card is selected and whether it is lifted to be dragged.
+    pub(super) fn show_state(&self, selected: bool, dragged: bool) {
+        show_selected(&self.root, &self.check, selected);
+        show_dragged(&self.root, dragged);
     }
 }

@@ -6,7 +6,7 @@
 //! (section, anchor, placeholder) are unique per kind across the chapters. The
 //! one exception is a section identifier that a stored book already repeats
 //! (FR-11): the text save checks the book it writes with
-//! [`BookDocument::new_with_section_repeats`], because the file says so, the
+//! [`BookDocument::with_repeating_chapters`], because the file says so, the
 //! load report names it and the save reassigns it (FR-12) or defers it (FR-13).
 //! Notes, Darlings and section notes are items: an item owns no identifier of
 //! the text, so its body holds no typed anchor, placeholder or section marker
@@ -93,24 +93,6 @@ impl BookDocument {
         Self::checked(chapters, notes, darlings, sections, false)
     }
 
-    /// Like [`BookDocument::new`], except that a section identifier may occur
-    /// more than once across the chapters. Only the text save uses it, to check
-    /// a book whose stored text already repeats one (FR-11): the repeat is
-    /// reported at load and reassigned or deferred by the save, never refused.
-    /// Anchors, placeholders and records stay unique.
-    ///
-    /// # Errors
-    ///
-    /// The errors of [`BookDocument::new`] other than a repeated section.
-    pub(crate) fn new_with_section_repeats(
-        chapters: Vec<ChapterDocument>,
-        notes: Vec<Note>,
-        darlings: Vec<Darling>,
-        sections: Vec<SectionNote>,
-    ) -> Result<Self> {
-        Self::checked(chapters, notes, darlings, sections, true)
-    }
-
     fn checked(
         chapters: Vec<ChapterDocument>,
         notes: Vec<Note>,
@@ -180,7 +162,9 @@ impl BookDocument {
     }
 
     /// Like [`BookDocument::with_chapters`], except that a section identifier may
-    /// repeat, as for [`BookDocument::new_with_section_repeats`].
+    /// occur more than once across the chapters. Only the saves use it, to check a
+    /// book whose stored text already repeats one (FR-11): the repeat is reported at
+    /// load and reassigned or deferred by the save, never refused.
     ///
     /// # Errors
     ///
@@ -816,13 +800,14 @@ mod tests {
             build(repeated(breaks), vec![], vec![], vec![]),
             Err(Error::DuplicateIdentifier)
         ));
-        let kept = BookDocument::new_with_section_repeats(repeated(breaks), vec![], vec![], vec![]);
+        let kept = BookDocument::checked(repeated(breaks), vec![], vec![], vec![], true);
         assert!(kept.is_ok());
-        let anchors = BookDocument::new_with_section_repeats(
+        let anchors = BookDocument::checked(
             vec![chapter(with_anchor(anchor)), chapter(with_anchor(anchor))],
             vec![],
             vec![],
             vec![],
+            true,
         );
         assert!(matches!(anchors, Err(Error::DuplicateIdentifier)));
     }

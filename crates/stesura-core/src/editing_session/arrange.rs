@@ -135,15 +135,19 @@ impl EditingSession {
         })
     }
 
-    /// Adds an empty loose card after the others, to note an idea on.
+    /// Adds an empty loose card at `index` among the others, to note an idea on.
     ///
     /// # Errors
-    /// None for a valid book.
-    pub fn add_loose_card(&mut self) -> std::result::Result<Option<Arranged>, SessionError> {
+    /// [`SessionError::Rejected`] with [`Error::InvalidLocation`] for an index past
+    /// the end.
+    pub fn add_loose_card(
+        &mut self,
+        index: usize,
+    ) -> std::result::Result<Option<Arranged>, SessionError> {
         self.rearrange(None, |live| {
             let blank = SectionBlocks::blank(SectionMark::Unmarked)?;
-            let end = CardPlace::Loose(live.items().loose().len());
-            put(live, live.clone(), vec![Taken::Section(blank)], end)
+            let to = CardPlace::Loose(index);
+            put(live, live.clone(), vec![Taken::Section(blank)], to)
         })
     }
 
@@ -566,9 +570,9 @@ fn put_loose(left: Manuscript, taken: Vec<Taken>, index: usize) -> Result<Rearra
     if index > loose.len() {
         return Err(Error::InvalidLocation);
     }
-    let mut order = left.items().next_loose_order();
+    let first = left.items().next_loose_order();
     let mut placed = Vec::with_capacity(taken.len());
-    for card in taken {
+    for (order, card) in (first..).zip(taken) {
         placed.push(match card {
             Taken::Loose(card) => card,
             Taken::Section(section) => {
@@ -597,7 +601,6 @@ fn put_loose(left: Manuscript, taken: Vec<Taken>, index: usize) -> Result<Rearra
             },
             Taken::Chapter(_) => return Err(Error::InvalidStructuralEdit),
         });
-        order += 1;
     }
     let first = placed.first().map(|card| Card::Loose(card.id));
     loose.splice(index..index, placed);

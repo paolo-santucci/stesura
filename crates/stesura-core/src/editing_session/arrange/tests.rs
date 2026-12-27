@@ -312,7 +312,7 @@ fn deleted_cards_leave_their_words_and_lonely_sketches_in_the_darlings() {
     book.sketch(SketchOf::Section(book.at(0, 1)), "He leaves");
     book.sketch(SketchOf::Chapter(book.ids[1]), "Tide");
     book.sketch(SketchOf::Chapter(book.ids[2]), "Stays");
-    book.session.add_loose_card().unwrap();
+    book.session.add_loose_card(0).unwrap();
     let Card::Loose(idea) = book.loose(0) else {
         panic!("a loose card");
     };
@@ -365,7 +365,7 @@ fn a_deleted_loose_chapter_comes_back_from_the_darlings() {
 fn ideas_are_written_sorted_and_placed() {
     let mut book = fixture(&[(Some("A"), "one")]);
     for (index, text) in ["First", "Second"].into_iter().enumerate() {
-        book.session.add_loose_card().unwrap().unwrap();
+        book.session.add_loose_card(index).unwrap().unwrap();
         let Card::Loose(id) = book.loose(index) else {
             panic!("a loose card");
         };

@@ -1,5 +1,5 @@
 //! The Corkboard module (Bacheca): the structure of the book as cards
-//! (OUT-02, OUT-05, ROW-01 to ROW-05, mockup 15).
+//! (OUT-02, OUT-05 to OUT-07, OUT-09, ROW-01 to ROW-05, mockup 15).
 //!
 //! An optional feature, off until the author enables it. The module offers a face
 //! of the structure view and, for the MARGIN pane, the cards of the chapter the
@@ -8,10 +8,16 @@
 
 mod board;
 mod card;
+mod desk;
 mod drop;
 mod geometry;
+mod keys;
+mod lasso;
 mod layout;
 mod look;
+mod loose;
+mod picture;
+mod selection;
 mod side;
 mod surface;
 
@@ -47,6 +53,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
         order: order_of(FACE_ORDER, CORKBOARD),
         title: || gettext("Corkboard"),
         build: |callbacks, menus| Rc::new(Board::new(callbacks, menus)),
+        shortcuts: keys::shortcuts,
     };
     hosts.register(STRUCTURE_HOST, HostItem::Face(face))?;
     let side = SectionsItem {

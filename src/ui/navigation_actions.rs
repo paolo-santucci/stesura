@@ -989,9 +989,12 @@ impl NavigationActions {
             })
             .collect();
         if let Some(editor) = self.editor.upgrade() {
-            extras.extend(editor.page().hosts.views.shortcuts());
+            let hosts = &editor.page().hosts;
+            extras.extend(hosts.views.shortcuts());
+            extras.extend(structure_keys::shortcuts());
+            let faces = hosts.faces.items();
+            extras.extend(faces.iter().flat_map(|face| (face.shortcuts)()));
         }
-        extras.extend(structure_keys::shortcuts());
         extras
     }
 

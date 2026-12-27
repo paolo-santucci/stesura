@@ -6,7 +6,7 @@
 
 use gettextrs::gettext;
 use stesura_core::editing_session::{
-    EditOutcome, EditingSession, HistoryStep, SessionError, StructuralRequest,
+    EditOutcome, EditingSession, HistoryStep, SessionError, SketchOf, StructuralRequest,
 };
 use stesura_core::manuscript::{OutlineChapter, OutlineSection, Position, SectionPlace};
 use stesura_core::page_kind::ChapterKind;
@@ -22,6 +22,14 @@ pub(super) enum Line {
 }
 
 impl Line {
+    /// The name of its sketch for the session.
+    pub(super) fn sketch(self) -> SketchOf {
+        match self {
+            Self::Chapter(chapter) => SketchOf::Chapter(chapter),
+            Self::Section(place) => SketchOf::Section(place),
+        }
+    }
+
     /// The chapter the line is, or is in.
     pub(super) fn chapter(self) -> Uuid {
         match self {
@@ -345,7 +353,7 @@ pub(super) fn line_at(session: &EditingSession, position: Position) -> Line {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stesura_core::editing_session::{EditSource, SketchOf, TextEdit};
+    use stesura_core::editing_session::{EditSource, TextEdit};
     use stesura_core::storage::Library;
 
     /// Three chapters: one text, then two sections, then nothing.

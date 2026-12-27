@@ -20,9 +20,12 @@ src/ui/bookshelf/recovery.rs
 src/ui/bookshelf/section.rs
 src/ui/bookshelf/tile.rs
 src/ui/buffer_render.rs
+src/ui/card_edit.rs
 src/ui/cards.rs
 src/ui/cards/board.rs
 src/ui/cards/card.rs
+src/ui/cards/keys.rs
+src/ui/cards/loose.rs
 src/ui/cards/side.rs
 src/ui/chapter_actions.rs
 src/ui/chapter_heads.rs

@@ -69,6 +69,8 @@ CHAPTERS = (
 )
 # The Outline in the switch of mockups 15 and 16.
 LIST_SWITCH = ("1298", "82")
+# A card of the board and one beside it, in the window of mockup 15.
+SELECTED = (("600", "300"), ("1300", "210"))
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
@@ -94,6 +96,11 @@ SKETCHES = {
         "First sight of the mainland lights.",
     ),
 }
+# The loose cards of mockup 15: what the author noted and the words that wait with it.
+LOOSE = (
+    ("The keeper keeps a second logbook.", 0), ("The customs shed", 310),
+    ("Marta writes back, but to the wrong island.", 0),
+)
 BREAK = "\n\n***\n\n"
 NIGHT_FERRY_NOTES = (
     "Elio leaves without deciding to: the reader should feel the ferry decide for him.\n\n"
@@ -223,6 +230,10 @@ def seed_items(book, book_id):
             path = book / "sections" / f"{section_id(book_id, title, index)}.md"
             if sketch:
                 path.write_text(f"+++\nschema_version = 2\ndismissed = true\n+++\n\n{sketch}\n", encoding="utf-8")
+    for order, (sketch, words) in enumerate(LOOSE):
+        prose = ("lamp " * words).strip()
+        item("loose", f"loose {order}", f'order = {order}\nkind = "section"', prose + "\n" if prose else "")
+        item("sections", f"loose {order}", "dismissed = true", sketch + "\n")
     for order, (title, day, text) in enumerate(DARLINGS):
         origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
         item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
@@ -404,6 +415,19 @@ def outline(_book):
     press("ctrl+3")
 
 
+def corkboard(_book):
+    manuscript(True, True)
+    press("ctrl+3")
+
+
+def selected_cards(_book):
+    corkboard(_book)
+    # A card of the board and a loose one, as a hand selects them.
+    for point in SELECTED:
+        xdotool("mousemove", *point, "keydown", "ctrl", "click", "1", "keyup", "ctrl")
+        time.sleep(SETTLE)
+
+
 def outline_list(_book):
     outline(_book)
     # The switch of the two ways to show the structure, at the end of the desk.
@@ -498,7 +522,7 @@ STATES = {
     "11": placeholder,
     "12": main_menu,
     "14": notes,
-    "15": outline,
+    "15": corkboard,
     "16": outline_list,
     "17": darlings,
     "18": shelf,
@@ -524,6 +548,7 @@ def single_pages(_book):
 # Screens without a mockup, captured only when `--only` names them.
 EXTRA = {
     "about": about,
+    "cards-selected": selected_cards,
     "fullscreen": full_screen,
     "pages": single_pages,
     "preferences-general": lambda _book: preferences_page(0),
@@ -539,7 +564,7 @@ FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
 # The mockups drawn with the Corkboard enabled; they need a build that has it.
-CARDS = ("01", "15", "16")
+CARDS = ("01", "15", "16", "cards-selected")
 
 
 def capture(number, binary, output, display, framebuffer):

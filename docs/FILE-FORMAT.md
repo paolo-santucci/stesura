@@ -21,6 +21,7 @@ book without Stesura.
   page.toml             the size of the page
   custom-words.toml     the words you added to the spell check, and its language
   books/<book-uuid>/    one folder for each book
+  imported/             what an import kept because Stesura has no place for it
 ```
 
 You choose the folder at the first start; Stesura proposes `Stesura` in your
@@ -45,6 +46,7 @@ books/<book-uuid>/
   darlings/<darling-uuid>.md      a passage you cut and kept
   loose/<uuid>.md                 a section or chapter parked outside the manuscript
   history/<time>-<code>/          a snapshot: the book as it was at that moment
+  imported/                       originals that an import kept
 ```
 
 - **All manuscript prose is in `manuscript/`.** The other folders hold what
@@ -54,7 +56,9 @@ books/<book-uuid>/
 - **One file per item** keeps conflicts small when a tool such as Syncthing
   copies the library between computers.
 - **`loose/` holds what waits outside the manuscript**: sections and chapters taken
-  out of it, and ideas without words yet. The Corkboard writes it.
+  out of it, and ideas without words yet. The Corkboard and the import from
+  NEO write it.
+- **`imported/` holds originals.** See "Imported from NEO" below.
 
 You may also see `.deleted-<chapter-uuid>.toml` (the record of a deleted
 chapter), `conflicts/` (versions kept after an interrupted save met an outside
@@ -405,6 +409,27 @@ To restore a backup, unpack it into an empty folder: the result is a library.
 
 An archive whose name ends in `-incomplete` lacks the files that could not be read
 that day. These are counted apart, so they never push out a complete one.
+
+## Imported from NEO
+
+Import From NEO copies a library of NEO and only reads it. A book gets the same
+identifier every time, so a book that is already here is never imported twice.
+
+What Stesura has no place for is kept as NEO wrote it and never changes:
+
+```text
+books/<book-uuid>/imported/neo/
+  book.json             everything NEO knew of the book, word goals and daily counts included
+  chapters/<name>.html  a page that did not arrive whole, or that the book did not list
+  snapshots/<name>/     the same for a page of a snapshot
+  …                     cover pictures, and any list or notes page with something left over
+<library>/imported/
+  neo-<folder>/         a whole book that cannot be one here yet, such as a screenplay
+  neo-library-<code>/   library.json: shelves, pen names and preferences
+```
+
+Backups hold these folders. You can delete them when you no longer need the originals:
+Stesura does not read them.
 
 ## Reading a book without Stesura
 

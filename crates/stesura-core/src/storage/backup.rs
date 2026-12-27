@@ -15,6 +15,7 @@
 //! computers on one synced folder never write the same file, and each one only
 //! ever removes its own.
 
+use super::imported_book::IMPORTED;
 use super::journal::fault::{self, FaultPoint};
 use super::{sync_directory, Library};
 use crate::calendar::{day_text, parse_day};
@@ -324,7 +325,8 @@ impl<'a> Archive<'a> {
 /// Files that are read together, so that they are of one moment.
 #[derive(Clone)]
 enum Group {
-    /// The settings of the library, and files another program left beside the books.
+    /// The settings of the library, what an import kept of its source, and files
+    /// another program left beside the books.
     Top,
     /// The folder of a book, relative to the library.
     Book(PathBuf),
@@ -447,6 +449,10 @@ impl Reader {
                         !is_dir && Path::new(name).extension().is_some_and(|ext| ext == "toml")
                     })?;
                     scan_folder(&root, Path::new(BOOKS), &mut found, |_, is_dir| !is_dir)?;
+                    match scan_folder(&root, Path::new(IMPORTED), &mut found, |_, _| true) {
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                        scanned => scanned?,
+                    }
                 }
                 // `history` is the folder of the snapshots only at the top of a book.
                 Group::Book(folder) => scan_folder(&root, &folder, &mut found, |name, is_dir| {

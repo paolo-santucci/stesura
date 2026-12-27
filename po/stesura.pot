@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 01:19+0000\n"
+"POT-Creation-Date: 2026-12-27 01:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -189,6 +189,14 @@ msgid "Reset zoom"
 msgstr ""
 
 #: src/ui/accelerators.rs
+msgid "Take Snapshot"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Snapshots…"
+msgstr ""
+
+#: src/ui/accelerators.rs
 msgid "Fullscreen"
 msgstr ""
 
@@ -220,8 +228,25 @@ msgstr ""
 msgid "Leave Fullscreen"
 msgstr ""
 
+#: src/ui/backups.rs
+msgid ""
+"The backup settings could not be read. Backups go to the library folder."
+msgstr ""
+
+#: src/ui/backups.rs
+msgid "The backup could not be made."
+msgstr ""
+
+#: src/ui/backups.rs
+msgid "The backup is incomplete, because some files could not be read."
+msgstr ""
+
 #: src/ui/book_editor.rs
 msgid "The page was refreshed to match your text."
+msgstr ""
+
+#: src/ui/book_editor.rs
+msgid "The snapshot of the day could not be taken."
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
@@ -396,6 +421,7 @@ msgid "Move to the shelf below"
 msgstr ""
 
 #: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs src/ui/paged/input.rs
+#: src/ui/snapshot_tools.rs
 msgid "Delete"
 msgstr ""
 
@@ -674,7 +700,7 @@ msgid ""
 "Your latest changes could not be saved. If you close now, they are lost."
 msgstr ""
 
-#: src/ui/close_guard.rs src/ui/darling_tools.rs
+#: src/ui/close_guard.rs src/ui/darling_tools.rs src/ui/snapshot_tools.rs
 msgctxt "dialog response"
 msgid "Cancel"
 msgstr ""
@@ -727,7 +753,7 @@ msgstr ""
 msgid "Cut, not lost"
 msgstr ""
 
-#: src/ui/darling_tools.rs
+#: src/ui/darling_tools.rs src/ui/snapshot_tools.rs
 msgid "The selection has no words"
 msgstr ""
 
@@ -870,6 +896,10 @@ msgstr ""
 msgid ""
 "A note, Darling or section file of this book is damaged. It was kept "
 "unchanged and nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid "This snapshot is incomplete or damaged."
 msgstr ""
 
 #: src/ui/error_text.rs
@@ -1427,6 +1457,49 @@ msgctxt "state of a placeholder"
 msgid "Open"
 msgstr ""
 
+#: src/ui/preferences/backup_group.rs
+msgid "Backups"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid ""
+"Stesura makes a copy of the library every day and keeps the last 14. A copy "
+"on the same disk is lost with that disk, so a folder on another one is safer."
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "Backup Folder"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "Use the Library Folder"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs src/ui/welcome.rs
+msgid "Choose…"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "Last Backup"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "In the library folder"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "None yet"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs
+msgid "Choose the Backup Folder"
+msgstr ""
+
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr ""
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr ""
@@ -1763,6 +1836,130 @@ msgstr ""
 msgid "Remove From Personal Words"
 msgstr ""
 
+#: src/ui/snapshot_page.rs
+msgid "Copy to Darlings"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "Snapshot · {time}"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "The text of this chapter is missing or damaged."
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "{count} word is no longer in the book, and is marked."
+msgid_plural "{count} words are no longer in the book, and are marked."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/snapshot_page.rs
+msgid "Back to the Darlings"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "Restore This Chapter"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "Restore Whole Book"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "Delete Snapshot"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "Chapter of the Snapshot"
+msgstr ""
+
+#: src/ui/snapshot_page.rs
+msgid "{date}, {time}"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "No snapshot was taken, because the text could not be saved."
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "The snapshot could not be taken."
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot taken"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Nothing has changed since the last snapshot"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Chapter restored"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Book restored"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "The chapter is the same as in the snapshot"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "The book is the same as in the snapshot"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Copied to Darlings"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot moved to the trash"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot deleted"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "The snapshot could not be deleted."
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Delete Snapshot Permanently?"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "It cannot be moved to the trash. The book stays as it is."
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshots"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Taken by you"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Start of the day"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Before a restore"
+msgstr ""
+
+#: src/ui/snapshot_tools.rs
+msgid "{count} snapshot is damaged and is not listed."
+msgid_plural "{count} snapshots are damaged and are not listed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/snapshot_tools.rs
+msgid "Stesura takes one before the first change of each day."
+msgstr ""
+
 #: src/ui/spelling_tools.rs
 msgid "Spell checking off"
 msgstr ""
@@ -1796,11 +1993,6 @@ msgstr ""
 
 #: src/ui/start/change.rs src/ui/welcome.rs
 msgid "Choose the Folder of Your Library"
-msgstr ""
-
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
 msgstr ""
 
 #: src/ui/start/change.rs
@@ -1956,10 +2148,6 @@ msgstr ""
 
 #: src/ui/welcome.rs
 msgid "Plan the chapters first, then write them"
-msgstr ""
-
-#: src/ui/welcome.rs
-msgid "Choose…"
 msgstr ""
 
 #: src/ui/welcome.rs

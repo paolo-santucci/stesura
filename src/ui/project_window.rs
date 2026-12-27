@@ -416,6 +416,11 @@ impl ProjectPage {
             .set_show_sidebar(!self.margin_split.shows_sidebar());
     }
 
+    /// Whether the MARGIN pane is on screen.
+    pub(super) fn shows_margin(&self) -> bool {
+        self.margin_split.shows_sidebar()
+    }
+
     /// Opens and closes the panes of a book that has just opened. A narrow window
     /// closes them again, as it always does.
     pub(super) fn show_panes(&self, book: bool, margin: bool) {

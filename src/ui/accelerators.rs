@@ -374,6 +374,22 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.take-snapshot",
+        accelerators: &["<Primary>s"],
+        scope: Scope::Window,
+        label: || gettext("Take Snapshot"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.snapshots",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Snapshots…"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.fullscreen",
         accelerators: &["F11"],
         scope: Scope::Window,
@@ -602,6 +618,7 @@ mod tests {
             ("win.flush", "Flush Paragraph"),
             ("win.poetry", "Poetry"),
             ("win.body-paragraph", "Body Paragraph"),
+            ("win.snapshots", "Snapshots…"),
             ("win.export", "Export…"),
             ("win.preferences", "Preferences"),
         ] {
@@ -731,6 +748,8 @@ mod tests {
             "win.zoom-in",
             "win.zoom-out",
             "win.zoom-reset",
+            "win.take-snapshot",
+            "win.snapshots",
             "win.preview",
             "win.export",
             "win.preferences",
@@ -827,6 +846,8 @@ mod tests {
             "win.split-chapter",
             "win.merge-previous",
             "win.delete-chapter",
+            // Take Snapshot has the key.
+            "win.snapshots",
             "win.about",
         ];
         for entry in SHORTCUTS {

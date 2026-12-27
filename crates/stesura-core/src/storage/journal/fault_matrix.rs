@@ -269,7 +269,39 @@ fn section_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result
     save_edited(library, book, |next| next.set_sections(Vec::new()).unwrap())
 }
 
-const OPERATIONS: [Operation; 18] = [
+/// Takes a snapshot of the book and then changes it: a text, the second chapter
+/// deleted, the order and a chapter more.
+fn snapshot_and_change(library: &Library, book: &mut OpenedBook, ids: Ids) {
+    let moment = crate::calendar::Moment {
+        seconds: 0,
+        day: crate::calendar::parse_day("1970-01-01").unwrap(),
+    };
+    library
+        .take_snapshot(book, crate::storage::SnapshotKind::Manual, moment)
+        .unwrap();
+    save_text(library, book, ids).unwrap();
+    library.delete_chapter(book, ids.chapters[1]).unwrap();
+    reorder(library, book, ids).unwrap();
+    append(library, book, ids).unwrap();
+}
+
+fn replace(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<()> {
+    let taken = library.snapshots(ids.book)?.snapshots.remove(0);
+    let snapshot = library.read_snapshot(ids.book, &taken.id)?;
+    ChapterReplacement::whole_book(book, &snapshot)?.apply(library, book)
+}
+
+const OPERATIONS: [Operation; 19] = [
+    Operation {
+        name: "replace",
+        kind: OperationKind::Replace,
+        // Two texts, the archive of one chapter removed and of one written, the
+        // manifest.
+        writes: 5,
+        conserves_words: false,
+        setup: snapshot_and_change,
+        run: replace,
+    },
     Operation {
         name: "text",
         kind: OperationKind::Text,
@@ -673,7 +705,7 @@ fn every_operation_recovers_at_every_journal_step() {
 /// Every journal operation kind. The exhaustive `match` makes a new
 /// `OperationKind` variant a compile error here until it is listed, so it
 /// cannot join the journal without a decision about its matrix rows.
-fn every_operation_kind() -> [OperationKind; 8] {
+fn every_operation_kind() -> [OperationKind; 9] {
     let all = [
         OperationKind::Text,
         OperationKind::Document,
@@ -683,6 +715,7 @@ fn every_operation_kind() -> [OperationKind; 8] {
         OperationKind::Delete,
         OperationKind::Restore,
         OperationKind::Metadata,
+        OperationKind::Replace,
     ];
     for kind in all {
         match kind {
@@ -693,7 +726,8 @@ fn every_operation_kind() -> [OperationKind; 8] {
             | OperationKind::Merge
             | OperationKind::Delete
             | OperationKind::Restore
-            | OperationKind::Metadata => {}
+            | OperationKind::Metadata
+            | OperationKind::Replace => {}
         }
     }
     all

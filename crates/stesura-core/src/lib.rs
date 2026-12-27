@@ -5,6 +5,8 @@
 //! Failures are reported as [`Error`]; each public fallible item documents its
 //! variants under `# Errors`.
 
+pub mod calendar;
+pub mod comparison;
 pub mod cover;
 mod document;
 pub mod editing_session;

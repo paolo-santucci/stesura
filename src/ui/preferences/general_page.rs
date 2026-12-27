@@ -1,5 +1,5 @@
 //! The General page of Preferences: the language of the spell check (LNG-03,
-//! LNG-04, bible 6.9).
+//! LNG-04, bible 6.9) and the backups (STO-06).
 //!
 //! The list holds the dictionaries of this build and nothing else, so a language
 //! that can be chosen always works. A choice that cannot be saved goes back to
@@ -13,6 +13,8 @@ use gtk::glib;
 use stesura_core::spelling::Language;
 use stesura_core::storage::{DeviceSettings, FirstView, Library};
 
+use super::backup_group::backup_group;
+use crate::ui::backups::Backups;
 use crate::ui::error_text;
 use crate::ui::library_folder::shown_name;
 
@@ -26,6 +28,8 @@ pub(in crate::ui) struct GeneralContext {
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
     /// Runs after another language was stored.
     pub(in crate::ui) language_changed: Rc<dyn Fn()>,
+    /// The backups of the library, where the application makes them.
+    pub(in crate::ui) backups: Rc<dyn Fn() -> Option<Rc<Backups>>>,
 }
 
 /// The name of `language` in the list.
@@ -70,6 +74,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .model(&gtk::StringList::new(&names))
         .selected(row_of(stored(&context.library)))
         .build();
+    let (backups, show_toast) = (context.backups.clone(), context.show_toast.clone());
     let books = books_group(context);
     let context = context.clone();
     row.connect_selected_notify(move |row| {
@@ -103,6 +108,9 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .build();
     page.add(&books);
     page.add(&group);
+    if let Some(backups) = (backups)() {
+        page.add(&backup_group(&backups, &show_toast));
+    }
     page
 }
 

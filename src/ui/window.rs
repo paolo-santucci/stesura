@@ -6,6 +6,7 @@
 //! [`bookshelf`](super::bookshelf).
 
 use super::app_actions;
+use super::backups::Backups;
 use super::book_editor::BookEditor;
 use super::book_shell::{self, BookShell};
 use super::book_watch;
@@ -69,6 +70,20 @@ pub(super) struct Workspace {
     pub(super) features: Rc<FeatureState>,
     /// The Preferences window.
     pub(super) preferences: Preferences,
+    /// The daily backups; `None` for a library that is only tried out.
+    backups: RefCell<Option<Rc<Backups>>>,
+}
+
+impl Workspace {
+    /// Makes the backups of the library with the settings at `settings`, and offers
+    /// them in Preferences.
+    pub(super) fn make_backups(&self, settings: PathBuf) -> Rc<Backups> {
+        let toasts = self.toasts.clone();
+        let show_toast = Rc::new(move |toast: &adw::Toast| toasts.add_toast(toast.clone()));
+        let backups = Backups::new(self.library.clone(), settings, show_toast);
+        self.backups.replace(Some(backups.clone()));
+        backups
+    }
 }
 
 pub(super) fn build_window(
@@ -126,6 +141,7 @@ pub(super) fn build_window_with(
         window: window.downgrade(),
         toasts,
         memory: Rc::new(CaretMemory::default()),
+        backups: RefCell::new(None),
         layout: LayoutMemory::new(device),
         closing: Cell::new(false),
     });
@@ -181,6 +197,7 @@ fn general_context(
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
+    let owner = workspace.clone();
     GeneralContext {
         library: library.clone(),
         device: device.clone(),
@@ -194,6 +211,7 @@ fn general_context(
                 spelling.language_changed();
             }
         }),
+        backups: Rc::new(move || owner.upgrade()?.backups.borrow().clone()),
     }
 }
 
@@ -400,7 +418,8 @@ pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Erro
 }
 
 /// Connects the application's `activate` signal: the first activation opens the
-/// library at `root` and builds the window, a later one presents it.
+/// library at `root` and builds the window, a later one presents it. The library is
+/// there to try something out, so it gets no backups.
 ///
 /// Every signal handler of the window holds the [`Workspace`] weakly, so the
 /// handler installed here is its only strong owner. It keeps the workspace in

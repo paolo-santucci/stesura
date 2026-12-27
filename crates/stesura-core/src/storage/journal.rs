@@ -15,6 +15,7 @@ mod deletion;
 mod lock;
 mod merge_change;
 mod progress;
+mod replacement;
 mod text_flush;
 mod text_save;
 mod unsaved;
@@ -30,6 +31,7 @@ use super::book_file::BookFile;
 pub(in crate::storage) use append::build_append_intent;
 pub use deletion::{ChapterDeletion, ChapterRestoration};
 pub use merge_change::{ChapterMerge, ChapterSplit};
+pub use replacement::ChapterReplacement;
 pub use replay::RecoveryOutcome;
 pub use retained::RetainedCopy;
 
@@ -265,6 +267,7 @@ fn validate_operation(intent: &record::Intent) -> Result<()> {
         OperationKind::Merge => merge_change::validate_merge(intent),
         OperationKind::Delete => deletion::validate_delete(intent),
         OperationKind::Restore => deletion::validate_restore(intent),
+        OperationKind::Replace => replacement::validate(intent),
         OperationKind::Metadata => match intent.writes.as_slice() {
             [write] if write.file == BookFile::Manifest => Ok(()),
             _ => Err(Error::CorruptJournal),

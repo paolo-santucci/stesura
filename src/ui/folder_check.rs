@@ -1,8 +1,8 @@
 //! `--check-library-folder DIR`: whether a real folder can hold a library (PKG-04).
 //!
 //! It runs what the application needs from a folder, on synthetic data, and says
-//! what happened: whole replacement of a file, the lock, a change from outside and
-//! the deletion of a book. CI runs it in the sandbox on the folder that the application
+//! what happened: whole replacement of a file, the lock, a change from outside, a
+//! snapshot, a backup and the deletion of a book. CI runs it in the sandbox on the folder that the application
 //! may always use, where the trash must work, and on one granted through the document
 //! portal, which is not an ordinary file system and has no trash.
 //!
@@ -12,9 +12,11 @@ use std::path::Path;
 
 use gtk::gio;
 use gtk::prelude::*;
-use stesura_core::storage::Library;
+use stesura_core::calendar::Calendar;
+use stesura_core::storage::{BackupOutcome, DeviceId, Library};
 
 use super::library_folder;
+use super::writing_day::SystemCalendar;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -37,6 +39,7 @@ pub fn check_library_folder(directory: &Path) -> Outcome {
         "a saved book is read back",
     )?;
     outside_change(&library, id)?;
+    history_and_backup(&library, id)?;
     if directory == library_folder::proposed_folder() {
         println!("ok: this is the folder that the first start proposes");
     }
@@ -57,6 +60,29 @@ pub fn check_library_folder(directory: &Path) -> Outcome {
             )
         }
     }
+}
+
+/// Takes a snapshot, deletes it, and makes the backup of the day.
+fn history_and_backup(library: &Library, id: uuid::Uuid) -> Outcome {
+    let now = SystemCalendar
+        .now()
+        .ok_or("the system has no usable clock")?;
+    let taken = library.take_manual_snapshot(id, now)?;
+    let taken = taken.ok_or("no snapshot was taken")?;
+    require(
+        library.read_snapshot(id, &taken.id)?.is_whole(),
+        "a snapshot is read back",
+    )?;
+    library.delete_snapshot(id, &taken.id, |folder| std::fs::remove_dir_all(folder))?;
+    require(
+        library.snapshots(id)?.snapshots.is_empty(),
+        "a deleted snapshot is gone",
+    )?;
+    let made = library.back_up(None, DeviceId::random(), now.day)?;
+    require(
+        matches!(&made, BackupOutcome::Written { unavailable, .. } if unavailable.is_empty()),
+        "a backup is written whole",
+    )
 }
 
 /// Changes a chapter behind the back of the library, as another program would.

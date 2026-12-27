@@ -5,6 +5,8 @@
 mod about_dialog;
 mod accelerators;
 mod app_actions;
+mod backup_settings;
+mod backups;
 mod banner_actions;
 mod before_input;
 mod book_editor;
@@ -100,6 +102,8 @@ mod sketch_field;
 mod sketch_notes;
 mod sketch_page;
 mod smoke;
+mod snapshot_page;
+mod snapshot_tools;
 mod spelling_tools;
 mod start;
 mod step_render;
@@ -115,6 +119,7 @@ mod undo_toast;
 mod welcome;
 mod window;
 mod window_actions;
+mod writing_day;
 
 pub use folder_check::check_library_folder;
 pub(crate) use i18n::init;

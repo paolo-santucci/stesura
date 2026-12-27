@@ -47,6 +47,8 @@ QUIET = 2.0
 # after which typing starts a new Undo group.
 LOOK = 1.2
 TAB_LIMIT = 15
+# Where the pointer is over nothing: the last corner of the screen of xvfb-run.
+AWAY = ("1279", "1023")
 # A single plain word: the chapter file that holds it is found byte for byte.
 MARKER = "Quercus"
 EXTERNAL = b"external\n"
@@ -961,8 +963,11 @@ def structure_steps(keys, library, fixture):
 def word_menu(keys, name):
     """Runs the first entry the context menu has for the word before the caret.
 
-    A key opens the menu with the focus there (BEN-09).
+    A key opens the menu with the focus there (BEN-09). The pointer leaves the window
+    first: GTK gives the focus to an entry that appears under a resting pointer, at
+    times just after the word's entry took it, and Return would run that one.
     """
+    xdotool("mousemove", *AWAY)
     keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus word-menu", visible=False)
     keys.act(name, "Return", "focus editor", visible=False)
 

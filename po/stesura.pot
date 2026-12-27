@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 05:50+0000\n"
+"POT-Creation-Date: 2026-12-27 18:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1218,7 +1218,7 @@ msgstr ""
 msgid "Last 30 Days"
 msgstr ""
 
-#: src/ui/goals/progress_dialog.rs
+#: src/ui/goals/progress_dialog.rs src/ui/neo_import/report_text.rs
 msgid "Words a Day"
 msgstr ""
 
@@ -1599,6 +1599,15 @@ msgstr[1] ""
 
 #: src/ui/neo_import/report_text.rs
 msgid "Word Goal and Words of Each Day"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO counted characters here and Stesura counts words. They are kept."
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs

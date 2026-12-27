@@ -6,14 +6,15 @@ use super::identity::Identities;
 use super::markup::{self, Look, Page, SourceParagraph};
 use super::prose::{self, one_line, plain_item, Reminders, SourceSketch};
 use super::report::{BookReport, Inventory, Remark};
-use super::{darlings, ImportOptions};
+use super::{darlings, goals, ImportOptions};
 use crate::document::model::{Body, NoteId, SectionId};
 use crate::document::{Note, NoteRole, NoteTarget, SectionNote};
 use crate::manuscript::count_words;
 use crate::markdown::{parse_body, serialise_body};
 use crate::page_kind::ChapterKind;
 use crate::storage::{
-    chapter_file, Book, BookFormat, Chapter, ImportedBook, LooseCard, Manifest, OriginalFile,
+    chapter_file, Book, BookFormat, Chapter, ImportedBook, ImportedProgress, LooseCard, Manifest,
+    OriginalFile,
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -190,8 +191,13 @@ pub(super) struct Read {
     pub(super) report: BookReport,
 }
 
-/// Reads the book in `source`.
-pub(super) fn read(source: &Source, language: &str, options: &ImportOptions) -> Read {
+/// Reads the book in `source`. `counts_words` is false when its numbers are characters.
+pub(super) fn read(
+    source: &Source,
+    language: &str,
+    counts_words: bool,
+    options: &ImportOptions,
+) -> Read {
     let mut reader = Reader {
         source,
         ids: Identities::new(&source.name),
@@ -273,6 +279,18 @@ pub(super) fn read(source: &Source, language: &str, options: &ImportOptions) -> 
     if rough > 0 {
         remarks.push(Remark::KeptFormatting { texts: rough });
     }
+    let mut progress = ImportedProgress {
+        goal: goals::goal(&source.meta, "wordGoal"),
+        days: goals::days(&source.meta),
+    };
+    if progress != ImportedProgress::default() {
+        remarks.push(if counts_words {
+            Remark::Goals
+        } else {
+            progress = ImportedProgress::default();
+            Remark::GoalsInCharacters
+        });
+    }
     let report = BookReport {
         id: manifest.book.id,
         title,
@@ -287,6 +305,7 @@ pub(super) fn read(source: &Source, language: &str, options: &ImportOptions) -> 
         darlings: cut,
         loose,
         snapshots: past.snapshots,
+        progress,
         originals,
     };
     Read { book, report }
@@ -617,7 +636,6 @@ impl Reader<'_> {
             })
             .collect();
         let facts = [
-            (holds("wordGoal") || holds("dailyCounts"), Remark::Goals),
             (!pictures.is_empty(), Remark::CoverPictures),
             (
                 holds("subtitle") || holds("series"),

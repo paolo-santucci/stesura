@@ -5,8 +5,8 @@
 //! written, so the author can go on using it.
 //!
 //! What Stesura has a place for is translated: pages, titles, sketches, notes,
-//! placeholders, Darlings, loose cards, snapshots, shelves and the words added to the
-//! spelling. What it has none for yet is kept as it was, in the `imported/` folder of
+//! placeholders, Darlings, loose cards, snapshots, shelves, word goals with the words of
+//! each day, and the words added to the spelling. What it has none for yet is kept as it was, in the `imported/` folder of
 //! the book or of the library, and the [`ImportReport`] says so: nothing is dropped
 //! in silence (AD-11). The identifiers follow from the names in NEO, so a book that
 //! was imported before is recognised and never touched.
@@ -14,6 +14,7 @@
 mod book;
 mod darlings;
 mod files;
+mod goals;
 mod history;
 mod identity;
 mod markup;
@@ -22,7 +23,7 @@ mod report;
 #[cfg(test)]
 mod tests;
 
-pub use report::{BookReport, ImportReport, Inventory, Remark, SetAside, Tally};
+pub use report::{BookReport, DailyGoal, ImportReport, Inventory, Remark, SetAside, Tally};
 
 use crate::document::CutDate;
 use crate::manuscript::count_words;
@@ -200,7 +201,8 @@ fn set_aside(book: &Source) -> Option<SetAside> {
 
 impl Library {
     /// Adds the books of `source` that this library does not have, with their shelves,
-    /// the words added to the spelling and, when it has none, the name of the author.
+    /// the words added to the spelling and, when it has none, the name of the author and
+    /// the daily goal.
     /// `progress` is called before each book and can end the import there: the books
     /// before it stay, and a later import goes on from it.
     ///
@@ -224,6 +226,7 @@ impl Library {
         let language = spelling
             .filter(is_tag)
             .map_or(options.language, language_tag);
+        let counts_words = goals::counts_words(&source.settings);
         for (index, book) in source.books.iter().enumerate() {
             let title = match book {
                 Listed::Readable(book) => book.title(options.untitled),
@@ -251,7 +254,7 @@ impl Library {
                 report.set_aside.push((title, SetAside::AlreadyHere));
                 continue;
             }
-            let mut read = book::read(book, language, options);
+            let mut read = book::read(book, language, counts_words, options);
             match self.add_imported_book(&read.book) {
                 Ok(()) => {}
                 // The disk is at fault, and would be for the next book too.
@@ -331,6 +334,16 @@ impl Library {
         let name = author(settings, "authorName");
         if name.is_some() && self.shelves()?.author().is_none() {
             self.change_shelves(&[], |shelves| shelves.set_author(name.as_deref()))?;
+        }
+        if let Some(goal) = goals::goal(settings, "dailyGoal") {
+            // The author's own goal wins, and a file that cannot be read is not replaced.
+            let here = self.daily_goal();
+            if goals::counts_words(settings) && matches!(here, Ok(None)) {
+                self.set_daily_goal(Some(goal))?;
+                report.daily_goal = Some(DailyGoal::Taken(goal));
+            } else if !matches!(here, Ok(Some(here)) if here == goal) {
+                report.daily_goal = Some(DailyGoal::Kept);
+            }
         }
         let words = strings(settings, "customWords");
         self.change_spelling_settings(|spelling| {

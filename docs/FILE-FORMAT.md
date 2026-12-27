@@ -412,6 +412,10 @@ for it. The words of a day are the sum of the files, so two computers that share
 library with a tool such as Syncthing never write the same one. A copy that such a tool
 makes of a file in conflict has another name and is not counted.
 
+The file `6e656f00.toml` belongs to no computer: it has the days that Import From NEO
+brought. Two computers that import the same book into a shared library write the same
+file, so no word is counted twice.
+
 These files were added after the format was frozen. They change nothing in the other
 files, and an earlier version of Stesura leaves them alone, so no book is converted.
 
@@ -436,7 +440,7 @@ What Stesura has no place for is kept as NEO wrote it and never changes:
 
 ```text
 books/<book-uuid>/imported/neo/
-  book.json             everything NEO knew of the book, word goals and daily counts included
+  book.json             everything NEO knew of the book; its goal and days are in progress/ too
   chapters/<name>.html  a page that did not arrive whole, or that the book did not list
   snapshots/<name>/     the same for a page of a snapshot
   …                     cover pictures, and any list or notes page with something left over

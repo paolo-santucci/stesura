@@ -3030,3 +3030,23 @@ The candidate is `d5304a8`, `main` after pull request 93. It replaces `2d063c8`,
 **Open in Milestone 13.** As for the first candidate: MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11; the cause of the crash in CI.
 
 **Next step.** The owner's check on this candidate.
+
+## Milestone 15, lane 15-A: the goals of NEO (2026-12-27)
+
+Requirement IDs: IMP-04, GOA-01, FR-34 (in part). It closes the next step of the checkpoint of lane 15-A: Goals and Sprints is in `main` (pull request 90).
+
+**Changes.**
+- The import brings the goal of each book, the words of each day and, when the library here has none, the daily goal. The new core module `neo::goals` reads them.
+- The files of `progress/` are written with the book, before the rename that makes it appear, so no book is there without its goal. The days go in a file of their own, `6e656f00.toml`, not in that of the computer that imports: two computers that import the same library into a shared folder write the same file, and a day is not doubled.
+- NEO can count characters (`countUnit`). Such numbers are kept in `imported/` and not used, because Stesura counts words, and the report says so.
+- The report says that goal and days are here and that Goals and Sprints shows them, and has a line for the daily goal.
+
+**Decisions assumed** (reversible). A day of NEO on which more was cut than written counts zero, as NEO shows it. Goals and days follow the word count of NEO and are not converted: for the same text Stesura can count a few words more or less.
+
+**Evidence.** Development container, debug build, synthetic data: 1315 core tests with 3 of the long book, 470 application unit tests, the application smoke of the default build and of `goals` against their golden files, Clippy with `-D warnings` for both, rustfmt and the Python contract tests. The smoke imports a goal, a day and a daily goal and reads them back. The other builds, the Italian smoke and the keyboard smoke are left to CI.
+
+**Mockup check.** No mockup shows the import (see lane 15-A). The report has the same rows as before, one of them new; it was not captured again.
+
+**Limits.** A book imported by a build older than this one keeps its goal in `imported/neo/book.json` only: an import never changes a book that is already here. With a Japanese or Chinese interface NEO counts characters without writing it in the library, so the import takes those numbers for words. Only invented libraries were imported.
+
+**Next step.** Lanes 15-B and 15-C.

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::calendar::parse_day;
-use crate::document::{NoteRole, NoteTarget};
+use crate::document::{CutDate, NoteRole, NoteTarget};
 use crate::storage::ChapterKind;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -94,6 +94,7 @@ fn full() -> Neo {
             "authors": [{ "id": "a1", "name": "Ada Prova" }, { "id": "a2", "name": "A. P. Notte" }],
             "penNames": ["A. P. Notte"],
             "customWords": ["Zorgan", "farabundo"],
+            "dailyGoal": 500,
             "spellLanguage": "it"
         }),
     );
@@ -272,11 +273,11 @@ fn a_whole_library_arrives_and_the_source_is_untouched() {
             Remark::UnplacedReminders(1),
             Remark::IncompleteSnapshots(1),
             Remark::UnlistedPages(1),
-            Remark::Goals,
             Remark::CoverPictures,
             Remark::SubtitleOrSeries,
             Remark::HiddenTitles(1),
             Remark::ResolvedReminders(1),
+            Remark::Goals,
         ]
     );
 
@@ -535,6 +536,61 @@ fn a_copy_of_the_library_keeps_what_was_imported() {
     };
     assert!(!kept(root.path()).is_empty());
     assert_eq!(kept(other_root.path()), kept(root.path()));
+}
+
+#[test]
+fn the_goals_and_the_words_of_each_day_arrive() {
+    let neo = full();
+    let (root, library) = library();
+    let report = import(&neo, &library);
+    let id = report.books[0].id;
+    let first = CutDate::new(2026, 10, 1).unwrap();
+    assert_eq!(library.book_goal(id).unwrap(), Some(50_000));
+    assert_eq!(
+        library.day_words(id).unwrap(),
+        BTreeMap::from([(first, 12)])
+    );
+    assert_eq!(library.daily_goal().unwrap(), Some(500));
+    assert_eq!(report.daily_goal, Some(DailyGoal::Taken(500)));
+    let progress = |id: uuid::Uuid| root.path().join(format!("books/{id}/progress"));
+    // Not under the device: two that import into a shared library write one file.
+    assert!(progress(id).join("6e656f00.toml").is_file());
+    assert!(!progress(report.books[1].id).exists());
+
+    // A second import adds nothing to the days and does not ask about the same goal.
+    let again = import(&neo, &library);
+    assert_eq!(again.daily_goal, None);
+    assert_eq!(library.day_words(id).unwrap()[&first], 12);
+    library.set_daily_goal(Some(900)).unwrap();
+    assert_eq!(import(&neo, &library).daily_goal, Some(DailyGoal::Kept));
+    assert_eq!(library.daily_goal().unwrap(), Some(900));
+}
+
+#[test]
+fn goals_in_characters_are_kept_and_not_used() {
+    let neo = empty();
+    neo.json(
+        "library.json",
+        &json!({ "shelves": [], "countUnit": "chars", "dailyGoal": 2000 }),
+    );
+    neo.json(
+        "book-a-1/book.json",
+        &json!({ "title": "Uno", "chapterOrder": ["c1"], "wordGoal": 100_000,
+                 "dailyCounts": { "2026-10-01": { "start": 0, "end": 900 } } }),
+    );
+    neo.write("book-a-1/chapters/c1.html", "<p>Elisa.</p>");
+    let (root, library) = library();
+    let report = import(&neo, &library);
+    let id = report.books[0].id;
+    assert_eq!(report.books[0].remarks, [Remark::GoalsInCharacters]);
+    assert_eq!(report.daily_goal, Some(DailyGoal::Kept));
+    assert_eq!(library.daily_goal().unwrap(), None);
+    assert_eq!(library.book_goal(id).unwrap(), None);
+    assert!(library.day_words(id).unwrap().is_empty());
+    let kept = root
+        .path()
+        .join(format!("books/{id}/imported/neo/book.json"));
+    assert!(fs::read_to_string(kept).unwrap().contains("dailyCounts"));
 }
 
 #[test]

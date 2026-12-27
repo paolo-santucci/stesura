@@ -2863,4 +2863,6 @@ Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entri
 
 **Merge with main (2026-12-27).** The keyboard smoke is in parts now, so the steps of this module are the part `focus-mode`, which takes 4.1 s here. The times above are of the run in one piece.
 
+**A key that came too early.** The keyboard smoke of the release build failed once in CI at the menu of an unknown word ([job](https://github.com/paolo-santucci/stesura/actions/runs/52049462304/job/160936997700)), and passed twelve times here. The report gave the entries of that menu the name of the text, which reports the focus while the menu opens, so the script could press Return before an entry had the focus. That is the reading of the two reports, not a failure repeated here. The entries report `text-menu` now, and the scripts wait for it.
+
 **Next step.** The other lanes of wave 14-1.

@@ -758,7 +758,7 @@ def page_view_steps(keys, library):
         keys.type("type the reminder", "Ask")
         keys.press("Escape keeps the reminder", "Escape", "focus pages", visible=False)
         keys.act("win.zoom-in", "ctrl+plus")
-        keys.press("the menu of the text", "shift+F10")
+        keys.press("the menu of the text", "shift+F10", "focus text-menu", visible=False)
         keys.press("Escape closes it", "Escape", "focus pages", visible=False)
         keys.act("win.previous-chapter", "ctrl+Prior")
         keys.act("win.next-chapter", "ctrl+Next")
@@ -963,7 +963,7 @@ def word_menu(keys, name):
 
     A key opens the menu with the focus there (BEN-09).
     """
-    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus *", visible=False)
+    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus text-menu", visible=False)
     keys.act(name, "Return", "focus editor", visible=False)
 
 

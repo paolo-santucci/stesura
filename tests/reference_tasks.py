@@ -147,7 +147,7 @@ def spelling_tasks(tasks):
         task.key("F7", "action win.check-spelling")
 
     def correct(task):
-        task.key("shift+F10", "focus *")
+        task.key("shift+F10", "focus text-menu")
         # The second suggestion: the first needs no key to reach it.
         task.key("Down")
         task.key("Return", "action win.replace-misspelling", "focus editor")
@@ -271,7 +271,7 @@ def return_tasks(tasks):
         "the preview": [("ctrl+shift+p", "focus preview-page")],
         "Rename": [("F2",)],
         "the main menu": [("F10", "menu *")],
-        "the menu of the text": [("shift+F10", "focus *")],
+        "the menu of the text": [("shift+F10", "focus text-menu")],
         "the corner status": [("F6", "focus corner-status")],
         "the BOOK pane": [("F6", "focus corner-status"), ("F6", "focus book-pane")],
         "the header": [("shift+F6", "focus library-button")],

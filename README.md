@@ -38,7 +38,7 @@ Rust stable, GTK 4 >= 4.22 and libadwaita >= 1.9 (the GNOME 50 floor, as in Ubun
 
     CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1
 
-Development data: XDG data directory / stesura-development / library. Do not open or store a real manuscript in this experimental build. Enter a book title, press Enter, write and return to the library using the bottom button or Alt+Left. Changes save after a pause and before returning/closing. A detected external change or write failure blocks leaving rather than overwriting silently.
+Development data: the folder chosen at the first start, `Stesura` in the documents of the author unless another is chosen. A library of an earlier build stays in the XDG data directory / stesura-development / library. Do not open or store a real manuscript in this experimental build. Enter a book title, press Enter, write and return to the library using the bottom button or Alt+Left. Changes save after a pause and before returning/closing. A detected external change or write failure blocks leaving rather than overwriting silently.
 
     cargo test --locked -p stesura-core
     cargo test --locked --workspace
@@ -64,6 +64,6 @@ The development manifest targets GNOME 50 and its Rust SDK extension provisional
 
 ### Test build for the owner checks
 
-The bundle is a release-profile build for testing on real GNOME: development, not release. It keeps its library under `stesura-development`, apart from any real data. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklist, whose result fields are empty until the owner fills them, is [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md); it includes the rows of [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md). It stays open after the build. What the build cannot do is in [docs/testing/known-limitations.md](docs/testing/known-limitations.md), and the licences of what it contains are in [data/licenses/README.md](data/licenses/README.md).
+The bundle is a release-profile build for testing on real GNOME: development, not release. Its first start proposes a library in `Stesura`, in the documents of the author. Download, user-only install, the synthetic long-book fixture and uninstall are in [docs/testing/install-test-build.md](docs/testing/install-test-build.md). The owner-run checklist, whose result fields are empty until the owner fills them, is [docs/testing/owner-check-2.md](docs/testing/owner-check-2.md); it includes the rows of [docs/testing/owner-check-1.md](docs/testing/owner-check-1.md). It stays open after the build. What the build cannot do is in [docs/testing/known-limitations.md](docs/testing/known-limitations.md), and the licences of what it contains are in [data/licenses/README.md](data/licenses/README.md).
 
 The bundle contains the optional modules, off until the author turns them on: today Corkboard, Page Views and Focus Mode (`--features cards,page-views,focus-mode`). A plain `cargo build` contains none.

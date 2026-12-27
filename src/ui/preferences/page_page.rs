@@ -234,7 +234,7 @@ fn brighter_group(context: &PageContext) -> adw::PreferencesGroup {
         &context.show_toast,
     ));
     group.add(&switch_row(
-        &gettext("Outline, Notes and Darlings"),
+        &gettext("Structure, Notes and Darlings"),
         &gettext("The same for these views and for the side panes"),
         context.device(
             || look::current().device.brighter_panes,

@@ -221,6 +221,22 @@ pub(super) mod imp {
     impl ScrollableImpl for PagedView {}
 
     impl WidgetImpl for PagedView {
+        fn realize(&self) {
+            self.parent_realize();
+            if let Some(method) = self.input_method.get() {
+                method.set_client_widget(Some(&*self.obj()));
+            }
+        }
+
+        /// An input method such as IBus keeps its client widget alive, and this
+        /// widget keeps the method: the two part when the page leaves the window.
+        fn unrealize(&self) {
+            if let Some(method) = self.input_method.get() {
+                method.set_client_widget(None::<&gtk::Widget>);
+            }
+            self.parent_unrealize();
+        }
+
         /// Any size will do: the desk is as wide as the window and scrolls.
         fn measure(&self, _: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
             (0, 0, -1, -1)

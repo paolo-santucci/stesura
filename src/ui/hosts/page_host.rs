@@ -45,8 +45,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) dismiss_sketch: Rc<dyn Fn(SectionId)>,
     /// What the context menu has after the entries of every text.
     pub(in crate::ui) menu: gio::Menu,
-    /// Where the layout is shown.
-    pub(in crate::ui) area: PageArea,
+    /// Where the layout is shown. Weak, because the area holds the layout.
+    pub(in crate::ui) area: glib::WeakRef<PageArea>,
 }
 
 /// A layout a module offers to the window.

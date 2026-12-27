@@ -8,10 +8,9 @@
 //! reads [`current`] and asks to be told of a change.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
-use gtk::glib;
 use stesura_core::page_look::PageLook;
 use stesura_core::page_style::PageSettings;
 
@@ -22,7 +21,7 @@ pub(super) struct Look {
     pub(super) library: PageSettings,
 }
 
-type Listener = Rc<dyn Fn() -> glib::ControlFlow>;
+type Listener = Rc<dyn Fn()>;
 
 thread_local! {
     static CURRENT: Cell<Look> = Cell::new(Look::default());
@@ -41,27 +40,35 @@ pub(super) fn set(look: Look) {
     }
     // The borrow ends before a listener runs: it can add another.
     let listeners = LISTENERS.with_borrow(Clone::clone);
-    let ended: Vec<Listener> = listeners
-        .into_iter()
-        .filter(|listener| listener().is_break())
-        .collect();
-    LISTENERS.with_borrow_mut(|all| {
-        all.retain(|listener| !ended.iter().any(|gone| Rc::ptr_eq(gone, listener)));
-    });
+    for listener in listeners {
+        listener();
+    }
 }
 
 /// Calls `changed` with `widget` after each change of the look, for as long as the
-/// widget lives.
+/// widget lives. What `changed` holds goes with the widget.
 pub(super) fn connect_changed<W: IsA<gtk::Widget>>(widget: &W, changed: impl Fn(&W) + 'static) {
     let weak = widget.downgrade();
-    let listener = Rc::new(move || match weak.upgrade() {
-        Some(widget) => {
+    let listener: Listener = Rc::new(move || {
+        if let Some(widget) = weak.upgrade() {
             changed(&widget);
-            glib::ControlFlow::Continue
         }
-        None => glib::ControlFlow::Break,
     });
+    let ended = Rc::downgrade(&listener);
     LISTENERS.with_borrow_mut(|all| all.push(listener));
+    widget.add_weak_ref_notify_local(move || forget(&ended));
+}
+
+/// Takes `ended` out of the listeners.
+fn forget(ended: &Weak<dyn Fn()>) {
+    let gone = LISTENERS.with_borrow_mut(|all| {
+        let place = all
+            .iter()
+            .position(|listener| std::ptr::addr_eq(Rc::as_ptr(listener), ended.as_ptr()))?;
+        Some(all.remove(place))
+    });
+    // Outside the borrow: a widget that goes with it can have a listener of its own.
+    drop(gone);
 }
 
 #[cfg(test)]
@@ -69,33 +76,29 @@ mod tests {
     use super::*;
     use stesura_core::page_look::PageProfile;
 
-    /// A listener that counts its calls and leaves after `calls` of them.
-    fn count(calls: u32) -> Rc<Cell<u32>> {
+    /// A listener that counts its calls, and what [`forget`] takes to end it.
+    fn count() -> (Rc<Cell<u32>>, Weak<dyn Fn()>) {
         let seen = Rc::new(Cell::new(0));
         let counter = Rc::clone(&seen);
-        let listener = Rc::new(move || {
-            counter.set(counter.get() + 1);
-            if counter.get() < calls {
-                glib::ControlFlow::Continue
-            } else {
-                glib::ControlFlow::Break
-            }
-        });
+        let listener: Listener = Rc::new(move || counter.set(counter.get() + 1));
+        let ended = Rc::downgrade(&listener);
         LISTENERS.with_borrow_mut(|all| all.push(listener));
-        seen
+        (seen, ended)
     }
 
     #[test]
-    fn a_listener_hears_each_change_until_it_leaves() {
-        let (long, short) = (count(9), count(1));
+    fn a_listener_hears_each_change_until_it_is_forgotten() {
+        let ((long, _), (short, ended)) = (count(), count());
         let mut look = current();
         set(look);
         assert_eq!(long.get(), 0, "the same look is no change");
         for profile in [PageProfile::Night, PageProfile::Light] {
             look.device.profile = Some(profile);
             set(look);
+            forget(&ended);
         }
         assert_eq!((long.get(), short.get()), (2, 1));
+        assert_eq!(Rc::strong_count(&short), 1, "what it held is gone");
         assert_eq!(current(), look);
     }
 }

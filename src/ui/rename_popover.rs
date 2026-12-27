@@ -10,8 +10,8 @@
 //! `connect_closed` on [`RenamePopover::popover`].
 
 use super::error_text;
+use gtk::glib;
 use gtk::prelude::*;
-use std::rc::Rc;
 use stesura_core::Error;
 
 /// U+FFFC OBJECT REPLACEMENT CHARACTER: GTK uses it for a child anchor, so it
@@ -100,29 +100,31 @@ impl RenamePopover {
             entry,
             error,
         };
-        let on_title = Rc::new(on_title);
-        this.entry.connect_activate({
-            let this = this.clone();
+        this.entry.connect_activate(glib::clone!(
+            #[weak(rename_to = popover)]
+            this.popover,
+            #[weak(rename_to = error)]
+            this.error,
             move |entry| match validate_title(&entry.text()) {
                 Ok(title) => {
-                    this.popover.popdown();
+                    popover.popdown();
                     on_title(title);
                 }
                 Err(TitleError::Invalid) => {
-                    this.error
-                        .set_label(&error_text::message(&Error::InvalidTitle));
+                    error.set_label(&error_text::message(&Error::InvalidTitle));
                     entry.add_css_class("error");
                 }
             }
-        });
+        ));
         // Typing again clears the complaint about the previous text.
-        this.entry.connect_changed({
-            let this = this.clone();
+        this.entry.connect_changed(glib::clone!(
+            #[weak(rename_to = error)]
+            this.error,
             move |entry| {
-                this.error.set_label("");
+                error.set_label("");
                 entry.remove_css_class("error");
             }
-        });
+        ));
         // The popover's parent is the head, which the caller may remove; the
         // popover must be unparented first or GTK warns on destruction.
         anchor.connect_destroy({

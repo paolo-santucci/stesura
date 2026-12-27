@@ -64,23 +64,26 @@ pub(super) struct RowMenu {
 
 impl RowMenu {
     /// Builds the menu and parents its popover to `parent`, which must be the
-    /// widget whose coordinates `popup_at` receives (the chapter list).
+    /// widget whose coordinates `popup_at` receives (the chapter list). The owner
+    /// calls [`RowMenu::leave`] before that widget goes.
     pub(super) fn new(parent: &gtk::Widget) -> Self {
         let host = shell_host();
         let popover = gtk::PopoverMenu::from_model(Some(host.model()));
         popover.set_parent(parent);
         popover.set_has_arrow(false);
         popover.set_halign(gtk::Align::Start);
-        parent.connect_destroy({
-            let popover = popover.clone();
-            move |_| popover.unparent()
-        });
         Self { host, popover }
     }
 
     /// The host other modules register their groups into.
     pub(super) fn host(&self) -> &MenuHost {
         &self.host
+    }
+
+    /// Takes the popover off its parent. A `GtkListBox` that ends with a child that
+    /// is not a row never stops trying to remove it, so this comes first.
+    pub(super) fn leave(&self) {
+        self.popover.unparent();
     }
 
     /// Pops the menu up, pointing at `rect` in the coordinates of the parent.

@@ -347,6 +347,12 @@ pub(crate) struct BookPane {
     add: adw::SplitButton,
 }
 
+impl Drop for BookPane {
+    fn drop(&mut self) {
+        self.row_menu.leave();
+    }
+}
+
 impl BookPane {
     /// Builds an empty pane. Call [`BookPane::refresh`] to fill it.
     pub(crate) fn new(callbacks: Callbacks) -> Self {
@@ -404,12 +410,20 @@ impl BookPane {
             add: new_chapter.clone(),
         };
         new_chapter.connect_clicked({
-            let state = pane.state.clone();
-            move |_| (state.callbacks.on_new_chapter)()
+            let state = Rc::downgrade(&pane.state);
+            move |_| {
+                if let Some(state) = state.upgrade() {
+                    (state.callbacks.on_new_chapter)();
+                }
+            }
         });
         list.connect_row_activated({
-            let state = pane.state.clone();
-            move |_, row| activate_row(&state, row)
+            let state = Rc::downgrade(&pane.state);
+            move |_, row| {
+                if let Some(state) = state.upgrade() {
+                    activate_row(&state, row);
+                }
+            }
         });
         pane.install_row_controls();
         pane
@@ -498,14 +512,22 @@ impl BookPane {
             .button(gdk::BUTTON_SECONDARY)
             .build();
         click.connect_pressed({
-            let (state, menu) = (state.clone(), self.row_menu.clone());
-            move |_, _, x, y| open_menu_at_pointer(&state, &menu, x, y)
+            let (state, menu) = (Rc::downgrade(state), self.row_menu.clone());
+            move |_, _, x, y| {
+                if let Some(state) = state.upgrade() {
+                    open_menu_at_pointer(&state, &menu, x, y);
+                }
+            }
         });
         state.list.add_controller(click);
         let long_press = gtk::GestureLongPress::new();
         long_press.connect_pressed({
-            let (state, menu) = (state.clone(), self.row_menu.clone());
-            move |_, x, y| open_menu_at_pointer(&state, &menu, x, y)
+            let (state, menu) = (Rc::downgrade(state), self.row_menu.clone());
+            move |_, x, y| {
+                if let Some(state) = state.upgrade() {
+                    open_menu_at_pointer(&state, &menu, x, y);
+                }
+            }
         });
         state.list.add_controller(long_press);
 
@@ -535,8 +557,11 @@ impl BookPane {
         let menu_key = gtk::Shortcut::new(
             gtk::ShortcutTrigger::parse_string("Menu|<Shift>F10"),
             Some(gtk::CallbackAction::new({
-                let (state, menu) = (state.clone(), self.row_menu.clone());
+                let (state, menu) = (Rc::downgrade(state), self.row_menu.clone());
                 move |_, _| {
+                    let Some(state) = state.upgrade() else {
+                        return glib::Propagation::Proceed;
+                    };
                     let row = state
                         .list
                         .focus_child()
@@ -762,8 +787,11 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
 
     let target = gtk::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
     target.connect_drop({
-        let state = state.clone();
+        let state = Rc::downgrade(state);
         move |_, value, _, _| {
+            let Some(state) = state.upgrade() else {
+                return false;
+            };
             let Ok(text) = value.get::<String>() else {
                 return false;
             };

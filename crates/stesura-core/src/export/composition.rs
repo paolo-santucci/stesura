@@ -237,6 +237,7 @@ impl Composition {
                 }
                 Inline::Span(_, children) => markup.push_str(&self.inlines(children)),
                 Inline::Placeholder { .. } | Inline::Anchor(_) => {}
+                Inline::Footnote(words) => markup.push_str(&footnote(words)),
                 Inline::Unknown(unknown) => {
                     self.kept += 1;
                     markup.push('#');
@@ -265,6 +266,19 @@ fn opening(content: &[Inline], drop_cap: DropCap) -> Option<String> {
         drop_cap.overhang(letter),
         literal(&text[..before.len() + letter.len()]),
     ))
+}
+
+/// The call that sets a footnote with the content `words`. One without words is set
+/// too: it has a number on the page of the author, and the others count after it.
+fn footnote(words: &[Inline]) -> String {
+    let mut content = String::new();
+    pieces::each_run(words, &mut Vec::new(), &mut |run, marks| {
+        // A footnote holds no footnote.
+        if let pieces::Run::Text(text) = run {
+            content.push_str(&pieces::marked(text, marks));
+        }
+    });
+    format!("#footnote[{content}]")
 }
 
 /// The Typst function that draws `mark`.
@@ -543,6 +557,38 @@ pub(super) mod tests {
         assert!(!source.contains("solo un segno"), "{source}");
         assert!(!source.contains(&id.to_string()), "{source}");
         assert!(source.contains("#flush[#\"Prima\"#\".\"]\n#prose[#\"Dopo.\"]"));
+    }
+
+    #[test]
+    fn a_footnote_is_set_where_its_number_stands() {
+        let source = "Prima^[vedi *ivi* \\[1\\]]. *Poi^[b]*^[].\n\n| Un verso^[c]\n";
+        let composition = compose("Libro", "it", &[source]);
+        let generated = generated(&composition);
+        assert!(
+            generated.contains(
+                "#flush[#\"Prima\"#footnote[#\"vedi \"#emph[#\"ivi\"]#\" [1]\"]#\". \"\
+                 #emph[#\"Poi\"#footnote[#\"b\"]]#footnote[]#\".\"]\n\
+                 #verse([#\"Un verso\"#footnote[#\"c\"]])"
+            ),
+            "{generated}"
+        );
+        assert_eq!(composition.kept_passages(), 0);
+    }
+
+    #[test]
+    fn beside_the_initial_a_footnote_stays_with_its_word() {
+        let set = |body| with(PageSettings::default(), body);
+        let source = set("Era^[a] *notte^[b]*, ^[c] sì.\n");
+        assert!(
+            source.contains(
+                "0.00em, \"E\", ([#\"ra\"#footnote[#\"a\"]], [#\" \"]), \
+                 ([#emph[#\"notte\"]#emph[#footnote[#\"b\"]]#\",\"], [#\" \"]), \
+                 ([#footnote[#\"c\"]], [#\" \"]), ([#\"sì.\"], []))"
+            ),
+            "{source}"
+        );
+        // The number would come before the letter it stands after.
+        assert!(!set("^[a]Era.\n").contains("#opening("));
     }
 
     #[test]

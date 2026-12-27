@@ -127,7 +127,9 @@ fn inline_size(inline: &Inline) -> usize {
     let own = size_of::<Inline>();
     match inline {
         Inline::Text(text) => own + text.len(),
-        Inline::Marked(_, children) => own + children.iter().map(inline_size).sum::<usize>(),
+        Inline::Marked(_, children) | Inline::Footnote(children) => {
+            own + children.iter().map(inline_size).sum::<usize>()
+        }
         Inline::Span(attributes, children) => {
             own + attributes.as_str().len() + children.iter().map(inline_size).sum::<usize>()
         }
@@ -227,7 +229,10 @@ fn count_unknown_nodes(chapter: &ChapterDocument) -> usize {
             .map(|inline| match inline {
                 Inline::Unknown(_) => 1,
                 Inline::Marked(_, children) | Inline::Span(_, children) => in_inlines(children),
-                Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) => 0,
+                Inline::Text(_)
+                | Inline::Placeholder { .. }
+                | Inline::Anchor(_)
+                | Inline::Footnote(_) => 0,
             })
             .sum()
     }

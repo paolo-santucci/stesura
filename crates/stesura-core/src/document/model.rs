@@ -7,7 +7,7 @@
 //! only by the parser.
 
 use crate::markdown::attributes::{classify, AttributeKind};
-use crate::markdown::segments;
+use crate::markdown::{opening_char, segments};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -196,6 +196,13 @@ pub enum Inline {
     },
     /// An atomic anchor; one U+FFFC in the visible text.
     Anchor(AnchorId),
+    /// An atomic footnote; one U+FFFC in the visible text, where its number shows.
+    /// Its words are text and marks only, they may be none, and they are not part
+    /// of the visible text. The number is counted, never stored (NOT-03).
+    ///
+    /// Its source ends in `]`, so no sibling whose source begins with `[`, `(` or
+    /// `{` may follow it: Pandoc would read the two as one construct.
+    Footnote(Vec<Inline>),
     /// Source the model does not understand; read-only.
     Unknown(UnknownInline),
 }
@@ -246,7 +253,9 @@ impl Paragraph {
     ///   or tab, the same `Mark` nested inside itself, two adjacent `Marked`
     ///   siblings with the same `Mark`, an `Emphasis` whose only child is a
     ///   `Strong` (`***x***` has one model, `Strong` around `Emphasis`), an empty
-    ///   `Span`, or a `Span` inside a `Span` at any depth.
+    ///   `Span`, a `Span` inside a `Span` at any depth, a `Footnote` holding anything
+    ///   but text and marks, or a `Footnote` directly followed by an inline whose
+    ///   source begins with a bracket (see [`Inline::Footnote`]).
     pub fn new(style: ParagraphStyle, content: Vec<Inline>) -> Result<Self> {
         validate_inlines(&content, &mut Vec::new(), false)?;
         Ok(Self { style, content })
@@ -324,6 +333,12 @@ fn validate_inlines(content: &[Inline], ancestors: &mut Vec<Mark>, in_span: bool
             (Some(Inline::Marked(before, _)), Inline::Marked(mark, _)) if before == mark => {
                 return Err(Error::InvalidDocument)
             }
+            // Text is not refused: the escape table spells its first character.
+            (Some(Inline::Footnote(_)), next)
+                if matches!(opening_char(next), Some('[' | '(' | '{')) =>
+            {
+                return Err(Error::InvalidDocument)
+            }
             _ => {}
         }
         match inline {
@@ -340,11 +355,28 @@ fn validate_inlines(content: &[Inline], ancestors: &mut Vec<Mark>, in_span: bool
                 validate_inlines(children, ancestors, true)?;
             }
             Inline::Placeholder { reminder, .. } => validate_reminder(reminder)?,
+            Inline::Footnote(words) => {
+                if !words.iter().all(is_text_or_mark) {
+                    return Err(Error::InvalidDocument);
+                }
+                // The words are a text of their own: a mark around the footnote is
+                // not a mark of its words.
+                validate_inlines(words, &mut Vec::new(), false)?;
+            }
             Inline::Anchor(_) | Inline::Unknown(_) => {}
         }
         previous = Some(inline);
     }
     Ok(())
+}
+
+/// Whether the inline and everything in it is text or a mark: what a footnote holds.
+fn is_text_or_mark(inline: &Inline) -> bool {
+    match inline {
+        Inline::Text(_) => true,
+        Inline::Marked(_, children) => children.iter().all(is_text_or_mark),
+        _ => false,
+    }
 }
 
 fn validate_text(text: &str) -> Result<()> {
@@ -398,7 +430,7 @@ fn first_visible_char(inline: &Inline) -> Option<char> {
         Inline::Marked(_, children) | Inline::Span(_, children) => {
             children.iter().find_map(first_visible_char)
         }
-        Inline::Placeholder { .. } | Inline::Anchor(_) => Some('\u{FFFC}'),
+        Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => Some('\u{FFFC}'),
         Inline::Unknown(unknown) => unknown.raw().chars().next(),
     }
 }
@@ -410,7 +442,7 @@ fn last_visible_char(inline: &Inline) -> Option<char> {
         Inline::Marked(_, children) | Inline::Span(_, children) => {
             children.iter().rev().find_map(last_visible_char)
         }
-        Inline::Placeholder { .. } | Inline::Anchor(_) => Some('\u{FFFC}'),
+        Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => Some('\u{FFFC}'),
         Inline::Unknown(unknown) => unknown.raw().chars().next_back(),
     }
 }
@@ -546,6 +578,7 @@ fn record_inline_identifiers(content: &[Inline], seen: &mut SeenIdentifiers) -> 
             }
             Inline::Text(_)
             | Inline::Anchor(_)
+            | Inline::Footnote(_)
             | Inline::Placeholder { .. }
             | Inline::Unknown(_) => {}
         }

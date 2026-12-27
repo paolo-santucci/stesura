@@ -20,6 +20,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod footnotes;
 mod layout;
 mod notes;
 mod outline;
@@ -29,9 +30,10 @@ mod words;
 
 pub use crate::document::model::{ChapterDocument, DarlingId, NoteId, PlaceholderId, SectionId};
 pub use crate::document::{
-    CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists, Note, NoteRole, NoteTarget,
-    SectionNote,
+    CutDate, Darling, DarlingKind, DarlingOrigin, FootnoteRun, FootnoteWords, ItemLists, Note,
+    NoteRole, NoteTarget, SectionNote,
 };
+pub use footnotes::Footnote;
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };

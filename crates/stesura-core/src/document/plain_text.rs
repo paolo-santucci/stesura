@@ -47,6 +47,11 @@ fn line(content: &[Inline], reminders: Reminders) -> String {
                 text.push_str(&format!("[{reminder}]"));
             }
             Inline::Placeholder { .. } | Inline::Anchor(_) => {}
+            // A number means nothing without its list: the words stand there instead.
+            Inline::Footnote(words) if words.is_empty() => {}
+            Inline::Footnote(words) => {
+                text.push_str(&format!("[{}]", line(words, reminders)));
+            }
             Inline::Unknown(unknown) => text.push_str(unknown.raw()),
         }
     }

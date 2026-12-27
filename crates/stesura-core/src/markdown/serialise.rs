@@ -142,6 +142,11 @@ fn write_inlines(out: &mut String, content: &[Inline], content_start: usize, aft
                 out.push_str(&placeholder_source(*id, reminder))
             }
             Inline::Anchor(id) => out.push_str(&format!("[]{{#a-{}}}", id.uuid().hyphenated())),
+            Inline::Footnote(words) => {
+                out.push_str("^[");
+                write_inlines(out, words, content_start, Some(']'));
+                out.push(']');
+            }
             Inline::Unknown(unknown) => out.push_str(unknown.raw()),
         }
     }
@@ -169,13 +174,14 @@ pub(crate) fn placeholder_source(id: PlaceholderId, reminder: &str) -> String {
 
 /// The first source character of a non-text inline, the one a preceding run abuts.
 /// A text run is never followed by another, so `Text` has no answer here.
-fn opening_char(inline: &Inline) -> Option<char> {
+pub(crate) fn opening_char(inline: &Inline) -> Option<char> {
     match inline {
         Inline::Text(_) => None,
         Inline::Marked(Mark::Emphasis | Mark::Strong, _) => Some('*'),
         Inline::Marked(Mark::Underline, _) | Inline::Span(..) => Some('['),
         Inline::Marked(Mark::Strike, _) => Some('~'),
         Inline::Placeholder { .. } | Inline::Anchor(_) => Some('['),
+        Inline::Footnote(_) => Some('^'),
         Inline::Unknown(unknown) => unknown.raw().chars().next(),
     }
 }

@@ -74,6 +74,9 @@ enum Condition {
     /// one letter, Roman numeral letters, or `#` or `@` inside parentheses, with an
     /// optional `(` before it, and a space or the end of the paragraph comes next.
     AfterEnumerator,
+    /// The character is the first of its run and follows a `]`, as after an inline note:
+    /// Pandoc would read a link destination or an attribute list there.
+    AfterClosingBracket,
     /// A space with only spaces between it and the paragraph start or end.
     LeadingOrTrailingSpace,
 }
@@ -113,6 +116,10 @@ impl Rule {
             Condition::BeforeNonSpace => (format!("a{ch}b"), mid, 1),
             Condition::CitationStart => (format!("{ch}b"), mid, 0),
             Condition::AfterEnumerator => (format!("a{ch} x"), start, 1),
+            Condition::AfterClosingBracket => {
+                let previous = Some(']');
+                (format!("{ch}x"), Position { previous, ..mid }, 0)
+            }
             Condition::LeadingOrTrailingSpace => (format!("{ch}x"), start, 0),
         }
     }
@@ -175,6 +182,13 @@ const RULES: &[Rule] = &[
     },
     Rule {
         #[cfg(test)]
+        id: "after-note",
+        chars: "({",
+        when: Condition::AfterClosingBracket,
+        escape: Escape::Backslash,
+    },
+    Rule {
+        #[cfg(test)]
         id: "space-edge",
         chars: " ",
         when: Condition::LeadingOrTrailingSpace,
@@ -224,6 +238,7 @@ impl Condition {
                 };
                 position.starts_paragraph && marker_ends_here && is_list_enumerator(before)
             }
+            Condition::AfterClosingBracket => index == 0 && position.previous == Some(']'),
             Condition::LeadingOrTrailingSpace => {
                 (position.starts_paragraph && before.iter().all(|c| *c == ' '))
                     || (position.ends_paragraph && after.iter().all(|c| *c == ' '))

@@ -154,7 +154,7 @@ pub struct Darling {
 
 impl Darling {
     /// The words of the Darling for its author to read: a scene break is three
-    /// asterisks and a placeholder is its reminder in brackets.
+    /// asterisks, a placeholder is its reminder in brackets and so is a footnote.
     #[must_use]
     pub fn reading_text(&self) -> String {
         // The stored body keeps identifiers as source; reading types them again.

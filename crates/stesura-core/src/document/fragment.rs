@@ -291,7 +291,7 @@ fn collect_inlines(content: &[Inline], ids: &mut HashSet<InTextId>) {
             Inline::Marked(_, children) | Inline::Span(_, children) => {
                 collect_inlines(children, ids);
             }
-            Inline::Text(_) | Inline::Unknown(_) => {}
+            Inline::Text(_) | Inline::Footnote(_) | Inline::Unknown(_) => {}
         }
     }
 }

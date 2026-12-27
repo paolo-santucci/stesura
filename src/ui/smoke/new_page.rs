@@ -175,7 +175,7 @@ pub(super) fn assert_glide(way: &[f64], how: &str) {
     );
 }
 
-/// Shift+Ctrl+N, at the end of the book and between two chapters, and its Redo.
+/// Shift+Ctrl+T, at the end of the book and between two chapters, and its Redo.
 fn by_command(app: &adw::Application, first: &str) {
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&[first]);

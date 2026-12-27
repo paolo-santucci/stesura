@@ -10,6 +10,7 @@
     not(any(
         feature = "cards",
         feature = "focus-mode",
+        feature = "footnotes",
         feature = "goals",
         feature = "page-views"
     ))
@@ -24,6 +25,7 @@ mod state;
     not(any(
         feature = "cards",
         feature = "focus-mode",
+        feature = "footnotes",
         feature = "goals",
         feature = "page-views"
     ))
@@ -41,6 +43,7 @@ pub(super) fn run_all() {
         not(any(
             feature = "cards",
             feature = "focus-mode",
+            feature = "footnotes",
             feature = "goals",
             feature = "page-views"
         ))
@@ -56,6 +59,7 @@ pub(super) fn run_all() {
         not(any(
             feature = "cards",
             feature = "focus-mode",
+            feature = "footnotes",
             feature = "goals",
             feature = "page-views"
         ))

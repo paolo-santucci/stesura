@@ -102,6 +102,7 @@ mod toggling {
             row_menu: MenuHost::new(ROW_MENU),
             faces: OfferHost::new(),
             sections: OfferHost::new(),
+            footnotes: OfferHost::new(),
             aids: AidHost::default(),
             status: StatusHost::default(),
         }

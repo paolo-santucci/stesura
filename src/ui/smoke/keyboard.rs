@@ -47,6 +47,7 @@ const FOCUS_NAMES: &[&str] = &[
     "darlings-page",
     "snapshot-page",
     "note-popover",
+    "footnote-popover",
     "preview-page",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
     // widgets have no name of their own: `name_regions` gives them one.
@@ -215,11 +216,13 @@ fn report_actions(window: &adw::ApplicationWindow) {
 /// The window actions the keys drive that the shortcut table does not list:
 /// the view host owns `win.show-view` and its Primary+digit accelerators, the page
 /// host `win.page-layout`, which is in the main menu, the status host `win.goals`, and
-/// the context menu of the text has the commands of a misspelled word.
+/// the context menu of the text has the commands of a misspelled word. The key of a
+/// footnote belongs to its module.
 const EXTRA_REPORTED_ACTIONS: &[&str] = &[
     "win.show-view",
     "win.page-layout",
     "win.goals",
+    "win.footnote",
     "win.replace-misspelling",
     "win.add-personal-word",
     "win.remove-personal-word",

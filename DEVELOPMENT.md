@@ -2874,6 +2874,8 @@ CI on `402626d` failed once more at `win.remove-personal-word`, with the wait fo
 
 **The number of the dragged cards (mockup 42).** `cards/picture.rs` draws a second card under the dragged one and a pill with their number. The smoke counts the pixels of the accent in the picture: none for one card, also a selected one, and more than a hundred for three. The part on the selected card failed before its style rule and passes with it; the part on the number was written with the code.
 
+**With Goals and Sprints and the footnotes (PRs #90 and #89).** A section that went to the loose cards took its words off those of the day, and gave them back as written when it returned: the edit now counts as carried, not written (GOA-03). The helper of the core tests checks that count around every edit of cards, its Undo and its Redo (two tests red, then green). A footnote goes to the loose cards with its section and comes back whole.
+
 **Seen once, not explained.** On the build joined with PR #90, one of ten runs of the smoke stopped in the scenario of the backups, before that of the cards: `object_ref: assertion '!object_already_finalized' failed`, then a segmentation fault. The machine was busy with Clippy. Three runs under gdb, with critical warnings fatal, did not repeat it.
 
 **Not run here.** The smokes of the `fixture` and `page-views` builds (CI runs them), the Flatpak, the release profile, real GNOME on Wayland, Orca, and a drag on a touch screen.
@@ -2992,6 +2994,48 @@ Evidence, same container: 534 application and 1324 core unit tests with all feat
 | 34 | matches | "Sprint finished: 12 words in 1 minute" |
 
 The owner approved mockups 30 to 34 on 2026-12-27, with captures of the build beside them. These five were captured again after the merge of `d5304a8`, with `cards,focus-mode,goals,page-views`.
+
+## Milestone 14, wave 14-1: the Footnotes module (2026-12-27)
+
+Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-05; E2E-04 and E2E-17 in part. The syntax is the one frozen in Milestone 13, so no book is converted.
+
+**Core.**
+- A footnote is one atomic inline that holds its words (`document/footnote.rs`, `document/atomic.rs`). It moves with cut, paste, split and merge. One that Stesura cannot read whole stays byte for byte.
+- `EditingSession` inserts, rewrites and removes a footnote, each as one Undo step. A removed one with words goes to the Darlings in the same step.
+- Numbers are counted, never stored: `manuscript::FootnoteIndex` follows the edits and the order of the chapters.
+- The PDF and the preview set the words at the foot of the page of their number, with bold, italic, underline and strikethrough.
+
+**Interface.** The book shows its footnotes in every build: the number in the text (`footnote_marks`), the list under the last line of the chapter (`footnote_list`), and both on the pages of the page views (`paged/footnotes`). The optional module `footnotes` adds what writes them: Shift+Ctrl+N, New Footnote in the context menu, and the popover (`footnotes`, `footnote_tools`). The contract between the two is `footnote_face`. The module is off in a new library and is in the Flatpak bundle.
+
+**A defect found on the way, in main.** In the page views the second or third line beside the large initial was missing when the line before it ended in a divided word. Pango gave each letter of that line the width of the initial, so all but the first stood outside the sheet. No word is divided there now. A new step of the smoke of the page views fails on the code before the correction (a letter 777 px wide) and passes after it.
+
+**Decisions.** The owner approved mockup 35 (30 on the card, renumbered when the goals took 30 to 34) on 2026-12-27: while the author writes, the footnotes stand under the last line of the chapter; in the PDF and the preview, at the foot of the page. On the same day the owner chose Shift+Ctrl+N for a footnote, as in NEO; New Chapter moves from there to Shift+Ctrl+T, in every build. The goals had Shift+Ctrl+T, assumed by their lane, and move to Shift+Ctrl+O, which nothing used: assumed, reversible. The candidate of Milestone 13 still has the old key, which owner check 2 names, and mockup 23 draws it; its row in the index says so.
+
+**Evidence.** Development container, debug build, synthetic data: the workspace tests with all features (1281 core, 513 application, 4 others; one application test failed first on a colour written twice in the stylesheet, and passed with the 24 tests of its module after the correction). The application smoke of the default build and of the build with `cards,footnotes,page-views` equals its golden file; it holds the new scenarios of the footnotes: without the module, with it, switched off with a book open, reopened from disk, and on pages. The keyboard smoke of the parts `writing`, `footnotes` and `page-views`; the reference tasks, BEN-06 in 3 steps of 3. Clippy with `-D warnings` for all features, rustfmt, the Python contract tests. The other builds and the whole keyboard run are left to CI.
+
+**Joined with the import from NEO (lane 15-A).** An imported footnote is now one the author can open. The word count of the import report leaves out the footnotes as whole elements; its tests pass on the joined code (1310 core and 518 application tests, all features).
+
+**Joined with Focus Mode (same wave).** The number, the rule and the list of the footnotes dim with the rest of the page in both views; seen in two captures of the build with all four modules, not covered by a test. On that code: 1318 core and 524 application tests with all features, Clippy, rustfmt and the Python contract tests; the smokes of the default, `footnotes` and `focus-mode` builds equal their golden files, and that of the four modules together passes; all seven parts of the keyboard smoke and the reference tasks pass on the build with the four modules.
+
+**Joined with the correction of the closed book.** The scenario `closed_book.rs` now writes a footnote in the book it closes and opens the popover in the builds with the module: nothing stays in memory. Its handlers already held their owners weakly, so nothing had to change. The tests and smokes named above passed again on the joined code; IBus is only in CI.
+
+**Joined with Goals and Sprints (`c59c2d2`).** 1341 core and 540 application tests with all features, Clippy, rustfmt and the Python contract tests; the smokes of the default, `footnotes`, `focus-mode` and `goals` builds equal their golden files, and that of the five modules together passes; every part of the keyboard smoke and the reference tasks, BEN-06 and BEN-16 included, pass on the build with the five modules.
+
+**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first. This is the cause that "A closed book leaves the memory" looks for: a trace of the focus showed it. The wait for `word-menu` was needed too but does not exclude this case. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
+
+**Known limits.** Footnotes are not in the word counts (as agreed, Q13-5), and Find does not search them. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote, because Pandoc would not read the footnote there. In a justified line of the page views that has a number and ends in a divided word, the hyphen stands about 5 px in the margin.
+
+**Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method in the popover.
+
+**Next step.** The other lanes of wave 14-1.
+
+## Milestone 14 mockup check: footnotes (2026-12-27)
+
+**Means of capture.** `tests/capture_mockups.py --only 35` on a debug build with `footnotes` in the development container: Xvfb, 1440 x 900, dark scheme, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 35 | matches | Number, popover with its hint and button, rule and list as drawn. The capture starts at the head of the chapter, which the mockup has scrolled away. The popover has no arrow and square corners under Xvfb, as mockup 11 has there |
 
 ## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
 

@@ -226,11 +226,14 @@ impl EditActions {
     ///
     /// `commit_fields` runs before Undo and Redo: a field outside the page can
     /// hold text that is not in the book yet, which is the last thing done.
+    /// `field_takes` is asked before every action: a field open over the page, with
+    /// words and formatting of its own, answers `true` when the action was for it.
     pub(super) fn install(
         editor: &Rc<BookEditor>,
         map: &impl IsA<gio::ActionMap>,
         render: StepRenderer,
         commit_fields: Rc<dyn Fn()>,
+        field_takes: Rc<dyn Fn(EditAction) -> bool>,
     ) -> Rc<Self> {
         let shortcuts = bind_capture_shortcuts(editor.page().area.capture_shortcuts());
         // The handlers need the installed set to refresh it after they ran, so
@@ -242,6 +245,7 @@ impl EditActions {
                 let set = set.clone();
                 let render = render.clone();
                 let commit_fields = commit_fields.clone();
+                let field_takes = field_takes.clone();
                 action.connect_activate(move |_, _| {
                     let Some(set) = set.upgrade() else {
                         return;
@@ -249,6 +253,9 @@ impl EditActions {
                     let Some(editor) = set.editor.upgrade() else {
                         return;
                     };
+                    if field_takes(kind) {
+                        return;
+                    }
                     match kind {
                         EditAction::Undo | EditAction::Redo => {
                             commit_fields();

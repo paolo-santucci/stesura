@@ -283,6 +283,18 @@ fn render_inlines(
                     inner.join(" ")
                 ));
             }
+            Inline::Footnote(words) => {
+                let mut inner = Vec::new();
+                render_inlines(words, &mut inner, has_unknown, false)?;
+                // The words are a paragraph for Pandoc, which trims its ends.
+                if inner.first().is_some_and(|token| token == "Space") {
+                    inner.remove(0);
+                }
+                if inner.last().is_some_and(|token| token == "Space") {
+                    inner.pop();
+                }
+                tokens.push(format!("Note[{}]", inner.join(" ")));
+            }
             Inline::Unknown(_) => *has_unknown = true,
         }
     }
@@ -911,6 +923,44 @@ mod tests {
     }
 
     #[test]
+    fn footnote_samples_match_pandoc() {
+        let rows = [
+            (
+                "a^[b *c*, **d**]e",
+                "Para[a Note[b Space Emph[c] , Space Strong[d]] e]",
+            ),
+            ("a^[]", "Para[a Note[]]"),
+            ("a^[x]^[y].", "Para[a Note[x] Note[y] .]"),
+            ("*a^[*b*]*", "Para[Emph[a Note[Emph[b]]]]"),
+            (
+                "[^[x]y z]{.underline}",
+                "Para[Span(.underline)[Note[x] y Space z]]",
+            ),
+            ("[^[x] y]{.flush}", "Para[Span(.flush)[Note[x] Space y]]"),
+            ("a^[x]\\(b)", "Para[a Note[x] (b)]"),
+            ("a^[x]\\{.b}", "Para[a Note[x] {.b}]"),
+            ("a^[\\[1\\]]", "Para[a Note[[1]]]"),
+        ];
+        for (source, notation) in rows {
+            let body = parse_body(source);
+            assert_eq!(serialise_body(&body), source);
+            let expected = vec![Expected::Exact(notation.to_owned())];
+            assert_eq!(expected_lines(&body).unwrap(), expected, "{source}");
+        }
+        for (_, _, text) in AFTER_NOTE_SAMPLES {
+            assert!(rows
+                .iter()
+                .any(|(source, _)| source.ends_with(&format!("]\\{text}"))));
+        }
+        let Some(pandoc) = require_pandoc() else {
+            return;
+        };
+        for (source, _) in rows {
+            check_model(&pandoc, source, source, &parse_body(source)).unwrap();
+        }
+    }
+
+    #[test]
     fn a_wrong_span_attribute_fails_the_comparison() {
         let Some(pandoc) = require_pandoc() else {
             return;
@@ -1072,6 +1122,10 @@ mod tests {
         ("opener", '$', "$$ x $$"),
     ];
 
+    /// The same for the row that needs a footnote before the text.
+    const AFTER_NOTE_SAMPLES: [(&str, char, &str); 2] =
+        [("after-note", '(', "(b)"), ("after-note", '{', "{.b}")];
+
     /// More prose Pandoc reads as markup unless it is escaped: the rest of the
     /// candidates of MR-22.
     const EXTRA_ESCAPED_PROSE: [&str; 10] = [
@@ -1080,7 +1134,8 @@ mod tests {
 
     #[test]
     fn every_character_of_the_escape_table_has_an_oracle_sample() {
-        let mut covered: Vec<(&str, char)> = RULE_SAMPLES.iter().map(|s| (s.0, s.1)).collect();
+        let samples = RULE_SAMPLES.iter().chain(&AFTER_NOTE_SAMPLES);
+        let mut covered: Vec<(&str, char)> = samples.map(|s| (s.0, s.1)).collect();
         let mut table = crate::markdown::escape::rule_coverage();
         covered.sort_unstable();
         covered.dedup();
@@ -1223,7 +1278,7 @@ mod tests {
         const MARKS: [Mark; 4] = [Mark::Emphasis, Mark::Strong, Mark::Underline, Mark::Strike];
         let mut content = vec![Inline::Text(words(seed, 1, 4) + " ")];
         for _ in 0..seed.below(4) {
-            let inline = match seed.below(8) {
+            let inline = match seed.below(9) {
                 0 => {
                     serials.anchor += 1;
                     Inline::Anchor(AnchorId::from_uuid(Uuid::from_u128(serials.anchor)))
@@ -1248,6 +1303,12 @@ mod tests {
                         vec![Inline::Text(words(seed, 1, 3))],
                     )],
                 ),
+                5 => {
+                    let mut words = vec![Inline::Text(words(seed, 1, 4) + " ")];
+                    let mark = MARKS[seed.below(MARKS.len())];
+                    words.push(Inline::Marked(mark, vec![Inline::Text(word(seed))]));
+                    Inline::Footnote(words)
+                }
                 _ => {
                     let mark = MARKS[seed.below(MARKS.len())];
                     Inline::Marked(mark, vec![Inline::Text(words(seed, 1, 3))])
@@ -1313,6 +1374,9 @@ mod tests {
                 }
                 Inline::Anchor(_) => {
                     found.insert("anchor");
+                }
+                Inline::Footnote(_) => {
+                    found.insert("footnote");
                 }
                 Inline::Unknown(_) => {}
             }
@@ -1387,6 +1451,7 @@ mod tests {
             "strike",
             "span",
             "anchor",
+            "footnote",
             "placeholder with text",
             "placeholder without text",
             "flush",

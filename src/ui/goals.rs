@@ -36,7 +36,7 @@ const FEATURE_ID: &str = "goals";
 const OWNER: Owner = Owner::Feature(FEATURE_ID);
 /// The window action that opens the popover, and its key.
 const ACTION: &str = "goals";
-const ACCELERATOR: &str = "<Primary><Shift>t";
+const ACCELERATOR: &str = "<Primary><Shift>o";
 /// The place in the main menu: after Snapshots…, Preview and Export….
 const MENU_ORDER: u32 = 100;
 

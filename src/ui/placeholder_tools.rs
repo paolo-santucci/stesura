@@ -14,7 +14,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::{gdk, gio, glib, pango};
+use gtk::{gio, glib, pango};
 use stesura_core::editing_session::{EditOutcome, EditingSession};
 use stesura_core::manuscript::{Placeholder, PlaceholderId, Position};
 use stesura_core::Result;
@@ -63,19 +63,6 @@ fn after(mark: &Placeholder) -> Position {
     }
 }
 
-/// The mark before the caret, moved to the nearest edge of the page while it is
-/// out of sight.
-///
-/// A visit to a mark scrolls the page over several frames, and the blank paper
-/// of a new chapter is only measured in the next one, so the mark can still be
-/// far below the window when its popover opens.
-fn visible_place(editor: &BookEditor) -> gdk::Rectangle {
-    let caret = editor.view().buffer().cursor_position();
-    let mark = editor.surface().character_area((caret - 1).max(0));
-    let edge = gdk::Rectangle::new(0, 0, 1, 1);
-    editor.page().area.within(&mark.unwrap_or(edge))
-}
-
 impl PlaceholderTools {
     /// Adds the actions to `map` and the section to the MARGIN pane.
     pub(super) fn install(
@@ -97,7 +84,7 @@ impl PlaceholderTools {
             Self {
                 editor: Rc::downgrade(editor),
                 undo_toast,
-                popover: NotePopover::new(&editor.page().area, true),
+                popover: NotePopover::new(&editor.page().area, Some(&gettext("Resolve"))),
                 list,
                 hint: hint(),
                 shown: RefCell::new(Vec::new()),
@@ -137,7 +124,7 @@ impl PlaceholderTools {
         let (popover, weak) = (Rc::downgrade(&self.popover), Rc::downgrade(editor));
         editor.page().area.connect_scrolled(move || {
             if let (Some(popover), Some(editor)) = (popover.upgrade(), weak.upgrade()) {
-                popover.point_to(&visible_place(&editor));
+                popover.point_to(&page_place::before_caret(&editor));
             }
         });
     }
@@ -280,7 +267,7 @@ impl PlaceholderTools {
             return;
         };
         page_place::go_to(&editor, after(&mark));
-        let place = visible_place(&editor);
+        let place = page_place::before_caret(&editor);
         let weak = Rc::downgrade(self);
         self.popover
             .open(&place, &gettext("Placeholder note"), &mark.reminder, {
@@ -301,7 +288,7 @@ impl PlaceholderTools {
             Answer::Text(text) => {
                 self.edit(&editor, |session| session.set_reminder(id, &text));
             }
-            Answer::Resolve => {
+            Answer::Button => {
                 if self.edit(&editor, |session| session.resolve_placeholder(id)) {
                     let buffer = editor.view().buffer();
                     self.undo_toast

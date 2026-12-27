@@ -30,6 +30,7 @@ use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::chapter_registry::{ChapterRegistry, ChapterView};
+use super::footnote_marks;
 use super::format_tags::{
     tag_spans, TagSpan, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
     SCENE_BREAK, STRIKE, UNDERLINE,
@@ -64,6 +65,8 @@ pub(super) enum AnchorKind {
     KeptBlock,
     /// A placeholder: a control with the author's reminder, which opens it.
     Placeholder { id: PlaceholderId, reminder: String },
+    /// A footnote: a control with its number, which opens it.
+    Footnote,
     /// An anchor: a child anchor with no widget.
     Anchor,
 }
@@ -146,6 +149,9 @@ fn chapter_pieces(layout: &ChapterLayout, source: Range<usize>) -> Vec<Piece> {
             }
             InlineAtom::Anchor { at } => {
                 kinds.insert(*at, AnchorKind::Anchor);
+            }
+            InlineAtom::Footnote { at } => {
+                kinds.insert(*at, AnchorKind::Footnote);
             }
         }
     }
@@ -311,6 +317,7 @@ fn anchor_widget(kind: &AnchorKind) -> Option<gtk::Widget> {
         AnchorKind::Placeholder { id, reminder } => {
             return Some(placeholder_chip(*id, reminder));
         }
+        AnchorKind::Footnote => return Some(footnote_marks::mark().upcast()),
     };
     Some(label.upcast())
 }

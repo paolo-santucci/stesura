@@ -21,12 +21,14 @@ use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
 
 /// What opens something of its own over the page.
-const COMMANDS: [&str; 5] = [
+const COMMANDS: &[&str] = &[
     "find",
     "go-to",
     "rename-chapter",
     "page-kind",
     "placeholder",
+    #[cfg(feature = "footnotes")]
+    "footnote",
 ];
 
 /// Runs the scenarios.
@@ -76,9 +78,11 @@ fn turn_on_the_modules(rig: &Rig) {
     }
 }
 
-/// Writes in the book, shows each view and layout, and opens what opens over the page.
-fn work_on(rig: &Rig, editor: &BookEditor) {
+/// Writes in the book, a footnote too, shows each view and layout, and opens what opens over the page.
+fn work_on(rig: &Rig, editor: &Rc<BookEditor>) {
     commit(editor, "Qui ");
+    let chapter = editor.session().borrow().manifest().chapters[0].id;
+    super::footnotes::add(editor, chapter, 3, "Una nota.");
     end_group(editor);
     let hosts = &editor.page().hosts;
     for command in COMMANDS {
@@ -99,7 +103,7 @@ fn work_on(rig: &Rig, editor: &BookEditor) {
 
 /// Opens a book, does `work` in it and closes it: its editor, its page, every widget
 /// of the page and its text are gone.
-pub(super) fn leaves_nothing(rig: &Rig, what: &str, work: impl FnOnce(&BookEditor)) {
+pub(super) fn leaves_nothing(rig: &Rig, what: &str, work: impl FnOnce(&Rc<BookEditor>)) {
     let (editor, _) = rig.open(&["Elisa attraversò il ponte.", "Il secondo."]);
     work(&editor);
     let held: Weak<BookEditor> = Rc::downgrade(&editor);

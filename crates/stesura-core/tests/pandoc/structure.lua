@@ -5,7 +5,7 @@
 -- Prints one line per top-level block. A paragraph is `Para[<inlines>]`, any
 -- other block is its Pandoc tag alone (`BulletList`, `CodeBlock`, ...).
 -- Inlines are tokens joined by one space: a word is its text, a run of
--- spaces is `Space`, a formatted run is `Tag[<inlines>]` and a span is
+-- spaces is `Space`, a formatted run is `Tag[<inlines>]`, a note is `Note[<inlines>]` and a span is
 -- `Span(#id .class key=value)[<inlines>]` (the parentheses are omitted when the
 -- span has no attributes). Pandoc's `Underline` is written as
 -- `Span(.underline)`, the notation of the source `[x]{.underline}`.
@@ -79,6 +79,11 @@ local function append_tokens(inlines, tokens, state)
     elseif tag == "Span" then
       flush()
       tokens[#tokens + 1] = "Span" .. attributes(inline.attr) .. "[" .. render_inlines(inline.content) .. "]"
+    elseif tag == "Note" then
+      flush()
+      -- The words of an inline note are one paragraph, or none.
+      local words = inline.content[1]
+      tokens[#tokens + 1] = "Note[" .. (words and render_inlines(words.content) or "") .. "]"
     elseif inline.content ~= nil then
       flush()
       tokens[#tokens + 1] = tag .. "[" .. render_inlines(inline.content) .. "]"

@@ -932,14 +932,20 @@ impl PagedView {
 
     /// The place for the caret nearest to a point of the widget.
     pub(super) fn spot_at(&self, x: f64, y: f64) -> Option<Spot> {
+        let (page, x, y) = self.page_point(x, y)?;
+        self.pages().borrow_mut().spot_at(page, x, y)
+    }
+
+    /// The page nearest to a point of the widget, and the point in page units from the
+    /// top left of its text.
+    pub(super) fn page_point(&self, x: f64, y: f64) -> Option<(usize, f64, f64)> {
         self.sync();
         let desk = self.imp().desk.get()?;
         let (left, top) = self.scroll_offset();
         let (x, y) = (x + left, y + top);
-        let mut pages = self.pages().borrow_mut();
-        let page = desk.page_at(x, y, pages.page_count());
+        let page = desk.page_at(x, y, self.pages().borrow().page_count());
         let (x, y) = desk.body_point(page, x, y);
-        pages.spot_at(page, x, y)
+        Some((page, x, y))
     }
 
     /// The area of the heading of chapter `index`, in the coordinates of the widget.

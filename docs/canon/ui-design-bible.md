@@ -68,7 +68,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.placeholder.edge` | 2 px bottom border, `#c0392b` | Shape cue, so the mark reads without colour. |
 | `mark.placeholder.radius` | 2 px | |
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
-| `mark.footnote` | superscript numeral, `page.ornament` | |
+| `mark.footnote` | superscript numeral, `page.ornament`, 0.68 × body size, raised by 0.4 em | Arabic, through the whole book. It never makes its line higher, and stays on the line of the word before it. |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. On a drop cap the mark is as high as the large letter. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
 | `mark.removed` | `page.ornament` at 20 % behind the word, and a double underline in `page.ornament` | A word of a snapshot that the book no longer has (STO-09, 6.7). The double line tells it without colour, and apart from the underline and strikethrough of the author. Values assumed, 26 December 2026. |
@@ -95,6 +95,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.scene-break` | three asterisks on one line, `* * *`, centred, in `page.ornament`, 1.5 em above and below |
 | `type.screenplay` | Courier Prime 12 pt equivalent, industry layout (SCR) |
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
+| `type.footnote` | body font, 0.8 × body size, lines of 1.2 em of the body (the words of a footnote under the text) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
 
 iA Writer Quattro is shipped under the name Stesura Quattro and listed as "Quattro": two of its files declare a wrong weight and were corrected, and a changed file may not keep the reserved name (OFL).
@@ -222,11 +223,12 @@ The third view is the Outline of the specification; its name in the interface is
 - They form a polite live region: Orca hears save errors at once and counts only on request.
 - **Dimming.** After 1.5 s of typing, the header bar, panes and corner status go to `chrome.dimmed-opacity` over `motion.dim`. Pointer motion, keyboard focus outside the page, F6, or any shortcut that opens chrome restores full opacity at once. Off with high contrast; instant with animations disabled; Brighter Interface raises the dimmed opacity to 0.75.
 - Save errors never dim: they use the banner in 6.8.
-- **Goals and Sprints (GOA-01, GOA-02; mockup 13).** With the feature on, the words of today lead the right label, and a click, Enter or Shift+Ctrl+T opens a `GtkPopover` over it. In a narrow window the popover hangs from the main menu button, whose menu has the same entry.
+- **Goals and Sprints (GOA-01, GOA-02; mockup 13).** With the feature on, the words of today lead the right label, and a click, Enter or Shift+Ctrl+O opens a `GtkPopover` over it. In a narrow window the popover hangs from the main menu button, whose menu has the same entry.
   - Goals: Today and Book, each with its count in `.heading .numeric` and, when it has a goal, a `GtkProgressBar` in the accent of the system. Then "Start a Sprint…" and a flat "Goals and Progress".
   - "Start a Sprint…" turns the popover to a second page: Words or Time (`AdwToggleGroup`), one number, and "Start" as the suggested action. Enter in the number starts, and the caret is back in the text, so a sprint takes four steps (BEN-16). The page offers what the last sprint was, while the book stays open.
   - While a sprint runs, it takes the place of the words of today in the corner ("312 / 500 sprint", "14 min left"), and the popover has it above the goals with "End Sprint". It ends by itself at its number of words or minutes. A toast says "Sprint finished: 512 words in 21 minutes" and never takes the focus.
   - "Goals and Progress" is an `AdwDialog` with a boxed list for the two goals (`AdwSpinRow`, zero means none) and a card with the last 30 days: one bar for each day in the accent of the system, a dashed line at the goal of a day, no legend, the figures in the tooltip of each bar, and the whole in words for assistive technologies.
+  <!-- CANON GAP (M14, GOA-01): no source names a key for the goals. Decision: 2026-12-27, assumed: Shift+Ctrl+O. It was Shift+Ctrl+T until the owner gave that key to New Chapter. -->
   Mockups 30 to 34, approved by the owner on 2026-12-27, show the popover with "Goals and Progress", the page of the sprint, the running sprint, the dialog and the toast. 30 takes the place of 13.
 
 ### 6.3 Side panes
@@ -234,7 +236,7 @@ The third view is the Outline of the specification; its name in the interface is
 - Heading: `type.pane-heading`, 12 px start padding, 18 px top.
 - **BOOK** (left, structure): `.navigation-sidebar` list of the book's pages in order: editorial pages (title only), parts ("PART I" as `type.pane-heading` with the part's title under it) and chapters. A chapter row shows its number, title, word count and, under them, its outline note; an empty note shows the prompt "What happens here…" in `.dim-label` italics. The pane lists chapters only, never their sections (decision of 24 December 2026, as in NEO's Chapters pane).
 - **MARGIN** (right, marginalia of the current chapter): sections "Sections" (only with the Cards feature on; mockup 01 draws the older heading "Cards": the chapter's card and its section cards, the caret's section outlined in the system accent; OUT-08, NEO's cards beside the page), "Placeholders" (open ones first, with "Open" icon and label; a chapter without any shows one dim line with the shortcut, as in NEO), and "Darlings" (cut from this chapter, each with Restore). It has no link to the notes page: everything in the pane is read or edited there, as in NEO, and the view switcher opens the notes (owner decision of 26 December 2026; mockup 01 still draws the link). In the Outline it shows LOOSE CARDS instead.
-- Add actions sit at the bottom of each list as a flat row ("New Chapter", "New Loose Card"), never in the header bar (UX-14). "New Chapter" is also on Shift+Ctrl+N. MARGIN has no "New Placeholder" row, although mockup 01 draws it: a placeholder goes where the caret is, from Shift+Ctrl+X or the context menu of the text (owner decision of 26 December 2026). Its bottom row is "New Section", which adds an empty section after the caret's, with or without the Cards feature. The author goes on in its sketch in the pane or, without cards, on the page. The row is not shown beside the Structure view, which has its own commands.
+- Add actions sit at the bottom of each list as a flat row ("New Chapter", "New Loose Card"), never in the header bar (UX-14). "New Chapter" is also on Shift+Ctrl+T. MARGIN has no "New Placeholder" row, although mockup 01 draws it: a placeholder goes where the caret is, from Shift+Ctrl+X or the context menu of the text (owner decision of 26 December 2026). Its bottom row is "New Section", which adds an empty section after the caret's, with or without the Cards feature. The author goes on in its sketch in the pane or, without cards, on the page. The row is not shown beside the Structure view, which has its own commands.
 - **Names of the structure views and of the section cards** (approved by the owner on 25 and 26 December 2026; the word "scheda" is not used in the interface):
 
   | Where | English | Italian |
@@ -263,7 +265,7 @@ The third view is the Outline of the specification; its name in the interface is
 <!-- CANON GAP (M13-D, DOC-04): mockup 07 has the look of an empty Dedication only. Decision: 2026-12-26, assumed: a Dedication starts with the prompt "For…"; Dedication and Epigraph have no heading and their text is centred, as in the PDF; the Contents show the titles after the front of the book, those under a Part a step to the right, in `page.ink-muted` as they are not typed, without page numbers, which only the preview and the PDF know. In the page views the list stops at the end of the page. -->
 - NEO offers the same eleven kinds from a "+" that appears on hover between two rows. Stesura does not copy it: the HIG says pointer hover must not be the only way to reveal an action, the target is small and hidden (Fitts), it cannot be reached by keyboard or touch (KEY-01), and its flat list puts the most frequent kind seventh (Hick, NAT-07). The reasoning and the step counts are in the mockup set of 24 December 2026.
 
-<!-- CANON GAP (OQ-M6-QA-14, FR-82): the bible names no accelerator for "New chapter". Decision: 2026-12-23, Shift+Ctrl+N, checked against the shortcut clash table. -->
+<!-- CANON GAP (OQ-M6-QA-14, FR-82): the bible names no accelerator for "New chapter". Decision: owner, 2026-12-27, Shift+Ctrl+T, because Shift+Ctrl+N is a new footnote, as in NEO; it was Shift+Ctrl+N since 2026-12-23. -->
 
 - Drag-and-drop reorders; every reorder also has a keyboard path (Shift+Ctrl+↑/↓; Alt shortcuts are reserved by the HIG) and menu entries "Move up/down" (UX-09). Shift+Ctrl+↑/↓ act only while the BOOK pane has focus; on the page they keep the text view's paragraph selection.
 
@@ -300,6 +302,9 @@ Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.c
 Drop cap (EDT-04): the first letter of the first paragraph of prose of a page of the story (chapter, unnumbered chapter, prologue, epilogue; not a Part nor the pages at the front and the back, assumed 2026-12-27), with an opening quotation mark before it, three lines high. Single pages, facing pages, the preview and the PDF draw it; it stays one letter for the caret, the selection and Orca.
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
+
+Footnotes (NOT-03, mockup 35): the number of 4.2 stands in the text, and the footnotes of a chapter are listed under its last line, in every view, after a rule 30 % of the text wide in `page.ornament` at 60 %. The number has a column of its own, 1.6 em, at the start of the text. In the page views the list follows the last line and goes on over pages of its own when it is long; the preview and the PDF set each footnote at the foot of the page of its number. A click or a tap on the number, a click on its line in the list, or the key beside the number opens the popover of 6.7. The book shows its footnotes in every build; without the module Footnotes they cannot be opened.
+<!-- CANON GAP (M14, NOT-03): the page views do not put a footnote at the foot of its own page. Decision: owner, 2026-12-27: the list stays at the end of the chapter while the author writes, as in the continuous page, so that a line never moves to another page because of its footnote; preview and PDF show the final place. -->
 
 Spelling (LNG-03): "Check Spelling" is a check item of the main menu, on Ctrl+; and F7, off whenever a book opens. F7 is there because the semicolon needs Shift on the Italian layout; Insert Emoji keeps Ctrl+. At a misspelled word the context menu of the text (right click, Shift+F10, Menu) lists up to five suggestions, then "Add to Personal Words"; at a personal word, "Remove From Personal Words". Both changes of the personal words show a toast with Undo. The language is that of the book unless one is chosen in Preferences, General. <!-- CANON GAP: no mockup shows spelling; the owner has not approved one. -->
 
@@ -436,6 +441,7 @@ When the system trash does not take a deleted book, the book is back on the shel
 ### 6.7 Notes, placeholders and Darlings
 
 - Placeholder on the page: see 4.2. Clicking or Enter on it opens an inline popover anchored to the mark (not a dialog); Esc returns to the caret (BEN-05).
+- Footnote (NOT-03): the same popover with "Move to Darlings" in the place of Resolve. Shift+Ctrl+N, or New Footnote in the context menu of the text, puts a number at the caret and opens it; beside a number it opens that footnote. The words take bold, italic, underline and strikethrough by the usual keys, and Undo inside the popover is that of the words. A new footnote left empty is not kept; one that loses its words, or whose number is deleted alone, goes to the Darlings with a toast and Undo.
 - MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer.
 - Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry, in the light accent, because the paper does not follow the dark scheme of the chrome. When the place of a passage cannot be told any more, an alert offers the cursor or the end of its chapter.
 - A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.

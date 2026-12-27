@@ -145,7 +145,9 @@ fn push_inlines(content: &[Inline], text: &mut String) {
         match inline {
             Inline::Text(value) => text.push_str(value),
             Inline::Marked(_, children) | Inline::Span(_, children) => push_inlines(children, text),
-            Inline::Placeholder { .. } | Inline::Anchor(_) => text.push('\u{FFFC}'),
+            Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => {
+                text.push('\u{FFFC}')
+            }
             Inline::Unknown(unknown) => text.push_str(unknown.raw()),
         }
     }
@@ -167,7 +169,7 @@ fn collect_leaves(
                 None
             }
             Inline::Text(value) => Some(value.chars().count()),
-            Inline::Placeholder { .. } | Inline::Anchor(_) => Some(1),
+            Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => Some(1),
             Inline::Unknown(unknown) => Some(unknown.raw().chars().count()),
         };
         if let Some(len) = len {

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|goals|page-views|cards,focus-mode,goals,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|footnotes|goals|page-views|cards,focus-mode,footnotes,goals,page-views]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -79,6 +79,8 @@ ACTIONS = (
 )
 # The choice of a page view: three entries of the main menu, one action.
 PAGE_LAYOUT = "win.page-layout"
+# The key of the Footnotes module, in the builds that have it.
+FOOTNOTE = "win.footnote"
 # In the shortcut table, but the window has them only while Focus Mode is on.
 FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
 # The popover of Goals and Sprints, only in a build with that module.
@@ -111,7 +113,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, GOALS):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE, GOALS):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -460,7 +462,7 @@ def chapter_steps(keys):
     """Rename, new chapter, chapter jumps and the key the page keeps (FR-29..FR-51)."""
     keys.act("win.rename-chapter", "F2")
     keys.press("Escape closes the rename popover", "Escape", "focus editor", visible=False)
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
     # On the page this key is GTK's paragraph selection, not a chapter move.
     must_stay_quiet(keys, "Shift+Ctrl+Up on the page", "ctrl+shift+Up", "Right")
@@ -608,7 +610,7 @@ def menu_steps(keys, fixture):
             continue
         # The menu closes on its own, and the author is back in the text (NAT-04).
         keys.act(name, "Return", "focus editor", visible=False)
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
 
 
 def row_menu_steps(keys):
@@ -740,7 +742,7 @@ def page_view_steps(keys, library):
     The accent comes from a dead key, which GTK's simple input method composes: the
     letter reaches the book only when the composition ends.
     """
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     for entry in (1, 2):
         choose_layout(keys, entry, "focus pages")
         word = f"Pagina{entry}"
@@ -794,15 +796,15 @@ def goals_steps(keys, library):
     Return starts nothing on the page of the goals: only a running sprint puts End Sprint
     under the focus, whose Return goes back to the text.
     """
-    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.act(GOALS, "ctrl+shift+o", "focus goals", visible=False)
     keys.press("Return opens the page of the sprint", "Return", visible=False)
     keys.type("the words of the sprint", "250")
     keys.press("Return starts it", "Return", "focus editor", visible=False)
     keys.type("write in the sprint", " vela")
     wait_for_text(keys.report, library, " vela")
-    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.act(GOALS, "ctrl+shift+o", "focus goals", visible=False)
     keys.press("Return ends the sprint", "Return", "focus editor", visible=False)
-    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.act(GOALS, "ctrl+shift+o", "focus goals", visible=False)
     keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
 
 
@@ -851,7 +853,7 @@ def author_steps(keys, library, fixture):
     """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
     notes, _, darlings = view_keys(fixture)
     # In a chapter just made, still empty: its popover stays open for the words.
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
     keys.type("type a reminder in an empty chapter", "Later")
     keys.press("Escape keeps that reminder", "Escape", "focus editor", visible=False)
@@ -1043,6 +1045,18 @@ def find_steps(keys, library):
     wait_for_text(keys.report, library, "Faro e Faro qui")
 
 
+def footnote_steps(keys, library):
+    """A footnote with keys alone: write it, open it again, let it go (NOT-03, BEN-06)."""
+    keys.act(FOOTNOTE, "ctrl+shift+n", "focus footnote-popover", visible=False)
+    keys.type("type the footnote", "Pharos")
+    keys.press("Escape keeps the footnote", "Escape", "focus editor", visible=False)
+    wait_for_text(keys.report, library, "^[Pharos]")
+    keys.act(FOOTNOTE, "ctrl+shift+n", "focus footnote-popover", visible=False)
+    keys.press("Tab to Move to Darlings", "Tab", "focus *", visible=False)
+    keys.press("Return moves it", "Return", "focus editor", visible=False)
+    wait_for_items(keys.report, library, "darlings", "Pharos", "a footnote let go")
+
+
 def turn_off_module(keys, library, name):
     """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
@@ -1192,7 +1206,7 @@ def open_two_chapters(keys):
     """Opens the seeded book and leaves the caret in a second chapter, after its text."""
     open_book(keys)
     keys.type("type a word", "Alpha", "status unsaved", "status saved")
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
 
 
@@ -1249,6 +1263,13 @@ def page_views_part(keys, library, _features):
     leave_book(keys)
 
 
+def footnotes_part(keys, library, _features):
+    """A footnote written, opened again and let go."""
+    open_two_chapters(keys)
+    footnote_steps(keys, library)
+    leave_book(keys)
+
+
 def focus_mode_part(keys, library, _features):
     """Writing with the page dimmed and the line held."""
     open_two_chapters(keys)
@@ -1262,6 +1283,7 @@ PARTS = (
     ("writing", writing_part, None),
     ("structure", structure_part, None),
     ("menus", menus_part, None),
+    ("footnotes", footnotes_part, "footnotes"),
     ("goals", goals_part, "goals"),
     ("page-views", page_views_part, "page-views"),
     ("focus-mode", focus_mode_part, "focus-mode"),
@@ -1329,6 +1351,12 @@ def retry_steps(keys, library):
 
 
 def focus_window():
+    """Gives the keyboard to the window and moves the pointer out of the way.
+
+    A menu that opens under a pointer at rest takes the entry below it as the
+    focused one, so Return would run that entry and not the one a key chose.
+    """
+    xdotool("mousemove", "0", "0")
     found = xdotool(
         "search", "--sync", "--onlyvisible", "--name", "^Stesura$",
         timeout=STARTUP_TIMEOUT,

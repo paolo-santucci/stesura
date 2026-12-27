@@ -25,6 +25,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Page views | No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
 | Structure | A section has no title in the format: its card and its line show a letter, with its sketch or its first words. |
 | Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |
+| Footnotes | They are not in the word counts, and Find does not search them. In the page views they are listed at the end of the chapter; the preview and the PDF have them at the foot of the page. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote. |
 | Preview | The pages are pictures: Orca hears the number of the page, not its text. |
 | Preview and PDF | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. PDF is the only format. |
 | Long books | On 200,000 words the first opening of Structure and each zoom step of the continuous page take longer than typing: see [m12-measurements.md](m12-measurements.md). |
@@ -42,8 +43,6 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
 ## Not built yet
-
-Against the reference tasks of the specification: footnotes (BEN-06, M14).
 
 Against the mockups, from the gap map of the plan:
 

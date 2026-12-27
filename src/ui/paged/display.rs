@@ -11,7 +11,8 @@ use std::ops::Range;
 
 use gettextrs::gettext;
 use stesura_core::manuscript::{
-    BlockKind, ChapterLayout, InlineAtom, MarkRun, PageSketch, ParagraphStyle, PlaceholderId,
+    BlockKind, ChapterLayout, Footnote, InlineAtom, MarkRun, PageSketch, ParagraphStyle,
+    PlaceholderId,
 };
 use stesura_core::page_style::initial;
 
@@ -20,6 +21,8 @@ use crate::ui::page_stand_in::{NoteKey, NoteLook, StandIn};
 
 /// Where Pango can divide a word, with a hyphen that shows only there.
 const SOFT_HYPHEN: char = '\u{ad}';
+/// No line starts after it.
+const WORD_JOINER: char = '\u{2060}';
 /// The space at each side of the words on a placeholder.
 const CHIP_PADDING: char = '\u{2009}';
 /// Stands before the words of a line beside the large initial, as wide as it. A
@@ -50,6 +53,14 @@ pub(super) struct Chip {
     pub(super) at: usize,
     pub(super) id: PlaceholderId,
     pub(super) reminder: String,
+}
+
+/// The number of a footnote in a paragraph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Numeral {
+    /// Its character in the paragraph.
+    pub(super) at: usize,
+    pub(super) number: usize,
 }
 
 /// The words of an input method that are not in the text yet.
@@ -105,6 +116,7 @@ pub(super) struct Paragraph {
     /// Text kept as it is in the file.
     pub(super) kept: Vec<Range<usize>>,
     pub(super) chips: Vec<Chip>,
+    pub(super) numerals: Vec<Numeral>,
     /// Places in the text that show nothing.
     pub(super) hidden: Vec<usize>,
     pub(super) preedit: Option<Preedit>,
@@ -123,13 +135,17 @@ fn within(range: &Range<usize>, block: &Range<usize>) -> Option<Range<usize>> {
 }
 
 /// The paragraphs of a chapter; `preedit` is placed in the chapter, and `sketches`
-/// are those of its sections. `stand_in` is there only while the page is empty.
+/// are those of its sections. `stand_in` is there only while the page is empty, and
+/// `footnotes` are all those of the chapter.
 pub(super) fn paragraphs(
     layout: &ChapterLayout,
     preedit: Option<&Preedit>,
     sketches: &[PageSketch],
     stand_in: Option<&StandIn>,
+    footnotes: &[Footnote],
 ) -> Vec<Paragraph> {
+    // One for each mark of a footnote in the layout, in the same order.
+    let mut footnotes = footnotes.iter();
     let mut scalars = layout.text.chars();
     // Until the first paragraph of prose, the only one that can have the initial, on
     // a page of the story.
@@ -159,6 +175,7 @@ pub(super) fn paragraphs(
             marks: Vec::new(),
             kept: Vec::new(),
             chips: Vec::new(),
+            numerals: Vec::new(),
             hidden: Vec::new(),
             preedit: None,
             sketch: None,
@@ -190,7 +207,9 @@ pub(super) fn paragraphs(
             kept = rest;
         }
         while let Some((atom, rest)) = atoms.split_first() {
-            let (InlineAtom::Placeholder { at, .. } | InlineAtom::Anchor { at }) = atom;
+            let (InlineAtom::Placeholder { at, .. }
+            | InlineAtom::Anchor { at }
+            | InlineAtom::Footnote { at }) = atom;
             if *at >= range.end {
                 break;
             }
@@ -201,6 +220,14 @@ pub(super) fn paragraphs(
                     reminder: reminder.clone(),
                 }),
                 InlineAtom::Anchor { at } => paragraph.hidden.push(at - range.start),
+                InlineAtom::Footnote { at } => {
+                    paragraph
+                        .numerals
+                        .extend(footnotes.next().map(|own| Numeral {
+                            at: at - range.start,
+                            number: own.number,
+                        }));
+                }
             }
             atoms = rest;
         }
@@ -261,6 +288,7 @@ impl Display {
         };
         let mut hyphens = hyphens.iter().peekable();
         let mut chips = paragraph.chips.iter().peekable();
+        let mut numerals = paragraph.numerals.iter().peekable();
         for (at, scalar) in paragraph.text.chars().enumerate() {
             if hyphens.next_if(|place| **place == at).is_some() {
                 shown.text.push(SOFT_HYPHEN);
@@ -277,6 +305,10 @@ impl Display {
                 let words = chip_text(&chip.reminder).replace(char::is_whitespace, "\u{a0}");
                 shown.text.push_str(&words);
                 shown.text.push(CHIP_PADDING);
+            } else if let Some(own) = numerals.next_if(|own| own.at == at) {
+                // A number stays on the line of its word.
+                shown.text.push(WORD_JOINER);
+                shown.text.push_str(&own.number.to_string());
             } else if paragraph.setting == Setting::SceneBreak {
                 shown.text.push_str(SCENE_BREAK_MARK);
             } else if paragraph.setting == Setting::Kept {
@@ -383,6 +415,7 @@ mod tests {
             marks: Vec::new(),
             kept: Vec::new(),
             chips: Vec::new(),
+            numerals: Vec::new(),
             hidden: Vec::new(),
             preedit: None,
             sketch: None,
@@ -499,7 +532,7 @@ mod tests {
             kept_inlines: std::iter::empty().collect(),
             atoms: Vec::new(),
         };
-        let found = paragraphs(&layout, preedit, &[], None);
+        let found = paragraphs(&layout, preedit, &[], None, &[]);
         found.iter().map(|paragraph| paragraph.initial).collect()
     }
 
@@ -588,7 +621,7 @@ mod tests {
             is_blank: true,
             text: "later".to_owned(),
         };
-        let found = paragraphs(&layout, Some(&preedit), &[sketch], None);
+        let found = paragraphs(&layout, Some(&preedit), &[sketch], None, &[]);
         let sketched: Vec<bool> = found.iter().map(|p| p.sketch.is_some()).collect();
         assert_eq!(sketched, [false, true, false]);
         assert_eq!(

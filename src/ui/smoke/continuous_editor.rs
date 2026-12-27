@@ -365,6 +365,21 @@ pub(super) fn end_group(editor: &BookEditor) {
     editor.session().borrow_mut().close_group();
 }
 
+/// Turns the module `feature` on or off, as its switch in Preferences does.
+#[cfg(any(feature = "cards", feature = "footnotes", feature = "page-views"))]
+pub(super) fn switch_feature(rig: &Rig, editor: Option<&BookEditor>, feature: &str, on: bool) {
+    let hosts = editor.map(|editor| editor.page().hosts.clone());
+    let context = crate::ui::feature_state::ToggleContext {
+        library: &rig.state.library,
+        window: &rig.window,
+        app: &rig.state.app,
+        hosts: hosts.as_ref(),
+    };
+    let saved = rig.state.features.set(feature, on, &context);
+    saved.expect("the switch is saved");
+    settle();
+}
+
 pub(super) fn action_enabled(window: &adw::ApplicationWindow, name: &str) -> bool {
     window
         .lookup_action(name)

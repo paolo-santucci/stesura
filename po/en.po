@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 02:52+0000\n"
+"POT-Creation-Date: 2026-12-27 03:13+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -11,6 +11,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Footnotes"
+msgstr "Footnotes"
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Numbered notes at the end of each chapter"
+msgstr "Numbered notes at the end of each chapter"
+
+#: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
+msgid "New Footnote"
+msgstr "New Footnote"
 
 #: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
 #: src/ui/preferences/page_page.rs
@@ -321,7 +333,7 @@ msgstr "What happens here…"
 msgid "New Placeholder"
 msgstr "New Placeholder"
 
-#: src/ui/book_shell.rs src/ui/darling_tools.rs
+#: src/ui/book_shell.rs src/ui/darling_tools.rs src/ui/footnotes.rs
 msgid "Move to Darlings"
 msgstr "Move to Darlings"
 
@@ -1294,6 +1306,18 @@ msgid_plural "{count} occurrences replaced"
 msgstr[0] "{count} occurrence replaced"
 msgstr[1] "{count} occurrences replaced"
 
+#: src/ui/footnote_list.rs src/ui/paged/accessible.rs
+msgid "Footnote {number}: {note}"
+msgstr "Footnote {number}: {note}"
+
+#: src/ui/footnote_marks.rs src/ui/footnotes.rs
+msgid "Footnote {number}"
+msgstr "Footnote {number}"
+
+#: src/ui/footnote_tools.rs
+msgid "Footnote removed: its words are in Darlings"
+msgstr "Footnote removed: its words are in Darlings"
+
 #: src/ui/go_to.rs
 msgid "Go to chapter or note"
 msgstr "Go to chapter or note"
@@ -1877,10 +1901,6 @@ msgstr "{names}. Their books are here, one by one."
 msgid "Esc returns to the text"
 msgstr "Esc returns to the text"
 
-#: src/ui/note_popover.rs
-msgid "Resolve"
-msgstr "Resolve"
-
 #: src/ui/note_tools.rs
 msgctxt "a place in the book"
 msgid "Note · {chapter}"
@@ -2179,6 +2199,10 @@ msgstr "Export stopped because the book was closed"
 msgctxt "export progress"
 msgid "Cancel"
 msgstr "Cancel"
+
+#: src/ui/placeholder_tools.rs
+msgid "Resolve"
+msgstr "Resolve"
 
 #: src/ui/placeholder_tools.rs
 msgctxt "a place in the book"

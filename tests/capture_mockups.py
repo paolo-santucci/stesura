@@ -137,7 +137,33 @@ MARKED_WORDS = "the steps with a lantern"
 REMINDER = "Check the ferry timetable for 1958: did it still stop at Capraia?"
 
 
-def seed_library(library, parted=False):
+# The end of the chapter of mockup 35, with the fourth and the fifth footnote of the book.
+MORNING = (
+    "By midnight the sea had flattened into something like glass. The engine thudded under his "
+    "feet, patient as a heart, and the island fell away behind them until it was only a smudge "
+    "and then only a rumour.\n\n"
+    "Nicola had a gauge that never moved and a bottle that did.^[A grappa from Bassano. The "
+    "label had been washed off by the sea air.] “It has said the same thing since the war,” he "
+    "said, and tapped the glass. “I find it restful.”\n\n"
+    "At four the engine changed its mind about something. Elio went up on deck and found Marta "
+    "there, with the lantern she did not need, looking at a light that should not have been on "
+    "any timetable.\n\n"
+    "“Capraia,” she said. The ferry^[The port register calls it the *Capraia boat* until 1961.] "
+    "had not called there for years. Nobody on board seemed to have been told.\n\n"
+    "He thought of the ledger in its drawer, and of the key. He thought that a man could be "
+    "carried a long way by not deciding, and that this was perhaps what the sea was for.\n\n"
+    "Then the light went out, and it was morning.\n"
+)
+HARBOUR = "The harbour^[Rebuilt in 1931.] slept.^[Not for long.]\n\n"
+WITH_FOOTNOTES = (
+    ("The Harbour Office", HARBOUR + FILLER * 12),
+    ("Salt and Paraffin", "Salt^[Sea salt, then.] was cheap.\n\n" + FILLER * 60),
+    ("The Night Ferry", MORNING),
+    *CHAPTERS[3:],
+)
+
+
+def seed_library(library, parted=False, chapters=CHAPTERS):
     """Writes one book in format version 2 (docs/FILE-FORMAT.md) and returns its folder."""
     book_id = uuid.uuid5(uuid.NAMESPACE_URL, BOOK_TITLE)
     book = library / "books" / str(book_id)
@@ -147,7 +173,7 @@ def seed_library(library, parted=False):
         'language = "en-US"', 'format = "novel"', "restart_numbering_by_part = false",
     ]
     pages = []
-    for title, prose in CHAPTERS:
+    for title, prose in chapters:
         if parted and title in PARTS:
             pages.append(("part", PARTS[title], ""))
         pages.append(("chapter", title, prose))
@@ -156,9 +182,10 @@ def seed_library(library, parted=False):
         file = f"manuscript/{chapter}.md"
         lines += ["", "[[chapters]]", f'id = "{chapter}"', f'kind = "{kind}"',
                   f'title = "{title}"', f'file = "{file}"']
-        prose = divided(book_id, title, prose)
+        if chapters is CHAPTERS:
+            prose = divided(book_id, title, prose)
         (book / file).write_text(prose.rstrip("\n") + "\n" if prose else "", encoding="utf-8")
-    seed_items(book, book_id)
+    seed_items(book, book_id, sketched=chapters is CHAPTERS)
     (book / "book.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return book
 
@@ -221,7 +248,7 @@ def divided(book_id, title, prose):
     )
 
 
-def seed_items(book, book_id):
+def seed_items(book, book_id, sketched=True):
     """Writes the placeholder, the notes and the Darlings of the mockups."""
     def item(folder, name, header, body):
         (book / folder).mkdir(exist_ok=True)
@@ -241,7 +268,7 @@ def seed_items(book, book_id):
     item("notes", "page", f"order = 10\n{target}", NIGHT_FERRY_NOTES)
     item("notes", "book", 'order = 11\ntarget = { kind = "book" }', BOOK_NOTES)
     (book / "sections").mkdir()
-    for title, sketches in SKETCHES.items():
+    for title, sketches in SKETCHES.items() if sketched else ():
         for index, sketch in enumerate(sketches):
             path = book / "sections" / f"{section_id(book_id, title, index)}.md"
             if sketch:
@@ -529,7 +556,7 @@ def about(_book):
 def goals_popover(_book):
     """The goals, from the status in the corner."""
     manuscript(False, False)
-    press("ctrl+shift+t")
+    press("ctrl+shift+o")
 
 
 def sprint_page(book):
@@ -549,7 +576,7 @@ def sprint(book, words, written):
 
 def running_sprint(book):
     sprint(book, 50, 31)
-    press("ctrl+shift+t")
+    press("ctrl+shift+o")
 
 
 def finished_sprint(book):
@@ -610,6 +637,12 @@ def narrow_book_pane(_book):
     press("F9")
 
 
+def footnote(_book):
+    """The fifth footnote open in its popover, from the keyboard."""
+    manuscript(False, False)
+    press(*["ctrl+Down"] * 2, *["ctrl+Right"] * 5, "ctrl+shift+n")
+
+
 STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
@@ -644,6 +677,7 @@ STATES = {
     "32": running_sprint,
     "33": goals_dialog,
     "34": finished_sprint,
+    "35": footnote,
     "40": drawn_rectangle,
     "41": selection_menu,
     "42": dragged_cards,
@@ -665,6 +699,9 @@ EXTRA = {
     "focus-paragraph": focused,
     "fullscreen": full_screen,
     "pages": single_pages,
+    "footnotes-pages": single_pages,
+    "footnotes-pages-first": lambda book: (single_pages(book), press("ctrl+Prior", "ctrl+Prior")),
+    "footnotes-off": lambda _book: manuscript(False, False),
     "preferences-general": lambda _book: preferences_page(0),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
@@ -688,10 +725,14 @@ FOCUS_LOOK = {
     "22": "typewriter_scrolling = true\n",
     "focus-paragraph": "focus_mode = true\n",
 }
+# The mockup of the footnotes.
+FOOTNOTES = "35"
 MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
+    FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
+    "footnotes-pages-first": ("footnotes", "page-views"),
 }
 
 
@@ -717,7 +758,9 @@ def capture(number, binary, output, display, framebuffer):
     with tempfile.TemporaryDirectory() as home:
         # The library is in the documents of the author, as after the first start.
         documents = Path(home) / "Documents"
-        book = seed_library(documents / "Stesura", parted=number in PARTED)
+        footnotes = number == FOOTNOTES or number.startswith("footnotes")
+        chapters = WITH_FOOTNOTES if footnotes else CHAPTERS
+        book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
         library = book.parent.parent
@@ -777,7 +820,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,focus-mode,goals,page-views, for the screens of a module",
+        help="a build with --features cards,focus-mode,footnotes,goals,page-views, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

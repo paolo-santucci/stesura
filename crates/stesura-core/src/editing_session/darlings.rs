@@ -17,7 +17,7 @@
 use super::passages::{identifiers, insert_body};
 use super::*;
 use crate::document::fragment::with_fresh_identifiers;
-use crate::document::model::{Body, ChapterDocument, DarlingId, SectionId, SectionMark};
+use crate::document::model::{Body, ChapterDocument, DarlingId, Inline, SectionId, SectionMark};
 use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists};
 use crate::markdown::{parse_body, parse_item_body, serialise_body};
 use std::ops::Range;
@@ -248,8 +248,14 @@ pub(super) fn chapter_darling(
 }
 
 /// Whether the text has anything worth keeping: more than white space and marks
-/// without words, such as scene breaks and placeholders.
+/// without words, such as scene breaks and placeholders. A footnote has its own words.
 pub(super) fn holds_text(body: &Body) -> bool {
+    let has_words =
+        |inline: &Inline| matches!(inline, Inline::Footnote(words) if !words.is_empty());
+    let mut atoms = body.atomic_inlines().into_iter();
+    if atoms.any(|(_, inline)| has_words(inline)) {
+        return true;
+    }
     body.visible_text()
         .chars()
         .any(|c| !c.is_whitespace() && c != '\u{FFFC}')

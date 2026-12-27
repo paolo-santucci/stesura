@@ -54,6 +54,12 @@ mod flush_pump;
 mod focus_mode;
 mod folder_check;
 mod fonts;
+mod footnote_face;
+mod footnote_list;
+mod footnote_marks;
+mod footnote_tools;
+#[cfg(feature = "footnotes")]
+mod footnotes;
 mod format_tags;
 mod go_to;
 mod go_to_place;

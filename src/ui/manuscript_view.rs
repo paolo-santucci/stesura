@@ -88,6 +88,19 @@ struct ChapterPlace {
     align: f64,
 }
 
+/// What stands on the paper under the last line of a chapter, from the top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum EndSpace {
+    /// The sketch of its last section.
+    Sketch,
+    /// Its footnotes.
+    Footnotes,
+}
+
+impl EndSpace {
+    const COUNT: usize = 2;
+}
+
 /// A chapter the view was asked to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Wanted {
@@ -233,7 +246,7 @@ mod imp {
         /// Told, on an idle, that the sheets may have moved.
         pub(super) layout_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
         /// The space a note takes under the text of each chapter; none past its end.
-        pub(super) end_spaces: RefCell<Vec<i32>>,
+        pub(super) end_spaces: RefCell<[Vec<i32>; EndSpace::COUNT]>,
         /// True while that idle is queued, so many changes make one call.
         pub(super) layout_queued: Cell<bool>,
         /// The chapter to bring into view, until its sheet is there, and when to
@@ -1055,17 +1068,25 @@ impl ManuscriptView {
     }
 
     /// Keeps `spaces` pixels of paper free under the text of each chapter, in book
-    /// order, for a note that stands there. A chapter past the end has none.
-    pub(super) fn set_end_spaces(&self, spaces: Vec<i32>) {
-        if *self.imp().end_spaces.borrow() != spaces {
-            self.imp().end_spaces.replace(spaces);
+    /// order, for what `owner` stands there. A chapter past the end has none.
+    pub(super) fn set_end_spaces(&self, owner: EndSpace, spaces: Vec<i32>) {
+        let own = owner as usize;
+        if self.imp().end_spaces.borrow()[own] != spaces {
+            self.imp().end_spaces.borrow_mut()[own] = spaces;
             self.buffer_applied();
         }
     }
 
     fn end_space(&self, chapter: usize) -> i32 {
         let spaces = self.imp().end_spaces.borrow();
-        spaces.get(chapter).copied().unwrap_or(0)
+        let own = spaces.iter().filter_map(|spaces| spaces.get(chapter));
+        own.sum()
+    }
+
+    /// The part of [`ManuscriptView::end_space`] that belongs to `owner`.
+    pub(super) fn end_space_of(&self, owner: EndSpace, chapter: usize) -> i32 {
+        let spaces = self.imp().end_spaces.borrow();
+        spaces[owner as usize].get(chapter).copied().unwrap_or(0)
     }
 
     /// The page theme in use.

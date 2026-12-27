@@ -153,6 +153,7 @@ as read by `pandoc -f markdown`. The reference version is 3.15, copied in
 | Section marker | `[]{#s-<uuid>}` alone in its block, first in the chapter or directly after a `***` |
 | Point a note refers to | `[]{#a-<uuid>}` |
 | Placeholder | `[reminder]{#p-<uuid> .placeholder}` |
+| Footnote | `^[text of the note]`, see below |
 
 The reminder of a placeholder is plain text on one line, with no bold, italic or other
 markup, and it may be empty (`[]{#p-<uuid> .placeholder}`). Characters that Markdown
@@ -187,8 +188,8 @@ bold, is refused rather than rewritten.
 
 ### Footnotes, alignment and LitRPG boxes
 
-These three have their final spelling, but Stesura cannot create or lay them out yet:
-the features come with Milestone 14.
+These three have their final spelling. Stesura writes and lays out footnotes; alignment
+and boxes come with later features of Milestone 14.
 
 | Element | Written as |
 |---|---|
@@ -197,7 +198,13 @@ the features come with Milestone 14.
 | LitRPG box | A code block that opens with three backticks, a space and `litrpg`, and closes with three backticks |
 
 - **Footnote.** The text is one paragraph with the marks of the prose; `[` and `]` in it
-  are escaped. The number is never stored.
+  are escaped. The number is never stored: it goes from 1 through the whole book, in the
+  order of the marks. A footnote counts as one position of the chapter text, and may be
+  empty (`^[]`). One whose text holds anything but prose with those marks, such as a link
+  or another footnote, is kept byte for byte as text Stesura does not understand. Pandoc
+  reads no footnote when `(`, `[` or `{` follows the closing bracket: Stesura escapes a
+  `(` or `{` that is typed there, and refuses an edit that would put a placeholder or
+  underlined text directly after it.
 - **Alignment.** A paragraph has one of these or `.flush`, never two. The alignment of
   the whole book is `alignment` under `[book]` in `book.toml`, with one of the same four
   words; when it is missing the prose is justified.
@@ -205,8 +212,8 @@ the features come with Milestone 14.
   lines stay, and nothing is escaped. If a line of the box starts with three or more
   backticks, the fence is one backtick longer than that line.
 
-Until Milestone 14 Stesura keeps the marks byte for byte. A footnote is shown read-only,
-and the text of an aligned paragraph can be edited. A box, like every fenced code block
+Until their features come Stesura keeps the marks of the other two byte for byte. The text
+of an aligned paragraph can be edited. A box, like every fenced code block
 (three or more backticks or tildes, closed by a line of at least as many), is one piece
 that Stesura shows read-only: its blank lines do not divide it, and nothing in it is read
 as prose, a break or a marker. A fence that is never closed is text, as in Pandoc. An edit
@@ -244,6 +251,7 @@ escaped only where Pandoc 3.15 would read them as markup:
 - `~`, `^` and `$` when a character other than a space follows (subscript
   `~x~`, superscript `^x^`, inline note `^[x]`, math `$x$`), and `~` or `+` next
   to the same character;
+- `(` and `{` directly after the `]` of a footnote;
 - `@` before a letter, a digit, `_` or `{`, unless a letter or digit comes before
   it (a citation `@name`; `a@b.c` stays as it is);
 - `&` before a letter or `#`;

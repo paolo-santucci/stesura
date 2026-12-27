@@ -38,7 +38,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `20-onboarding-page-style.png` | Onboarding, page style step | LIB-01, EDT-04 | 13; the fonts shown are superseded: three of the six in bible 4.3 (owner decision, 2026-12-26) |
 | `21-preferences-features.png` | Preferences, Features page | OPT-01, OPT-03 | Window and Features page 6A; full list 14, 14S and 15; a sprint ends by words or by time, not only by time (owner decision, 2026-12-26) |
 | `22-preferences-page.png` | Preferences, Page | OPT-04, EDT-06, UX-05 | 13; Typewriter Scrolling comes with Focus Mode, 14 |
-| `23-keyboard-shortcuts.png` | Keyboard shortcuts | KEY-06, OPT-05 | Built; check in 6A |
+| `23-keyboard-shortcuts.png` | Keyboard shortcuts. New Chapter is now Shift+Ctrl+T (owner, 2026-12-27); the picture still has Shift+Ctrl+N | KEY-06, OPT-05 | Built; check in 6A |
 | `24-toast-undo.png` | Toast with Undo | UX-08 | Built; check in 6A |
 | `25-banner-save-error.png` | Save error banner | UX-08 | Built; check in 6A |
 | `26-alert-irreversible.png` | Confirmation of an irreversible action | UX-08 | Built; check in 6A. The example is superseded: deleting a book has Undo and then the system trash, with no alert (owner decision, 2026-12-26) |
@@ -50,6 +50,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `32-sprint-running.png` | Goals popover and corner status in a sprint | GOA-02 | 14 |
 | `33-goals-and-progress.png` | Dialog with the goals and the last 30 days | GOA-01 | 14 |
 | `34-sprint-finished.png` | Toast at the end of a sprint | GOA-02, UX-08 | 14 |
+| `35-footnotes.png` | A footnote in its popover and the footnotes under the last line of the chapter | NOT-03 | 14 |
 | `40-corkboard-selection.png` | Corkboard, the rectangle that selects cards | OUT-06 | 14 |
 | `41-corkboard-selection-menu.png` | Corkboard, menu of the selected cards | OUT-06, OUT-07, OUT-09 | 14 |
 | `42-corkboard-drag-several.png` | Corkboard, three cards dragged together, with their number | OUT-06, ROW-05 | 14 |

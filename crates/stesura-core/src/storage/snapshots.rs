@@ -413,6 +413,73 @@ fn write_snapshot(
     Ok(())
 }
 
+/// A snapshot another application took.
+#[derive(Clone, Debug)]
+pub(crate) struct ImportedSnapshot {
+    pub(crate) kind: SnapshotKind,
+    pub(crate) moment: Moment,
+    pub(crate) words: usize,
+    pub(crate) manifest: Manifest,
+    /// The text of each chapter of the manifest, in its order; `None` when it is lost.
+    pub(crate) texts: Vec<Option<String>>,
+}
+
+/// The hash of a text nobody has: no text gives it, so the snapshot is not whole.
+const LOST_TEXT: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+/// Writes `snapshots`, the oldest first, as the history of the new book in `book_dir`.
+///
+/// # Errors
+/// [`Error::Io`], [`Error::Serialization`], and [`Error::InvalidSnapshot`] when a
+/// manifest is not valid.
+pub(super) fn write_imported(book_dir: &Path, snapshots: &[ImportedSnapshot]) -> Result<()> {
+    if snapshots.is_empty() {
+        return Ok(());
+    }
+    let history = book_dir.join(HISTORY);
+    fs::create_dir(&history)?;
+    let mut held = std::collections::HashSet::new();
+    let mut before = i64::MIN;
+    for snapshot in snapshots {
+        snapshot
+            .manifest
+            .validate()
+            .map_err(|_| Error::InvalidSnapshot)?;
+        let manifest =
+            toml::to_string_pretty(&snapshot.manifest).map_err(|_| Error::Serialization)?;
+        // Two of one second are told apart as in `add`.
+        let taken = snapshot.moment.seconds.max(before.saturating_add(1));
+        before = taken;
+        let dir = history.join(&SnapshotId::new(taken).0);
+        fs::create_dir(&dir)?;
+        let mut chapters = BTreeMap::new();
+        for (chapter, text) in snapshot.manifest.chapters.iter().zip(&snapshot.texts) {
+            let Some(text) = text else {
+                chapters.insert(chapter.id, LOST_TEXT.to_owned());
+                continue;
+            };
+            let hash = hash_of(text);
+            if held.insert((chapter.id, hash.clone())) {
+                durable_create(&dir.join(chapter_name(chapter.id)), text.as_bytes())?;
+            }
+            chapters.insert(chapter.id, hash);
+        }
+        durable_create(&dir.join(MANIFEST), manifest.as_bytes())?;
+        let record = Record {
+            kind: snapshot.kind,
+            taken,
+            day: snapshot.moment.day,
+            words: snapshot.words,
+            manifest: hash_of(&manifest),
+            chapters,
+        };
+        durable_create(&dir.join(RECORD), record.to_source()?.as_bytes())?;
+        sync_directory(&dir)?;
+    }
+    sync_directory(&history)?;
+    Ok(sync_directory(book_dir)?)
+}
+
 /// Adds the snapshot `record` to `history` and returns what a list shows of it.
 ///
 /// Two snapshots of the same second are told apart by a second, so that a list has

@@ -17,6 +17,7 @@ pub mod fonts;
 pub mod layout;
 pub mod manuscript;
 pub mod markdown;
+pub mod neo;
 pub mod page_format;
 pub mod page_kind;
 pub mod page_look;

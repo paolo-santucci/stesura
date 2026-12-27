@@ -16,8 +16,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::gio;
-use stesura_core::storage::Library;
+use gtk::{gio, glib};
+use stesura_core::storage::{DeviceSettings, Library};
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_editor::BookEditor;
@@ -34,6 +34,7 @@ use super::footnote_tools::FootnoteTools;
 use super::hosts::aid_host::AidContext;
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
+use super::hosts::status_host::StatusBook;
 use super::hosts::BookHosts;
 use super::look_store::LookStore;
 use super::manuscript_view::{CopyHandler, PasteHandler};
@@ -182,7 +183,7 @@ impl BookShell {
         let snapshots = SnapshotTools::install(
             editor,
             window,
-            library,
+            library.clone(),
             &darlings,
             undo_toast.clone(),
             Rc::clone(&commit_fields),
@@ -219,6 +220,19 @@ impl BookShell {
         let text = page_text(editor, &sketches, copy, paste, context_menu);
         hosts.pages.set_text(text.clone());
         hosts.pages.install_action(window);
+        let status = status_book(
+            editor,
+            &navigation,
+            library,
+            looks.device().clone(),
+            show_toast.clone(),
+        );
+        hosts.status.connect(status, window, app);
+        let chosen = Rc::downgrade(editor);
+        editor.page().project.connect_status_chosen(move || {
+            let editor = chosen.upgrade();
+            editor.is_some_and(|editor| editor.page().hosts.status.open())
+        });
         hosts.aids.open(AidContext {
             text,
             window: window.clone(),
@@ -269,6 +283,7 @@ impl BookShell {
         self.hosts.views.uninstall_actions(window, app);
         self.hosts.pages.uninstall_action();
         self.hosts.aids.close();
+        self.hosts.status.disconnect();
     }
 
     /// The chapter actions, which the BOOK pane dispatches to.
@@ -373,6 +388,70 @@ fn page_text(
         }),
         menu,
         area: editor.page().area.downgrade(),
+    }
+}
+
+/// `editor` as the tools of the corner status need it. It holds the editor and the
+/// navigation weakly.
+fn status_book(
+    editor: &Rc<BookEditor>,
+    navigation: &Rc<NavigationActions>,
+    library: Library,
+    device: DeviceSettings,
+    show_toast: Rc<dyn Fn(&adw::Toast)>,
+) -> StatusBook {
+    let (opener, refreshed) = (Rc::downgrade(editor), Rc::downgrade(editor));
+    let (popovers, dialogs) = (Rc::downgrade(navigation), Rc::downgrade(navigation));
+    let window = editor.page().project.widget().downgrade();
+    StatusBook {
+        id: editor.id,
+        library,
+        device,
+        show_popover: Rc::new(move |popover| {
+            let (Some(editor), Some(navigation)) = (opener.upgrade(), popovers.upgrade()) else {
+                return;
+            };
+            let project = &editor.page().project;
+            // A narrow window has the status in the title: the menu is at hand there.
+            let anchor: gtk::Widget = match project.visible_status() {
+                Some(label) => label.clone().upcast(),
+                None => project.menu_button().clone().upcast(),
+            };
+            popover.set_parent(&anchor);
+            navigation.watch_popover(popover);
+            // A book that closes takes the anchor away before the idle below runs.
+            let gone = anchor.connect_destroy({
+                let popover = popover.downgrade();
+                move |_| {
+                    if let Some(popover) = popover.upgrade() {
+                        popover.unparent();
+                    }
+                }
+            });
+            let (anchor, gone) = (anchor.downgrade(), Cell::new(Some(gone)));
+            popover.connect_closed(move |popover| {
+                let (popover, anchor, gone) = (popover.clone(), anchor.clone(), gone.take());
+                glib::idle_add_local_once(move || {
+                    if let Some((anchor, gone)) = anchor.upgrade().zip(gone) {
+                        anchor.disconnect(gone);
+                    }
+                    popover.unparent();
+                });
+            });
+            popover.popup();
+        }),
+        show_dialog: Rc::new(move |dialog| {
+            if let Some(navigation) = dialogs.upgrade() {
+                navigation.watch_dialog(dialog);
+            }
+            dialog.present(window.upgrade().as_ref());
+        }),
+        show_toast,
+        refresh: Rc::new(move || {
+            if let Some(editor) = refreshed.upgrade() {
+                editor.refresh_status();
+            }
+        }),
     }
 }
 

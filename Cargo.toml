@@ -50,6 +50,8 @@ page-views = ["stesura-core/page-views"]
 footnotes = ["stesura-core/footnotes"]
 # Focus Mode and typewriter scrolling (EDT-08). Shipped, off until enabled.
 focus-mode = ["stesura-core/focus-mode"]
+# Goals and sprints: word goals, daily words and sprints. Shipped, off until enabled.
+goals = ["stesura-core/goals"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

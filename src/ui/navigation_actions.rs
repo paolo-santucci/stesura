@@ -990,6 +990,7 @@ impl NavigationActions {
             .collect();
         if let Some(editor) = self.editor.upgrade() {
             extras.extend(editor.page().hosts.views.shortcuts());
+            extras.extend(editor.page().hosts.status.shortcut());
         }
         extras.extend(structure_keys::shortcuts());
         extras

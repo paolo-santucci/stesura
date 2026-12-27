@@ -75,6 +75,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "fixture",
     feature = "footnotes",
     feature = "focus-mode",
+    feature = "goals",
     feature = "page-views"
 )))]
 fn without_modules(app: &adw::Application) {
@@ -270,6 +271,7 @@ pub(super) fn run() {
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
+        feature = "goals",
         feature = "page-views"
     )))]
     without_modules(&app);

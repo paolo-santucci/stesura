@@ -5,8 +5,10 @@
 //! [`layout`](super::layout)); this module only owns the widgets.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use adw::prelude::*;
+use gtk::{gdk, glib};
 
 use super::super::corner_status::{
     corner_form, CornerForm, CornerText, Placement, DESK_LABEL_MARGIN,
@@ -94,6 +96,40 @@ impl Corner {
             desk,
             footer,
             footer_label,
+        }
+    }
+
+    /// Runs `open` on a click and on Enter on the label that is on screen. What `open`
+    /// shows may hang from the label, whose controllers then see its keys and its
+    /// clicks too: those are not for the label.
+    pub(super) fn connect_chosen(&self, open: &Rc<impl Fn() -> bool + 'static>) {
+        for label in [&self.desk, &self.footer_label] {
+            let keys = gtk::EventControllerKey::new();
+            let run = Rc::clone(open);
+            keys.connect_key_pressed(move |keys, key, _, _| {
+                let is_enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter);
+                let is_here = keys.widget().is_some_and(|label| label.is_focus());
+                if is_enter && is_here && run() {
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            });
+            label.add_controller(keys);
+            // At the press and before the label, which would take it for its selection.
+            let click = gtk::GestureClick::builder()
+                .button(gdk::BUTTON_PRIMARY)
+                .propagation_phase(gtk::PropagationPhase::Capture)
+                .build();
+            let run = Rc::clone(open);
+            click.connect_pressed(move |click, _, _, _| {
+                let clicked = click.current_event().and_then(|event| event.surface());
+                let native = click.widget().and_then(|label| label.native());
+                let is_here = clicked == native.and_then(|native| native.surface());
+                if is_here && run() {
+                    click.set_state(gtk::EventSequenceState::Claimed);
+                }
+            });
+            label.add_controller(click);
         }
     }
 

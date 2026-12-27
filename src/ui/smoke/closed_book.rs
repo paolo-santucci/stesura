@@ -101,7 +101,7 @@ fn work_on(rig: &Rig, editor: &Rc<BookEditor>) {
 
 /// Opens a book, does `work` in it and closes it: its editor, its page, every widget
 /// of the page and its text are gone.
-fn leaves_nothing(rig: &Rig, what: &str, work: impl FnOnce(&Rc<BookEditor>)) {
+pub(super) fn leaves_nothing(rig: &Rig, what: &str, work: impl FnOnce(&Rc<BookEditor>)) {
     let (editor, _) = rig.open(&["Elisa attraversò il ponte.", "Il secondo."]);
     work(&editor);
     let held: Weak<BookEditor> = Rc::downgrade(&editor);

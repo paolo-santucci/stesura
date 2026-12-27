@@ -71,6 +71,7 @@ fn rig(text: &str) -> Rig {
                     .unwrap_or_default(),
             );
         }),
+        changed: Rc::new(|| ()),
         handler_runs: Rc::new(Cell::new(0)),
     };
     Rig {
@@ -88,6 +89,7 @@ fn rig(text: &str) -> Rig {
     feature = "fixture",
     feature = "footnotes",
     feature = "focus-mode",
+    feature = "goals",
     feature = "page-views"
 )))]
 fn no_module_no_page() {
@@ -105,6 +107,7 @@ pub(super) fn run() {
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
+        feature = "goals",
         feature = "page-views"
     )))]
     no_module_no_page();

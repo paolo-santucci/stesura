@@ -1010,6 +1010,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke": "Application smoke",
         "smoke-fixture": "Application smoke, fixture feature",
         "smoke-cards": "Application smoke, cards feature",
+        "smoke-goals": "Application smoke, goals",
         "smoke-page-views": "Application smoke, page views",
         "smoke-footnotes": "Application smoke, footnotes",
         "smoke-focus-mode": "Application smoke, Focus Mode",

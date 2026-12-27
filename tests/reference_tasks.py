@@ -11,7 +11,7 @@ moves its tasks from there to a function here.
 
     xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/debug/stesura
 
-The binary must have the modules of the Flatpak bundle (`cards,footnotes,page-views,focus-mode`).
+The binary must have the modules of the Flatpak bundle (`cards,focus-mode,footnotes,goals,page-views`).
 """
 import argparse
 import os
@@ -27,10 +27,10 @@ LIMITS = {
     "BEN-01": 2, "BEN-02": 2, "BEN-03": 3, "BEN-04": 3, "BEN-05": 3, "BEN-06": 3,
     "BEN-07": 1,
     "BEN-08": 1, "BEN-09": 3, "BEN-10": 4, "BEN-11": 3, "BEN-12": 2, "BEN-13": 2, "BEN-14": 4,
-    "BEN-17": 4, "BEN-18": 1,
+    "BEN-16": 4, "BEN-17": 4, "BEN-18": 1,
 }
 NOT_DELIVERED = {
-    "BEN-15": "snapshots", "BEN-16": "goals",
+    "BEN-15": "snapshots",
 }
 
 
@@ -249,6 +249,24 @@ def moving_tasks(tasks):
         raise SmokeFailure(f"BEN-14: {text!r}")
 
 
+def sprint_task(tasks):
+    """A sprint with a goal; ending it by keys proves that it ran."""
+    keys = tasks.keys
+
+    def sprint(task):
+        task.key("ctrl+shift+o", "action win.goals", "focus goals")
+        task.key("Return")
+        task.text("250")
+        task.key("Return", "focus editor")
+
+    tasks.run("BEN-16", sprint)
+    tasks.writes_on("BEN-16", "xi")
+    # Without a sprint the first button would open its page, and the focus would stay.
+    keys.press("to the sprint", "ctrl+shift+o", "focus goals", visible=False)
+    keys.press("end it", "Return", "focus editor", visible=False)
+    tasks.writes_on("BEN-16, ended", "omicron")
+
+
 def export_task(tasks):
     """The export, with the file chooser of GTK in place of the desktop's."""
     def focus(name):
@@ -319,7 +337,7 @@ def run(binary, root):
     with smoke.running_app(command, env, cwd=home):
         report.wait("start", 0, ["ready", "books 2"], smoke.STARTUP_TIMEOUT)
         smoke.focus_window()
-        for part in (writing_tasks, spelling_tasks, moving_tasks, export_task, return_tasks):
+        for part in (writing_tasks, spelling_tasks, moving_tasks, sprint_task, export_task, return_tasks):
             part(tasks)
     for name in LIMITS:
         print(f"{name}: {tasks.taken.get(name, '-')} of {LIMITS[name]}")

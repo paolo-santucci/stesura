@@ -2,7 +2,7 @@
 //!
 //! Only the toggle scenario prints (its golden line); the others panic on a
 //! failed check. The Features page and its switch are driven with the fixture, or
-//! checked to be absent; `smoke/cards.rs` and `smoke/page_views.rs`
+//! checked to be absent; `smoke/cards.rs`, `smoke/goals.rs` and `smoke/page_views.rs`
 //! switch the modules of the other builds.
 
 #[cfg(any(
@@ -11,6 +11,7 @@
         feature = "cards",
         feature = "focus-mode",
         feature = "footnotes",
+        feature = "goals",
         feature = "page-views"
     ))
 ))]
@@ -25,6 +26,7 @@ mod state;
         feature = "cards",
         feature = "focus-mode",
         feature = "footnotes",
+        feature = "goals",
         feature = "page-views"
     ))
 ))]
@@ -42,6 +44,7 @@ pub(super) fn run_all() {
             feature = "cards",
             feature = "focus-mode",
             feature = "footnotes",
+            feature = "goals",
             feature = "page-views"
         ))
     ))]
@@ -57,6 +60,7 @@ pub(super) fn run_all() {
             feature = "cards",
             feature = "focus-mode",
             feature = "footnotes",
+            feature = "goals",
             feature = "page-views"
         ))
     ))]

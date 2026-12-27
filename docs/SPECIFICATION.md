@@ -703,7 +703,7 @@ Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa
 | ID | Questione | Requisiti |
 |---|---|---|
 | Q-01 | In parte risolta il 26/12: un’elisione è una parola; contano capitoli, prologo ed epilogo, non pagine editoriali, titoli delle parti e note a piè di pagina. Restano aperti parole con trattino, numeri e box LitRPG. | GOA-01, GOA-03, TIT-05 |
-| Q-02 | In parte risolta il 26/12: il giorno comincia alle 4:00 ora locale. Resta aperta l’unione dei conteggi tra dispositivi su libreria sincronizzata. | GOA-01…03, STO-07 |
+| Q-02 | Risolta: il giorno comincia alle 4:00 ora locale (decisione 26/12); ogni dispositivo scrive un file proprio e le parole di un giorno sono la somma dei file (assunzione del 27/12, Milestone 14). | GOA-01…03, STO-07 |
 | Q-03 | Ambito e durata della cronologia Undo: una per libro attraverso tutte le viste? Sopravvive al riavvio? | STO-10, DOC-07 |
 | Q-04 | Risolta il 26/12: nella 1.0 una finestra e un libro alla volta. | UX-01, STO-04 |
 | Q-05 | Risolta nel lane 13-G, salvo l’ultimo punto. Backup nella libreria, cartella modificabile (26/12). Il nome dello ZIP porta un identificativo del dispositivo e ogni dispositivo ruota solo i propri; la cartella di uno snapshot porta l’ora UTC e un codice casuale. Resta aperta la protezione degli snapshot, che per STO-06 sono esclusi dal backup: una copia della cartella della libreria li comprende. | STO-06…08, STO-11 |

@@ -10,6 +10,7 @@ use stesura_core::storage::{Manifest, ShelfPlace};
 use uuid::Uuid;
 
 use super::commands::Step;
+use super::word_counts::WordsLine;
 use super::{drag, keys, shelf_name};
 use crate::ui::cover::{Cover, HEIGHT, WIDTH};
 use crate::ui::window::Workspace;
@@ -19,9 +20,9 @@ pub(super) struct Tile {
     pub(super) id: Uuid,
     pub(super) shelf: Uuid,
     pub(super) button: gtk::Button,
-    /// The label of the words, filled once they are counted; `None` for a book that
+    /// The line of the words, filled once they are counted; `None` for a book that
     /// needs recovery, whose label says so.
-    pub(super) words: Option<gtk::Label>,
+    pub(super) words: Option<WordsLine>,
     /// Title and author in lower case.
     pub(super) search_text: String,
 }
@@ -67,6 +68,13 @@ impl Tile {
         content.append(&picture);
         content.append(&name);
         content.append(&words);
+        // The words say it: the bar is a picture of them.
+        let goal = gtk::ProgressBar::builder()
+            .margin_top(6)
+            .visible(false)
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .build();
+        content.append(&goal);
         let button = gtk::Button::builder()
             .child(&content)
             .valign(gtk::Align::Start)
@@ -106,7 +114,10 @@ impl Tile {
             id,
             shelf,
             button,
-            words: (!needs_recovery).then_some(words),
+            words: (!needs_recovery).then_some(WordsLine {
+                label: words,
+                bar: goal,
+            }),
             search_text: format!("{title} {author}").to_lowercase(),
         }
     }

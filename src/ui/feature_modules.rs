@@ -24,6 +24,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::cards::UI,
     #[cfg(feature = "footnotes")]
     super::footnotes::UI,
+    #[cfg(feature = "goals")]
+    super::goals::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
     #[cfg(feature = "focus-mode")]

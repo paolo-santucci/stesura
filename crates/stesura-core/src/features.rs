@@ -14,6 +14,8 @@ mod fixture;
 mod focus_mode;
 #[cfg(feature = "footnotes")]
 mod footnotes;
+#[cfg(feature = "goals")]
+mod goals;
 #[cfg(feature = "page-views")]
 mod page_views;
 
@@ -22,6 +24,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     cards::DESCRIPTOR,
     #[cfg(feature = "footnotes")]
     footnotes::DESCRIPTOR,
+    #[cfg(feature = "goals")]
+    goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
     page_views::DESCRIPTOR,
     #[cfg(feature = "focus-mode")]
@@ -32,7 +36,12 @@ const COMPILED: &[FeatureDescriptor] = &[
 
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
-#[cfg(any(feature = "focus-mode", feature = "footnotes", feature = "page-views"))]
+#[cfg(any(
+    feature = "focus-mode",
+    feature = "footnotes",
+    feature = "goals",
+    feature = "page-views"
+))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
 }
@@ -300,6 +309,7 @@ mod tests {
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
+        feature = "goals",
         feature = "page-views"
     )))]
     #[test]
@@ -321,6 +331,7 @@ mod tests {
         let built = [
             ("cards", cfg!(feature = "cards")),
             ("footnotes", cfg!(feature = "footnotes")),
+            ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
             ("fixture", cfg!(feature = "fixture")),

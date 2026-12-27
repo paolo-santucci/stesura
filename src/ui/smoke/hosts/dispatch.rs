@@ -13,6 +13,7 @@ use crate::ui::hosts::menu_host::{MenuEntry, MenuHost};
 use crate::ui::hosts::offer_host::OfferHost;
 use crate::ui::hosts::page_host::PageHost;
 use crate::ui::hosts::slots::{MAIN_MENU, ROW_MENU};
+use crate::ui::hosts::status_host::StatusHost;
 use crate::ui::hosts::view_host::{ViewHost, ViewItem};
 use crate::ui::hosts::{BookHosts, HostError, HostItem, HostsReport, Owner};
 use crate::ui::manuscript_view::ManuscriptView;
@@ -37,6 +38,7 @@ fn hosts() -> BookHosts {
         sections: OfferHost::new(),
         footnotes: OfferHost::new(),
         aids: AidHost::default(),
+        status: StatusHost::default(),
     }
 }
 

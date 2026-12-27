@@ -74,6 +74,16 @@ pub(crate) fn parse_utc(text: &str) -> Option<i64> {
     (utc_text(total) == text).then_some(total)
 }
 
+/// The day `days` before `day`; `None` before the year 1.
+pub(crate) fn days_before(day: CutDate, days: u32) -> Option<CutDate> {
+    let (year, month, day) = civil_from_days(days_from_civil(day) - i64::from(days));
+    CutDate::new(
+        u16::try_from(year).ok()?,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )
+}
+
 /// The Gregorian date `days` after 1970-01-01 (H. Hinnant, `civil_from_days`).
 /// Years are counted from 1 March, so that the leap day ends a year.
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
@@ -131,6 +141,15 @@ mod tests {
             let seconds = days * SECONDS_PER_DAY;
             assert_eq!(parse_utc(&utc_text(seconds)), Some(seconds));
         }
+    }
+
+    #[test]
+    fn a_day_before_another_crosses_months_and_years() {
+        let day = |year, month, day| CutDate::new(year, month, day).unwrap();
+        assert_eq!(days_before(day(2027, 1, 1), 0), Some(day(2027, 1, 1)));
+        assert_eq!(days_before(day(2027, 1, 1), 1), Some(day(2026, 12, 31)));
+        assert_eq!(days_before(day(2028, 3, 1), 1), Some(day(2028, 2, 29)));
+        assert_eq!(days_before(day(1, 1, 1), 1), None);
     }
 
     #[test]

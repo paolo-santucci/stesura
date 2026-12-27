@@ -40,6 +40,8 @@ pub(in crate::ui) struct FeaturesContext {
     pub(in crate::ui) hosts: Rc<dyn Fn() -> Option<BookHosts>>,
     /// Presents a toast; the window shows it over the dialog.
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// Runs after a feature was turned on or off.
+    pub(in crate::ui) changed: Rc<dyn Fn()>,
     /// How many times a row handler ran a toggle; a revert must not add one.
     pub(in crate::ui) handler_runs: Rc<Cell<u32>>,
 }
@@ -119,6 +121,7 @@ fn feature_row(
             hosts: hosts.as_ref(),
         };
         let Err(error) = state.set(feature.id, row.is_active(), &toggle) else {
+            (context.changed)();
             return;
         };
         // The row goes back to the stored position; the handler is blocked for

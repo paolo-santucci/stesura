@@ -17,6 +17,7 @@ shadows or focus handling by a shell.
 """
 import argparse
 import contextlib
+import datetime
 import os
 from pathlib import Path
 import struct
@@ -115,7 +116,7 @@ MARKED_WORDS = "the steps with a lantern"
 REMINDER = "Check the ferry timetable for 1958: did it still stop at Capraia?"
 
 
-# The end of the chapter of mockup 30, with the fourth and the fifth footnote of the book.
+# The end of the chapter of mockup 35, with the fourth and the fifth footnote of the book.
 MORNING = (
     "By midnight the sea had flattened into something like glass. The engine thudded under his "
     "feet, patient as a heart, and the island fell away behind them until it was only a smudge "
@@ -469,6 +470,41 @@ def about(_book):
     press("F10", "Up", "Return")
 
 
+def goals_popover(_book):
+    """The goals, from the status in the corner."""
+    manuscript(False, False)
+    press("ctrl+shift+o")
+
+
+def sprint_page(book):
+    goals_popover(book)
+    press("Return")
+
+
+def sprint(book, words, written):
+    """A sprint of `words`, of which `written` are there."""
+    sprint_page(book)
+    xdotool("type", str(words))
+    press("Return", "End")
+    xdotool("type", "--delay", "20", " lamp" * written)
+    # The save, then the count that follows it.
+    time.sleep(3 * SETTLE)
+
+
+def running_sprint(book):
+    sprint(book, 50, 31)
+    press("ctrl+shift+o")
+
+
+def finished_sprint(book):
+    sprint(book, 12, 12)
+
+
+def goals_dialog(book):
+    goals_popover(book)
+    press("Tab", "Return")
+
+
 def full_screen(_book):
     manuscript(False, False)
     press("F11")
@@ -537,6 +573,7 @@ STATES = {
     "10": find,
     "11": placeholder,
     "12": main_menu,
+    "13": goals_popover,
     "14": notes,
     "15": outline,
     "16": outline_list,
@@ -552,7 +589,12 @@ STATES = {
     "26": irreversible,
     "27": narrow,
     "28": narrow_book_pane,
-    "30": footnote,
+    "30": goals_popover,
+    "31": sprint_page,
+    "32": running_sprint,
+    "33": goals_dialog,
+    "34": finished_sprint,
+    "35": footnote,
 }
 
 
@@ -583,25 +625,42 @@ FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
-# The mockups drawn with the Corkboard enabled; they need a build that has it.
-CARDS = ("01", "15", "16")
-# The mockups drawn with Focus Mode enabled; they need a build that has it.
+# The modules each screen is drawn with; they need a build that has them.
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
-# What the author chose of it.
+GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
+# What the author chose of Focus Mode.
 FOCUS_LOOK = {
     "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',
     "12": "typewriter_scrolling = true\n",
     "22": "typewriter_scrolling = true\n",
     "focus-paragraph": "focus_mode = true\n",
 }
-# The mockup of the footnotes, and the modules its build has on.
-FOOTNOTES = "30"
-# The modules the build of a screen has on.
+# The mockup of the footnotes.
+FOOTNOTES = "35"
 MODULES = {
-    **dict.fromkeys(CARDS, ("cards",)), **dict.fromkeys(FOCUS, ("focus-mode",)),
-    FOOTNOTES: ("footnotes",), "pages": ("page-views",),
-    "footnotes-pages": ("footnotes", "page-views"), "footnotes-pages-first": ("footnotes", "page-views"),
+    **dict.fromkeys(FOCUS, ("focus-mode",)),
+    **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(("15", "16"), ("cards",)),
+    "01": ("cards", "goals"), "pages": ("page-views",),
+    FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
+    "footnotes-pages-first": ("footnotes", "page-views"),
 }
+
+
+def seed_goals(library, books):
+    """The goals of the mockups, and the last thirty days of the first book."""
+    (library / "goals.toml").write_text("schema_version = 1\nwords_a_day = 2000\n", encoding="utf-8")
+    # A writing day begins at four in the morning.
+    today = (datetime.datetime.now() - datetime.timedelta(hours=4)).date()
+    days = {today - datetime.timedelta(days=ago): (ago * 733) % 2600 for ago in range(1, 30) if ago % 5}
+    days[today] = 1240
+    for book, goal in books.items():
+        (book / "progress").mkdir()
+        (book / "progress" / "goal.toml").write_text(
+            f"schema_version = 2\nwords = {goal}\n", encoding="utf-8")
+    lines = [f"{day} = {words}" for day, words in sorted(days.items())]
+    # The file of another computer of the author.
+    (next(iter(books)) / "progress" / "0000000a.toml").write_text(
+        "\n".join(["schema_version = 2", "", "[days]", *lines]) + "\n", encoding="utf-8")
 
 
 def capture(number, binary, output, display, framebuffer):
@@ -614,10 +673,18 @@ def capture(number, binary, output, display, framebuffer):
         book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
-        if number in MODULES:
-            switches = "".join(f"{module} = true\n" for module in MODULES[number])
-            enabled = f"schema_version = 1\n\n[features]\n{switches}"
-            (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
+        library = book.parent.parent
+        modules = MODULES.get(number, ())
+        if modules:
+            enabled = "".join(f"{name} = true\n" for name in modules)
+            (library / "library.toml").write_text(
+                f"schema_version = 1\n\n[features]\n{enabled}", encoding="utf-8"
+            )
+        if "goals" in modules:
+            goals = {book: 6000}
+            for title, _, words in SHELF[:1] if number in SHELVES else ():
+                goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
+            seed_goals(library, goals)
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -662,22 +729,13 @@ def main(argv=None):
     parser.add_argument("--only", default=",".join(STATES), help="mockup numbers, comma separated")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--focus-binary", type=Path, default=ROOT / "target/focus/debug/stesura",
-        help="a build with --features focus-mode, for the mockups with Focus Mode",
-    )
-    parser.add_argument(
-        "--cards-binary", type=Path, default=ROOT / "target/cards/debug/stesura",
-        help="a build with --features cards, for the mockups with the Corkboard",
-    )
-    parser.add_argument(
-        "--footnotes-binary", type=Path, default=ROOT / "target/footnotes/debug/stesura",
-        help="a build with --features footnotes, for the mockup of a footnote",
+        "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
+        help="a build with --features cards,focus-mode,footnotes,goals,page-views, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)
     for number in arguments.only.split(","):
-        builds = {**dict.fromkeys(FOCUS, arguments.focus_binary), FOOTNOTES: arguments.footnotes_binary}
-        builds.update(dict.fromkeys(CARDS, arguments.cards_binary))
+        builds = dict.fromkeys(MODULES, arguments.modules_binary)
         binary = builds.get(number, arguments.binary)
         with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
             capture(number, binary.resolve(), arguments.output, display, framebuffer)

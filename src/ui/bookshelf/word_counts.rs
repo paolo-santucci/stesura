@@ -1,21 +1,46 @@
 //! The words under the covers, counted away from the main thread: a long book on a
-//! slow disk must not hold the shelf.
+//! slow disk must not hold the shelf. With the goals on, the words stand beside those
+//! the book should have, over a bar (GOA-01, mockup 18).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use gtk::prelude::*;
 use gtk::{gio, glib};
+use stesura_core::progress::fraction;
 use stesura_core::storage::{BookStamp, Library};
 use uuid::Uuid;
 
-use crate::ui::corner_status::words_label;
+use gettextrs::ngettext;
+
+use crate::ui::corner_status::{grouped, words_label};
 
 /// What was counted last, for the files as they were then.
 #[derive(Clone)]
 struct Counted {
     stamp: BookStamp,
     words: usize,
+    /// The goal of the book. The stamp does not cover it, so it is read each time.
+    goal: Option<u32>,
+}
+
+/// Where a tile shows its words. Cloning shares the widgets.
+#[derive(Clone)]
+pub(super) struct WordsLine {
+    pub(super) label: gtk::Label,
+    /// How much of the goal is written; hidden without one.
+    pub(super) bar: gtk::ProgressBar,
+}
+
+impl WordsLine {
+    fn show(&self, counted: &Counted) {
+        let words = u64::try_from(counted.words).unwrap_or(u64::MAX);
+        self.label.set_label(&text(words, counted.goal));
+        self.bar.set_visible(counted.goal.is_some());
+        let reached = counted.goal.map_or(0.0, |goal| fraction(words, goal));
+        self.bar.set_fraction(reached);
+    }
 }
 
 /// The counts of the shelf. Cloning shares them.
@@ -27,12 +52,16 @@ pub(super) struct WordCounts {
 }
 
 impl WordCounts {
-    /// Fills the label of each book: at once with the last count, then with the count
-    /// of the files as they are. A book that cannot be read keeps its label.
-    pub(super) fn show(&self, library: &Library, books: Vec<(Uuid, gtk::Label)>) {
-        for (id, label) in &books {
+    /// Fills the line of each book: at once with the last count, then with the count
+    /// of the files as they are, and with the goal of the book when `with_goals`. A
+    /// book that cannot be read keeps its line.
+    pub(super) fn show(&self, library: &Library, books: Vec<(Uuid, WordsLine)>, with_goals: bool) {
+        for (id, line) in &books {
             if let Some(counted) = self.known.borrow().get(id) {
-                label.set_label(&text(counted.words));
+                line.show(&Counted {
+                    goal: counted.goal.filter(|_| with_goals),
+                    ..counted.clone()
+                });
             }
         }
         let request = self.request.get() + 1;
@@ -40,14 +69,15 @@ impl WordCounts {
         let (this, library) = (self.clone(), library.clone());
         glib::spawn_future_local(async move {
             // One book at a time: the disk is shared with the autosave.
-            for (id, label) in books {
+            for (id, line) in books {
                 let (library, before) = (library.clone(), this.known.borrow().get(&id).cloned());
-                let counted = gio::spawn_blocking(move || count(&library, id, before)).await;
+                let counted =
+                    gio::spawn_blocking(move || count(&library, id, before, with_goals)).await;
                 if this.request.get() != request {
                     return;
                 }
                 if let Ok(Some(counted)) = counted {
-                    label.set_label(&text(counted.words));
+                    line.show(&counted);
                     this.known.borrow_mut().insert(id, counted);
                 }
             }
@@ -55,19 +85,40 @@ impl WordCounts {
     }
 }
 
-/// The words of book `id`, counted again only when its files changed.
-fn count(library: &Library, id: Uuid, before: Option<Counted>) -> Option<Counted> {
+/// The words of book `id`, counted again only when its files changed, and its goal. A
+/// goal that cannot be read is none: the book says why when it is opened.
+fn count(
+    library: &Library,
+    id: Uuid,
+    before: Option<Counted>,
+    with_goals: bool,
+) -> Option<Counted> {
+    let goal = with_goals.then(|| library.book_goal(id).ok()?).flatten();
     let stamp = library.book_stamp(id).ok()?;
-    if before
-        .as_ref()
-        .is_some_and(|counted| counted.stamp == stamp)
-    {
-        return before;
-    }
-    let words = library.book_words(id).ok()?;
-    Some(Counted { stamp, words })
+    let words = match before {
+        Some(counted) if counted.stamp == stamp => counted.words,
+        _ => library.book_words(id).ok()?,
+    };
+    Some(Counted { stamp, words, goal })
 }
 
-fn text(words: usize) -> String {
-    words_label(u64::try_from(words).unwrap_or(u64::MAX))
+/// `48,312 / 80,000 words`, or `48,312 words` without a goal.
+fn text(words: u64, goal: Option<u32>) -> String {
+    let Some(goal) = goal else {
+        return words_label(words);
+    };
+    ngettext("{count} / {goal} word", "{count} / {goal} words", goal)
+        .replace("{count}", &grouped(words))
+        .replace("{goal}", &grouped(goal.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text;
+
+    #[test]
+    fn the_words_stand_beside_the_goal() {
+        assert_eq!(text(48_312, None), "48,312 words");
+        assert_eq!(text(48_312, Some(80_000)), "48,312 / 80,000 words");
+    }
 }

@@ -1,13 +1,24 @@
 //! A paragraph cut into its words, each with its own marks, so that Typst can
 //! count how many of them stand beside a large initial.
 
-use super::{function, literal};
+use super::{footnote, function, literal};
 use crate::document::model::{Inline, Mark};
 
-/// The text of `content` that reaches the page, without its marks.
+/// A printed part of a paragraph.
+pub(super) enum Run<'a> {
+    Text(&'a str),
+    /// The number of a footnote with this content.
+    Footnote(&'a [Inline]),
+}
+
+/// The text of `content` that reaches the page, without its marks. The number of a
+/// footnote is one U+FFFC, as in the visible text.
 pub(super) fn printed_text(content: &[Inline]) -> String {
     let mut text = String::new();
-    each_run(content, &mut Vec::new(), &mut |run, _| text.push_str(run));
+    each_run(content, &mut Vec::new(), &mut |run, _| match run {
+        Run::Text(run) => text.push_str(run),
+        Run::Footnote(_) => text.push('\u{FFFC}'),
+    });
     text
 }
 
@@ -25,6 +36,19 @@ pub(super) fn words(content: &[Inline], skipped: usize) -> Vec<Word> {
     let mut words = vec![Word::default()];
     let mut place = 0;
     each_run(content, &mut Vec::new(), &mut |run, marks| {
+        let run = match run {
+            Run::Text(run) => run,
+            // The number belongs to the word before it.
+            Run::Footnote(note) => {
+                if words.last().is_some_and(|word| !word.space.is_empty()) {
+                    words.push(Word::default());
+                }
+                if let Some(word) = words.last_mut() {
+                    word.letters.push_str(&in_marks(footnote(note), marks));
+                }
+                return;
+            }
+        };
         for part in run.split_inclusive(' ') {
             let length = part.chars().count();
             let start = part
@@ -52,24 +76,30 @@ pub(super) fn words(content: &[Inline], skipped: usize) -> Vec<Word> {
 }
 
 /// `text` as a literal inside `marks`, outermost first; empty for no text.
-fn marked(text: &str, marks: &[Mark]) -> String {
+pub(super) fn marked(text: &str, marks: &[Mark]) -> String {
     if text.is_empty() {
         return String::new();
     }
-    marks
-        .iter()
-        .rev()
-        .fold(format!("#{}", literal(text)), |markup, mark| {
-            format!("#{}[{markup}]", function(*mark))
-        })
+    in_marks(format!("#{}", literal(text)), marks)
 }
 
-/// Calls `visit` with each run of printed text and the marks around it, outermost
+/// `markup` inside `marks`, outermost first.
+fn in_marks(markup: String, marks: &[Mark]) -> String {
+    marks.iter().rev().fold(markup, |markup, mark| {
+        format!("#{}[{markup}]", function(*mark))
+    })
+}
+
+/// Calls `visit` with each printed run and the marks around it, outermost
 /// first.
-fn each_run(content: &[Inline], marks: &mut Vec<Mark>, visit: &mut impl FnMut(&str, &[Mark])) {
+pub(super) fn each_run(
+    content: &[Inline],
+    marks: &mut Vec<Mark>,
+    visit: &mut impl FnMut(Run<'_>, &[Mark]),
+) {
     for inline in content {
         match inline {
-            Inline::Text(text) => visit(text, marks),
+            Inline::Text(text) => visit(Run::Text(text), marks),
             Inline::Marked(mark, children) => {
                 marks.push(*mark);
                 each_run(children, marks, visit);
@@ -77,7 +107,8 @@ fn each_run(content: &[Inline], marks: &mut Vec<Mark>, visit: &mut impl FnMut(&s
             }
             Inline::Span(_, children) => each_run(children, marks, visit),
             Inline::Placeholder { .. } | Inline::Anchor(_) => {}
-            Inline::Unknown(unknown) => visit(unknown.raw(), marks),
+            Inline::Footnote(words) => visit(Run::Footnote(words), marks),
+            Inline::Unknown(unknown) => visit(Run::Text(unknown.raw()), marks),
         }
     }
 }

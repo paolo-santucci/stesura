@@ -12,6 +12,7 @@
 //! | `geometry` | where the pages lie on the desk |
 //! | `display` | what a paragraph shows for each character of the text |
 //! | `typeset` | the lines of a paragraph, set with Pango |
+//! | `footnotes` | the footnotes after the last line of a chapter |
 //! | `chapter`, `book` | the pages of a chapter and of the book |
 //! | `view` | the widget: its state, layout, scroll and headings |
 //! | `sketches` | the sketches of the sections, over the text |
@@ -23,6 +24,7 @@ mod chapter;
 mod compose;
 mod display;
 mod draw;
+mod footnotes;
 mod geometry;
 mod input;
 mod pointer;

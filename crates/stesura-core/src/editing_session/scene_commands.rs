@@ -172,6 +172,43 @@ impl EditingSession {
         self.mark_dirty();
         EditOutcome::Applied { caret, report }
     }
+
+    /// Records that the atomic inline at `at` says something else: it keeps its
+    /// place, and its one scalar is drawn again. With `completes`, the change belongs
+    /// to the entry that inserted it, when that is still the latest.
+    pub(super) fn record_atom_change(
+        &mut self,
+        current: &Arc<ChapterDocument>,
+        edited: ChapterDocument,
+        at: Position,
+        completes: bool,
+    ) -> EditOutcome {
+        let before = self.live.clone();
+        self.live.replace_shared(current, &Arc::new(edited));
+        self.identify.insert(at.chapter);
+        self.deletion_run = None;
+        let changes = vec![ChapterChange {
+            chapter: at.chapter,
+            old: at.offset..at.offset + 1,
+            new_len: 1,
+        }];
+        let caret = Position {
+            chapter: at.chapter,
+            offset: at.offset + 1,
+        };
+        let report = ChangeReport {
+            chapters: changes.clone(),
+            structure_changed: false,
+        };
+        if !(completes && self.history.amend_latest(&before, &self.live)) {
+            let after = self.live.clone();
+            let when = self.clock.now().saturating_duration_since(self.origin);
+            let step = vec![Step::Text { before, after }];
+            self.history.record_group(step, caret, caret, changes, when);
+        }
+        self.mark_dirty();
+        EditOutcome::Applied { caret, report }
+    }
 }
 
 #[cfg(test)]

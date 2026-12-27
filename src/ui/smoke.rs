@@ -13,6 +13,7 @@ mod fast_input;
 mod find;
 #[cfg(feature = "focus-mode")]
 mod focus_mode;
+mod footnotes;
 #[cfg(feature = "goals")]
 mod goals;
 mod hosts;
@@ -148,6 +149,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     closed_book::run_all();
     page_kinds::run_all();
     author_tools::run_all();
+    footnotes::run_all();
     snapshots::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::document::model::{DarlingId, NoteId};
-use crate::document::{CutDate, DarlingKind, NoteRole, NoteTarget};
+use crate::document::{CutDate, DarlingKind, FootnoteWords, NoteRole, NoteTarget};
 use crate::storage::journal_fault as fault;
 use std::time::Duration;
 
@@ -159,6 +159,94 @@ fn an_edit_between_insertion_and_reminder_keeps_the_steps_apart() {
     let _ = desk.session.set_reminder(id, "nota").unwrap();
     assert!(undo(&mut desk.session));
     assert_eq!(desk.texts(), ["xuno\u{FFFC} due"]);
+}
+
+// Footnotes.
+
+/// The number, the place and the words of each footnote of the book.
+fn footnotes(desk: &Desk) -> Vec<(usize, Position, String)> {
+    let footnotes = desk.session.manuscript().footnotes().into_iter();
+    footnotes
+        .map(|note| (note.number, note.at, note.words.text()))
+        .collect()
+}
+
+#[test]
+fn a_footnote_and_its_first_words_are_one_undo_step() {
+    let mut desk = desk(&["uno due"]);
+    let at = desk.at(0, 3);
+    let outcome = desk.session.insert_footnote(at).unwrap();
+    assert_eq!(caret_of(outcome), Some(desk.at(0, 4)));
+    let words = FootnoteWords::plain(" vedi\n qui ");
+    let _ = desk.session.set_footnote(at, &words).unwrap();
+    assert_eq!(footnotes(&desk), [(1, at, "vedi  qui".to_owned())]);
+    let same = FootnoteWords::plain("vedi  qui");
+    assert_eq!(
+        desk.session.set_footnote(at, &same).unwrap(),
+        EditOutcome::Unchanged
+    );
+    assert!(undo(&mut desk.session));
+    assert_eq!(desk.texts(), ["uno due"]);
+    assert!(redo(&mut desk.session));
+    assert_eq!(footnotes(&desk)[0].2, "vedi  qui");
+}
+
+#[test]
+fn an_edit_between_a_footnote_and_its_words_keeps_the_steps_apart() {
+    let mut desk = desk(&["uno due"]);
+    let at = desk.at(0, 3);
+    let _ = desk.session.insert_footnote(at).unwrap();
+    let end = desk.at(0, 8);
+    edit(&mut desk.session, end, end, "x");
+    desk.session.close_group();
+    let _ = desk
+        .session
+        .set_footnote(at, &FootnoteWords::plain("n"))
+        .unwrap();
+    assert!(undo(&mut desk.session));
+    assert_eq!(desk.texts(), ["uno\u{FFFC} duex"]);
+    assert_eq!(footnotes(&desk)[0].2, "");
+}
+
+#[test]
+fn footnotes_follow_their_text_and_are_counted_through_the_book() {
+    let mut desk = desk(&["a^[uno] b^[due] c", "d^[tre]"]);
+    let chapter = desk.chapters[0];
+    run(
+        &mut desk.session,
+        StructuralRequest::Split { chapter, offset: 4 },
+    );
+    let seen: Vec<_> = footnotes(&desk).into_iter().map(|n| (n.0, n.2)).collect();
+    let expected = [(1, "uno"), (2, "due"), (3, "tre")];
+    assert_eq!(seen, expected.map(|(n, words)| (n, words.to_owned())));
+}
+
+#[test]
+fn a_removed_footnote_waits_in_the_darlings_and_goes_back_to_its_place() {
+    let mut desk = desk(&["Il ponte vecchio^[del *Trecento*] sul fiume."]);
+    let at = desk.at(0, 16);
+    let _ = desk.session.remove_footnote(at, day()).unwrap();
+    assert_eq!(desk.texts(), ["Il ponte vecchio sul fiume."]);
+    let darling = desk.session.manuscript().items().darlings()[0].clone();
+    assert_eq!(darling.reading_text(), "[del Trecento]");
+    restored(desk.session.restore_darling(darling.id, None).unwrap());
+    assert_eq!(footnotes(&desk), [(1, at, "del Trecento".to_owned())]);
+    // One Undo for the restore and one for the removal.
+    assert!(undo(&mut desk.session));
+    assert!(undo(&mut desk.session));
+    assert_eq!(footnotes(&desk).len(), 1);
+    assert!(desk.darlings().is_empty());
+}
+
+#[test]
+fn a_footnote_without_words_leaves_no_darling() {
+    let mut desk = desk(&["uno due"]);
+    let at = desk.at(0, 3);
+    let _ = desk.session.insert_footnote(at).unwrap();
+    let _ = desk.session.remove_footnote(at, day()).unwrap();
+    assert_eq!(desk.texts(), ["uno due"]);
+    assert!(desk.darlings().is_empty());
+    assert!(desk.session.remove_footnote(at, day()).is_err());
 }
 
 #[test]

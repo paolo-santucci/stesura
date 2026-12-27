@@ -62,8 +62,8 @@ const MAX_DESTINATION_LEN: usize = 2048;
 /// nodes with their canonical spellings (unknown nodes as raw bytes) gives
 /// back `text` exactly.
 ///
-/// Nesting is bounded: a mark never nests in itself, so the recursion is at
-/// most four levels deep whatever the input.
+/// Nesting is bounded: neither a mark, a span nor a note nests in itself, so the
+/// recursion is at most ten levels deep whatever the input.
 pub(super) fn parse_inline(text: &str) -> Vec<Inline> {
     let scanner = Scanner {
         text,
@@ -214,6 +214,7 @@ impl Scanner<'_> {
             '\n' | '\r' | '\0' | '\u{FFFC}' => return None,
             '~' if rest.starts_with("~~") => return None,
             '!' if self.link_len(pos + 1, end).is_some() => return None,
+            '^' if self.footnote_close(pos, end).is_some() => return None,
             _ => (ch.len_utf8(), ch),
         };
         Some(Token {
@@ -308,6 +309,7 @@ impl Scanner<'_> {
             '~' => self.strike(pos, end, ancestors),
             '_' => (self.underscore(pos, end), None),
             '[' => self.bracket(pos, end, ancestors),
+            '^' => self.footnote(pos, end, ancestors),
             '!' => (self.link_len(pos + 1, end).map_or(1, |len| len + 1), None),
             '\u{60}' => (self.code_span(pos, end), None),
             '<' => (self.angle(pos, end), None),
@@ -434,6 +436,36 @@ impl Scanner<'_> {
             .map_or(fallback, |closer| closer + delimiter.len() - pos)
     }
 
+    /// Byte index of the `]` that closes the inline note `^[words]` at `pos`, or
+    /// `None` when Pandoc reads no note there: the bracket has no partner, or
+    /// something that belongs to a link or a span follows it.
+    fn footnote_close(&self, pos: usize, end: usize) -> Option<usize> {
+        if !self.text[pos..end].starts_with("^[") {
+            return None;
+        }
+        let close = self.brackets.get(&(pos + 1)).copied()?;
+        let follows = self.text[close + 1..].chars().next();
+        (close < end && !matches!(follows, Some('[' | '(' | '{'))).then_some(close)
+    }
+
+    /// An inline note, taken whole. The words of a note are a text of their own, so
+    /// no mark around it counts inside. One whose words the model refuses is
+    /// unknown source, and so is a note inside a note, which is not scanned: that
+    /// bounds the recursion.
+    fn footnote(&self, pos: usize, end: usize, ancestors: &[Open]) -> (usize, Option<Inline>) {
+        let Some(close) = self.footnote_close(pos, end) else {
+            return (1, None);
+        };
+        let len = close + 1 - pos;
+        if ancestors.contains(&Open::Footnote) {
+            return (len, None);
+        }
+        let words = self.scan(pos + 2, close, &[Open::Footnote]);
+        let checked = Paragraph::new(ParagraphStyle::Body, vec![Inline::Footnote(words)]).ok();
+        let node = checked.and_then(|paragraph| paragraph.content().first().cloned());
+        (len, node)
+    }
+
     /// The constructs that start with `[`: footnote reference, link, placeholder,
     /// anchor, underline, generic span and attribute blocks the model reserves.
     fn bracket(&self, pos: usize, end: usize, ancestors: &[Open]) -> (usize, Option<Inline>) {
@@ -449,6 +481,8 @@ impl Scanner<'_> {
         // Pandoc reads `[^ x]` as text: a footnote label has no whitespace.
         if close > pos + 2
             && self.text[pos + 1..].starts_with('^')
+            // `[^[note] words]` is a bracket that opens with an inline note.
+            && !self.text[pos + 2..].starts_with('[')
             && !self.text[pos + 2..close].contains(char::is_whitespace)
         {
             return (after - pos, None);
@@ -654,6 +688,8 @@ enum Open {
     Mark(Mark),
     /// A generic span, which may not open again inside itself.
     Span,
+    /// An inline note, whose words are a text of their own.
+    Footnote,
 }
 
 /// The two marks spelled with stars, by the width of their delimiter.
@@ -806,6 +842,7 @@ mod tests {
                             | Inline::Placeholder { .. }
                             | Inline::Anchor(_),
                         ) => Some('['),
+                        Some(Inline::Footnote(_)) => Some('^'),
                         Some(Inline::Unknown(raw)) => raw.raw().chars().next(),
                         Some(Inline::Text(_)) | None => after,
                     };
@@ -855,6 +892,11 @@ mod tests {
                 }
                 Inline::Anchor(id) => {
                     out.push_str(&format!("[]{{#a-{}}}", id.uuid().hyphenated()));
+                }
+                Inline::Footnote(words) => {
+                    out.push_str("^[");
+                    render(words, Some(']'), out);
+                    out.push(']');
                 }
                 Inline::Unknown(raw) => out.push_str(raw.raw()),
             }
@@ -941,6 +983,53 @@ mod tests {
         let nodes = parse_inline(&source);
         assert_eq!(nodes, vec![placeholder("^ x")]);
         assert_well_formed(&source, &nodes);
+    }
+
+    #[test]
+    fn an_inline_note_is_typed_when_its_words_are_text_and_marks() {
+        let note = |words: Vec<Inline>| Inline::Footnote(words);
+        let rows = [
+            ("a^[b]c", vec![text("a"), note(vec![text("b")]), text("c")]),
+            ("^[]", vec![note(vec![])]),
+            (
+                "*a^[*b*]*",
+                vec![marked(
+                    Mark::Emphasis,
+                    vec![
+                        text("a"),
+                        note(vec![marked(Mark::Emphasis, vec![text("b")])]),
+                    ],
+                )],
+            ),
+            (
+                "[^[x]y]{.underline}",
+                vec![marked(
+                    Mark::Underline,
+                    vec![note(vec![text("x")]), text("y")],
+                )],
+            ),
+            ("^[b]\\(c)", vec![note(vec![text("b")]), text("(c)")]),
+        ];
+        for (source, expected) in rows {
+            let nodes = parse_inline(source);
+            assert_eq!(nodes, expected, "{source}");
+            assert_well_formed(source, &nodes);
+        }
+    }
+
+    #[test]
+    fn a_note_the_model_does_not_hold_is_kept_whole() {
+        for source in ["^[a [b](c)]", "^[a ^[b] c]", "^[a [b]{.x}]", "^[a `b`]"] {
+            let kept = Inline::Unknown(UnknownInline::new(source.to_owned()));
+            assert_eq!(parse_inline(source), [kept], "{source}");
+        }
+        // Pandoc reads no note here, and neither does the scanner.
+        for source in ["a^[b](c)", "a^[b][c]", "a^[b]{.x}", "a^[b"] {
+            let nodes = parse_inline(source);
+            assert_well_formed(source, &nodes);
+            let is_note = |node: &Inline| matches!(node, Inline::Footnote(_));
+            assert!(!nodes.iter().any(is_note), "{source}");
+        }
     }
 
     #[test]

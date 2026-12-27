@@ -193,8 +193,8 @@ const GOLDENS: &[(&str, &str)] = &[
         include_str!("../../tests/golden/chapters/alignment.md"),
     ),
     (
-        "foreign_inline_footnote.md",
-        include_str!("../../tests/golden/chapters/foreign_inline_footnote.md"),
+        "footnote.md",
+        include_str!("../../tests/golden/chapters/footnote.md"),
     ),
     (
         "foreign_litrpg_box.md",
@@ -224,10 +224,11 @@ const MODELLED: &[(&str, &str)] = &[
     ("unmarked_break.md", "block:break-unmarked"),
     ("placeholder_empty.md", "inline:placeholder-empty"),
     ("alignment.md", "inline:span"),
+    ("footnote.md", "inline:footnote"),
 ];
 
 /// Number of goldens that pin one preserved foreign syntax each.
-const FOREIGN_GOLDEN_COUNT: usize = 17;
+const FOREIGN_GOLDEN_COUNT: usize = 16;
 
 /// Strings no golden may hold: the first-text spelling of a section marker and the
 /// vocabulary of the sidecar that ADR-15 removed. The removed words are spelled in
@@ -261,6 +262,8 @@ const REQUIRED_KINDS: &[&str] = &[
     "inline:placeholder-text",
     "inline:placeholder-empty",
     "inline:anchor",
+    "inline:footnote",
+    "inline:footnote-empty",
     "inline:unknown",
     "ending:none",
     "ending:newline",
@@ -280,6 +283,8 @@ const REQUIRED_ITEM_KINDS: &[&str] = &[
     "inline:strike",
     "inline:span",
     "inline:nested-mark",
+    "inline:footnote",
+    "inline:footnote-empty",
     "inline:unknown",
     "ending:none",
     "ending:newline",
@@ -296,6 +301,10 @@ const FOREIGN_SNIPPETS: &[&str] = &[
     "see [t](https://example.org) now",
     "![alt](img.png)",
     "note[^1]",
+    "note^[a [link](u)]",
+    "note^[a ^[b] c]",
+    "note^[a](b)",
+    "note^[a][b]{.underline}",
     "a `code` span",
     "<b>html</b> inline",
     "**strong**",
@@ -465,6 +474,13 @@ fn collect_inline_kinds(content: &[Inline], mark_depth: usize, found: &mut BTree
             Inline::Anchor(_) => {
                 found.insert("inline:anchor");
             }
+            Inline::Footnote(words) => {
+                found.insert(if words.is_empty() {
+                    "inline:footnote-empty"
+                } else {
+                    "inline:footnote"
+                });
+            }
             Inline::Unknown(_) => {
                 found.insert("inline:unknown");
             }
@@ -570,7 +586,7 @@ impl BodyGenerator<'_> {
         let mut content: Vec<Inline> = Vec::new();
         for _ in 0..self.rng.below(5) {
             let previous_is_text = matches!(content.last(), Some(Inline::Text(_)));
-            let draw = self.rng.below(10);
+            let draw = self.rng.below(11);
             let inline = match draw {
                 0..=3 if !previous_is_text => Inline::Text(self.text()),
                 4..=5 if ancestors.len() < 3 => {
@@ -599,6 +615,8 @@ impl BodyGenerator<'_> {
                 8 if self.target == Target::Chapter => {
                     Inline::Anchor(AnchorId::from_uuid(random_uuid(self.rng)))
                 }
+                // A draw with anything but text and marks in it is refused later.
+                9 => Inline::Footnote(self.inlines(&[], true)),
                 _ => continue,
             };
             content.push(inline);

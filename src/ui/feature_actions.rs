@@ -15,6 +15,10 @@ enum FeatureAction {
     FixtureFirst,
     #[cfg(feature = "fixture")]
     FixtureSecond,
+    /// The open book puts this action on the window itself, while a module offers
+    /// what it needs. Only the accelerator is of this module.
+    #[cfg(feature = "footnotes")]
+    OfBook,
 }
 
 impl FeatureAction {
@@ -24,7 +28,19 @@ impl FeatureAction {
             "fixture-first" => Some(Self::FixtureFirst),
             #[cfg(feature = "fixture")]
             "fixture-second" => Some(Self::FixtureSecond),
+            #[cfg(feature = "footnotes")]
+            "footnote" => Some(Self::OfBook),
             _ => None,
+        }
+    }
+
+    /// Whether the action itself is put on the window here.
+    fn is_registered_here(self) -> bool {
+        match self {
+            #[cfg(feature = "footnotes")]
+            Self::OfBook => false,
+            #[allow(unreachable_patterns, reason = "a build can have no other action")]
+            _ => true,
         }
     }
 
@@ -36,6 +52,8 @@ impl FeatureAction {
             Self::FixtureFirst => report(Line::Action("fixture-first")),
             #[cfg(feature = "fixture")]
             Self::FixtureSecond => report(Line::Action("fixture-second")),
+            #[cfg(feature = "footnotes")]
+            Self::OfBook => {}
         }
     }
 }
@@ -48,6 +66,8 @@ impl FeatureAction {
 #[derive(Debug, Default)]
 pub(super) struct FeatureActions {
     names: Vec<&'static str>,
+    /// Those of [`Self::names`] whose action this handle put on the window.
+    own: Vec<&'static str>,
 }
 
 impl FeatureActions {
@@ -58,8 +78,10 @@ impl FeatureActions {
     /// are never touched, because only the names the handle holds are removed.
     pub(super) fn unregister(&self, window: &adw::ApplicationWindow, app: &adw::Application) {
         for name in &self.names {
-            window.remove_action(name);
             app.set_accels_for_action(&format!("win.{name}"), &[]);
+        }
+        for name in &self.own {
+            window.remove_action(name);
         }
     }
 }
@@ -77,20 +99,23 @@ pub(super) fn register(
     states: &FeatureStates,
     platform: Platform,
 ) -> FeatureActions {
-    let mut names = Vec::new();
+    let (mut names, mut own) = (Vec::new(), Vec::new());
     // Each offered action gets one GAction; one without a handler is skipped,
     // which the tests rule out for every compiled-in descriptor.
     for offered in registry.offered_actions(states, platform) {
         let Some(handler) = FeatureAction::from_name(offered.name) else {
             continue;
         };
-        let action = gio::SimpleAction::new(offered.name, None);
-        action.connect_activate(move |_, _| handler.activate());
-        window.add_action(&action);
+        if handler.is_registered_here() {
+            let action = gio::SimpleAction::new(offered.name, None);
+            action.connect_activate(move |_, _| handler.activate());
+            window.add_action(&action);
+            own.push(offered.name);
+        }
         app.set_accels_for_action(&format!("win.{}", offered.name), &[offered.accelerator]);
         names.push(offered.name);
     }
-    FeatureActions { names }
+    FeatureActions { names, own }
 }
 
 #[cfg(test)]

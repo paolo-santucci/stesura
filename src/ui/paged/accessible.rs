@@ -96,13 +96,22 @@ impl PagedView {
         self.own_handler(&buffer, handler);
     }
 
-    /// Says the reminder of the placeholder at `offset` when the caret comes to it:
-    /// the text has one character there, which says nothing.
-    pub(super) fn announce_placeholder(&self, offset: usize) {
-        let Some(chip) = self.pages().borrow_mut().chip_at(offset) else {
+    /// Says the reminder of the placeholder or the footnote at `offset` when the caret
+    /// comes to it: the text has one character there, which says nothing.
+    pub(super) fn announce_mark(&self, offset: usize) {
+        let (chip, footnote) = {
+            let mut pages = self.pages().borrow_mut();
+            (pages.chip_at(offset), pages.footnote_at(offset))
+        };
+        let name = if let Some(chip) = chip {
+            gettext("Placeholder: {note}").replace("{note}", &chip.reminder)
+        } else if let Some((number, words)) = footnote {
+            gettext("Footnote {number}: {note}")
+                .replace("{number}", &number.to_string())
+                .replace("{note}", &words.text())
+        } else {
             return;
         };
-        let name = gettext("Placeholder: {note}").replace("{note}", &chip.reminder);
         self.announce(&name, gtk::AccessibleAnnouncementPriority::Medium);
     }
 

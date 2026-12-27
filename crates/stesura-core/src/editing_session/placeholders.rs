@@ -60,34 +60,8 @@ impl EditingSession {
         let edited = current
             .with_reminder(id, &reminder)?
             .ok_or(Error::InvalidLocation)?;
-        let before = self.live.clone();
-        self.live.replace_shared(&current, &Arc::new(edited));
-        self.identify.insert(placed.at.chapter);
-        self.deletion_run = None;
-        // The mark keeps its place: one scalar is redrawn.
-        let changes = vec![ChapterChange {
-            chapter: placed.at.chapter,
-            old: placed.at.offset..placed.at.offset + 1,
-            new_len: 1,
-        }];
-        let caret = Position {
-            chapter: placed.at.chapter,
-            offset: placed.at.offset + 1,
-        };
-        let report = ChangeReport {
-            chapters: changes.clone(),
-            structure_changed: false,
-        };
-        let completes = self.fresh_placeholder.take() == Some(id)
-            && self.history.amend_latest(&before, &self.live);
-        if !completes {
-            let after = self.live.clone();
-            let when = self.clock.now().saturating_duration_since(self.origin);
-            let step = vec![Step::Text { before, after }];
-            self.history.record_group(step, caret, caret, changes, when);
-        }
-        self.mark_dirty();
-        Ok(EditOutcome::Applied { caret, report })
+        let completes = self.fresh_placeholder.take() == Some(id);
+        Ok(self.record_atom_change(&current, edited, placed.at, completes))
     }
 
     /// Resolves placeholder `id`: the mark leaves the text and nothing else

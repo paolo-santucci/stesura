@@ -8,12 +8,11 @@ use adw::prelude::*;
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, descendants, place_caret, settle, wait_until,
-    Rig,
+    act, assert_agree, assert_no_toolkit_warnings, descendants, place_caret, settle,
+    switch_feature, wait_until, Rig,
 };
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
-use crate::ui::feature_state::ToggleContext;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::LineFields;
 
@@ -68,18 +67,6 @@ fn title_shown(rig: &Rig, index: usize) -> bool {
     title.is_mapped()
 }
 
-fn switch_feature(rig: &Rig, editor: &BookEditor, on: bool) {
-    let context = ToggleContext {
-        library: &rig.state.library,
-        window: &rig.window,
-        app: &rig.state.app,
-        hosts: Some(&editor.page().hosts),
-    };
-    let features = &rig.state.features;
-    features.set("cards", on, &context).expect("the flag");
-    settle();
-}
-
 fn corkboard(app: &adw::Application) {
     let rig = Rig::new(app);
     let (editor, ids) = rig.open(&["uno due", "tre"]);
@@ -89,7 +76,7 @@ fn corkboard(app: &adw::Application) {
     wait_until("the list", || fields(&rig, 0).1.is_some());
     let list = fields(&rig, 0).2;
 
-    switch_feature(&rig, &editor, true);
+    switch_feature(&rig, Some(&editor), "cards", true);
     assert_eq!(hosts.faces.ids(), ["corkboard", "list"]);
     assert!(list.is_mapped(), "the face on screen stays");
     let before = shape(&editor);
@@ -161,7 +148,7 @@ fn corkboard(app: &adw::Application) {
     place_caret(&editor, 0);
 
     // Off again: the Outline is back with everything the cards wrote.
-    switch_feature(&rig, &editor, false);
+    switch_feature(&rig, Some(&editor), "cards", false);
     assert_eq!(hosts.faces.ids(), ["list"]);
     assert!(!controls.is_visible(), "one face needs no switch");
     wait_until("the list again", || fields(&rig, 0).2.is_mapped());
@@ -191,7 +178,7 @@ fn beside_the_page(app: &adw::Application) {
     let row = new_section_row(&rig);
     let margin = editor.page().margin_pane.host().clone();
     assert!(!margin.ids().contains(&"cards"), "off until enabled");
-    switch_feature(&rig, &editor, true);
+    switch_feature(&rig, Some(&editor), "cards", true);
     assert_eq!(margin.ids().first(), Some(&"cards"), "the first group");
     let lines = |rig: &Rig| {
         side(rig)
@@ -244,7 +231,7 @@ fn beside_the_page(app: &adw::Application) {
     show_view(&rig, "outline");
     assert!(!cards[1].1.is_mapped(), "the view shows the same sections");
     show_view(&rig, "manuscript");
-    switch_feature(&rig, &editor, false);
+    switch_feature(&rig, Some(&editor), "cards", false);
     assert!(!margin.ids().contains(&"cards"));
     assert_eq!(sketch_of(&editor), SKETCH, "nothing is lost");
     assert_agree(&editor, "the cards beside the page");

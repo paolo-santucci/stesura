@@ -120,10 +120,10 @@ pub(super) fn words_of(body: &Body) -> String {
     let mut text = String::new();
     for block in body.blocks() {
         match block {
-            Block::Paragraph(paragraph) => add_words(paragraph.content(), &mut 0, &mut text),
+            Block::Paragraph(paragraph) => add_words(paragraph.content(), &mut text),
             Block::Verse(verse) => {
                 for line in verse.lines() {
-                    add_words(line, &mut 0, &mut text);
+                    add_words(line, &mut text);
                     text.push('\n');
                 }
             }
@@ -135,7 +135,7 @@ pub(super) fn words_of(body: &Body) -> String {
                     let lines = source.split_once('\n').map_or("", |(_, lines)| lines);
                     text.push_str(lines.rsplit_once('\n').map_or("", |(lines, _)| lines));
                 }
-                None => add_source_words(unknown.raw(), &mut 0, &mut text),
+                None => add_source_words(unknown.raw(), &mut text),
             },
         }
         text.push('\n');
@@ -157,47 +157,47 @@ fn placeholders_among(content: &[Inline]) -> usize {
     let of_inline = |inline: &Inline| match inline {
         Inline::Placeholder { .. } => 1,
         Inline::Marked(_, children) | Inline::Span(_, children) => placeholders_among(children),
-        Inline::Text(_) | Inline::Anchor(_) | Inline::Unknown(_) => 0,
+        Inline::Text(_) | Inline::Anchor(_) | Inline::Footnote(_) | Inline::Unknown(_) => 0,
     };
     content.iter().map(of_inline).sum()
 }
 
-/// Adds the words of `content`. `depth` tells how many brackets of a footnote are
-/// open: the parser gives its two ends apart from the text between them.
-fn add_words(content: &[Inline], depth: &mut usize, text: &mut String) {
+/// Adds the words of `content`, those of its footnotes left out.
+fn add_words(content: &[Inline], text: &mut String) {
     for inline in content {
         match inline {
-            Inline::Text(words) if *depth == 0 => text.push_str(words),
-            Inline::Text(_) => {}
+            Inline::Text(words) => text.push_str(words),
             Inline::Marked(_, children) | Inline::Span(_, children) => {
-                add_words(children, depth, text);
+                add_words(children, text);
             }
-            Inline::Placeholder { .. } | Inline::Anchor(_) => text.push(' '),
-            Inline::Unknown(unknown) => add_source_words(unknown.raw(), depth, text),
+            Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => text.push(' '),
+            Inline::Unknown(unknown) => add_source_words(unknown.raw(), text),
         }
     }
 }
 
 /// The words of source that has no node: footnotes and placeholders are left out.
-fn add_source_words(raw: &str, depth: &mut usize, text: &mut String) {
+fn add_source_words(raw: &str, text: &mut String) {
+    // How many brackets of a footnote are open.
+    let mut depth = 0_usize;
     let mut chars = raw.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
                 let escaped = chars.next();
-                text.extend(escaped.filter(|_| *depth == 0));
+                text.extend(escaped.filter(|_| depth == 0));
             }
-            '^' if chars.peek() == Some(&'[') && *depth == 0 => {
+            '^' if chars.peek() == Some(&'[') && depth == 0 => {
                 chars.next();
-                *depth = 1;
+                depth = 1;
                 text.push(' ');
             }
-            '[' if *depth > 0 => *depth += 1,
-            ']' if *depth > 0 => *depth -= 1,
+            '[' if depth > 0 => depth += 1,
+            ']' if depth > 0 => depth -= 1,
             // The attributes of a span whose text holds such source.
             ']' if chars.peek() == Some(&'{') => while chars.next().is_some_and(|c| c != '}') {},
             '~' | '^' | '[' | ']' => {}
-            c if *depth == 0 => text.push(c),
+            c if depth == 0 => text.push(c),
             _ => {}
         }
     }

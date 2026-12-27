@@ -65,6 +65,7 @@ pub(super) fn build(
         row_menu: book_pane.row_menu_host().clone(),
         faces: OfferHost::new(),
         sections: OfferHost::new(),
+        footnotes: OfferHost::new(),
         aids: AidHost::default(),
         status: StatusHost::default(),
     };

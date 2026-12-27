@@ -119,7 +119,7 @@ impl NoteTools {
             shown: RefCell::new(None),
             book_page: Cell::new(false),
             chapter: Cell::new(editor.shown_chapter()),
-            outline: NotePopover::new(editor.page().book_pane.widget(), false),
+            outline: NotePopover::new(editor.page().book_pane.widget(), None),
         });
         this.connect(editor);
         this.refresh();

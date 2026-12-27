@@ -35,6 +35,11 @@
     ..if lang != none { (lang: lang, region: region) },
   )
   set par(justify: true, leading: leading, spacing: leading)
+  // The footnotes stand at the foot of their page under a short line, numbered
+  // through the whole book as the editor numbers them.
+  set footnote.entry(separator: line(length: 30%, stroke: 0.5pt), gap: 0.5em)
+  show footnote.entry: set text(size: 9pt)
+  show footnote.entry: set par(leading: 0.55em)
 
   // The title page has no number, and the story starts on page 1.
   counter(page).update(0)

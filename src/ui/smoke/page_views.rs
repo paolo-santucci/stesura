@@ -21,7 +21,7 @@ use stesura_core::page_kind::ChapterKind;
 use super::author_tools::show_view;
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, end_group,
-    manifest_ids, place_caret, run_loop_for, settle, wait_until, Rig,
+    manifest_ids, place_caret, run_loop_for, settle, switch_feature, wait_until, Rig,
 };
 use super::find::{count, look_for, tools};
 use super::new_page::{assert_glide, scroll_values};
@@ -32,7 +32,6 @@ use super::structure::{come_back_from_the_structure, fields, new_section_row};
 use stesura_core::editing_session::StructuralRequest;
 
 use crate::ui::book_editor::BookEditor;
-use crate::ui::feature_state::ToggleContext;
 use crate::ui::format_tags::SPELLING;
 use crate::ui::hosts::page_host::CONTINUOUS;
 use crate::ui::look;
@@ -79,21 +78,7 @@ pub(super) fn run_all() {
     assert_no_toolkit_warnings();
 }
 
-/// Turns the module on or off, as its switch in Preferences does.
-fn switch(rig: &Rig, editor: Option<&BookEditor>, on: bool) {
-    let hosts = editor.map(|editor| editor.page().hosts.clone());
-    let context = ToggleContext {
-        library: &rig.state.library,
-        window: &rig.window,
-        app: &rig.state.app,
-        hosts: hosts.as_ref(),
-    };
-    let saved = rig.state.features.set(FEATURE, on, &context);
-    saved.expect("the switch is saved");
-    settle();
-}
-
-fn choose(rig: &Rig, layout: &str) {
+pub(super) fn choose(rig: &Rig, layout: &str) {
     let action = rig.window.lookup_action(ACTION);
     let action = action.expect("the module offers layouts");
     action.activate(Some(&layout.to_variant()));
@@ -169,7 +154,7 @@ fn the_layout_is_kept(app: &adw::Application) {
     drop(editor);
     super::return_to_library(&rig.state);
 
-    switch(&rig, None, false);
+    switch_feature(&rig, None, FEATURE, false);
     let (editor, _) = rig.open(&["gamma"]);
     assert_eq!(editor.page().hosts.pages.shown(), CONTINUOUS);
     drop(editor);
@@ -183,7 +168,7 @@ fn long_chapter() -> String {
 /// A window with the module on and the book of `texts` in `layout`.
 fn open(app: &adw::Application, texts: &[&str], layout: &str) -> (Rig, Rc<BookEditor>) {
     let rig = Rig::new(app);
-    switch(&rig, None, true);
+    switch_feature(&rig, None, FEATURE, true);
     let (editor, _) = rig.open(texts);
     choose(&rig, layout);
     (rig, editor)
@@ -202,7 +187,7 @@ fn key_controller(view: &PagedView) -> gtk::EventControllerKey {
 }
 
 /// Sends a key to the pages and says whether they took it.
-fn press(editor: &BookEditor, key: Key, state: ModifierType) -> bool {
+pub(super) fn press(editor: &BookEditor, key: Key, state: ModifierType) -> bool {
     let controller = key_controller(&pages(editor));
     let signal = [&key.into_glib() as &dyn ToValue, &0_u32, &state];
     let taken = controller.emit_by_name::<bool>("key-pressed", &signal);
@@ -237,7 +222,7 @@ fn offered_only_while_on(app: &adw::Application) {
     let sections = || editor.page().hosts.describe().main_menu;
     assert!(!sections().iter().any(|(name, _)| *name == "layout"));
 
-    switch(&rig, Some(&editor), true);
+    switch_feature(&rig, Some(&editor), FEATURE, true);
     let page = sections().into_iter().find(|(name, _)| *name == "layout");
     let (_, entries) = page.expect("the menu has the layouts");
     assert_eq!(entries.len(), 3);
@@ -247,7 +232,7 @@ fn offered_only_while_on(app: &adw::Application) {
         assert!(pages(&editor).has_focus(), "the author goes on writing");
         assert_eq!(caret(&editor), 6, "the caret stays");
     }
-    switch(&rig, Some(&editor), false);
+    switch_feature(&rig, Some(&editor), FEATURE, false);
     assert!(rig.window.lookup_action(ACTION).is_none(), "off again");
     let shown = editor.page().area.surface().text();
     assert_eq!(shown, editor.view().clone().upcast::<gtk::Widget>());
@@ -262,7 +247,7 @@ fn opens_where_the_caret_is(app: &adw::Application) {
     // Short paragraphs fill more pages than their characters let expect.
     let before = vec!["Sì."; 200].join("\n\n");
     let rig = Rig::new(app);
-    switch(&rig, None, true);
+    switch_feature(&rig, None, FEATURE, true);
     let (editor, _) = rig.open(&["alfa", &before, "Qui."]);
     let caret = editor.view().buffer().char_count() - 4;
     place_caret(&editor, caret);
@@ -315,7 +300,7 @@ fn goes_to_the_text_from_another_view(app: &adw::Application) {
 /// pages are off screen: they open at the caret.
 fn comes_back_from_the_structure(app: &adw::Application) {
     let rig = Rig::new(app);
-    switch(&rig, None, true);
+    switch_feature(&rig, None, FEATURE, true);
     let long = long_chapter();
     let (editor, ids) = rig.open(&[&long, &long, &long, &long]);
     choose(&rig, SINGLE);
@@ -496,6 +481,22 @@ fn the_large_initial(app: &adw::Application) {
     commit(&editor, "«");
     assert_agree(&editor, "a mark before the initial");
     drop(editor);
+    rig.finish();
+
+    // Every letter is on the page, wherever the lines beside the initial end: each
+    // chapter ends them at other words, and some of these can be divided there.
+    let words = "naturalmente l’incomprensibile meravigliosamente impossibilitava ".repeat(4);
+    let chapters = ["Io", "Ella", "Costui", "Improvvisamente", "Un altro giorno"];
+    let chapters = chapters.map(|first| format!("{first} {words}."));
+    let texts: Vec<&str> = chapters.iter().map(String::as_str).collect();
+    let (rig, editor) = open(app, &texts, SINGLE);
+    let surface = editor.page().area.surface();
+    let width = surface.text().width();
+    for at in 0..editor.view().buffer().char_count() - 1 {
+        let area = surface.character_area(at).expect("a place on the page");
+        assert!(area.x() + area.width() <= width, "{at}: {area:?}");
+    }
+    drop((surface, editor));
     rig.finish();
 }
 

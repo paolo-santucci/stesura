@@ -215,7 +215,7 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
     },
     ShortcutEntry {
         action: "win.new-chapter",
-        accelerators: &["<Primary><Shift>n"],
+        accelerators: &["<Primary><Shift>t"],
         scope: Scope::Window,
         label: || gettext("New Chapter"),
         section: Section::Chapters,

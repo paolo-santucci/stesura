@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use gettextrs::pgettext;
 use gtk::{gdk, glib};
 
 use super::author_tools::{show_view, shown_view};
@@ -236,7 +237,9 @@ fn loose_cards(app: &adw::Application) {
     wait_until("the loose chapter", || loose(&rig).len() == 1);
     assert_eq!(shape(&editor).len(), 1);
     let (sketch, caption) = &loose(&rig)[0];
-    assert_eq!(caption, "Chapter · 1 word · out of the manuscript");
+    // The smoke also runs in Italian; the unit tests of the pane hold the English words.
+    let kind = pgettext("a loose card", "Chapter");
+    assert!(caption.starts_with(&format!("{kind} · 1 ")), "{caption}");
     assert!(sketch.has_focus(), "the caret goes along");
     assert_agree(&editor, "a loose chapter");
     act(&rig.window, "undo");
@@ -256,7 +259,7 @@ fn loose_cards(app: &adw::Application) {
     settle();
     wait_until("the idea", || loose(&rig).len() == 2);
     let (idea, caption) = loose(&rig).swap_remove(1);
-    assert_eq!(caption, "Idea");
+    assert_eq!(caption, pgettext("a loose card", "Idea"));
     assert!(idea.has_focus());
     idea.buffer().set_text(SKETCH);
     settle();

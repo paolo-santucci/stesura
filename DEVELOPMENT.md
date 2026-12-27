@@ -2864,6 +2864,8 @@ Captured with `tests/capture_mockups.py` on Xvfb, 1440 x 900, debug build with `
 
 **Evidence.** Development container, debug build, synthetic data, on the build joined with PRs #85 and #86. 1277 core tests plus 4 integration tests; 458 application unit tests in the default build and 482 with `cards`; the workspace tests with all features pass too. Clippy with `-D warnings` for the default build, `cards` and all features, rustfmt, the Python contract tests, desktop and AppStream validation. The application smoke of the default and `cards` builds equals its golden file apart from the environment and timing lines. Keyboard smoke: `library`, `writing`, `structure` and `menus` with `cards`, `structure` in the default build; the longest part takes 20.6 s.
 
+The first run of the Flatpak on the pull request (`e1f1156`) failed: the smoke of the loose cards compared a caption with its English words, and the sandbox runs the smoke in Italian too. Reproduced here with an Italian locale (red), then fixed in the smoke (green, `Locale smoke: it, 30 strings and plural forms match`).
+
 **Not run here.** The smokes of the `fixture` and `page-views` builds (CI runs them), the Flatpak, the release profile, real GNOME on Wayland, Orca, and a drag on a touch screen.
 
 **Next step.** The other lanes of wave 14-1; the scenes on the cards come with Milestone 14S.

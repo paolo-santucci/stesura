@@ -2771,3 +2771,52 @@ Requirement IDs: NAT-04 (every action by keys), CI. Owner request: the remaining
 **Found on the way.** With the menus as the first thing done in a book, the report of the application did not list the first menu, because it looked for the menus only when the focus next moved. The report does it when the book is on screen now. The application itself was right.
 
 **Evidence.** Development container, debug build, one run each: the longest part takes 20.4 s with `cards,page-views`, 17.2 s in the default build and 17.3 s with `fixture`. Before, the same steps took 59.5 s in one piece with `cards,page-views`. The unit tests of the script, with four new ones, and the packaging contract tests pass.
+
+## Milestone 13: the review of MC-02 and MC-03 (2026-12-27)
+
+Requirement IDs: FR-31, FR-38; MC-02 and MC-03 of LP Milestone 13.
+
+### MC-02: a gate for every requirement of FR-31
+
+"Core" and "application" are the unit tests, "smoke" is `--smoke` and "keys" is `tests/keyboard_smoke.py`; CI runs them all. "Sandbox" is `flatpak/check-portal-folder.py`, in the Flatpak workflow. The checkpoints of the lanes above have the details.
+
+| Requirement | Gate | State |
+|---|---|---|
+| LIB-01 | Smoke `Start`: four pages, next start, missing library | Passes |
+| LIB-02, LIB-03 | Smoke `Bookshelf`; keys, part `library` | Passes |
+| LIB-04 | Smoke `Bookshelf` (delete, Undo); sandbox (the system trash takes the book, or the book stays) | Passes. Duplicate is Milestone 14, export from the shelf Milestone 15 |
+| LIB-06, PKG-04 | Smoke `Start` (another folder); sandbox, on both kinds of folder: replacement, lock, change from outside, trash | Passes. **Not run:** the real file chooser and the revocation of a real permission |
+| COV-01 | Application tests of the covers; smoke `Bookshelf` | Passes |
+| DOC-04, DOC-05 | Core `page_kind`; smoke scenarios of `page_kinds.rs`; `tests/check_pdf.py`; keys, part `menus` | Passes |
+| EDT-02 | Core `typing` (quotes, sentences, emphasis, French spaces); smoke `Page look` | Passes |
+| EDT-04 | Application and core tests of the drop cap and the fonts; `check_pdf.py` | Passes. `CANON GAP`: no drop cap in the continuous view |
+| EDT-06 | Smoke `Page look` (zoom of each view) and `Page views` | Passes |
+| NOT-06, STO-07, STO-08, STO-09 | Core `storage/snapshots`, with interruption at each step; smoke `Snapshots`; keys, part `writing` (BEN-15) | Passes |
+| STO-04 | Smoke `Bookshelf` (a change from outside); core `disk_check`; sandbox | Passes |
+| DAT-05 | Core: other schema versions are refused and not modified; links and paths that leave the book are refused; damaged books are listed | Passes. No conversion exists, because no later format does |
+| STO-06 | Core `storage/backup`: an archive is unpacked and opened as a library, rotation, files that do not answer; smoke `Backups` | Passes |
+| STO-11 | Core (a file that does not answer is not an empty one); smoke `Start` (missing folder) | **In part.** Opening a book, and the shelf after one of its commands, read on the main thread: a disk that stops answering then holds the window |
+| STO-12 | Sandbox: trash taken and trash refused | Passes for the trash. The protection of imports comes with the imports, Milestone 15 |
+| FIND-01 | Core `manuscript/search`; smoke `Find and Replace`; keys, part `writing`; reference task BEN-10 | Passes |
+| UX-05, UX-06 | Smoke `Page look`; application tests of the themes | Passes |
+| UX-07 | Keys: F11 | The key asks for full screen; the result was **not seen**, because Xvfb has no window manager. Focus Mode and Typewriter Scrolling are Milestone 14 |
+| UX-10 | Smoke `Page look` (About); keys (Preferences, shortcuts) | **In part.** No link for donations, in About or in AppStream: the owner has not given an address |
+| OPT-02, OPT-04 | Smoke `Page look` and `Preferences`: kept, a refused save goes back, size of the interface | Passes. The language of the interface is Milestone 15 (15-E) |
+
+**Result: MC-02 stays open** for two things. The donation link needs its address from the owner. STO-11 asks that the main loop stays free on a slow disk; it is in the known limitations now, and the plan names it as work before E2E-11 (Milestone 16). A local folder, one that Syncthing keeps included, is not affected.
+
+### MC-03: the mockups on the joined build
+
+The lanes were captured one by one, on builds without the others. The eleven screens were captured again on a build with `cards,page-views` that has all of them (`2ae0296` and the change to the report of the keyboard smoke above), with `tests/capture_mockups.py` on Xvfb, 1440 x 900, and compared side by side by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04, 05 | CANON GAP | As in the table of the look of the page: no drop cap in the continuous view, sentence focus in Milestone 14 |
+| 06, 07, 08 | Matches | As in the table of lane 13-D |
+| 10 | CANON GAP | As in the table of lane 13-E: the menu Search Options is added |
+| 18, 19 | CANON GAP | As in the table of the library: New screenplay (14S) and the goal (14) are absent |
+| 20 | CANON GAP | The fonts are those the owner chose |
+| 21 | CANON GAP | The two modules that exist, off |
+| 22 | Deviation fixed | The second switch of Brighter Interface said "Outline, Notes and Darlings", while the view is called Structure in the header; it says "Structure, Notes and Darlings" now. The other differences are those of the table above, `CANON GAP` |
+
+29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.

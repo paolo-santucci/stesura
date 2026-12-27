@@ -2741,3 +2741,21 @@ Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that t
 **Limits.** While the size is not 100 %, a change of the text size in the system settings is taken at the next start or at the next choice in Preferences. The first start and the page of a missing library, which come before the main window, keep the size of the system.
 
 **Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there.
+
+## Milestone 13: the book format is frozen (2026-12-27)
+
+Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amendment. The last change of Milestone 13, after pull requests 76 to 83.
+
+**Changes.**
+- `docs/FILE-FORMAT.md` says that format version 2 is frozen and that every later change converts the books after a backup. It describes the approved syntax of footnotes, alignment (with the `alignment` key of the book) and LitRPG boxes, and what this build does with them.
+- Three golden chapters pin that syntax: `alignment`, `foreign_inline_footnote` and `foreign_litrpg_box`. Each comes back byte for byte, and each is compared with Pandoc 3.15. No application code changes.
+
+**What the freeze asks of later work.** A build that needs another format raises `schema_version`, makes a backup and converts. No such conversion exists yet, because there is nothing to convert: the first change that needs one brings it. Milestone 14 adds the features on the syntax above, which needs no conversion.
+
+**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece.
+
+**Evidence.** Development container, debug build: the core tests, Clippy on the core crate, rustfmt and the documentation tests pass. The golden chapters passed at the first run, because the codec already kept these forms: they guard the format, they did not drive a change. CI passed on `480432a`, before pull requests 79 and 81 were merged in. No mockup is concerned.
+
+**Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
+
+**Next step.** The review of the open criteria of Milestone 13, then Milestone 14.

@@ -7,10 +7,9 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
 - **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
-- **The optional modules Corkboard, Page Views and Focus Mode are off** until you turn them on in Preferences, page Features.
-- **Two pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode with Typewriter Scrolling (M14), and Import From NEO… in the New menu of the library (M15), tried on invented libraries only. The import does not write in the NEO library.
-
-- **This build can crash while it closes, after its work.** GTK can still be drawing an icon when the application ends. The books are written before that moment, so no text is lost. Seen four times in the automatic tests; it is corrected in `main`, after this build. If Stesura closes by itself while you write, it is something else: note the time and what you were doing.
+- **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints and Footnotes are off** until you turn them on in Preferences, page Features.
+- **Five pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode, Goals and Sprints, Footnotes, and the loose cards and pasted outlines of the Corkboard (M14), and Import From NEO… in the New menu of the library (M15), tried on invented libraries only. The import does not write in the NEO library.
+- **The crash of the earlier builds is corrected.** They could crash while closing, after the books were written, because GTK was still drawing. If Stesura closes by itself all the same, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
 
 ## Limits of what is there
 
@@ -49,7 +48,6 @@ Against the mockups, from the gap map of the plan:
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
 | 08 | Export Chapter… | G-28 | M15 |
-| 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |
 

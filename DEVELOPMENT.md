@@ -3153,3 +3153,14 @@ Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Clos
 **Limits.** A crash at another moment would not be covered. The candidate `d5304a8` does not have this correction.
 
 **Next step.** The next candidate takes it in.
+
+## Milestone 13: the third candidate for the user test (2026-12-27)
+
+The candidate is `395ff99`, `main` after pull requests 96 and 91. It replaces `d5304a8`, which could crash while closing. Besides Milestone 13 it has Focus Mode, Goals and Sprints, Footnotes and the rest of the Corkboard (14) and the import from NEO (15), which owner check 2 does not cover. New Chapter is on Shift+Ctrl+T now, and the check says so.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52159016168), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52159018406) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`. It was not installed outside CI, and its checksum was not verified here.
+
+**Open in Milestone 13.** MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11.
+
+**Next step.** The owner's check on this candidate.

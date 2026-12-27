@@ -1404,7 +1404,7 @@ msgstr "Start"
 msgid "Last 30 Days"
 msgstr "Last 30 Days"
 
-#: src/ui/goals/progress_dialog.rs
+#: src/ui/goals/progress_dialog.rs src/ui/neo_import/report_text.rs
 msgid "Words a Day"
 msgstr "Words a Day"
 
@@ -1814,6 +1814,15 @@ msgstr[1] "{count} snapshots lack some text in NEO."
 #: src/ui/neo_import/report_text.rs
 msgid "Word Goal and Words of Each Day"
 msgstr "Word Goal and Words of Each Day"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr "They are here too. Turn on Goals and Sprints in Preferences to see them."
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO counted characters here and Stesura counts words. They are kept."
+msgstr "NEO counted characters here and Stesura counts words. They are kept."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Cover Pictures"

@@ -26,6 +26,42 @@ const GOAL_FILE: &str = "goal.toml";
 const GOAL: &str = "words";
 const DAYS: &str = "days";
 
+/// The device whose file has the days an import from NEO brought ("neo" in ASCII).
+///
+/// Not the device that imports: two that import the same book into a library they share
+/// write the same file, and the days are not counted twice.
+const NEO: DeviceId = DeviceId::imported(0x6e65_6f00);
+
+/// What another application kept of the writing of a book.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ImportedProgress {
+    pub(crate) goal: Option<u32>,
+    /// The words of each day, each day once.
+    pub(crate) days: Vec<(CutDate, i64)>,
+}
+
+/// The files of `progress` for a book that is being added, by their path in it. None
+/// when it has nothing.
+pub(super) fn imported_files(progress: &ImportedProgress) -> Vec<(PathBuf, String)> {
+    let mut files = Vec::new();
+    if progress.goal.is_some() {
+        let mut document = new_document();
+        set_goal(&mut document, GOAL, progress.goal);
+        files.push((Path::new(FOLDER).join(GOAL_FILE), document.to_string()));
+    }
+    if !progress.days.is_empty() {
+        let mut document = new_document();
+        let mut table = Table::new();
+        for (day, words) in &progress.days {
+            table.insert(&day_text(*day), value(*words));
+        }
+        document[DAYS] = Item::Table(table);
+        let name = format!("{NEO}.toml");
+        files.push((Path::new(FOLDER).join(name), document.to_string()));
+    }
+    files
+}
+
 impl Library {
     /// The words book `id` should have, if the author set a goal. Takes no lock and
     /// creates nothing.
@@ -150,11 +186,7 @@ impl Library {
         };
         let mut document = match read(&folder, name)? {
             Some(document) => document,
-            None => {
-                let mut document = DocumentMut::new();
-                document["schema_version"] = value(i64::from(SCHEMA_VERSION));
-                document
-            }
+            None => new_document(),
         };
         change(&mut document)?;
         prepared_file(&folder, document.to_string().as_bytes())?
@@ -163,6 +195,13 @@ impl Library {
         sync_directory(&folder)?;
         Ok(())
     }
+}
+
+/// A file of this folder with nothing in it yet.
+fn new_document() -> DocumentMut {
+    let mut document = DocumentMut::new();
+    document["schema_version"] = value(i64::from(SCHEMA_VERSION));
+    document
 }
 
 fn read(folder: &Path, name: &str) -> Result<Option<DocumentMut>> {

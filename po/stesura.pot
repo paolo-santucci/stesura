@@ -1336,7 +1336,7 @@ msgstr ""
 msgid "Last 30 Days"
 msgstr ""
 
-#: src/ui/goals/progress_dialog.rs
+#: src/ui/goals/progress_dialog.rs src/ui/neo_import/report_text.rs
 msgid "Words a Day"
 msgstr ""
 
@@ -1717,6 +1717,15 @@ msgstr[1] ""
 
 #: src/ui/neo_import/report_text.rs
 msgid "Word Goal and Words of Each Day"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO counted characters here and Stesura counts words. They are kept."
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs

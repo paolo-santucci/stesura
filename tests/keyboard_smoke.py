@@ -47,8 +47,9 @@ QUIET = 2.0
 # after which typing starts a new Undo group.
 LOOK = 1.2
 TAB_LIMIT = 15
-# Where the pointer is over nothing: the last corner of the screen of xvfb-run.
-AWAY = ("1279", "1023")
+# The last corner of the window of 1000 x 760, where no menu of the text opens. The
+# pointer stays inside: without a window manager the keys can follow it out.
+AWAY = ("990", "750")
 # A single plain word: the chapter file that holds it is found byte for byte.
 MARKER = "Quercus"
 EXTERNAL = b"external\n"
@@ -963,7 +964,7 @@ def structure_steps(keys, library, fixture):
 def word_menu(keys, name):
     """Runs the first entry the context menu has for the word before the caret.
 
-    A key opens the menu with the focus there (BEN-09). The pointer leaves the window
+    A key opens the menu with the focus there (BEN-09). The pointer goes to a corner
     first: GTK gives the focus to an entry that appears under a resting pointer, at
     times just after the word's entry took it, and Return would run that one.
     """

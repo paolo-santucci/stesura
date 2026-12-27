@@ -96,9 +96,12 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     deletes(&state, &library, first);
 
     // A new book comes first, in front of the others.
+    let others = titles(&state);
     state.create_book();
     super::return_to_library(&state);
-    assert_eq!(titles(&state), [untitled.as_str(), "Vie del sale"]);
+    let shown = titles(&state);
+    assert_eq!(shown[0], untitled);
+    assert_eq!(shown[1..], others);
     window.close();
     println!("Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo");
     Ok(())

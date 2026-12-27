@@ -40,8 +40,9 @@ const CHAPTERS: [&str; 3] = ["uno", "due due", "tre tre tre"];
 const THIRD_CHAPTER_START: i32 = 12;
 /// The only actions the row menu may show before the milestones that deliver the rest
 /// (Page Kind, Export Chapter and Move to Darlings stay absent).
-const ALLOWED_ACTIONS: [&str; 4] = [
+const ALLOWED_ACTIONS: [&str; 5] = [
     "win.rename-chapter",
+    "win.page-kind",
     "win.move-chapter-up",
     "win.move-chapter-down",
     TEST_ACTION,
@@ -275,6 +276,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             0,
             actions(&[
                 "win.rename-chapter",
+                "win.page-kind",
                 "win.move-chapter-down",
                 "win.delete-chapter",
             ]),
@@ -283,6 +285,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             1,
             actions(&[
                 "win.rename-chapter",
+                "win.page-kind",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
                 "win.delete-chapter",
@@ -292,6 +295,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             2,
             actions(&[
                 "win.rename-chapter",
+                "win.page-kind",
                 "win.move-chapter-up",
                 "win.delete-chapter",
             ]),
@@ -330,6 +334,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             pane.shown().actions,
             actions(&[
                 "win.rename-chapter",
+                "win.page-kind",
                 "win.move-chapter-up",
                 "win.delete-chapter",
             ]),
@@ -393,6 +398,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         Shown {
             actions: actions(&[
                 "win.rename-chapter",
+                "win.page-kind",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
                 TEST_ACTION,
@@ -433,8 +439,8 @@ fn one_chapter_book(state: &Rc<Workspace>) {
     assert_eq!(shown.separators, 0, "a one-chapter menu draws a separator");
     assert_eq!(
         shown.actions,
-        actions(&["win.rename-chapter"]),
-        "a one-chapter menu holds Rename only"
+        actions(&["win.rename-chapter", "win.page-kind"]),
+        "a one-chapter menu holds no moves"
     );
     let allowed = actions(&ALLOWED_ACTIONS);
     let moves = actions(&["win.move-chapter-up", "win.move-chapter-down"]);

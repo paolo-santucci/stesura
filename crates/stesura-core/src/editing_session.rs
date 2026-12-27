@@ -34,6 +34,7 @@ mod grouping;
 mod history;
 mod notes;
 mod outline;
+mod pages;
 mod passages;
 mod placeholders;
 mod projected_group;

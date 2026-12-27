@@ -43,6 +43,8 @@ src/ui/note_tools.rs
 src/ui/outline_face.rs
 src/ui/outline_list.rs
 src/ui/output_text.rs
+src/ui/page_menu.rs
+src/ui/page_stand_in.rs
 src/ui/paged.rs
 src/ui/paged/accessible.rs
 src/ui/paged/display.rs

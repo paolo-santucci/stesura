@@ -14,6 +14,7 @@ use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib, pango};
 use stesura_core::comparison::removed_words;
 use stesura_core::manuscript::{ChapterDocument, Manuscript};
+use stesura_core::page_kind::PageRole;
 use stesura_core::storage::{Snapshot, SnapshotInfo};
 use uuid::Uuid;
 
@@ -127,11 +128,8 @@ impl SnapshotPage {
         let chapters = snapshot.chapters();
         let names: Vec<String> = chapters
             .iter()
-            .enumerate()
-            .map(|(index, chapter)| match &chapter.title {
-                Some(title) => format!("{} · {title}", index + 1),
-                None => chapter_label::numbered(index + 1),
-            })
+            .zip(snapshot.page_roles())
+            .map(|(page, role)| listed_name(role, page.title.as_deref()))
             .collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let selected = chapters.iter().position(|listed| listed.id == chapter);
@@ -156,14 +154,20 @@ impl SnapshotPage {
         let Some(id) = self.selected_chapter() else {
             return;
         };
-        let place = self.controls.chapters.selected() as usize + 1;
-        let entry = snapshot.chapters().iter().find(|entry| entry.id == id);
-        let title = entry.and_then(|entry| entry.title.as_deref());
-        let heading = chapter_label::heading(place, title);
+        let mut pages = snapshot.chapters().iter().zip(snapshot.page_roles());
+        let Some((entry, role)) = pages.find(|(entry, _)| entry.id == id) else {
+            return;
+        };
+        // A page without a heading in the book needs a name here.
+        let heading = chapter_label::heading(role, entry.title.as_deref());
+        let heading = match heading.is_empty() {
+            true => chapter_label::name(role),
+            false => heading.spoken(),
+        };
         let kicker = gettext("Snapshot · {time}").replace("{time}", &taken(snapshot.info()));
-        self.layer.set_heading(&kicker, &heading.spoken());
+        self.layer.set_heading(&kicker, &heading);
         self.text
-            .update_property(&[gtk::accessible::Property::Label(&heading.spoken())]);
+            .update_property(&[gtk::accessible::Property::Label(&heading)]);
         // A buffer of its own for every chapter: no mark or widget of the last stays.
         self.text
             .set_buffer(Some(&gtk::TextBuffer::new(Some(&self.tags))));
@@ -304,6 +308,16 @@ impl SnapshotPage {
     }
 }
 
+/// A page in the list of a snapshot: `3 · The Ferry`, `Chapter 3`, `Prologue`.
+fn listed_name(role: PageRole, title: Option<&str>) -> String {
+    let title = title.filter(|title| !title.trim().is_empty());
+    match (chapter_label::list_number(role), title) {
+        (Some(number), Some(title)) => format!("{number} · {title}"),
+        (Some(_), None) => chapter_label::name(role),
+        (None, title) => chapter_label::list_title(role, title),
+    }
+}
+
 /// The action that copies the selection of the page to the Darlings.
 pub(super) const COPY_ACTION: &str = "win.snapshot-to-darlings";
 
@@ -336,7 +350,9 @@ fn controls() -> (Controls, adw::WrapBox) {
         .set_list_factory(Some(&chapter_factory(None)));
     controls
         .chapters
-        .update_property(&[gtk::accessible::Property::Label(&gettext("Chapter"))]);
+        .update_property(&[gtk::accessible::Property::Label(&gettext(
+            "Chapter of the Snapshot",
+        ))]);
     let copy = text(&gettext("Copy to Darlings"));
     copy.set_action_name(Some(COPY_ACTION));
     let bar = adw::WrapBox::builder()

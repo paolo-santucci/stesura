@@ -202,8 +202,8 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-14 | Closed by M9. Spelling interface; no mockup | none | LNG-03 | 9-B |
 | G-15 | Page views: nothing built and no mockup | none | PAG-01, PAG-02 | 10-B to 10-D |
 | G-16 | Preview and PDF export: nothing built and no mockup | none (12 for the menu entry) | PAG-04, EXP-01 | 11-B, 11-C |
-| G-17 | No page kinds or Parts in the core; plain "New chapter" row instead of the split button and its menu; no app-chosen placement | 06, 07 | DOC-04, D-12 | 13-D |
-| G-18 | No Page Kind… item | 08 | DOC-04 | 13-D |
+| G-17 | Closed by M13-D. No page kinds or Parts in the core; plain "New chapter" row instead of the split button and its menu; no app-chosen placement | 06, 07 | DOC-04, D-12 | 13-D |
+| G-18 | Closed by M13-D. No Page Kind… item | 08 | DOC-04 | 13-D |
 | G-19 | No Find and Replace or header search button | 10 | FIND-01 | 13-E |
 | G-20 | Closed by 13-F, except the drop cap in the continuous view (T-3, `CANON GAP`) | 04, 05, 22 | UX-05, UX-06, EDT-04 | 13-F |
 | G-21 | Closed by 13-F for the pages General, Page and Shortcuts, except the language and the size of the interface (OPT-02; the language comes with LNG-01) and the opening of new books (13-B) | 21, 22 | OPT-02, OPT-04, UX-10 | 13-F |
@@ -730,7 +730,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
 - **14-2**: Poetry and Chapter Notes Pages (built already, they gain a switch; on in libraries that exist), Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
-- **14-3**: Pen Names and Bound Shelves; Covers, imported and painted, with the network permission.
+- **14-3**: Pen Names and Bound Shelves (several authors, Duplicate of LIB-04, Reshelve and binding); Covers, imported and painted, with the network permission.
 
 **Phase transition criteria**:
 - [ ] MC-01 — The modules of waves 14-1 to 14-3 exist, each off by default in a new library, omittable and without dependency on another module.

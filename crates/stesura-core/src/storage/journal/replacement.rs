@@ -77,7 +77,9 @@ impl ChapterReplacement {
     /// Prepares to give one chapter of `book` the text it has in `snapshot`.
     /// Writes nothing.
     ///
-    /// The chapter keeps its present title and place. One the book does not have any
+    /// The chapter keeps its present title, kind and place. Only when it has become
+    /// the Contents, a page that shows no text of its own, does it get its old kind
+    /// back too, so that no word is hidden. One the book does not have any
     /// more comes back with its old title, after the nearest chapter that came
     /// before it in the snapshot and is still in the book. An identifier that
     /// another chapter holds by now, because text moved, stays with that one.
@@ -109,7 +111,15 @@ impl ChapterReplacement {
         let before = ChapterSet::of(book)?;
         let mut after = before.clone();
         after.texts.insert(id, text);
-        if book.chapter_index(id).is_err() {
+        if let Ok(index) = book.chapter_index(id) {
+            let writes_text = !document.body().visible_text().is_empty();
+            if after.chapters[index].kind == ChapterKind::Contents && writes_text {
+                after.chapters[index].kind = old[place].kind;
+                let mut manifest = book.manifest.clone();
+                manifest.chapters.clone_from(&after.chapters);
+                after.source = manifest.render(&before.source, &[])?;
+            }
+        } else {
             let earlier = old[..place].iter().rev();
             let found = earlier.map(|chapter| book.chapter_index(chapter.id));
             let index = found.flatten().next().map_or(0, |index| index + 1);
@@ -279,7 +289,7 @@ impl Library {
             .iter()
             .map(|chapter| {
                 let text = &target.texts[&chapter.id];
-                parse_chapter(chapter.id, chapter.title.clone(), text)
+                parse_chapter(chapter.id, chapter.title.clone(), text).of_kind(chapter.kind)
             })
             .collect();
         let document = BookDocument::new_with_section_repeats(
@@ -499,6 +509,40 @@ mod tests {
             .map(|chapter| fs::read_to_string(library.chapter_path(id, chapter).unwrap()).unwrap());
         assert!(texts[0].contains(".placeholder}") && !texts[0].contains("000000000001"));
         assert_eq!(texts[1], marked);
+    }
+
+    #[test]
+    fn the_kinds_of_page_go_back_and_forth() {
+        let (_root, library, mut book) = fixture();
+        let ids: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+        let turn = |book: &mut OpenedBook, page, kind| {
+            let change = ChapterMetadataChange::place(book, page, kind, 0).unwrap();
+            change.apply(&library, book).unwrap();
+        };
+        turn(&mut book, ids[0], ChapterKind::Prologue);
+        let snapshot = snapshot(&library, &book);
+        let old = state(&library, &book);
+        turn(&mut book, ids[0], ChapterKind::Epilogue);
+        let command = ChapterReplacement::whole_book(&book, &snapshot).unwrap();
+        command.apply(&library, &mut book).unwrap();
+        assert_eq!(state(&library, &book), old);
+        let id = book.manifest.book.id;
+        assert_eq!(library.load(id).unwrap().document(), book.document());
+
+        // One page keeps its kind, unless its text would be hidden.
+        turn(&mut book, ids[0], ChapterKind::Epigraph);
+        library.save_chapter(&mut book, ids[0], "").unwrap();
+        let command = ChapterReplacement::one_chapter(&book, &snapshot, ids[0]).unwrap();
+        assert_eq!(command.after.chapters[0].kind, ChapterKind::Epigraph);
+        turn(&mut book, ids[0], ChapterKind::Contents);
+        let command = ChapterReplacement::one_chapter(&book, &snapshot, ids[0]).unwrap();
+        command.apply(&library, &mut book).unwrap();
+        let loaded = library.load(id).unwrap();
+        assert_eq!(loaded.manifest.chapters[0].kind, ChapterKind::Prologue);
+        assert_eq!(loaded.document(), book.document());
+        command.revert(&library, &mut book).unwrap();
+        let loaded = library.load(id).unwrap();
+        assert_eq!(loaded.manifest.chapters[0].kind, ChapterKind::Contents);
     }
 
     #[test]

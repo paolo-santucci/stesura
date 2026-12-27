@@ -6,6 +6,7 @@
 
 use gettextrs::gettext;
 use stesura_core::export::{ChapterHeading, ExportError};
+use stesura_core::page_kind::PageRole;
 
 use super::chapter_label;
 
@@ -13,20 +14,18 @@ use super::chapter_label;
 /// systems stop at 255.
 const FILE_NAME_BYTES: usize = 200;
 
-/// The heading of each chapter of the book; `titles` holds one entry per chapter.
-pub(super) fn headings(titles: &[Option<String>]) -> Vec<ChapterHeading> {
-    titles
+/// The heading of each page of the book; `titles` holds one entry per page, in
+/// the order of `roles`.
+///
+/// A page that shows nothing over its text has no bookmark.
+pub(super) fn headings(roles: &[PageRole], titles: &[Option<String>]) -> Vec<ChapterHeading> {
+    roles
         .iter()
-        .zip(1..)
-        .map(|(title, number)| {
-            let heading = chapter_label::heading(number, title.as_deref());
-            let numbered = chapter_label::numbered(number);
-            let bookmark = match &heading.title {
-                Some(title) => format!("{numbered} – {title}"),
-                None => numbered,
-            };
+        .zip(titles)
+        .map(|(role, title)| {
+            let heading = chapter_label::heading(*role, title.as_deref());
             ChapterHeading {
-                bookmark,
+                bookmark: chapter_label::entry(*role, title.as_deref()),
                 number: heading.number,
                 title: heading.title,
             }
@@ -83,17 +82,31 @@ pub(super) fn failure(error: &ExportError) -> String {
 mod tests {
     use super::*;
     use std::io;
+    use stesura_core::page_kind::{page_roles, ChapterKind};
 
     #[test]
     fn a_chapter_has_its_number_in_words_and_a_bookmark_with_the_title() {
-        let found = headings(&[Some("The Ferry".to_owned()), None]);
+        let roles = page_roles([ChapterKind::Chapter; 2], false);
+        let found = headings(&roles, &[Some("The Ferry".to_owned()), None]);
 
-        assert_eq!(found[0].number, "Chapter One");
+        assert_eq!(found[0].number.as_deref(), Some("Chapter One"));
         assert_eq!(found[0].title.as_deref(), Some("The Ferry"));
-        assert_eq!(found[0].bookmark, "Chapter 1 – The Ferry");
-        assert_eq!(found[1].number, "Chapter Two");
+        assert_eq!(found[0].bookmark.as_deref(), Some("Chapter 1 – The Ferry"));
+        assert_eq!(found[1].number.as_deref(), Some("Chapter Two"));
         assert_eq!(found[1].title, None);
-        assert_eq!(found[1].bookmark, "Chapter 2");
+        assert_eq!(found[1].bookmark.as_deref(), Some("Chapter 2"));
+    }
+
+    #[test]
+    fn a_page_without_a_heading_has_no_bookmark() {
+        let kinds = [ChapterKind::Dedication, ChapterKind::Contents];
+        let roles = page_roles(kinds.into_iter().chain([ChapterKind::Chapter]), false);
+        let found = headings(&roles, &[None, None, None]);
+
+        assert_eq!(found[0].bookmark, None);
+        assert_eq!(found[1].bookmark.as_deref(), Some("Contents"));
+        // The only chapter of the story, without a title.
+        assert_eq!((&found[2].bookmark, &found[2].number), (&None, &None));
     }
 
     #[test]

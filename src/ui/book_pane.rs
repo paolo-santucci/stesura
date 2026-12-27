@@ -1,8 +1,8 @@
 //! BOOK side pane: the chapter list.
 //!
 //! The pane is a `.navigation-sidebar` list with one row per chapter (title and
-//! word count), the caret's chapter selected, and a flat "New chapter" row at
-//! the bottom (bible 6.3). Rows reorder by drag and drop, by the "Move Up" and
+//! word count), the caret's chapter selected, and a flat "New Chapter" row at
+//! the bottom, whose menu adds the other kinds of page (bible 6.3). Rows reorder by drag and drop, by the "Move Up" and
 //! "Move Down" entries of the row menu, and by Shift+Ctrl+Up and Shift+Ctrl+Down
 //! while the list has focus (FR-31 to FR-33, FR-46). The row menu is a host
 //! (see [`row_menu`]); opening it first activates the row it opens on.
@@ -18,14 +18,15 @@ mod row_menu;
 use super::accelerators::label_of;
 use super::chapter_label;
 use super::hosts::menu_host::MenuHost;
-use super::style;
+use super::{page_menu, style};
 use gettextrs::{gettext, ngettext};
 use gtk::prelude::*;
-use gtk::{gdk, glib, pango};
+use gtk::{gdk, gio, glib, pango};
 use row_menu::RowMenu;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use stesura_core::page_kind::{ChapterKind, PageRole};
 use uuid::Uuid;
 
 /// Minimum row height in pixels (bible 6.3: pane rows are at least 34 px).
@@ -37,12 +38,16 @@ const NOTE_LINES: i32 = 2;
 const NOTE_PADDING: i32 = 17;
 /// Space above and below the lines of a row.
 const ROW_PADDING: i32 = 4;
+/// Space above the name of a Part, which sets it apart from the chapters before.
+const PART_SPACE: i32 = 12;
 
 /// One chapter as the pane is told about it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Chapter {
     /// Stable chapter identity.
     pub(crate) id: Uuid,
+    /// What the page is in the book, with its number.
+    pub(crate) role: PageRole,
     /// The stored title; empty for an untitled chapter.
     pub(crate) title: String,
     /// Words in the chapter.
@@ -69,9 +74,11 @@ pub(crate) struct Snapshot {
 pub(crate) struct Row {
     /// Chapter identity.
     pub(crate) id: Uuid,
-    /// The number of the chapter, from 1, shown in its own column.
-    pub(crate) number: usize,
-    /// Shown title, or "Untitled chapter" for an empty one.
+    /// What the page is, which decides what the row shows ([`Shape`]).
+    pub(crate) role: PageRole,
+    /// Shown title, or "Untitled chapter" for an empty one, or the name of
+    /// the kind of a page that is no chapter. Empty for an untitled Part, whose
+    /// name is over it.
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
@@ -81,23 +88,49 @@ pub(crate) struct Row {
     pub(crate) placeholders: usize,
 }
 
+/// How a row is laid out (bible 6.3, mockup 06).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// Number, title, words and note.
+    Story,
+    /// The name of the Part over its title.
+    Part,
+    /// The title alone: a page of the front or of the back of the book.
+    Title,
+}
+
+impl Shape {
+    fn of(kind: ChapterKind) -> Self {
+        match kind {
+            ChapterKind::Part => Self::Part,
+            kind if kind.tells_story() => Self::Story,
+            _ => Self::Title,
+        }
+    }
+}
+
 impl Row {
     /// The row as one line, "number title · words".
     #[cfg(test)]
     pub(crate) fn text(&self) -> String {
-        format!("{} {} \u{b7} {}", self.number, self.title, self.words)
+        let number = chapter_label::list_number(self.role).unwrap_or(0);
+        format!("{number} {} \u{b7} {}", self.title, self.words)
     }
 
-    /// The spoken form of the row, "Chapter 3, title, N words".
+    /// The spoken form of the row, "Chapter 3, title, N words". A page outside the
+    /// story does not count its words, as on screen.
     fn accessible_label(&self) -> String {
         let plural_count = u32::try_from(self.words).unwrap_or(u32::MAX);
         let count = ngettext("{count} word", "{count} words", plural_count)
             .replace("{count}", &self.words.to_string());
-        let mut parts = vec![
-            chapter_label::numbered(self.number),
-            self.title.clone(),
-            count,
-        ];
+        let name = chapter_label::name(self.role);
+        let mut parts = vec![name.clone()];
+        if !self.title.is_empty() && self.title != name {
+            parts.push(self.title.clone());
+        }
+        if self.role.kind.tells_story() {
+            parts.push(count);
+        }
         if self.placeholders > 0 {
             parts.push(open_placeholders(self.placeholders));
         }
@@ -131,11 +164,13 @@ impl Snapshot {
         let rows = self
             .chapters
             .iter()
-            .enumerate()
-            .map(|(index, chapter)| Row {
+            .map(|chapter| Row {
                 id: chapter.id,
-                number: index + 1,
-                title: chapter_label::list_title(Some(&chapter.title)),
+                role: chapter.role,
+                title: match Shape::of(chapter.role.kind) {
+                    Shape::Part => chapter.title.clone(),
+                    _ => chapter_label::list_title(chapter.role, Some(&chapter.title)),
+                },
                 words: chapter.words,
                 note: chapter.note.clone(),
                 placeholders: chapter.placeholders,
@@ -249,6 +284,12 @@ pub(crate) struct Callbacks {
 /// The widgets of one row, kept so an update touches only its labels.
 struct RowWidgets {
     row: gtk::ListBoxRow,
+    /// The name of a Part and its title under it, on the whole row.
+    part: gtk::Box,
+    part_name: gtk::Label,
+    part_title: gtk::Label,
+    /// The other pages.
+    page: gtk::Grid,
     number: gtk::Label,
     title: gtk::Label,
     words: gtk::Label,
@@ -264,6 +305,36 @@ struct State {
     callbacks: Callbacks,
     rows: RefCell<Vec<Row>>,
     widgets: RefCell<HashMap<Uuid, RowWidgets>>,
+    /// The selected row is another one and was not brought into view yet.
+    sought: Cell<bool>,
+}
+
+/// Gives `add` its menu, which stands over the pane and not over the page.
+fn offer_pages(add: &adw::SplitButton, with_contents: bool) {
+    add.set_menu_model(Some(&other_pages(with_contents)));
+    if let Some(menu) = add.popover() {
+        menu.set_halign(gtk::Align::End);
+    }
+}
+
+/// Scrolls the pane to its selected row when that is `sought`, once GTK is done with
+/// the layout. A row so new that it has no place yet stays sought: the scrolled
+/// area reports it when it has grown.
+fn bring_into_view(state: &Rc<State>) {
+    let state = Rc::downgrade(state);
+    glib::idle_add_local_once(move || {
+        let Some(state) = state.upgrade().filter(|state| state.sought.get()) else {
+            return;
+        };
+        let Some(row) = state.list.selected_row().filter(|row| row.height() > 0) else {
+            return;
+        };
+        let viewport = row.ancestor(gtk::Viewport::static_type());
+        if let Some(viewport) = viewport.and_downcast::<gtk::Viewport>() {
+            viewport.scroll_to(&row, None);
+        }
+        state.sought.set(false);
+    });
 }
 
 /// The BOOK pane. Cloning shares the same widgets and state.
@@ -272,6 +343,8 @@ pub(crate) struct BookPane {
     root: gtk::Box,
     state: Rc<State>,
     row_menu: RowMenu,
+    /// Adds a chapter; its menu has the other kinds of page.
+    add: adw::SplitButton,
 }
 
 impl BookPane {
@@ -289,6 +362,7 @@ impl BookPane {
             callbacks,
             rows: RefCell::new(Vec::new()),
             widgets: RefCell::new(HashMap::new()),
+            sought: Cell::new(false),
         });
 
         let heading = style::pane_heading(&gettext("Book"));
@@ -299,8 +373,23 @@ impl BookPane {
             .vexpand(true)
             .build();
 
-        let new_chapter = style::add_row(&label_of("win.new-chapter"));
+        scrolled.vadjustment().connect_changed({
+            let state = Rc::downgrade(&state);
+            move |_| {
+                if let Some(state) = state.upgrade() {
+                    if state.sought.get() {
+                        bring_into_view(&state);
+                    }
+                }
+            }
+        });
+
+        let new_chapter = style::add_split_row(
+            &label_of("win.new-chapter"),
+            &gettext("Add Another Kind of Page"),
+        );
         new_chapter.set_widget_name("new-chapter");
+        offer_pages(&new_chapter, true);
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&heading);
@@ -312,6 +401,7 @@ impl BookPane {
             root,
             state,
             row_menu,
+            add: new_chapter.clone(),
         };
         new_chapter.connect_clicked({
             let state = pane.state.clone();
@@ -341,6 +431,12 @@ impl BookPane {
         let model = snapshot.rows();
         let state = &self.state;
         let edits = reconcile(&state.rows.borrow(), &model.rows);
+        let is_contents = |row: &Row| row.role.kind == ChapterKind::Contents;
+        let had_contents = state.rows.borrow().iter().any(is_contents);
+        let has_contents = model.rows.iter().any(is_contents);
+        if had_contents != has_contents {
+            offer_pages(&self.add, !has_contents);
+        }
         for edit in edits {
             match edit {
                 RowEdit::Remove(id) => {
@@ -383,7 +479,12 @@ impl BookPane {
             .selected
             .and_then(|index| state.list.row_at_index(index as i32))
         {
-            Some(row) => state.list.select_row(Some(&row)),
+            Some(row) if !row.is_selected() => {
+                state.list.select_row(Some(&row));
+                state.sought.set(true);
+                bring_into_view(state);
+            }
+            Some(_) => {}
             None => state.list.unselect_all(),
         }
     }
@@ -453,6 +554,13 @@ impl BookPane {
     }
 }
 
+/// The menu of the pages that "New Chapter" does not add. A book has one Contents.
+fn other_pages(with_contents: bool) -> gio::Menu {
+    page_menu::kinds_menu("win.add-page", |kind| {
+        kind != ChapterKind::Chapter && (with_contents || kind != ChapterKind::Contents)
+    })
+}
+
 /// Asks the owner to move the caret into the chapter of `row`: the path of a
 /// click, of Enter, and of opening the row menu.
 fn activate_row(state: &State, row: &gtk::ListBoxRow) {
@@ -497,9 +605,19 @@ fn open_menu_on_row(
 
 /// Sets the labels of a row from its model.
 fn show_row(widgets: &RowWidgets, row: &Row) {
-    widgets.number.set_label(&row.number.to_string());
+    let shape = Shape::of(row.role.kind);
+    widgets.part.set_visible(shape == Shape::Part);
+    widgets.page.set_visible(shape != Shape::Part);
+    widgets.part_name.set_label(&chapter_label::name(row.role));
+    widgets.part_title.set_label(&row.title);
+    widgets.part_title.set_visible(!row.title.is_empty());
+    let number = chapter_label::list_number(row.role);
+    let number = number.map(|number| number.to_string());
+    widgets.number.set_label(&number.unwrap_or_default());
     widgets.title.set_label(&row.title);
     widgets.words.set_label(&row.words.to_string());
+    widgets.words.set_visible(shape == Shape::Story);
+    widgets.note.set_visible(shape == Shape::Story);
     widgets.flag.set_visible(row.placeholders > 0);
     let flagged = open_placeholders(row.placeholders);
     widgets.flag.set_tooltip_text(Some(&flagged));
@@ -522,7 +640,7 @@ fn show_note(widgets: &RowWidgets, row: &Row) {
     let text = if empty { &prompt } else { &row.note };
     widgets.note_text.set_attributes(Some(&look));
     widgets.note_text.set_label(&text.replace('\n', " "));
-    let name = chapter_label::sketch_name(&chapter_label::numbered(row.number));
+    let name = chapter_label::sketch_name(&chapter_label::name(row.role));
     widgets.note.update_property(&[
         gtk::accessible::Property::Label(&name),
         gtk::accessible::Property::Description(text),
@@ -543,6 +661,35 @@ fn note_button() -> (gtk::Button, gtk::Label) {
     let button = gtk::Button::builder().child(&text).build();
     button.add_css_class("flat");
     (button, text)
+}
+
+/// The title of a Part, set like a title in a book (mockup 06).
+fn part_title_look() -> pango::AttrList {
+    let look = pango::AttrList::new();
+    look.insert(pango::AttrString::new_family("Serif"));
+    look.insert(pango::AttrInt::new_style(pango::Style::Italic));
+    look.insert(pango::AttrInt::new_weight(pango::Weight::Normal));
+    look
+}
+
+/// The two lines of the row of a Part.
+fn part_lines() -> (gtk::Box, gtk::Label, gtk::Label) {
+    let name = style::pane_heading("");
+    // The heading of a pane has space around it; a row has its own.
+    style::margin(&name, 0);
+    let title = gtk::Label::builder()
+        .xalign(0.0)
+        .ellipsize(pango::EllipsizeMode::End)
+        .build();
+    title.set_attributes(Some(&part_title_look()));
+    let lines = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .margin_top(PART_SPACE)
+        .margin_bottom(ROW_PADDING)
+        .build();
+    lines.append(&name);
+    lines.append(&title);
+    (lines, name, title)
 }
 
 /// Builds one row with its drag source and drop target.
@@ -572,12 +719,21 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
     content.attach(&flag, 2, 0, 1, 1);
     content.attach(&words, 3, 0, 1, 1);
     content.attach(&note, 1, 1, 3, 1);
+    let (part, part_name, part_title) = part_lines();
+    let shapes = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    shapes.set_valign(gtk::Align::Center);
+    shapes.append(&part);
+    shapes.append(&content);
     let list_row = gtk::ListBoxRow::builder()
-        .child(&content)
+        .child(&shapes)
         .height_request(ROW_MIN_HEIGHT)
         .build();
     let widgets = RowWidgets {
         row: list_row,
+        part,
+        part_name,
+        part_title,
+        page: content,
         number,
         title,
         words,
@@ -631,15 +787,54 @@ fn build_row(row: &Row, state: &Rc<State>) -> RowWidgets {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stesura_core::page_kind::page_roles;
+
+    fn chapter(number: usize) -> PageRole {
+        PageRole {
+            kind: ChapterKind::Chapter,
+            number: Some(number),
+            is_alone: false,
+        }
+    }
+
+    /// The chapters with the numbers of their places.
+    fn numbered(mut chapters: Vec<Chapter>) -> Vec<Chapter> {
+        for (index, page) in chapters.iter_mut().enumerate() {
+            page.role = chapter(index + 1);
+        }
+        chapters
+    }
+
+    #[test]
+    fn each_kind_of_page_has_the_row_it_needs() {
+        let ids = ids();
+        let mut book = snapshot(&ids, 0);
+        let kinds = [
+            ChapterKind::Dedication,
+            ChapterKind::Part,
+            ChapterKind::Prologue,
+        ];
+        for (page, role) in book.chapters.iter_mut().zip(page_roles(kinds, false)) {
+            page.role = role;
+            page.title.clear();
+        }
+        let rows = book.rows().rows;
+        let titles: Vec<_> = rows.iter().map(|row| row.title.as_str()).collect();
+        assert_eq!(titles, ["Dedication", "", "Prologue"]);
+        let spoken: Vec<_> = rows.iter().map(Row::accessible_label).collect();
+        assert_eq!(spoken, ["Dedication", "Part I", "Prologue, 5 words"]);
+    }
 
     fn snapshot(ids: &[Uuid], caret: usize) -> Snapshot {
         let rows = [("Arrival", 10), ("", 0), ("Middle", 5)];
         Snapshot {
             chapters: ids
                 .iter()
+                .zip(1..)
                 .zip(rows)
-                .map(|(id, (title, words))| Chapter {
+                .map(|((id, number), (title, words))| Chapter {
                     id: *id,
+                    role: chapter(number),
                     title: title.to_owned(),
                     words,
                     note: String::new(),
@@ -675,18 +870,18 @@ mod tests {
         let ids = ids();
         let old = snapshot(&ids, 0).rows().rows;
         let reordered = Snapshot {
-            chapters: vec![
+            chapters: numbered(vec![
                 snapshot(&ids, 0).chapters[1].clone(),
                 snapshot(&ids, 0).chapters[0].clone(),
                 snapshot(&ids, 0).chapters[2].clone(),
-            ],
+            ]),
             caret: ids[0],
         };
         let edits = reconcile(&old, &reordered.rows().rows);
         let relabelled = |id, number, title: &str, words| {
             RowEdit::Update(Row {
                 id,
-                number,
+                role: chapter(number),
                 title: title.to_owned(),
                 words,
                 note: String::new(),
@@ -718,6 +913,7 @@ mod tests {
         next.chapters[2].words = 6;
         let fresh = Chapter {
             id: Uuid::new_v4(),
+            role: chapter(4),
             title: "New".into(),
             words: 0,
             note: String::new(),
@@ -763,6 +959,7 @@ mod tests {
         let old = snapshot(&ids, 0).rows().rows;
         let mut next = snapshot(&ids, 0);
         next.chapters.remove(1);
+        next.chapters = numbered(next.chapters);
         let edits = reconcile(&old, &next.rows().rows);
         assert_eq!(
             edits,
@@ -770,7 +967,7 @@ mod tests {
                 RowEdit::Remove(ids[1]),
                 RowEdit::Update(Row {
                     id: ids[2],
-                    number: 2,
+                    role: chapter(2),
                     title: "Middle".to_owned(),
                     words: 5,
                     note: String::new(),

@@ -26,6 +26,7 @@ use crate::calendar::{parse_utc, utc_text, Moment};
 use crate::document::model::ChapterDocument;
 use crate::manuscript::count_words;
 use crate::markdown::parse_chapter;
+use crate::page_kind::{page_roles, PageRole};
 use crate::{Error, Result};
 use record::{hash_of, Record};
 use serde::{Deserialize, Serialize};
@@ -97,7 +98,7 @@ pub struct SnapshotInfo {
     pub kind: SnapshotKind,
     /// Seconds since 1970-01-01 00:00:00 UTC.
     pub taken: i64,
-    /// The words of the chapters.
+    /// The words of the story, as the book counts them.
     pub words: usize,
 }
 
@@ -139,7 +140,17 @@ impl Snapshot {
     pub fn chapter(&self, id: Uuid) -> Option<ChapterDocument> {
         let entry = self.chapters().iter().find(|chapter| chapter.id == id)?;
         let text = self.texts.get(&id)?;
-        Some(parse_chapter(id, entry.title.clone(), text))
+        Some(parse_chapter(id, entry.title.clone(), text).of_kind(entry.kind))
+    }
+
+    /// The role of every chapter as the book had it, in the order of
+    /// [`Snapshot::chapters`].
+    #[must_use]
+    pub fn page_roles(&self) -> Vec<PageRole> {
+        page_roles(
+            self.chapters().iter().map(|chapter| chapter.kind),
+            self.manifest.book.restart_numbering_by_part,
+        )
     }
 
     /// Whether the text of every chapter could be read. Only then can the whole
@@ -357,6 +368,7 @@ fn record_of(opened: &OpenedBook, kind: SnapshotKind, moment: Moment) -> Result<
     let words = opened
         .document
         .chapters()
+        .filter(|page| page.kind().tells_story())
         .map(|chapter| count_words(&chapter.body().visible_text()))
         .sum();
     Ok(Record {

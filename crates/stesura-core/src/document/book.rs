@@ -159,14 +159,7 @@ impl BookDocument {
         let mut assembled_chapters = Vec::with_capacity(chapters.len());
         for chapter in chapters {
             match demote_body(chapter.body(), &mut seen)? {
-                Some(body) => {
-                    let title = chapter.title().map(str::to_owned);
-                    assembled_chapters.push(Arc::new(ChapterDocument::new(
-                        chapter.id(),
-                        title,
-                        body,
-                    )));
-                }
+                Some(body) => assembled_chapters.push(Arc::new(chapter.with_body(body)?)),
                 None => assembled_chapters.push(Arc::new(chapter)),
             }
         }

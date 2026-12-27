@@ -34,6 +34,9 @@ const FOCUS_NAMES: &[&str] = &[
     "library-button",
     // The popover hangs from the header, whose name its entry must not take.
     "go-to",
+    // The two fields of Find and Replace.
+    "find-field",
+    "replace-field",
     // The views besides the page, and the popover that edits a short note.
     "notes-page",
     "structure-page",

@@ -58,6 +58,7 @@ use super::page_surface::PageSurface;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
 use super::smoke::keyboard::{report, Line, Status};
+use super::title_marks::TitleMarks;
 
 /// How the buffer and the projection disagree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -429,6 +430,12 @@ impl BookEditor {
         buffer.place_cursor(&buffer.iter_at_mark(&start));
         self.show_page_of(chapter, Travel::AtOnce);
         self.refresh_chrome();
+    }
+
+    /// Shows the hits of a search in the titles, and takes away those before.
+    pub(super) fn mark_titles(&self, marks: TitleMarks) {
+        self.heads.borrow_mut().set_marks(&marks);
+        self.surface().mark_titles(marks);
     }
 
     /// Brings the first page of `chapter` into view.

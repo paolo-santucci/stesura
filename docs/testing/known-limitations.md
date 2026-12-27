@@ -31,11 +31,12 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Snapshots | The words marked as lost are compared one chapter at a time. In a chapter of more than about 2,000 changed words the marks are less exact: a word used elsewhere in the chapter may not be marked. |
 | Backups | They are made while Stesura is open. There is no command to restore one: unpack the ZIP into an empty folder ([file format](../FILE-FORMAT.md)). |
 | Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
+| Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
 ## Not built yet
 
-Against the reference tasks of the specification: footnotes (BEN-06, M14), Find and Replace (BEN-10, M13), goals and sprints (BEN-16, M14).
+Against the reference tasks of the specification: footnotes (BEN-06, M14), goals and sprints (BEN-16, M14).
 
 Against the mockups, from the gap map of the plan:
 
@@ -46,7 +47,6 @@ Against the mockups, from the gap map of the plan:
 | 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
 | 08 | Page Kind… | G-18 | M13 |
 | 08 | Export Chapter… | G-28 | M15 |
-| 10 | Find and Replace, search button in the header | G-19 | M13 |
 | 12 | In the main menu: Focus Mode, Typewriter Scrolling | G-04 | M14 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |

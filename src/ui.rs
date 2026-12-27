@@ -42,6 +42,10 @@ mod failure_text;
 mod feature_actions;
 mod feature_modules;
 mod feature_state;
+mod find_bar;
+mod find_marks;
+mod find_origin;
+mod find_tools;
 #[cfg(feature = "fixture")]
 mod fixture_module;
 mod flush_pump;
@@ -114,6 +118,7 @@ mod structure_view;
 mod structure_writes;
 mod style;
 mod title_field;
+mod title_marks;
 mod typing_correction;
 mod undo_toast;
 mod welcome;

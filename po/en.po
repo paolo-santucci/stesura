@@ -59,6 +59,10 @@ msgid "Redo"
 msgstr "Redo"
 
 #: src/ui/accelerators.rs
+msgid "Find and Replace"
+msgstr "Find and Replace"
+
+#: src/ui/accelerators.rs
 msgid "Check Spelling"
 msgstr "Check Spelling"
 
@@ -153,6 +157,18 @@ msgstr "Next region"
 #: src/ui/accelerators.rs
 msgid "Previous region"
 msgstr "Previous region"
+
+#: src/ui/accelerators.rs src/ui/find_bar.rs
+msgid "Find"
+msgstr "Find"
+
+#: src/ui/accelerators.rs
+msgid "Find next"
+msgstr "Find next"
+
+#: src/ui/accelerators.rs
+msgid "Find previous"
+msgstr "Find previous"
 
 #: src/ui/accelerators.rs
 msgid "Previous chapter"
@@ -1095,6 +1111,54 @@ msgstr[0] ""
 msgstr[1] ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
+
+#: src/ui/find_bar.rs
+msgid "Replace with"
+msgstr "Replace with"
+
+#: src/ui/find_bar.rs
+msgid "Replace"
+msgstr "Replace"
+
+#: src/ui/find_bar.rs
+msgid "Replace All"
+msgstr "Replace All"
+
+#: src/ui/find_bar.rs
+msgid "Match Case"
+msgstr "Match Case"
+
+#: src/ui/find_bar.rs
+msgid "Whole Words"
+msgstr "Whole Words"
+
+#: src/ui/find_bar.rs
+msgid "Search Options"
+msgstr "Search Options"
+
+#: src/ui/find_tools.rs
+msgid "{number} of {count}"
+msgstr "{number} of {count}"
+
+#: src/ui/find_tools.rs
+msgid "No results"
+msgstr "No results"
+
+#: src/ui/find_tools.rs
+msgid "{count} result"
+msgid_plural "{count} results"
+msgstr[0] "{count} result"
+msgstr[1] "{count} results"
+
+#: src/ui/find_tools.rs
+msgid "Replaced: {count}. Not editable: {refused}."
+msgstr "Replaced: {count}. Not editable: {refused}."
+
+#: src/ui/find_tools.rs
+msgid "{count} occurrence replaced"
+msgid_plural "{count} occurrences replaced"
+msgstr[0] "{count} occurrence replaced"
+msgstr[1] "{count} occurrences replaced"
 
 #: src/ui/go_to.rs
 msgid "Go to chapter or note"

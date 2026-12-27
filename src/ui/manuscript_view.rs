@@ -51,7 +51,9 @@ use gtk::{gdk, gio, glib, graphene, gsk};
 
 use super::break_marks;
 use super::chapter_heads::head_reserve;
-use super::format_tags::{apply_metrics, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY};
+use super::format_tags::{
+    apply_metrics, apply_search_look, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY,
+};
 use super::look;
 use super::page_glide::{PageGlide, Travel};
 use super::page_theme::{self, Color, Desk, PageTheme};
@@ -461,6 +463,7 @@ mod imp {
             let theme = PageTheme::current();
             self.theme.set(theme);
             page_theme::install(&theme, self.zoom.get());
+            apply_search_look(&self.obj().buffer().tag_table(), &theme);
             self.apply_layout();
         }
 

@@ -644,10 +644,10 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
 thread_local! {
     /// The one display-level provider of the page stylesheet (GTK objects
     /// stay on the main thread).
-    static PAGE_PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
+    static PAGE_PROVIDER: RefCell<Option<Loaded>> = const { RefCell::new(None) };
     /// That of the sizes of the other views, apart so that their zoom does not lay
     /// out the text of the book again.
-    static VIEW_PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
+    static VIEW_PROVIDER: RefCell<Option<Loaded>> = const { RefCell::new(None) };
 }
 
 /// Loads the page stylesheet into the one display-level provider. The first
@@ -665,13 +665,25 @@ pub(super) fn install_view(theme: &PageTheme, zoom: f64) {
     load(&VIEW_PROVIDER, &view_stylesheet(theme, zoom));
 }
 
-/// Loads `css` into the provider of `provider`, which the first call creates and adds
-/// to the default display. Does nothing without a display.
-fn load(provider: &'static LocalKey<RefCell<Option<gtk::CssProvider>>>, css: &str) {
-    provider.with(|slot| {
-        let mut slot = slot.borrow_mut();
-        if let Some(provider) = slot.as_ref() {
-            provider.load_from_string(css);
+/// A provider of the application and the rules it holds.
+struct Loaded {
+    provider: gtk::CssProvider,
+    css: String,
+}
+
+/// Loads `css` into the provider of `slot`, which the first call creates and adds to the
+/// default display. Does nothing without a display.
+///
+/// Every text on the page asks for the same rules when the look changes, and each load
+/// styles all the widgets of the application again: rules that are already in use are
+/// left alone.
+fn load(slot: &'static LocalKey<RefCell<Option<Loaded>>>, css: &str) {
+    slot.with_borrow_mut(|slot| {
+        if let Some(loaded) = slot.as_mut() {
+            if loaded.css != css {
+                loaded.provider.load_from_string(css);
+                css.clone_into(&mut loaded.css);
+            }
             return;
         }
         let Some(display) = gdk::Display::default() else {
@@ -684,7 +696,10 @@ fn load(provider: &'static LocalKey<RefCell<Option<gtk::CssProvider>>>, css: &st
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
-        *slot = Some(provider);
+        *slot = Some(Loaded {
+            provider,
+            css: css.to_owned(),
+        });
     });
 }
 

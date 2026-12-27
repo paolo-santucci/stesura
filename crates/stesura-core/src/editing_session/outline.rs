@@ -172,7 +172,7 @@ impl EditingSession {
         };
         let caret =
             start_in(&live, to).or_else(|_| start_in(&live, SectionPlace { index: 0, ..to }))?;
-        Ok(self.record_passage_edit(live, caret_before, caret, changes))
+        Ok(self.record_carried_edit(live, caret_before, caret, changes))
     }
 
     /// Makes the section at `place` the start of a new untitled chapter right

@@ -159,6 +159,7 @@ mod scenarios {
                         .unwrap_or_default(),
                 );
             }),
+            changed: Rc::new(|| ()),
             handler_runs: Rc::new(Cell::new(0)),
         };
         Rig {

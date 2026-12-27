@@ -222,6 +222,12 @@ The third view is the Outline of the specification; its name in the interface is
 - They form a polite live region: Orca hears save errors at once and counts only on request.
 - **Dimming.** After 1.5 s of typing, the header bar, panes and corner status go to `chrome.dimmed-opacity` over `motion.dim`. Pointer motion, keyboard focus outside the page, F6, or any shortcut that opens chrome restores full opacity at once. Off with high contrast; instant with animations disabled; Brighter Interface raises the dimmed opacity to 0.75.
 - Save errors never dim: they use the banner in 6.8.
+- **Goals and Sprints (GOA-01, GOA-02; mockup 13).** With the feature on, the words of today lead the right label, and a click, Enter or Shift+Ctrl+T opens a `GtkPopover` over it. In a narrow window the popover hangs from the main menu button, whose menu has the same entry.
+  - Goals: Today and Book, each with its count in `.heading .numeric` and, when it has a goal, a `GtkProgressBar` in the accent of the system. Then "Start a Sprint…" and a flat "Goals and Progress".
+  - "Start a Sprint…" turns the popover to a second page: Words or Time (`AdwToggleGroup`), one number, and "Start" as the suggested action. Enter in the number starts, and the caret is back in the text, so a sprint takes four steps (BEN-16). The page offers what the last sprint was, while the book stays open.
+  - While a sprint runs, it takes the place of the words of today in the corner ("312 / 500 sprint", "14 min left"), and the popover has it above the goals with "End Sprint". It ends by itself at its number of words or minutes. A toast says "Sprint finished: 512 words in 21 minutes" and never takes the focus.
+  - "Goals and Progress" is an `AdwDialog` with a boxed list for the two goals (`AdwSpinRow`, zero means none) and a card with the last 30 days: one bar for each day in the accent of the system, a dashed line at the goal of a day, no legend, the figures in the tooltip of each bar, and the whole in words for assistive technologies.
+  Mockups 30 to 34, approved by the owner on 2026-12-27, show the popover with "Goals and Progress", the page of the sprint, the running sprint, the dialog and the toast. 30 takes the place of 13.
 
 ### 6.3 Side panes
 
@@ -369,7 +375,7 @@ The number and the letter are buttons that go to the text. The keys act on the l
 
 ### 6.6 Bookshelf (LIB-02)
 
-Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in seven graphic styles and seven type layouts (below), with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is an `AdwLevelBar`-style bar under the cover plus "1,240 / 2,000 words" text. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
+Covers are 2:3, 140 px wide (zoomable), with `radius.small` corners so they read as books rather than cards. Labelled shelves use `.title-4` headings. A book without a cover shows a generated one: abstract art as in NEO, in seven graphic styles and seven type layouts (below), with title and author as real text (COV-01; owner decision of 26 December 2026). Goal progress is a `GtkProgressBar` as wide as the cover, under "48,312 / 80,000 words"; only a book with a goal has it, and only with Goals and Sprints on. New book and New screenplay are the first two tiles of the first shelf. A deleted book leaves the shelf at once with an Undo toast; when the toast ends, its folder goes to the system trash. No alert asks first.
 
 Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026). They follow `covers.js` of NEO at the pinned commit, which has seven of each kind where its documentation says six. The picture and the type layout come from a seed: the same seed gives the same cover, and a new title sets only the text again.
 

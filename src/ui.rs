@@ -56,6 +56,8 @@ mod fonts;
 mod format_tags;
 mod go_to;
 mod go_to_place;
+#[cfg(feature = "goals")]
+mod goals;
 mod hosts;
 mod i18n;
 mod interface_size;

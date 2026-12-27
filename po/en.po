@@ -21,6 +21,14 @@ msgstr "Focus Mode"
 msgid "Dim everything but the paragraph or sentence"
 msgstr "Dim everything but the paragraph or sentence"
 
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Goals and Sprints"
+msgstr "Goals and Sprints"
+
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Daily and book word goals, timed sprints"
+msgstr "Daily and book word goals, timed sprints"
+
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
 msgstr "Page Views"
@@ -294,7 +302,7 @@ msgstr[1] "{count} open placeholders"
 msgid "Chapters"
 msgstr "Chapters"
 
-#: src/ui/book_pane.rs src/ui/note_tools.rs
+#: src/ui/book_pane.rs src/ui/goals/popover.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr "Book"
 
@@ -533,6 +541,12 @@ msgstr "New Cover"
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr "Move to Shelf"
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} / {goal} word"
+msgid_plural "{count} / {goal} words"
+msgstr[0] "{count} / {goal} word"
+msgstr[1] "{count} / {goal} words"
 
 #: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
 msgid "Placeholder"
@@ -791,6 +805,11 @@ msgstr "{words} · {state}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "{progress} · {rest}"
+msgstr "{progress} · {rest}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{chapter} · {right}"
 msgstr "{chapter} · {right}"
 
@@ -979,7 +998,9 @@ msgstr "This snapshot is incomplete or damaged."
 msgid ""
 "This folder is not a library of NEO. Choose the folder “NEO Library”. "
 "Nothing was changed."
-msgstr "This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing was changed."
+msgstr ""
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1195,6 +1216,158 @@ msgstr "Matching places"
 msgid "Nothing matches"
 msgstr "Nothing matches"
 
+#: src/ui/goals/chart.rs
+msgctxt "writing days"
+msgid "{day}: {words}"
+msgstr "{day}: {words}"
+
+#: src/ui/goals/chart.rs src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Today"
+msgstr "Today"
+
+#: src/ui/goals/chart.rs
+msgctxt "goals"
+msgid "Goal {words}"
+msgstr "Goal {words}"
+
+#: src/ui/goals/chart.rs
+msgid "Words of each day: {total}, {summary}"
+msgstr "Words of each day: {total}, {summary}"
+
+#: src/ui/goals/popover.rs
+msgid "End Sprint"
+msgstr "End Sprint"
+
+#: src/ui/goals/popover.rs
+msgid "Start a Sprint…"
+msgstr "Start a Sprint…"
+
+#: src/ui/goals/popover.rs src/ui/neo_import/report_text.rs
+msgid "Words"
+msgstr "Words"
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Time"
+msgstr "Time"
+
+#: src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Sprint"
+msgstr "Sprint"
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals"
+msgstr "Goals"
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals and Progress"
+msgstr "Goals and Progress"
+
+#: src/ui/goals/popover.rs
+msgid "Back"
+msgstr "Back"
+
+#: src/ui/goals/popover.rs
+msgid "Words to Write"
+msgstr "Words to Write"
+
+#: src/ui/goals/popover.rs
+msgid "Minutes"
+msgstr "Minutes"
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Start"
+msgstr "Start"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Last 30 Days"
+msgstr "Last 30 Days"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words a Day"
+msgstr "Words a Day"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "A day begins at 4 in the morning"
+msgstr "A day begins at 4 in the morning"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words in the Book"
+msgstr "Words in the Book"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Zero means no goal."
+msgstr "Zero means no goal."
+
+#: src/ui/goals/tool.rs
+msgid "The words of the day or the goals could not be kept."
+msgstr "The words of the day or the goals could not be kept."
+
+#: src/ui/goals/words.rs
+msgctxt "goal"
+msgid "{words} / {goal}"
+msgstr "{words} / {goal}"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{words} today"
+msgstr "{words} today"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{minutes} min left"
+msgstr "{minutes} min left"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{count} sprint"
+msgstr "{count} sprint"
+
+#: src/ui/goals/words.rs
+msgctxt "sprint"
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: src/ui/goals/words.rs
+msgid "{count} minute"
+msgid_plural "{count} minutes"
+msgstr[0] "{count} minute"
+msgstr[1] "{count} minutes"
+
+#: src/ui/goals/words.rs
+msgid "Sprint finished: {words} in {time}"
+msgstr "Sprint finished: {words} in {time}"
+
+#: src/ui/goals/words.rs
+msgid "{count} day of writing"
+msgid_plural "{count} days of writing"
+msgstr[0] "{count} day of writing"
+msgstr[1] "{count} days of writing"
+
+#: src/ui/goals/words.rs
+msgid "{count} word today"
+msgid_plural "{count} words today"
+msgstr[0] "{count} word today"
+msgstr[1] "{count} words today"
+
+#: src/ui/goals/words.rs
+msgctxt "writing days"
+msgid "{days} · {today}"
+msgstr "{days} · {today}"
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written"
+msgstr "{words} written"
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written, {percent} %"
+msgstr "{words} written, {percent} %"
+
 #: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
 msgid "Page"
 msgstr "Page"
@@ -1353,7 +1526,9 @@ msgstr[1] "{count} books are already here and stay as they are."
 msgid ""
 "The library of NEO is only read. Quit NEO first, so that its last changes "
 "are saved."
-msgstr "The library of NEO is only read. Quit NEO first, so that its last changes are saved."
+msgstr ""
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 
 #: src/ui/neo_import/progress_dialog.rs
 msgid "Importing From NEO"
@@ -1398,15 +1573,13 @@ msgstr[1] "{count} Books Imported"
 msgid ""
 "The library of NEO was only read. What Stesura has no place for is kept as "
 "it was, in the folder “imported” of each book."
-msgstr "The library of NEO was only read. What Stesura has no place for is kept as it was, in the folder “imported” of each book."
+msgstr ""
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
 msgstr "You stopped the import. Import again to bring the other books."
-
-#: src/ui/neo_import/report_text.rs
-msgid "Words"
-msgstr "Words"
 
 #: src/ui/neo_import/report_text.rs
 msgid "Pages"
@@ -1447,7 +1620,8 @@ msgstr "Pages Without Text"
 
 #: src/ui/neo_import/report_text.rs
 msgid "NEO has no readable text for these pages: {pages}. They are empty here."
-msgstr "NEO has no readable text for these pages: {pages}. They are empty here."
+msgstr ""
+"NEO has no readable text for these pages: {pages}. They are empty here."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Damaged File"
@@ -1467,8 +1641,11 @@ msgid ""
 msgid_plural ""
 "{count} texts have something that Stesura cannot show. The originals are "
 "kept."
-msgstr[0] "{count} text has something that Stesura cannot show. The original is kept."
-msgstr[1] "{count} texts have something that Stesura cannot show. The originals are kept."
+msgstr[0] ""
+"{count} text has something that Stesura cannot show. The original is kept."
+msgstr[1] ""
+"{count} texts have something that Stesura cannot show. The originals are "
+"kept."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Pages Outside the Book"
@@ -1480,8 +1657,11 @@ msgid ""
 msgid_plural ""
 "{count} pages are in the folder of the book and not in the book. They are "
 "kept."
-msgstr[0] "{count} page is in the folder of the book and not in the book. It is kept."
-msgstr[1] "{count} pages are in the folder of the book and not in the book. They are kept."
+msgstr[0] ""
+"{count} page is in the folder of the book and not in the book. It is kept."
+msgstr[1] ""
+"{count} pages are in the folder of the book and not in the book. They are "
+"kept."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Placeholders Without a Place"
@@ -1547,7 +1727,8 @@ msgstr "Page of a Bound Shelf"
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "In NEO this is a page of a shelf bound into one book. Here it is a book."
-msgstr "In NEO this is a page of a shelf bound into one book. Here it is a book."
+msgstr ""
+"In NEO this is a page of a shelf bound into one book. Here it is a book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Already here. It was not changed."
@@ -1561,19 +1742,25 @@ msgstr "Its folder is missing or cannot be read."
 msgid ""
 "It could not be converted. It is kept in the folder “imported” of the "
 "library."
-msgstr "It could not be converted. It is kept in the folder “imported” of the library."
+msgstr ""
+"It could not be converted. It is kept in the folder “imported” of the "
+"library."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
 "the library."
-msgstr "Stesura cannot open screenplays yet. It is kept in the folder “imported” of the library."
+msgstr ""
+"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
+"the library."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "The cover of a bound shelf. It is kept in the folder “imported” of the "
 "library."
-msgstr "The cover of a bound shelf. It is kept in the folder “imported” of the library."
+msgstr ""
+"The cover of a bound shelf. It is kept in the folder “imported” of the "
+"library."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Words Added to the Spelling"
@@ -2745,6 +2932,15 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgctxt "sprint"
+#~ msgid "Words"
+#~ msgstr "Words"
+
+#, fuzzy
+#~ msgctxt "goals"
+#~ msgid "Book"
+#~ msgstr "Book"
 
 #~ msgid "Chapter"
 #~ msgstr "Chapter"

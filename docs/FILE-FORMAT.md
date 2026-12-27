@@ -19,6 +19,7 @@ book without Stesura.
   library.toml          the optional features that are on
   shelves.toml          the shelves, their books in order, and the name on new books
   page.toml             the size of the page
+  goals.toml            how many words you want to write on a day
   custom-words.toml     the words you added to the spell check, and its language
   books/<book-uuid>/    one folder for each book
   imported/             what an import kept because Stesura has no place for it
@@ -30,6 +31,9 @@ documents. Everything except `books/` is optional. `shelves.toml` has
 in order, with its `id`, its `name` (missing for the first shelf until you name it) and
 `books`, the identifiers in order. A book that no shelf names is on the first shelf, so
 a book folder that you copy in by hand appears by itself.
+
+`goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
+daily goal.
 
 A deleted book goes to the system trash as a whole folder. Restore it from there to have
 it again. In the Flatpak the trash works for `Stesura` in your documents; in another
@@ -46,6 +50,8 @@ books/<book-uuid>/
   darlings/<darling-uuid>.md      a passage you cut and kept
   loose/<uuid>.md                 a section or chapter parked outside the manuscript
   history/<time>-<code>/          a snapshot: the book as it was at that moment
+  progress/goal.toml              how many words the book should have
+  progress/<device>.toml          the words of each day, written on one computer
   imported/                       originals that an import kept
 ```
 
@@ -390,6 +396,24 @@ books/<book-uuid>/history/20261226T180433Z-1b2c3d4e/
 - Stesura never changes the texts or the record of a snapshot. The ones you take
   stay until you delete them; the one of each day and the one before each restore
   stay for 30 days.
+
+## Goals and words of the day
+
+The feature Goals and Sprints keeps two kinds of file in `progress/`. The text of the
+book does not need them: a book without the folder is whole.
+
+- `goal.toml` has `schema_version = 2` and `words`, the goal of the book.
+- `<device>.toml` has `schema_version = 2` and a table `[days]`, with a line such as
+  `2026-12-26 = 742` for each day of writing. A day begins at 4 in the morning. A day
+  on which more words were taken away than written has a negative number.
+
+Each computer writes only its own file, named with eight characters that Stesura chose
+for it. The words of a day are the sum of the files, so two computers that share the
+library with a tool such as Syncthing never write the same one. A copy that such a tool
+makes of a file in conflict has another name and is not counted.
+
+These files were added after the format was frozen. They change nothing in the other
+files, and an earlier version of Stesura leaves them alone, so no book is converted.
 
 ## Backups
 

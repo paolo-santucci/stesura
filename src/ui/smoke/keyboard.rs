@@ -36,6 +36,8 @@ const FOCUS_NAMES: &[&str] = &[
     "word-menu",
     // The popover hangs from the header, whose name its entry must not take.
     "go-to",
+    // The popover of Goals and Sprints hangs from the corner status.
+    "goals",
     // The two fields of Find and Replace.
     "find-field",
     "replace-field",
@@ -212,11 +214,12 @@ fn report_actions(window: &adw::ApplicationWindow) {
 
 /// The window actions the keys drive that the shortcut table does not list:
 /// the view host owns `win.show-view` and its Primary+digit accelerators, the page
-/// host `win.page-layout`, which is in the main menu, and the context menu of the
-/// text has the commands of a misspelled word.
+/// host `win.page-layout`, which is in the main menu, the status host `win.goals`, and
+/// the context menu of the text has the commands of a misspelled word.
 const EXTRA_REPORTED_ACTIONS: &[&str] = &[
     "win.show-view",
     "win.page-layout",
+    "win.goals",
     "win.replace-misspelling",
     "win.add-personal-word",
     "win.remove-personal-word",

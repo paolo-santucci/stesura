@@ -485,13 +485,16 @@ fn place_of(editor: &BookEditor, word: &str) -> i32 {
 fn shades<const N: usize>(editor: &BookEditor, words: &[&str; N]) -> [Shade; N] {
     let widget = editor.surface().widget();
     let (width, height) = (widget.width(), widget.height());
-    let snapshot = gtk::Snapshot::new();
-    gtk::WidgetPaintable::new(Some(&widget)).snapshot(
-        &snapshot,
-        f64::from(width),
-        f64::from(height),
-    );
-    let node = snapshot.to_node().expect("the surface has a picture");
+    let paintable = gtk::WidgetPaintable::new(Some(&widget));
+    let draw = || {
+        let snapshot = gtk::Snapshot::new();
+        paintable.snapshot(&snapshot, f64::from(width), f64::from(height));
+        snapshot.to_node()
+    };
+    // A widget that waits for its layout has no picture: a slow machine is still there
+    // when the time of the caller is over.
+    wait_until("the picture of the surface", || draw().is_some());
+    let node = draw().expect("the surface has a picture");
     let renderer = widget.native().and_then(|native| native.renderer());
     let bounds = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
     let renderer = renderer.expect("the window is drawn");

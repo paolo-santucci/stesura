@@ -42,7 +42,7 @@ pub(super) fn run_all() {
 }
 
 /// Puts a footnote with `words` at `offset` of `chapter`.
-fn add(editor: &Rc<BookEditor>, chapter: Uuid, offset: usize, words: &str) {
+pub(super) fn add(editor: &Rc<BookEditor>, chapter: Uuid, offset: usize, words: &str) {
     let at = Position { chapter, offset };
     let outcomes = {
         let mut session = editor.session().borrow_mut();

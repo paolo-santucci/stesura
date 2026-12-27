@@ -33,6 +33,9 @@ use super::{before_input, error_text};
 
 /// The place of the menu entry in its section: after the entries of mockup 12.
 const MENU_ORDER: u32 = 900;
+/// The widget name of the entry a key starts at, which the keyboard smoke waits for:
+/// GTK gives the focus to an entry of its own first.
+const WORD_ENTRY: &str = "word-menu";
 
 /// The spelling tools of one open book.
 pub(super) struct SpellingTools {
@@ -256,6 +259,7 @@ impl SpellingTools {
             return;
         };
         if let Some(entry) = entry_named(&menu, &label) {
+            entry.set_widget_name(WORD_ENTRY);
             entry.grab_focus();
         }
     }

@@ -429,7 +429,9 @@ impl PagedView {
         };
         let place = gdk::Rectangle::new(x as i32, y as i32, 1, height as i32);
         popover.set_parent(self);
-        popover.set_pointing_to(Some(&self.text().area.within(&place)));
+        let area = self.text().area.upgrade();
+        let place = area.map_or(place, |area| area.within(&place));
+        popover.set_pointing_to(Some(&place));
         popover.connect_closed(|popover| {
             // GTK still uses the popover while it closes, and an entry of a menu
             // finds its action through the parent.

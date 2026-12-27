@@ -2927,6 +2927,36 @@ The candidate is `2d063c8`, `main` after pull request 86. It has the whole of Mi
 
 **Next step.** The owner's check on the candidate; Milestones 14 and 15 go on beside it.
 
+## Milestone 13: a closed book leaves the memory (2026-12-27)
+
+Requirement IDs: none; it concerns the memory of a long session. Reported by the Goals lane, which counted listeners of closed books in the window smoke.
+
+**The fault was real in the application.** Closing a book freed its editing session, but not its page: about 851 of its 864 widgets and its text stayed until the application ended. Widgets held each other in circles, through signal handlers that kept a strong reference to the structure that owns the widget.
+
+| A book of 10 chapters, about 40,000 words | After opening it once | After opening and closing it 16 times |
+|---|---|---|
+| Before | 212 MB | 304 MB, about 6 MB more each time |
+| After | 202 MB | 204 MB, still from the sixth time on |
+
+Resident memory of one run each, debug build of the default features, development container, Xvfb; the measuring code is not in the repository.
+
+**Changes.**
+- The handlers of the binder, of the project page, of Go To, of the rename popover and of the save banner hold their owner weakly. `ProjectPage` and `GoToPopover` are shared through an `Rc` and are no longer cloned.
+- The place where the page views are drawn is a weak reference in `PageText`: it holds the view, and the view held it.
+- The page views part from the input method when they leave the window. With IBus, which GNOME uses, the method kept the page and the page kept the method. CI found it: the development container has no IBus. It was repeated here with the IBus module unpacked beside the build, failing before and passing after.
+- The menu of a chapter row leaves its list when the binder ends. A `GtkListBox` that is freed with a popover still in it never finishes.
+- `look::connect_changed` forgets its listener when the widget is freed.
+
+**The test.** The window smoke has a new scenario, `src/ui/smoke/closed_book.rs`: it closes a book that was only read, then one that was worked on twice with every module on, every view and every page layout, and fails if the session, the page, a widget or the text is still there. It failed before each part of the correction, the page views last. A new handler that holds its owner strongly makes it fail again.
+
+**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The smoke of `cards,page-views,focus-mode` ran with IBus too.
+
+**The keyboard smoke that failed now and then** at `win.remove-personal-word`, also on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)). The report shows that GTK gives the focus to its own first entry of the menu and the page then moves it to the entry of the word; the script waited for any entry, so its Return could come between the two. The entry of the word has a name now, `word-menu`, and the scripts wait for it. The failure itself could not be repeated here at will, before or after, so the cause is a reading of the order in the report.
+
+**Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
+
+**Next step.** A new candidate for the user test with this correction.
+
 ## Milestone 14, wave 14-1: the Footnotes module (2026-12-27)
 
 Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-05; E2E-04 and E2E-17 in part. The syntax is the one frozen in Milestone 13, so no book is converted.
@@ -2949,7 +2979,9 @@ Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-0
 
 **Joined with Focus Mode (same wave).** The number, the rule and the list of the footnotes dim with the rest of the page in both views; seen in two captures of the build with all four modules, not covered by a test. On that code: 1318 core and 524 application tests with all features, Clippy, rustfmt and the Python contract tests; the smokes of the default, `footnotes` and `focus-mode` builds equal their golden files, and that of the four modules together passes; all seven parts of the keyboard smoke and the reference tasks pass on the build with the four modules.
 
-**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first. The focus on `text-menu`, which the scripts wait for since Focus Mode, was needed too but did not exclude this case. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
+**Joined with the correction of the closed book.** The scenario `closed_book.rs` now writes a footnote in the book it closes and opens the popover in the builds with the module: nothing stays in memory. Its handlers already held their owners weakly, so nothing had to change. The tests and smokes named above passed again on the joined code; IBus is only in CI.
+
+**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first. This is the cause that "A closed book leaves the memory" looks for: a trace of the focus showed it. The wait for `word-menu` was needed too but does not exclude this case. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
 
 **Known limits.** Footnotes are not in the word counts (as agreed, Q13-5), and Find does not search them. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote, because Pandoc would not read the footnote there. In a justified line of the page views that has a number and ends in a divided word, the hyphen stands about 5 px in the margin.
 

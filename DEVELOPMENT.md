@@ -2740,7 +2740,7 @@ Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that t
 
 **Limits.** While the size is not 100 %, a change of the text size in the system settings is taken at the next start or at the next choice in Preferences. The first start and the page of a missing library, which come before the main window, keep the size of the system.
 
-**Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there.
+**Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there. What was tried after is under "The crash of the smoke in CI" below.
 
 ## Milestone 13: the book format is frozen (2026-12-27)
 
@@ -2832,3 +2832,39 @@ The lanes were captured one by one, on builds without the others. The eleven scr
 | 22 | Deviation fixed | The second switch of Brighter Interface said "Outline, Notes and Darlings", while the view is called Structure in the header; it says "Structure, Notes and Darlings" now. The other differences are those of the table above, `CANON GAP` |
 
 29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
+
+## Milestone 13: the crash of the smoke in CI (2026-12-27)
+
+Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Follows the point left open in the checkpoint of the interface size.
+
+**Result: the crash did not come back, and its cause is not known.** Three smokes ended with a segmentation fault in CI: the Italian one on `6082922`, and `cards` and `page-views` on `819d603`, in the same run.
+
+**What was tried.**
+
+| Where | Code | Runs | Crashes |
+|---|---|---|---|
+| CI, 16 machines, one or two smokes at a time ([run](https://github.com/paolo-santucci/stesura/actions/runs/52045283133)) | `2ae0296` and the change to the report of the keyboard smoke, `cards,page-views` | 227 smokes | 0 |
+| CI, 8 machines ([run](https://github.com/paolo-santucci/stesura/actions/runs/52049310757)) | `819d603`, the commit of two of the crashes, `cards` and `page-views` | 154 smokes | 0 |
+| Development container, three at a time | `819d603`, `cards,page-views` | 15 smokes | 0 |
+| Development container, four at a time, the machine busy | application of `2d063c8`: start on a new library, close the window | 1,979 | 0 |
+| Development container, four at a time | the same: start, new book, type, close within a second, read the file | 683 | 0 |
+
+**What is known.**
+- Of the first crash the log shows every scenario passed and the process closing. The other two came 10.3 and 8.0 s after the last line on the error stream, about as long as the rest of a normal run takes: a crash at the end too is likely, but not proven.
+- A debugger stopped at `exit` shows threads that still live then: those of the Mesa software renderer, which draws without a graphics card, the idle threads of GLib, and the one of dconf. A race between one of them and the end of the process fits what was seen. It is a guess: no stack of the crash exists.
+- The application has one `unsafe` block, the call to `setlocale` at the start.
+
+**What it means for the text.** At the end of a session the books are written before the process ends, so a crash there comes after the last save. The last row of the table checks it: each run read its words back from the file. No word was missing in 683 runs. A crash while writing can lose what was typed since the last save, 800 ms after the last change; the files are replaced atomically.
+
+**What stays in place.** `.github/crash-trace.sh` prints the stack of every thread at the next crash in CI. The workflow of the repeated runs was temporary and is not in `main`. Ending the process without the exit handlers would probably hide such a crash; it was not done, because it would hide its cause as well.
+
+## Milestone 13: the candidate for the user test (2026-12-27)
+
+The candidate is `2d063c8`, `main` after pull request 86. It has the whole of Milestone 13, and of Milestone 14 only the reading of a fenced block as one piece.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52050277422), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52049304158) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`, kept until 27 March 2027. The bundle was not installed outside CI, and its checksum was not verified here: the network of the session refuses the artifact store.
+
+**Open in Milestone 13.** MC-01 and the owner's check on real GNOME, Orca included, for Milestones 12 and 13 ([owner-check-2.md](docs/testing/owner-check-2.md)); MC-02 for the donation address and STO-11.
+
+**Next step.** The owner's check on the candidate; Milestones 14 and 15 go on beside it.

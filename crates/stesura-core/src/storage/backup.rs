@@ -54,6 +54,11 @@ impl DeviceId {
         Self(Uuid::new_v4().as_fields().0)
     }
 
+    /// The name under which an import writes, for what no device of the library wrote.
+    pub(super) const fn imported(id: u32) -> Self {
+        Self(id)
+    }
+
     /// The device of a text that [`DeviceId`] displays as; `None` for another text.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {

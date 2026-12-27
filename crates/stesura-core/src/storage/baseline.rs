@@ -19,7 +19,7 @@ use std::path::Path;
 /// It also records, for each [`BookDir`], the sorted set of entry names, so a
 /// file that appears, disappears or is renamed in a folder is an external
 /// change even though no recorded file differs (FR-38, MR-11).
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Baseline {
     files: HashMap<BookFile, Option<String>>,
     folders: HashMap<BookDir, BTreeSet<OsString>>,

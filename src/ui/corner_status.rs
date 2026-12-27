@@ -162,7 +162,7 @@ impl CornerText {
 }
 
 /// "1,204 words", with the plural form of the active language.
-fn words_label(words: u64) -> String {
+pub(super) fn words_label(words: u64) -> String {
     // Plural selection only needs the count modulo what the catalogs test.
     let plural_count = u32::try_from(words).unwrap_or(u32::MAX);
     ngettext("{count} word", "{count} words", plural_count).replace("{count}", &grouped(words))

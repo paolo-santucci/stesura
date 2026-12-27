@@ -246,7 +246,6 @@ impl PageTheme {
     }
 
     /// The families of the body font and of what stands in for it, for Pango.
-    #[cfg(feature = "page-views")]
     pub(super) fn font_families(&self) -> String {
         format!("{}, {FALLBACK_FONTS}", self.font.family())
     }

@@ -9,15 +9,19 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use gtk::glib;
 use stesura_core::spelling::Language;
-use stesura_core::storage::Library;
+use stesura_core::storage::{DeviceSettings, FirstView, Library};
 
 use crate::ui::error_text;
+use crate::ui::library_folder::shown_name;
 
 /// What the page needs to store the language and to tell about it.
 pub(in crate::ui) struct GeneralContext {
     /// The library whose `custom-words.toml` holds the language.
     pub(in crate::ui) library: Library,
+    /// The settings of this computer, with where a new book begins.
+    pub(in crate::ui) device: DeviceSettings,
     /// Presents a toast; the window shows it over the dialog.
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
     /// Runs after another language was stored.
@@ -25,7 +29,7 @@ pub(in crate::ui) struct GeneralContext {
 }
 
 /// The name of `language` in the list.
-fn name_of(language: Language) -> String {
+pub(in crate::ui) fn name_of(language: Language) -> String {
     match language {
         Language::Italian => gettext("Italian"),
         Language::EnglishUnitedStates => gettext("English (US)"),
@@ -66,6 +70,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .model(&gtk::StringList::new(&names))
         .selected(row_of(stored(&context.library)))
         .build();
+    let books = books_group(context);
     let context = context.clone();
     row.connect_selected_notify(move |row| {
         let chosen = language_of(row.selected());
@@ -96,8 +101,62 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .title(gettext("General"))
         .icon_name("preferences-system-symbolic")
         .build();
+    page.add(&books);
     page.add(&group);
     page
+}
+
+/// The folder of the library and where a new book begins (LIB-01, LIB-06, OPT-02).
+fn books_group(context: &Rc<GeneralContext>) -> adw::PreferencesGroup {
+    let change = gtk::Button::builder()
+        .label(gettext("Change…"))
+        .valign(gtk::Align::Center)
+        .action_name("win.choose-library-folder")
+        .build();
+    let folder = adw::ActionRow::builder()
+        .title(gettext("Library Folder"))
+        .subtitle(glib::markup_escape_text(&shown_name(
+            context.library.folder(),
+        )))
+        .build();
+    folder.add_suffix(&change);
+
+    let in_outline = |device: &DeviceSettings| {
+        let start = device.start().unwrap_or_default();
+        start.first_view == FirstView::Structure
+    };
+    let outline = adw::SwitchRow::builder()
+        .title(gettext("Begin New Books in the Outline"))
+        .subtitle(gettext("Otherwise a new book opens on its first page"))
+        .active(in_outline(&context.device))
+        .build();
+    let context = Rc::clone(context);
+    outline.connect_active_notify(move |row| {
+        // Also the end of the notification that going back causes below.
+        if row.is_active() == in_outline(&context.device) {
+            return;
+        }
+        let view = if row.is_active() {
+            FirstView::Structure
+        } else {
+            FirstView::Page
+        };
+        let stored = context.device.change_start(|start| start.first_view = view);
+        if let Err(error) = stored {
+            let toast = adw::Toast::builder()
+                .title(error_text::message(&error))
+                .use_markup(false)
+                .build();
+            (context.show_toast)(&toast);
+            row.set_active(in_outline(&context.device));
+        }
+    });
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Books"))
+        .build();
+    group.add(&folder);
+    group.add(&outline);
+    group
 }
 
 #[cfg(test)]

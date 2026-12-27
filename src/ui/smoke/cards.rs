@@ -4,7 +4,11 @@
 //!
 //! The keys and the drag of a real pointer are in `tests/keyboard_smoke.py`.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use adw::prelude::*;
+use gtk::{gdk, glib};
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
@@ -14,11 +18,14 @@ use super::continuous_editor::{
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
+use crate::ui::outline_paste;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::LineFields;
 
 /// A list of two lines; synthetic.
 const LIST: &str = "Il faro\nLa barca";
+/// A list of two levels, as a web page gives it; synthetic.
+const HTML: &[u8] = b"<p></p><ul><li>Uno<ul><li>Due</li></ul></li></ul>";
 /// What the author types; synthetic.
 const SKETCH: &str = "Elio parte";
 
@@ -271,6 +278,34 @@ fn loose_cards(app: &adw::Application) {
     on_card(&rig, "paste");
     wait_until("the pasted cards", || loose(&rig).len() == 4);
     assert_eq!(sketches(&editor), [SKETCH, "Il faro", "La barca", ""]);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // In a field a list makes items, that of a web page too, and prose stays prose.
+    let field = loose(&rig)[0].0.clone();
+    let taken = Rc::new(RefCell::new(Vec::new()));
+    for content in [
+        gdk::ContentProvider::for_bytes("text/html", &glib::Bytes::from_static(HTML)),
+        gdk::ContentProvider::for_value(&"Il molo".to_value()),
+    ] {
+        let set = editor.view().clipboard().set_content(Some(&content));
+        set.expect("the clipboard takes it");
+        settle();
+        field.grab_focus();
+        let into = taken.clone();
+        outline_paste::paste(&field, false, move |entries| {
+            into.borrow_mut().extend(entries)
+        });
+        settle();
+    }
+    wait_until("the pasted prose", || sketches(&editor)[0].contains("molo"));
+    let depths: Vec<_> = taken
+        .borrow()
+        .iter()
+        .map(|e| (e.text.clone(), e.depth))
+        .collect();
+    assert_eq!(depths, [("Uno".to_owned(), 0), ("Due".to_owned(), 1)]);
     act(&rig.window, "undo");
     settle();
     assert_eq!(sketches(&editor), [SKETCH, ""]);

@@ -2752,10 +2752,118 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 
 **What the freeze asks of later work.** A build that needs another format raises `schema_version`, makes a backup and converts. No such conversion exists yet, because there is nothing to convert: the first change that needs one brings it. Milestone 14 adds the features on the syntax above, which needs no conversion.
 
-**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece.
+**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece. (Fixed on 27 December 2026, see the next checkpoint.)
 
 **Evidence.** Development container, debug build: the core tests, Clippy on the core crate, rustfmt and the documentation tests pass. The golden chapters passed at the first run, because the codec already kept these forms: they guard the format, they did not drive a change. CI passed on `480432a`, before pull requests 79 and 81 were merged in. No mockup is concerned.
 
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## Milestone 14: a fenced block is read as one piece (2026-12-27)
+
+Requirement IDs: DAT-02, MOD-05, NFR-03; ADR-15, first amendment, point 3. It closes the known limit of the checkpoint above, before the first module of wave 14-1.
+
+**Changes.**
+- `markdown/segments.rs` cuts a body into the source of its blocks. The blank lines between the two fences of a code block belong to the block, so a LitRPG box, or any other fenced block, is one read-only piece: no part of it is read as prose, a break or a section marker, and no edit can write among its lines. A fence that is never closed is text, as Pandoc reads it.
+- `Body::new` refuses a body in which a fence left open in one unknown block would be closed by a later one. Only joining or moving text that already holds such a stray fence can make one, and the edit is refused with nothing changed.
+
+**Evidence.** Development container, debug build: the 1256 core tests and the 3 long-book tests pass, with Clippy on the core crate and rustfmt. The two golden boxes now agree with Pandoc 3.15 block for block, and left the list of samples compared loosely. The property test of the codec failed on two bodies with stray fences, which led to the second change. The whole application is checked by CI on the pull request.
+
+**Next step.** The Footnotes module of wave 14-1.
+
+## The keyboard smoke in parts (2026-12-27)
+
+Requirement IDs: NAT-04 (every action by keys), CI. Owner request: the remaining milestones; Milestones 14 and 15 add steps to this check, which took 57 to 60 of its 60 seconds.
+
+**Changes.** `tests/keyboard_smoke.py` runs `PARTS` one after another: `library`, `writing`, `structure`, `menus` and, in the builds that have them, `page-views`. Each part starts the application on a new library, has the 60 seconds to itself and runs alone with `--part`. A whole run still fails unless the parts together drove every action. No step was removed. The limit of 60 seconds of the shell specification (NFR-09 there) is now for each part: a part that comes near it is divided.
+
+**Rule for new steps.** They go in the part of their subject; an optional module gets a part of its own, with its feature in the third column of `PARTS`.
+
+**Found on the way.** With the menus as the first thing done in a book, the report of the application did not list the first menu, because it looked for the menus only when the focus next moved. The report does it when the book is on screen now. The application itself was right.
+
+**Evidence.** Development container, debug build, one run each: the longest part takes 20.4 s with `cards,page-views`, 17.2 s in the default build and 17.3 s with `fixture`. Before, the same steps took 59.5 s in one piece with `cards,page-views`. The unit tests of the script, with four new ones, and the packaging contract tests pass.
+
+## Milestone 13: the review of MC-02 and MC-03 (2026-12-27)
+
+Requirement IDs: FR-31, FR-38; MC-02 and MC-03 of LP Milestone 13.
+
+### MC-02: a gate for every requirement of FR-31
+
+"Core" and "application" are the unit tests, "smoke" is `--smoke` and "keys" is `tests/keyboard_smoke.py`; CI runs them all. "Sandbox" is `flatpak/check-portal-folder.py`, in the Flatpak workflow. The checkpoints of the lanes above have the details.
+
+| Requirement | Gate | State |
+|---|---|---|
+| LIB-01 | Smoke `Start`: four pages, next start, missing library | Passes |
+| LIB-02, LIB-03 | Smoke `Bookshelf`; keys, part `library` | Passes |
+| LIB-04 | Smoke `Bookshelf` (delete, Undo); sandbox (the system trash takes the book, or the book stays) | Passes. Duplicate is Milestone 14, export from the shelf Milestone 15 |
+| LIB-06, PKG-04 | Smoke `Start` (another folder); sandbox, on both kinds of folder: replacement, lock, change from outside, trash | Passes. **Not run:** the real file chooser and the revocation of a real permission |
+| COV-01 | Core `cover`: style, layout and lettering of a seed as in NEO; smoke `Bookshelf` | Passes |
+| DOC-04, DOC-05 | Core `page_kind`; smoke scenarios of `page_kinds.rs`; `tests/check_pdf.py`; keys, part `menus` | Passes |
+| EDT-02 | Core `typing` (quotes, sentences, emphasis, French spaces); smoke `Page look` | Passes |
+| EDT-04 | Application and core tests of the drop cap and the fonts; `check_pdf.py` | Passes. `CANON GAP`: no drop cap in the continuous view |
+| EDT-06 | Smoke `Page look` (zoom of each view) and `Page views` | Passes |
+| NOT-06, STO-07, STO-08, STO-09 | Core `storage/snapshots`, with interruption at each step; smoke `Snapshots`; keys, part `writing` (BEN-15) | Passes |
+| STO-04 | Smoke `Bookshelf` (a change from outside); core `disk_check`; sandbox | Passes |
+| DAT-05 | Core: other schema versions are refused and not modified; links and paths that leave the book are refused; damaged books are listed | Passes. No conversion exists, because no later format does |
+| STO-06 | Core `storage/backup`: an archive is unpacked and opened as a library, rotation, files that do not answer; smoke `Backups` | Passes |
+| STO-11 | Core (a file that does not answer is not an empty one); smoke `Start` (missing folder) | **In part.** Opening a book, and the shelf after one of its commands, read on the main thread: a disk that stops answering then holds the window |
+| STO-12 | Sandbox: trash taken and trash refused | Passes for the trash. The protection of imports comes with the imports, Milestone 15 |
+| FIND-01 | Core `manuscript/search`; smoke `Find and Replace`; keys, part `writing`; reference task BEN-10 | Passes |
+| UX-05, UX-06 | Smoke `Page look`; application tests of the themes | Passes |
+| UX-07 | Keys: F11 | The key asks for full screen; the result was **not seen**, because Xvfb has no window manager. Focus Mode and Typewriter Scrolling are Milestone 14 |
+| UX-10 | Smoke `Page look` (About); keys (Preferences, shortcuts) | **In part.** No link for donations, in About or in AppStream: the owner has not given an address |
+| OPT-02, OPT-04 | Smoke `Page look` and `Preferences`: kept, a refused save goes back, size of the interface | Passes. The language of the interface is Milestone 15 (15-E) |
+
+**Result: MC-02 stays open** for two things. The donation link needs its address from the owner. STO-11 asks that the main loop stays free on a slow disk; it is in the known limitations now, and the plan names it as work before E2E-11 (Milestone 16). A local folder, one that Syncthing keeps included, is not affected.
+
+### MC-03: the mockups on the joined build
+
+The lanes were captured one by one, on builds without the others. The eleven screens were captured again on a build with `cards,page-views` that has all of them (`2ae0296` and the change to the report of the keyboard smoke above), with `tests/capture_mockups.py` on Xvfb, 1440 x 900, and compared side by side by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04, 05 | CANON GAP | As in the table of the look of the page: no drop cap in the continuous view, sentence focus in Milestone 14 |
+| 06, 07, 08 | Matches | As in the table of lane 13-D |
+| 10 | CANON GAP | As in the table of lane 13-E: the menu Search Options is added |
+| 18, 19 | CANON GAP | As in the table of the library: New screenplay (14S) and the goal (14) are absent |
+| 20 | CANON GAP | The fonts are those the owner chose |
+| 21 | CANON GAP | The two modules that exist, off |
+| 22 | Deviation fixed | The second switch of Brighter Interface said "Outline, Notes and Darlings", while the view is called Structure in the header; it says "Structure, Notes and Darlings" now. The other differences are those of the table above, `CANON GAP` |
+
+29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
+
+## Milestone 14, wave 14-1: the rest of the Corkboard (2026-12-27)
+
+Requirement IDs: OUT-06, OUT-07, OUT-09, MOD-06, NOT-05 (loose cards), KEY-04 (cards). Closes G-27. Scope: `docs/specs/lp-20261226-m13-m15-clarification.md` §5. Scenes of a screenplay come with Milestone 14S.
+
+**Core.**
+- *Files.* A loose card is `loose/<uuid>.md`, already part of format version 2 (`docs/FILE-FORMAT.md`), so no book is converted. The card keeps the identifier it had in the manuscript, and with it its sketch and its notes.
+- *Edits.* `editing_session/arrange.rs`: move, delete, add and paste cards. Each edit computes the whole book it leads to and makes it one history entry. When the list of chapters changes, the records of both books are written first and the chapters after them, through the journal: an interruption can leave a text twice, never lose it.
+- *Pasted lists.* `pasted_outline.rs` reads plain text (bullets, numbers, indentation) and the lists of HTML, those of Word included.
+
+**Interface.** `cards/desk.rs` holds the selection, the dragged cards and the commands for the board and the pane; `cards/selection.rs` (without GTK) says where they lead, `cards/lasso.rs` draws the rectangle, `cards/loose.rs` is the pane, `cards/keys.rs` the keys. A face of the Structure view can now offer a widget for the MARGIN pane. The behaviour is in the bible, 6.5 to 6.5.2.
+
+**Decisions assumed** (reversible, `CANON GAP` in the bible, pending the owner's word that the bible is enough for what no mockup shows): the keys and the menus, the captions, chapters and sections that move together become chapters, and the loose cards that wait unseen while the module is off. OUT-09 asks for a preview or a clear handling of doubtful cases: only a list of two items or more becomes cards by itself, another text needs the command Paste as Cards, and one Undo takes the cards away.
+
+**Faults found with the real pointer and keys, and fixed.**
+- After a change that kept the focused card on the board, the keys reached no card: GTK kept the focus of the window and forgot the way to it. The fault was there before; the keyboard smoke found it (red, then green). Cards that stay no longer leave the board.
+- The first rectangle after a drag was ignored: a press the rectangle had refused kept the next one away. Red in the keyboard smoke, then green.
+- A loose card without a sketch was too low for its first words: seen in a capture.
+
+**A check that depended on the clock.** The last step of the part `library` of the keyboard smoke failed twice on the joined build: a save after a change from outside went through. Nothing was lost: the look at the disk every ten seconds (`book_watch.rs`) had taken the new version in before the key arrived, so the save had nothing to refuse. A pause of 11 seconds before the key gave the same failure. The step now changes the file while an edit waits for its save, when the look stays away, and passes with the same pause.
+
+**Limits.** The picture under the pointer shows one card, also when several are dragged; all of them look lifted. The board does not scroll by itself during a drag or while the rectangle is drawn.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 13 | Not delivered here | The popover of the goals belongs to the lane Goals and Sprints |
+| 15 | CANON GAP | The pane LOOSE CARDS matches: heading, paper cards, captions, row New Loose Card. A caption says "Section" where the mockup says "Scene", until Milestone 14S |
+
+Captured with `tests/capture_mockups.py` on Xvfb, 1440 x 900, debug build with `cards`, synthetic book, and compared by eye. Several selected cards, the rectangle and the drags between board and pane have no mockup: they were captured and looked at in the same way.
+
+**Evidence.** Development container, debug build, synthetic data, on the build joined with PRs #85 and #86. 1277 core tests plus 4 integration tests; 458 application unit tests in the default build and 482 with `cards`; the workspace tests with all features pass too. Clippy with `-D warnings` for the default build, `cards` and all features, rustfmt, the Python contract tests, desktop and AppStream validation. The application smoke of the default and `cards` builds equals its golden file apart from the environment and timing lines. Keyboard smoke: `library`, `writing`, `structure` and `menus` with `cards`, `structure` in the default build; the longest part takes 20.6 s.
+
+**Not run here.** The smokes of the `fixture` and `page-views` builds (CI runs them), the Flatpak, the release profile, real GNOME on Wayland, Orca, and a drag on a touch screen.
+
+**Next step.** The other lanes of wave 14-1; the scenes on the cards come with Milestone 14S.

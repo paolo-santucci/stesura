@@ -57,3 +57,13 @@ commit on GitHub; spec §21 maps NEO source files to Stesura requirement areas.
   left when it is near the right edge; it has the buttons "Go to the page" and
   "New card". A dragged card (`.ob-float`) leans by 2° over a deep shadow, its
   place fades to 30 %, and a line of 3 px (`#ob-caret`) marks the drop.
+- **The files of a library** (read at version 2.0.3 for the import, IMP-04). The folder
+  name of a book, `book-<slug>-<id>`, is its identity; `library.json` has the shelves,
+  the authors and the added words. `book.json` lists the pages (`chapterOrder`,
+  `chapterTitles`, `chapterKinds`), the sketches (`chapterNotes`, `sectionNotes`), the
+  loose cards, the word goal and the daily counts. The text is HTML, one file for each
+  page. Every JSON file can have a `.tmp` and a `.bak` beside it, which NEO falls back on.
+- **A snapshot of NEO** holds only the pages that changed. The text of the others is in the
+  newest snapshot before it that has their file; one without `snapshot.json` was never
+  finished.
+- **The words around a Darling** are taken across paragraphs without any sign between them.

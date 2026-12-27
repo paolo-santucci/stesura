@@ -167,6 +167,18 @@ pub(crate) fn placeholder_source(id: PlaceholderId, reminder: &str) -> String {
     )
 }
 
+/// The source of a footnote whose text has no marks (FILE-FORMAT.md):
+/// `^[text]`. The brackets around the text are its neighbours, as in a placeholder.
+pub(crate) fn footnote_source(text: &str) -> String {
+    let position = Position {
+        starts_paragraph: false,
+        ends_paragraph: false,
+        previous: Some('['),
+        next: Some(']'),
+    };
+    format!("^[{}]", escape_text(text, position))
+}
+
 /// The first source character of a non-text inline, the one a preceding run abuts.
 /// A text run is never followed by another, so `Text` has no answer here.
 fn opening_char(inline: &Inline) -> Option<char> {

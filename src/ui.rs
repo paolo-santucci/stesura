@@ -70,6 +70,7 @@ mod measure;
 #[cfg(feature = "fixture")]
 mod measure_whole;
 mod navigation_actions;
+mod neo_import;
 mod note_popover;
 mod note_tools;
 mod outline_face;

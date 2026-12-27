@@ -24,4 +24,5 @@ mod serialise;
 pub(crate) use canonical::canonical_block;
 pub(crate) use parse::parse_item_body;
 pub use parse::{parse_body, parse_chapter};
+pub(crate) use serialise::footnote_source;
 pub use serialise::{serialise_body, serialise_chapter};

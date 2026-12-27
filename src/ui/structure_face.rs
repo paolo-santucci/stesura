@@ -7,11 +7,13 @@
 use std::rc::Rc;
 
 use gtk::gio;
-use stesura_core::manuscript::OutlineChapter;
+use stesura_core::manuscript::{LooseOutline, OutlineChapter};
 use uuid::Uuid;
 
+use super::card_edit::CardEdit;
 use super::hosts::ordered::Keyed;
 use super::hosts::Owner;
+use super::shortcuts_dialog::ExtraShortcut;
 use super::structure_edit::{Edit, Line};
 use super::structure_keys::StructureKey;
 
@@ -19,6 +21,13 @@ use super::structure_keys::StructureKey;
 type WriteTitle = Box<dyn Fn(Uuid, &str)>;
 /// Takes the text a sketch now has.
 type WriteSketch = Box<dyn Fn(Line, &str)>;
+
+/// Takes the text the sketch of a loose card now has.
+#[cfg_attr(
+    not(feature = "cards"),
+    allow(dead_code, reason = "only the Corkboard has loose cards")
+)]
+type WriteLoose = Box<dyn Fn(Uuid, &str)>;
 
 /// What a face asks of its owner. Each call may return before the change is made.
 pub(super) struct Callbacks {
@@ -33,6 +42,14 @@ pub(super) struct Callbacks {
         allow(dead_code, reason = "only the Corkboard has lines to drop")
     )]
     pub(super) on_edit: Box<dyn Fn(Edit)>,
+    /// The author moved, deleted or added cards, or pasted a list.
+    pub(super) on_cards: Box<dyn Fn(CardEdit)>,
+    /// The author typed in the sketch of this loose card.
+    #[cfg_attr(
+        not(feature = "cards"),
+        allow(dead_code, reason = "only the Corkboard has loose cards")
+    )]
+    pub(super) on_loose_sketch: WriteLoose,
     /// The focus entered this line.
     pub(super) on_line: Box<dyn Fn(Line)>,
 }
@@ -64,6 +81,21 @@ pub(super) trait StructureFace {
     /// when the face does not show the line.
     fn focus_line(&self, line: Line, offset: Option<usize>) -> bool;
 
+    /// What stands in the MARGIN pane beside the view, in place of what the pane
+    /// says of the page: the loose cards of the face, if it has them.
+    fn beside(&self) -> Option<gtk::Widget> {
+        None
+    }
+
+    /// Shows `loose` in the widget of [`StructureFace::beside`].
+    fn show_loose(&self, _loose: &[LooseOutline]) {}
+
+    /// Puts the caret in the sketch of a loose card, at `offset` or at its end.
+    /// `false` when the face does not show the card.
+    fn focus_loose(&self, _card: Uuid, _offset: Option<usize>) -> bool {
+        false
+    }
+
     /// Tells the owner the title that is being typed, before a command or Undo.
     fn commit_title(&self);
 
@@ -82,6 +114,8 @@ pub(super) struct FaceItem {
     /// The label of the switch, translated when called.
     pub(super) title: fn() -> String,
     pub(super) build: fn(Callbacks, Menus) -> Rc<dyn StructureFace>,
+    /// The keys of the face that the view does not have, for the shortcuts window.
+    pub(super) shortcuts: fn() -> Vec<ExtraShortcut>,
 }
 
 impl Keyed for FaceItem {

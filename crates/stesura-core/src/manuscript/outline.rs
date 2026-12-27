@@ -191,6 +191,16 @@ impl Manuscript {
         })
     }
 
+    /// The text of the section at `place` in its chapter, without its break, or
+    /// `None` when the chapter is not cut there.
+    pub(crate) fn section_extent(&self, place: SectionPlace) -> Option<Range<usize>> {
+        let mut chapters = self.chapters().iter();
+        let chapter = chapters.find(|chapter| chapter.id() == place.chapter)?;
+        let starts = chapter.section_starts();
+        let len = chapter.body().offsets().len();
+        (place.index < starts.len()).then(|| extent_of(&starts, place.index, len))
+    }
+
     fn outline_entry(&self, chapter: &ChapterDocument, role: PageRole) -> OutlineChapter {
         let text: Vec<char> = chapter.body().visible_text().chars().collect();
         let mut sections = sections_of(chapter, &text, self.items());
@@ -274,7 +284,7 @@ fn sections_of(chapter: &ChapterDocument, text: &[char], items: &ItemLists) -> V
 }
 
 /// The first words of `text` on one line, without the marks that are not words.
-fn opening(text: &[char]) -> String {
+pub(super) fn opening(text: &[char]) -> String {
     // White space and marks may take room, so more is read than is kept.
     let head: String = text
         .iter()

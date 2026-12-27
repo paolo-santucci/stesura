@@ -139,11 +139,13 @@ msgstr "Ricomincia la numerazione dei capitoli in ogni parte"
 msgid "New Chapter"
 msgstr "Nuovo capitolo"
 
-#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
+#: src/ui/structure_view.rs
 msgid "Move Up"
 msgstr "Sposta in su"
 
-#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
+#: src/ui/structure_view.rs
 msgid "Move Down"
 msgstr "Sposta in giù"
 
@@ -324,7 +326,8 @@ msgstr "Libro"
 msgid "Add Another Kind of Page"
 msgstr "Aggiungi un altro tipo di pagina"
 
-#: src/ui/book_pane.rs src/ui/cards/side.rs src/ui/outline_list.rs
+#: src/ui/book_pane.rs src/ui/cards/loose.rs src/ui/cards/side.rs
+#: src/ui/outline_list.rs
 msgid "What happens here…"
 msgstr "Che cosa succede qui…"
 
@@ -584,6 +587,30 @@ msgstr "Conservato come nel file"
 msgid "Read-only"
 msgstr "Sola lettura"
 
+#: src/ui/card_edit.rs
+msgid "{count} card moved to Loose Cards"
+msgid_plural "{count} cards moved to Loose Cards"
+msgstr[0] "{count} cartoncino spostato nei Cartoncini sciolti"
+msgstr[1] "{count} cartoncini spostati nei Cartoncini sciolti"
+
+#: src/ui/card_edit.rs
+msgid "{count} card moved to Darlings"
+msgid_plural "{count} cards moved to Darlings"
+msgstr[0] "{count} cartoncino spostato nei Darlings"
+msgstr[1] "{count} cartoncini spostati nei Darlings"
+
+#: src/ui/card_edit.rs
+msgid "{count} card deleted"
+msgid_plural "{count} cards deleted"
+msgstr[0] "{count} cartoncino eliminato"
+msgstr[1] "{count} cartoncini eliminati"
+
+#: src/ui/card_edit.rs
+msgid "{count} card added"
+msgid_plural "{count} cards added"
+msgstr[0] "{count} cartoncino aggiunto"
+msgstr[1] "{count} cartoncini aggiunti"
+
 #: src/ui/cards.rs src/ui/cards/board.rs
 msgid "Corkboard"
 msgstr "Bacheca"
@@ -591,6 +618,19 @@ msgstr "Bacheca"
 #: src/ui/cards.rs
 msgid "Chapters and sections as cards in the Structure view"
 msgstr "Capitoli e sezioni come cartoncini nella vista Struttura"
+
+#: src/ui/cards/board.rs
+msgid "Move to Loose Cards"
+msgstr "Sposta nei Cartoncini sciolti"
+
+#: src/ui/cards/board.rs src/ui/cards/loose.rs
+msgid "Paste as Cards"
+msgstr "Incolla come cartoncini"
+
+#: src/ui/cards/board.rs src/ui/cards/loose.rs
+msgctxt "command"
+msgid "Delete Card"
+msgstr "Elimina cartoncino"
 
 #: src/ui/cards/card.rs
 msgid "Title"
@@ -617,10 +657,60 @@ msgctxt "the length of a chapter, spoken"
 msgid "{sections} · {words}"
 msgstr "{sections} · {words}"
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/cards/loose.rs
 msgctxt "a card, spoken"
 msgid "{name}, {counts}"
 msgstr "{name}, {counts}"
+
+#: src/ui/cards/keys.rs
+msgid "Select a card"
+msgstr "Seleziona un cartoncino"
+
+#: src/ui/cards/keys.rs
+msgid "Select the cards up to this one"
+msgstr "Seleziona i cartoncini fino a questo"
+
+#: src/ui/cards/keys.rs
+msgid "Delete the selected cards"
+msgstr "Elimina i cartoncini selezionati"
+
+#: src/ui/cards/keys.rs
+msgid "Move to Loose Cards, or back to the manuscript"
+msgstr "Sposta nei Cartoncini sciolti, o di nuovo nel manoscritto"
+
+#: src/ui/cards/loose.rs
+msgctxt "a loose card"
+msgid "Idea"
+msgstr "Idea"
+
+#: src/ui/cards/loose.rs
+msgid "Section · {words} · out of the manuscript"
+msgstr "Sezione · {words} · fuori dal manoscritto"
+
+#: src/ui/cards/loose.rs
+msgctxt "a loose card"
+msgid "Chapter"
+msgstr "Capitolo"
+
+#: src/ui/cards/loose.rs
+msgid "{chapter} · {words} · out of the manuscript"
+msgstr "{chapter} · {words} · fuori dal manoscritto"
+
+#: src/ui/cards/loose.rs
+msgid "Loose card"
+msgstr "Cartoncino sciolto"
+
+#: src/ui/cards/loose.rs
+msgid "Move to Manuscript"
+msgstr "Sposta nel manoscritto"
+
+#: src/ui/cards/loose.rs
+msgid "New Loose Card"
+msgstr "Nuovo cartoncino sciolto"
+
+#: src/ui/cards/loose.rs
+msgid "Loose Cards"
+msgstr "Cartoncini sciolti"
 
 #: src/ui/cards/side.rs src/ui/outline_list.rs src/ui/structure_view.rs
 msgctxt "command"

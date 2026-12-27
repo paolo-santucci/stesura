@@ -10,9 +10,13 @@
 //! Every item body is read with `parse_item_body`: it holds no typed anchor,
 //! placeholder or section marker (MR-07).
 
+use super::fragment::collect_identifiers;
 use super::model::{AnchorId, Body, DarlingId, NoteId, SectionId};
 use super::plain_text::{plain_text, Reminders};
+use crate::markdown::demote::InTextId;
 use crate::markdown::{parse_body, serialise_body};
+use crate::page_kind::ChapterKind;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 /// What a note is attached to.
@@ -175,6 +179,74 @@ pub struct SectionNote {
     pub card: Body,
     /// The author closed the sketch shown beside the text of the section.
     pub dismissed: bool,
+}
+
+/// What a loose card holds, and so where it can go back to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LooseKind {
+    /// A section, or an idea for one.
+    Section,
+    /// A whole chapter.
+    Chapter {
+        /// The title it had.
+        title: Option<String>,
+        /// What page of the book it was.
+        page: ChapterKind,
+    },
+}
+
+/// A section or a chapter that waits outside the manuscript (OUT-07).
+///
+/// It keeps the identifier it had in the text, so its sketch and its notes stay
+/// where they are stored: a [`SectionNote`] for a section, a [`Note`] that targets
+/// it for a chapter. A card without prose is an idea. Its words are not counted
+/// and not exported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LooseCard {
+    /// The identifier of the section or of the chapter.
+    pub id: Uuid,
+    /// What it is.
+    pub kind: LooseKind,
+    /// Position in the list of loose cards: listed by `(order, id)`.
+    pub order: i64,
+    /// The prose, as an item body: identifiers inside it are kept as source.
+    pub body: Body,
+}
+
+impl LooseCard {
+    /// The prose with its identifiers typed, as a chapter holds it.
+    #[must_use]
+    pub fn text_body(&self) -> Body {
+        parse_body(&serialise_body(&self.body))
+    }
+
+    /// The prose for its author to read: a scene break is three asterisks and a
+    /// placeholder is its reminder in brackets.
+    #[must_use]
+    pub fn reading_text(&self) -> String {
+        plain_text(&self.text_body(), Reminders::Shown)
+    }
+
+    /// Every identifier of the text that waits with the card, its own included
+    /// when it is a section.
+    pub(crate) fn identifiers(&self) -> HashSet<InTextId> {
+        let mut ids = HashSet::new();
+        collect_identifiers(&self.text_body(), &mut ids);
+        if self.kind == LooseKind::Section {
+            ids.insert(InTextId::Section(SectionId::from_uuid(self.id)));
+        }
+        ids
+    }
+
+    /// Whether what `target` names waits with this card.
+    pub(crate) fn holds(&self, target: NoteTarget) -> bool {
+        match target {
+            NoteTarget::Book => false,
+            NoteTarget::Chapter(id) => self.kind != LooseKind::Section && self.id == id,
+            NoteTarget::Section(id) => self.identifiers().contains(&InTextId::Section(id)),
+            NoteTarget::Anchor(id) => self.identifiers().contains(&InTextId::Anchor(id)),
+        }
+    }
 }
 
 #[cfg(test)]

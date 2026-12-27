@@ -10,8 +10,8 @@ checks that each one exists at the right size.
     dbus-run-session -- python3 tests/capture_mockups.py OUTPUT-DIR [--only 01,09]
 
 It needs Xvfb, dbus-run-session and xdotool, a plain build in target/debug
-and builds with the modules that some mockups show (see --focus-binary and
---cards-binary).
+and one with the modules that some mockups show (see --modules-binary). Mockup 45
+needs GTK for Python too.
 X11 without a window manager: it says nothing about Wayland, real GNOME, window
 shadows or focus handling by a shell.
 """
@@ -71,6 +71,22 @@ CHAPTERS = (
 )
 # The Outline in the switch of mockups 15 and 16.
 LIST_SWITCH = ("1298", "82")
+# In the window of mockup 15 at 100 %: three sections of the third chapter and the
+# first loose card.
+SECTIONS = ((650, 580), (870, 580), (650, 740))
+LOOSE_CARD = (1300, 150)
+# The rectangle of mockup 40, from the empty board to the third section.
+RECTANGLE = ((1060, 760), (800, 560))
+# What the author copies for mockup 45, and the owner of the clipboard meanwhile.
+PASTED = "The lamp goes out for one night.\n\tElio counts the ships.\n\tNobody writes it in the log.\nThe inspector arrives early.\n"
+CLIPBOARD = """
+import sys, gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, GLib, Gtk
+Gtk.init()
+Gdk.Display.get_default().get_clipboard().set(sys.argv[1])
+GLib.MainLoop().run()
+"""
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
@@ -96,6 +112,11 @@ SKETCHES = {
         "First sight of the mainland lights.",
     ),
 }
+# The loose cards of mockup 15: what the author noted and the words that wait with it.
+LOOSE = (
+    ("The keeper keeps a second logbook.", 0), ("The customs shed", 310),
+    ("Marta writes back, but to the wrong island.", 0),
+)
 BREAK = "\n\n***\n\n"
 NIGHT_FERRY_NOTES = (
     "Elio leaves without deciding to: the reader should feel the ferry decide for him.\n\n"
@@ -252,6 +273,10 @@ def seed_items(book, book_id, sketched=True):
             path = book / "sections" / f"{section_id(book_id, title, index)}.md"
             if sketch:
                 path.write_text(f"+++\nschema_version = 2\ndismissed = true\n+++\n\n{sketch}\n", encoding="utf-8")
+    for order, (sketch, words) in enumerate(LOOSE):
+        prose = ("lamp " * words).strip()
+        item("loose", f"loose {order}", f'order = {order}\nkind = "section"', prose + "\n" if prose else "")
+        item("sections", f"loose {order}", "dismissed = true", sketch + "\n")
     for order, (title, day, text) in enumerate(DARLINGS):
         origin = f'[origin]\nchapter = "{chapter(title)}"\ntitle = "{title}"'
         item("darlings", f"darling {order}", f"order = {order}\ncut = {day}\n\n{origin}", text + "\n")
@@ -439,6 +464,64 @@ def outline(_book):
     press("ctrl+3")
 
 
+def corkboard(_book):
+    manuscript(True, True)
+    press("ctrl+3")
+
+
+def hold_drag(start, end):
+    """Drags with the pointer and leaves the button down, for a picture of the way."""
+    keyboard_smoke.hold_drag(start, end)
+    time.sleep(SETTLE)
+
+
+def drawn_rectangle(book):
+    corkboard(book)
+    hold_drag(*RECTANGLE)
+
+
+def click(point, button):
+    xdotool("mousemove", *map(str, point), "click", button)
+    time.sleep(SETTLE)
+
+
+def selected_cards(book):
+    corkboard(book)
+    for point in SECTIONS:
+        xdotool("keydown", "ctrl")
+        click(point, "1")
+        xdotool("keyup", "ctrl")
+
+
+def selection_menu(book):
+    selected_cards(book)
+    click(SECTIONS[0], "3")
+
+
+def dragged_cards(book):
+    selected_cards(book)
+    hold_drag(SECTIONS[0], (1060, 370))
+
+
+def cards_moved_out(book):
+    selected_cards(book)
+    press("ctrl+shift+l")
+
+
+def loose_card_menu(book):
+    corkboard(book)
+    click(LOOSE_CARD, "3")
+
+
+def pasted_list(book):
+    corkboard(book)
+    with subprocess.Popen([sys.executable, "-c", CLIPBOARD, PASTED]) as owner:
+        time.sleep(SETTLE)
+        # From the card of the caret to that of the chapter after it.
+        press("ctrl+Down", "ctrl+v")
+        owner.terminate()
+
+
 def outline_list(_book):
     outline(_book)
     # The switch of the two ways to show the structure, at the end of the desk.
@@ -575,7 +658,7 @@ STATES = {
     "12": main_menu,
     "13": goals_popover,
     "14": notes,
-    "15": outline,
+    "15": corkboard,
     "16": outline_list,
     "17": darlings,
     "18": shelf,
@@ -595,6 +678,12 @@ STATES = {
     "33": goals_dialog,
     "34": finished_sprint,
     "35": footnote,
+    "40": drawn_rectangle,
+    "41": selection_menu,
+    "42": dragged_cards,
+    "43": cards_moved_out,
+    "44": loose_card_menu,
+    "45": pasted_list,
 }
 
 
@@ -626,6 +715,7 @@ FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
 # The modules each screen is drawn with; they need a build that has them.
+CARDS = ("15", "16", "40", "41", "42", "43", "44", "45")
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
 GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
 # What the author chose of Focus Mode.
@@ -639,7 +729,7 @@ FOCUS_LOOK = {
 FOOTNOTES = "35"
 MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
-    **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(("15", "16"), ("cards",)),
+    **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),

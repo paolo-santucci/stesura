@@ -66,15 +66,18 @@ pub(crate) enum BookDir {
     Notes,
     /// `darlings/`.
     Darlings,
+    /// `loose/`.
+    Loose,
 }
 
 impl BookDir {
     /// Every folder the baseline tracks.
-    pub(crate) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::Manuscript,
         Self::Sections,
         Self::Notes,
         Self::Darlings,
+        Self::Loose,
     ];
 
     /// Path of the folder relative to its book directory.
@@ -84,6 +87,7 @@ impl BookDir {
             Self::Sections => "sections",
             Self::Notes => "notes",
             Self::Darlings => "darlings",
+            Self::Loose => "loose",
         })
     }
 
@@ -133,7 +137,7 @@ impl BookDir {
 /// is built only from a kind and a validated identifier; text enters through
 /// [`parse_canonical_uuid`].
 ///
-/// Every note, Darling and section is a file of its own. There is no variant for
+/// Every note, Darling, section and loose card is a file of its own. There is no variant for
 /// an index of them: a file that is not named here is no part of the format and
 /// is neither read nor written (FR-35).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -151,6 +155,8 @@ pub(crate) enum BookFile {
     Note(Uuid),
     /// `darlings/<id>.md`.
     Darling(Uuid),
+    /// `loose/<id>.md`.
+    Loose(Uuid),
 }
 
 /// Serialised shape of [`BookFile`]: an internally tagged table. Kept private
@@ -179,6 +185,10 @@ enum Tagged {
         #[serde(with = "canonical_id")]
         id: Uuid,
     },
+    Loose {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
 }
 
 impl From<Tagged> for BookFile {
@@ -190,6 +200,7 @@ impl From<Tagged> for BookFile {
             Tagged::Section { id } => Self::Section(id),
             Tagged::Note { id } => Self::Note(id),
             Tagged::Darling { id } => Self::Darling(id),
+            Tagged::Loose { id } => Self::Loose(id),
         }
     }
 }
@@ -203,6 +214,7 @@ impl From<BookFile> for Tagged {
             BookFile::Section(id) => Self::Section { id },
             BookFile::Note(id) => Self::Note { id },
             BookFile::Darling(id) => Self::Darling { id },
+            BookFile::Loose(id) => Self::Loose { id },
         }
     }
 }
@@ -231,6 +243,7 @@ impl BookFile {
             Self::Section(id) => BookDir::Sections.relative_path().join(item_name(id)),
             Self::Note(id) => BookDir::Notes.relative_path().join(item_name(id)),
             Self::Darling(id) => BookDir::Darlings.relative_path().join(item_name(id)),
+            Self::Loose(id) => BookDir::Loose.relative_path().join(item_name(id)),
         }
     }
 
@@ -243,6 +256,7 @@ impl BookFile {
             Self::Section(_) => Some(BookDir::Sections),
             Self::Note(_) => Some(BookDir::Notes),
             Self::Darling(_) => Some(BookDir::Darlings),
+            Self::Loose(_) => Some(BookDir::Loose),
         }
     }
 
@@ -315,10 +329,11 @@ mod tests {
             BookFile::Section(id) => format!("sections/{id}.md"),
             BookFile::Note(id) => format!("notes/{id}.md"),
             BookFile::Darling(id) => format!("darlings/{id}.md"),
+            BookFile::Loose(id) => format!("loose/{id}.md"),
         }
     }
 
-    fn every_variant(id: Uuid) -> [BookFile; 6] {
+    fn every_variant(id: Uuid) -> [BookFile; 7] {
         [
             BookFile::Manifest,
             BookFile::Chapter(id),
@@ -326,6 +341,7 @@ mod tests {
             BookFile::Section(id),
             BookFile::Note(id),
             BookFile::Darling(id),
+            BookFile::Loose(id),
         ]
     }
 
@@ -338,7 +354,8 @@ mod tests {
 
     #[test]
     fn random_ids_never_escape_the_fixed_literals() {
-        const LITERALS: [&str; 6] = [
+        const LITERALS: [&str; 7] = [
+            "loose",
             "book.toml",
             "manuscript",
             "sections",
@@ -452,13 +469,7 @@ mod tests {
                 assert!(toml::from_str::<Wrapper>(&text).is_err(), "{text}");
             }
         }
-        for kind in [
-            "loose",
-            "annotations",
-            "outline",
-            "notes-index",
-            "darlings-index",
-        ] {
+        for kind in ["annotations", "outline", "notes-index", "darlings-index"] {
             let text = format!("[file]\nkind = \"{kind}\"\n");
             assert!(toml::from_str::<Wrapper>(&text).is_err(), "{text}");
         }
@@ -473,6 +484,7 @@ mod tests {
         assert_eq!(BookFile::Section(id).directory(), Some(BookDir::Sections));
         assert_eq!(BookFile::Note(id).directory(), Some(BookDir::Notes));
         assert_eq!(BookFile::Darling(id).directory(), Some(BookDir::Darlings));
+        assert_eq!(BookFile::Loose(id).directory(), Some(BookDir::Loose));
         for file in every_variant(id) {
             if let Some(dir) = file.directory() {
                 assert_eq!(
@@ -489,7 +501,7 @@ mod tests {
         let names: Vec<_> = BookDir::ALL.iter().map(|d| d.relative_path()).collect();
         assert_eq!(
             names,
-            ["manuscript", "sections", "notes", "darlings"].map(PathBuf::from)
+            ["manuscript", "sections", "notes", "darlings", "loose"].map(PathBuf::from)
         );
     }
 

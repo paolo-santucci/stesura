@@ -167,7 +167,7 @@ impl EditingSession {
             let Some(chapter) = chapters.clone().find(|chapter| chapter.id() == leaving) else {
                 continue;
             };
-            if let Some(darling) = chapter_darling(chapter, &items, cut) {
+            if let Some(darling) = chapter_darling(chapter, items.next_darling_order(), cut) {
                 let mut darlings = items.darlings().to_vec();
                 darlings.push(darling);
                 items = items

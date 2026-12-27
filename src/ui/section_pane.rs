@@ -199,7 +199,7 @@ impl SectionTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        if !structure_writes::write_sketch(&editor, &self.undo_toast, line, text) {
+        if !structure_writes::write_sketch(&editor, &self.undo_toast, line.sketch(), text) {
             // The field shows the sketch again: what is shown is stale.
             self.shown.replace(None);
         }
@@ -213,8 +213,13 @@ impl SectionTools {
             return false;
         };
         let widget = face.widget();
+        let in_text = self.editor.upgrade().is_some_and(|editor| {
+            let session = editor.session().borrow();
+            note_line(&session, place.note.target).is_some()
+        });
         let is_here = match place.note.target {
-            NoteTarget::Section(_) => true,
+            // The sketch of a loose card is beside the Structure view.
+            NoteTarget::Section(_) => in_text,
             _ => widget.focus_child().is_some(),
         };
         place.note.role == NoteRole::Outline && widget.is_mapped() && is_here

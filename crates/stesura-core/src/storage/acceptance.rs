@@ -158,7 +158,7 @@ fn every_golden_book_loads() {
 }
 
 /// Folders whose files are items: a TOML header between `+++` fences, then a body.
-const ITEM_FOLDERS: [&str; 3] = ["sections", "notes", "darlings"];
+const ITEM_FOLDERS: [&str; 4] = ["sections", "notes", "darlings", "loose"];
 
 /// Every file below `dir`, relative to it, sorted.
 fn relative_files(dir: &Path) -> Vec<PathBuf> {

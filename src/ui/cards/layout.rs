@@ -37,6 +37,8 @@ mod imp {
         pub(super) at_rest: RefCell<HashMap<gtk::Widget, i32>>,
         /// The place to drop that the line shows.
         pub(super) marked: Cell<Option<Hit>>,
+        /// The rectangle the author draws.
+        pub(super) lasso: Cell<Option<Rect>>,
     }
 
     impl Default for CardLayout {
@@ -49,6 +51,7 @@ mod imp {
                 unseen: Cell::default(),
                 at_rest: RefCell::default(),
                 marked: Cell::default(),
+                lasso: Cell::default(),
             }
         }
     }
@@ -100,6 +103,10 @@ mod imp {
                 // GTK wants every child measured before it has a place.
                 surface.line().measure(gtk::Orientation::Horizontal, -1);
                 surface.line().size_allocate(&allocation(rect), -1);
+            }
+            if let Some(rect) = self.lasso.get().filter(|_| surface.lasso().is_visible()) {
+                surface.lasso().measure(gtk::Orientation::Horizontal, -1);
+                surface.lasso().size_allocate(&allocation(rect), -1);
             }
             self.placed.replace((places.slots, places.rects));
             let raised = self.open.borrow().clone();
@@ -211,6 +218,12 @@ impl CardLayout {
     /// Puts the line at the place to drop `hit`.
     pub(super) fn set_marked(&self, hit: Option<Hit>) {
         self.imp().marked.set(hit);
+        self.layout_changed();
+    }
+
+    /// Puts the rectangle that selects cards.
+    pub(super) fn set_lasso(&self, rect: Option<Rect>) {
+        self.imp().lasso.set(rect);
         self.layout_changed();
     }
 

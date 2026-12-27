@@ -1,4 +1,4 @@
-//! The TOML headers of the note, Darling and section files: which keys each
+//! The TOML headers of the note, Darling, section and loose card files: which keys each
 //! kind holds, how they are read and how they are written back (MR-15,
 //! docs/FILE-FORMAT.md).
 //!
@@ -7,6 +7,7 @@
 //! | section | `schema_version`, optional `dismissed`: the identifier is the file name |
 //! | note | `schema_version`, `order`, `target` (inline table: `kind` and, but for a book, `id`), optional `role` |
 //! | Darling | `schema_version`, `order`, optional `kind` and `cut`, optional `[origin]` (`chapter`, `title`, `section`, `before`, `after`) |
+//! | loose card | `schema_version`, `order`, `kind`, and for a chapter optional `title` and `page` |
 //!
 //! An optional key is written only when it says something: an absent `role` is
 //! the notes page and an absent `kind` is a passage.
@@ -24,8 +25,10 @@ use super::manifest::SCHEMA_VERSION;
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use crate::document::model::{AnchorId, SectionId};
 use crate::document::{
-    CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+    CutDate, Darling, DarlingKind, DarlingOrigin, LooseCard, LooseKind, Note, NoteRole, NoteTarget,
+    SectionNote,
 };
+use crate::page_kind::ChapterKind;
 use crate::Error;
 use toml_edit::{value, Date, Datetime, DocumentMut, InlineTable, Item, Table, TableLike};
 use uuid::Uuid;
@@ -34,11 +37,15 @@ const SECTION_KEYS: [&str; 2] = ["schema_version", "dismissed"];
 const NOTE_KEYS: [&str; 4] = ["schema_version", "order", "target", "role"];
 const TARGET_KEYS: [&str; 2] = ["kind", "id"];
 const DARLING_KEYS: [&str; 5] = ["schema_version", "order", "kind", "cut", "origin"];
+const LOOSE_KEYS: [&str; 5] = ["schema_version", "order", "kind", "title", "page"];
 const ORIGIN_KEYS: [&str; 5] = ["chapter", "title", "section", "before", "after"];
 
 /// The `role` of a note shown under its chapter.
 const OUTLINE_ROLE: &str = "outline";
-/// The `kind` of a Darling that holds the text of a deleted chapter.
+/// The `kind` of a loose card that is a section.
+const SECTION_KIND: &str = "section";
+/// The `kind` of a Darling that holds the text of a deleted chapter, and of a loose
+/// card that is a chapter.
 const CHAPTER_KIND: &str = "chapter";
 
 /// A header value and the number of keys it did not know.
@@ -72,6 +79,15 @@ pub(super) struct DarlingHeader {
     pub(super) cut: Option<CutDate>,
     /// Where the passage came from, when the header says.
     pub(super) origin: Option<DarlingOrigin>,
+}
+
+/// What the header of a loose card holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LooseHeader {
+    /// Position in the list of loose cards.
+    pub(super) order: i64,
+    /// What the card holds, with the title and the page of a chapter.
+    pub(super) kind: LooseKind,
 }
 
 /// Parses `header` as TOML and checks its version first, so a header of another
@@ -250,6 +266,40 @@ pub(super) fn parse_darling(header: &str) -> Result<Parsed<DarlingHeader>, ItemD
     })
 }
 
+/// Parses the header of a loose card.
+///
+/// # Errors
+///
+/// [`ItemDamage::UnsupportedVersion`] for another version;
+/// [`ItemDamage::InvalidHeader`] for a missing or non-integer `order`, a `kind`
+/// other than `"section"` and `"chapter"`, a `title` that is not a string, a `page`
+/// that is not a kind of page, and a section with a `title` or a `page`.
+pub(super) fn parse_loose(header: &str) -> Result<Parsed<LooseHeader>, ItemDamage> {
+    let document = read_document(header)?;
+    let order = read_order(&document)?;
+    let title = read_words(document.as_table(), "title")?;
+    let page = document
+        .get("page")
+        .map(|item| {
+            let key = item.as_str()?;
+            ChapterKind::ALL.into_iter().find(|kind| kind.key() == key)
+        })
+        .map(|page| page.ok_or(ItemDamage::InvalidHeader))
+        .transpose()?;
+    let kind = match document.get("kind").and_then(Item::as_str) {
+        Some(SECTION_KIND) if title.is_empty() && page.is_none() => LooseKind::Section,
+        Some(CHAPTER_KIND) => LooseKind::Chapter {
+            title: Some(title).filter(|title| !title.is_empty()),
+            page: page.unwrap_or_default(),
+        },
+        _ => return Err(ItemDamage::InvalidHeader),
+    };
+    Ok(Parsed {
+        value: LooseHeader { order, kind },
+        unknown_keys: unknown_key_count(document.as_table(), &LOOSE_KEYS),
+    })
+}
+
 /// The header document to edit when a file is written: the one in `previous`
 /// (the whole text of the file as it was read) when it still parses, so unknown
 /// keys and comments survive, else an empty one.
@@ -353,6 +403,29 @@ pub(super) fn render_darling(darling: &Darling, previous: Option<&str>) -> Strin
     document.to_string()
 }
 
+/// Renders the header of `card`, like [`render_note`]. A missing title and the page
+/// of a plain chapter are written as an absent key.
+pub(super) fn render_loose(card: &LooseCard, previous: Option<&str>) -> String {
+    let mut document = base_document(previous);
+    document["schema_version"] = value(i64::from(SCHEMA_VERSION));
+    document["order"] = value(card.order);
+    let (kind, title, page) = match &card.kind {
+        LooseKind::Section => (SECTION_KIND, None, ChapterKind::Chapter),
+        LooseKind::Chapter { title, page } => (CHAPTER_KIND, title.as_deref(), *page),
+    };
+    document["kind"] = value(kind);
+    let page = (page != ChapterKind::Chapter).then(|| page.key());
+    for (key, words) in [("title", title), ("page", page)] {
+        match words {
+            Some(words) => document[key] = value(words),
+            None => {
+                document.remove(key);
+            }
+        }
+    }
+    document.to_string()
+}
+
 /// Sets the origin keys; an empty `before` or `after`, a missing title and a
 /// missing section are written as an absent key.
 fn fill_origin(table: &mut dyn TableLike, origin: &DarlingOrigin) {
@@ -411,6 +484,55 @@ mod tests {
         section.dismissed = false;
         let open = render_section(&section, Some(&format!("+++\n{closed}+++\n\nx\n")));
         assert_eq!(open, header("mood = 1\n"));
+    }
+
+    #[test]
+    fn a_loose_header_reads_back_as_it_was_written_and_refuses_the_rest() {
+        let mut card = LooseCard {
+            id: CHAPTER,
+            kind: LooseKind::Section,
+            order: 3,
+            body: crate::markdown::parse_item_body("x"),
+        };
+        for kind in [
+            LooseKind::Section,
+            LooseKind::Chapter {
+                title: None,
+                page: ChapterKind::Chapter,
+            },
+            LooseKind::Chapter {
+                title: Some("Il \"molo\"".to_owned()),
+                page: ChapterKind::Part,
+            },
+        ] {
+            card.kind = kind.clone();
+            let read = parse_loose(&render_loose(&card, None)).unwrap();
+            assert_eq!((read.value.order, read.value.kind), (3, kind));
+            assert_eq!(read.unknown_keys, 0);
+        }
+        // Back to a section: what only a chapter has goes, the rest stays.
+        let was = "order = 1\nkind = \"chapter\"\ntitle = \"a\"\npage = \"part\"\nmood = 1\n";
+        let previous = format!("+++\n{}+++\n\nx\n", header(was));
+        card.kind = LooseKind::Section;
+        assert_eq!(
+            render_loose(&card, Some(&previous)),
+            header("order = 3\nkind = \"section\"\nmood = 1\n")
+        );
+        for damaged in [
+            "kind = \"section\"\n",
+            "order = 1\n",
+            "order = 1\nkind = \"idea\"\n",
+            "order = 1\nkind = \"section\"\ntitle = \"a\"\n",
+            "order = 1\nkind = \"section\"\npage = \"part\"\n",
+            "order = 1\nkind = \"chapter\"\npage = \"index\"\n",
+            "order = 1\nkind = \"chapter\"\npage = 1\n",
+        ] {
+            assert_eq!(
+                parse_loose(&header(damaged)).map(drop),
+                Err(ItemDamage::InvalidHeader),
+                "{damaged}"
+            );
+        }
     }
 
     #[test]

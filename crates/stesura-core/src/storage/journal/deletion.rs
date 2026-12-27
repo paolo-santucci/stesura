@@ -66,7 +66,7 @@ pub(super) fn archive_source(index: usize, entry: &Table) -> Result<String> {
 ///
 /// [`Error::CorruptJournal`] when the text is not TOML or has no `[chapter]`
 /// table; the archive has been parsed already, so this is a defensive check.
-fn archived_entry(source: &str) -> Result<Table> {
+pub(super) fn archived_entry(source: &str) -> Result<Table> {
     let archive = source
         .parse::<DocumentMut>()
         .map_err(|_| Error::CorruptJournal)?;
@@ -448,12 +448,7 @@ impl Library {
             .filter(|chapter| chapter.id() != removed)
             .cloned()
             .collect();
-        let document = BookDocument::new(
-            remaining,
-            opened.document.notes().to_vec(),
-            opened.document.darlings().to_vec(),
-            opened.document.sections().to_vec(),
-        )?;
+        let document = opened.document.with_chapters(remaining)?;
         self.apply_intent(opened.manifest.book.id, &mut opened.baseline, &intent)?;
         opened.manifest = next;
         opened.document = document;
@@ -518,12 +513,7 @@ impl Library {
                 .ok_or(Error::InvalidBook)?;
             chapters.push(kept.clone());
         }
-        let document = BookDocument::new(
-            chapters,
-            opened.document.notes().to_vec(),
-            opened.document.darlings().to_vec(),
-            opened.document.sections().to_vec(),
-        )?;
+        let document = opened.document.with_chapters(chapters)?;
         self.apply_intent(
             opened.manifest.book.id,
             &mut opened.baseline,

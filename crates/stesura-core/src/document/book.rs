@@ -6,7 +6,7 @@
 //! (section, anchor, placeholder) are unique per kind across the chapters. The
 //! one exception is a section identifier that a stored book already repeats
 //! (FR-11): the text save checks the book it writes with
-//! [`BookDocument::new_with_section_repeats`], because the file says so, the
+//! [`BookDocument::with_repeating_chapters`], because the file says so, the
 //! load report names it and the save reassigns it (FR-12) or defers it (FR-13).
 //! Notes, Darlings and section notes are items: an item owns no identifier of
 //! the text, so its body holds no typed anchor, placeholder or section marker
@@ -25,7 +25,7 @@
 
 use super::items::ItemLists;
 use super::model::{Block, Body, ChapterDocument, Inline, SectionId, SectionMark};
-use super::records::{Darling, Note, SectionNote};
+use super::records::{Darling, LooseCard, Note, SectionNote};
 use crate::markdown::demote::{demote_body, InTextId, Seen};
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -93,24 +93,6 @@ impl BookDocument {
         Self::checked(chapters, notes, darlings, sections, false)
     }
 
-    /// Like [`BookDocument::new`], except that a section identifier may occur
-    /// more than once across the chapters. Only the text save uses it, to check
-    /// a book whose stored text already repeats one (FR-11): the repeat is
-    /// reported at load and reassigned or deferred by the save, never refused.
-    /// Anchors, placeholders and records stay unique.
-    ///
-    /// # Errors
-    ///
-    /// The errors of [`BookDocument::new`] other than a repeated section.
-    pub(crate) fn new_with_section_repeats(
-        chapters: Vec<ChapterDocument>,
-        notes: Vec<Note>,
-        darlings: Vec<Darling>,
-        sections: Vec<SectionNote>,
-    ) -> Result<Self> {
-        Self::checked(chapters, notes, darlings, sections, true)
-    }
-
     fn checked(
         chapters: Vec<ChapterDocument>,
         notes: Vec<Note>,
@@ -169,6 +151,42 @@ impl BookDocument {
         })
     }
 
+    /// This book with other chapters and the same notes, Darlings, sketches and
+    /// loose cards.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`BookDocument::new`] about chapters.
+    pub(crate) fn with_chapters(&self, chapters: Vec<ChapterDocument>) -> Result<Self> {
+        self.with_checked_chapters(chapters, false)
+    }
+
+    /// Like [`BookDocument::with_chapters`], except that a section identifier may
+    /// occur more than once across the chapters. Only the saves use it, to check a
+    /// book whose stored text already repeats one (FR-11): the repeat is reported at
+    /// load and reassigned or deferred by the save, never refused.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`BookDocument::with_chapters`] other than a repeated section.
+    pub(crate) fn with_repeating_chapters(&self, chapters: Vec<ChapterDocument>) -> Result<Self> {
+        self.with_checked_chapters(chapters, true)
+    }
+
+    fn with_checked_chapters(
+        &self,
+        chapters: Vec<ChapterDocument>,
+        section_repeats: bool,
+    ) -> Result<Self> {
+        check_chapter_ids(&chapters)?;
+        let chapters: Vec<Arc<ChapterDocument>> = chapters.into_iter().map(Arc::new).collect();
+        check_in_text_ids(&chapters, section_repeats)?;
+        Ok(Self {
+            chapters,
+            items: self.items.clone(),
+        })
+    }
+
     /// The chapters in book order; never empty.
     pub fn chapters(&self) -> impl Iterator<Item = &ChapterDocument> {
         self.chapters.iter().map(Arc::as_ref)
@@ -187,8 +205,8 @@ impl BookDocument {
     /// Chapters are walked in book order and the sections of each in reading
     /// order. The first holder of an identifier keeps it; every later holder is
     /// listed in `duplicates`, whether it is in the same chapter or a later one
-    /// (FR-11). A section note whose identifier no chapter marks is listed in
-    /// `orphans` (FR-37). Note and Darling bodies are not walked (MR-07).
+    /// (FR-11). A section note whose identifier no chapter marks and no
+    /// loose card holds is listed in `orphans` (FR-37). Note and Darling bodies are not walked (MR-07).
     #[must_use]
     #[allow(dead_code)] // Read by the load report added in a later M4 task.
     pub fn section_issues(&self) -> SectionIssues {
@@ -207,12 +225,19 @@ impl BookDocument {
                 }
             }
         }
+        // A sketch whose section waits outside the manuscript is no orphan.
+        let waiting: HashSet<InTextId> = self
+            .items
+            .loose()
+            .iter()
+            .flat_map(LooseCard::identifiers)
+            .collect();
         // `marked` now holds every identifier some chapter marks.
         let orphans = self
             .sections()
             .iter()
             .map(|section| section.id)
-            .filter(|id| !marked.contains(id))
+            .filter(|id| !marked.contains(id) && !waiting.contains(&InTextId::Section(*id)))
             .collect();
         SectionIssues {
             duplicates,
@@ -269,6 +294,25 @@ impl BookDocument {
     #[must_use]
     pub fn sections(&self) -> &[SectionNote] {
         self.items.sections()
+    }
+
+    /// The loose cards, listed by `(order, id)`.
+    #[must_use]
+    pub fn loose(&self) -> &[LooseCard] {
+        self.items.loose()
+    }
+
+    /// Replaces the loose cards; they are then listed by `(order, id)`.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::DuplicateIdentifier`]: an identifier occurs twice.
+    /// - [`Error::InvalidDocument`]: a body holds a typed identifier.
+    ///
+    /// The book is left unchanged on error.
+    pub fn set_loose(&mut self, loose: Vec<LooseCard>) -> Result<()> {
+        self.items = self.items.with_loose(loose)?;
+        Ok(())
     }
 
     /// Replaces the notes; they are then listed by `(order, id)`.
@@ -419,6 +463,15 @@ pub(super) fn check_item_bodies(
         .map(|note| &note.body)
         .chain(darlings.iter().map(|darling| &darling.body))
         .chain(sections.iter().map(|section| &section.card));
+    check_bodies(bodies)
+}
+
+/// [`check_item_bodies`] over the bodies themselves.
+///
+/// # Errors
+///
+/// [`Error::InvalidDocument`] for the first body that holds a typed identifier.
+pub(super) fn check_bodies<'a>(bodies: impl IntoIterator<Item = &'a Body>) -> Result<()> {
     for body in bodies {
         if body_holds_typed_identifier(body) {
             return Err(Error::InvalidDocument);
@@ -748,13 +801,14 @@ mod tests {
             build(repeated(breaks), vec![], vec![], vec![]),
             Err(Error::DuplicateIdentifier)
         ));
-        let kept = BookDocument::new_with_section_repeats(repeated(breaks), vec![], vec![], vec![]);
+        let kept = BookDocument::checked(repeated(breaks), vec![], vec![], vec![], true);
         assert!(kept.is_ok());
-        let anchors = BookDocument::new_with_section_repeats(
+        let anchors = BookDocument::checked(
             vec![chapter(with_anchor(anchor)), chapter(with_anchor(anchor))],
             vec![],
             vec![],
             vec![],
+            true,
         );
         assert!(matches!(anchors, Err(Error::DuplicateIdentifier)));
     }

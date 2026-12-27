@@ -14,12 +14,13 @@ use gtk::{gdk, glib};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 use stesura_core::page_kind::PageRole;
 
+use super::card_edit::{self, CardEdit};
 use super::sketch_field::SketchField;
 use super::structure_edit::Line;
 use super::structure_face::{Callbacks, LineFields, Menus};
 use super::structure_keys::{key_of, StructureKey};
 use super::title_field::TitleField;
-use super::{chapter_label, corner_status};
+use super::{chapter_label, corner_status, outline_paste};
 
 /// Width of the number column and of the letter column under the titles.
 const NUMBER_WIDTH: i32 = 30;
@@ -232,7 +233,7 @@ impl OutlineList {
     }
 
     /// Runs what the key means here. `false` leaves it to the field.
-    fn pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> bool {
+    fn pressed(self: &Rc<Self>, key: gdk::Key, state: gdk::ModifierType) -> bool {
         // While the input method composes, every key belongs to it.
         if self.composing.get() {
             return false;
@@ -240,6 +241,12 @@ impl OutlineList {
         let Some(row) = self.focused_row() else {
             return false;
         };
+        let paste = gdk::ModifierType::CONTROL_MASK;
+        let held = state & gtk::accelerator_get_default_mod_mask();
+        if held == paste && matches!(key, gdk::Key::v | gdk::Key::V) && !row.mark.has_focus() {
+            self.paste(&row);
+            return true;
+        }
         if let Some(command) = key_of(key, state) {
             // Tab and Enter on the mark are those of any button.
             let on_mark = row.mark.has_focus();
@@ -256,6 +263,35 @@ impl OutlineList {
         };
         let held = state & gtk::accelerator_get_default_mod_mask();
         held.is_empty() && self.step_field(&row, up)
+    }
+
+    /// Pastes in the field with the focus. The items of a list become lines after
+    /// `row` instead, or in its place while it is empty.
+    fn paste(self: &Rc<Self>, row: &Row) {
+        let line = row.line.get();
+        let title = row.title.as_ref().map(|title| title.text().clone());
+        let field = match title.filter(|title| title.has_focus()) {
+            Some(title) => title.upcast::<gtk::Widget>(),
+            None => row.sketch.text().clone().upcast(),
+        };
+        let weak = Rc::downgrade(self);
+        outline_paste::paste(&field, false, move |entries| {
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            let lines: Vec<Line> = {
+                let rows = this.rows.borrow();
+                rows.iter().map(|row| row.line.get()).collect()
+            };
+            let chapters = lines.iter().filter_map(|line| match line {
+                Line::Chapter(chapter) => Some(*chapter),
+                Line::Section(_) => None,
+            });
+            if let Some(to) = card_edit::after(chapters, line) {
+                let on = card_edit::card_of(line);
+                (this.callbacks.on_cards)(CardEdit::Paste { entries, to, on });
+            }
+        });
     }
 
     /// Goes from the edge of a field to the field above or below. `false` inside

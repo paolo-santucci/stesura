@@ -196,12 +196,7 @@ impl Library {
                     .of_kind(entry.kind),
             );
         }
-        let document = BookDocument::new(
-            chapters,
-            book.document.notes().to_vec(),
-            book.document.darlings().to_vec(),
-            book.document.sections().to_vec(),
-        )?;
+        let document = book.document.with_chapters(chapters)?;
         self.apply_intent(book.manifest.book.id, &mut book.baseline, &intent)?;
         book.manifest = target.clone();
         book.document = document;

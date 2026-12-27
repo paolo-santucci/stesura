@@ -37,8 +37,7 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .book-card.open {{\n  font-size: 1.15em;\n  \
          box-shadow: 0 0 0 2px @accent_bg_color, {lift};\n}}\n\
          .page-surface .page-cards:drop(active) {{\n  box-shadow: none;\n}}\n\
-         .page-surface .drop-line {{\n  border-radius: 999px;\n  background-color: @accent_bg_color;\n}}\n\
-         .page-surface .book-card.dragged {{\n  opacity: 0.4;\n  outline: 2px dashed {secondary};\n  outline-offset: -2px;\n}}\n",
+         .drop-line {{\n  border-radius: 999px;\n  background-color: @accent_bg_color;\n}}\n",
         size = theme.body_px * POINTS_PER_PX * card_zoom(zoom),
         fonts = theme.css_fonts(),
         surface = tokens.surface.css(),
@@ -52,6 +51,8 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
     css.push_str(
         ".page-surface .book-card.drop-into {\n  box-shadow: 0 0 0 4px @accent_bg_color;\n}\n",
     );
+    css.push_str(STATE_RULES);
+    css.push_str(&loose_rules(theme));
     css.push_str(SIDE_RULES);
     css.push_str(&format!(
         ".side-card .side-number {{\n  font-family: {};\n  font-size: 1.25em;\n}}\n",
@@ -59,6 +60,36 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
     ));
     css
 }
+
+/// The loose cards are paper like those of the board, beside the desk instead of on
+/// it, and keep their size at every zoom (mockup 15).
+fn loose_rules(theme: &PageTheme) -> String {
+    let tokens = theme.card();
+    format!(
+        ".loose-card {{\n  padding: 12px;\n  border-radius: 12px;\n  background-color: {surface};\n  \
+         color: {ink};\n  box-shadow: {edge};\n}}\n\
+         .loose-card:hover:not(.open) {{\n  background-image: linear-gradient(alpha({ink}, 0.06), alpha({ink}, 0.06));\n}}\n\
+         .loose-card:focus-within {{\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}}\n\
+         .loose-card .sketch, .loose-card .sketch text {{\n  background-color: transparent;\n  color: {ink};\n}}\n\
+         .loose-card .sketch, .loose-card .sketch-prompt {{\n  font-family: {fonts};\n  font-size: 1.05em;\n}}\n\
+         .loose-card .sketch-prompt {{\n  color: {secondary};\n  font-style: italic;\n}}\n\
+         .loose-card .loose-caption {{\n  font-family: {fonts};\n  font-size: 0.82em;\n  font-style: italic;\n  color: {secondary};\n}}\n",
+        surface = tokens.surface.css(),
+        ink = theme.ink.css(),
+        edge = tokens.edge,
+        fonts = theme.css_fonts(),
+        secondary = tokens.secondary.css(),
+    )
+}
+
+/// What a card shows of a selection and of a drag, on the board and beside it
+/// (bible 6.5). A dragged card is lifted, selected or not.
+const STATE_RULES: &str = "\
+    .book-card.selected, .loose-card.selected {\n  outline: 2px solid @accent_bg_color;\n  outline-offset: -2px;\n}\n\
+    .card-check {\n  color: @accent_bg_color;\n}\n\
+    .page-surface .book-card.dragged, .loose-card.dragged {\n  opacity: 0.4;\n  outline: 2px dashed currentColor;\n  outline-offset: -2px;\n}\n\
+    .page-surface .book-card.lifted, .loose-card.lifted {\n  outline: none;\n  box-shadow: none;\n}\n\
+    .card-lasso {\n  border: 1px solid @accent_bg_color;\n  background-color: alpha(@accent_bg_color, 0.2);\n}\n";
 
 /// The cards of the MARGIN pane are chrome, not paper: the colours of the system.
 const SIDE_RULES: &str = "\

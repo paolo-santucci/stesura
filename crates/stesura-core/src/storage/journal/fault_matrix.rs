@@ -25,7 +25,8 @@ use super::record::{Intent as Record, OperationKind};
 use super::*;
 use crate::document::model::{DarlingId, NoteId, SectionId};
 use crate::document::{
-    BookDocument, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+    BookDocument, Darling, DarlingKind, DarlingOrigin, LooseCard, LooseKind, Note, NoteRole,
+    NoteTarget, SectionNote,
 };
 use crate::manuscript::{Manuscript, Position};
 use crate::markdown::{parse_body, parse_item_body};
@@ -269,6 +270,35 @@ fn section_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result
     save_edited(library, book, |next| next.set_sections(Vec::new()).unwrap())
 }
 
+fn loose_record(text: &str) -> LooseCard {
+    LooseCard {
+        id: SECTION,
+        kind: LooseKind::Section,
+        order: 0,
+        body: parse_item_body(text),
+    }
+}
+
+fn seed_loose(library: &Library, book: &mut OpenedBook, ids: Ids) {
+    loose_create(library, book, ids).unwrap();
+}
+
+fn loose_create(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_loose(vec![loose_record("sciolta — 🌿")]).unwrap();
+    })
+}
+
+fn loose_rewrite(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| {
+        next.set_loose(vec![loose_record("riscritta — ß")]).unwrap();
+    })
+}
+
+fn loose_remove(library: &Library, book: &mut OpenedBook, _ids: Ids) -> Result<()> {
+    save_edited(library, book, |next| next.set_loose(Vec::new()).unwrap())
+}
+
 /// Takes a snapshot of the book and then changes it: a text, the second chapter
 /// deleted, the order and a chapter more.
 fn snapshot_and_change(library: &Library, book: &mut OpenedBook, ids: Ids) {
@@ -291,7 +321,7 @@ fn replace(library: &Library, book: &mut OpenedBook, ids: Ids) -> Result<()> {
     ChapterReplacement::whole_book(book, &snapshot)?.apply(library, book)
 }
 
-const OPERATIONS: [Operation; 19] = [
+const OPERATIONS: [Operation; 22] = [
     Operation {
         name: "replace",
         kind: OperationKind::Replace,
@@ -445,6 +475,30 @@ const OPERATIONS: [Operation; 19] = [
         conserves_words: true,
         setup: seed_section,
         run: section_remove,
+    },
+    Operation {
+        name: "loose_create",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: nothing,
+        run: loose_create,
+    },
+    Operation {
+        name: "loose_rewrite",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_loose,
+        run: loose_rewrite,
+    },
+    Operation {
+        name: "loose_remove",
+        kind: OperationKind::Document,
+        writes: 1,
+        conserves_words: true,
+        setup: seed_loose,
+        run: loose_remove,
     },
 ];
 

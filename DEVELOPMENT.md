@@ -2833,6 +2833,71 @@ The lanes were captured one by one, on builds without the others. The eleven scr
 
 29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
 
+## Milestone 14, wave 14-1: the rest of the Corkboard (2026-12-27)
+
+Requirement IDs: OUT-06, OUT-07, OUT-09, MOD-06, NOT-05 (loose cards), KEY-04 (cards). Closes G-27. Scope: `docs/specs/lp-20261226-m13-m15-clarification.md` §5. Scenes of a screenplay come with Milestone 14S.
+
+**Core.**
+- *Files.* A loose card is `loose/<uuid>.md`, already part of format version 2 (`docs/FILE-FORMAT.md`), so no book is converted. The card keeps the identifier it had in the manuscript, and with it its sketch and its notes.
+- *Edits.* `editing_session/arrange.rs`: move, delete, add and paste cards. Each edit computes the whole book it leads to and makes it one history entry. When the list of chapters changes, the records of both books are written first and the chapters after them, through the journal: an interruption can leave a text twice, never lose it.
+- *Pasted lists.* `pasted_outline.rs` reads plain text (bullets, numbers, indentation) and the lists of HTML, those of Word included.
+
+**Interface.** `cards/desk.rs` holds the selection, the dragged cards and the commands for the board and the pane; `cards/selection.rs` (without GTK) says where they lead, `cards/lasso.rs` draws the rectangle, `cards/loose.rs` is the pane, `cards/keys.rs` the keys. A face of the Structure view can now offer a widget for the MARGIN pane. The behaviour is in the bible, 6.5 to 6.5.2.
+
+**Decisions assumed** (reversible, `CANON GAP` in the bible): the keys, the captions, chapters and sections that move together become chapters, and the loose cards that wait unseen while the module is off. OUT-09 asks for a preview or a clear handling of doubtful cases: only a list of two items or more becomes cards by itself, another text needs the command Paste as Cards, and one Undo takes the cards away.
+
+**Faults found with the real pointer and keys, and fixed.**
+- After a change that kept the focused card on the board, the keys reached no card: GTK kept the focus of the window and forgot the way to it. The fault was there before; the keyboard smoke found it (red, then green). Cards that stay no longer leave the board.
+- The first rectangle after a drag was ignored: a press the rectangle had refused kept the next one away. Red in the keyboard smoke, then green.
+- A loose card without a sketch was too low for its first words: seen in a capture.
+
+**A check that depended on the clock.** The last step of the part `library` of the keyboard smoke failed twice on the joined build: a save after a change from outside went through. Nothing was lost: the look at the disk every ten seconds (`book_watch.rs`) had taken the new version in before the key arrived, so the save had nothing to refuse. A pause of 11 seconds before the key gave the same failure. The step now changes the file while an edit waits for its save, when the look stays away, and passes with the same pause.
+
+**Limits.** The board does not scroll by itself during a drag or while the rectangle is drawn.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 13 | Not delivered here | The popover of the goals belongs to the lane Goals and Sprints |
+| 15 | CANON GAP | The pane LOOSE CARDS matches: heading, paper cards, captions, row New Loose Card. A caption says "Section" where the mockup says "Scene", until Milestone 14S |
+
+Captured with `tests/capture_mockups.py` on Xvfb, 1440 x 900, debug build with `cards`, synthetic book, and compared by eye. The selection, the menus and the drag have their mockups in the check after this checkpoint.
+
+**Evidence.** Development container, debug build, synthetic data, on the build joined with PRs #85 and #86. 1277 core tests plus 4 integration tests; 458 application unit tests in the default build and 482 with `cards`; the workspace tests with all features pass too. Clippy with `-D warnings` for the default build, `cards` and all features, rustfmt, the Python contract tests, desktop and AppStream validation. The application smoke of the default and `cards` builds equals its golden file apart from the environment and timing lines. Keyboard smoke: `library`, `writing`, `structure` and `menus` with `cards`, `structure` in the default build; the longest part takes 20.6 s.
+
+The first run of the Flatpak on the pull request (`e1f1156`) failed: the smoke of the loose cards compared a caption with its English words, and the sandbox runs the smoke in Italian too. Reproduced here with an Italian locale (red), then fixed in the smoke (green, `Locale smoke: it, 30 strings and plural forms match`).
+
+After the import from NEO (PR #87) was joined, the loose cards have one owner: the import writes `document::LooseCard` with the header writer of the Corkboard, and its own type, writer and count are gone. A core test opens an imported book and finds its loose cards. On that build 1306 core tests plus 4 integration tests, 487 application unit tests with `cards`, Clippy for the default build and `cards`, the smoke of the `cards` build in English and Italian, and the keyboard parts `library` and `structure` pass.
+
+After the fix of the closed book (PR #93) and Focus Mode (PR #88) were joined, the scenario of a closed book also uses the board, moves a chapter to the loose cards and adds an idea: nothing of it stays in memory. The smoke of the sheets measured the page 100 ms after a change of zoom: on a loaded machine the layout was not finished, and 2 of 12 runs failed. It now waits until the height of the page rests, with the same limits: 8 of 8 runs pass it with six at the same time.
+
+CI on `402626d` failed once more at `win.remove-personal-word`, with the wait for the entry of the word (PR #93) in place, as four earlier runs did. The cause: the menu can open under the resting pointer, and GTK then gives the focus to the entry there, at times just after the entry of the word took it, so Return ran the entry above. With the pointer put over that place 3 of 3 runs failed; the script now moves the pointer to a corner of the window first, and 3 of 3 runs with 24 menus each pass. An author sees the highlight move, so the application is unchanged.
+
+**The number of the dragged cards (mockup 42).** `cards/picture.rs` draws a second card under the dragged one and a pill with their number. The smoke counts the pixels of the accent in the picture: none for one card, also a selected one, and more than a hundred for three. The part on the selected card failed before its style rule and passes with it; the part on the number was written with the code.
+
+**With Goals and Sprints and the footnotes (PRs #90 and #89).** A section that went to the loose cards took its words off those of the day, and gave them back as written when it returned: the edit now counts as carried, not written (GOA-03). The helper of the core tests checks that count around every edit of cards, its Undo and its Redo (two tests red, then green). A footnote goes to the loose cards with its section and comes back whole.
+
+**Seen once, not explained.** On the build joined with PR #90, one of ten runs of the smoke stopped in the scenario of the backups, before that of the cards: `object_ref: assertion '!object_already_finalized' failed`, then a segmentation fault. The machine was busy with Clippy. Three runs under gdb, with critical warnings fatal, did not repeat it.
+
+**Not run here.** The smokes of the `fixture` and `page-views` builds (CI runs them), the Flatpak, the release profile, real GNOME on Wayland, Orca, and a drag on a touch screen.
+
+**Next step.** The other lanes of wave 14-1; the scenes on the cards come with Milestone 14S.
+
+## Milestone 14 mockup check: the Corkboard (2026-12-27)
+
+**Means of capture.** `tests/capture_mockups.py --only 40,41,42,43,44,45` on a debug build with `cards` in the development container: Xvfb, 1440 x 900, compared by eye. The book is the synthetic one of the script, so the figures and the chosen cards differ from those of the mockups, and the accent is that of the system. 15 was captured before the drawing of the dragged cards changed, which it does not show.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 15 | CANON GAP | As in the checkpoint above: a caption says "Section" where the mockup says "Scene" |
+| 40 | matches | The rectangle, the outline and the check icon of the cards it touches. The card of the caret keeps the ring of the focus |
+| 41 | matches | The entries, their groups and their order. The menu opens at the end of the words of the card, as before, and scrolls where the window has no room: the last entries were seen in a second capture |
+| 42 | deviation fixed | The build showed one card with its selected outline. Now it has the second card, the number and no outline. The dashed places and the line match. Xvfb has no compositor, so the picture has a black ground there; the Cairo renderer of the captures leaves a gap in the turned shadow, which a capture with the GL renderer does not have |
+| 43 | matches | The three cards in the pane, the first with the focus, the toast and its Undo |
+| 44 | matches | The entries, their groups and their order |
+| 45 | matches | Two chapters, two sections and the toast. The chapter with the focus is open, because the keys were used last. The empty pane was not captured |
+
+The owner approved mockups 40 to 45 on 2026-12-27.
+
 ## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
 
 Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entries of the main menu that mockup 12 has and the build had not.

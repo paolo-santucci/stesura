@@ -21,6 +21,8 @@ mod imp {
         pub(super) cards: RefCell<Vec<gtk::Widget>>,
         /// Shows where a dragged card goes. Always the last child.
         pub(super) line: gtk::Box,
+        /// The rectangle the author draws to select cards. Next to last.
+        pub(super) lasso: gtk::Box,
     }
 
     #[glib::object_subclass]
@@ -43,12 +45,17 @@ mod imp {
             // The drop is for the board under it.
             self.line.set_can_target(false);
             self.line.set_parent(&*self.obj());
+            self.lasso.add_css_class("card-lasso");
+            self.lasso.set_visible(false);
+            self.lasso.set_can_target(false);
+            self.lasso.insert_before(&*self.obj(), Some(&self.line));
         }
 
         fn dispose(&self) {
             for card in self.cards.take() {
                 card.unparent();
             }
+            self.lasso.unparent();
             self.line.unparent();
         }
     }
@@ -97,13 +104,21 @@ impl CardSurface {
         &self.imp().line
     }
 
-    /// Puts `cards` on the board in place of those it has.
+    pub(super) fn lasso(&self) -> &gtk::Box {
+        &self.imp().lasso
+    }
+
+    /// Puts `cards` on the board in place of those it has. One that stays never leaves
+    /// it: GTK would keep the focus of the window in it and forget the way there, and
+    /// the keys would then reach no card.
     pub(super) fn set_cards(&self, cards: Vec<gtk::Widget>) {
         for card in self.imp().cards.take() {
-            card.unparent();
+            if !cards.contains(&card) {
+                card.unparent();
+            }
         }
         for card in &cards {
-            card.insert_before(self, Some(self.line()));
+            card.insert_before(self, Some(self.lasso()));
         }
         self.imp().cards.replace(cards);
     }
@@ -117,8 +132,8 @@ impl CardSurface {
             };
             cards.get(index + 1).cloned()
         };
-        let line = self.line().upcast_ref::<gtk::Widget>();
+        let end = self.lasso().upcast_ref::<gtk::Widget>();
         let before = before.filter(|_| !raised);
-        card.insert_before(self, Some(before.as_ref().unwrap_or(line)));
+        card.insert_before(self, Some(before.as_ref().unwrap_or(end)));
     }
 }

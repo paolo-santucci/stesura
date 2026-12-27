@@ -47,6 +47,9 @@ QUIET = 2.0
 # after which typing starts a new Undo group.
 LOOK = 1.2
 TAB_LIMIT = 15
+# The last corner of the window of 1000 x 760, where no menu of the text opens. The
+# pointer stays inside: without a window manager the keys can follow it out.
+AWAY = ("990", "750")
 # A single plain word: the chapter file that holds it is found byte for byte.
 MARKER = "Quercus"
 EXTERNAL = b"external\n"
@@ -983,9 +986,11 @@ def structure_steps(keys, library, fixture):
 def word_menu(keys, name):
     """Runs the first entry the context menu has for the word before the caret.
 
-    A key opens the menu with the focus there (BEN-09). The focus passes over the
-    entries of GTK first, and Return on one of those would run that entry.
+    A key opens the menu with the focus there (BEN-09). The pointer goes to a corner
+    first: GTK gives the focus to an entry that appears under a resting pointer, at
+    times just after the word's entry took it, and Return would run that one.
     """
+    xdotool("mousemove", *AWAY)
     keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus word-menu", visible=False)
     keys.act(name, "Return", "focus editor", visible=False)
 
@@ -1069,8 +1074,11 @@ def turn_off_module(keys, library, name):
     keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
 
 
-def drag(start, end):
-    """Drags with the pointer, in steps, as a hand does: a jump starts no drag."""
+def hold_drag(start, end):
+    """Takes what is at `start` to `end` with the pointer and keeps the button down.
+
+    In steps, as a hand does: a jump starts no drag.
+    """
     steps = 12
     points = [
         [str(round(a + (b - a) * step / steps)) for a, b in zip(start, end)]
@@ -1080,12 +1088,21 @@ def drag(start, end):
     for point in points[1:]:
         xdotool("mousemove", *point)
         time.sleep(0.03)
+    # A hand rests before it lets go; without it the drop can come before the place.
+    time.sleep(0.1)
+
+
+def drag(start, end):
+    """Drags with the pointer and lets go."""
+    hold_drag(start, end)
     xdotool("mouseup", "1")
 
 
 # Points of the first two chapters' cards at 100 %, from the corner of the window:
 # the foot of the first and the middle of the second (bible 6.5).
 FIRST_CARD, SECOND_CARD = (330, 250), (400, 368)
+# The empty board at the start edge of the first card.
+BESIDE_CARDS = (278, 200)
 
 
 def side_steps(keys, library):
@@ -1098,6 +1115,24 @@ def side_steps(keys, library):
     wait_for_items(keys.report, library, "notes", "Quay", "the sketch beside the page")
     keys.press("Ctrl+Return goes to its text", "ctrl+Return", "focus editor", visible=False)
     keys.act("win.toggle-margin-pane", "shift+F9")
+
+
+def loose_steps(keys, library, count):
+    """Two cards taken with a rectangle leave the manuscript, one is deleted by keys (OUT-06, OUT-07)."""
+    # Both chapters of the book: a blank one takes their place.
+    left = count - 1
+    drag(BESIDE_CARDS, SECOND_CARD)
+    keys.press("Shift+Ctrl+L moves the selected cards", "ctrl+shift+l", visible=False)
+    wait_for_book(
+        keys, "Shift+Ctrl+L on two selected cards",
+        lambda: chapter_count(library) == left and len(list(library.rglob("loose/*.md"))) == 2,
+    )
+    keys.act("win.undo", "ctrl+z")
+    wait_for_book(keys, "one Undo for both", lambda: chapter_count(library) == count)
+    keys.press("Ctrl+Space selects the card", "ctrl+space", visible=False)
+    keys.press("Delete takes it", "Delete", visible=False)
+    wait_for_book(keys, "Delete", lambda: chapter_count(library) == count - 1)
+    keys.act("win.undo", "ctrl+z")
 
 
 def cards_steps(keys, library):
@@ -1120,6 +1155,7 @@ def cards_steps(keys, library):
     drag(FIRST_CARD, SECOND_CARD)
     wait_for_book(keys, "a card dropped on another", lambda: chapter_count(library) == count - 1)
     keys.act("win.undo", "ctrl+z")
+    loose_steps(keys, library, count)
     on_cards("Return makes a chapter", "Return")
     wait_for_book(keys, "Return", lambda: chapter_count(library) == count + 1)
     keys.type("type its title", "Lamp")

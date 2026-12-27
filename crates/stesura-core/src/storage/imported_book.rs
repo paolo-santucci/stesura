@@ -4,35 +4,22 @@
 //! (docs/FILE-FORMAT.md). The book is written in a staging folder and appears under
 //! its own name with one rename, so an interruption leaves no half of it.
 
-use super::item_headers::{render_darling, render_note, render_section};
-use super::manifest::SCHEMA_VERSION;
+use super::item_headers::{render_darling, render_loose, render_note, render_section};
 use super::snapshots::{write_imported, ImportedSnapshot};
 use super::{directory, durable_create, item_file, sync_directory};
 use super::{Library, Manifest};
 use crate::document::model::Body;
-use crate::document::{Darling, Note, SectionNote};
+use crate::document::{Darling, LooseCard, Note, SectionNote};
 use crate::markdown::serialise_body;
-use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use toml_edit::{value, DocumentMut};
 use uuid::Uuid;
 
 /// Where a library and a book keep what an importer could not translate.
 pub(super) const IMPORTED: &str = "imported";
-
-/// A section or a chapter that waits outside the manuscript.
-#[derive(Clone, Debug)]
-pub(crate) struct LooseCard {
-    pub(crate) id: Uuid,
-    /// The kind and title of a chapter; `None` for a section.
-    pub(crate) chapter: Option<(ChapterKind, Option<String>)>,
-    pub(crate) order: i64,
-    pub(crate) body: Body,
-}
 
 /// A file kept as it was. The path is relative to the `imported/` folder.
 #[derive(Clone, Debug)]
@@ -103,7 +90,7 @@ impl Library {
             files.add_item("darlings", darling.id.uuid(), &header, &darling.body)?;
         }
         for card in &book.loose {
-            files.add_item("loose", card.id, &loose_header(card), &card.body)?;
+            files.add_item("loose", card.id, &render_loose(card, None), &card.body)?;
         }
         for original in &book.originals {
             files.add(&inside(IMPORTED, &original.path)?, &original.bytes)?;
@@ -115,18 +102,6 @@ impl Library {
         fs::rename(stage.path(), self.book_folder(id))?;
         sync_directory(&self.books)?;
         Ok(())
-    }
-
-    /// How many cards the folder `loose/` of book `id` has.
-    ///
-    /// # Errors
-    /// [`Error::Io`] when the folder is there and cannot be listed.
-    pub(crate) fn count_loose_cards(&self, id: Uuid) -> Result<usize> {
-        match fs::read_dir(self.book_folder(id).join("loose")) {
-            Ok(entries) => Ok(entries.collect::<io::Result<Vec<_>>>()?.len()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(0),
-            Err(error) => Err(error.into()),
-        }
     }
 
     /// Keeps `files` in the folder `name` of the `imported/` folder of the library,
@@ -168,26 +143,6 @@ fn inside(folder: &str, path: &Path) -> Result<PathBuf> {
         return Err(Error::InvalidBook);
     }
     Ok(Path::new(folder).join(path))
-}
-
-fn loose_header(card: &LooseCard) -> String {
-    let mut document = DocumentMut::new();
-    document["schema_version"] = value(i64::from(SCHEMA_VERSION));
-    document["kind"] = value(if card.chapter.is_some() {
-        "chapter"
-    } else {
-        "section"
-    });
-    document["order"] = value(card.order);
-    if let Some((kind, title)) = &card.chapter {
-        if *kind != ChapterKind::Chapter {
-            document["page"] = value(kind.key());
-        }
-        if let Some(title) = title {
-            document["title"] = value(title.as_str());
-        }
-    }
-    document.to_string()
 }
 
 /// The files of a staging folder, and the folders made for them.

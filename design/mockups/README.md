@@ -30,7 +30,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `12-primary-menu.png` | Main menu | UX-14, KEY-06 | Sections 6A; each entry with its feature |
 | `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14; superseded by 30, which has one button more (owner decision, 2026-12-27) |
 | `14-notes.png` | Notes view | NOT-01 | 7 |
-| `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14; the heads are those of NEO: a letter for a section, number and words for a chapter with the title under them (owner decisions, 2026-12-26) |
+| `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14-1 (delivered); the heads are those of NEO: a letter for a section, number and words for a chapter with the title under them (owner decisions, 2026-12-26) |
 | `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26) |
 | `17-darlings.png` | Darlings view | NOT-04, NOT-05 | 7 |
 | `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13, with generated covers; imported and painted covers 14, New screenplay 14S |
@@ -51,6 +51,12 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `33-goals-and-progress.png` | Dialog with the goals and the last 30 days | GOA-01 | 14 |
 | `34-sprint-finished.png` | Toast at the end of a sprint | GOA-02, UX-08 | 14 |
 | `35-footnotes.png` | A footnote in its popover and the footnotes under the last line of the chapter | NOT-03 | 14 |
+| `40-corkboard-selection.png` | Corkboard, the rectangle that selects cards | OUT-06 | 14 |
+| `41-corkboard-selection-menu.png` | Corkboard, menu of the selected cards | OUT-06, OUT-07, OUT-09 | 14 |
+| `42-corkboard-drag-several.png` | Corkboard, three cards dragged together, with their number | OUT-06, ROW-05 | 14 |
+| `43-corkboard-moved-to-loose.png` | Loose Cards after three sections were moved there, with the Undo toast | OUT-07, UX-08 | 14 |
+| `44-loose-card-menu.png` | Menu of a loose card | OUT-07, OUT-09 | 14 |
+| `45-corkboard-pasted-list.png` | Corkboard after a list was pasted, with an empty Loose Cards pane | OUT-09, UX-08 | 14 |
 
 ## Not drawn yet
 

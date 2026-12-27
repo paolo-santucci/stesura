@@ -4,7 +4,12 @@
 //!
 //! The keys and the drag of a real pointer are in `tests/keyboard_smoke.py`.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use adw::prelude::*;
+use gettextrs::pgettext;
+use gtk::{gdk, glib, graphene};
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
@@ -13,9 +18,15 @@ use super::continuous_editor::{
 };
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
+use crate::ui::cards::picture;
+use crate::ui::outline_paste;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::LineFields;
 
+/// A list of two lines; synthetic.
+const LIST: &str = "Il faro\nLa barca";
+/// A list of two levels, as a web page gives it; synthetic.
+const HTML: &[u8] = b"<p></p><ul><li>Uno<ul><li>Due</li></ul></li></ul>";
 /// What the author types; synthetic.
 const SKETCH: &str = "Elio parte";
 
@@ -24,6 +35,9 @@ const LINE_CARDS: &str =
 
 const LINE_SIDE: &str =
     "Sections in MARGIN: follow the caret, lead it, edit a sketch, Undo in place, new section";
+
+const LINE_LOOSE: &str =
+    "Loose Cards: out of the manuscript and back, an idea, a pasted list, Darlings, one Undo each";
 
 /// Runs the scenarios.
 ///
@@ -38,6 +52,8 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     corkboard(&app);
     println!("{LINE_CARDS}");
+    loose_cards(&app);
+    println!("{LINE_LOOSE}");
     beside_the_page(&app);
     println!("{LINE_SIDE}");
     assert_no_toolkit_warnings();
@@ -60,6 +76,32 @@ fn tools_of(card: &gtk::Widget) -> Vec<gtk::Button> {
     buttons
         .filter(|button: &gtk::Button| button.has_css_class("card-tool"))
         .collect()
+}
+
+/// How many pixels of the picture of `card`, dragged as one of `count`, have the accent.
+fn accent_in_picture(card: &gtk::Widget, count: usize) -> usize {
+    let picture = picture(card, card.width(), (10.0, 10.0), count);
+    let picture = picture.paintable.expect("the card has a picture");
+    let (width, height) = (picture.intrinsic_width(), picture.intrinsic_height());
+    let snapshot = gtk::Snapshot::new();
+    picture.snapshot(&snapshot, f64::from(width), f64::from(height));
+    let node = snapshot.to_node().expect("the picture draws something");
+    let renderer = card.native().and_then(|native| native.renderer());
+    let bounds = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
+    let texture = renderer
+        .expect("the window is drawn")
+        .render_texture(node, Some(&bounds));
+    let stride = usize::try_from(width).expect("a width") * 4;
+    let mut pixels = vec![0; stride * usize::try_from(height).expect("a height")];
+    texture.download(&mut pixels, stride);
+    let accent = adw::StyleManager::default().accent_color_rgba();
+    // As `download` gives them: blue, green, red, then alpha.
+    let accent = [accent.blue(), accent.green(), accent.red()].map(|part| part * 255.0);
+    let is_accent = |pixel: &&[u8; 4]| {
+        let mut parts = pixel.iter().zip(accent);
+        parts.all(|(have, want)| (f32::from(*have) - want).abs() < 2.0)
+    };
+    pixels.as_chunks().0.iter().filter(is_accent).count()
 }
 
 fn title_shown(rig: &Rig, index: usize) -> bool {
@@ -130,6 +172,17 @@ fn corkboard(app: &adw::Application) {
         first.width() > at_rest && second.width() == at_rest
     });
     assert!(!title_shown(&rig, 1));
+    second.add_css_class("selected");
+    assert_eq!(
+        accent_in_picture(&second, 1),
+        0,
+        "one card has no number, and a lifted one no outline"
+    );
+    assert!(
+        accent_in_picture(&second, 3) > 100,
+        "several dragged cards say how many they are"
+    );
+    second.remove_css_class("selected");
     sketch.grab_focus();
     settle();
     on_line(&rig, "to-section");
@@ -154,6 +207,194 @@ fn corkboard(app: &adw::Application) {
     wait_until("the list again", || fields(&rig, 0).2.is_mapped());
     assert_eq!(shape(&editor), before);
     assert_eq!(sketch_of(&editor), SKETCH);
+    drop(editor);
+    rig.finish();
+}
+
+/// Uses what the module shows, for the scenario of a closed book: the board, the pane of
+/// the loose cards with a chapter in it, and an idea.
+pub(super) fn use_the_board(rig: &Rig) {
+    act(&rig.window, "toggle-margin-pane");
+    show_view(rig, "outline");
+    let controls = super::launch::find_named(rig.window.upcast_ref(), "structure-faces")
+        .and_downcast::<adw::ToggleGroup>()
+        .expect("the switch of the faces");
+    controls.set_active_name(Some("corkboard"));
+    settle();
+    wait_until("the cards", || fields(rig, 0).2.is_mapped());
+    fields(rig, 1).2.grab_focus();
+    settle();
+    on_card(rig, "across");
+    wait_until("the loose chapter", || loose(rig).len() == 1);
+    let pane = super::launch::find_named(rig.window.upcast_ref(), "loose-cards");
+    let row = pane.and_then(|pane| pane.last_child());
+    row.and_downcast::<gtk::Button>()
+        .expect("the row")
+        .emit_clicked();
+    settle();
+    wait_until("the idea", || loose(rig).len() == 2);
+    act(&rig.window, "toggle-margin-pane");
+}
+
+/// The sketches of the loose cards, each with its caption.
+fn loose(rig: &Rig) -> Vec<(gtk::TextView, String)> {
+    let Some(pane) = super::launch::find_named(rig.window.upcast_ref(), "loose-cards") else {
+        return Vec::new();
+    };
+    let cards = descendants(&pane);
+    let cards = cards
+        .iter()
+        .filter(|widget| widget.has_css_class("loose-card"));
+    let parts = |card: &gtk::Widget| {
+        let parts = descendants(card);
+        let sketch = parts.iter().find_map(|w| w.clone().downcast().ok());
+        let caption = parts.iter().find(|w| w.has_css_class("loose-caption"));
+        let caption = caption
+            .and_then(|w| w.downcast_ref::<gtk::Label>())
+            .expect("a caption");
+        (sketch.expect("a sketch"), caption.text().to_string())
+    };
+    cards.map(parts).collect()
+}
+
+/// Runs an entry of the menu of the card with the focus.
+fn on_card(rig: &Rig, action: &str) {
+    let focused = gtk::prelude::GtkWindowExt::focus(&rig.window).expect("a focused field");
+    let run = focused.activate_action(&format!("cards.{action}"), None);
+    run.expect("the action of the cards");
+    settle();
+}
+
+fn loose_cards(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, ids) = rig.open(&["uno due", "tre"]);
+    switch_feature(&rig, Some(&editor), "cards", true);
+    act(&rig.window, "toggle-margin-pane");
+    show_view(&rig, "outline");
+    let controls = super::launch::find_named(rig.window.upcast_ref(), "structure-faces")
+        .and_downcast::<adw::ToggleGroup>()
+        .expect("the switch of the faces");
+    controls.set_active_name(Some("corkboard"));
+    settle();
+    wait_until("the cards", || fields(&rig, 0).2.is_mapped());
+    let before = shape(&editor);
+    assert!(loose(&rig).is_empty());
+
+    // A chapter goes out with its words, and one Undo brings it back.
+    fields(&rig, 1).2.grab_focus();
+    settle();
+    on_card(&rig, "across");
+    wait_until("the loose chapter", || loose(&rig).len() == 1);
+    assert_eq!(shape(&editor).len(), 1);
+    let (sketch, caption) = &loose(&rig)[0];
+    // The smoke also runs in Italian; the unit tests of the pane hold the English words.
+    let kind = pgettext("a loose card", "Chapter");
+    assert!(caption.starts_with(&format!("{kind} · 1 ")), "{caption}");
+    assert!(sketch.has_focus(), "the caret goes along");
+    assert_agree(&editor, "a loose chapter");
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(shown_view(&editor), "outline");
+    assert_eq!(shape(&editor), before);
+    assert!(loose(&rig).is_empty());
+    act(&rig.window, "redo");
+    settle();
+    wait_until("the loose chapter again", || loose(&rig).len() == 1);
+
+    // An idea is a card without words; its sketch is typed there.
+    let pane = super::launch::find_named(rig.window.upcast_ref(), "loose-cards");
+    let row = pane.and_then(|pane| pane.last_child());
+    let row = row.and_downcast::<gtk::Button>().expect("the row");
+    row.emit_clicked();
+    settle();
+    wait_until("the idea", || loose(&rig).len() == 2);
+    let (idea, caption) = loose(&rig).swap_remove(1);
+    assert_eq!(caption, pgettext("a loose card", "Idea"));
+    assert!(idea.has_focus());
+    idea.buffer().set_text(SKETCH);
+    settle();
+    let sketches = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        let loose = session.manuscript().loose_outline();
+        loose
+            .into_iter()
+            .map(|card| card.sketch)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sketches(&editor), ["", SKETCH]);
+    on_card(&rig, "move-up");
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // Each line of a pasted text is a card, after the one it was pasted on.
+    editor.view().clipboard().set_text(LIST);
+    settle();
+    on_card(&rig, "paste");
+    wait_until("the pasted cards", || loose(&rig).len() == 4);
+    assert_eq!(sketches(&editor), [SKETCH, "Il faro", "La barca", ""]);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // In a field a list makes items, that of a web page too, and prose stays prose.
+    let field = loose(&rig)[0].0.clone();
+    let taken = Rc::new(RefCell::new(Vec::new()));
+    for content in [
+        gdk::ContentProvider::for_bytes("text/html", &glib::Bytes::from_static(HTML)),
+        gdk::ContentProvider::for_value(&"Il molo".to_value()),
+    ] {
+        let set = editor.view().clipboard().set_content(Some(&content));
+        set.expect("the clipboard takes it");
+        settle();
+        field.grab_focus();
+        let into = taken.clone();
+        outline_paste::paste(&field, false, move |entries| {
+            into.borrow_mut().extend(entries)
+        });
+        settle();
+    }
+    wait_until("the pasted prose", || sketches(&editor)[0].contains("molo"));
+    let depths: Vec<_> = taken
+        .borrow()
+        .iter()
+        .map(|e| (e.text.clone(), e.depth))
+        .collect();
+    assert_eq!(depths, [("Uno".to_owned(), 0), ("Due".to_owned(), 1)]);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(sketches(&editor), [SKETCH, ""]);
+
+    // Deleted words wait in the Darlings, and the sketch of an idea too (MOD-06).
+    let darlings = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        session.manuscript().items().darlings().len()
+    };
+    loose(&rig)[1].0.grab_focus();
+    settle();
+    on_card(&rig, "delete");
+    wait_until("one card less", || loose(&rig).len() == 1);
+    assert_eq!(darlings(&editor), 1);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!((loose(&rig).len(), darlings(&editor)), (2, 0));
+
+    // The chapter comes back, after the card of the book the author was on last.
+    loose(&rig)[1].0.grab_focus();
+    settle();
+    on_card(&rig, "across");
+    wait_until("the chapter is back", || shape(&editor).len() == 2);
+    assert_eq!(shape(&editor), before);
+    assert_eq!(fields(&rig, 1).0, Line::Chapter(ids[1]), "the same chapter");
+    assert_agree(&editor, "a chapter that came back");
+
+    // The page shows its own MARGIN pane, and the module off hides the cards only.
+    show_view(&rig, "manuscript");
+    assert!(loose(&rig).is_empty());
+    show_view(&rig, "outline");
+    wait_until("the pane again", || loose(&rig).len() == 1);
+    switch_feature(&rig, Some(&editor), "cards", false);
+    assert!(loose(&rig).is_empty());
+    assert_eq!(sketches(&editor), [SKETCH], "nothing is lost");
+    act(&rig.window, "toggle-margin-pane");
     drop(editor);
     rig.finish();
 }

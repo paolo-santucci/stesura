@@ -10,7 +10,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 - **The optional modules Corkboard, Page Views and Focus Mode are off** until you turn them on in Preferences, page Features.
 - **Two pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode with Typewriter Scrolling (M14), and Import From NEO… in the New menu of the library (M15), tried on invented libraries only. The import does not write in the NEO library.
 
-- **A crash seen three times in the automatic tests has no known cause.** One came while the application was closing, after its work; the other two probably did as well. It did not come back in some 400 repeated tests and over 2,000 starts and closes. If Stesura closes by itself, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
+- **This build can crash while it closes, after its work.** GTK can still be drawing an icon when the application ends. The books are written before that moment, so no text is lost. Seen four times in the automatic tests; it is corrected in `main`, after this build. If Stesura closes by itself while you write, it is something else: note the time and what you were doing.
 
 ## Limits of what is there
 

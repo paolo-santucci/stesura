@@ -1,8 +1,15 @@
+mod process_end;
 mod ui;
 
 use ui::LaunchOptions;
 
-fn main() -> std::process::ExitCode {
+fn main() {
+    // `run` has dropped all it opened, so every book is written by now.
+    process_end::end(run())
+}
+
+/// Does what the command line asks for, and answers whether it was done.
+fn run() -> bool {
     // Must stay first: init calls setlocale, which is unsound once threads exist.
     let binding = ui::init().map(drop);
     if let Err(error) = &binding {
@@ -13,7 +20,7 @@ fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let Ok(options) = ui::parse_launch(&args) else {
         eprintln!("{}", ui::usage_text());
-        return std::process::ExitCode::FAILURE;
+        return false;
     };
     let result = match options {
         LaunchOptions::Default => ui::run(None),
@@ -28,14 +35,11 @@ fn main() -> std::process::ExitCode {
         LaunchOptions::KeyboardSmoke { library, report } => ui::keyboard_smoke(&library, &report),
         #[cfg(feature = "fixture")]
         LaunchOptions::MeasureEditor { fixture, report } => {
-            return ui::measure_editor(&fixture, &report);
+            return ui::measure_editor(&fixture, &report) == std::process::ExitCode::SUCCESS;
         }
     };
-    match result {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::ExitCode::FAILURE
-        }
+    if let Err(error) = &result {
+        eprintln!("{error}");
     }
+    result.is_ok()
 }

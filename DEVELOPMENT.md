@@ -2786,7 +2786,7 @@ Requirement IDs: FR-31, FR-38; MC-02 and MC-03 of LP Milestone 13.
 | LIB-02, LIB-03 | Smoke `Bookshelf`; keys, part `library` | Passes |
 | LIB-04 | Smoke `Bookshelf` (delete, Undo); sandbox (the system trash takes the book, or the book stays) | Passes. Duplicate is Milestone 14, export from the shelf Milestone 15 |
 | LIB-06, PKG-04 | Smoke `Start` (another folder); sandbox, on both kinds of folder: replacement, lock, change from outside, trash | Passes. **Not run:** the real file chooser and the revocation of a real permission |
-| COV-01 | Application tests of the covers; smoke `Bookshelf` | Passes |
+| COV-01 | Core `cover`: style, layout and lettering of a seed as in NEO; smoke `Bookshelf` | Passes |
 | DOC-04, DOC-05 | Core `page_kind`; smoke scenarios of `page_kinds.rs`; `tests/check_pdf.py`; keys, part `menus` | Passes |
 | EDT-02 | Core `typing` (quotes, sentences, emphasis, French spaces); smoke `Page look` | Passes |
 | EDT-04 | Application and core tests of the drop cap and the fonts; `check_pdf.py` | Passes. `CANON GAP`: no drop cap in the continuous view |

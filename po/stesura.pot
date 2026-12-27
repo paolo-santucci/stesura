@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 02:02+0000\n"
+"POT-Creation-Date: 2026-12-27 03:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Footnotes"
+msgstr ""
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Numbered notes at the end of each chapter"
+msgstr ""
+
+#: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
+msgid "New Footnote"
+msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -298,7 +310,7 @@ msgstr ""
 msgid "New Placeholder"
 msgstr ""
 
-#: src/ui/book_shell.rs src/ui/darling_tools.rs
+#: src/ui/book_shell.rs src/ui/darling_tools.rs src/ui/footnotes.rs
 msgid "Move to Darlings"
 msgstr ""
 
@@ -1094,6 +1106,18 @@ msgid_plural "{count} occurrences replaced"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/footnote_list.rs src/ui/paged/accessible.rs
+msgid "Footnote {number}: {note}"
+msgstr ""
+
+#: src/ui/footnote_marks.rs src/ui/footnotes.rs
+msgid "Footnote {number}"
+msgstr ""
+
+#: src/ui/footnote_tools.rs
+msgid "Footnote removed: its words are in Darlings"
+msgstr ""
+
 #: src/ui/go_to.rs
 msgid "Go to chapter or note"
 msgstr ""
@@ -1189,10 +1213,6 @@ msgstr ""
 
 #: src/ui/note_popover.rs
 msgid "Esc returns to the text"
-msgstr ""
-
-#: src/ui/note_popover.rs
-msgid "Resolve"
 msgstr ""
 
 #: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
@@ -1489,6 +1509,10 @@ msgstr ""
 #: src/ui/pdf_export.rs
 msgctxt "export progress"
 msgid "Cancel"
+msgstr ""
+
+#: src/ui/placeholder_tools.rs
+msgid "Resolve"
 msgstr ""
 
 #: src/ui/placeholder_tools.rs

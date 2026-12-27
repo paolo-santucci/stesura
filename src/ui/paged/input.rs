@@ -373,7 +373,7 @@ impl PagedView {
         self.imp().upstream.set(spot.upstream);
         self.imp().column.set(None);
         self.show_caret();
-        self.announce_placeholder(spot.offset);
+        self.announce_mark(spot.offset);
     }
 
     fn choose_emoji(&self) {

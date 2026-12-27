@@ -7,8 +7,10 @@ use std::time::Duration;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 
+use super::book::BookPages;
 use super::chapter::Spot;
 use super::view::PagedView;
+use crate::ui::footnote_marks::{target, EDIT_ACTION};
 
 /// How often the page scrolls while a selection is dragged out of the window.
 const SCROLL_PERIOD: Duration = Duration::from_millis(30);
@@ -32,7 +34,7 @@ impl PagedView {
         let weak = self.downgrade();
         motion.connect_motion(move |_, x, y| {
             if let Some(view) = weak.upgrade() {
-                let over = view.placeholder_at(x, y).is_some();
+                let over = view.placeholder_at(x, y).is_some() || view.footnote_at(x, y).is_some();
                 view.set_cursor_from_name(Some(if over { "pointer" } else { "text" }));
             }
         });
@@ -72,32 +74,65 @@ impl PagedView {
             if count != 1 || view.selection().is_some() {
                 return;
             }
-            if let Some(id) = view.placeholder_at(x, y) {
-                view.activate_action("win.edit-placeholder", Some(&id.to_variant()))
-                    // The window has the action as long as it shows a book.
-                    .unwrap_or_else(|error| glib::g_warning!("stesura", "{error}"));
-            }
+            view.open_mark_at(x, y);
         });
         self.add_controller(click);
     }
 
+    /// Opens the placeholder or the footnote under a point. `false` where there is none.
+    pub(in crate::ui) fn open_mark_at(&self, x: f64, y: f64) -> bool {
+        if let Some(id) = self.placeholder_at(x, y) {
+            self.activate_action("win.edit-placeholder", Some(&id.to_variant()))
+                // The window has the action as long as it shows a book.
+                .unwrap_or_else(|error| glib::g_warning!("stesura", "{error}"));
+            return true;
+        }
+        let Some(number) = self.footnote_at(x, y) else {
+            return false;
+        };
+        // Without the module that writes footnotes the action is not there, and a click
+        // does nothing, as on the continuous page.
+        self.activate_action(EDIT_ACTION, Some(&target(number)))
+            .is_ok()
+    }
+
     /// The id of the placeholder under a point.
     fn placeholder_at(&self, x: f64, y: f64) -> Option<String> {
+        let chip = self.mark_at(x, y, BookPages::chip_at)?;
+        Some(chip.id.uuid().to_string())
+    }
+
+    /// The number of the footnote under a point: its mark in the text, or its words
+    /// after the chapter.
+    fn footnote_at(&self, x: f64, y: f64) -> Option<usize> {
+        if let Some((number, _)) = self.mark_at(x, y, BookPages::footnote_at) {
+            return Some(number);
+        }
+        let (page, x, y) = self.page_point(x, y)?;
+        self.pages().borrow().endnote_at(page, x, y)
+    }
+
+    /// What `find` knows of the character that the point is on.
+    fn mark_at<T>(
+        &self,
+        x: f64,
+        y: f64,
+        find: fn(&mut BookPages, usize) -> Option<T>,
+    ) -> Option<T> {
         let spot = self.spot_at(x, y)?;
         let mut pages = self.pages().borrow_mut();
         // The point is on the half of the mark that is nearer to one of its ends.
         let near = [spot.offset.checked_sub(1), Some(spot.offset)];
-        for at in near.into_iter().flatten() {
-            let Some(chip) = pages.chip_at(at) else {
-                continue;
-            };
-            drop(pages);
-            let start = self.area(plain(at))?;
-            let end = self.area(plain(at + 1))?;
-            let inside = x >= start.x && x <= end.x && y >= start.y && y <= start.y + start.height;
-            return inside.then(|| chip.id.uuid().to_string());
-        }
-        None
+        let found = near
+            .into_iter()
+            .flatten()
+            .find_map(|at| Some((at, find(&mut pages, at)?)));
+        drop(pages);
+        let (at, mark) = found?;
+        let start = self.area(plain(at))?;
+        let end = self.area(plain(at + 1))?;
+        let inside = x >= start.x && x <= end.x && y >= start.y && y <= start.y + start.height;
+        inside.then_some(mark)
     }
 
     fn select_around_caret(&self, around: fn(gtk::TextIter) -> (gtk::TextIter, gtk::TextIter)) {

@@ -44,6 +44,8 @@ fixture = ["stesura-core/fixture"]
 cards = ["stesura-core/cards"]
 # Page views (FR-27): single and facing pages. Off in the Features page by default.
 page-views = ["stesura-core/page-views"]
+# Writing footnotes. Shipped, off until enabled; every build shows them.
+footnotes = ["stesura-core/footnotes"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

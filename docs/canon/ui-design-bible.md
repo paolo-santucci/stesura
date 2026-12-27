@@ -68,7 +68,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.placeholder.edge` | 2 px bottom border, `#c0392b` | Shape cue, so the mark reads without colour. |
 | `mark.placeholder.radius` | 2 px | |
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
-| `mark.footnote` | superscript numeral, `page.ornament` | |
+| `mark.footnote` | superscript numeral, `page.ornament`, 0.68 × body size, raised by 0.4 em | Arabic, through the whole book. It never makes its line higher, and stays on the line of the word before it. |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. On a drop cap the mark is as high as the large letter. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
 | `mark.removed` | `page.ornament` at 20 % behind the word, and a double underline in `page.ornament` | A word of a snapshot that the book no longer has (STO-09, 6.7). The double line tells it without colour, and apart from the underline and strikethrough of the author. Values assumed, 26 December 2026. |
@@ -95,6 +95,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.scene-break` | three asterisks on one line, `* * *`, centred, in `page.ornament`, 1.5 em above and below |
 | `type.screenplay` | Courier Prime 12 pt equivalent, industry layout (SCR) |
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
+| `type.footnote` | body font, 0.8 × body size, lines of 1.2 em of the body (the words of a footnote under the text) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
 
 iA Writer Quattro is shipped under the name Stesura Quattro and listed as "Quattro": two of its files declare a wrong weight and were corrected, and a changed file may not keep the reserved name (OFL).
@@ -295,6 +296,9 @@ Drop cap (EDT-04): the first letter of the first paragraph of prose of a page of
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 
+Footnotes (NOT-03, mockup 30): the number of 4.2 stands in the text, and the footnotes of a chapter are listed under its last line, in every view, after a rule 30 % of the text wide in `page.ornament` at 60 %. The number has a column of its own, 1.6 em, at the start of the text. In the page views the list follows the last line and goes on over pages of its own when it is long; the preview and the PDF set each footnote at the foot of the page of its number. A click or a tap on the number, a click on its line in the list, or the key beside the number opens the popover of 6.7. The book shows its footnotes in every build; without the module Footnotes they cannot be opened.
+<!-- CANON GAP (M14, NOT-03): the page views do not put a footnote at the foot of its own page. Decision: 2026-12-27, assumed: the list stays at the end of the chapter while the author writes, as in the continuous page, so that a line never moves to another page because of its footnote; preview and PDF show the final place. -->
+
 Spelling (LNG-03): "Check Spelling" is a check item of the main menu, on Ctrl+; and F7, off whenever a book opens. F7 is there because the semicolon needs Shift on the Italian layout; Insert Emoji keeps Ctrl+. At a misspelled word the context menu of the text (right click, Shift+F10, Menu) lists up to five suggestions, then "Add to Personal Words"; at a personal word, "Remove From Personal Words". Both changes of the personal words show a toast with Undo. The language is that of the book unless one is chosen in Preferences, General. <!-- CANON GAP: no mockup shows spelling; the owner has not approved one. -->
 
 <!-- CANON GAP (M12, BEN-09, NAT-09): opened by a key at a misspelled word, the menu has the focus on the first suggestion, or on Add to Personal Dictionary without one; a toolkit menu starts from its first entry, and the correction then took five keys against a limit of three. Decision: 2026-12-26, assumed. The pointer opens the menu as before. -->
@@ -392,6 +396,8 @@ When the system trash does not take a deleted book, the book is back on the shel
 ### 6.7 Notes, placeholders and Darlings
 
 - Placeholder on the page: see 4.2. Clicking or Enter on it opens an inline popover anchored to the mark (not a dialog); Esc returns to the caret (BEN-05).
+- Footnote (NOT-03): the same popover with "Move to Darlings" in the place of Resolve. Shift+Ctrl+T, or New Footnote in the context menu of the text, puts a number at the caret and opens it; beside a number it opens that footnote. The words take bold, italic, underline and strikethrough by the usual keys, and Undo inside the popover is that of the words. A new footnote left empty is not kept; one that loses its words, or whose number is deleted alone, goes to the Darlings with a toast and Undo.
+  <!-- CANON GAP (M14, NOT-03): NEO inserts a footnote with Shift+Ctrl+N, which here is New Chapter. Decision: 2026-12-27, assumed: Shift+Ctrl+T. -->
 - MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer.
 - Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry, in the light accent, because the paper does not follow the dark scheme of the chrome. When the place of a passage cannot be told any more, an alert offers the cursor or the end of its chapter.
 - A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.

@@ -457,6 +457,31 @@ fn desk_message_rule(theme: &PageTheme) -> String {
     )
 }
 
+/// `type.footnote`: the words of a footnote under the text, in em of the body.
+pub(super) const NOTE_EM: f64 = 0.8;
+/// `mark.footnote`: the number in the text and how far it is raised, in em of the
+/// body.
+pub(super) const NUMERAL_EM: f64 = 0.68;
+pub(super) const NUMERAL_RISE_EM: f64 = 0.4;
+/// The space a number on the continuous page has under its own baseline, in em of the
+/// number: its button stands on the line with it.
+const NUMERAL_DESCENT_EM: f64 = 0.25;
+/// How strong the rule over the footnotes is, of the colour of the ornament.
+pub(super) const NOTE_RULE_ALPHA: f64 = 0.6;
+/// Width of that rule, of that of the text.
+pub(super) const NOTE_RULE_WIDTH: f64 = 0.3;
+/// Space between the text and that rule, and from the rule to the first footnote, in
+/// em of the body.
+pub(super) const NOTE_GAP_EM: f64 = 1.5;
+pub(super) const NOTE_RULE_GAP_EM: f64 = 0.7;
+/// Space under each footnote, and the column of the numbers with the space beside
+/// it, in em of the body.
+pub(super) const NOTE_BELOW_EM: f64 = 0.35;
+pub(super) const NOTE_NUMBER_EM: f64 = 1.6;
+pub(super) const NOTE_INDENT_EM: f64 = 2.2;
+/// Height of a line of a footnote, in em of the body.
+pub(super) const NOTE_LINE_EM: f64 = 1.2;
+
 /// Clamps `zoom` to 50 %..200 %; a NaN gives 100 %.
 pub(super) fn clamp_zoom(zoom: f64) -> f64 {
     if zoom.is_nan() {
@@ -521,7 +546,20 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
          .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
          padding: 0 3px;\n  margin-bottom: -0.3em;\n  border-radius: 2px;\n  background-color: {mark_background};\n  \
-         color: {mark_text};\n  {mark_edge};\n}}\n",
+         color: {mark_text};\n  {mark_edge};\n}}\n\
+         .page-surface .page-footnote {{\n  font-size: {numeral}em;\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
+         padding: 0 1px;\n  margin-bottom: {rise}em;\n  border-radius: 2px;\n  background: none;\n  color: {ornament};\n}}\n\
+         .page-surface .page-footnote-row {{\n  font-size: {note}em;\n  font-weight: normal;\n  min-height: 0;\n  \
+         padding: 0;\n  border-radius: 2px;\n  background: none;\n  color: {ink};\n}}\n\
+         .page-surface .page-footnote-row label {{\n  line-height: {note_line}em;\n}}\n\
+         .page-surface .page-footnote-row .page-ornament {{\n  color: {ornament};\n}}\n\
+         .page-surface .page-footnote:disabled, .page-surface .page-footnote-row:disabled {{\n  filter: none;\n  opacity: 1;\n}}\n\
+         .page-surface .page-footnote-rule {{\n  min-height: 1px;\n  background-color: alpha({ornament}, {rule});\n}}\n",
+        numeral = NUMERAL_EM,
+        rise = NUMERAL_RISE_EM / NUMERAL_EM - NUMERAL_DESCENT_EM,
+        note = NOTE_EM,
+        note_line = NOTE_LINE_EM / NOTE_EM,
+        rule = NOTE_RULE_ALPHA,
         mark_background = mark.background.css(),
         mark_text = mark.text.css(),
         ink = theme.ink.css(),

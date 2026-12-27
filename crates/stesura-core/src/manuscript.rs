@@ -33,7 +33,7 @@ pub use crate::document::{
     CutDate, Darling, DarlingKind, DarlingOrigin, FootnoteRun, FootnoteWords, ItemLists, Note,
     NoteRole, NoteTarget, SectionNote,
 };
-pub use footnotes::Footnote;
+pub use footnotes::{Footnote, FootnoteIndex};
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };

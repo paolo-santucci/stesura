@@ -8,16 +8,20 @@ use std::ops::Range;
 
 use gtk::pango;
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
-use stesura_core::manuscript::Mark;
+use stesura_core::manuscript::{Footnote, Mark};
 use stesura_core::page_style::DropCap;
 
 use super::display::{Display, Paragraph, Setting, Sketch};
 use super::geometry::PageSize;
 use crate::ui::chapter_heads::{head_attributes, head_reserve, HEAD_ABOVE_EM, HEAD_BELOW_EM};
 use crate::ui::chapter_label::Heading;
+use crate::ui::footnote_list::word_attributes;
 use crate::ui::format_tags::{BODY_INDENT_EM, POETRY_INSET_EM, SCENE_BREAK_SPACE_EM};
 use crate::ui::page_stand_in::NoteLook;
-use crate::ui::page_theme::{Color, PageTheme, BODY_LINE_HEIGHT};
+use crate::ui::page_theme::{
+    Color, PageTheme, BODY_LINE_HEIGHT, NOTE_EM, NOTE_INDENT_EM, NOTE_LINE_EM, NOTE_NUMBER_EM,
+    NUMERAL_EM, NUMERAL_RISE_EM,
+};
 
 /// Page units as Pango units.
 pub(super) fn units(value: f64) -> i32 {
@@ -259,6 +263,38 @@ impl Typesetter {
         layout
     }
 
+    /// The number and the words of `footnote`, for the list after the last line of its
+    /// chapter.
+    pub(super) fn footnote(&self, footnote: &Footnote) -> (pango::Layout, pango::Layout) {
+        let em = self.theme.body_px;
+        let set = |text: &str, look: pango::AttrList, width: f64| {
+            let layout = pango::Layout::new(&self.context);
+            layout.set_font_description(Some(&self.font(NOTE_EM * em)));
+            layout.set_wrap(pango::WrapMode::WordChar);
+            layout.set_width(units(width));
+            layout.set_text(text);
+            look.insert(pango::AttrInt::new_line_height_absolute(units(
+                NOTE_LINE_EM * em,
+            )));
+            layout.set_attributes(Some(&look));
+            layout
+        };
+        let number = footnote.number.to_string();
+        let number = set(&number, pango::AttrList::new(), NOTE_NUMBER_EM * em);
+        number.set_alignment(pango::Alignment::Right);
+        let words = set(
+            &footnote.words.text(),
+            word_attributes(&footnote.words),
+            self.page.body_width() - NOTE_INDENT_EM * em,
+        );
+        (number, words)
+    }
+
+    /// The size of the text, in page units.
+    pub(super) fn em(&self) -> f64 {
+        self.theme.body_px
+    }
+
     /// The look of a sketch, set at zoom 1.
     pub(super) fn sketch_attributes(&self, look: NoteLook) -> pango::AttrList {
         let list = pango::AttrList::new();
@@ -322,7 +358,7 @@ impl Typesetter {
     /// Sets `paragraph` in lines.
     pub(super) fn set(&self, paragraph: Paragraph) -> SetParagraph {
         let justified = matches!(paragraph.setting, Setting::Flush | Setting::Indented);
-        let hyphens = match self.language.filter(|_| justified) {
+        let mut hyphens = match self.language.filter(|_| justified) {
             Some(language) => hyphenation(&paragraph.text, language),
             None => Vec::new(),
         };
@@ -349,14 +385,23 @@ impl Typesetter {
         let room = initial.as_ref().map(|initial| initial.room);
         layout.set_attributes(Some(&self.attributes(&paragraph, &display, room)));
         // Where a line beside the initial starts is known when the line before it is
-        // set: each turn finds one start and sets the lines again with room there.
+        // set: each turn finds one start and sets the lines again with room there. No
+        // word is divided before that room: Pango would give every letter of the line
+        // before it the width of the room. A turn that finds a divided word takes that
+        // place to divide it away instead, so the turns come to an end.
         let mut beside = Vec::new();
-        for line in 1..DropCap::LINES as i32 {
-            let Some(next) = layout.line_readonly(line).filter(|_| initial.is_some()) else {
+        while initial.is_some() && beside.len() + 1 < DropCap::LINES {
+            let Some(next) = layout.line_readonly(beside.len() as i32 + 1) else {
                 break;
             };
             let first = usize::try_from(next.start_index()).unwrap_or(0);
-            beside.push(display.character_from(first));
+            let first = display.character_from(first);
+            match hyphens.binary_search(&first) {
+                Ok(divided) => {
+                    hyphens.remove(divided);
+                }
+                Err(_) => beside.push(first),
+            }
             display = Display::new(&paragraph, &hyphens, &beside);
             layout.set_text(&display.text);
             layout.set_attributes(Some(&self.attributes(&paragraph, &display, room)));
@@ -497,6 +542,20 @@ impl Typesetter {
         for chip in &paragraph.chips {
             let bytes = display.bytes(&(chip.at..chip.at + 1));
             over(ink(self.theme.placeholder.text), bytes);
+        }
+        for numeral in &paragraph.numerals {
+            let bytes = display.bytes(&(numeral.at..numeral.at + 1));
+            let em = self.theme.body_px;
+            over(ink(self.theme.ornament), bytes.clone());
+            let size = pango::AttrSize::new_size_absolute(units(NUMERAL_EM * em));
+            over(size.into(), bytes.clone());
+            over(
+                pango::AttrInt::new_rise(units(NUMERAL_RISE_EM * em)).into(),
+                bytes.clone(),
+            );
+            // Its own line is low, so that a raised number does not push its line down.
+            let height = pango::AttrInt::new_line_height_absolute(units(NUMERAL_EM * em));
+            over(height.into(), bytes);
         }
         if let Some(room) = room {
             // The letter of the initial takes the room; the marks before it none.

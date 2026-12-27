@@ -10,12 +10,16 @@ use std::collections::{BTreeMap, HashSet};
 mod cards;
 #[cfg(feature = "fixture")]
 mod fixture;
+#[cfg(feature = "footnotes")]
+mod footnotes;
 #[cfg(feature = "page-views")]
 mod page_views;
 
 const COMPILED: &[FeatureDescriptor] = &[
     #[cfg(feature = "cards")]
     cards::DESCRIPTOR,
+    #[cfg(feature = "footnotes")]
+    footnotes::DESCRIPTOR,
     #[cfg(feature = "page-views")]
     page_views::DESCRIPTOR,
     #[cfg(feature = "fixture")]
@@ -24,7 +28,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
-#[cfg(feature = "page-views")]
+#[cfg(any(feature = "footnotes", feature = "page-views"))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
 }

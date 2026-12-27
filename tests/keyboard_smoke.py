@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|cards,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|footnotes|page-views|cards,footnotes,page-views]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -70,6 +70,8 @@ ACTIONS = (
 )
 # The choice of a page view: three entries of the main menu, one action.
 PAGE_LAYOUT = "win.page-layout"
+# The key of the Footnotes module, in the builds that have it.
+FOOTNOTE = "win.footnote"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -98,7 +100,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, PAGE_LAYOUT):
+    if name not in (*ACTIONS, PAGE_LAYOUT, FOOTNOTE):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -993,6 +995,18 @@ def find_steps(keys, library):
     wait_for_text(keys.report, library, "Faro e Faro qui")
 
 
+def footnote_steps(keys, library):
+    """A footnote with keys alone: write it, open it again, let it go (NOT-03, BEN-06)."""
+    keys.act(FOOTNOTE, "ctrl+shift+t", "focus footnote-popover", visible=False)
+    keys.type("type the footnote", "Pharos")
+    keys.press("Escape keeps the footnote", "Escape", "focus editor", visible=False)
+    wait_for_text(keys.report, library, "^[Pharos]")
+    keys.act(FOOTNOTE, "ctrl+shift+t", "focus footnote-popover", visible=False)
+    keys.press("Tab to Move to Darlings", "Tab", "focus *", visible=False)
+    keys.press("Return moves it", "Return", "focus editor", visible=False)
+    wait_for_items(keys.report, library, "darlings", "Pharos", "a footnote let go")
+
+
 def turn_off_module(keys, library, name):
     """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
@@ -1110,6 +1124,8 @@ def action_steps(keys, library, features):
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
     find_steps(keys, library)
+    if "footnotes" in features:
+        footnote_steps(keys, library)
     if "page-views" in features:
         page_view_steps(keys, library)
     menu_steps(keys, fixture)

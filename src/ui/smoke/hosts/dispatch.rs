@@ -34,6 +34,7 @@ fn hosts() -> BookHosts {
         row_menu: MenuHost::new(ROW_MENU),
         faces: OfferHost::new(),
         sections: OfferHost::new(),
+        footnotes: OfferHost::new(),
     }
 }
 

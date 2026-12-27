@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect the licence texts of the Rust crates inside a binary.
 
-    collect.py --manifest Cargo.toml -p stesura --features cards,page-views OUTPUT
+    collect.py --manifest Cargo.toml -p stesura --features cards,footnotes,page-views OUTPUT
     collect.py --check ... OUTPUT      fail when OUTPUT is not what would be written
 
 The crates are those `cargo tree` links on the two architectures of the Flatpak, so

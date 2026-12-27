@@ -74,6 +74,9 @@ impl PagedView {
                     &selection,
                 );
             }
+            if let Some((own, endnotes)) = pages.endnotes(page) {
+                endnotes.paint(snapshot, &theme, pages.typesetter(), own);
+            }
             if let Some(number) = pages.number_of(page) {
                 paint_number(snapshot, &theme, pages.typesetter(), number);
             }

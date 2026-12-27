@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 01:35+0000\n"
+"POT-Creation-Date: 2026-12-27 03:13+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -11,6 +11,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Footnotes"
+msgstr "Note a piè di pagina"
+
+#: crates/stesura-core/src/features/footnotes.rs
+msgid "Numbered notes at the end of each chapter"
+msgstr "Note numerate alla fine di ogni capitolo"
+
+#: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
+msgid "New Footnote"
+msgstr "Nuova nota a piè di pagina"
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -299,7 +311,7 @@ msgstr "Che cosa succede qui…"
 msgid "New Placeholder"
 msgstr "Nuovo segnaposto"
 
-#: src/ui/book_shell.rs src/ui/darling_tools.rs
+#: src/ui/book_shell.rs src/ui/darling_tools.rs src/ui/footnotes.rs
 msgid "Move to Darlings"
 msgstr "Sposta nei Darlings"
 
@@ -1195,6 +1207,18 @@ msgid_plural "{count} occurrences replaced"
 msgstr[0] "{count} occorrenza sostituita"
 msgstr[1] "{count} occorrenze sostituite"
 
+#: src/ui/footnote_list.rs src/ui/paged/accessible.rs
+msgid "Footnote {number}: {note}"
+msgstr "Nota {number}: {note}"
+
+#: src/ui/footnote_marks.rs src/ui/footnotes.rs
+msgid "Footnote {number}"
+msgstr "Nota {number}"
+
+#: src/ui/footnote_tools.rs
+msgid "Footnote removed: its words are in Darlings"
+msgstr "Nota a piè di pagina tolta: il testo è nei Darlings"
+
 #: src/ui/go_to.rs
 msgid "Go to chapter or note"
 msgstr "Vai a un capitolo o a una nota"
@@ -1315,10 +1339,6 @@ msgstr "Margine · {chapter}"
 #: src/ui/note_popover.rs
 msgid "Esc returns to the text"
 msgstr "Esc torna al testo"
-
-#: src/ui/note_popover.rs
-msgid "Resolve"
-msgstr "Risolvi"
 
 #: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
 msgid "Notes"
@@ -1623,6 +1643,10 @@ msgstr "Esportazione interrotta perché il libro è stato chiuso"
 msgctxt "export progress"
 msgid "Cancel"
 msgstr "Annulla"
+
+#: src/ui/placeholder_tools.rs
+msgid "Resolve"
+msgstr "Risolvi"
 
 #: src/ui/placeholder_tools.rs
 msgctxt "a place in the book"

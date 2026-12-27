@@ -10,6 +10,7 @@ mod editor_modules;
 mod failure;
 mod fast_input;
 mod find;
+mod footnotes;
 mod hosts;
 pub(super) mod keyboard;
 mod launch;
@@ -140,6 +141,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     new_page::run_all();
     page_kinds::run_all();
     author_tools::run_all();
+    footnotes::run_all();
     snapshots::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]

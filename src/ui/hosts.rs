@@ -19,6 +19,7 @@ pub(super) mod page_host;
 pub(super) mod slots;
 pub(super) mod view_host;
 
+use super::footnote_face::FootnoteItem;
 use super::sections_face::SectionsItem;
 use super::structure_face::FaceItem;
 use margin_host::{MarginHost, MarginSection};
@@ -26,7 +27,8 @@ use menu_host::{MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STRUCTURE_HOST, VIEW_HOST,
+    FOOTNOTE_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST,
+    STRUCTURE_HOST, VIEW_HOST,
 };
 use view_host::{ViewHost, ViewItem};
 
@@ -69,6 +71,8 @@ pub(super) enum HostItem {
     Face(FaceItem),
     /// A way to show the sections of a chapter in MARGIN; slot `sections`.
     Sections(SectionsItem),
+    /// A way to write a footnote; slot `footnote`.
+    Footnote(FootnoteItem),
 }
 
 /// The ids held by each host, in display order. Two reports of the same
@@ -89,6 +93,8 @@ pub(super) struct HostsReport {
     pub(super) faces: Vec<&'static str>,
     /// The ids of the ways to show the sections of a chapter in MARGIN.
     pub(super) sections: Vec<&'static str>,
+    /// The ids of the ways to write a footnote.
+    pub(super) footnotes: Vec<&'static str>,
 }
 
 /// The hosts of one book window, addressed by slot id. Cloning shares
@@ -112,11 +118,13 @@ pub(super) struct BookHosts {
     pub(super) faces: OfferHost<FaceItem>,
     /// The ways to show the sections of a chapter in the MARGIN pane.
     pub(super) sections: OfferHost<SectionsItem>,
+    /// The ways to write a footnote; the first one is used.
+    pub(super) footnotes: OfferHost<FootnoteItem>,
 }
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `footnote`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -143,6 +151,7 @@ impl BookHosts {
             (MARGIN_HOST, None, HostItem::Margin(section)) => self.margin.add(section),
             (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
+            (FOOTNOTE_HOST, None, HostItem::Footnote(item)) => self.footnotes.add(item),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .main_menu
                 .add(section, entry)
@@ -151,9 +160,12 @@ impl BookHosts {
                 .row_menu
                 .add(section, entry)
                 .map_err(|error| Self::full_slot(error, slot)),
-            (VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST, None, _) => {
-                Err(wrong_kind())
-            }
+            (
+                VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST
+                | FOOTNOTE_HOST,
+                None,
+                _,
+            ) => Err(wrong_kind()),
             (MAIN_MENU_HOST | ROW_MENU_HOST, Some(_), _) => Err(wrong_kind()),
             _ => Err(HostError::UnknownSlot(slot.to_owned())),
         }
@@ -169,6 +181,7 @@ impl BookHosts {
             + self.row_menu.remove_owner(owner)
             + self.faces.remove_owner(owner)
             + self.sections.remove_owner(owner)
+            + self.footnotes.remove_owner(owner)
     }
 
     /// The ids each host holds now, in display order.
@@ -181,6 +194,7 @@ impl BookHosts {
             row_menu: self.row_menu.sections(),
             faces: self.faces.ids(),
             sections: self.sections.ids(),
+            footnotes: self.footnotes.ids(),
         }
     }
 

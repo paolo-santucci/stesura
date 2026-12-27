@@ -18,7 +18,7 @@ use gtk::pango;
 use gtk::prelude::*;
 use stesura_core::manuscript::SectionId;
 
-use super::manuscript_view::ManuscriptView;
+use super::manuscript_view::{EndSpace, ManuscriptView};
 use super::page_stand_in::{NoteKey, NoteLook};
 use super::page_theme::BODY_LINE_HEIGHT;
 use super::paragraph_space;
@@ -260,7 +260,7 @@ impl SketchNotes {
             index += 1;
         }
         drop((notes, widgets));
-        view.set_end_spaces(end_spaces);
+        view.set_end_spaces(EndSpace::Sketch, end_spaces);
         // The view allocates a moved child only when it lays out again.
         if moved {
             view.queue_resize();

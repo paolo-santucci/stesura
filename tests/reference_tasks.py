@@ -11,7 +11,7 @@ moves its tasks from there to a function here.
 
     xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/debug/stesura
 
-The binary must have the modules of the Flatpak bundle (`cards,page-views`).
+The binary must have the modules of the Flatpak bundle (`cards,footnotes,page-views`).
 """
 import argparse
 import os
@@ -24,12 +24,13 @@ from keyboard_smoke import SmokeFailure
 
 # The most steps of each task (specification 1.0, "Compiti di riferimento").
 LIMITS = {
-    "BEN-01": 2, "BEN-02": 2, "BEN-03": 3, "BEN-04": 3, "BEN-05": 3, "BEN-07": 1,
+    "BEN-01": 2, "BEN-02": 2, "BEN-03": 3, "BEN-04": 3, "BEN-05": 3, "BEN-06": 3,
+    "BEN-07": 1,
     "BEN-08": 1, "BEN-09": 3, "BEN-10": 4, "BEN-11": 3, "BEN-12": 2, "BEN-13": 2, "BEN-14": 4,
     "BEN-17": 4, "BEN-18": 1,
 }
 NOT_DELIVERED = {
-    "BEN-06": "footnotes", "BEN-15": "snapshots", "BEN-16": "goals",
+    "BEN-15": "snapshots", "BEN-16": "goals",
 }
 
 
@@ -134,6 +135,17 @@ def writing_tasks(tasks):
     text = smoke.chapter_holding(library, "zeta").read_text(encoding="utf-8")
     if "Who speaks?" not in text or not text.strip().endswith("zeta"):
         raise SmokeFailure(f"BEN-05: {text!r}")
+
+    def footnote(task):
+        task.key("ctrl+shift+t", "focus footnote-popover")
+        task.text("Rebuilt in 1931.")
+        task.key("Escape", "focus editor")
+
+    tasks.run("BEN-06", footnote)
+    tasks.writes_on("BEN-06", "omega")
+    text = smoke.chapter_holding(library, "omega").read_text(encoding="utf-8")
+    if not text.strip().endswith("zeta^[Rebuilt in 1931.]omega"):
+        raise SmokeFailure(f"BEN-06: {text!r}")
 
     keys.type("a word to cut", " Lantern")
     keys.press("select it", "ctrl+shift+Left")

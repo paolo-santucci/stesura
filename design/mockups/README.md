@@ -45,6 +45,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `27-narrow.png` | Narrow window | UX-14 | Built; check in 6A |
 | `28-narrow-book-pane.png` | Narrow window with BOOK as an overlay | UX-14 | Built; check in 6A |
 | `29-generated-covers.png` | The styles and type layouts of the generated covers; not a screen | COV-01 | 13 |
+| `30-footnotes.png` | A footnote in its popover and the footnotes under the last line of the chapter | NOT-03 | 14 |
 
 ## Not drawn yet
 

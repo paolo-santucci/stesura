@@ -20,6 +20,7 @@ use crate::document::fragment::with_fresh_identifiers;
 use crate::document::model::{Body, ChapterDocument, DarlingId, SectionId, SectionMark};
 use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists};
 use crate::markdown::{parse_body, parse_item_body, serialise_body};
+use std::ops::Range;
 
 /// How many scalars of the text on each side of a cut its origin keeps.
 const CONTEXT: usize = 40;
@@ -57,26 +58,10 @@ impl EditingSession {
         let known = darlings.len();
         for (index, range) in self.chapter_ranges(start, end)? {
             let chapter = &self.live.chapters()[index];
-            let fragment = chapter.fragment(range.clone())?;
-            if !holds_text(&fragment) {
-                continue;
+            if let Some(darling) = passage_darling(chapter, range, order, cut)? {
+                darlings.push(darling);
+                order = order.saturating_add(1);
             }
-            let text: Vec<char> = chapter.body().visible_text().chars().collect();
-            darlings.push(Darling {
-                id: DarlingId::new(),
-                kind: DarlingKind::Passage,
-                cut,
-                origin: Some(DarlingOrigin {
-                    chapter: chapter.id(),
-                    title: chapter.title().map(str::to_owned),
-                    section: section_at(chapter, range.start),
-                    before: words_before(&text[..range.start]),
-                    after: words_after(&text[range.end..]),
-                }),
-                order,
-                body: item_body(&fragment),
-            });
-            order = order.saturating_add(1);
         }
         if darlings.len() == known {
             return Ok(EditOutcome::Unchanged);
@@ -190,25 +175,12 @@ impl EditingSession {
             .find(|candidate| candidate.id() == chapter)
             .ok_or(SessionError::Rejected(Error::InvalidLocation))?;
         let request = StructuralRequest::Delete { chapter };
-        if !holds_text(document.body()) {
-            return self.execute(request);
-        }
         let items = self.live.items();
+        let Some(darling) = chapter_darling(document, items, cut) else {
+            return self.execute(request);
+        };
         let mut darlings = items.darlings().to_vec();
-        darlings.push(Darling {
-            id: DarlingId::new(),
-            kind: DarlingKind::Chapter,
-            cut,
-            origin: Some(DarlingOrigin {
-                chapter,
-                title: document.title().map(str::to_owned),
-                section: None,
-                before: String::new(),
-                after: String::new(),
-            }),
-            order: items.next_darling_order(),
-            body: item_body(document.body()),
-        });
+        darlings.push(darling);
         let with = items
             .with_darlings(darlings)
             .map_err(SessionError::Rejected)?;
@@ -217,6 +189,62 @@ impl EditingSession {
             CompositeStep::Structure(request),
         ])
     }
+}
+
+/// The Darling that keeps the text of `range` in `chapter`, dated `cut`; `None` for
+/// a passage without a word in it.
+///
+/// # Errors
+/// [`Error::InvalidLocation`] for a range past the text, and
+/// [`Error::ProtectedContent`] for one with content this build does not edit.
+pub(super) fn passage_darling(
+    chapter: &ChapterDocument,
+    range: Range<usize>,
+    order: i64,
+    cut: Option<CutDate>,
+) -> Result<Option<Darling>> {
+    let fragment = chapter.fragment(range.clone())?;
+    if !holds_text(&fragment) {
+        return Ok(None);
+    }
+    let text: Vec<char> = chapter.body().visible_text().chars().collect();
+    Ok(Some(Darling {
+        id: DarlingId::new(),
+        kind: DarlingKind::Passage,
+        cut,
+        origin: Some(DarlingOrigin {
+            chapter: chapter.id(),
+            title: chapter.title().map(str::to_owned),
+            section: section_at(chapter, range.start),
+            before: words_before(&text[..range.start]),
+            after: words_after(&text[range.end..]),
+        }),
+        order,
+        body: item_body(&fragment),
+    }))
+}
+
+/// The Darling that keeps the text of a chapter leaving the book, dated `cut` and
+/// put after those of `items`; `None` for a chapter without a word in it.
+pub(super) fn chapter_darling(
+    chapter: &ChapterDocument,
+    items: &ItemLists,
+    cut: Option<CutDate>,
+) -> Option<Darling> {
+    holds_text(chapter.body()).then(|| Darling {
+        id: DarlingId::new(),
+        kind: DarlingKind::Chapter,
+        cut,
+        origin: Some(DarlingOrigin {
+            chapter: chapter.id(),
+            title: chapter.title().map(str::to_owned),
+            section: None,
+            before: String::new(),
+            after: String::new(),
+        }),
+        order: items.next_darling_order(),
+        body: item_body(chapter.body()),
+    })
 }
 
 /// Whether the text has anything worth keeping: more than white space and marks

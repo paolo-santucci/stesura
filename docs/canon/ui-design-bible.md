@@ -71,6 +71,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.footnote` | superscript numeral, `page.ornament` | |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. On a drop cap the mark is as high as the large letter. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
+| `mark.removed` | `page.ornament` at 20 % behind the word, and a double underline in `page.ornament` | A word of a snapshot that the book no longer has (STO-09, 6.7). The double line tells it without colour, and apart from the underline and strikethrough of the author. Values assumed, 26 December 2026. |
 | `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
 ### 4.3 Typography (EDT-04, EDT-06, "Immediate typography")
@@ -396,6 +397,12 @@ When the system trash does not take a deleted book, the book is back on the shel
 - A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.
 - The short note of a chapter (BOOK row) is edited in the same popover as a placeholder, without Resolve.
 
+- **Snapshots (STO-07 to STO-09, NOT-06).** The list is a MARGIN section, "Snapshots", after "Darlings from this chapter". It shows only beside the Darlings view. A row has the day and time, then who took it ("Taken by you", "Start of the day", "Before a restore") and the words of the book. Under the list, "Take Snapshot" is an add row. "Snapshots…" in the main menu (mockup 12) opens the view, the pane and the list; Ctrl+S takes one from anywhere.
+- **Reading a snapshot.** Its page takes the place of the Darlings on the same sheet: "Snapshot · 26 December, 18:04" over the title of the chapter, one chapter at a time, read-only. A line under the title counts the words the book has lost, drawn with `mark.removed` (4.2); a word that only moved to another chapter is not marked when its whole paragraph did. The row over the sheet has Back, the list of the chapters, Restore This Chapter, Restore Whole Book, Copy to Darlings (for a selection) and Delete; it wraps in a narrow window. Esc goes back to the list.
+- A restore shows the text in the Manuscript view with a toast and Undo. A deleted snapshot goes to the trash of the system; where there is none, an alert asks before it is deleted for good.
+
+<!-- CANON GAP (M13, STO-07 to STO-09, NOT-06): mockup 12 has the menu entry only; no mockup shows the list, the reading page or the lost words. Decision: 2026-12-26, assumed: the three points above. -->
+
 <!-- CANON GAP (M7, mockup 14): headings and lists on a notes page are not in the format; notes are plain prose. Decision: 2026-12-25, assumed. -->
 
 <!-- CANON GAP (M7, NOT-01): no mockup shows how to reach the notes of the book. Decision: 2026-12-25, assumed: a flat button under the title goes from chapter notes to book notes and back. -->
@@ -442,6 +449,10 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 
 <!-- CANON GAP (LIB-01, mockup 20): the mockup shows one of the four pages. Decision: 2026-12-26, assumed: name, first view, look of the page and folder, in this order, each with Continue and the dots; the fonts are the six of Preferences cut to three, and the last page has Choose Later in the sandbox only. -->
 <!-- CANON GAP (LIB-01, LIB-06, mockup 21): the rows of the first start in Preferences. Decision: 2026-12-26, assumed: General has the group Books with Library Folder and Begin New Books in the Outline. -->
+
+The General page has the group Backups after Spelling (STO-06). Its description says that a copy on the same disk is lost with that disk (owner decision of 26 December 2026). "Backup Folder" has the folder as subtitle, a button "Choose…" and, once another folder is chosen, a flat icon button "Use the Library Folder". "Last Backup" has the day as subtitle. The author hears of a backup only when it fails or is incomplete, with a toast, once a day.
+
+<!-- CANON GAP (M13, STO-06): mockup 22 has no backups. Decision: 2026-12-26, assumed: the group above. -->
 
 ## 7. Motion
 

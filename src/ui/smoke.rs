@@ -24,6 +24,7 @@ mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
+mod snapshots;
 mod spelling;
 mod start;
 mod structure;
@@ -139,6 +140,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     new_page::run_all();
     page_kinds::run_all();
     author_tools::run_all();
+    snapshots::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]
     cards::run_all();

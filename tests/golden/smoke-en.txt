@@ -20,4 +20,5 @@ Spelling: off at first, underline, suggest, replace with Undo, personal words, a
 Find and Replace: every chapter and title, next, back with Escape, replace, all with one Undo
 Save failure: banner, retry, reconcile, guarded close
 Preferences: no Features page with no optional module
+Page look: profile kept and shown, a refused save goes back, panes and zoom of the last book, typing help with Undo, About
 Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8

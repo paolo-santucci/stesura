@@ -9,7 +9,9 @@
 
 use crate::document::model::{Block, Body, Inline, Mark, ParagraphStyle};
 use crate::manuscript::Manuscript;
-use crate::page_format::PageFormat;
+use crate::page_style::{initial, DropCap, HeadingStyle, PageSettings};
+
+mod pieces;
 
 /// The functions the generated source calls.
 const TEMPLATE: &str = include_str!("book.typ");
@@ -39,7 +41,8 @@ impl Composition {
     /// * `title`: the title of the book, for the title page and the metadata.
     /// * `language`: a language tag such as `it-IT`, which decides hyphenation;
     ///   one that Typst could not read is left out.
-    /// * `format`: the size of the pages.
+    /// * `settings`: the size of the pages, the body font, the initial of each
+    ///   chapter and what its heading says.
     /// * `headings`: one per chapter, in the same order. A chapter past the end
     ///   of the list is a programming error of the caller, seen in debug builds;
     ///   its text is never left out.
@@ -48,15 +51,16 @@ impl Composition {
         manuscript: &Manuscript,
         title: &str,
         language: &str,
-        format: PageFormat,
+        settings: &PageSettings,
         headings: &[ChapterHeading],
     ) -> Self {
         debug_assert_eq!(manuscript.chapters().len(), headings.len());
-        let (width, height) = format.size_mm();
+        let (width, height) = settings.format.size_mm();
         let mut composition = Self {
             source: format!(
-                "{TEMPLATE}\n#show: book.with(title: {}, width: {width}mm, height: {height}mm",
-                literal(title)
+                "{TEMPLATE}\n#show: book.with(title: {}, width: {width}mm, height: {height}mm, font: {}",
+                literal(title),
+                literal(settings.body_font.family()),
             ),
             kept: 0,
         };
@@ -70,8 +74,8 @@ impl Composition {
         composition.source.push_str(")\n");
         let headings = headings.iter().map(Some).chain(std::iter::repeat(None));
         for (chapter, heading) in manuscript.chapters().iter().zip(headings) {
-            composition.open_chapter(heading);
-            composition.body(chapter.body());
+            composition.open_chapter(heading, settings.headings);
+            composition.body(chapter.body(), settings.drop_cap);
         }
         composition
     }
@@ -88,26 +92,29 @@ impl Composition {
         self.kept
     }
 
-    fn open_chapter(&mut self, heading: Option<&ChapterHeading>) {
+    fn open_chapter(&mut self, heading: Option<&ChapterHeading>, style: HeadingStyle) {
         let Some(heading) = heading else {
             self.source.push_str("\n#pagebreak()\n");
             return;
         };
-        let title = heading
-            .title
-            .as_deref()
-            .map_or_else(|| "none".to_owned(), literal);
-        self.source.push_str(&format!(
-            "\n#chapter({}, {}, {title})\n",
-            literal(&heading.bookmark),
-            literal(&heading.number),
-        ));
+        let title = heading.title.as_deref().map(literal);
+        let bookmark = literal(&heading.bookmark);
+        let (bookmark, number) = match &title {
+            Some(title) if style == HeadingStyle::TitleOnly => (title.clone(), "none".to_owned()),
+            _ => (bookmark, literal(&heading.number)),
+        };
+        let title = title.unwrap_or_else(|| "none".to_owned());
+        self.source
+            .push_str(&format!("\n#chapter({bookmark}, {number}, {title})\n"));
     }
 
-    fn body(&mut self, body: &Body) {
+    fn body(&mut self, body: &Body, drop_cap: DropCap) {
         // True until the first paragraph of the chapter or scene is written:
         // that one has no indent (bible 4.3, `type.body.indent`).
         let mut opens = true;
+        // The initial until the first paragraph of prose of the chapter, which is
+        // the only one that can have it (EDT-04).
+        let mut drop_cap = drop_cap;
         for block in body.blocks() {
             match block {
                 Block::Paragraph(paragraph) => {
@@ -116,12 +123,15 @@ impl Composition {
                     if content.is_empty() {
                         continue;
                     }
+                    let opening = opening(paragraph.content(), drop_cap);
+                    drop_cap = DropCap::Off;
                     let style = if opens || paragraph.style() == ParagraphStyle::Flush {
                         "flush"
                     } else {
                         "prose"
                     };
-                    self.source.push_str(&format!("#{style}[{content}]\n"));
+                    self.source
+                        .push_str(&opening.unwrap_or_else(|| format!("#{style}[{content}]\n")));
                     opens = false;
                 }
                 Block::Verse(verse) => {
@@ -184,6 +194,25 @@ impl Composition {
     }
 }
 
+/// The call that sets a paragraph with a large initial; `None` without one, and
+/// when the paragraph opens with something that cannot be one.
+fn opening(content: &[Inline], drop_cap: DropCap) -> Option<String> {
+    let family = drop_cap.family()?;
+    let text = pieces::printed_text(content);
+    let (before, letter) = initial(&text)?;
+    let taken = before.chars().count() + letter.chars().count();
+    let words: String = pieces::words(content, taken)
+        .iter()
+        .map(|word| format!(", ([{}], [{}])", word.letters, word.space))
+        .collect();
+    Some(format!(
+        "#opening({}, {:.2}em, {}{words})\n",
+        literal(family),
+        drop_cap.overhang(letter),
+        literal(&text[..before.len() + letter.len()]),
+    ))
+}
+
 /// The Typst function that draws `mark`.
 fn function(mark: Mark) -> &'static str {
     match mark {
@@ -236,7 +265,17 @@ pub(super) mod tests {
     use super::*;
     use crate::document::model::ChapterDocument;
     use crate::markdown::parse_body;
+    use crate::page_format::PageFormat;
+    use crate::page_style::BodyFont;
     use uuid::Uuid;
+
+    /// The defaults without the initial, which has tests of its own.
+    fn plain() -> PageSettings {
+        PageSettings {
+            drop_cap: DropCap::Off,
+            ..PageSettings::default()
+        }
+    }
 
     /// A book with one chapter per source; every chapter is named by its place.
     pub(in crate::export) fn compose(title: &str, language: &str, bodies: &[&str]) -> Composition {
@@ -255,7 +294,7 @@ pub(super) mod tests {
             &Manuscript::new(chapters).unwrap(),
             title,
             language,
-            PageFormat::default(),
+            &plain(),
             &headings,
         )
     }
@@ -275,7 +314,7 @@ pub(super) mod tests {
         assert_eq!(
             generated(&composition),
             "#show: book.with(title: \"Il ponte\", width: 135mm, height: 215mm, \
-             lang: \"it\", region: \"IT\")\n\n\
+             font: \"Gelasio\", lang: \"it\", region: \"IT\")\n\n\
              #chapter(\"Capitolo 1\", \"Capitolo 1\", none)\n\
              #flush[#\"Uno \"#emph[#\"due\"]#\" \"#strong[#\"tre\"]#\".\"]\n\
              #prose[#\"Quattro.\"]\n\
@@ -293,16 +332,75 @@ pub(super) mod tests {
             &Manuscript::new(vec![chapter]).unwrap(),
             "Libro",
             "it",
-            PageFormat::In6x9,
+            &PageSettings {
+                format: PageFormat::In6x9,
+                body_font: BodyFont::SourceSerif,
+                ..plain()
+            },
             &[ChapterHeading {
                 bookmark: "Capitolo 1 – Il \"via\"".to_owned(),
                 number: "Capitolo uno".to_owned(),
                 title: Some("Il \"via\"".to_owned()),
             }],
         );
-        assert!(generated(&composition).contains("width: 152.4mm, height: 228.6mm"));
+        assert!(generated(&composition)
+            .contains(r#"width: 152.4mm, height: 228.6mm, font: "Source Serif 4""#));
         assert!(generated(&composition)
             .contains(r#"#chapter("Capitolo 1 – Il \"via\"", "Capitolo uno", "Il \"via\"")"#));
+    }
+
+    /// The generated source of one chapter, titled "Il traghetto", with `settings`.
+    fn with(settings: PageSettings, body: &str) -> String {
+        let chapter = ChapterDocument::new(Uuid::new_v4(), None, parse_body(body));
+        let heading = ChapterHeading {
+            bookmark: "Capitolo 1 – Il traghetto".to_owned(),
+            number: "Capitolo uno".to_owned(),
+            title: Some("Il traghetto".to_owned()),
+        };
+        let book = Manuscript::new(vec![chapter]).unwrap();
+        generated(&Composition::new(
+            &book,
+            "Libro",
+            "it",
+            &settings,
+            &[heading],
+        ))
+        .to_owned()
+    }
+
+    #[test]
+    fn a_heading_can_be_the_title_alone() {
+        let settings = PageSettings {
+            headings: HeadingStyle::TitleOnly,
+            ..plain()
+        };
+        assert!(
+            with(settings, "Testo.").contains(r#"#chapter("Il traghetto", none, "Il traghetto")"#)
+        );
+        assert!(with(plain(), "Testo.")
+            .contains(r#"#chapter("Capitolo 1 – Il traghetto", "Capitolo uno", "Il traghetto")"#));
+    }
+
+    #[test]
+    fn the_first_paragraph_of_prose_alone_has_the_initial() {
+        let source = with(
+            PageSettings::default(),
+            "| Un verso\n\n«Era *not*te fonda.\n\nDopo.\n\n***\n\nAncora.\n",
+        );
+        assert!(
+            source.contains(
+                "#verse([#\"Un verso\"])\n\
+                 #opening(\"Libre Bodoni\", 0.00em, \"«E\", ([#\"ra\"], [#\" \"]), ([#emph[#\"not\"]#\"te\"], [#\" \"]), ([#\"fonda.\"], []))\n\
+                 #prose[#\"Dopo.\"]\n#scene-break()\n#flush[#\"Ancora.\"]"
+            ),
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn a_chapter_that_opens_with_a_dash_has_no_initial() {
+        let source = with(PageSettings::default(), "— Vieni?\n\nDisse.\n");
+        assert!(!source.contains("#opening("), "{source}");
     }
 
     #[test]

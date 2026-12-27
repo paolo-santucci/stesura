@@ -387,7 +387,7 @@ Stesura conserva la modularità di NEO e la estende: ogni funzionalità attivabi
 library/
   library.toml              # autori, scaffali, ordine libri, preferenze condivise
   custom-words.toml         # parole personali e lingua scelta per l’ortografia
-  page.toml                 # formato della pagina a schermo, in anteprima e nel PDF
+  page.toml                 # formato della pagina, font del corpo, capolettera e titoli, a schermo, in anteprima e nel PDF
   books/<book-uuid>/
     book.toml               # titolo, autore, lingua, capitoli ordinati, opzioni export
     manuscript/<chapter-uuid>.md

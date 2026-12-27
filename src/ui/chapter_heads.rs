@@ -25,7 +25,7 @@
 //! into the reserved 2 em and, when long enough, over the first lines.
 
 use super::chapter_label::{self, Heading};
-use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
+use super::page_theme::{Color, PageTheme};
 use super::title_marks::{self, TitleMarks};
 use gettextrs::gettext;
 use gtk::prelude::*;
@@ -352,7 +352,7 @@ impl ChapterHeads {
     /// the heading level. The label inherits the zoomed
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self, head: &Head) {
-        let em = BODY_SIZE_PX * self.zoom;
+        let em = self.theme.body_px * self.zoom;
         let attributes = head_attributes(&head.heading.number, self.theme.ink_muted, em);
         if let Some(marks) = self.marks.get(&head.chapter) {
             title_marks::add_to(&attributes, &head.heading, marks, &self.theme);

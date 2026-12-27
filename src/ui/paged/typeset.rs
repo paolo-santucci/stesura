@@ -9,13 +9,14 @@ use std::ops::Range;
 use gtk::pango;
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
 use stesura_core::manuscript::Mark;
+use stesura_core::page_style::DropCap;
 
 use super::display::{Display, Paragraph, Setting, Sketch};
 use super::geometry::PageSize;
 use crate::ui::chapter_heads::{head_attributes, HEAD_ABOVE_EM, HEAD_BELOW_EM};
 use crate::ui::chapter_label::Heading;
 use crate::ui::format_tags::{BODY_INDENT_EM, POETRY_INSET_EM, SCENE_BREAK_SPACE_EM};
-use crate::ui::page_theme::{Color, PageTheme, BODY_FONTS, BODY_LINE_HEIGHT, BODY_SIZE_PX};
+use crate::ui::page_theme::{Color, PageTheme, BODY_LINE_HEIGHT};
 
 /// Page units as Pango units.
 pub(super) fn units(value: f64) -> i32 {
@@ -52,6 +53,22 @@ pub(super) struct SetParagraph {
     pub(super) lines: Vec<SetLine>,
     /// Left edge of the layout from that of the text.
     pub(super) inset: f64,
+    /// Space between the last line and the sketch under it.
+    sketch_gap: i32,
+    /// The large initial, drawn beside the first lines.
+    pub(super) initial: Option<Initial>,
+}
+
+/// The large initial of a chapter, set on its own.
+#[derive(Clone, Debug)]
+pub(super) struct Initial {
+    pub(super) layout: pango::Layout,
+    /// Top of its layout from that of the paragraph, in page units.
+    pub(super) top: f64,
+    /// Characters of the paragraph it shows.
+    pub(super) shown: usize,
+    /// The room the lines beside it leave free, as high as a line of the text.
+    room: pango::Rectangle,
 }
 
 impl SetParagraph {
@@ -59,7 +76,7 @@ impl SetParagraph {
     pub(super) fn sketch_top(&self) -> f64 {
         let last = self.lines.last().map_or(0, |line| line.box_height);
         match &self.paragraph.sketch {
-            Some(sketch) if !sketch.is_blank => pixels(last) + SKETCH_GAP,
+            Some(sketch) if !sketch.is_blank => pixels(last + self.sketch_gap),
             _ => 0.0,
         }
     }
@@ -144,23 +161,24 @@ fn ink(colour: Color) -> pango::Attribute {
     pango::AttrColor::new_foreground(channel(colour.r), channel(colour.g), channel(colour.b)).into()
 }
 
-/// Width at the right of a sketch under the text, for the button that closes it.
-pub(super) const DISMISS_WIDTH: f64 = 6.0 * BODY_SIZE_PX;
+/// Width at the right of a sketch under the text, for the button that closes it, in
+/// em of the text.
+const DISMISS_WIDTH_EM: f64 = 6.0;
 /// Space between the text and the sketch under it, as on the continuous page.
-const SKETCH_GAP: f64 = 0.5 * BODY_SIZE_PX;
+const SKETCH_GAP_EM: f64 = 0.5;
 /// Lines of the longest sketch on a page: with a chapter head and a line of text it
 /// takes less than the page. The Structure view and MARGIN have all of it.
 const SKETCH_LINES: usize = 10;
 
-/// The font of the text, `size` page units high.
-fn font(size: f64) -> pango::FontDescription {
-    let mut font = pango::FontDescription::new();
-    font.set_family(BODY_FONTS);
-    font.set_absolute_size(size * f64::from(pango::SCALE));
-    font
-}
-
 impl Typesetter {
+    /// The font of the text, `size` page units high.
+    fn font(&self, size: f64) -> pango::FontDescription {
+        let mut font = pango::FontDescription::new();
+        font.set_family(&self.theme.font_families());
+        font.set_absolute_size(size * f64::from(pango::SCALE));
+        font
+    }
+
     /// Sets text on `page` with the fonts of `context`; `language` is the tag of
     /// the book's language.
     pub(super) fn new(
@@ -193,24 +211,27 @@ impl Typesetter {
     /// Height of the letters of the text, from the top of the highest to the bottom
     /// of the lowest, in page units.
     pub(super) fn letter_height(&self) -> f64 {
-        let metrics = self.context.metrics(Some(&font(BODY_SIZE_PX)), None);
+        let metrics = self
+            .context
+            .metrics(Some(&self.font(self.theme.body_px)), None);
         pixels(metrics.ascent() + metrics.descent())
     }
 
-    /// Takes sheets of the size of `page`; what is already set keeps the old one.
-    pub(super) fn set_page(&mut self, page: PageSize) {
+    /// Takes the look of `theme` and sheets of the size of `page`; what is already set
+    /// keeps the old ones.
+    pub(super) fn set_look(&mut self, theme: PageTheme, page: PageSize) {
+        self.theme = theme;
         self.page = page;
     }
 
-    /// Takes the colours of `theme`; what is already set keeps the old ones.
-    pub(super) fn set_theme(&mut self, theme: PageTheme) {
-        self.theme = theme;
+    fn sketch_gap(&self) -> i32 {
+        units(SKETCH_GAP_EM * self.theme.body_px)
     }
 
     /// The text of a chapter head, set at zoom 1.
     pub(super) fn head_attributes(&self, heading: &Heading) -> pango::AttrList {
-        let attributes = head_attributes(&heading.number, self.theme.ink_muted, BODY_SIZE_PX);
-        attributes.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
+        let attributes = head_attributes(&heading.number, self.theme.ink_muted, self.theme.body_px);
+        attributes.insert(pango::AttrFontDesc::new(&self.font(self.theme.body_px)));
         attributes
     }
 
@@ -223,14 +244,14 @@ impl Typesetter {
         layout.set_width(units(self.page.body_width()));
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_attributes(Some(&self.head_attributes(heading)));
-        let space = units((HEAD_ABOVE_EM + HEAD_BELOW_EM) * BODY_SIZE_PX);
+        let space = units((HEAD_ABOVE_EM + HEAD_BELOW_EM) * self.theme.body_px);
         (space + layout.size().1).min(self.body() / 2)
     }
 
     /// The text of a page number, centred on the page.
     pub(super) fn page_number(&self, number: usize) -> pango::Layout {
         let layout = pango::Layout::new(&self.context);
-        layout.set_font_description(Some(&font(NUMBER_SIZE_EM * BODY_SIZE_PX)));
+        layout.set_font_description(Some(&self.font(NUMBER_SIZE_EM * self.theme.body_px)));
         layout.set_text(&number.to_string());
         layout.set_width(units(self.page.body_width()));
         layout.set_alignment(pango::Alignment::Center);
@@ -240,17 +261,21 @@ impl Typesetter {
     /// The look of a sketch, set at zoom 1.
     pub(super) fn sketch_attributes(&self) -> pango::AttrList {
         let list = pango::AttrList::new();
-        list.insert(pango::AttrFontDesc::new(&font(BODY_SIZE_PX)));
+        list.insert(pango::AttrFontDesc::new(&self.font(self.theme.body_px)));
         list.insert(pango::AttrInt::new_style(pango::Style::Italic));
         list.insert(ink(self.theme.ink_muted));
-        let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        let line_height = units(BODY_LINE_HEIGHT * self.theme.body_px);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
         list
     }
 
     /// The width a sketch has on the page.
     pub(super) fn sketch_width(&self, is_blank: bool) -> f64 {
-        let side = if is_blank { 0.0 } else { DISMISS_WIDTH };
+        let side = if is_blank {
+            0.0
+        } else {
+            DISMISS_WIDTH_EM * self.theme.body_px
+        };
         self.page.body_width() - side
     }
 
@@ -285,14 +310,15 @@ impl Typesetter {
             Some(language) => hyphenation(&paragraph.text, language),
             None => Vec::new(),
         };
-        let display = Display::new(&paragraph, &hyphens);
-        let em = BODY_SIZE_PX;
+        let initial = self.initial(&paragraph);
+        let mut display = Display::new(&paragraph, &hyphens, &[]);
+        let em = self.theme.body_px;
         let inset = match paragraph.setting {
             Setting::Verse => POETRY_INSET_EM * em,
             _ => 0.0,
         };
         let layout = pango::Layout::new(&self.context);
-        layout.set_font_description(Some(&font(em)));
+        layout.set_font_description(Some(&self.font(em)));
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_width(units(self.page.body_width() - 2.0 * inset));
         layout.set_justify(justified);
@@ -302,19 +328,43 @@ impl Typesetter {
             _ => {}
         }
         layout.set_text(&display.text);
-        layout.set_attributes(Some(&self.attributes(&paragraph, &display)));
+        let room = initial.as_ref().map(|initial| initial.room);
+        layout.set_attributes(Some(&self.attributes(&paragraph, &display, room)));
+        // Where a line beside the initial starts is known when the line before it is
+        // set: each turn finds one start and sets the lines again with room there.
+        let mut beside = Vec::new();
+        for line in 1..DropCap::LINES as i32 {
+            let Some(next) = layout.line_readonly(line).filter(|_| initial.is_some()) else {
+                break;
+            };
+            let first = usize::try_from(next.start_index()).unwrap_or(0);
+            beside.push(display.character_from(first));
+            display = Display::new(&paragraph, &hyphens, &beside);
+            layout.set_text(&display.text);
+            layout.set_attributes(Some(&self.attributes(&paragraph, &display, room)));
+        }
 
         let around = match paragraph.setting {
             Setting::SceneBreak => units(SCENE_BREAK_SPACE_EM * em),
             _ => 0,
         };
         let mut lines = lines_of(&layout, &display, around);
+        // A paragraph shorter than its initial takes the height of it.
+        let missing = DropCap::LINES.saturating_sub(lines.len());
+        let under = match (&initial, lines.last_mut()) {
+            (Some(_), Some(last)) => {
+                let under = missing as i32 * units(BODY_LINE_HEIGHT * em);
+                last.height += under;
+                under
+            }
+            _ => 0,
+        };
         if let (Some(sketch), Some(last)) = (&paragraph.sketch, lines.last_mut()) {
             let (_, height) = self.sketch_words(sketch);
             last.height += if sketch.is_blank {
                 (height - last.box_height).max(0)
             } else {
-                height + units(SKETCH_GAP)
+                height + self.sketch_gap()
             };
         }
         SetParagraph {
@@ -323,12 +373,72 @@ impl Typesetter {
             layout,
             lines,
             inset,
+            sketch_gap: self.sketch_gap() + under,
+            initial,
         }
     }
 
-    fn attributes(&self, paragraph: &Paragraph, display: &Display) -> pango::AttrList {
+    /// The initial of `paragraph` in the size that spans its lines, from the top of the
+    /// capitals of the first to the baseline of the last; `None` when it has none or
+    /// the author wants none.
+    fn initial(&self, paragraph: &Paragraph) -> Option<Initial> {
+        let shown = paragraph.initial?;
+        let cap = self.theme.drop_cap;
+        let letters: String = paragraph.text.chars().take(shown).collect();
+        let em = self.theme.body_px;
+        let pitches = (DropCap::LINES - 1) as f64 * BODY_LINE_HEIGHT * em;
+
+        let body = self.capital(&self.font(em));
+        let mut font = pango::FontDescription::new();
+        font.set_family(cap.family()?);
+        font.set_absolute_size(units(TRIAL_SIZE).into());
+        let trial = f64::from(self.capital(&font).height());
+        let height = units(pitches) + body.height();
+        let size = TRIAL_SIZE * f64::from(height) / trial.max(1.0);
+        font.set_absolute_size(units(size).into());
+
+        let layout = pango::Layout::new(&self.context);
+        layout.set_font_description(Some(&font));
+        layout.set_text(&letters);
+        let width = pixels(layout.size().0);
+        let room = width + cap.overhang(&letters) * size + INITIAL_GAP_EM * em;
+        // The baseline of the first line of the text, whose height is fixed.
+        let line = pango::Layout::new(&self.context);
+        line.set_font_description(Some(&self.font(em)));
+        line.set_text(CAPITAL);
+        let look = pango::AttrList::new();
+        look.insert(pango::AttrInt::new_line_height_absolute(units(
+            BODY_LINE_HEIGHT * em,
+        )));
+        line.set_attributes(Some(&look));
+        // Measured from the baseline, as the box of a shape is.
+        let strut = line.line_readonly(0)?.extents().1;
+        Some(Initial {
+            top: pixels(line.baseline() - layout.baseline()) + pitches,
+            layout,
+            shown,
+            room: pango::Rectangle::new(0, strut.y(), units(room), strut.height()),
+        })
+    }
+
+    /// The box of the ink of a capital letter in `font`, without its serifs' overshoot
+    /// of round letters.
+    fn capital(&self, font: &pango::FontDescription) -> pango::Rectangle {
+        let layout = pango::Layout::new(&self.context);
+        layout.set_font_description(Some(font));
+        layout.set_text(CAPITAL);
+        layout.extents().0
+    }
+
+    /// The look of the text of `paragraph`; `room` is that of its initial.
+    fn attributes(
+        &self,
+        paragraph: &Paragraph,
+        display: &Display,
+        room: Option<pango::Rectangle>,
+    ) -> pango::AttrList {
         let list = pango::AttrList::new();
-        let line_height = units(BODY_LINE_HEIGHT * BODY_SIZE_PX);
+        let line_height = units(BODY_LINE_HEIGHT * self.theme.body_px);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
         let over = |mut attribute: pango::Attribute, bytes: Range<usize>| {
             attribute.set_start_index(u32::try_from(bytes.start).unwrap_or(u32::MAX));
@@ -370,6 +480,25 @@ impl Typesetter {
             let bytes = display.bytes(&(chip.at..chip.at + 1));
             over(ink(self.theme.placeholder.text), bytes);
         }
+        if let Some(room) = room {
+            // The letter of the initial takes the room; the marks before it none.
+            let shape = |width| {
+                let area = pango::Rectangle::new(0, room.y(), width, room.height());
+                pango::AttrShape::new(&area, &area).into()
+            };
+            let shown = paragraph.initial.unwrap_or(0);
+            let letter = display.byte(shown.saturating_sub(1))..display.byte(shown);
+            over(shape(0), 0..letter.start);
+            over(shape(room.width()), letter);
+            for bytes in display.beside() {
+                // Pango counts a space before a shape in the width of the line it
+                // ends, which would stop short of the margin.
+                if display.text[..bytes.start].ends_with(' ') {
+                    over(shape(0), bytes.start - 1..bytes.start);
+                }
+                over(shape(room.width()), bytes);
+            }
+        }
         if let Some(bytes) = display.composed() {
             let line = pango::AttrInt::new_underline(pango::Underline::Single);
             over(line.into(), bytes);
@@ -378,6 +507,12 @@ impl Typesetter {
     }
 }
 
+/// A flat letter, as high as the capitals of a font.
+const CAPITAL: &str = "H";
+/// The size at which the font of the initial is measured, to find the one it needs.
+const TRIAL_SIZE: f64 = 100.0;
+/// Space between the initial and the text beside it, as in the PDF.
+const INITIAL_GAP_EM: f64 = 0.35;
 /// Size of a page number, in em of the text.
 const NUMBER_SIZE_EM: f64 = 0.75;
 

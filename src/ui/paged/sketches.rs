@@ -18,7 +18,7 @@ use super::display::Sketch;
 use super::geometry::Desk;
 use super::typeset::units;
 use super::view::PagedView;
-use crate::ui::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
+use crate::ui::page_theme::BODY_LINE_HEIGHT;
 
 /// Size of the words of the button, in em of the text.
 const DISMISS_SIZE_EM: f64 = 0.8;
@@ -48,10 +48,6 @@ impl SketchWidgets {
             .build();
         label.set_parent(view);
         let words = gtk::Label::new(Some(&gettext("Dismiss")));
-        let look = pango::AttrList::new();
-        let size = units(DISMISS_SIZE_EM * BODY_SIZE_PX);
-        look.insert(pango::AttrSize::new_size_absolute(size));
-        words.set_attributes(Some(&look));
         let dismiss = gtk::Button::builder()
             .child(&words)
             .focusable(false)
@@ -101,12 +97,18 @@ impl PagedView {
             widgets.push(SketchWidgets::new(self));
         }
         let look = pages.typesetter().sketch_attributes();
+        let small = pango::AttrList::new();
+        let size = units(DISMISS_SIZE_EM * self.imp().theme.get().body_px);
+        small.insert(pango::AttrSize::new_size_absolute(size));
         for (widget, NamedSketch { sketch, name }) in widgets.iter().zip(&found) {
             widget.section.set(Some(sketch.section));
             widget
                 .label
                 .set_text(&pages.typesetter().sketch_words(sketch).0);
             widget.label.set_attributes(Some(&look));
+            if let Some(words) = widget.dismiss.child().and_downcast::<gtk::Label>() {
+                words.set_attributes(Some(&small));
+            }
             widget
                 .label
                 .update_property(&[gtk::accessible::Property::Description(name)]);
@@ -120,7 +122,7 @@ impl PagedView {
         let pages = self.pages().borrow();
         let places = pages.sketch_places();
         let scale = desk.scale();
-        let line = BODY_LINE_HEIGHT * BODY_SIZE_PX;
+        let line = BODY_LINE_HEIGHT * self.imp().theme.get().body_px;
         for widget in self.imp().sketches.borrow().iter() {
             let own = places
                 .iter()

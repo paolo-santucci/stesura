@@ -10,6 +10,7 @@ use super::chapter::Piece;
 use super::geometry::{Area, Desk};
 use super::typeset::{pixels, Typesetter};
 use super::view::PagedView;
+use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
 use crate::ui::page_theme::{self, PageTheme};
@@ -104,11 +105,24 @@ impl PagedView {
                     paint_chip(snapshot, theme, typesetter, (from, to), (y, height));
                 }
             }
+            if let Some(colour) = theme.break_mark_colour() {
+                let letters = typesetter.letter_height();
+                let top = y + (height - letters) / 2.0;
+                let source = piece.set.lines[line].source.clone();
+                let characters = piece.set.paragraph.text.chars().enumerate();
+                let shown = characters.skip(source.start).take(source.len());
+                for (at, _) in shown.filter(|(_, c)| break_marks::is_marked(*c)) {
+                    for (from, to) in piece.set.spans(line, &(at..at + 1)) {
+                        let width = (to - from).max(break_marks::TICK);
+                        snapshot.append_color(&colour, &rect(from, top, width, letters));
+                    }
+                }
+            }
             for (from, to) in selected_spans(piece, line, &selected, right) {
                 snapshot.append_color(&colour, &rect(from, y, to - from, height));
             }
         }
-        let hits = [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start));
+        let hits = [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start, 0));
         let letters = typesetter.letter_height();
         let behind = |&((from, to), (y, height)): &((f64, f64), (f64, f64))| {
             rect(from, y + (height - letters) / 2.0, to - from, letters)
@@ -132,6 +146,15 @@ impl PagedView {
         let origin = graphene::Point::new(piece.set.inset as f32, piece.origin as f32);
         snapshot.translate(&origin);
         snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
+        if let Some(initial) = piece
+            .set
+            .initial
+            .as_ref()
+            .filter(|_| piece.lines.start == 0)
+        {
+            snapshot.translate(&graphene::Point::new(0.0, initial.top as f32));
+            snapshot.append_layout(&initial.layout, &gdk_colour(theme.ink));
+        }
         snapshot.restore();
         // The letters of the hit the author is at, once more in their own colour.
         if let Some(ink) = page_theme::search_hit_look(theme, true).ink {
@@ -161,7 +184,10 @@ impl PagedView {
         start: usize,
     ) {
         let letters = typesetter.letter_height();
-        for (span, (y, height)) in self.tagged_spans(SPELLING, piece, start) {
+        // The line does not go across the large initial.
+        let initial = piece.set.initial.as_ref();
+        let after = initial.map_or(0, |initial| initial.shown);
+        for (span, (y, height)) in self.tagged_spans(SPELLING, piece, start, after) {
             let letters_end = y + (height + letters) / 2.0;
             paint_spelling_line(snapshot, theme, span, letters_end);
         }
@@ -169,18 +195,20 @@ impl PagedView {
 
     /// The parts of the lines of `piece` that carry the tag `name`: from and to
     /// across the line, then the top and the height of the line. The first
-    /// character of the piece is `start` in the buffer.
+    /// character of the piece is `start` in the buffer; the first `after` characters
+    /// of the paragraph are left out.
     fn tagged_spans(
         &self,
         name: &str,
         piece: &Piece<'_>,
         start: usize,
+        after: usize,
     ) -> Vec<((f64, f64), (f64, f64))> {
         let first = piece.set.lines[piece.lines.start].source.start;
         let last = piece.set.lines[piece.lines.end - 1].source.end;
         let mut spans = Vec::new();
         for part in self.tagged(name, start + first..start + last) {
-            let part = part.start.saturating_sub(start)..part.end - start;
+            let part = part.start.saturating_sub(start).max(after)..part.end - start;
             for line in piece.lines.clone() {
                 let line_box = piece.line_box(line);
                 let parts = piece.set.spans(line, &part);

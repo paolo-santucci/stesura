@@ -1,0 +1,76 @@
+name: Crash hunt
+# Temporary: repeats the application smoke until the crash at the end of it shows
+# its stack. It is removed before the branch is merged.
+on:
+  push:
+    branches: [claude/project-thread-masvc0]
+    paths: ['.github/workflows/crash-hunt.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config gettext
+          cargo build --locked -p stesura --features cards,page-views
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hunted
+          path: target/debug/stesura
+          retention-days: 3
+  hunt:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        beside: [1, 1, 1, 1, 2, 2, 2, 2]
+        lane: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hunted
+          path: target/debug
+      - name: Native dependencies, as in the application workflow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev pkg-config xvfb xauth dbus-x11 at-spi2-core desktop-file-utils appstream gettext xdotool locales gdb
+          curl --fail --silent --location --output typst.tar.xz https://github.com/typst/typst/releases/download/v0.13.1/typst-x86_64-unknown-linux-musl.tar.xz
+          echo "7d214bfeffc2e585dc422d1a09d2b144969421281e8c7f5d784b65fc69b5673f  typst.tar.xz" | sha256sum -c -
+          tar -xJf typst.tar.xz
+          sudo install -m 0755 typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
+      - run: sh .github/crash-trace.sh keep
+      - name: Smokes
+        env:
+          BESIDE: ${{ matrix.beside }}
+        run: |
+          chmod +x target/debug/stesura
+          stop=$(($(date +%s) + 1500))
+          mkdir runs
+          for side in $(seq "$BESIDE"); do
+            (
+              run=0
+              while [ "$(date +%s)" -lt "$stop" ]; do
+                run=$((run + 1))
+                code=0
+                xvfb-run -a dbus-run-session -- sh -c "target/debug/stesura --smoke > runs/$side-$run.out" > "runs/$side-$run.err" 2>&1 || code=$?
+                echo "side $side run $run: exit $code"
+                if [ "$code" -ne 0 ]; then
+                  tail -n 2 "runs/$side-$run.out"
+                  tail -n 6 "runs/$side-$run.err"
+                fi
+              done
+            ) &
+          done
+          wait
+      - name: Where it crashed
+        run: sh .github/crash-trace.sh show target/debug/stesura

@@ -865,7 +865,7 @@ impl BookEditor {
             .collect();
         let theme = view.theme();
         let mut heads = self.heads.borrow_mut();
-        heads.set_look(&theme, view.scale());
+        heads.set_look(&theme, view.head_ink(), view.scale());
         heads.place(&placements, f64::from(theme.pad_top), theme.body_px);
     }
 

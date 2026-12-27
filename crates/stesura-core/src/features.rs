@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashSet};
 mod cards;
 #[cfg(feature = "fixture")]
 mod fixture;
+#[cfg(feature = "focus-mode")]
+mod focus_mode;
 #[cfg(feature = "goals")]
 mod goals;
 #[cfg(feature = "page-views")]
@@ -22,13 +24,15 @@ const COMPILED: &[FeatureDescriptor] = &[
     goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
     page_views::DESCRIPTOR,
+    #[cfg(feature = "focus-mode")]
+    focus_mode::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
 
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
-#[cfg(any(feature = "goals", feature = "page-views"))]
+#[cfg(any(feature = "focus-mode", feature = "goals", feature = "page-views"))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
 }
@@ -294,6 +298,7 @@ mod tests {
     #[cfg(not(any(
         feature = "cards",
         feature = "fixture",
+        feature = "focus-mode",
         feature = "goals",
         feature = "page-views"
     )))]
@@ -317,6 +322,7 @@ mod tests {
             ("cards", cfg!(feature = "cards")),
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
+            ("focus-mode", cfg!(feature = "focus-mode")),
             ("fixture", cfg!(feature = "fixture")),
         ];
         let expected: Vec<_> = built.iter().filter(|(_, is)| *is).map(|b| b.0).collect();

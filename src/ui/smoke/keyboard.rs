@@ -57,6 +57,8 @@ const FOCUS_NAMES: &[&str] = &[
 /// The `focus` name of a control inside the MARGIN pane, such as a section row.
 /// No widget carries this name: `report_focus` derives it.
 const MARGIN_SECTION_FOCUS: &str = "margin-section";
+/// What the report names an entry of the menu of the text.
+const TEXT_MENU_FOCUS: &str = "text-menu";
 
 thread_local! {
     /// The open report file. Only the GTK main thread writes it.
@@ -548,6 +550,11 @@ fn report_focus(window: &gtk::Window, state: &Workspace) {
     // a build without a section never does (FR-02).
     let name = named.map(|widget| match widget.widget_name().as_str() {
         "margin-pane" if widget != focused => MARGIN_SECTION_FOCUS.to_owned(),
+        // The menu of the text is a child of the text. While it opens the text reports
+        // the focus too, and only an entry with the focus takes the next key.
+        "editor" | "pages" if focused.type_().name() == "GtkModelButton" => {
+            TEXT_MENU_FOCUS.to_owned()
+        }
         name => name.to_owned(),
     });
     // A widget outside the list still moved the focus, which the script counts.

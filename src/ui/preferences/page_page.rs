@@ -9,7 +9,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use stesura_core::page_format::PageFormat;
-use stesura_core::page_look::{PageLook, PageProfile, PageWidth, TextSize};
+use stesura_core::page_look::{FocusUnit, PageLook, PageProfile, PageWidth, TextSize};
 use stesura_core::page_style::{BodyFont, DropCap, HeadingStyle, PageSettings};
 
 use super::setting_rows::{choice_row, switch_row, Setting, ShowToast};
@@ -21,6 +21,8 @@ use crate::ui::look_store::LookStore;
 pub(in crate::ui) struct PageContext {
     pub(in crate::ui) store: LookStore,
     pub(in crate::ui) show_toast: ShowToast,
+    /// Whether Focus Mode is on in the Features page: its settings show only then.
+    pub(in crate::ui) has_focus_mode: Rc<dyn Fn() -> bool>,
 }
 
 impl PageContext {
@@ -67,6 +69,15 @@ fn width_name(width: PageWidth) -> String {
         PageWidth::Regular => pgettext("page width", "Regular"),
         PageWidth::Wide => pgettext("page width", "Wide"),
         PageWidth::Wider => pgettext("page width", "Wider"),
+    }
+}
+
+/// The name of what Focus Mode leaves in full ink; `None` is Focus Mode off.
+fn focus_name(unit: Option<FocusUnit>) -> String {
+    match unit {
+        None => pgettext("focus mode", "Off"),
+        Some(FocusUnit::Paragraph) => pgettext("focus mode", "Paragraph"),
+        Some(FocusUnit::Sentence) => pgettext("focus mode", "Sentence"),
     }
 }
 
@@ -157,7 +168,55 @@ fn look_group(context: &PageContext) -> adw::PreferencesGroup {
     for row in [&profile, &font, &drop_cap, &text_size, &width] {
         group.add(row);
     }
+    let (focus, typewriter) = focus_rows(context);
+    let rows: [gtk::Widget; 2] = [focus.upcast(), typewriter.upcast()];
+    for row in &rows {
+        group.add(row);
+    }
+    // The module can be turned on and off in the Features page of the same window, so
+    // the rows follow each time the author comes to this page.
+    let show = {
+        let has_focus_mode = Rc::clone(&context.has_focus_mode);
+        move || {
+            rows.iter()
+                .for_each(|row| row.set_visible(has_focus_mode()))
+        }
+    };
+    show();
+    group.connect_map(move |_| show());
     group
+}
+
+/// The rows of the Focus Mode module (EDT-08).
+fn focus_rows(context: &PageContext) -> (adw::ComboRow, adw::SwitchRow) {
+    // CANON GAP: mockup 22 has no row to choose between the paragraph and the
+    // sentence. The menu turns the mode on and off; what it leaves in ink is here.
+    let units = std::iter::once(None).chain(FocusUnit::ALL.map(Some));
+    let focus = choice_row(
+        &gettext("Focus Mode"),
+        units.map(|it| (it, focus_name(it))).collect(),
+        context.device(
+            || {
+                let look = look::current().device;
+                look.focus_mode.then_some(look.focus_unit)
+            },
+            |look, unit| {
+                look.focus_mode = unit.is_some();
+                look.focus_unit = unit.unwrap_or(look.focus_unit);
+            },
+        ),
+        &context.show_toast,
+    );
+    let typewriter = switch_row(
+        &gettext("Typewriter Scrolling"),
+        &gettext("Keep the line you write at the same height"),
+        context.device(
+            || look::current().device.typewriter_scrolling,
+            |look, on| look.typewriter_scrolling = on,
+        ),
+        &context.show_toast,
+    );
+    (focus, typewriter)
 }
 
 /// Brighter Interface, in two parts like in NEO.

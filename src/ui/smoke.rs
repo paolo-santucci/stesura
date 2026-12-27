@@ -10,6 +10,8 @@ mod editor_modules;
 mod failure;
 mod fast_input;
 mod find;
+#[cfg(feature = "focus-mode")]
+mod focus_mode;
 #[cfg(feature = "goals")]
 mod goals;
 mod hosts;
@@ -154,6 +156,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     save_failure::run_all();
     #[cfg(feature = "page-views")]
     page_views::run_all();
+    #[cfg(feature = "focus-mode")]
+    focus_mode::run_all();
     #[cfg(feature = "goals")]
     goals::run_all();
     preferences::run_all();

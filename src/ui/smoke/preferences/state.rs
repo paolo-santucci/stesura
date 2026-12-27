@@ -70,6 +70,7 @@ mod toggling {
     use super::*;
     use crate::ui::feature_modules::ModuleUi;
     use crate::ui::feature_state::ToggleContext;
+    use crate::ui::hosts::aid_host::AidHost;
     use crate::ui::hosts::margin_host::{MarginHost, MarginSection};
     use crate::ui::hosts::menu_host::MenuHost;
     use crate::ui::hosts::offer_host::OfferHost;
@@ -101,6 +102,7 @@ mod toggling {
             row_menu: MenuHost::new(ROW_MENU),
             faces: OfferHost::new(),
             sections: OfferHost::new(),
+            aids: AidHost::default(),
             status: StatusHost::default(),
         }
     }

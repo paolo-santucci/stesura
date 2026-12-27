@@ -7,7 +7,12 @@
 
 #[cfg(any(
     feature = "fixture",
-    not(any(feature = "cards", feature = "goals", feature = "page-views"))
+    not(any(
+        feature = "cards",
+        feature = "focus-mode",
+        feature = "goals",
+        feature = "page-views"
+    ))
 ))]
 mod features;
 #[cfg(feature = "fixture")]
@@ -16,7 +21,12 @@ mod robust;
 mod state;
 #[cfg(any(
     feature = "fixture",
-    not(any(feature = "cards", feature = "goals", feature = "page-views"))
+    not(any(
+        feature = "cards",
+        feature = "focus-mode",
+        feature = "goals",
+        feature = "page-views"
+    ))
 ))]
 mod toggle;
 #[cfg(feature = "fixture")]
@@ -28,7 +38,12 @@ pub(super) fn run_all() {
     state::run();
     #[cfg(any(
         feature = "fixture",
-        not(any(feature = "cards", feature = "goals", feature = "page-views"))
+        not(any(
+            feature = "cards",
+            feature = "focus-mode",
+            feature = "goals",
+            feature = "page-views"
+        ))
     ))]
     features::run();
     #[cfg(feature = "fixture")]
@@ -38,7 +53,12 @@ pub(super) fn run_all() {
     wired::run();
     #[cfg(any(
         feature = "fixture",
-        not(any(feature = "cards", feature = "goals", feature = "page-views"))
+        not(any(
+            feature = "cards",
+            feature = "focus-mode",
+            feature = "goals",
+            feature = "page-views"
+        ))
     ))]
     toggle::run();
     robust::run();

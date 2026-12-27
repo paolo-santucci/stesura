@@ -80,7 +80,7 @@ impl Workspace {
             &window,
             &self.app,
             self.library.clone(),
-            self.device.clone(),
+            self.looks.clone(),
             self.memory.clone(),
             show_toast,
         );

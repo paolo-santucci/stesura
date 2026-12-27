@@ -10,7 +10,8 @@ checks that each one exists at the right size.
     dbus-run-session -- python3 tests/capture_mockups.py OUTPUT-DIR [--only 01,09]
 
 It needs Xvfb, dbus-run-session and xdotool, a plain build in target/debug
-and, for mockup 21, a build with `--features fixture` (see --fixture-binary).
+and builds with the modules that some mockups show (see --focus-binary and
+--cards-binary).
 X11 without a window manager: it says nothing about Wayland, real GNOME, window
 shadows or focus handling by a shell.
 """
@@ -337,6 +338,12 @@ def manuscript(book, margin):
     panes(book, margin)
 
 
+def focused(_book):
+    manuscript(False, False)
+    # From the chapter's first paragraph to the sentence that mockup 04 leaves in ink.
+    press(*["Down"] * 5)
+
+
 def dimmed(_book):
     manuscript(True, True)
     press("Down", "End")
@@ -524,7 +531,7 @@ STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
-    "04": lambda _book: manuscript(False, False),
+    "04": focused,
     "05": lambda _book: manuscript(True, True),
     "06": of_a_parted_book(add_menu),
     "07": of_a_parted_book(dedication),
@@ -561,6 +568,7 @@ def single_pages(_book):
 # Screens without a mockup, captured only when `--only` names them.
 EXTRA = {
     "about": about,
+    "focus-paragraph": focused,
     "fullscreen": full_screen,
     "pages": single_pages,
     "sprint-page": sprint_page,
@@ -580,8 +588,17 @@ FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
 # The modules each screen is drawn with; they need a build that has them.
+FOCUS = ("04", "12", "21", "22", "focus-paragraph")
 GOALS = ("01", "13", "18", "19", "27", "sprint-page", "sprint-running", "sprint-finished", "goals-dialog")
+# What the author chose of Focus Mode.
+FOCUS_LOOK = {
+    "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',
+    "12": "typewriter_scrolling = true\n",
+    "22": "typewriter_scrolling = true\n",
+    "focus-paragraph": "focus_mode = true\n",
+}
 MODULES = {
+    **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(("15", "16"), ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
 }
@@ -631,7 +648,8 @@ def capture(number, binary, output, display, framebuffer):
         profile = PROFILES.get(number, "paper")
         (config / "stesura-development").mkdir(exist_ok=True)
         (config / "stesura-development" / "page-look.toml").write_text(
-            f'schema_version = 1\nprofile = "{profile}"\n', encoding="utf-8"
+            f'schema_version = 1\nprofile = "{profile}"\n' + FOCUS_LOOK.get(number, ""),
+            encoding="utf-8",
         )
         env = {
             **os.environ, "HOME": home, "XDG_CONFIG_HOME": str(config),
@@ -667,18 +685,13 @@ def main(argv=None):
     parser.add_argument("--only", default=",".join(STATES), help="mockup numbers, comma separated")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--fixture-binary", type=Path, default=ROOT / "target/fixture/debug/stesura",
-        help="a build with --features fixture: only it has a Features page (mockup 21)",
-    )
-    parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,goals,page-views, for the screens of a module",
+        help="a build with --features cards,focus-mode,goals,page-views, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)
     for number in arguments.only.split(","):
-        builds = {"21": arguments.fixture_binary}
-        builds.update(dict.fromkeys(MODULES, arguments.modules_binary))
+        builds = dict.fromkeys(MODULES, arguments.modules_binary)
         binary = builds.get(number, arguments.binary)
         with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
             capture(number, binary.resolve(), arguments.output, display, framebuffer)

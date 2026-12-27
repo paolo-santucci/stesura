@@ -69,6 +69,8 @@ pub(super) struct Workspace {
     /// `library.toml` could not be read, and then nothing is written over it)
     /// and the actions registered for them.
     pub(super) features: Rc<FeatureState>,
+    /// Where the settings of the page are kept.
+    pub(super) looks: LookStore,
     /// The Preferences window.
     pub(super) preferences: Preferences,
     /// The daily backups; `None` for a library that is only tried out.
@@ -126,9 +128,10 @@ pub(super) fn build_window_with(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
             general_context(&library, (&looks, &device), &toasts, weak.clone()),
-            page_context(&looks, &toasts),
+            page_context(&looks, &toasts, &features),
             shortcuts_source(&window, weak.clone()),
         ),
+        looks: looks.clone(),
         features,
         library,
         current: RefCell::new(None),
@@ -228,11 +231,16 @@ fn general_context(
 }
 
 /// What the Page page needs from the window.
-fn page_context(store: &LookStore, toasts: &adw::ToastOverlay) -> PageContext {
-    let toasts = toasts.clone();
+fn page_context(
+    store: &LookStore,
+    toasts: &adw::ToastOverlay,
+    features: &Rc<FeatureState>,
+) -> PageContext {
+    let (toasts, features) = (toasts.clone(), Rc::clone(features));
     PageContext {
         store: store.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
+        has_focus_mode: Rc::new(move || features.enabled("focus-mode")),
     }
 }
 

@@ -210,7 +210,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-22 | No onboarding | 20 | LIB-01 | 13-B |
 | G-23 | Library is a title field, a button and a plain list | 18, 19 | LIB-02 to LIB-04, COV-01 | 13-C, with generated covers; imported and painted covers in 14-3 |
 | G-24 | Closed by M14, wave 14-1. No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, wave 14-1 |
-| G-25 | No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, wave 14-1 |
+| G-25 | Closed by M14, wave 14-1. No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, wave 14-1 |
 | G-26 | Closed by M8. No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
 | G-27 | No loose cards pane | 15 | OUT-07 | M14, wave 14-1 |
 | G-28 | No Export Chapter… item | 08 | EXP-02 | 15-C |

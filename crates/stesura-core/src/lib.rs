@@ -23,6 +23,8 @@ pub mod page_kind;
 pub mod page_look;
 pub mod page_style;
 pub mod progress;
+#[cfg(feature = "focus-mode")]
+pub mod sentence;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]

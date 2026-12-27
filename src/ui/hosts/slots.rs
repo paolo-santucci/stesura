@@ -38,6 +38,9 @@ pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
 /// The host id of the corner status; slot id of its items.
 pub(in crate::ui) const STATUS_HOST: &str = "status";
 
+/// The host id of what accompanies the writing; slot id of its items.
+pub(in crate::ui) const AID_HOST: &str = "aid";
+
 /// The order given to an id the table does not list: after every ranked id.
 pub(in crate::ui) const UNRANKED: u32 = u32::MAX;
 

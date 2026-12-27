@@ -2833,6 +2833,40 @@ The lanes were captured one by one, on builds without the others. The eleven scr
 
 29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
 
+## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
+
+Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entries of the main menu that mockup 12 has and the build had not.
+
+**Changes.**
+- *An optional module,* `focus-mode`, off by default at build time and in a library, without dependency on another module. While it is off nothing of it is registered and the page behaves as before.
+- *Focus Mode* (Shift+Ctrl+F, main menu, Preferences) leaves the paragraph or the sentence of the caret in full ink and dims the rest, chapter heads and scene breaks included. `crates/stesura-core/src/sentence.rs` finds the sentence, with the abbreviations that smart typography knows. `src/ui/unit_focus.rs` paints half of the sheet colour over the rest, which gives `page.ink-dim` exactly: no text is coloured or laid out again. In high contrast a bar stands beside the unit instead.
+- *Typewriter Scrolling* (main menu, Preferences) keeps the line of the caret at 45 % of the window after an edit and after a key, with room below the last line. A click and the wheel leave the page where it is.
+- Both work in the continuous view and in the page views, and are kept on the computer (`page-look.toml`).
+- *A fifth host,* `src/ui/hosts/aid_host.rs`: a module registers a writing aid, which starts with each book and stops with it.
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the row that chooses between paragraph and sentence; reminders keep their colour, because they ask for attention; the first lines of a book stand higher than 45 %, where the page starts.
+
+**The page that moved by itself.** The owner reported it twice (pull requests 72 and 74). The scroll of this module runs only while Typewriter Scrolling is on. The window smoke writes at the top and at the bottom of the window, with the module off and with it on and both switches off, and checks that the page stays. The scenarios of those two reports, which write after a new chapter, still pass in the builds without the module and with it.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1252 plus 4 integration tests, and 1265 plus 4 with all features. The 513 application unit tests with all features: three failed at first (two lists of the shortcut table, and a colour that the style sheet held twice), were corrected and passed on their own; the other 510 were not run again. The application smoke of the default build, of `focus-mode` and of `cards,page-views,focus-mode`; the first equals its golden file and the second has a new one. The keyboard smoke of the same three builds, in 37.8, 39.6 and 56.3 s of the 60 s allowed. Clippy with `-D warnings` for the default build, `focus-mode` alone and all features; rustfmt; the Python contract tests. New smoke scenarios read the page from its picture: the unit in ink, the rest dimmed, the line at 45 % in every frame that is drawn, a new chapter that starts there, a click that moves nothing.
+
+**Mockup check.** `tests/capture_mockups.py --only 04,12,21,22,focus-paragraph` on the debug build with `cards,page-views,focus-mode`, in the development container: Xvfb, 1440 x 900, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04 | Deviation fixed | The scene break was not dimmed; now it is. The sentence of the caret, the rest, the chapter head and the caret at 45 % match. The drop cap and the ornament of the mockup are not in the continuous page, as before; the caret is in another sentence |
+| 12 | CANON GAP | Focus Mode with Shift+Ctrl+F, Typewriter Scrolling with its check mark and Fullscreen, in that order, match. The other entries that differ have their decisions of 2026-12-26 |
+| 21 | Matches for this module | Focus Mode has its row and switch. The modules of the other lanes are not delivered yet |
+| 22 | CANON GAP | Typewriter Scrolling has its row. The row Focus Mode is not in the mockup; decision of 2026-12-27, assumed |
+
+**Not run.** The Flatpak (CI), Orca, real GNOME on Wayland, a real input method. The bar of high contrast was not seen on a screen: unit tests cover where it stands.
+
+**Merge with main (2026-12-27).** The keyboard smoke is in parts now, so the steps of this module are the part `focus-mode`, which takes 4.1 s here. The times above are of the run in one piece.
+
+**A key that came too early.** The keyboard smoke of the release build failed once in CI at the menu of an unknown word ([job](https://github.com/paolo-santucci/stesura/actions/runs/52049462304/job/160936997700)), and passed twelve times here. The report gave the entries of that menu the name of the text, which reports the focus while the menu opens, so the script could press Return before an entry had the focus. That is the reading of the two reports, not a failure repeated here. The entries report `text-menu` now, and the scripts wait for it.
+
+**Next step.** The other lanes of wave 14-1.
+
 ## Milestone 14, wave 14-1: Goals and Sprints (2026-12-27)
 
 Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-03. Closes gap G-24. GOA-04 belongs to the screenplay.
@@ -2861,6 +2895,14 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 **The sandbox in Italian.** The Flatpak workflow failed on `2344d29` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52050696888/job/160940805370)): the scenario of the goals compared English texts, and that job runs it in Italian. The application was right. The scenario now takes its texts from the catalogs; the whole smoke of the `cards,goals,page-views` build passes here in both languages.
 
 **After the import from NEO (`06326a2`) was joined:** 528 application and 1320 core unit tests with all features, Clippy for the default build and all features, the smoke of `goals` against its golden file, the Italian smoke and all parts of the keyboard smoke of `cards,goals,page-views`, and the contract tests passed here.
+
+**After Focus Mode (`aeb8ad8`) was joined.** The bundle has `cards,focus-mode,goals,page-views`. `tests/capture_mockups.py` draws the screens of every module with one build, `--modules-binary`, which replaces `--focus-binary`. Two findings of the smoke with all the modules, which no earlier build had together:
+- It took longer than its 280 seconds here. Each text that was still alive loaded the same style sheet again at every change of the look, and Focus Mode changes it often. `page_theme::load` now leaves rules that are already in use alone: the part of Focus Mode went from 127 to 53 seconds.
+- A check of Focus Mode read the picture of the page 60 ms after a letter, and on a busy machine the page still waited for its layout. It waits for the picture now; what it asserts is the same.
+
+Not solved: the scenarios leave widgets of closed books alive (608 listeners of the look before the editor scenarios, 1,584 at the end). Whether the application itself keeps the page of a closed book was not measured.
+
+Evidence, same container: 534 application and 1324 core unit tests with all features, Clippy for the default build and all features, rustfmt, the Python contract tests, the smokes of `goals` and `focus-mode` against their golden files, the keyboard smoke of `focus-mode` and of the four modules, and the Italian smoke of the four modules three times at once.
 
 **Next step.** The other modules of wave 14-1.
 

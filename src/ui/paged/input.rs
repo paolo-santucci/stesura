@@ -362,6 +362,18 @@ impl PagedView {
     /// Puts the caret at `spot` and shows it. The other end of the selection stays
     /// where it is with `extend`.
     pub(super) fn place_caret(&self, spot: Spot, extend: bool) {
+        self.set_caret(spot, extend);
+        self.show_caret();
+    }
+
+    /// The same for a place under the pointer: it is in the window already, and
+    /// typewriter scrolling must not take the text away from under the hand.
+    pub(super) fn point_caret(&self, spot: Spot, extend: bool) {
+        self.set_caret(spot, extend);
+        self.keep_caret_in_view();
+    }
+
+    fn set_caret(&self, spot: Spot, extend: bool) {
         let buffer = self.buffer();
         let place = buffer.iter_at_offset(i32::try_from(spot.offset).unwrap_or(i32::MAX));
         if extend {
@@ -372,7 +384,6 @@ impl PagedView {
         // The buffer told of the move, which forgot these two.
         self.imp().upstream.set(spot.upstream);
         self.imp().column.set(None);
-        self.show_caret();
         self.announce_placeholder(spot.offset);
     }
 

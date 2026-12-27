@@ -73,6 +73,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 #[cfg(not(any(
     feature = "cards",
     feature = "fixture",
+    feature = "focus-mode",
     feature = "goals",
     feature = "page-views"
 )))]
@@ -267,6 +268,7 @@ pub(super) fn run() {
     #[cfg(not(any(
         feature = "cards",
         feature = "fixture",
+        feature = "focus-mode",
         feature = "goals",
         feature = "page-views"
     )))]

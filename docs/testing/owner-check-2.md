@@ -102,7 +102,7 @@ How to use it: do the rows in order, write what you observed in the empty result
 
 ### OC-13 Writing across chapters
 
-- **Step:** In the continuous page write for 30 minutes, at the start, the middle and the end of the long book; press Enter as in the reference (new paragraph, section, chapter); delete at the start of a chapter and at the end of the one before; press Shift+Ctrl+N and go on typing at once.
+- **Step:** In the continuous page write for 30 minutes, at the start, the middle and the end of the long book; press Enter as in the reference (new paragraph, section, chapter); delete at the start of a chapter and at the end of the one before; press Shift+Ctrl+T and go on typing at once.
 - **Expected:** No letter goes to the wrong chapter. A chapter boundary goes only with the deletion made for it, and Undo brings it back.
 - **Result:**
 

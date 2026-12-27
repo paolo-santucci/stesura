@@ -1,12 +1,13 @@
 //! The folder of the library: which one a choice means, how it is opened and how
 //! it is called (LIB-06, PKG-04).
 //!
-//! The author chooses a folder in the file chooser of the desktop. In the sandbox
-//! it comes back as a path of the document portal, `/run/user/…/doc/…`, which stays
-//! valid at the next start. That mount has two gaps the library works around:
-//! older portals have no file locks, so the locks go to the cache of the
-//! application, and no notice comes for a change made outside
-//! (the application asks for it).
+//! The sandbox has access to one folder, `Stesura` in the documents of the author. Any
+//! other comes from the file chooser of the desktop as a path of the document portal,
+//! `/run/user/…/doc/…`, which stays valid at the next start. That mount has three gaps.
+//! The library works around two: older portals have no file locks, so the locks go to
+//! the cache of the application, and no notice comes for a change made outside (the
+//! application asks for it). The third stays: the system trash refuses its folders, so
+//! the first folder is used by its own path even when the chooser gives it.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -43,6 +44,22 @@ pub(super) enum Chosen {
 /// # Errors
 /// The folder cannot be read.
 pub(super) fn meaning_of(chosen: &Path) -> std::io::Result<Chosen> {
+    Ok(match look_into(chosen)? {
+        Chosen::Library(folder) => Chosen::Library(without_portal(folder)),
+        Chosen::New(folder) => Chosen::New(without_portal(folder)),
+        Chosen::Occupied => Chosen::Occupied,
+    })
+}
+
+/// The path of `folder` that needs no portal, if the sandbox has access to it.
+fn without_portal(folder: PathBuf) -> PathBuf {
+    match host_path(&folder) {
+        Some(real) if real == proposed_folder() && real.is_dir() => real,
+        _ => folder,
+    }
+}
+
+fn look_into(chosen: &Path) -> std::io::Result<Chosen> {
     if is_library(chosen) {
         return Ok(Chosen::Library(chosen.to_path_buf()));
     }
@@ -125,20 +142,21 @@ fn documents() -> PathBuf {
         .unwrap_or_else(|| glib::home_dir().join("Documents"))
 }
 
+/// The real place of a folder that the portal granted; `None` for any other folder,
+/// and with an older portal, which does not tell it.
+fn host_path(folder: &Path) -> Option<PathBuf> {
+    let file = gio::File::for_path(folder);
+    let flags = gio::FileQueryInfoFlags::NONE;
+    let info = file.query_info(HOST_PATH, flags, gio::Cancellable::NONE);
+    let path = info.ok()?.attribute_as_string(HOST_PATH)?;
+    Some(PathBuf::from(path.trim_end_matches("\\x00")))
+}
+
 /// The folder as the author knows it, with `~` for the home folder. The portal
 /// tells the real place of a folder it granted; an older one does not, and then
 /// only the name of the folder is known.
 pub(super) fn shown_name(folder: &Path) -> String {
-    let real = gio::File::for_path(folder)
-        .query_info(
-            HOST_PATH,
-            gio::FileQueryInfoFlags::NONE,
-            gio::Cancellable::NONE,
-        )
-        .ok()
-        .and_then(|info| info.attribute_as_string(HOST_PATH))
-        .map(|path| PathBuf::from(path.trim_end_matches("\\x00")));
-    match real {
+    match host_path(folder) {
         Some(real) => abbreviated(&real, &glib::home_dir()),
         None if folder.starts_with(glib::user_runtime_dir()) => folder
             .file_name()

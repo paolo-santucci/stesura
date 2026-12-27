@@ -29,8 +29,8 @@ use notice::Notice;
 pub(super) struct Places {
     /// Where the books are until a folder is chosen: the author does not see it.
     pub(super) private: PathBuf,
-    /// The folder the first start proposes. `None` in the sandbox, where only the
-    /// file chooser can give one.
+    /// The folder the first start proposes. `None` when the sandbox has no access to
+    /// it, because the author took the permission away or has no documents folder.
     pub(super) proposed: Option<PathBuf>,
 }
 
@@ -39,7 +39,10 @@ impl Places {
         let in_sandbox = Path::new("/.flatpak-info").exists();
         Self {
             private: library_folder::private_folder(),
-            proposed: (!in_sandbox).then(library_folder::proposed_folder),
+            // The sandbox makes the folder where it gives access to it. Without access a
+            // folder made there would vanish with the application.
+            proposed: Some(library_folder::proposed_folder())
+                .filter(|folder| !in_sandbox || folder.is_dir()),
         }
     }
 }

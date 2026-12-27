@@ -7,7 +7,8 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
 - **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
-- **The optional modules Corkboard and Page Views are off** until you turn them on in Preferences, page Features.
+- **The optional modules Corkboard, Page Views and Focus Mode are off** until you turn them on in Preferences, page Features.
+- **Two pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode with Typewriter Scrolling (M14), and Import From NEO… in the New menu of the library (M15), tried on invented libraries only. The import does not write in the NEO library.
 
 - **A crash seen three times in the automatic tests has no known cause.** One came while the application was closing, after its work; the other two probably did as well. It did not come back in some 400 repeated tests and over 2,000 starts and closes. If Stesura closes by itself, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
 

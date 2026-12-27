@@ -2999,3 +2999,14 @@ Resident memory of one run each, debug build of the default features, developmen
 **Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
 
 **Next step.** A new candidate for the user test with this correction.
+
+## Milestone 13: the second candidate for the user test (2026-12-27)
+
+The candidate is `d5304a8`, `main` after pull request 93. It replaces `2d063c8`, which kept every closed book in memory. Besides Milestone 13 it has Focus Mode (14) and the import from NEO (15), which owner check 2 does not cover.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52064513853), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52064515544) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`, kept until 27 March 2027. It was not installed outside CI, and its checksum was not verified here.
+
+**Open in Milestone 13.** As for the first candidate: MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11; the cause of the crash in CI.
+
+**Next step.** The owner's check on this candidate.

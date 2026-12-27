@@ -963,6 +963,7 @@ dependencies = [
  "gettext-rs",
  "gtk4",
  "libadwaita",
+ "libc",
  "pango",
  "serde",
  "stesura-core",

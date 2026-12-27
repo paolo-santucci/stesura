@@ -3072,3 +3072,19 @@ The candidate is `d5304a8`, `main` after pull request 93. It replaces `2d063c8`,
 **Open in Milestone 13.** As for the first candidate: MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11; the cause of the crash in CI.
 
 **Next step.** The owner's check on this candidate.
+
+## Milestone 13: the cause of the crash of the smoke (2026-12-27)
+
+Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Closes the point left open in "the crash of the smoke in CI".
+
+**The cause.** The crash came back in the smoke of pull request 95, and `.github/crash-trace.sh` kept its stack ([job](https://github.com/paolo-santucci/stesura/actions/runs/52154101048/job/161271966786)). The main thread is in `exit()`, among the exit handlers of the libraries. A worker thread of GTK is still filling a shape with cairo and jumps to an invalid address inside `_pixman_implementation_fill`. pixman frees its table of drawing functions in an exit handler of its own (read in the machine code of `libpixman-1.so.0.46.4`), and nothing waits for the threads of GTK. The earlier guess was right about the race and wrong about the thread, which is not of Mesa. That the thread draws an icon ahead is a reading: GTK has no symbols there. The three earlier crashes left no stack, so that they were the same is likely, not proven.
+
+**The correction.** `src/process_end.rs` ends the process with `_exit`, without the exit handlers, as the last statement of `main`. Everything the application opened is dropped before it, as before. The earlier checkpoint had not done this, because it would have hidden an unknown cause; the cause is known now, and GTK offers no way to wait for its threads. It is the second `unsafe` block of the application. `libc`, already in the lock file through other crates, is now a direct dependency.
+
+**The test.** A unit test starts itself ten times as a process that ends while four threads draw. With the ordinary `exit` it ended with a segmentation fault 10 times out of 10; with the correction it passes.
+
+**Evidence.** Development container, debug build of the default features, synthetic data: 470 application unit tests; the application smoke against its golden file; Clippy with `-D warnings` for all features; rustfmt; the Python contract tests. 103 times, three at a time: start, new book, type, close within a second, read the file. No crash, and every word was there.
+
+**Limits.** A crash at another moment would not be covered. The candidate `d5304a8` does not have this correction.
+
+**Next step.** The next candidate takes it in.

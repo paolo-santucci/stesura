@@ -186,6 +186,31 @@ fn corkboard(app: &adw::Application) {
     rig.finish();
 }
 
+/// Uses what the module shows, for the scenario of a closed book: the board, the pane of
+/// the loose cards with a chapter in it, and an idea.
+pub(super) fn use_the_board(rig: &Rig) {
+    act(&rig.window, "toggle-margin-pane");
+    show_view(rig, "outline");
+    let controls = super::launch::find_named(rig.window.upcast_ref(), "structure-faces")
+        .and_downcast::<adw::ToggleGroup>()
+        .expect("the switch of the faces");
+    controls.set_active_name(Some("corkboard"));
+    settle();
+    wait_until("the cards", || fields(rig, 0).2.is_mapped());
+    fields(rig, 1).2.grab_focus();
+    settle();
+    on_card(rig, "across");
+    wait_until("the loose chapter", || loose(rig).len() == 1);
+    let pane = super::launch::find_named(rig.window.upcast_ref(), "loose-cards");
+    let row = pane.and_then(|pane| pane.last_child());
+    row.and_downcast::<gtk::Button>()
+        .expect("the row")
+        .emit_clicked();
+    settle();
+    wait_until("the idea", || loose(rig).len() == 2);
+    act(&rig.window, "toggle-margin-pane");
+}
+
 /// The sketches of the loose cards, each with its caption.
 fn loose(rig: &Rig) -> Vec<(gtk::TextView, String)> {
     let Some(pane) = super::launch::find_named(rig.window.upcast_ref(), "loose-cards") else {

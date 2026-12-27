@@ -7,6 +7,7 @@
 //! method is composing.
 
 use std::cell::{Cell, OnceCell, RefCell};
+use std::ops::Range;
 use std::rc::Rc;
 
 use gtk::prelude::*;
@@ -34,6 +35,10 @@ mod imp {
         pub(super) composing_listener: RefCell<Option<ComposingListener>>,
         pub(super) scrolled: RefCell<Vec<Listener>>,
         pub(super) shown: RefCell<Vec<Listener>>,
+        /// What the surface on screen, and the next one, leave in full ink.
+        pub(super) focus: RefCell<Option<Range<i32>>>,
+        /// Whether they hold the line of the caret.
+        pub(super) line_held: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -173,6 +178,8 @@ impl PageArea {
         self.set_composing(false);
         PageSurface::widget(self.continuous()).set_visible(!hides_continuous);
         let shown = self.surface();
+        shown.focus_on(self.imp().focus.borrow().clone(), false);
+        shown.hold_line(self.imp().line_held.get());
         if had_focus {
             shown.text().grab_focus();
         }
@@ -182,6 +189,26 @@ impl PageArea {
         shown.reveal_caret();
         self.queue_resize();
         notify(&self.imp().shown);
+    }
+
+    /// [`PageSurface::focus_on`] for the surface on screen and those shown later.
+    #[cfg_attr(
+        not(feature = "focus-mode"),
+        allow(dead_code, reason = "only Focus Mode dims the page")
+    )]
+    pub(super) fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
+        self.imp().focus.replace(unit.clone());
+        self.surface().focus_on(unit, fades);
+    }
+
+    /// [`PageSurface::hold_line`] for the surface on screen and those shown later.
+    #[cfg_attr(
+        not(feature = "focus-mode"),
+        allow(dead_code, reason = "only Focus Mode holds the line")
+    )]
+    pub(super) fn hold_line(&self, holds: bool) {
+        self.imp().line_held.set(holds);
+        self.surface().hold_line(holds);
     }
 
     /// The shortcuts that come before the keys of the text: Undo, Redo and

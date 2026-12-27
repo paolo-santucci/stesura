@@ -13,7 +13,6 @@ use super::view::PagedView;
 impl PagedView {
     pub(super) fn connect_input_method(&self) {
         let method: gtk::IMContext = gtk::IMMulticontext::new().upcast();
-        method.set_client_widget(Some(self));
         let weak = self.downgrade();
         method.connect_commit(move |_, text| {
             if let Some(view) = weak.upgrade() {
@@ -61,7 +60,9 @@ impl PagedView {
         if self.imp().preedit.replace(preedit).is_none() && !composing {
             return;
         }
-        self.text().area.set_composing(composing);
+        if let Some(area) = self.text().area.upgrade() {
+            area.set_composing(composing);
+        }
         self.mark_stale();
         self.show_caret();
     }

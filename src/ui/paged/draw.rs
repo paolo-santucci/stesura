@@ -13,7 +13,9 @@ use super::view::PagedView;
 use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
-use crate::ui::page_theme::{self, PageTheme};
+use crate::ui::page_theme::{self, Color, PageTheme};
+use crate::ui::sheet_geometry::SheetRect;
+use crate::ui::unit_focus::UnitRow;
 
 /// Width of the caret, in page units, and at least one pixel.
 const CARET_WIDTH: f64 = 1.0;
@@ -58,7 +60,14 @@ impl PagedView {
             paint_sheet(snapshot, &theme, &rect(x, y, width, height));
         }
         let selection = self.selection().unwrap_or(0..0);
-        for page in visible {
+        // Over the number goes the wash, which would leave too little of it.
+        let is_dimmed = self.imp().focus.is_on();
+        let number_ink = if is_dimmed {
+            theme.ink
+        } else {
+            theme.ink_muted
+        };
+        for page in visible.clone() {
             snapshot.save();
             let (x, y) = desk.body_origin(page);
             snapshot.translate(&graphene::Point::new(x as f32, y as f32));
@@ -75,13 +84,85 @@ impl PagedView {
                 );
             }
             if let Some(number) = pages.number_of(page) {
-                paint_number(snapshot, &theme, pages.typesetter(), number);
+                paint_number(snapshot, number_ink, pages.typesetter(), number);
             }
             snapshot.restore();
         }
         drop(pages);
+        self.paint_focus(snapshot, &theme, &desk, &visible);
         snapshot.restore();
         self.paint_caret(snapshot, &theme, &desk);
+    }
+
+    /// Paints the wash around the unit of Focus Mode over the pages `shown`, in the
+    /// coordinates of the desk.
+    fn paint_focus(
+        &self,
+        snapshot: &gtk::Snapshot,
+        theme: &PageTheme,
+        desk: &Desk,
+        shown: &Range<usize>,
+    ) {
+        let sheet_of = |page| {
+            let sheet = desk.sheet(page);
+            SheetRect {
+                x: sheet.x,
+                top: sheet.y,
+                width: sheet.width,
+                bottom: sheet.y + sheet.height,
+            }
+        };
+        let sheets: Vec<SheetRect> = shown.clone().map(sheet_of).collect();
+        let rows_of = |unit: &Range<i32>| {
+            let place = |offset: i32| usize::try_from(offset).unwrap_or(0);
+            let unit = place(unit.start)..place(unit.end);
+            let rows = shown
+                .clone()
+                .flat_map(|page| self.unit_rows(desk, page, &unit));
+            rows.collect()
+        };
+        self.imp().focus.paint(snapshot, theme, &sheets, rows_of);
+    }
+
+    /// The lines of `page` that show characters of `unit`, on the desk.
+    fn unit_rows(&self, desk: &Desk, page: usize, unit: &Range<usize>) -> Vec<UnitRow> {
+        let pages = self.pages().borrow();
+        let (column, top) = desk.body_origin(page);
+        let scale = desk.scale();
+        let row = |((from, to), (y, height)): ((f64, f64), (f64, f64))| UnitRow {
+            x: column + from * scale,
+            y: top + y * scale,
+            width: (to - from) * scale,
+            height: height * scale,
+            column,
+        };
+        let (start, pieces) = pages.pieces(page);
+        let mut rows = Vec::new();
+        for piece in &pieces {
+            let start = start + piece.start;
+            let own = unit.start.saturating_sub(start)..unit.end.saturating_sub(start);
+            // The large initial is the first letters of the paragraph.
+            let initial = piece.set.initial.as_ref();
+            let initial = initial.filter(|_| piece.lines.start == 0);
+            let after = initial.map_or(0, |initial| initial.shown);
+            if let Some(initial) = initial.filter(|_| unit.start <= start && own.end > 0) {
+                let letters = pages.typesetter().letter_height();
+                let mark = initial_mark(piece, initial, letters);
+                let (x, y) = (f64::from(mark.x()), f64::from(mark.y()));
+                let (width, height) = (f64::from(mark.width()), f64::from(mark.height()));
+                rows.push(row(((x, x + width), (y, height))));
+            }
+            let own = own.start.max(after)..own.end;
+            for line in piece.lines.clone() {
+                let spans = piece.set.spans(line, &own);
+                rows.extend(
+                    spans
+                        .into_iter()
+                        .map(|span| row((span, piece.line_box(line)))),
+                );
+            }
+        }
+        rows
     }
 
     /// Paints a part of a paragraph: `start` is the first character of its chapter.
@@ -349,17 +430,12 @@ fn paint_chip(
 }
 
 /// Paints the number of a page in the middle of its bottom margin.
-fn paint_number(
-    snapshot: &gtk::Snapshot,
-    theme: &PageTheme,
-    typesetter: &Typesetter,
-    number: usize,
-) {
+fn paint_number(snapshot: &gtk::Snapshot, ink: Color, typesetter: &Typesetter, number: usize) {
     let layout = typesetter.page_number(number);
     let page = typesetter.page();
     let y = page.body_height() + (page.margin - pixels(layout.size().1)) / 2.0;
     snapshot.save();
     snapshot.translate(&graphene::Point::new(0.0, y as f32));
-    snapshot.append_layout(&layout, &gdk_colour(theme.ink_muted));
+    snapshot.append_layout(&layout, &gdk_colour(ink));
     snapshot.restore();
 }

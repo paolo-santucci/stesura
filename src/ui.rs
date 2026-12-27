@@ -50,6 +50,8 @@ mod find_tools;
 #[cfg(feature = "fixture")]
 mod fixture_module;
 mod flush_pump;
+#[cfg(feature = "focus-mode")]
+mod focus_mode;
 mod folder_check;
 mod fonts;
 mod format_tags;
@@ -123,8 +125,10 @@ mod structure_writes;
 mod style;
 mod title_field;
 mod title_marks;
+mod typewriter;
 mod typing_correction;
 mod undo_toast;
+mod unit_focus;
 mod view_zoom;
 mod welcome;
 mod window;

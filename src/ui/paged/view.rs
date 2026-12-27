@@ -24,6 +24,7 @@
 //! that can call back: the adjustments, the buffer, the labels.
 
 use std::cell::{Cell, OnceCell, RefCell};
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -46,6 +47,8 @@ use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
 use crate::ui::page_theme::{clamp_zoom, text_scale, PageTheme, ZOOM_DEFAULT};
 use crate::ui::title_marks::{self, TitleMarks};
+use crate::ui::typewriter;
+use crate::ui::unit_focus::UnitFocus;
 
 /// How often an allocation starts again because pages moved. Each time sets one
 /// more chapter at least, and a window shows few.
@@ -64,7 +67,10 @@ struct Anchor {
 /// What the next allocation has to bring into view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Reveal {
+    /// The caret, where typewriter scrolling holds its line while it is on.
     Caret,
+    /// The caret, with no more scrolling than it takes to see it.
+    CaretInView,
     Chapter(usize),
 }
 
@@ -125,6 +131,10 @@ pub(super) mod imp {
         /// The hits of a search in the titles.
         pub(super) title_marks: RefCell<TitleMarks>,
         pub(in crate::ui::paged) sketches: RefCell<Vec<SketchWidgets>>,
+        /// The part of the text in full ink.
+        pub(in crate::ui::paged) focus: UnitFocus,
+        /// Typewriter scrolling.
+        pub(super) holds_line: Cell<bool>,
         /// Handlers on objects that outlive the widget.
         pub(super) connections: RefCell<Vec<(glib::Object, glib::SignalHandlerId)>>,
     }
@@ -161,6 +171,8 @@ pub(super) mod imp {
                 heads: RefCell::default(),
                 title_marks: RefCell::default(),
                 sketches: RefCell::default(),
+                focus: UnitFocus::default(),
+                holds_line: Cell::new(false),
                 connections: RefCell::default(),
             }
         }
@@ -209,6 +221,22 @@ pub(super) mod imp {
     impl ScrollableImpl for PagedView {}
 
     impl WidgetImpl for PagedView {
+        fn realize(&self) {
+            self.parent_realize();
+            if let Some(method) = self.input_method.get() {
+                method.set_client_widget(Some(&*self.obj()));
+            }
+        }
+
+        /// An input method such as IBus keeps its client widget alive, and this
+        /// widget keeps the method: the two part when the page leaves the window.
+        fn unrealize(&self) {
+            if let Some(method) = self.input_method.get() {
+                method.set_client_widget(None::<&gtk::Widget>);
+            }
+            self.parent_unrealize();
+        }
+
         /// Any size will do: the desk is as wide as the window and scrolls.
         fn measure(&self, _: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
             (0, 0, -1, -1)
@@ -347,10 +375,40 @@ impl PagedView {
         self.imp().theme.set(theme);
         let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
         self.pages().borrow_mut().set_look(theme, page);
+        self.forget_heads();
+        self.mark_stale();
+    }
+
+    /// Has the headings set again at the next [`PagedView::sync_heads`].
+    fn forget_heads(&self) {
         for head in self.imp().heads.borrow_mut().iter_mut() {
             head.heading = None;
         }
-        self.mark_stale();
+    }
+
+    /// Leaves the characters of `unit` in full ink and dims the others; `None` dims
+    /// nothing. The change fades with `fades`, which must not follow an edit.
+    pub(super) fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
+        let focus = &self.imp().focus;
+        let was_on = focus.is_on();
+        focus.set(self, unit, fades);
+        if focus.is_on() != was_on {
+            self.forget_heads();
+            self.sync_heads();
+        }
+    }
+
+    /// Turns typewriter scrolling on or off. Turning it on brings the line of the
+    /// caret to its place; turning it off leaves the page where it is.
+    pub(super) fn hold_line(&self, holds: bool) {
+        if self.imp().holds_line.replace(holds) == holds {
+            return;
+        }
+        if holds {
+            self.reveal(Reveal::Caret);
+        } else {
+            self.queue_allocate();
+        }
     }
 
     fn connect_buffer(&self) {
@@ -505,6 +563,9 @@ impl PagedView {
         let caret = self.caret_spot();
         if is_first {
             self.start_at_page_of(caret);
+            if imp.holds_line.get() && imp.reveal.get().is_none() {
+                imp.reveal.set(Some(Reveal::Caret));
+            }
         }
         // Old pages do not know the place of the new caret: at the end of a chapter
         // it would be taken for the start of the next. `sync` asks again.
@@ -525,7 +586,12 @@ impl PagedView {
         // that can set a chapter and move the pages.
         self.keep_anchor(left, top);
         imp.placing.set(true);
-        configure(&imp.vadjustment, top, desk.height(pages), height);
+        configure(
+            &imp.vadjustment,
+            top,
+            self.desk_height(&desk, pages, height),
+            height,
+        );
         configure(&imp.hadjustment, left, desk.width(), width);
         imp.placing.set(false);
         self.place_heads(&desk);
@@ -550,6 +616,32 @@ impl PagedView {
         });
     }
 
+    /// How far the window can scroll: to the end of the desk, and with typewriter
+    /// scrolling as far as the last line needs to reach its place.
+    fn desk_height(&self, desk: &Desk, pages: usize, height: f64) -> f64 {
+        let below = if self.imp().holds_line.get() {
+            typewriter::room_below(height)
+        } else {
+            0.0
+        };
+        desk.height(pages) + below
+    }
+
+    /// The top of the window that shows chapter `index`, whose pages are set: its
+    /// first page, or its first line at the place where the line is held.
+    fn top_of_chapter(&self, desk: &Desk, pages: &mut BookPages, index: usize, height: f64) -> f64 {
+        let first = pages.first_page(index);
+        let start = Spot {
+            offset: pages.pieces(first).0,
+            upstream: false,
+        };
+        let line = self.imp().holds_line.get().then(|| pages.place(start));
+        match line.flatten() {
+            Some(line) => top_holding(&self.area_of(desk, line), height),
+            None => desk.top_showing(first, height),
+        }
+    }
+
     /// The scroll value of the window and the number of pages, once the chapters
     /// it shows are set.
     fn place_window(
@@ -572,17 +664,22 @@ impl PagedView {
                 None => kept,
                 Some(Reveal::Chapter(index)) => {
                     moved |= pages.set(index);
-                    desk.top_showing(pages.first_page(index), height)
+                    self.top_of_chapter(desk, &mut pages, index, height)
                 }
-                Some(Reveal::Caret) => match pages.place(caret) {
+                Some(shows @ (Reveal::Caret | Reveal::CaretInView)) => match pages.place(caret) {
                     Some(place) => {
                         let area = self.area_of(desk, place);
-                        reveal(kept, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                        if shows == Reveal::Caret && self.imp().holds_line.get() {
+                            top_holding(&area, height)
+                        } else {
+                            reveal(kept, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                        }
                     }
                     None => kept,
                 },
             };
-            let last = (desk.height(pages.page_count()) - height).max(0.0);
+            let last = self.desk_height(desk, pages.page_count(), height) - height;
+            let last = last.max(0.0);
             let value = value.clamp(0.0, last);
             let visible = desk.pages_in(value..value + height, pages.page_count());
             let end = visible.end.max(visible.start + 1) - 1;
@@ -611,7 +708,7 @@ impl PagedView {
     fn place_across(&self, desk: &Desk, width: f64, wanted: Option<Reveal>, caret: Spot) -> f64 {
         let last = (desk.width() - width).max(0.0);
         let kept = (self.imp().middle.get() * desk.width() - width / 2.0).clamp(0.0, last);
-        if last == 0.0 || wanted != Some(Reveal::Caret) {
+        if last == 0.0 || !matches!(wanted, Some(Reveal::Caret | Reveal::CaretInView)) {
             return kept;
         }
         let Some(place) = self.pages().borrow_mut().place(caret) else {
@@ -670,17 +767,19 @@ impl PagedView {
     fn place_on_desk(&self, desk: &Desk, spot: Spot) -> Option<Area> {
         let imp = self.imp();
         let anchor = imp.anchor.get();
+        let window = f64::from(self.height());
         let (area, moved) = {
             let mut pages = self.pages().borrow_mut();
             let before = Self::top_of(desk, &pages, anchor);
             let place = pages.place(spot);
             let after = Self::top_of(desk, &pages, anchor);
-            let moved = (before != after).then(|| (after, desk.height(pages.page_count())));
+            let height = self.desk_height(desk, pages.page_count(), window);
+            let moved = (before != after).then_some((after, height));
             (place.map(|place| self.area_of(desk, place)), moved)
         };
         if let Some((top, height)) = moved {
             let placing = imp.placing.replace(true);
-            configure(&imp.vadjustment, top, height, f64::from(self.height()));
+            configure(&imp.vadjustment, top, height, window);
             imp.placing.set(placing);
             self.queue_allocate();
         }
@@ -722,6 +821,11 @@ impl PagedView {
         self.reveal(Reveal::Caret);
     }
 
+    /// Brings the caret into view when it is out of it, and holds no line.
+    pub(super) fn keep_caret_in_view(&self) {
+        self.reveal(Reveal::CaretInView);
+    }
+
     /// Brings the first page of chapter `index` to the middle of the window, or to
     /// its top when the page is taller.
     ///
@@ -761,9 +865,10 @@ impl PagedView {
             let view = weak.upgrade()?;
             let desk = view.imp().desk.get()?;
             let height = f64::from(view.height());
-            let pages = view.pages().borrow();
-            let last = (desk.height(pages.page_count()) - height).max(0.0);
-            let top = desk.top_showing(pages.first_page(index), height);
+            let mut pages = view.pages().borrow_mut();
+            let top = view.top_of_chapter(&desk, &mut pages, index, height);
+            let last = view.desk_height(&desk, pages.page_count(), height) - height;
+            let last = last.max(0.0);
             Some(top.clamp(0.0, last))
         };
         let weak = self.downgrade();
@@ -879,7 +984,8 @@ impl PagedView {
             }
             head.label.set_visible(!heading.is_empty());
             head.label.set_text(&heading.text());
-            let look = pages.typesetter().head_attributes(heading);
+            let ink = self.imp().theme.get().head_ink(self.imp().focus.is_on());
+            let look = pages.typesetter().head_attributes(heading, ink);
             if let Some(marks) = self.imp().title_marks.borrow().get(&chapter) {
                 title_marks::add_to(&look, heading, marks, &self.imp().theme.get());
             }
@@ -995,6 +1101,12 @@ impl PagedView {
         });
         imp.blink.replace(Some(source));
     }
+}
+
+/// The top of the window that has the middle of `line` where typewriter scrolling
+/// holds it, in whole pixels.
+fn top_holding(line: &Area, height: f64) -> f64 {
+    typewriter::top_holding(line.y + line.height / 2.0, height).round()
 }
 
 /// Gives `slot` the range and the value of one direction of the window.

@@ -362,6 +362,18 @@ impl PagedView {
     /// Puts the caret at `spot` and shows it. The other end of the selection stays
     /// where it is with `extend`.
     pub(super) fn place_caret(&self, spot: Spot, extend: bool) {
+        self.set_caret(spot, extend);
+        self.show_caret();
+    }
+
+    /// The same for a place under the pointer: it is in the window already, and
+    /// typewriter scrolling must not take the text away from under the hand.
+    pub(super) fn point_caret(&self, spot: Spot, extend: bool) {
+        self.set_caret(spot, extend);
+        self.keep_caret_in_view();
+    }
+
+    fn set_caret(&self, spot: Spot, extend: bool) {
         let buffer = self.buffer();
         let place = buffer.iter_at_offset(i32::try_from(spot.offset).unwrap_or(i32::MAX));
         if extend {
@@ -372,7 +384,6 @@ impl PagedView {
         // The buffer told of the move, which forgot these two.
         self.imp().upstream.set(spot.upstream);
         self.imp().column.set(None);
-        self.show_caret();
         self.announce_placeholder(spot.offset);
     }
 
@@ -418,7 +429,9 @@ impl PagedView {
         };
         let place = gdk::Rectangle::new(x as i32, y as i32, 1, height as i32);
         popover.set_parent(self);
-        popover.set_pointing_to(Some(&self.text().area.within(&place)));
+        let area = self.text().area.upgrade();
+        let place = area.map_or(place, |area| area.within(&place));
+        popover.set_pointing_to(Some(&place));
         popover.connect_closed(|popover| {
             // GTK still uses the popover while it closes, and an entry of a menu
             // finds its action through the parent.

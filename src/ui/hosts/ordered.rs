@@ -66,6 +66,11 @@ impl<T: Keyed> Ordered<T> {
         self.items.iter()
     }
 
+    /// The items in canonical order, to change what is not their id, owner or order.
+    pub(in crate::ui) fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.items.iter_mut()
+    }
+
     /// How many items are registered.
     pub(in crate::ui) fn len(&self) -> usize {
         self.items.len()

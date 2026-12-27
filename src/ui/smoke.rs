@@ -5,11 +5,14 @@ mod author_tools;
 mod bookshelf;
 #[cfg(feature = "cards")]
 mod cards;
+mod closed_book;
 mod continuous_editor;
 mod editor_modules;
 mod failure;
 mod fast_input;
 mod find;
+#[cfg(feature = "focus-mode")]
+mod focus_mode;
 mod hosts;
 pub(super) mod keyboard;
 mod launch;
@@ -140,6 +143,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     continuous_editor::run_all();
     fast_input::run_all();
     new_page::run_all();
+    closed_book::run_all();
     page_kinds::run_all();
     author_tools::run_all();
     snapshots::run_all();
@@ -152,6 +156,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     save_failure::run_all();
     #[cfg(feature = "page-views")]
     page_views::run_all();
+    #[cfg(feature = "focus-mode")]
+    focus_mode::run_all();
     preferences::run_all();
     page_look::run_all();
     window.close();

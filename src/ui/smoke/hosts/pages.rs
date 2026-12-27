@@ -50,7 +50,7 @@ fn text(view: &ManuscriptView, area: &PageArea) -> PageText {
         rename: Rc::new(|_, _| ()),
         dismiss_sketch: Rc::new(|_| ()),
         menu: gio::Menu::new(),
-        area: area.clone(),
+        area: area.downgrade(),
     }
 }
 

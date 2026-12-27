@@ -2740,7 +2740,7 @@ Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that t
 
 **Limits.** While the size is not 100 %, a change of the text size in the system settings is taken at the next start or at the next choice in Preferences. The first start and the page of a missing library, which come before the main window, keep the size of the system.
 
-**Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there.
+**Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there. What was tried after is under "The crash of the smoke in CI" below.
 
 ## Milestone 13: the book format is frozen (2026-12-27)
 
@@ -2868,9 +2868,45 @@ The first run of the Flatpak on the pull request (`e1f1156`) failed: the smoke o
 
 After the import from NEO (PR #87) was joined, the loose cards have one owner: the import writes `document::LooseCard` with the header writer of the Corkboard, and its own type, writer and count are gone. A core test opens an imported book and finds its loose cards. On that build 1306 core tests plus 4 integration tests, 487 application unit tests with `cards`, Clippy for the default build and `cards`, the smoke of the `cards` build in English and Italian, and the keyboard parts `library` and `structure` pass.
 
+After the fix of the closed book (PR #93) and Focus Mode (PR #88) were joined, the scenario of a closed book also uses the board, moves a chapter to the loose cards and adds an idea: nothing of it stays in memory. The smoke of the sheets measured the page 100 ms after a change of zoom: on a loaded machine the layout was not finished, and 2 of 12 runs failed. It now waits until the height of the page rests, with the same limits: 8 of 8 runs pass it with six at the same time.
+
 **Not run here.** The smokes of the `fixture` and `page-views` builds (CI runs them), the Flatpak, the release profile, real GNOME on Wayland, Orca, and a drag on a touch screen.
 
 **Next step.** The other lanes of wave 14-1; the scenes on the cards come with Milestone 14S.
+
+## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
+
+Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entries of the main menu that mockup 12 has and the build had not.
+
+**Changes.**
+- *An optional module,* `focus-mode`, off by default at build time and in a library, without dependency on another module. While it is off nothing of it is registered and the page behaves as before.
+- *Focus Mode* (Shift+Ctrl+F, main menu, Preferences) leaves the paragraph or the sentence of the caret in full ink and dims the rest, chapter heads and scene breaks included. `crates/stesura-core/src/sentence.rs` finds the sentence, with the abbreviations that smart typography knows. `src/ui/unit_focus.rs` paints half of the sheet colour over the rest, which gives `page.ink-dim` exactly: no text is coloured or laid out again. In high contrast a bar stands beside the unit instead.
+- *Typewriter Scrolling* (main menu, Preferences) keeps the line of the caret at 45 % of the window after an edit and after a key, with room below the last line. A click and the wheel leave the page where it is.
+- Both work in the continuous view and in the page views, and are kept on the computer (`page-look.toml`).
+- *A fifth host,* `src/ui/hosts/aid_host.rs`: a module registers a writing aid, which starts with each book and stops with it.
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the row that chooses between paragraph and sentence; reminders keep their colour, because they ask for attention; the first lines of a book stand higher than 45 %, where the page starts.
+
+**The page that moved by itself.** The owner reported it twice (pull requests 72 and 74). The scroll of this module runs only while Typewriter Scrolling is on. The window smoke writes at the top and at the bottom of the window, with the module off and with it on and both switches off, and checks that the page stays. The scenarios of those two reports, which write after a new chapter, still pass in the builds without the module and with it.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1252 plus 4 integration tests, and 1265 plus 4 with all features. The 513 application unit tests with all features: three failed at first (two lists of the shortcut table, and a colour that the style sheet held twice), were corrected and passed on their own; the other 510 were not run again. The application smoke of the default build, of `focus-mode` and of `cards,page-views,focus-mode`; the first equals its golden file and the second has a new one. The keyboard smoke of the same three builds, in 37.8, 39.6 and 56.3 s of the 60 s allowed. Clippy with `-D warnings` for the default build, `focus-mode` alone and all features; rustfmt; the Python contract tests. New smoke scenarios read the page from its picture: the unit in ink, the rest dimmed, the line at 45 % in every frame that is drawn, a new chapter that starts there, a click that moves nothing.
+
+**Mockup check.** `tests/capture_mockups.py --only 04,12,21,22,focus-paragraph` on the debug build with `cards,page-views,focus-mode`, in the development container: Xvfb, 1440 x 900, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04 | Deviation fixed | The scene break was not dimmed; now it is. The sentence of the caret, the rest, the chapter head and the caret at 45 % match. The drop cap and the ornament of the mockup are not in the continuous page, as before; the caret is in another sentence |
+| 12 | CANON GAP | Focus Mode with Shift+Ctrl+F, Typewriter Scrolling with its check mark and Fullscreen, in that order, match. The other entries that differ have their decisions of 2026-12-26 |
+| 21 | Matches for this module | Focus Mode has its row and switch. The modules of the other lanes are not delivered yet |
+| 22 | CANON GAP | Typewriter Scrolling has its row. The row Focus Mode is not in the mockup; decision of 2026-12-27, assumed |
+
+**Not run.** The Flatpak (CI), Orca, real GNOME on Wayland, a real input method. The bar of high contrast was not seen on a screen: unit tests cover where it stands.
+
+**Merge with main (2026-12-27).** The keyboard smoke is in parts now, so the steps of this module are the part `focus-mode`, which takes 4.1 s here. The times above are of the run in one piece.
+
+**A key that came too early.** The keyboard smoke of the release build failed once in CI at the menu of an unknown word ([job](https://github.com/paolo-santucci/stesura/actions/runs/52049462304/job/160936997700)), and passed twelve times here. The report gave the entries of that menu the name of the text, which reports the focus while the menu opens, so the script could press Return before an entry had the focus. That is the reading of the two reports, not a failure repeated here. The entries report `text-menu` now, and the scripts wait for it.
+
+**Next step.** The other lanes of wave 14-1.
 
 ## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
 
@@ -2895,3 +2931,69 @@ Requirement IDs: IMP-04, FR-34 (in part), ADR-07, AD-11. Scope: `docs/specs/lp-2
 **Limits.** Only invented libraries were imported: no library written by a running NEO was available here. The folder chooser through the portal, Orca and a real GNOME session were not tried. Goals, loose cards and pictures show when their lanes are done.
 
 **Next step.** The goals of an imported book once the Goals lane is merged; then 15-B and 15-C.
+
+## Milestone 13: the crash of the smoke in CI (2026-12-27)
+
+Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Follows the point left open in the checkpoint of the interface size.
+
+**Result: the crash did not come back, and its cause is not known.** Three smokes ended with a segmentation fault in CI: the Italian one on `6082922`, and `cards` and `page-views` on `819d603`, in the same run.
+
+**What was tried.**
+
+| Where | Code | Runs | Crashes |
+|---|---|---|---|
+| CI, 16 machines, one or two smokes at a time ([run](https://github.com/paolo-santucci/stesura/actions/runs/52045283133)) | `2ae0296` and the change to the report of the keyboard smoke, `cards,page-views` | 227 smokes | 0 |
+| CI, 8 machines ([run](https://github.com/paolo-santucci/stesura/actions/runs/52049310757)) | `819d603`, the commit of two of the crashes, `cards` and `page-views` | 154 smokes | 0 |
+| Development container, three at a time | `819d603`, `cards,page-views` | 15 smokes | 0 |
+| Development container, four at a time, the machine busy | application of `2d063c8`: start on a new library, close the window | 1,979 | 0 |
+| Development container, four at a time | the same: start, new book, type, close within a second, read the file | 683 | 0 |
+
+**What is known.**
+- Of the first crash the log shows every scenario passed and the process closing. The other two came 10.3 and 8.0 s after the last line on the error stream, about as long as the rest of a normal run takes: a crash at the end too is likely, but not proven.
+- A debugger stopped at `exit` shows threads that still live then: those of the Mesa software renderer, which draws without a graphics card, the idle threads of GLib, and the one of dconf. A race between one of them and the end of the process fits what was seen. It is a guess: no stack of the crash exists.
+- The application has one `unsafe` block, the call to `setlocale` at the start.
+
+**What it means for the text.** At the end of a session the books are written before the process ends, so a crash there comes after the last save. The last row of the table checks it: each run read its words back from the file. No word was missing in 683 runs. A crash while writing can lose what was typed since the last save, 800 ms after the last change; the files are replaced atomically.
+
+**What stays in place.** `.github/crash-trace.sh` prints the stack of every thread at the next crash in CI. The workflow of the repeated runs was temporary and is not in `main`. Ending the process without the exit handlers would probably hide such a crash; it was not done, because it would hide its cause as well.
+
+## Milestone 13: the candidate for the user test (2026-12-27)
+
+The candidate is `2d063c8`, `main` after pull request 86. It has the whole of Milestone 13, and of Milestone 14 only the reading of a fenced block as one piece.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52050277422), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52049304158) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`, kept until 27 March 2027. The bundle was not installed outside CI, and its checksum was not verified here: the network of the session refuses the artifact store.
+
+**Open in Milestone 13.** MC-01 and the owner's check on real GNOME, Orca included, for Milestones 12 and 13 ([owner-check-2.md](docs/testing/owner-check-2.md)); MC-02 for the donation address and STO-11.
+
+**Next step.** The owner's check on the candidate; Milestones 14 and 15 go on beside it.
+
+## Milestone 13: a closed book leaves the memory (2026-12-27)
+
+Requirement IDs: none; it concerns the memory of a long session. Reported by the Goals lane, which counted listeners of closed books in the window smoke.
+
+**The fault was real in the application.** Closing a book freed its editing session, but not its page: about 851 of its 864 widgets and its text stayed until the application ended. Widgets held each other in circles, through signal handlers that kept a strong reference to the structure that owns the widget.
+
+| A book of 10 chapters, about 40,000 words | After opening it once | After opening and closing it 16 times |
+|---|---|---|
+| Before | 212 MB | 304 MB, about 6 MB more each time |
+| After | 202 MB | 204 MB, still from the sixth time on |
+
+Resident memory of one run each, debug build of the default features, development container, Xvfb; the measuring code is not in the repository.
+
+**Changes.**
+- The handlers of the binder, of the project page, of Go To, of the rename popover and of the save banner hold their owner weakly. `ProjectPage` and `GoToPopover` are shared through an `Rc` and are no longer cloned.
+- The place where the page views are drawn is a weak reference in `PageText`: it holds the view, and the view held it.
+- The page views part from the input method when they leave the window. With IBus, which GNOME uses, the method kept the page and the page kept the method. CI found it: the development container has no IBus. It was repeated here with the IBus module unpacked beside the build, failing before and passing after.
+- The menu of a chapter row leaves its list when the binder ends. A `GtkListBox` that is freed with a popover still in it never finishes.
+- `look::connect_changed` forgets its listener when the widget is freed.
+
+**The test.** The window smoke has a new scenario, `src/ui/smoke/closed_book.rs`: it closes a book that was only read, then one that was worked on twice with every module on, every view and every page layout, and fails if the session, the page, a widget or the text is still there. It failed before each part of the correction, the page views last. A new handler that holds its owner strongly makes it fail again.
+
+**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The smoke of `cards,page-views,focus-mode` ran with IBus too.
+
+**The keyboard smoke that failed now and then** at `win.remove-personal-word`, also on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)). The report shows that GTK gives the focus to its own first entry of the menu and the page then moves it to the entry of the word; the script waited for any entry, so its Return could come between the two. The entry of the word has a name now, `word-menu`, and the scripts wait for it. The failure itself could not be repeated here at will, before or after, so the cause is a reading of the order in the report.
+
+**Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
+
+**Next step.** A new candidate for the user test with this correction.

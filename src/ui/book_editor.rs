@@ -184,7 +184,7 @@ impl ConsistencyStats {
 ///
 /// Cloning a handle shares the widget, so the struct holds no `RefCell`.
 pub(super) struct Page {
-    pub(super) project: ProjectPage,
+    pub(super) project: Rc<ProjectPage>,
     pub(super) view: ManuscriptView,
     /// What holds the view, and the pages of a module while they are shown.
     pub(super) area: PageArea,
@@ -858,7 +858,7 @@ impl BookEditor {
             .collect();
         let theme = view.theme();
         let mut heads = self.heads.borrow_mut();
-        heads.set_look(&theme, view.scale());
+        heads.set_look(&theme, view.head_ink(), view.scale());
         heads.place(&placements, f64::from(theme.pad_top), theme.body_px);
     }
 

@@ -39,7 +39,13 @@ fn stops_no_sentence(text: &str, language: &str) -> bool {
     let last = word.rsplit('.').next().unwrap_or_default();
     let is_short = last.chars().count() <= 1;
     let is_number = last.chars().all(|c| c.is_ascii_digit());
-    is_short || is_number || abbreviations(language).contains(&word.as_str())
+    is_short || is_number || is_abbreviation(&word, language)
+}
+
+/// Whether `word`, in lower case and without its last full stop, is an abbreviation
+/// that a sentence commonly goes on after.
+pub(crate) fn is_abbreviation(word: &str, language: &str) -> bool {
+    abbreviations(language).contains(&word)
 }
 
 /// The abbreviations of a language that a sentence commonly goes on after, in lower

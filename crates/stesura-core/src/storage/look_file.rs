@@ -3,7 +3,7 @@
 
 use super::root::Root;
 use super::settings_file;
-use crate::page_look::{InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
+use crate::page_look::{FocusUnit, InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -36,6 +36,12 @@ struct LookFile {
     show_marks: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     interface_size: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    focus_mode: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    focus_unit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    typewriter_scrolling: Option<bool>,
 }
 
 impl From<LookFile> for PageLook {
@@ -43,6 +49,7 @@ impl From<LookFile> for PageLook {
     fn from(file: LookFile) -> Self {
         let plain = Self::default();
         let width = file.page_width.as_deref().and_then(PageWidth::from_id);
+        let focus_unit = file.focus_unit.as_deref().and_then(FocusUnit::from_id);
         Self {
             profile: file.profile.as_deref().and_then(PageProfile::from_id),
             text_size: file.text_size.map_or(plain.text_size, TextSize::new),
@@ -56,6 +63,11 @@ impl From<LookFile> for PageLook {
                 .interface_size
                 .and_then(InterfaceSize::from_percent)
                 .unwrap_or(plain.interface_size),
+            focus_mode: file.focus_mode.unwrap_or(plain.focus_mode),
+            focus_unit: focus_unit.unwrap_or(plain.focus_unit),
+            typewriter_scrolling: file
+                .typewriter_scrolling
+                .unwrap_or(plain.typewriter_scrolling),
         }
     }
 }
@@ -73,6 +85,9 @@ impl From<PageLook> for LookFile {
             smart_typography: Some(look.smart_typography),
             show_marks: Some(look.show_marks),
             interface_size: Some(look.interface_size.percent()),
+            focus_mode: Some(look.focus_mode),
+            focus_unit: Some(look.focus_unit.id().to_owned()),
+            typewriter_scrolling: Some(look.typewriter_scrolling),
         }
     }
 }
@@ -141,7 +156,7 @@ impl DeviceSettings {
 #[cfg(test)]
 mod tests {
     use super::DeviceSettings;
-    use crate::page_look::{InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
+    use crate::page_look::{FocusUnit, InterfaceSize, PageLook, PageProfile, PageWidth, TextSize};
     use crate::Error;
     use std::fs;
 
@@ -165,6 +180,9 @@ mod tests {
                 look.smart_typography = false;
                 look.show_marks = true;
                 look.interface_size = InterfaceSize::ALL[3];
+                look.focus_mode = true;
+                look.focus_unit = FocusUnit::Sentence;
+                look.typewriter_scrolling = true;
             })
             .unwrap();
         assert_eq!(written.profile, Some(PageProfile::Night));

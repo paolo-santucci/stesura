@@ -27,11 +27,11 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
     let headings: Vec<ChapterHeading> = (1..)
         .zip(&opened.manifest.chapters)
         .map(|(number, chapter)| ChapterHeading {
-            bookmark: chapter.title.as_ref().map_or_else(
+            bookmark: Some(chapter.title.as_ref().map_or_else(
                 || format!("Chapter {number}"),
                 |title| format!("Chapter {number} – {title}"),
-            ),
-            number: format!("Chapter {number}"),
+            )),
+            number: Some(format!("Chapter {number}")),
             title: chapter.title.clone(),
         })
         .collect();

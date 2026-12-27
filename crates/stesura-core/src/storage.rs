@@ -48,6 +48,7 @@ mod start_file;
 mod structural_command;
 mod toml_doc;
 
+pub use crate::page_kind::ChapterKind;
 pub use book_copy::CopiedBooks;
 pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
@@ -68,7 +69,7 @@ pub use load_report::{
     TomlSource, UnknownKeys,
 };
 pub use look_file::DeviceSettings;
-pub use manifest::{Book, BookFormat, Chapter, ChapterKind, Manifest};
+pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
@@ -158,7 +159,7 @@ impl OpenedBook {
         Ok(chapter.body().visible_text())
     }
 
-    fn chapter_index(&self, id: Uuid) -> Result<usize> {
+    pub(crate) fn chapter_index(&self, id: Uuid) -> Result<usize> {
         self.manifest
             .chapters
             .iter()
@@ -250,14 +251,16 @@ impl Library {
         self.books.join(id.to_string())
     }
 
-    /// The words of book `id`, counted as the open book counts them.
+    /// The words of book `id`, counted as the open book counts them: only the
+    /// pages of the story.
     ///
     /// # Errors
     /// Those of [`Library::load`].
     pub fn book_words(&self, id: Uuid) -> Result<usize> {
         let book = self.load(id)?;
-        let chapters = Manuscript::from_book(&book)?.outline();
-        Ok(chapters.iter().map(|chapter| chapter.words).sum())
+        let pages = Manuscript::from_book(&book)?.outline();
+        let story = pages.iter().filter(|page| page.role.kind.tells_story());
+        Ok(story.map(|page| page.words).sum())
     }
 
     /// The same library with a place for its locks on this device, used only when
@@ -559,7 +562,8 @@ fn read_chapters(
         #[cfg(test)]
         CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
         let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
-        chapters.push(parse_chapter(chapter.id, chapter.title.clone(), &source));
+        chapters
+            .push(parse_chapter(chapter.id, chapter.title.clone(), &source).of_kind(chapter.kind));
         baseline.record(file, Some(source));
     }
     let names = BookDir::Manuscript.read_names(book_dir)?;

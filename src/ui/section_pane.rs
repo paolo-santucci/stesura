@@ -81,6 +81,7 @@ impl SectionTools {
             }
         });
         this.follow_offers();
+        this.refresh();
         this
     }
 
@@ -132,7 +133,13 @@ impl SectionTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let is_beside = editor.page().hosts.views.visible() != STRUCTURE;
+        // A Part and the pages at the front and at the back have no sections.
+        let has_sections = page_place::caret(&editor).is_some_and(|caret| {
+            let session = editor.session().borrow();
+            let role = session.manuscript().role_of(caret.chapter);
+            role.is_some_and(|role| role.kind.tells_story())
+        });
+        let is_beside = has_sections && editor.page().hosts.views.visible() != STRUCTURE;
         self.add_row.set_visible(is_beside);
         let Some(face) = self.face() else {
             return;
@@ -245,12 +252,9 @@ fn sections_at_caret(editor: &BookEditor) -> Option<ChapterSections> {
     let caret = page_place::caret(editor)?;
     let session = editor.session().borrow();
     let manuscript = session.manuscript();
-    let mut chapters = manuscript.chapters().iter();
-    let index = chapters.position(|chapter| chapter.id() == caret.chapter)?;
     let chapter = manuscript.outline_of(caret.chapter)?;
     let current = chapter.section_at(caret.offset);
     Some(ChapterSections {
-        number: index + 1,
         current: current.map(|section| section.place.index),
         chapter,
     })

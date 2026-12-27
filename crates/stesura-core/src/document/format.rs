@@ -204,7 +204,7 @@ impl ChapterDocument {
             self.body().ending()
         };
         let body = Body::new(self.body().first_section(), blocks, ending)?;
-        let document = ChapterDocument::new(self.id(), self.title().map(str::to_owned), body);
+        let document = self.with_body(body)?;
         Ok((document != *self).then_some((document, restyled)))
     }
 }

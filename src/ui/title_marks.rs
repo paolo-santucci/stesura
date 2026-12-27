@@ -32,17 +32,11 @@ pub(super) fn add_to(
     marks: &[TitleMark],
     theme: &PageTheme,
 ) {
-    let Some(title) = &heading.title else {
-        return;
-    };
-    // The title starts after the number and the line break.
-    let title_start = heading.number.len() + 1;
-    let byte = |scalar: usize| {
-        let mut starts = title.char_indices().map(|(start, _)| start);
-        title_start + starts.nth(scalar).unwrap_or(title.len())
-    };
     let channel = |value: f32| (value * f32::from(u16::MAX)).round() as u16;
     for mark in marks {
+        let Some(bytes) = title_bytes(heading, &mark.range) else {
+            continue;
+        };
         let look = search_hit_look(theme, mark.current);
         let colour = look.background;
         let (red, green, blue) = (
@@ -63,9 +57,48 @@ pub(super) fn add_to(
             added.push(pango::AttrColor::new_foreground(red, green, blue).into());
         }
         for mut attribute in added {
-            attribute.set_start_index(u32::try_from(byte(mark.range.start)).unwrap_or(u32::MAX));
-            attribute.set_end_index(u32::try_from(byte(mark.range.end)).unwrap_or(u32::MAX));
+            attribute.set_start_index(u32::try_from(bytes.start).unwrap_or(u32::MAX));
+            attribute.set_end_index(u32::try_from(bytes.end).unwrap_or(u32::MAX));
             attributes.insert(attribute);
         }
+    }
+}
+
+/// Where the scalars `range` of the title are in the bytes of [`Heading::text`].
+/// `None` for a page that shows no title.
+fn title_bytes(heading: &Heading, range: &Range<usize>) -> Option<Range<usize>> {
+    let title = heading.title.as_ref()?;
+    // The title is the last line, after the number of the pages that have one.
+    let first = heading.text().len() - title.len();
+    let byte = |scalar: usize| {
+        let mut starts = title.char_indices().map(|(start, _)| start);
+        first + starts.nth(scalar).unwrap_or(title.len())
+    };
+    Some(byte(range.start)..byte(range.end))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn marked(number: Option<&str>, title: &str, range: Range<usize>) -> String {
+        let heading = Heading {
+            number: number.map(str::to_owned),
+            title: Some(title.to_owned()),
+        };
+        let bytes = title_bytes(&heading, &range).expect("a title");
+        heading.text()[bytes].to_owned()
+    }
+
+    #[test]
+    fn a_hit_in_a_title_is_marked_with_and_without_a_number_over_it() {
+        assert_eq!(marked(Some("Chapter One"), "Perché no", 7..9), "no");
+        // The only chapter of a story, or an unnumbered one, has its title alone.
+        assert_eq!(marked(None, "Perché no", 7..9), "no");
+    }
+
+    #[test]
+    fn a_page_without_a_title_has_no_place_for_a_mark() {
+        assert_eq!(title_bytes(&Heading::default(), &(0..2)), None);
     }
 }

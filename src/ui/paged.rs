@@ -156,8 +156,9 @@ impl PageSurface for PagedSurface {
             end.x - start.x
         };
         Some(gdk::Rectangle::new(
-            start.x as i32,
-            start.y as i32,
+            // The nearest pixel: a line can fall a hair short of a whole one.
+            start.x.round() as i32,
+            start.y.round() as i32,
             width.max(1.0) as i32,
             start.height as i32,
         ))

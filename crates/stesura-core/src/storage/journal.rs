@@ -312,7 +312,7 @@ pub(in crate::storage) fn state_after(
             .find(|write| write.file == BookFile::Chapter(entry.id))
             .and_then(|write| write.after.as_deref());
         if let Some(text) = written {
-            chapters.push(parse_chapter(entry.id, entry.title.clone(), text));
+            chapters.push(parse_chapter(entry.id, entry.title.clone(), text).of_kind(entry.kind));
             continue;
         }
         let kept = opened

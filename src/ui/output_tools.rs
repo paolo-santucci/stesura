@@ -56,7 +56,7 @@ impl BookSnapshot {
             &self.title,
             &self.language,
             &self.settings,
-            &output_text::headings(&self.titles),
+            &output_text::headings(&self.manuscript.page_roles(), &self.titles),
         )
     }
 }

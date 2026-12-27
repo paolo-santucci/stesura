@@ -16,6 +16,10 @@ use crate::ui::hosts::slots::ROW_MENU;
 
 /// Order of "Rename" inside the `edit` group.
 const RENAME_ORDER: u32 = 100;
+/// Order of "Page Kind…" inside the `edit` group.
+const KIND_ORDER: u32 = 200;
+/// Order of the numbering of the Parts inside the `edit` group.
+const NUMBERING_ORDER: u32 = 300;
 /// Order of "Move Up" inside the `order` group.
 const MOVE_UP_ORDER: u32 = 100;
 /// Order of "Move Down" inside the `order` group.
@@ -23,20 +27,24 @@ const MOVE_DOWN_ORDER: u32 = 200;
 
 /// The row menu host with the shell's own entries registered: Rename in the
 /// `edit` group (the action opens the rename popover for the caret's chapter,
-/// which the row has just taken), then Move Up and Move Down in `order`.
+/// which the row has just taken), Page Kind… and the numbering of the Parts, then Move Up and Move Down in `order`.
 ///
 /// # Panics
 ///
-/// Never in a shipped build: the three actions are rows of the shortcut table,
+/// Never in a shipped build: the actions are rows of the shortcut table,
 /// and a missing row or a duplicate id is a programmer error that the tests of
 /// this module catch.
 fn shell_host() -> MenuHost {
     let host = MenuHost::new(ROW_MENU);
-    host.add(
-        "edit",
-        table_entry(SHORTCUTS, "win.rename-chapter", RENAME_ORDER, false),
-    )
-    .expect("the shell entries of the row menu are unique and its group exists");
+    for (action, order, hide) in [
+        ("win.rename-chapter", RENAME_ORDER, false),
+        ("win.page-kind", KIND_ORDER, false),
+        // Only on a Part: the action is disabled on every other page.
+        ("win.number-by-part", NUMBERING_ORDER, true),
+    ] {
+        host.add("edit", table_entry(SHORTCUTS, action, order, hide))
+            .expect("the shell entries of the row menu are unique and its group exists");
+    }
     for (action, order) in [
         ("win.move-chapter-up", MOVE_UP_ORDER),
         ("win.move-chapter-down", MOVE_DOWN_ORDER),
@@ -79,7 +87,28 @@ impl RowMenu {
     pub(super) fn popup_at(&self, rect: &gdk::Rectangle) {
         self.popover.set_pointing_to(Some(rect));
         self.popover.popup();
+        // GTK chooses the item to focus by its place, and one that was hidden when
+        // the menu was last open has none yet: it would take the focus from Rename.
+        if let Some(first) = first_item(self.popover.upcast_ref()) {
+            first.grab_focus();
+        }
     }
+}
+
+/// The first item of the menu that is there to use, in the order of the model.
+fn first_item(parent: &gtk::Widget) -> Option<gtk::Widget> {
+    let mut next = parent.first_child();
+    // Depth first: the items are inside the sections of the menu.
+    while let Some(child) = next {
+        if child.css_name() == "modelbutton" && child.is_visible() && child.is_sensitive() {
+            return Some(child);
+        }
+        if let Some(found) = first_item(&child) {
+            return Some(found);
+        }
+        next = child.next_sibling();
+    }
+    None
 }
 
 #[cfg(test)]
@@ -126,12 +155,15 @@ mod tests {
     }
 
     #[test]
-    fn the_shell_registers_rename_then_the_order_group_with_two_hidden_when_disabled_entries() {
+    fn the_shell_registers_the_page_then_the_order_group() {
         let host = shell_host();
         assert_eq!(
             host.sections(),
             [
-                ("edit", vec!["win.rename-chapter"]),
+                (
+                    "edit",
+                    vec!["win.rename-chapter", "win.page-kind", "win.number-by-part"]
+                ),
                 (
                     "order",
                     vec!["win.move-chapter-up", "win.move-chapter-down"]
@@ -142,7 +174,11 @@ mod tests {
         assert_eq!(
             items(host.model()),
             [
-                vec![(String::from("win.rename-chapter"), None)],
+                vec![
+                    (String::from("win.rename-chapter"), None),
+                    (String::from("win.page-kind"), None),
+                    (String::from("win.number-by-part"), hidden.clone()),
+                ],
                 vec![
                     (String::from("win.move-chapter-up"), hidden.clone()),
                     (String::from("win.move-chapter-down"), hidden),
@@ -167,9 +203,9 @@ mod tests {
         host.add("export", fixture_entry()).unwrap();
         let ids: Vec<_> = host.sections().iter().map(|(id, _)| *id).collect();
         assert_eq!(ids, ["edit", "order", "export"]);
-        // Page Kind, Export Chapter and Move to Darlings stay absent until their milestone.
+        // Export Chapter and Move to Darlings stay absent until their milestone.
         let actions: Vec<_> = items(host.model()).concat();
-        assert_eq!(actions.len(), 4);
+        assert_eq!(actions.len(), 6);
         assert_eq!(host.remove_owner(Owner::Feature("fixture")), 1);
         let ids: Vec<_> = host.sections().iter().map(|(id, _)| *id).collect();
         assert_eq!(ids, ["edit", "order"]);

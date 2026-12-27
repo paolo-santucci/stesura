@@ -70,7 +70,6 @@ pub(crate) enum BookDir {
 
 impl BookDir {
     /// Every folder the baseline tracks.
-    #[cfg(test)]
     pub(crate) const ALL: [Self; 4] = [
         Self::Manuscript,
         Self::Sections,

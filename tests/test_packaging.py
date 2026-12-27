@@ -16,7 +16,7 @@ APP_ID = "io.github.paolosantucci.Stesura"
 INSTALL = ROOT / "data/install.sh"
 LICENCES = ROOT / "data/licenses"
 FONTS = ROOT / "data/fonts"
-LICENCE_TEXTS = ("README.md", "crates.txt", "musl.txt", "typst-crates.txt", "typst-fonts.txt")
+LICENCE_TEXTS = ("README.md", "crates.txt", "musl.txt", "neo.txt", "typst-crates.txt", "typst-fonts.txt")
 DICTIONARIES = ROOT / "crates/stesura-core/dictionaries"
 
 

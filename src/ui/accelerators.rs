@@ -22,6 +22,8 @@ pub(super) enum Scope {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Section {
     General,
+    /// The keys of the bookshelf, which its `keys` lists.
+    Library,
     Editing,
     Format,
     Chapters,

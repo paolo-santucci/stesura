@@ -56,7 +56,7 @@ fn offered(registry: &FeatureRegistry) -> Vec<&'static FeatureDescriptor> {
 /// Looks `msgid` up in the application catalog. The msgids belong to the
 /// descriptors, which the core keeps free of translation, so the lookup cannot
 /// take a literal; each descriptor marks its msgids for the template.
-fn translated(msgid: &str) -> String {
+pub(in crate::ui) fn translated(msgid: &str) -> String {
     gettextrs::dgettext(TEXT_DOMAIN, msgid)
 }
 

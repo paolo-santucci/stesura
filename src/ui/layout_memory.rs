@@ -71,8 +71,21 @@ impl LayoutMemory {
         if layout == *before {
             return;
         }
-        match self.device.set_window_layout(&layout) {
-            Ok(()) => *kept = Some(layout),
+        // The library and other windows have entries of their own there: only the zooms
+        // of this book's layouts are changed.
+        let written = self.device.change_window_layout(|on_disk| {
+            on_disk.book_pane = layout.book_pane;
+            on_disk.margin_pane = layout.margin_pane;
+            on_disk.page_layout.clone_from(&layout.page_layout);
+            for (id, _) in page.hosts.pages.zooms() {
+                match layout.zooms.get(id) {
+                    Some(zoom) => on_disk.zooms.insert(id.to_owned(), *zoom),
+                    None => on_disk.zooms.remove(id),
+                };
+            }
+        });
+        match written {
+            Ok(written) => *kept = Some(written),
             Err(error) => eprintln!("{}", error_text::message(&error)),
         }
     }

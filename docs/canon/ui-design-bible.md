@@ -70,7 +70,7 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
 | `mark.footnote` | superscript numeral, `page.ornament` | |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
-| `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
+| `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. On a drop cap the mark is as high as the large letter. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
 | `mark.spelling` | Pango error underline, libadwaita error colour for the sheet's lightness: `#c30000` on Paper, `#ff938c` in Night | On request only (spellcheck is on demand). Never under the word being typed. |
 
 ### 4.3 Typography (EDT-04, EDT-06, "Immediate typography")
@@ -374,7 +374,12 @@ Generated covers (COV-01; mockup 29, approved by the owner on 26 December 2026).
 | Colours | One base hue from the seed, a neighbour or its opposite, one accent; about seven covers in ten are dark, as in NEO. These colours belong to the picture and are not page or chrome tokens |
 | Ink | White on a dark picture, near-black on a light one; a veil where the picture is busy |
 
-Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts need the SEC-02 licence check before bundling, as in section 4.3.
+Two differences from NEO: the picture is 2:3, and the framed layout keeps its title clear of the frame. A screenplay has a typed cover on card stock with two brass brads (SCR-01). The cover fonts are in the bundle with their licences (`data/fonts/README.md`).
+
+<!-- CANON GAP (LIB-03, mockups 18 and 19): the mockups do not show how to command a shelf. Decision: 2026-12-26, assumed: the heading of a shelf is a flat menu button with a small arrow (Rename, Move Up, Move Down, Remove Shelf). A book has the same commands in its context menu and on keys as by drag. -->
+<!-- CANON GAP (LIB-06, 6.6): the covers are zoomable, with no sizes given. Decision: 2026-12-26, assumed: 75, 100, 125, 150, 175 and 200 % of 140 px, on the zoom keys of the page and in the main menu; titles and word counts keep their size. -->
+<!-- CANON GAP (LIB-04): when the system trash refuses the folder of the library, as the portal does today, the deleted book goes to `deleted-books` in the library, and a toast says so. Decision: 2026-12-26, assumed; asked to the owner. -->
+<!-- CANON GAP (LIB-06): no mockup shows a missing library folder or a library in the hidden folder of the sandbox. Decision: 2026-12-26, assumed: an `AdwStatusPage` with Try Again and Choose Folder…; an `AdwBanner` with Choose Folder…. -->
 
 ### 6.7 Notes, placeholders and Darlings
 
@@ -427,6 +432,9 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
 <!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. Typewriter Scrolling comes with Milestone 14 and is absent. -->
 <!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->
+
+<!-- CANON GAP (LIB-01, mockup 20): the mockup shows one of the four pages. Decision: 2026-12-26, assumed: name, first view, look of the page and folder, in this order, each with Continue and the dots; the fonts are the six of Preferences cut to three, and the last page has Choose Later in the sandbox only. -->
+<!-- CANON GAP (LIB-01, LIB-06, mockup 21): the rows of the first start in Preferences. Decision: 2026-12-26, assumed: General has the group Books with Library Folder and Begin New Books in the Outline. -->
 
 ## 7. Motion
 

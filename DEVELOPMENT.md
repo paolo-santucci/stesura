@@ -2512,6 +2512,36 @@ Requirement IDs: UX-05, UX-06, UX-07, UX-10, EDT-01, EDT-02, EDT-04, EDT-06, EDT
 
 **Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
 
+## Milestone 13 library mockup check: the folder, the first start and the bookshelf (2026-12-26)
+
+Requirement IDs: LIB-01, LIB-02, LIB-03, LIB-04 (without Duplicate), LIB-06, COV-01, STO-04, STO-12, PKG-04, OPT-02, OPT-04, UX-11 (LP Milestone 13, lanes 13-A, 13-B and 13-C; gaps G-22 and G-23). The owner asked to implement the remaining milestones directly (2026-12-26). The owner's check of Milestone 12 on real GNOME was not made and stays open.
+
+**The library folder (13-A).** The first start proposes `Stesura` in the documents of the author; in the sandbox the folder comes from the file chooser portal. `start.toml`, in the settings of the device, remembers it. Preferences changes it: Stesura says that the books stay where they are and offers to copy them. A folder that is not there gives a page with Try Again and Choose Folder…, and no new library is made in its place. A library of an earlier build, in the hidden folder of the sandbox, opens as before, with a banner that offers a visible folder. The shelf and the open book are read again every 10 seconds and when the window gets the focus; an open book without unsaved text takes the new version, and one with unsaved text goes through the choice that existed already.
+
+**The first start (13-B).** Four pages: name, first view of a new book, look of the page with a live sample, folder. Every page can be passed with Enter. The choices are in Preferences afterwards.
+
+**The bookshelf (13-C).** Shelves with names, search by title and author, details, rename, a new cover, a deletion with Undo. Books and shelves move by drag, by menu and by key. A new book opens at once, untitled. Ctrl+Plus, Ctrl+Minus and Ctrl+0, also in the main menu, give the covers one of six sizes from 75 % to 200 %, which `window.toml` keeps for this computer, beside the zoom of the page layouts; no milestone had this part of LIB-06. The covers are a port of `covers.js` of NEO at `f559fd1` (MIT): the same seed gives the same cover, and the title is real text. `shelves.toml` keeps the shelves; `docs/FILE-FORMAT.md` describes it, `author`, `cover_seed` and `deleted-books/`.
+
+**Point T-1, the portal.** Observed in the installed Flatpak in CI ([run](https://github.com/paolo-santucci/stesura/actions/runs/51989274931), commit `cd5b364`, `flatpak/check-portal-folder.py`): in a folder of the document portal an atomic replacement works, a saved book is read back, and a change from outside is seen. Read in the source of xdg-desktop-portal and GLib, versions 1.18 to 1.22 of the first: `flock` answers ENOSYS there, so the lock of a book falls back to a local one, which does not hold against another computer; inotify does not see a change from outside, hence the 10 seconds; the trash portal refuses such a folder. The deleted book then goes to `deleted-books` in the library, and a toast says so.
+
+**Open for the owner.** LIB-04 and STO-12 say that a book stays in the library when the trash is not available. The build keeps it in `deleted-books` instead. The question is with the owner; the requirements were not changed.
+
+**Means of capture.** `tests/capture_mockups.py --only 18,19,20` on Xvfb, X11 without a window manager, in the development container: 1440 x 900 for the shelf, 660 x 640 for the first start, debug build, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 18 | CANON GAP | Header, shelves, tiles, covers and word counts match. The heading of a shelf has a small arrow that opens its commands (bible 6.6). Absent because they come later: New screenplay (Milestone 14S), the goal bar (Milestone 14). The seeds differ, so the covers do |
+| 19 | CANON GAP | As 18, in the dark scheme |
+| 20 | CANON GAP | Heading, sample, two rows, Continue and dots match. The fonts are those the owner decided, not those of the mockup; the other three pages have no mockup (bible 6.9) |
+
+Mockup 29 was compared with one build, not kept, that drew the covers from the seeds of the mockup: the seven pictures and the seven type layouts are the same. The lower part of the second row was outside the window.
+
+**Evidence.** Development container, debug build, synthetic data. The application smoke has two new scenarios: Bookshelf (new, rename, cover, shelves, order, search, zoom, delete, Undo, a change from outside) and Start (first start, next start, missing library, another folder). The keyboard smoke makes a book with the button and with Ctrl+N, opens one, searches, and recovers a save. It found a defect: Escape left the focus nowhere useful when the search closed; now it goes to the book that was found. 424 application unit tests, Clippy with `-D warnings`, rustfmt and the Python contract tests passed. The core tests ran in CI. The scenarios were written after the code they test and, apart from that defect, were not seen to fail.
+
+**Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script.
+
+**Next step.** The owner's answer about deleted books and the review of the pull request.
+
 ## Find and Replace (Milestone 13-E, 2026-12-26)
 
 Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/specs/lp-20261226-m13-m15-clarification.md` §4. The owner's check of Milestone 12 on real GNOME, which the plan asks for before Milestone 13, is **not done and stays open**; the owner chose to go ahead without it.
@@ -2541,7 +2571,9 @@ Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/s
 
 **Known limits.** Typing over a selected hit takes two Undo steps, as typing over any selection does in this build. Below 600 sp the bar opens only from the keyboard.
 
-**Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
+**Merge with main (2026-12-27).** Lanes 13-F, 13-H and the library lane (pull requests 80 and 76) are merged in. The page views now have a drop cap, which no mark of a hit covered: a hit on the first words of a chapter has a mark behind the large letter too, in the size of the letter, and the letter takes the ink of the hit. Seen in captures of a `page-views` build, not covered by an automatic test. The owner allowed the merge of the pull requests of the remaining milestones once their checks pass (2026-12-27).
+
+**Next step.** The other lanes of Milestone 13.
 
 ## Milestone 13-E mockup check (2026-12-26)
 
@@ -2549,4 +2581,4 @@ Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/s
 
 | Mockup | Result | Detail |
 |---|---|---|
-| 10 | CANON GAP | Regions, order, labels, the number in the field, the two rows and the pressed search button match. One more button, the menu Search Options (Match Case, Whole Words), which the scope asks for and the mockup does not have; decision of 2026-12-26, assumed. The accent is that of the system, as the bible asks. In the continuous view the mark is as high as the line, not as the letters. The drop cap comes with lane 13-F |
+| 10 | CANON GAP | Regions, order, labels, the number in the field, the two rows and the pressed search button match. One more button, the menu Search Options (Match Case, Whole Words), which the scope asks for and the mockup does not have; decision of 2026-12-26, assumed. The accent is that of the system, as the bible asks. In the continuous view the mark is as high as the line, not as the letters. Captured again after the merge of main on 2026-12-27, with the page font of lane 13-F: the same result. The drop cap is not in the continuous page, a limit of that lane; the page views have it |

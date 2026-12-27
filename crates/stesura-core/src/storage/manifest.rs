@@ -1,5 +1,6 @@
 //! Manifest types of `book.toml` and the rules that make a manifest valid.
 
+use super::book_details::author_name;
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use super::{chapter_file, chapter_title};
 use crate::{Error, Result};
@@ -31,6 +32,12 @@ pub struct Book {
     pub language: String,
     pub format: BookFormat,
     pub restart_numbering_by_part: bool,
+    /// The name on the cover and the title page; absent for an anonymous book.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// The seed of the generated cover; absent, the identifier of the book decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_seed: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,12 +55,14 @@ pub struct Manifest {
     pub chapters: Vec<Chapter>,
 }
 
-const BOOK_KEYS: [&str; 5] = [
+const BOOK_KEYS: [&str; 7] = [
     "id",
     "title",
     "language",
     "format",
     "restart_numbering_by_part",
+    "author",
+    "cover_seed",
 ];
 const CHAPTER_KEYS: [&str; 4] = ["id", "kind", "title", "file"];
 
@@ -194,6 +203,19 @@ impl Manifest {
         {
             book.insert("restart_numbering_by_part", value(restart));
         }
+        match &self.book.author {
+            Some(author) => set_string(book, "author", author),
+            None => {
+                book.remove("author");
+            }
+        }
+        let seed = self.book.cover_seed.map(i64::from);
+        if book.get("cover_seed").and_then(Item::as_integer) != seed {
+            match seed {
+                Some(seed) => book.insert("cover_seed", value(seed)),
+                None => book.remove("cover_seed"),
+            };
+        }
         let listed = document
             .get_mut("chapters")
             .and_then(Item::as_array_of_tables_mut)
@@ -243,7 +265,7 @@ impl Manifest {
     /// Checks every rule a manifest must satisfy on its own, without a disk.
     ///
     /// The rules are: the supported schema version, a
-    /// non-empty chapter list, unique chapter IDs, a
+    /// non-empty chapter list, an author name that is already normalised, unique chapter IDs, a
     /// file name derived from the ID (`manuscript/<id>.md`) and a stored title
     /// that is already normalised. That the book ID matches its directory
     /// depends on the disk and is checked by the caller that read the file.
@@ -253,6 +275,10 @@ impl Manifest {
     /// Returns [`Error::InvalidBook`] for the first violated rule.
     pub fn validate(&self) -> Result<()> {
         if self.schema_version != SCHEMA_VERSION || self.chapters.is_empty() {
+            return Err(Error::InvalidBook);
+        }
+        if !matches!(author_name(self.book.author.as_deref()), Ok(name) if name == self.book.author)
+        {
             return Err(Error::InvalidBook);
         }
         // Each chapter ID must appear once; the set remembers those seen.

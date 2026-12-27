@@ -8,7 +8,7 @@ use gtk::{graphene, gsk};
 
 use super::chapter::Piece;
 use super::geometry::{Area, Desk};
-use super::typeset::{pixels, Typesetter};
+use super::typeset::{pixels, Initial, Typesetter};
 use super::view::PagedView;
 use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
@@ -122,13 +122,24 @@ impl PagedView {
                 snapshot.append_color(&colour, &rect(from, y, to - from, height));
             }
         }
-        let hits = [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start, 0));
+        // The large initial has a mark of its own size, not that of its first line.
+        let initial = piece.set.initial.as_ref();
+        let initial = initial.filter(|_| piece.lines.start == 0);
+        let after = initial.map_or(0, |initial| initial.shown);
         let letters = typesetter.letter_height();
+        let hits =
+            [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start, after));
+        let mark = initial.map(|initial| initial_mark(piece, initial, letters));
+        let marked = [SEARCH_HIT, SEARCH_CURRENT]
+            .map(|tag| mark.filter(|_| !self.tagged(tag, start..start + after).is_empty()));
         let behind = |&((from, to), (y, height)): &((f64, f64), (f64, f64))| {
             rect(from, y + (height - letters) / 2.0, to - from, letters)
         };
-        for (spans, current) in hits.iter().zip([false, true]) {
+        for ((spans, initial), current) in hits.iter().zip(&marked).zip([false, true]) {
             let look = page_theme::search_hit_look(theme, current);
+            if let Some(mark) = initial {
+                snapshot.append_color(&look.background, mark);
+            }
             for span in spans {
                 snapshot.append_color(&look.background, &behind(span));
             }
@@ -146,18 +157,15 @@ impl PagedView {
         let origin = graphene::Point::new(piece.set.inset as f32, piece.origin as f32);
         snapshot.translate(&origin);
         snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
-        if let Some(initial) = piece
-            .set
-            .initial
-            .as_ref()
-            .filter(|_| piece.lines.start == 0)
-        {
+        let own_ink = page_theme::search_hit_look(theme, true).ink;
+        if let Some(initial) = initial {
+            let ink = own_ink.filter(|_| marked[1].is_some());
             snapshot.translate(&graphene::Point::new(0.0, initial.top as f32));
-            snapshot.append_layout(&initial.layout, &gdk_colour(theme.ink));
+            snapshot.append_layout(&initial.layout, &ink.unwrap_or(gdk_colour(theme.ink)));
         }
         snapshot.restore();
         // The letters of the hit the author is at, once more in their own colour.
-        if let Some(ink) = page_theme::search_hit_look(theme, true).ink {
+        if let Some(ink) = own_ink {
             for span in &hits[1] {
                 snapshot.push_clip(&behind(span));
                 snapshot.save();
@@ -275,6 +283,24 @@ fn selected_spans(
         spans.push((from, right.max(from)));
     }
     spans
+}
+
+/// The mark of a search behind the large `initial` of `piece`: from the top of the
+/// `letters` of the first line, with the same space around the ink at the bottom and
+/// the left, and up to the text beside it.
+fn initial_mark(piece: &Piece<'_>, initial: &Initial, letters: f64) -> graphene::Rect {
+    let ink = initial.layout.pixel_extents().0;
+    let (left, top) = (f64::from(ink.x()), f64::from(ink.y()));
+    let (line, height) = piece.line_box(0);
+    let letters_top = line + (height - letters) / 2.0;
+    let ink_top = piece.origin + initial.top + top;
+    let space = (ink_top - letters_top).max(0.0);
+    rect(
+        piece.set.inset + left - space,
+        ink_top - space,
+        pixels(initial.room.width()) - left + space,
+        f64::from(ink.height()) + 2.0 * space,
+    )
 }
 
 /// Paints the line under a misspelled word, over the bottom of its letters.

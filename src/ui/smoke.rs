@@ -16,6 +16,7 @@ mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+mod neo_import;
 mod new_page;
 mod output;
 mod page_kinds;
@@ -131,6 +132,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     failure_smoke::run(&app)?;
     launch::run()?;
     bookshelf::run(&app)?;
+    neo_import::run(&app)?;
     start::run()?;
     hosts::run();
     alignment::run();

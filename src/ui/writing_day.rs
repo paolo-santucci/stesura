@@ -19,6 +19,11 @@ impl Calendar for SystemCalendar {
     }
 }
 
+/// The writing day at `seconds` since the epoch, in the local time zone.
+pub(super) fn writing_day_of(seconds: i64) -> Option<CutDate> {
+    Some(moment_of(&glib::DateTime::from_unix_local(seconds).ok()?)?.day)
+}
+
 /// The moment of `time` with the writing day it falls in.
 fn moment_of(time: &glib::DateTime) -> Option<Moment> {
     // By the clock on the wall: a day of 23 or 25 hours starts at four too.

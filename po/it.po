@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:08+0000\n"
+"POT-Creation-Date: 2026-12-27 03:55+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -345,10 +345,14 @@ msgid "New Shelf…"
 msgstr "Nuovo scaffale…"
 
 #: src/ui/bookshelf.rs
+msgid "Import From NEO…"
+msgstr "Importa da NEO…"
+
+#: src/ui/bookshelf.rs
 msgid "New"
 msgstr "Nuovo"
 
-#: src/ui/bookshelf.rs
+#: src/ui/bookshelf.rs src/ui/neo_import/report_dialog.rs
 msgctxt "window title"
 msgid "Library"
 msgstr "Libreria"
@@ -370,7 +374,7 @@ msgstr "In scrittura"
 msgid "Create your first book."
 msgstr "Crea il tuo primo libro."
 
-#: src/ui/bookshelf/commands.rs
+#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr "Senza titolo"
@@ -413,7 +417,7 @@ msgid "Language"
 msgstr "Lingua"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/start/change.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Annulla"
@@ -847,7 +851,7 @@ msgstr "tagliato il {date}"
 msgid "Restore"
 msgstr "Ripristina"
 
-#: src/ui/darling_tools.rs
+#: src/ui/darling_tools.rs src/ui/neo_import/report_text.rs
 msgid "Darlings"
 msgstr "Darlings"
 
@@ -997,6 +1001,14 @@ msgstr ""
 #: src/ui/error_text.rs
 msgid "This snapshot is incomplete or damaged."
 msgstr "Questa istantanea è incompleta o danneggiata."
+
+#: src/ui/error_text.rs
+msgid ""
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
+msgstr ""
+"Questa cartella non è una libreria di NEO. Scegli la cartella «NEO Library». "
+"Non è stato modificato nulla."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1253,8 +1265,7 @@ msgstr "Termina sprint"
 msgid "Start a Sprint…"
 msgstr "Inizia uno sprint…"
 
-#: src/ui/goals/popover.rs
-msgctxt "sprint"
+#: src/ui/goals/popover.rs src/ui/neo_import/report_text.rs
 msgid "Words"
 msgstr "Parole"
 
@@ -1484,6 +1495,327 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margine · {chapter}"
 
+#: src/ui/neo_import.rs
+msgid "Choose the Folder “NEO Library”"
+msgstr "Scegli la cartella «NEO Library»"
+
+#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
+#: src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Scegli"
+
+#: src/ui/neo_import.rs
+msgid "Nothing to Import"
+msgstr "Niente da importare"
+
+#: src/ui/neo_import.rs src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr "_Chiudi"
+
+#: src/ui/neo_import.rs
+msgid "Every book of this library is already here."
+msgstr "Tutti i libri di questa libreria sono già qui."
+
+#: src/ui/neo_import.rs
+msgid "This library has no book that Stesura can open."
+msgstr "In questa libreria non c’è nessun libro che Stesura possa aprire."
+
+#: src/ui/neo_import.rs
+msgid "Import From NEO?"
+msgstr "Importare da NEO?"
+
+#: src/ui/neo_import.rs
+msgctxt "button"
+msgid "_Import"
+msgstr "_Importa"
+
+#: src/ui/neo_import.rs
+msgid "The books on the shelf are complete. Import again to bring the others."
+msgstr ""
+"I libri sullo scaffale sono completi. Ripeti l’importazione per portare gli "
+"altri."
+
+#: src/ui/neo_import.rs
+msgid "The Import Is Not Complete"
+msgstr "L’importazione non è completa"
+
+#: src/ui/neo_import.rs
+msgid "{count} book will be copied to this library."
+msgid_plural "{count} books will be copied to this library."
+msgstr[0] "{count} libro sarà copiato in questa libreria."
+msgstr[1] "{count} libri saranno copiati in questa libreria."
+
+#: src/ui/neo_import.rs
+msgid "{count} book is already here and stays as it is."
+msgid_plural "{count} books are already here and stay as they are."
+msgstr[0] "{count} libro è già qui e resta com’è."
+msgstr[1] "{count} libri sono già qui e restano come sono."
+
+#: src/ui/neo_import.rs
+msgid ""
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
+msgstr ""
+"La libreria di NEO viene solo letta. Prima chiudi NEO, così le ultime "
+"modifiche sono salvate."
+
+#: src/ui/neo_import/progress_dialog.rs
+msgid "Importing From NEO"
+msgstr "Importazione da NEO"
+
+#: src/ui/neo_import/progress_dialog.rs
+msgctxt "button"
+msgid "_Stop"
+msgstr "_Interrompi"
+
+#: src/ui/neo_import/progress_dialog.rs
+msgid "Stopping after this book…"
+msgstr "Mi fermo dopo questo libro…"
+
+#: src/ui/neo_import/report_dialog.rs src/ui/preferences/general_page.rs
+msgid "Books"
+msgstr "Libri"
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Not Imported"
+msgstr "Non importati"
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Copy Report"
+msgstr "Copia il resoconto"
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Report copied"
+msgstr "Resoconto copiato"
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Something needs a look"
+msgstr "C’è qualcosa da controllare"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} Book Imported"
+msgid_plural "{count} Books Imported"
+msgstr[0] "{count} libro importato"
+msgstr[1] "{count} libri importati"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
+msgstr ""
+"La libreria di NEO è stata solo letta. Ciò per cui Stesura non ha un posto è "
+"conservato com’era, nella cartella «imported» di ogni libro."
+
+#: src/ui/neo_import/report_text.rs
+msgid "You stopped the import. Import again to bring the other books."
+msgstr "Hai interrotto l’importazione. Ripetila per portare gli altri libri."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages"
+msgstr "Pagine"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Sketches"
+msgstr "Tracce"
+
+#: src/ui/neo_import/report_text.rs src/ui/note_tools.rs
+#: src/ui/shortcuts_dialog.rs
+msgid "Notes"
+msgstr "Note"
+
+#: src/ui/neo_import/report_text.rs src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr "Segnaposto"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Cards Set Aside"
+msgstr "Schede messe da parte"
+
+#: src/ui/neo_import/report_text.rs src/ui/snapshot_tools.rs
+msgid "Snapshots"
+msgstr "Istantanee"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{here} here, {neo} in NEO"
+msgstr "{here} qui, {neo} in NEO"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Kept as in NEO. Stesura does not show it yet."
+msgstr "Conservato com’è in NEO. Stesura non lo mostra ancora."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages Without Text"
+msgstr "Pagine senza testo"
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO has no readable text for these pages: {pages}. They are empty here."
+msgstr ""
+"NEO non ha un testo leggibile per queste pagine: {pages}. Qui sono vuote."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Damaged File"
+msgstr "File danneggiato"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{file} cannot be read. It is kept as it was."
+msgstr "Non è possibile leggere {file}. È conservato com’era."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Formatting"
+msgstr "Formattazione"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"{count} text has something that Stesura cannot show. The original is kept."
+msgid_plural ""
+"{count} texts have something that Stesura cannot show. The originals are "
+"kept."
+msgstr[0] ""
+"{count} testo ha qualcosa che Stesura non può mostrare. L’originale è "
+"conservato."
+msgstr[1] ""
+"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali "
+"sono conservati."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages Outside the Book"
+msgstr "Pagine fuori dal libro"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"{count} page is in the folder of the book and not in the book. It is kept."
+msgid_plural ""
+"{count} pages are in the folder of the book and not in the book. They are "
+"kept."
+msgstr[0] ""
+"{count} pagina è nella cartella del libro ma non nel libro. È conservata."
+msgstr[1] ""
+"{count} pagine sono nella cartella del libro ma non nel libro. Sono "
+"conservate."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Placeholders Without a Place"
+msgstr "Segnaposto senza un posto"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} is no longer in the text. Its words are a note now."
+msgid_plural "{count} are no longer in the text. Their words are notes now."
+msgstr[0] "{count} non è più nel testo. Le sue parole ora sono una nota."
+msgstr[1] "{count} non sono più nel testo. Le loro parole ora sono note."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Completed Placeholders"
+msgstr "Segnaposto completati"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} was already completed in NEO. It is kept."
+msgid_plural "{count} were already completed in NEO. They are kept."
+msgstr[0] "{count} era già completato in NEO. È conservato."
+msgstr[1] "{count} erano già completati in NEO. Sono conservati."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Incomplete Snapshots"
+msgstr "Istantanee incomplete"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} snapshot lacks some text in NEO."
+msgid_plural "{count} snapshots lack some text in NEO."
+msgstr[0] "A {count} istantanea manca del testo in NEO."
+msgstr[1] "A {count} istantanee manca del testo in NEO."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Word Goal and Words of Each Day"
+msgstr "Obiettivo e parole di ogni giorno"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Cover Pictures"
+msgstr "Immagini di copertina"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Subtitle or Series"
+msgstr "Sottotitolo o serie"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Print and Manuscript Setup"
+msgstr "Impostazioni di stampa e del manoscritto"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Hidden Titles"
+msgstr "Titoli nascosti"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} page has a title that NEO does not show. It is kept."
+msgid_plural ""
+"{count} pages have a title that NEO does not show. They are kept."
+msgstr[0] "{count} pagina ha un titolo che NEO non mostra. È conservato."
+msgstr[1] "{count} pagine hanno un titolo che NEO non mostra. Sono conservati."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Page of a Bound Shelf"
+msgstr "Pagina di uno scaffale rilegato"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"In NEO this is a page of a shelf bound into one book. Here it is a book."
+msgstr ""
+"In NEO è una pagina di uno scaffale rilegato in un solo libro. Qui è un "
+"libro."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Already here. It was not changed."
+msgstr "È già qui. Non è stato modificato."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Its folder is missing or cannot be read."
+msgstr "La sua cartella manca o non è leggibile."
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"It could not be converted. It is kept in the folder “imported” of the "
+"library."
+msgstr ""
+"Non è stato possibile convertirlo. È conservato nella cartella «imported» "
+"della libreria."
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
+"the library."
+msgstr ""
+"Stesura non apre ancora le sceneggiature. È conservata nella cartella "
+"«imported» della libreria."
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"The cover of a bound shelf. It is kept in the folder “imported” of the "
+"library."
+msgstr ""
+"È la copertina di uno scaffale rilegato. È conservata nella cartella "
+"«imported» della libreria."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Words Added to the Spelling"
+msgstr "Parole aggiunte al dizionario"
+
+#: src/ui/neo_import/report_text.rs
+msgid "Kept in the folder “imported” of the library."
+msgstr "Conservato nella cartella «imported» della libreria."
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pen Names"
+msgstr "Pseudonimi"
+
+#: src/ui/neo_import/report_text.rs
+msgctxt "import"
+msgid "Bound Shelves"
+msgstr "Scaffali rilegati"
+
+#: src/ui/neo_import/report_text.rs
+msgid "{names}. Their books are here, one by one."
+msgstr "{names}. I loro libri sono qui, uno per uno."
+
 #: src/ui/note_popover.rs
 msgid "Esc returns to the text"
 msgstr "Esc torna al testo"
@@ -1491,10 +1823,6 @@ msgstr "Esc torna al testo"
 #: src/ui/note_popover.rs
 msgid "Resolve"
 msgstr "Risolvi"
-
-#: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
-msgid "Notes"
-msgstr "Note"
 
 #: src/ui/note_tools.rs
 msgctxt "a place in the book"
@@ -1814,10 +2142,6 @@ msgid "No open placeholders"
 msgstr "Nessun segnaposto aperto"
 
 #: src/ui/placeholder_tools.rs
-msgid "Placeholders"
-msgstr "Segnaposto"
-
-#: src/ui/placeholder_tools.rs
 msgid "{keys} leaves a reminder at the caret"
 msgstr "{keys} lascia un promemoria al cursore"
 
@@ -1866,11 +2190,6 @@ msgstr "Ancora nessuno"
 #: src/ui/preferences/backup_group.rs
 msgid "Choose the Backup Folder"
 msgstr "Scegli la cartella dei backup"
-
-#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
-msgstr "_Scegli"
 
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
@@ -1944,10 +2263,6 @@ msgstr "Comincia i nuovi libri dalla scaletta"
 #: src/ui/preferences/general_page.rs
 msgid "Otherwise a new book opens on its first page"
 msgstr "Altrimenti un nuovo libro si apre sulla prima pagina"
-
-#: src/ui/preferences/general_page.rs
-msgid "Books"
-msgstr "Libri"
 
 #: src/ui/preferences/page_page.rs
 msgid "Follow System"
@@ -2328,10 +2643,6 @@ msgid "It cannot be moved to the trash. The book stays as it is."
 msgstr "Non si può spostare nel cestino. Il libro resta com’è."
 
 #: src/ui/snapshot_tools.rs
-msgid "Snapshots"
-msgstr "Istantanee"
-
-#: src/ui/snapshot_tools.rs
 msgid "Taken by you"
 msgstr "Scattata da te"
 
@@ -2382,11 +2693,6 @@ msgid ""
 msgstr ""
 "Impossibile aprire la cartella {folder}. Collega il suo disco o scegli di "
 "nuovo la cartella. I tuoi libri non sono stati modificati."
-
-#: src/ui/start/change.rs
-msgctxt "button"
-msgid "_Close"
-msgstr "_Chiudi"
 
 #: src/ui/start/change.rs src/ui/welcome.rs
 msgid "Choose the Folder of Your Library"
@@ -2645,6 +2951,10 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgctxt "sprint"
+#~ msgid "Words"
+#~ msgstr "Parole"
 
 #, fuzzy
 #~ msgctxt "goals"

@@ -34,6 +34,7 @@ mod records;
 mod scene;
 pub(crate) mod section_blocks;
 pub(crate) mod section_identity;
+pub(crate) mod styled;
 pub use items::ItemLists;
 
 pub use records::{

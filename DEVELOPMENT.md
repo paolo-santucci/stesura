@@ -2860,6 +2860,8 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 
 **The sandbox in Italian.** The Flatpak workflow failed on `2344d29` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52050696888/job/160940805370)): the scenario of the goals compared English texts, and that job runs it in Italian. The application was right. The scenario now takes its texts from the catalogs; the whole smoke of the `cards,goals,page-views` build passes here in both languages.
 
+**After the import from NEO (`06326a2`) was joined:** 528 application and 1320 core unit tests with all features, Clippy for the default build and all features, the smoke of `goals` against its golden file, the Italian smoke and all parts of the keyboard smoke of `cards,goals,page-views`, and the contract tests passed here.
+
 **Next step.** The other modules of wave 14-1.
 
 ## Milestone 14 mockup check: goals and sprints (2026-12-27)
@@ -2876,3 +2878,27 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 | 27 | matches | Judged for the "today" count only: "Ch. 3 · 1,240 today · Saved" in the subtitle |
 
 The page of the sprint, the running sprint, the end of a sprint and the dialog have no approved mockup. They were captured and compared with the proposal: regions, order and labels are the same. The numbers in the dialog have no thousands separator, which the proposal draws.
+
+## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
+
+Requirement IDs: IMP-04, FR-34 (in part), ADR-07, AD-11. Scope: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 6.
+
+**Changes.**
+- *Engine.* The core module `neo` reads a library of NEO and never writes to it. It converts pages with their looks, titles and kinds, section and chapter sketches, notes pages, placeholders with their reminders, footnotes, alignment, LitRPG boxes, Darlings with their place, loose cards, snapshots, shelves, the name of the author and the words added to the spelling. Links are not followed, and names that lead out of a folder are refused.
+- *Nothing dropped in silence.* What Stesura has no place for is kept in `imported/`, in the book or in the library, and the report names it: word goals and daily counts, cover pictures, subtitle and series, print setup, pen names, bound shelves, screenplays, pages the book does not list, and the originals of texts that did not arrive whole. After the conversion each text is read back and compared with its source letter by letter.
+- *Counts on both sides.* The report compares words, pages, sketches, notes, placeholders, Darlings, loose cards and snapshots. Those of NEO are counted in its files, the others in the new book read back from disk.
+- *Again and again.* The identifiers follow from the names in NEO. A second import adds only new books. Each book appears with one rename, so a stop or a failure leaves whole books only.
+- *Interface.* Import From NEO… in the New menu of the library, a question with the number of books, progress with Stop, and the report with Copy Report. English and Italian.
+- *Format.* The new folder `imported/` is an addition: books of format version 2 stay as they are, and an older build ignores it. Backups and the copy to another library folder hold it. `loose/` is written for the first time, in the form agreed with the Corkboard lane.
+- *New dependency:* `serde_json`, because the files of NEO are JSON.
+- Two source checks changed: the one that forbade the name of the `loose/` folder is gone, because this milestone writes it; the one that forbids the vocabulary of a removed store leaves out the import, which reads the field names of NEO.
+
+**Decisions assumed** (reversible). The whole library is imported, with no choice of books. Snapshots arrive as taken by the author, so none is removed after 30 days. A page book of a bound shelf becomes a book of its own; the cover of one is kept as files. Sketches are not part of a snapshot here. Words are counted by the rules of Stesura on both sides, so a total can differ from the one NEO shows.
+
+**Evidence.** Development container, debug build, synthetic data: 1281 core tests with 3 of the long book, 461 application unit tests, the application smoke of the default build against its golden file, Clippy with `-D warnings`, rustfmt and the Python contract tests, before main was joined; the core tests and Clippy again after it. An invented library with one of everything arrives with equal counts, and its folder is the same byte for byte afterwards. A book with doubled identifiers, control characters and broken lists arrives too; writing that test found a doubled sketch that was lost and an indented line of verse in bold that did not come back, both fixed. The other builds, the Italian smoke and the keyboard smoke are left to CI.
+
+**Mockup check.** No mockup shows the import: recorded as "no mockup" and as a `CANON GAP` in the bible (6.6). The question and the report were captured from the debug build under Xvfb, in English (dark) and Italian (light), and looked at. The progress dialog was not captured: a small library ends before it can be seen.
+
+**Limits.** Only invented libraries were imported: no library written by a running NEO was available here. The folder chooser through the portal, Orca and a real GNOME session were not tried. Goals, loose cards and pictures show when their lanes are done.
+
+**Next step.** The goals of an imported book once the Goals lane is merged; then 15-B and 15-C.

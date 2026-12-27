@@ -30,6 +30,7 @@ mod disk_check;
 #[cfg(feature = "fixture")]
 mod fixture;
 mod goals_file;
+mod imported_book;
 mod item_file;
 mod item_headers;
 mod items;
@@ -60,6 +61,7 @@ pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
+pub(crate) use imported_book::{ImportedBook, LooseCard, OriginalFile};
 #[cfg(test)]
 pub(crate) use journal::fault as journal_fault;
 /// Arms the thread-local fault plan of the journal; the flush worker tests arm it on the worker thread.
@@ -80,6 +82,7 @@ pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
+pub(crate) use snapshots::ImportedSnapshot;
 pub use snapshots::{Snapshot, SnapshotId, SnapshotInfo, SnapshotKind, SnapshotList};
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
@@ -589,7 +592,7 @@ fn read_chapters(
     Ok(chapters)
 }
 
-fn chapter_title(title: Option<&str>) -> Result<Option<String>> {
+pub(crate) fn chapter_title(title: Option<&str>) -> Result<Option<String>> {
     match title.map(str::trim).filter(|title| !title.is_empty()) {
         Some(title) if title.chars().any(char::is_control) => Err(Error::InvalidTitle),
         Some(title) => Ok(Some(title.to_owned())),
@@ -604,7 +607,7 @@ fn prepared_file(parent: &Path, data: &[u8]) -> io::Result<tempfile::NamedTempFi
     Ok(temp)
 }
 
-fn chapter_file(id: Uuid) -> String {
+pub(crate) fn chapter_file(id: Uuid) -> String {
     format!("manuscript/{id}.md")
 }
 

@@ -97,7 +97,7 @@ impl GoalsPopover {
         });
         let sprint = is_running.then(|| {
             let meters = SprintMeters {
-                words: Meter::new(&pgettext("sprint", "Words")),
+                words: Meter::new(&gettext("Words")),
                 time: Meter::new(&pgettext("sprint", "Time")),
             };
             content.append(&heading(&pgettext("goals", "Sprint")));
@@ -254,7 +254,7 @@ impl StartPage {
 
         let kind = adw::ToggleGroup::builder().homogeneous(true).build();
         for (name, label) in [
-            (BY_WORDS, pgettext("sprint", "Words")),
+            (BY_WORDS, gettext("Words")),
             (BY_TIME, pgettext("sprint", "Time")),
         ] {
             kind.add(adw::Toggle::builder().name(name).label(label).build());

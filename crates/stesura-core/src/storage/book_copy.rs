@@ -1,6 +1,7 @@
 //! Copying the books of one library into another, for the author who chooses
 //! another folder. The source is only read; a book arrives complete or not at all.
 
+use super::imported_book::IMPORTED;
 use super::{directory, durable_create, sync_directory, Library};
 use crate::{Error, Result};
 use std::fs;
@@ -28,7 +29,8 @@ pub struct CopiedBooks {
 
 impl Library {
     /// Copies every book of `source` that this library does not have, and each
-    /// settings file it does not have. Nothing of `source` is changed and nothing
+    /// settings file and each folder of `imported/` it does not have. Nothing of
+    /// `source` is changed and nothing
     /// here is replaced.
     ///
     /// Each book is copied under its lock into a staging directory and appears
@@ -69,8 +71,32 @@ impl Library {
                 }
             }
         }
+        self.copy_kept_originals(&source.root.join(IMPORTED))?;
         sync_directory(&self.root)?;
         Ok(result)
+    }
+
+    /// Copies each folder of `from` that the `imported/` folder here does not have.
+    fn copy_kept_originals(&self, from: &Path) -> Result<()> {
+        if !fs::symlink_metadata(from).is_ok_and(|entry| entry.is_dir()) {
+            return Ok(());
+        }
+        let to = self.root.join(IMPORTED);
+        fs::create_dir_all(&to)?;
+        directory(&to)?;
+        for entry in fs::read_dir(from)? {
+            let entry = entry?;
+            let target = to.join(entry.file_name());
+            let is_left_over = entry.file_name().as_encoded_bytes().starts_with(b".");
+            if is_left_over || !entry.file_type()?.is_dir() || fs::symlink_metadata(&target).is_ok()
+            {
+                continue;
+            }
+            let stage = tempfile::tempdir_in(&to)?;
+            copy_directory(&entry.path(), stage.path())?;
+            fs::rename(stage.path(), target)?;
+        }
+        Ok(sync_directory(&to)?)
     }
 }
 

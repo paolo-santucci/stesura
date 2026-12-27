@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:20+0000\n"
+"POT-Creation-Date: 2026-12-27 03:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -343,10 +343,14 @@ msgid "New Shelf…"
 msgstr ""
 
 #: src/ui/bookshelf.rs
-msgid "New"
+msgid "Import From NEO…"
 msgstr ""
 
 #: src/ui/bookshelf.rs
+msgid "New"
+msgstr ""
+
+#: src/ui/bookshelf.rs src/ui/neo_import/report_dialog.rs
 msgctxt "window title"
 msgid "Library"
 msgstr ""
@@ -368,7 +372,7 @@ msgstr ""
 msgid "Create your first book."
 msgstr ""
 
-#: src/ui/bookshelf/commands.rs
+#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr ""
@@ -410,7 +414,7 @@ msgid "Language"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/start/change.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -820,7 +824,7 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: src/ui/darling_tools.rs
+#: src/ui/darling_tools.rs src/ui/neo_import/report_text.rs
 msgid "Darlings"
 msgstr ""
 
@@ -935,6 +939,12 @@ msgstr ""
 
 #: src/ui/error_text.rs
 msgid "This snapshot is incomplete or damaged."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
 
 #: src/ui/error_text.rs
@@ -1152,8 +1162,7 @@ msgstr ""
 msgid "Start a Sprint…"
 msgstr ""
 
-#: src/ui/goals/popover.rs
-msgctxt "sprint"
+#: src/ui/goals/popover.rs src/ui/neo_import/report_text.rs
 msgid "Words"
 msgstr ""
 
@@ -1359,16 +1368,311 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr ""
 
+#: src/ui/neo_import.rs
+msgid "Choose the Folder “NEO Library”"
+msgstr ""
+
+#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
+#: src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "Nothing to Import"
+msgstr ""
+
+#: src/ui/neo_import.rs src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "Every book of this library is already here."
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "This library has no book that Stesura can open."
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "Import From NEO?"
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgctxt "button"
+msgid "_Import"
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "The books on the shelf are complete. Import again to bring the others."
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "The Import Is Not Complete"
+msgstr ""
+
+#: src/ui/neo_import.rs
+msgid "{count} book will be copied to this library."
+msgid_plural "{count} books will be copied to this library."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import.rs
+msgid "{count} book is already here and stays as it is."
+msgid_plural "{count} books are already here and stay as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import.rs
+msgid ""
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
+msgstr ""
+
+#: src/ui/neo_import/progress_dialog.rs
+msgid "Importing From NEO"
+msgstr ""
+
+#: src/ui/neo_import/progress_dialog.rs
+msgctxt "button"
+msgid "_Stop"
+msgstr ""
+
+#: src/ui/neo_import/progress_dialog.rs
+msgid "Stopping after this book…"
+msgstr ""
+
+#: src/ui/neo_import/report_dialog.rs src/ui/preferences/general_page.rs
+msgid "Books"
+msgstr ""
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Not Imported"
+msgstr ""
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Copy Report"
+msgstr ""
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Report copied"
+msgstr ""
+
+#: src/ui/neo_import/report_dialog.rs
+msgid "Something needs a look"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} Book Imported"
+msgid_plural "{count} Books Imported"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "You stopped the import. Import again to bring the other books."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Sketches"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs src/ui/note_tools.rs
+#: src/ui/shortcuts_dialog.rs
+msgid "Notes"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs src/ui/placeholder_tools.rs
+msgid "Placeholders"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Cards Set Aside"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs src/ui/snapshot_tools.rs
+msgid "Snapshots"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{here} here, {neo} in NEO"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Kept as in NEO. Stesura does not show it yet."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages Without Text"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO has no readable text for these pages: {pages}. They are empty here."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Damaged File"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{file} cannot be read. It is kept as it was."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Formatting"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"{count} text has something that Stesura cannot show. The original is kept."
+msgid_plural ""
+"{count} texts have something that Stesura cannot show. The originals are "
+"kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pages Outside the Book"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"{count} page is in the folder of the book and not in the book. It is kept."
+msgid_plural ""
+"{count} pages are in the folder of the book and not in the book. They are "
+"kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Placeholders Without a Place"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} is no longer in the text. Its words are a note now."
+msgid_plural "{count} are no longer in the text. Their words are notes now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Completed Placeholders"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} was already completed in NEO. It is kept."
+msgid_plural "{count} were already completed in NEO. They are kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Incomplete Snapshots"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} snapshot lacks some text in NEO."
+msgid_plural "{count} snapshots lack some text in NEO."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Word Goal and Words of Each Day"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Cover Pictures"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Subtitle or Series"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Print and Manuscript Setup"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Hidden Titles"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{count} page has a title that NEO does not show. It is kept."
+msgid_plural ""
+"{count} pages have a title that NEO does not show. They are kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Page of a Bound Shelf"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"In NEO this is a page of a shelf bound into one book. Here it is a book."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Already here. It was not changed."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Its folder is missing or cannot be read."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"It could not be converted. It is kept in the folder “imported” of the "
+"library."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
+"the library."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"The cover of a bound shelf. It is kept in the folder “imported” of the "
+"library."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Words Added to the Spelling"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Kept in the folder “imported” of the library."
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "Pen Names"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgctxt "import"
+msgid "Bound Shelves"
+msgstr ""
+
+#: src/ui/neo_import/report_text.rs
+msgid "{names}. Their books are here, one by one."
+msgstr ""
+
 #: src/ui/note_popover.rs
 msgid "Esc returns to the text"
 msgstr ""
 
 #: src/ui/note_popover.rs
 msgid "Resolve"
-msgstr ""
-
-#: src/ui/note_tools.rs src/ui/shortcuts_dialog.rs
-msgid "Notes"
 msgstr ""
 
 #: src/ui/note_tools.rs
@@ -1681,10 +1985,6 @@ msgid "No open placeholders"
 msgstr ""
 
 #: src/ui/placeholder_tools.rs
-msgid "Placeholders"
-msgstr ""
-
-#: src/ui/placeholder_tools.rs
 msgid "{keys} leaves a reminder at the caret"
 msgstr ""
 
@@ -1729,11 +2029,6 @@ msgstr ""
 
 #: src/ui/preferences/backup_group.rs
 msgid "Choose the Backup Folder"
-msgstr ""
-
-#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
 msgstr ""
 
 #: src/ui/preferences/features_page.rs
@@ -1807,10 +2102,6 @@ msgstr ""
 
 #: src/ui/preferences/general_page.rs
 msgid "Otherwise a new book opens on its first page"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Books"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
@@ -2188,10 +2479,6 @@ msgid "It cannot be moved to the trash. The book stays as it is."
 msgstr ""
 
 #: src/ui/snapshot_tools.rs
-msgid "Snapshots"
-msgstr ""
-
-#: src/ui/snapshot_tools.rs
 msgid "Taken by you"
 msgstr ""
 
@@ -2237,11 +2524,6 @@ msgstr ""
 msgid ""
 "The folder {folder} cannot be opened. Connect its disk, or choose the folder "
 "again. Your books were not changed."
-msgstr ""
-
-#: src/ui/start/change.rs
-msgctxt "button"
-msgid "_Close"
 msgstr ""
 
 #: src/ui/start/change.rs src/ui/welcome.rs

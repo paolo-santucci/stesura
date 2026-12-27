@@ -1270,12 +1270,13 @@ def retry_steps(keys, library):
     keys.press("Ctrl+N creates the last book", "ctrl+n", "page manuscript", "focus editor")
     write_and_autosave(keys, MARKER)
     chapter = chapter_holding(library, MARKER)
-    # The application looks for outside changes every ten seconds and reads a book with
-    # nothing to save again. The change comes while the letter waits for its save.
+    # The other program writes while an edit waits for its save. Before the edit, the
+    # look at the disk every ten seconds could take the new version in first, and the
+    # save would have nothing to refuse.
     mark = keys.report.mark()
-    keys.type("a letter waits for its save", "x", "status unsaved")
+    keys.type("edit before external change", "x", "status unsaved")
     chapter.write_bytes(EXTERNAL)
-    keys.report.wait("save after external change", mark, ["status not-saved"])
+    keys.report.wait("save after external change", mark, ("status not-saved",))
     if chapter.read_bytes() != EXTERNAL:
         raise SmokeFailure("the refused save changed the external chapter")
     keys.activate("banner-action", "status saved")

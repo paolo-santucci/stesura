@@ -29,8 +29,8 @@
 use super::parse::parse_item_body;
 use super::{parse_body, parse_chapter, serialise_body, serialise_chapter};
 use crate::document::model::{
-    AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
-    PlaceholderId, SectionId, SectionMark, SpanAttributes, UnknownBlock, Verse,
+    AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph,
+    ParagraphStyle, PlaceholderId, SectionId, SectionMark, SpanAttributes, UnknownBlock, Verse,
 };
 use crate::storage::Library;
 use crate::testing::{
@@ -197,8 +197,8 @@ const GOLDENS: &[(&str, &str)] = &[
         include_str!("../../tests/golden/chapters/footnote.md"),
     ),
     (
-        "foreign_litrpg_box.md",
-        include_str!("../../tests/golden/chapters/foreign_litrpg_box.md"),
+        "litrpg_box.md",
+        include_str!("../../tests/golden/chapters/litrpg_box.md"),
     ),
 ];
 
@@ -225,10 +225,11 @@ const MODELLED: &[(&str, &str)] = &[
     ("placeholder_empty.md", "inline:placeholder-empty"),
     ("alignment.md", "inline:span"),
     ("footnote.md", "inline:footnote"),
+    ("litrpg_box.md", "block:litrpg"),
 ];
 
 /// Number of goldens that pin one preserved foreign syntax each.
-const FOREIGN_GOLDEN_COUNT: usize = 16;
+const FOREIGN_GOLDEN_COUNT: usize = 15;
 
 /// Strings no golden may hold: the first-text spelling of a section marker and the
 /// vocabulary of the sidecar that ADR-15 removed. The removed words are spelled in
@@ -247,6 +248,7 @@ const REQUIRED_KINDS: &[&str] = &[
     "block:body",
     "block:verse",
     "block:flush",
+    "block:litrpg",
     "block:break-marked",
     "block:break-unmarked",
     "block:unknown",
@@ -275,6 +277,7 @@ const REQUIRED_ITEM_KINDS: &[&str] = &[
     "block:body",
     "block:verse",
     "block:flush",
+    "block:litrpg",
     "block:unknown",
     "inline:text",
     "inline:emphasis",
@@ -425,6 +428,9 @@ fn kinds(body: &Body) -> BTreeSet<&'static str> {
                 for line in verse.lines() {
                     collect_inline_kinds(line, 0, &mut found);
                 }
+            }
+            Block::Litrpg(_) => {
+                found.insert("block:litrpg");
             }
             Block::SectionBreak(SectionMark::Marked(_)) => {
                 found.insert("block:break-marked");
@@ -678,9 +684,22 @@ impl BodyGenerator<'_> {
                 8 if self.target == Target::Chapter => {
                     return Block::SectionBreak(SectionMark::Unmarked)
                 }
-                9..=11 => {
+                9..=10 => {
                     let unknown = &self.unknown_blocks[self.rng.below(self.unknown_blocks.len())];
                     return Block::Unknown(unknown.clone());
+                }
+                11 => {
+                    // Fences, blank lines and lines that spell a block are literal here.
+                    let odd = ["", "```", "~~~~", "````` x", "***", "``` litrpg"];
+                    let lines: Vec<String> = (0..1 + self.rng.below(4))
+                        .map(|_| match odd.get(self.rng.below(2 * odd.len())) {
+                            Some(line) => (*line).to_owned(),
+                            None => self.text(),
+                        })
+                        .collect();
+                    if let Ok(boxed) = LitrpgBox::new(&lines.join("\n")) {
+                        return Block::Litrpg(boxed);
+                    }
                 }
                 _ => {}
             }

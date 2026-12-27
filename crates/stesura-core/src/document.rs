@@ -7,7 +7,8 @@
 //! - Visible text is the blocks' texts joined by one `"\n"`. A paragraph
 //!   contributes the text of its `Text` leaves and the raw text of its `Unknown`
 //!   inlines in order. `Marked` adds nothing. `Placeholder`, `Anchor` and
-//!   `Footnote` add one U+FFFC each. `SectionBreak` and `Unknown` blocks add one U+FFFC each. The
+//!   `Footnote` add one U+FFFC each. A stanza and a LitRPG box contribute their lines
+//!   joined by one `"\n"`. `SectionBreak` and `Unknown` blocks add one U+FFFC each. The
 //!   chapter title and the `LineEnding` add nothing.
 //! - The manuscript projection joins chapters with one virtual `"\n"` that
 //!   belongs to no chapter. An edit may not remove it.
@@ -28,6 +29,7 @@ mod footnote;
 mod format;
 pub(crate) mod fragment;
 mod items;
+mod litrpg;
 pub(crate) mod model;
 mod offsets;
 mod placeholder;

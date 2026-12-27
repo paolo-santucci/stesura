@@ -40,6 +40,12 @@ impl Piece {
         }
     }
 
+    /// Whether the piece is typed scalars only, which a LitRPG box can hold.
+    fn is_literal(&self) -> bool {
+        matches!(self, Self::Text(_, items)
+            if items.iter().all(|item| matches!(item.atom, Atom::Char(_))))
+    }
+
     /// A whole block as a piece: what is right of a cut at its start.
     fn of_block(block: &Block) -> Result<Self> {
         cut_block(block, 0, 0).map(|(_, whole)| Self::of_edge(whole))
@@ -93,7 +99,8 @@ impl ChapterDocument {
     /// The first block of the fragment continues the text before the offset and
     /// the last one the text after it when they are of one kind (prose with
     /// prose, stanza with stanza); otherwise they stay blocks of their own. An
-    /// empty side takes the block next to it whole, with its style.
+    /// empty side takes the block next to it whole, with its style. Inside a LitRPG box
+    /// a passage of words alone is typed as it is, one line per paragraph.
     ///
     /// # Errors
     ///
@@ -106,9 +113,25 @@ impl ChapterDocument {
         let blocks = self.body().blocks();
         let (index, rel) = locate_block(blocks, offset)?;
         let (before, after) = cut_block(&blocks[index], rel, rel)?;
+        let passage = fragment
+            .blocks()
+            .iter()
+            .map(Piece::of_block)
+            .collect::<Result<Vec<_>>>()?;
+        // A passage with a box of its own keeps its blocks: it may be going back to
+        // where it was cut.
+        let has_box = |block: &Block| matches!(block, Block::Litrpg(_));
+        if has_box(&blocks[index])
+            && !fragment.blocks().iter().any(has_box)
+            && passage.iter().all(Piece::is_literal)
+        {
+            let mut document = self.clone();
+            let text = fragment.visible_text();
+            document.replace(offset..offset, &text)?;
+            return Ok((document, text.chars().count()));
+        }
         let mut pieces = vec![Piece::of_edge(before)];
-        for (position, block) in fragment.blocks().iter().enumerate() {
-            let piece = Piece::of_block(block)?;
+        for (position, piece) in passage.into_iter().enumerate() {
             if position == 0 {
                 join_last(&mut pieces, piece);
             } else {
@@ -152,9 +175,11 @@ fn join_last(pieces: &mut Vec<Piece>, next: Piece) {
     }
 }
 
-/// Whether text of the two kinds can share a block: a stanza only with a stanza.
+/// Whether text of the two kinds can share a block: prose with prose whatever its
+/// style, a stanza only with a stanza and a box only with a box.
 fn joins(left: BlockKind, right: BlockKind) -> bool {
-    matches!(left, BlockKind::Verse) == matches!(right, BlockKind::Verse)
+    let is_prose = |kind| matches!(kind, BlockKind::Paragraph(_));
+    left == right || (is_prose(left) && is_prose(right))
 }
 
 /// The blocks that hold the part of `block` inside `range`; never empty, because
@@ -232,7 +257,7 @@ pub(crate) fn with_fresh_identifiers(fragment: &Body, taken: &HashSet<InTextId>)
             {
                 Block::SectionBreak(SectionMark::Unmarked)
             }
-            Block::SectionBreak(_) | Block::Unknown(_) => block.clone(),
+            Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => block.clone(),
         });
     }
     Body::new(SectionMark::Unmarked, blocks, fragment.ending())
@@ -274,7 +299,7 @@ pub(crate) fn collect_identifiers(body: &Body, ids: &mut HashSet<InTextId>) {
                 .lines()
                 .iter()
                 .for_each(|line| collect_inlines(line, ids)),
-            Block::SectionBreak(_) | Block::Unknown(_) => {}
+            Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => {}
         }
     }
 }

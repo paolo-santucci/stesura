@@ -17,8 +17,8 @@
 
 use super::super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::super::format_tags::{
-    tag_spans, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
-    SCENE_BREAK, STRIKE, UNDERLINE,
+    tag_spans, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
+    POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
 };
 use super::{chapter_pieces, insert_pieces, Piece};
 use gtk::prelude::*;
@@ -35,12 +35,13 @@ const REVEAL_MARK: &str = "stesura-reveal";
 
 /// Tags that follow the layout of a chapter and are therefore cleared and
 /// applied again when a chapter is retagged.
-const LAYOUT_TAGS: [&str; 12] = [
+const LAYOUT_TAGS: [&str; 13] = [
     CENTRED,
     INDENT_NONE,
     INDENT,
     FLUSH,
     POETRY,
+    LITRPG,
     SCENE_BREAK,
     KEPT_INLINE,
     CHAPTER_GAP,
@@ -52,7 +53,15 @@ const LAYOUT_TAGS: [&str; 12] = [
 
 /// Tags of whole paragraphs: their range includes the separator the paragraph
 /// owns.
-const PARAGRAPH_TAGS: [&str; 6] = [INDENT_NONE, INDENT, FLUSH, CENTRED, POETRY, SCENE_BREAK];
+const PARAGRAPH_TAGS: [&str; 7] = [
+    INDENT_NONE,
+    INDENT,
+    FLUSH,
+    CENTRED,
+    POETRY,
+    LITRPG,
+    SCENE_BREAK,
+];
 
 /// The registry and the buffer disagree, or the report does not fit them. The
 /// caller reads the projection again (`verify_full`).

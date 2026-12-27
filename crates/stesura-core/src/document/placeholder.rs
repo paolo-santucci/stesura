@@ -78,7 +78,7 @@ impl ChapterDocument {
                     lines[at] = line;
                     Block::Verse(Verse::new(lines)?)
                 }
-                Block::SectionBreak(_) | Block::Unknown(_) => continue,
+                Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => continue,
             };
             let mut next = self.body().blocks().to_vec();
             next[index] = reworded;

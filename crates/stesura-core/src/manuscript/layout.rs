@@ -66,6 +66,14 @@ pub enum BlockKind {
         /// The last line of its stanza.
         last: bool,
     },
+    /// One line of a LitRPG box, possibly blank; a box is reported line by line. Its
+    /// text is literal: every space counts.
+    BoxLine {
+        /// The first line of its box.
+        first: bool,
+        /// The last line of its box.
+        last: bool,
+    },
     /// A scene break: one U+FFFC.
     SceneBreak,
     /// A block the model does not understand: one U+FFFC, read-only.
@@ -129,7 +137,7 @@ pub struct ChapterLayout {
     pub kind: ChapterKind,
     /// The chapter's visible text; equal to its span of the projection.
     pub text: String,
-    /// The blocks in order; a stanza contributes one entry per line.
+    /// The blocks in order; a stanza and a box contribute one entry per line.
     pub blocks: Vec<BlockLayout>,
     /// The mark runs in order; scalars with no mark belong to no run.
     pub marks: Vec<MarkRun>,
@@ -249,6 +257,24 @@ impl Manuscript {
                             kind: BlockKind::StanzaLine {
                                 first: line_index == 0,
                                 last: line_index + 1 == count,
+                            },
+                            opens_section: std::mem::take(&mut section_pending),
+                        });
+                    }
+                }
+                Block::Litrpg(boxed) => {
+                    let mut lines = boxed.lines().enumerate().peekable();
+                    while let Some((line_index, line)) = lines.next() {
+                        if line_index > 0 {
+                            walk.pos += 1;
+                        }
+                        let line_start = walk.pos;
+                        walk.leaf(line.chars().count(), MarkSet::default());
+                        blocks.push(BlockLayout {
+                            range: line_start..walk.pos,
+                            kind: BlockKind::BoxLine {
+                                first: line_index == 0,
+                                last: lines.peek().is_none(),
                             },
                             opens_section: std::mem::take(&mut section_pending),
                         });

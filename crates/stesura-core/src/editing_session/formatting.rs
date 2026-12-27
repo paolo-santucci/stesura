@@ -25,6 +25,8 @@ pub enum BlockLook {
     Flush,
     /// A stanza: one line per paragraph, inset on both sides.
     Poetry,
+    /// A LitRPG box: literal lines, one per paragraph.
+    Litrpg,
 }
 
 /// A formatting command over a range of the continuous text.
@@ -41,7 +43,8 @@ pub enum FormatRequest {
     },
     /// Every text block the range touches takes the look. Poetry joins the touched
     /// paragraphs and stanzas of one chapter into one stanza, one line per paragraph;
-    /// Body and Flush turn every touched stanza line into a paragraph of that style.
+    /// Litrpg joins them into one box in the same way, without their marks. Body and
+    /// Flush turn every touched line of a stanza or a box into a paragraph of that style.
     /// An empty range touches the block that holds it.
     SetLook {
         /// Start of the range.
@@ -88,7 +91,8 @@ impl EditingSession {
     /// - [`Error::ProtectedContent`]: a mark range that covers, starts or ends
     ///   inside an unknown inline, a range that touches an unknown block, or a
     ///   result the codec cannot spell; Poetry over an empty paragraph or a
-    ///   paragraph that starts with a space or a tab.
+    ///   paragraph that starts with a space or a tab; Litrpg over a placeholder, an
+    ///   anchor or a footnote.
     pub fn format(&mut self, request: FormatRequest) -> Result<EditOutcome> {
         let (start, end) = match request {
             FormatRequest::ToggleMark { start, end, .. }
@@ -125,6 +129,7 @@ impl EditingSession {
                             chapter.with_paragraph_style(range.clone(), ParagraphStyle::Flush)?
                         }
                         BlockLook::Poetry => chapter.with_stanza(range.clone())?,
+                        BlockLook::Litrpg => chapter.with_box(range.clone())?,
                     };
                     if let Some((document, restyled)) = changed {
                         replacements.push((Arc::clone(chapter), document, restyled));

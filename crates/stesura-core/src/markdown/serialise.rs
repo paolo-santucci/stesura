@@ -7,6 +7,7 @@
 //! nodes hold source that the parser kept byte for byte, so they are copied as is.
 
 use super::escape::{escape_text, Position};
+use super::litrpg;
 use crate::document::model::{
     Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
     PlaceholderId, SectionId, SectionMark, Verse,
@@ -37,6 +38,7 @@ pub fn serialise_body(body: &Body) -> String {
         match block {
             Block::Paragraph(paragraph) => write_paragraph(&mut out, paragraph),
             Block::Verse(verse) => write_verse(&mut out, verse),
+            Block::Litrpg(boxed) => out.push_str(&litrpg::source(boxed)),
             Block::SectionBreak(SectionMark::Unmarked) => out.push_str("***"),
             Block::SectionBreak(SectionMark::Marked(id)) => {
                 out.push_str("***\n\n");

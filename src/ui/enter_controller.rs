@@ -94,7 +94,11 @@ pub(super) fn classify(blocks: &[BlockLayout], offset: usize) -> EnterContext {
         }
         BlockKind::StanzaLine { .. } if offset == block.range.end => EnterContext::StanzaLineEnd,
         BlockKind::StanzaLine { .. } => EnterContext::StanzaMidLine,
-        BlockKind::Paragraph(_) | BlockKind::SceneBreak | BlockKind::Kept => plain,
+        // A blank line of a box is one of its lines, so Enter never makes a break there.
+        BlockKind::Paragraph(_)
+        | BlockKind::BoxLine { .. }
+        | BlockKind::SceneBreak
+        | BlockKind::Kept => plain,
     }
 }
 
@@ -408,6 +412,21 @@ mod tests {
         assert_eq!(classify(&blocks, 2), EnterContext::StanzaMidLine);
         assert_eq!(classify(&blocks, 0), EnterContext::StanzaMidLine);
         assert_eq!(classify(&blocks, 5), EnterContext::StanzaMidLine);
+    }
+
+    #[test]
+    fn no_line_of_a_box_starts_the_gesture_even_a_blank_one() {
+        let line = |first, last| BlockKind::BoxLine { first, last };
+        let blocks = [
+            block(0..2, line(true, false)),
+            block(3..3, line(false, true)),
+        ];
+        for offset in 0..=3 {
+            assert_eq!(
+                classify(&blocks, offset),
+                EnterContext::Paragraph { empty: false }
+            );
+        }
     }
 
     #[test]

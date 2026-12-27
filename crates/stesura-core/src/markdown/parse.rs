@@ -7,10 +7,11 @@
 
 use super::demote::{demote_inlines, Seen};
 use super::inline::parse_inline;
+use super::litrpg;
 use super::segments::segments;
 use crate::document::model::{
-    Block, Body, ChapterDocument, LineEnding, Paragraph, ParagraphStyle, SectionId, SectionMark,
-    UnknownBlock, Verse,
+    Block, Body, ChapterDocument, LineEnding, LitrpgBox, Paragraph, ParagraphStyle, SectionId,
+    SectionMark, UnknownBlock, Verse,
 };
 use uuid::Uuid;
 
@@ -105,6 +106,8 @@ enum Shape<'a> {
     Paragraph(ParagraphStyle, &'a str),
     /// A stanza: the whole segment, every line of which [is_stanza] accepted.
     Verse(&'a str),
+    /// A LitRPG box.
+    Litrpg(LitrpgBox),
 }
 
 /// Splits off the final newline. It is a line ending only when it is not the
@@ -130,6 +133,7 @@ fn parse_block(segment: &str, shape: Shape<'_>, seen: &mut Seen) -> Block {
     match shape {
         Shape::Unknown | Shape::Marker(_) => unknown(),
         Shape::SectionBreak => Block::SectionBreak(SectionMark::Unmarked),
+        Shape::Litrpg(boxed) => Block::Litrpg(boxed),
         Shape::Verse(stanza) => {
             let mut lines = Vec::new();
             // Every line was checked by is_stanza, so each starts with the bar
@@ -160,11 +164,11 @@ fn parse_block(segment: &str, shape: Shape<'_>, seen: &mut Seen) -> Block {
 /// false for an item body, where a break and a marker are unknown blocks.
 fn classify(segment: &str, sections: bool) -> Shape<'_> {
     // Rule 1: a multi-line construct is unmodelled (a CRLF file lands here too),
-    // except a stanza, whose every line is a bar line.
+    // except a stanza, whose every line is a bar line, and a LitRPG box.
     if segment.contains('\n') {
         return match is_stanza(segment) {
             true => Shape::Verse(segment),
-            false => Shape::Unknown,
+            false => litrpg::read(segment).map_or(Shape::Unknown, Shape::Litrpg),
         };
     }
     // Rule 2: the section grammar. A segment spelled like a marker but not
@@ -441,21 +445,25 @@ mod tests {
         assert_eq!(blocks("| a\nb"), vec![unknown("| a\nb")]);
     }
 
-    /// A LitRPG box is one unknown block, whatever its lines look like, so nothing in
-    /// it is read as prose, a break or a marker, and no edit can write in it.
+    /// A LitRPG box is one block, whatever its lines look like, so nothing in it is read
+    /// as prose, a break or a marker. A fenced block of another kind is read-only.
     #[test]
-    fn a_fenced_block_is_one_unknown_block_with_its_blank_lines() {
-        let boxed = format!("``` litrpg\nHP: 10\n\n***\n\n{}\n\nMP: 5\n```", marker(ID));
-        let source = format!("prima\n\n{boxed}\n\ndopo\n");
-        assert_eq!(
-            blocks(&source),
-            vec![text_para("prima"), unknown(&boxed), text_para("dopo")]
-        );
-        assert_round_trips(&source);
-        assert_eq!(
-            parse_item_body(&boxed).blocks().to_vec(),
-            vec![unknown(&boxed)]
-        );
+    fn a_fenced_block_is_one_block_with_its_blank_lines() {
+        let lines = format!("HP: 10\n\n***\n\n{}\n\nMP: 5", marker(ID));
+        let litrpg = Block::Litrpg(LitrpgBox::new(&lines).unwrap());
+        let foreign = format!("``` rust\n{lines}\n```");
+        for (boxed, block) in [
+            (format!("``` litrpg\n{lines}\n```"), litrpg),
+            (foreign.clone(), unknown(&foreign)),
+        ] {
+            let source = format!("prima\n\n{boxed}\n\ndopo\n");
+            assert_eq!(
+                blocks(&source),
+                vec![text_para("prima"), block.clone(), text_para("dopo")]
+            );
+            assert_round_trips(&source);
+            assert_eq!(parse_item_body(&boxed).blocks().to_vec(), vec![block]);
+        }
     }
 
     #[test]

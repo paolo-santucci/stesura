@@ -44,6 +44,8 @@ const FOCUS_NAMES: &[&str] = &[
     "snapshot-page",
     "note-popover",
     "footnote-popover",
+    // The entry for the word at the caret, in the context menu of the text.
+    "word-entry",
     "preview-page",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
     // widgets have no name of their own: `name_regions` gives them one.

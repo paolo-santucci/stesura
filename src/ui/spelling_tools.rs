@@ -256,6 +256,9 @@ impl SpellingTools {
             return;
         };
         if let Some(entry) = entry_named(&menu, &label) {
+            // The focus passes over the entries of the text view first, so the
+            // keyboard smoke needs a name for the one it ends at.
+            entry.set_widget_name("word-entry");
             entry.grab_focus();
         }
     }

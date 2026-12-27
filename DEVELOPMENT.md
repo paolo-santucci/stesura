@@ -2913,6 +2913,8 @@ Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-0
 
 **Joined with the import from NEO (lane 15-A).** An imported footnote is now one the author can open. The word count of the import report leaves out the footnotes as whole elements; its tests pass on the joined code (1310 core and 518 application tests, all features).
 
+**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first, and waits for the focus on the entry of the word (`word-entry`) instead of any change of focus. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
+
 **Known limits.** Footnotes are not in the word counts (as agreed, Q13-5), and Find does not search them. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote, because Pandoc would not read the footnote there. In a justified line of the page views that has a number and ends in a divided word, the hyphen stands about 5 px in the margin.
 
 **Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method in the popover.

@@ -944,9 +944,12 @@ def structure_steps(keys, library, fixture):
 def word_menu(keys, name):
     """Runs the first entry the context menu has for the word before the caret.
 
-    A key opens the menu with the focus there (BEN-09).
+    A key opens the menu with the focus there (BEN-09). The focus passes over the
+    entries of GTK first, and Return on one of those would run that entry.
     """
-    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus *", visible=False)
+    keys.press(
+        f"Shift+F10 opens the menu for {name}", "shift+F10", "focus word-entry", visible=False
+    )
     keys.act(name, "Return", "focus editor", visible=False)
 
 
@@ -1254,6 +1257,12 @@ def retry_steps(keys, library):
 
 
 def focus_window():
+    """Gives the keyboard to the window and moves the pointer out of the way.
+
+    A menu that opens under a pointer at rest takes the entry below it as the
+    focused one, so Return would run that entry and not the one a key chose.
+    """
+    xdotool("mousemove", "0", "0")
     found = xdotool(
         "search", "--sync", "--onlyvisible", "--name", "^Stesura$",
         timeout=STARTUP_TIMEOUT,

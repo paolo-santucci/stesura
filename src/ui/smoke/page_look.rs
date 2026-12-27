@@ -2,12 +2,13 @@
 //! real window (EDT-01, EDT-02, UX-05, UX-10).
 
 use adw::prelude::*;
+use gettextrs::gettext;
 use gtk::gio;
 use stesura_core::page_look::PageProfile;
 
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, buffer_text, commit, paste, place_caret, settle,
-    wait_until, Rig,
+    act, assert_agree, assert_no_toolkit_warnings, buffer_text, commit, descendants, paste,
+    place_caret, settle, wait_until, Rig,
 };
 use super::spelling::tagged;
 use crate::ui::book_editor::BookEditor;
@@ -31,6 +32,8 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     profiles(&app);
     layout_kept(&app);
+    zoom_of_each_view(&app);
+    interface_size(&app);
     typing(&app);
     about(&app);
     println!("{LINE}");
@@ -120,6 +123,63 @@ fn layout_kept(app: &adw::Application) {
     super::return_to_library(&rig.state);
     let left = std::fs::read_to_string(&file).expect("the settings");
     assert_eq!(left, "damaged");
+    rig.finish();
+}
+
+/// Each view has its own zoom, which the next book opens with (EDT-06).
+fn zoom_of_each_view(app: &adw::Application) {
+    let rig = Rig::with_defaults(app);
+    let (editor, _) = rig.open(&["alfa"]);
+    let views = editor.page().hosts.views.clone();
+    views.show("notes");
+    settle();
+    act(&rig.window, "zoom-in");
+    act(&rig.window, "zoom-in");
+    views.show("darlings");
+    settle();
+    act(&rig.window, "zoom-out");
+    let zooms = |editor: &BookEditor| {
+        ["manuscript", "notes", "darlings", "outline"].map(|id| editor.zoom().of(id))
+    };
+    assert_eq!(zooms(&editor), [1.0, 1.25, 0.875, 1.0]);
+    drop((editor, views));
+    super::return_to_library(&rig.state);
+    let (editor, _) = rig.open(&["beta"]);
+    assert_eq!(zooms(&editor), [1.0, 1.25, 0.875, 1.0]);
+    drop(editor);
+    rig.finish();
+}
+
+/// A size chosen in Preferences scales the type of the application at once, and
+/// 100 % is the size of the system again (OPT-02).
+fn interface_size(app: &adw::Application) {
+    let rig = Rig::with_defaults(app);
+    let (editor, _) = rig.open(&["alfa"]);
+    let page = editor.page().view.clone();
+    let above = page.top_margin();
+    let settings = gtk::Settings::default().expect("a display");
+    let system = settings.gtk_xft_dpi();
+    act(&rig.window, "preferences");
+    wait_until("Preferences", || rig.window.visible_dialog().is_some());
+    let dialog = rig.window.visible_dialog().expect("Preferences");
+    let row = descendants(dialog.upcast_ref())
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<adw::ComboRow>().ok())
+        .find(|row| row.title() == gettext("Interface Size"))
+        .expect("the row");
+    row.set_selected(4);
+    settle();
+    assert_eq!(settings.gtk_xft_dpi(), system * 3 / 2);
+    // The space for the head of a chapter grows with its type.
+    let grown = f64::from(page.top_margin()) / f64::from(above);
+    assert!((grown - 1.5).abs() < 0.02, "the page grew by {grown}");
+    row.set_selected(1);
+    settle();
+    assert_eq!(settings.gtk_xft_dpi(), system);
+    assert_eq!(page.top_margin(), above);
+    dialog.force_close();
+    settle();
+    drop((editor, page));
     rig.finish();
 }
 

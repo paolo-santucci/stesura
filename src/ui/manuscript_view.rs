@@ -329,6 +329,13 @@ mod imp {
                 }
             });
             look::connect_changed(&*view, |view| view.imp().refresh_theme());
+            // Another text size of the system or of the interface.
+            let settings = view.settings();
+            settings.connect_gtk_xft_dpi_notify(glib::clone!(
+                #[weak]
+                view,
+                move |_| view.imp().apply_layout()
+            ));
             self.refresh_theme();
         }
     }
@@ -467,6 +474,13 @@ mod imp {
             self.apply_layout();
         }
 
+        /// From the pixels of the page tokens to those of the screen: the zoom times
+        /// the text scale. The type follows the latter by itself, so the sheet and
+        /// the space around the text must follow it too.
+        pub(super) fn scale(&self) -> f64 {
+            self.zoom.get() * page_theme::text_scale(&self.obj().settings())
+        }
+
         pub(super) fn metrics(&self) -> SheetMetrics {
             sheet_metrics(&self.theme.get(), head_reserve(self.theme.get().body_px))
         }
@@ -478,10 +492,10 @@ mod imp {
             apply_metrics(
                 &view.buffer().tag_table(),
                 &self.theme.get(),
-                TagMetrics::new(self.theme.get().body_px, self.zoom.get()),
+                TagMetrics::new(self.theme.get().body_px, self.scale()),
             );
             let desk_top = f64::from(self.theme.get().desk_top);
-            view.set_top_margin(top_margin(&self.metrics(), desk_top, self.zoom.get()));
+            view.set_top_margin(top_margin(&self.metrics(), desk_top, self.scale()));
             self.apply_column_margins(f64::from(view.width()));
             view.queue_resize();
             view.queue_draw();
@@ -513,7 +527,7 @@ mod imp {
 
         /// Least height of a sheet: the viewport less the desk above and below.
         pub(super) fn min_sheet_height(&self) -> f64 {
-            let desk = f64::from(self.theme.get().desk_top) * self.zoom.get();
+            let desk = f64::from(self.theme.get().desk_top) * self.scale();
             f64::from(self.obj().height()) - 2.0 * desk
         }
 
@@ -532,7 +546,7 @@ mod imp {
         pub(super) fn pass_last_gap(&self) {
             let view = self.obj();
             let scroll = view.vadjustment().map(|scroll| scroll.value());
-            let zoom = self.zoom.get();
+            let zoom = self.scale();
             let gap =
                 TagMetrics::new(self.theme.get().body_px, zoom).chapter_gap_px(&self.theme.get());
             let starts = self.start_iters();
@@ -593,7 +607,7 @@ mod imp {
         /// one's is the bottom margin, with the desk below its sheet.
         fn sync_sheet_fill(&self) {
             let view = self.obj();
-            let (theme, zoom) = (self.theme.get(), self.zoom.get());
+            let (theme, zoom) = (self.theme.get(), self.scale());
             let metrics = self.metrics();
             let above = (metrics.head_above + metrics.pad_top) * zoom;
             let below = (metrics.pad_bottom + metrics.head_below) * zoom;
@@ -710,7 +724,7 @@ mod imp {
             let view = self.obj();
             let sheet = view.sheet_rect_of(index)?;
             let line = view.iter_location(&view.chapter_start(index)?);
-            let desk = f64::from(self.theme.get().desk_top) * self.zoom.get();
+            let desk = f64::from(self.theme.get().desk_top) * self.scale();
             let room = f64::from(line.y()) - sheet.top + desk;
             // GTK aligns a point of the line with the same point of the window, so
             // the height that the fraction divides is the window's less the line's.
@@ -744,10 +758,10 @@ mod imp {
                 return;
             }
             let view = self.obj();
-            let (left, right) = column_margins(&self.metrics(), self.zoom.get(), width);
+            let (left, right) = column_margins(&self.metrics(), self.scale(), width);
             // A stanza tag replaces the view's side margins, so it carries them too.
             if let Some(poetry) = view.buffer().tag_table().lookup(POETRY) {
-                let metrics = TagMetrics::new(self.theme.get().body_px, self.zoom.get());
+                let metrics = TagMetrics::new(self.theme.get().body_px, self.scale());
                 let (tag_left, tag_right) = poetry_margins(metrics, left, right);
                 poetry.set_left_margin(tag_left);
                 poetry.set_right_margin(tag_right);
@@ -905,6 +919,12 @@ impl ManuscriptView {
         self.imp().zoom.get()
     }
 
+    /// From the pixels of the page tokens to those of the screen: the zoom times the
+    /// text scale.
+    pub(super) fn scale(&self) -> f64 {
+        self.imp().scale()
+    }
+
     /// Sets the layout zoom, clamped to 50 %..200 %, reloads the page
     /// stylesheet's zoom rule and re-lays the page out.
     pub(super) fn set_zoom(&self, zoom: f64) {
@@ -992,7 +1012,7 @@ impl ManuscriptView {
             first,
             last,
             &imp.metrics(),
-            imp.zoom.get(),
+            imp.scale(),
             f64::from(self.width()),
             imp.min_sheet_height(),
         ))

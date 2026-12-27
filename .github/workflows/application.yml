@@ -203,6 +203,9 @@ jobs:
           sudo install -m 0755 "$RUNNER_TEMP/$dist/typst" /usr/local/bin/typst
           typst --version
       # Catalogs go next to the debug binary, where the application looks for them.
+      - &keep-crashes
+        name: Keep the memory of a crash
+        run: sh .github/crash-trace.sh keep
       - name: Italian smoke
         shell: bash
         run: |
@@ -214,6 +217,10 @@ jobs:
           done
           unset LC_ALL
           LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+      - &show-crashes
+        name: Where it crashed
+        if: failure()
+        run: sh .github/crash-trace.sh show target/debug/stesura
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4
@@ -315,6 +322,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
+      - *keep-crashes
       # xvfb-run merges stderr into stdout, so the redirect is inside it.
       - name: Application smoke
         shell: bash
@@ -326,6 +334,7 @@ jobs:
         run: |
           cargo build --locked -p stesura
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
+      - *show-crashes
   smoke-fixture:
     needs: changes
     if: needs.changes.outputs.application == 'true'
@@ -338,6 +347,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
+      - *keep-crashes
       # The fixture build also runs the recovery flows, which need a staged pending save.
       - name: Application smoke, fixture feature
         shell: bash
@@ -348,6 +358,7 @@ jobs:
         run: |
           cargo build --locked -p stesura --features fixture
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
+      - *show-crashes
   # The Corkboard alone, as an author who has it switched on or off meets it.
   smoke-cards:
     needs: changes
@@ -361,6 +372,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
+      - *keep-crashes
       - name: Application smoke, cards feature
         shell: bash
         run: |
@@ -370,6 +382,7 @@ jobs:
         run: |
           cargo build --locked -p stesura --features cards
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features cards
+      - *show-crashes
   # The shell with one optional module; `smoke` is the shell without any (R-17).
   smoke-page-views:
     needs: changes
@@ -383,6 +396,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
+      - *keep-crashes
       - name: Application smoke, page views
         shell: bash
         run: |
@@ -392,6 +406,7 @@ jobs:
         run: |
           cargo build --locked -p stesura --features page-views
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features page-views
+      - *show-crashes
   release:
     needs: changes
     if: needs.changes.outputs.application == 'true'

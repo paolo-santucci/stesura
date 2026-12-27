@@ -1741,6 +1741,23 @@ msgid "General"
 msgstr "Generale"
 
 #: src/ui/preferences/general_page.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface Size"
+msgstr "Dimensione dell’interfaccia"
+
+#: src/ui/preferences/general_page.rs
+msgid "On top of the text size of the system"
+msgstr "In aggiunta alla dimensione del testo del sistema"
+
+#: src/ui/preferences/general_page.rs
+msgid "Interface"
+msgstr "Interfaccia"
+
+#: src/ui/preferences/general_page.rs
 msgid "Change…"
 msgstr "Cambia…"
 

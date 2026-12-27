@@ -1,5 +1,5 @@
 //! The General page of Preferences: the language of the spell check (LNG-03,
-//! LNG-04, bible 6.9) and the backups (STO-06).
+//! LNG-04, bible 6.9), the backups (STO-06) and the size of the interface (OPT-02).
 //!
 //! The list holds the dictionaries of this build and nothing else, so a language
 //! that can be chosen always works. A choice that cannot be saved goes back to
@@ -8,20 +8,26 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::glib;
+use stesura_core::page_look::InterfaceSize;
 use stesura_core::spelling::Language;
 use stesura_core::storage::{DeviceSettings, FirstView, Library};
 
 use super::backup_group::backup_group;
+use super::setting_rows::{choice_row, Setting};
 use crate::ui::backups::Backups;
 use crate::ui::error_text;
 use crate::ui::library_folder::shown_name;
+use crate::ui::look;
+use crate::ui::look_store::LookStore;
 
 /// What the page needs to store the language and to tell about it.
 pub(in crate::ui) struct GeneralContext {
     /// The library whose `custom-words.toml` holds the language.
     pub(in crate::ui) library: Library,
+    /// Where the size of the interface is kept, on this computer.
+    pub(in crate::ui) looks: LookStore,
     /// The settings of this computer, with where a new book begins.
     pub(in crate::ui) device: DeviceSettings,
     /// Presents a toast; the window shows it over the dialog.
@@ -75,6 +81,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .selected(row_of(stored(&context.library)))
         .build();
     let (backups, show_toast) = (context.backups.clone(), context.show_toast.clone());
+    let interface = interface_group(context);
     let books = books_group(context);
     let context = context.clone();
     row.connect_selected_notify(move |row| {
@@ -111,7 +118,32 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
     if let Some(backups) = (backups)() {
         page.add(&backup_group(&backups, &show_toast));
     }
+    page.add(&interface);
     page
+}
+
+/// CANON GAP (OPT-02): no mockup shows the General page. Decision, assumed: a list of
+/// five sizes in a group of its own, on top of the text size of the system.
+fn interface_group(context: &GeneralContext) -> adw::PreferencesGroup {
+    let name = |size: InterfaceSize| {
+        pgettext("interface size", "{percent} %").replace("{percent}", &size.percent().to_string())
+    };
+    let store = context.looks.clone();
+    let row = choice_row(
+        &gettext("Interface Size"),
+        InterfaceSize::ALL.map(|size| (size, name(size))).into(),
+        Setting {
+            current: || look::current().device.interface_size,
+            store: Rc::new(move |size| store.change_device(|look| look.interface_size = size)),
+        },
+        &context.show_toast,
+    );
+    row.set_subtitle(&gettext("On top of the text size of the system"));
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Interface"))
+        .build();
+    group.add(&row);
+    group
 }
 
 /// The folder of the library and where a new book begins (LIB-01, LIB-06, OPT-02).

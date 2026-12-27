@@ -546,6 +546,15 @@ impl NavigationActions {
             }
         });
 
+        // So does another view.
+        let weak = Rc::downgrade(self);
+        let views = editor.page().hosts.views.stack();
+        views.connect_visible_child_notify(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.refresh_sensitivity();
+            }
+        });
+
         let weak = Rc::downgrade(self);
         let focus = window.connect_focus_widget_notify(move |window| {
             let (Some(this), Some(focused)) = (weak.upgrade(), GtkWindowExt::focus(window)) else {
@@ -914,14 +923,12 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let zoom = next(editor.surface().zoom());
-        editor.surface().set_zoom(zoom);
+        editor.zoom().set_shown(next(editor.zoom().shown()));
         self.follow_zoom();
         self.restore_chrome();
     }
 
-    /// Brings the other views on the page layer and the zoom actions to the zoom of
-    /// the page.
+    /// Brings the views and the zoom actions to the zoom of the view on screen.
     pub(super) fn follow_zoom(&self) {
         if let Some(editor) = self.editor.upgrade() {
             editor.refresh_chrome();
@@ -1001,7 +1008,7 @@ impl NavigationActions {
                 .next_chapter
                 .set_enabled(chapter_jump(&order, current, Direction::Next).is_some());
         }
-        let zoom = editor.surface().zoom();
+        let zoom = editor.zoom().shown();
         self.actions.zoom_in.set_enabled(can_zoom_in(zoom));
         self.actions.zoom_out.set_enabled(can_zoom_out(zoom));
     }

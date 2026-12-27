@@ -366,7 +366,7 @@ impl StructureTools {
         let Some(face) = self.face() else {
             return;
         };
-        let zoom = editor.view().zoom();
+        let zoom = editor.zoom().of(STRUCTURE);
         face.set_zoom(zoom);
         let percent = format!("{:.0}", zoom * 100.0);
         let label = pgettext("zoom", "{percent} %").replace("{percent}", &percent);

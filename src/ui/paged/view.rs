@@ -44,11 +44,9 @@ use crate::ui::hosts::page_host::PageText;
 use crate::ui::look;
 use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
-use crate::ui::page_theme::{clamp_zoom, PageTheme, ZOOM_DEFAULT};
+use crate::ui::page_theme::{clamp_zoom, text_scale, PageTheme, ZOOM_DEFAULT};
 use crate::ui::title_marks::{self, TitleMarks};
 
-/// Resolution at which the system text scale is 1, in the units of GTK's setting.
-const PLAIN_DPI: f64 = 96.0 * 1024.0;
 /// How often an allocation starts again because pages moved. Each time sets one
 /// more chapter at least, and a window shows few.
 const PLACE_ATTEMPTS: usize = 12;
@@ -332,6 +330,15 @@ impl PagedView {
             view.take_look();
             view.reveal(Reveal::Caret);
         });
+        // Another text size of the system or of the interface.
+        let settings = self.settings();
+        let weak = self.downgrade();
+        let handler = settings.connect_gtk_xft_dpi_notify(move |_| {
+            if let Some(view) = weak.upgrade() {
+                view.queue_allocate();
+            }
+        });
+        self.own_handler(&settings, handler);
     }
 
     /// Sets the pages again in the look of the moment.
@@ -484,9 +491,7 @@ impl PagedView {
 
     /// The desk of a window `width` wide at the zoom of the moment.
     fn desk_for(&self, width: f64) -> Desk {
-        let text_scale = f64::from(self.settings().gtk_xft_dpi()) / PLAIN_DPI;
-        // GTK has no resolution to tell before the display does.
-        let text_scale = if text_scale > 0.0 { text_scale } else { 1.0 };
+        let text_scale = text_scale(&self.settings());
         let page = self.pages().borrow().typesetter().page();
         let zoom = self.imp().zoom.get() * text_scale;
         Desk::new(self.imp().spread.get(), page, zoom, width)

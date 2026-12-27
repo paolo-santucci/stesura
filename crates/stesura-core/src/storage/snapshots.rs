@@ -348,7 +348,13 @@ fn read_regular(path: &Path) -> Result<Option<String>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     }
-    String::from_utf8(fs::read(path)?)
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        // The list takes no lock: the snapshot may have gone since the look above.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    String::from_utf8(bytes)
         .map(Some)
         .map_err(|_| Error::InvalidSnapshot)
 }

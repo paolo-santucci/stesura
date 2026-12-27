@@ -38,12 +38,13 @@ fn invented_library(folder: &Path) -> std::io::Result<()> {
         folder,
         "library.json",
         r#"{"shelves":[{"id":"s","name":"Romanzi","bookIds":["book-faro-1","book-sale-2","book-film-3"]}],
-            "authorName":"E. Marini","customWords":["Zorgan"],"spellLanguage":"it"}"#,
+            "authorName":"E. Marini","customWords":["Zorgan"],"spellLanguage":"it","dailyGoal":500}"#,
     )?;
     write(
         folder,
         "book-faro-1/book.json",
-        r#"{"title":"Il faro","author":"E. Marini","wordGoal":50000,"chapterOrder":["c1","c2"],
+        r#"{"title":"Il faro","author":"E. Marini","wordGoal":50000,
+            "dailyCounts":{"2026-10-01":{"start":0,"end":12}},"chapterOrder":["c1","c2"],
             "chapterTitles":{"c1":"La nebbia"},"chapterNotes":{"c1":"Elisa arriva"},
             "sectionNotes":{"c1":[{"id":"n1","text":"Il molo"}]}}"#,
     )?;
@@ -107,6 +108,10 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     let listed = library.list()?.books;
     let faro = listed.iter().find(|b| b.manifest.book.title == "Il faro");
     let faro = library.load(faro.expect("the book").manifest.book.id)?;
+    let id = faro.manifest.book.id;
+    assert_eq!(library.book_goal(id)?, Some(50_000));
+    assert_eq!(library.day_words(id)?.values().sum::<i64>(), 12);
+    assert_eq!(library.daily_goal()?, Some(500));
     let first = faro.document().chapters().next().expect("a chapter");
     assert_eq!(
         first.body().visible_text(),

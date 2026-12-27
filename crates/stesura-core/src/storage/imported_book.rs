@@ -5,6 +5,7 @@
 //! its own name with one rename, so an interruption leaves no half of it.
 
 use super::item_headers::{render_darling, render_loose, render_note, render_section};
+use super::progress::{imported_files, ImportedProgress};
 use super::snapshots::{write_imported, ImportedSnapshot};
 use super::{directory, durable_create, item_file, sync_directory};
 use super::{Library, Manifest};
@@ -40,6 +41,7 @@ pub(crate) struct ImportedBook {
     pub(crate) loose: Vec<LooseCard>,
     /// The oldest first.
     pub(crate) snapshots: Vec<ImportedSnapshot>,
+    pub(crate) progress: ImportedProgress,
     pub(crate) originals: Vec<OriginalFile>,
 }
 
@@ -91,6 +93,9 @@ impl Library {
         }
         for card in &book.loose {
             files.add_item("loose", card.id, &render_loose(card, None), &card.body)?;
+        }
+        for (path, text) in imported_files(&book.progress) {
+            files.add(&path, text.as_bytes())?;
         }
         for original in &book.originals {
             files.add(&inside(IMPORTED, &original.path)?, &original.bytes)?;

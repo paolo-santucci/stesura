@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:13+0000\n"
+"POT-Creation-Date: 2026-12-27 19:22+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1435,7 +1435,7 @@ msgstr "Inizia"
 msgid "Last 30 Days"
 msgstr "Ultimi 30 giorni"
 
-#: src/ui/goals/progress_dialog.rs
+#: src/ui/goals/progress_dialog.rs src/ui/neo_import/report_text.rs
 msgid "Words a Day"
 msgstr "Parole al giorno"
 
@@ -1855,6 +1855,15 @@ msgstr[1] "A {count} istantanee manca del testo in NEO."
 #: src/ui/neo_import/report_text.rs
 msgid "Word Goal and Words of Each Day"
 msgstr "Obiettivo e parole di ogni giorno"
+
+#: src/ui/neo_import/report_text.rs
+msgid ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr "Sono anche qui. Per vederli, attiva Obiettivi e sprint nelle Preferenze."
+
+#: src/ui/neo_import/report_text.rs
+msgid "NEO counted characters here and Stesura counts words. They are kept."
+msgstr "Qui NEO contava i caratteri, mentre Stesura conta le parole. Sono conservati."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Cover Pictures"

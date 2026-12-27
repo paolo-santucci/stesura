@@ -227,7 +227,7 @@ The third view is the Outline of the specification; its name in the interface is
   - "Start a Sprint…" turns the popover to a second page: Words or Time (`AdwToggleGroup`), one number, and "Start" as the suggested action. Enter in the number starts, and the caret is back in the text, so a sprint takes four steps (BEN-16). The page offers what the last sprint was, while the book stays open.
   - While a sprint runs, it takes the place of the words of today in the corner ("312 / 500 sprint", "14 min left"), and the popover has it above the goals with "End Sprint". It ends by itself at its number of words or minutes. A toast says "Sprint finished: 512 words in 21 minutes" and never takes the focus.
   - "Goals and Progress" is an `AdwDialog` with a boxed list for the two goals (`AdwSpinRow`, zero means none) and a card with the last 30 days: one bar for each day in the accent of the system, a dashed line at the goal of a day, no legend, the figures in the tooltip of each bar, and the whole in words for assistive technologies.
-  <!-- CANON GAP (M14, GOA-02): mockup 13 shows only the goals and the button of the sprint. The page of the sprint, the running sprint, its end, the button "Goals and Progress" and the dialog follow a proposal of 2026-12-27, shown to the owner; assumed until the owner answers. -->
+  Mockups 30 to 34, approved by the owner on 2026-12-27, show the popover with "Goals and Progress", the page of the sprint, the running sprint, the dialog and the toast. 30 takes the place of 13.
 
 ### 6.3 Side panes
 

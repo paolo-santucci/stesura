@@ -725,7 +725,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
 
-**Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
+**Mockups**: 01 ("today" count), 04 (sentence focus), 13 and 30 to 34 (goals and sprints; 30 to 34 approved by the owner on 2026-12-27), 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
 
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
@@ -748,7 +748,7 @@ risks: [R-17]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §5, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
-mockups: [01, 04, 13, 15, 18, 19]
+mockups: [01, 04, 13, 15, 18, 19, 30, 31, 32, 33, 34]
 gaps: [G-24, G-25, G-27]
 lanes: one per module, in waves 14-1, 14-2, 14-3
 ```

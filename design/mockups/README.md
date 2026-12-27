@@ -28,7 +28,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `10-find-and-replace.png` | Find and Replace bar | FIND-01 | 13 |
 | `11-placeholder-popover.png` | Placeholder note on the page | NOT-02 | 7 |
 | `12-primary-menu.png` | Main menu | UX-14, KEY-06 | Sections 6A; each entry with its feature |
-| `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14; "Goals and Progress" is one button more than the mockup (`CANON GAP` in bible 6.2) |
+| `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14; superseded by 30, which has one button more (owner decision, 2026-12-27) |
 | `14-notes.png` | Notes view | NOT-01 | 7 |
 | `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14; the heads are those of NEO: a letter for a section, number and words for a chapter with the title under them (owner decisions, 2026-12-26) |
 | `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26) |
@@ -45,6 +45,11 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `27-narrow.png` | Narrow window | UX-14 | Built; check in 6A |
 | `28-narrow-book-pane.png` | Narrow window with BOOK as an overlay | UX-14 | Built; check in 6A |
 | `29-generated-covers.png` | The styles and type layouts of the generated covers; not a screen | COV-01 | 13 |
+| `30-goals-progress-button.png` | Goals popover, with the button "Goals and Progress" | GOA-01, GOA-02 | 14 |
+| `31-sprint-start.png` | Goals popover, page that starts a sprint | GOA-02, BEN-16 | 14 |
+| `32-sprint-running.png` | Goals popover and corner status in a sprint | GOA-02 | 14 |
+| `33-goals-and-progress.png` | Dialog with the goals and the last 30 days | GOA-01 | 14 |
+| `34-sprint-finished.png` | Toast at the end of a sprint | GOA-02, UX-08 | 14 |
 
 ## Not drawn yet
 

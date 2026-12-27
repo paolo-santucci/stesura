@@ -556,6 +556,11 @@ STATES = {
     "26": irreversible,
     "27": narrow,
     "28": narrow_book_pane,
+    "30": goals_popover,
+    "31": sprint_page,
+    "32": running_sprint,
+    "33": goals_dialog,
+    "34": finished_sprint,
 }
 
 
@@ -571,10 +576,6 @@ EXTRA = {
     "focus-paragraph": focused,
     "fullscreen": full_screen,
     "pages": single_pages,
-    "sprint-page": sprint_page,
-    "sprint-running": running_sprint,
-    "sprint-finished": finished_sprint,
-    "goals-dialog": goals_dialog,
     "preferences-general": lambda _book: preferences_page(0),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
@@ -589,7 +590,7 @@ FIRST_START_PLACE = ("390", "130")
 PROFILES = {"04": "night", "05": "light"}
 # The modules each screen is drawn with; they need a build that has them.
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
-GOALS = ("01", "13", "18", "19", "27", "sprint-page", "sprint-running", "sprint-finished", "goals-dialog")
+GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
 # What the author chose of Focus Mode.
 FOCUS_LOOK = {
     "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',

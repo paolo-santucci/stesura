@@ -1,29 +1,73 @@
-//! The Page page of Preferences: the size of the pages (EDT-06, bible 6.9).
+//! The Page page of Preferences: how the page looks and what typing does (UX-05,
+//! UX-06, EDT-01, EDT-04, EDT-06, EDT-07, OPT-02; bible 6.9, mockup 22).
 //!
-//! One size for the page views, the preview and the PDF. The other rows of mockup
-//! 22 come with their settings. A choice that cannot be saved goes back to the one
-//! in use, with a toast.
+//! The fonts, the size of the pages and the headings belong to the library, because
+//! the PDF has them too; the other settings belong to this computer (OPT-04).
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use stesura_core::page_format::PageFormat;
-use stesura_core::storage::Library;
+use stesura_core::page_look::{PageLook, PageProfile, PageWidth, TextSize};
+use stesura_core::page_style::{BodyFont, DropCap, HeadingStyle, PageSettings};
 
+use super::setting_rows::{choice_row, switch_row, Setting, ShowToast};
 use crate::ui::error_text;
+use crate::ui::look;
+use crate::ui::look_store::LookStore;
 
-/// What the page needs to store the size and to tell about it.
+/// What the page needs to store the settings and to tell about a failure.
 pub(in crate::ui) struct PageContext {
-    /// The library whose `page.toml` holds the size.
-    pub(in crate::ui) library: Library,
-    /// The size in use, which this page changes once it is stored.
-    pub(in crate::ui) format: Rc<Cell<PageFormat>>,
-    /// Presents a toast; the window shows it over the dialog.
-    pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
-    /// Runs after another size was stored and taken into use.
-    pub(in crate::ui) format_changed: Rc<dyn Fn()>,
+    pub(in crate::ui) store: LookStore,
+    pub(in crate::ui) show_toast: ShowToast,
+}
+
+impl PageContext {
+    /// A setting of this computer: `current` reads it, `put` writes it in the look.
+    fn device<T: 'static>(&self, current: fn() -> T, put: fn(&mut PageLook, T)) -> Setting<T> {
+        let store = self.store.clone();
+        Setting {
+            current,
+            store: Rc::new(move |value| store.change_device(|look| put(look, value))),
+        }
+    }
+
+    /// A setting of the library: `current` reads it, `put` writes it in the settings.
+    fn library<T: 'static>(&self, current: fn() -> T, put: fn(&mut PageSettings, T)) -> Setting<T> {
+        let store = self.store.clone();
+        Setting {
+            current,
+            store: Rc::new(move |value| store.change_library(|page| put(page, value))),
+        }
+    }
+}
+
+/// The name of a profile; `None` is the one that follows the system.
+pub(in crate::ui) fn profile_name(profile: Option<PageProfile>) -> String {
+    match profile {
+        None => gettext("Follow System"),
+        Some(PageProfile::Paper) => pgettext("page profile", "Paper"),
+        Some(PageProfile::Night) => pgettext("page profile", "Night"),
+        Some(PageProfile::Light) => pgettext("page profile", "Light"),
+    }
+}
+
+pub(in crate::ui) fn drop_cap_name(style: DropCap) -> String {
+    match style {
+        DropCap::Off => pgettext("drop cap", "Off"),
+        DropCap::Literary => pgettext("drop cap", "Literary"),
+        DropCap::Fantasy => pgettext("drop cap", "Fantasy"),
+        DropCap::SciFi => pgettext("drop cap", "Sci-Fi"),
+    }
+}
+
+fn width_name(width: PageWidth) -> String {
+    match width {
+        PageWidth::Regular => pgettext("page width", "Regular"),
+        PageWidth::Wide => pgettext("page width", "Wide"),
+        PageWidth::Wider => pgettext("page width", "Wider"),
+    }
 }
 
 /// The size in the unit it is known by, and in the other one.
@@ -34,8 +78,176 @@ fn names_of(format: PageFormat) -> (String, String) {
     }
 }
 
-/// Builds the page from the size in use.
+/// Builds the page from the settings in use.
 pub(in crate::ui) fn page_page(context: &Rc<PageContext>) -> adw::PreferencesPage {
+    let page = adw::PreferencesPage::builder()
+        .title(gettext("Page"))
+        .icon_name("text-x-generic-symbolic")
+        .build();
+    page.add(&look_group(context));
+    page.add(&format_group(context));
+    page.add(&brighter_group(context));
+    page.add(&typing_group(context));
+    page.add(&heading_group(context));
+    page
+}
+
+/// The first group: the colours, the fonts and the measures of the page.
+fn look_group(context: &PageContext) -> adw::PreferencesGroup {
+    let toast = &context.show_toast;
+    let profiles = std::iter::once(None).chain(PageProfile::ALL.map(Some));
+    let profile = choice_row(
+        &gettext("Profile"),
+        profiles.map(|it| (it, profile_name(it))).collect(),
+        context.device(
+            || look::current().device.profile,
+            |look, it| look.profile = it,
+        ),
+        toast,
+    );
+    profile.set_subtitle(&gettext("Follows the system style unless you choose one"));
+    let font = choice_row(
+        &gettext("Body Font"),
+        BodyFont::ALL.map(|it| (it, it.name().to_owned())).into(),
+        context.library(
+            || look::current().library.body_font,
+            |page, it| page.body_font = it,
+        ),
+        toast,
+    );
+    let drop_cap = choice_row(
+        &gettext("Drop Cap"),
+        DropCap::ALL.map(|it| (it, drop_cap_name(it))).into(),
+        context.library(
+            || look::current().library.drop_cap,
+            |page, it| page.drop_cap = it,
+        ),
+        toast,
+    );
+    // CANON GAP (EDT-04): a GtkTextView cannot set text around an initial, so the
+    // continuous view has none, and the row says where it is.
+    drop_cap.set_subtitle(&gettext(
+        "In single and facing pages, the preview and the PDF",
+    ));
+    let sizes = TextSize::all().map(|size| {
+        let name = gettext("{size} px").replace("{size}", &size.pixels().to_string());
+        (size, name)
+    });
+    let text_size = choice_row(
+        &gettext("Text Size"),
+        sizes.collect(),
+        context.device(
+            || look::current().device.text_size,
+            |look, it| look.text_size = it,
+        ),
+        toast,
+    );
+    let width = choice_row(
+        &gettext("Page Width"),
+        PageWidth::ALL.map(|it| (it, width_name(it))).into(),
+        context.device(
+            || look::current().device.page_width,
+            |look, it| look.page_width = it,
+        ),
+        toast,
+    );
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Page"))
+        .build();
+    for row in [&profile, &font, &drop_cap, &text_size, &width] {
+        group.add(row);
+    }
+    group
+}
+
+/// Brighter Interface, in two parts like in NEO.
+fn brighter_group(context: &PageContext) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Brighter Interface"))
+        .build();
+    group.add(&switch_row(
+        &gettext("Writing and Library"),
+        &gettext("Make the quiet text of these views easier to read"),
+        context.device(
+            || look::current().device.brighter_writing,
+            |look, on| look.brighter_writing = on,
+        ),
+        &context.show_toast,
+    ));
+    group.add(&switch_row(
+        &gettext("Outline, Notes and Darlings"),
+        &gettext("The same for these views and for the side panes"),
+        context.device(
+            || look::current().device.brighter_panes,
+            |look, on| look.brighter_panes = on,
+        ),
+        &context.show_toast,
+    ));
+    group
+}
+
+fn typing_group(context: &PageContext) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Typing"))
+        .build();
+    group.add(&switch_row(
+        &gettext("Markdown Emphasis"),
+        &gettext("Type *word* for italics and **word** for bold"),
+        context.device(
+            || look::current().device.markdown_emphasis,
+            |look, on| look.markdown_emphasis = on,
+        ),
+        &context.show_toast,
+    ));
+    // CANON GAP: mockup 22 has no row for the typographic help (EDT-02). It changes
+    // what the author types, so it can be turned off, as Markdown Emphasis can.
+    group.add(&switch_row(
+        &gettext("Smart Typography"),
+        &gettext("Quotation marks, dashes and capitals in the language of the book"),
+        context.device(
+            || look::current().device.smart_typography,
+            |look, on| look.smart_typography = on,
+        ),
+        &context.show_toast,
+    ));
+    group.add(&switch_row(
+        &gettext("Show Non-Breaking Marks"),
+        &gettext("Mark non-breaking spaces and soft hyphens"),
+        context.device(
+            || look::current().device.show_marks,
+            |look, on| look.show_marks = on,
+        ),
+        &context.show_toast,
+    ));
+    group
+}
+
+fn heading_group(context: &PageContext) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .title(gettext("Preview and PDF"))
+        .build();
+    group.add(&switch_row(
+        &gettext("Chapter Titles Only"),
+        &gettext("Leave the chapter number out where a chapter has a title"),
+        context.library(
+            || look::current().library.headings == HeadingStyle::TitleOnly,
+            |page, on| {
+                page.headings = if on {
+                    HeadingStyle::TitleOnly
+                } else {
+                    HeadingStyle::NumberAndTitle
+                };
+            },
+        ),
+        &context.show_toast,
+    ));
+    group
+}
+
+/// The size of the pages: two radio buttons, because the HIG keeps drop-downs for
+/// three choices or more.
+fn format_group(context: &Rc<PageContext>) -> adw::PreferencesGroup {
+    let in_use = || look::current().library.format;
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Page Size"))
         .description(gettext(
@@ -45,7 +257,7 @@ pub(in crate::ui) fn page_page(context: &Rc<PageContext>) -> adw::PreferencesPag
     let radios = PageFormat::ALL.map(|format| {
         let radio = gtk::CheckButton::builder()
             .valign(gtk::Align::Center)
-            .active(format == context.format.get())
+            .active(format == in_use())
             .build();
         (format, radio)
     });
@@ -70,29 +282,22 @@ pub(in crate::ui) fn page_page(context: &Rc<PageContext>) -> adw::PreferencesPag
             .map(|(format, radio)| (*format, radio.downgrade()));
         radio.connect_active_notify(move |radio| {
             // Also the end of the notification that going back causes below.
-            if !radio.is_active() || format == context.format.get() {
+            if !radio.is_active() || format == in_use() {
                 return;
             }
-            if let Err(error) = context.library.set_page_format(format) {
+            let stored = context.store.change_library(|page| page.format = format);
+            if let Err(error) = stored {
                 let toast = adw::Toast::builder()
                     .title(error_text::message(&error))
                     .use_markup(false)
                     .build();
                 (context.show_toast)(&toast);
-                let in_use = others.iter().find(|(id, _)| *id == context.format.get());
-                if let Some(button) = in_use.and_then(|(_, button)| button.upgrade()) {
+                let kept = others.iter().find(|(id, _)| *id == in_use());
+                if let Some(button) = kept.and_then(|(_, button)| button.upgrade()) {
                     button.set_active(true);
                 }
-                return;
             }
-            context.format.set(format);
-            (context.format_changed)();
         });
     }
-    let page = adw::PreferencesPage::builder()
-        .title(gettext("Page"))
-        .icon_name("text-x-generic-symbolic")
-        .build();
-    page.add(&group);
-    page
+    group
 }

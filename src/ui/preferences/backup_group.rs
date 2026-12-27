@@ -4,11 +4,11 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::gettext;
-use gtk::{gio, glib};
+use gettextrs::{gettext, pgettext};
+use gtk::glib;
 
 use crate::ui::backups::Backups;
-use crate::ui::{cut_date, error_text};
+use crate::ui::{cut_date, error_text, library_folder};
 
 /// Builds the group from the settings of `backups`.
 pub(in crate::ui) fn backup_group(
@@ -66,7 +66,7 @@ pub(in crate::ui) fn backup_group(
             }
             reset.set_visible(chosen.is_some());
             folder.set_subtitle(&match chosen {
-                Some(chosen) => chosen.display().to_string(),
+                Some(chosen) => library_folder::shown_name(&chosen),
                 None => gettext("In the library folder"),
             });
             glib::spawn_future_local(async move {
@@ -105,18 +105,16 @@ pub(in crate::ui) fn backup_group(
         move |_| set(None)
     });
     choose.connect_clicked(move |button| {
-        let dialog = gtk::FileDialog::builder()
-            .title(gettext("Choose the Backup Folder"))
-            .accept_label(gettext("Choose"))
-            .modal(true)
-            .build();
-        let window = button.root().and_downcast::<gtk::Window>();
+        let Some(window) = button.root().and_downcast::<gtk::Window>() else {
+            return;
+        };
         let set = Rc::clone(&set);
-        dialog.select_folder(window.as_ref(), gio::Cancellable::NONE, move |result| {
-            if let Some(folder) = result.ok().and_then(|file| file.path()) {
-                set(Some(folder));
-            }
-        });
+        library_folder::choose(
+            &window,
+            &gettext("Choose the Backup Folder"),
+            &pgettext("button", "_Choose"),
+            move |folder| set(Some(folder)),
+        );
     });
     group
 }

@@ -39,7 +39,8 @@ mod scenarios {
     use crate::ui::hosts::BookHosts;
     use crate::ui::preferences::features_page::{features_page, FeaturesContext};
     use crate::ui::smoke::launch;
-    use crate::ui::window::{build_window, Workspace};
+    use crate::ui::smoke::scenario_window;
+    use crate::ui::window::Workspace;
 
     /// A library file with the fixture feature absent and two unknown ids.
     const WITH_UNKNOWN: &str =
@@ -135,7 +136,7 @@ mod scenarios {
         let root = tempfile::tempdir().expect("a temporary library");
         fs::write(library_file(root.path()), file).expect("the library file");
         let library = Library::open(root.path()).expect("the library opens");
-        let (window, state) = build_window(app, library);
+        let (window, state) = scenario_window(app, library);
         window.set_default_size(1000, 600);
         let toasts = Rc::new(RefCell::new(Vec::new()));
         let shown = Rc::clone(&toasts);
@@ -189,10 +190,13 @@ mod scenarios {
 
     /// The switch of the fixture module below `root`.
     fn fixture_row(root: &gtk::Widget) -> adw::SwitchRow {
-        let descriptors = FeatureRegistry::compiled().descriptors();
-        let fixture = descriptors.iter().position(|found| found.id == "fixture");
-        descendants::<adw::SwitchRow>(root)
-            .remove(fixture.expect("this build has the fixture module"))
+        let mut descriptors = FeatureRegistry::compiled().descriptors().iter();
+        let fixture = descriptors.find(|found| found.id == "fixture");
+        let label = fixture.expect("this build has the fixture module").label;
+        // Other pages of Preferences have switches of their own.
+        let mut rows = descendants::<adw::SwitchRow>(root).into_iter();
+        rows.find(|row| row.title() == crate::ui::preferences::features_page::translated(label))
+            .expect("the switch of the fixture module")
     }
 
     /// The switch of the fixture module on a freshly built Features page.

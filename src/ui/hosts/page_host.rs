@@ -13,7 +13,6 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use stesura_core::manuscript::{Manuscript, SectionId};
-use stesura_core::page_format::PageFormat;
 use uuid::Uuid;
 
 use super::ordered::{Keyed, Ordered};
@@ -35,8 +34,6 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
     /// The tag of the book's language, such as `it-IT`.
     pub(in crate::ui) language: String,
-    /// The size of the pages, as it is now.
-    pub(in crate::ui) page_format: Rc<Cell<PageFormat>>,
     /// Copies the selection, and cuts it for `true`; `false` when the text has to
     /// be copied in the plain way.
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,
@@ -191,6 +188,27 @@ impl PageHost {
         }
         inner.area.show(pages);
         inner.action.set_state(&id.to_variant());
+    }
+
+    /// The zoom of every layout that was on screen.
+    pub(in crate::ui) fn zooms(&self) -> HashMap<&'static str, f64> {
+        let mut zooms = self.inner.zooms.borrow().clone();
+        zooms.insert(self.shown(), self.inner.area.surface().zoom());
+        zooms
+    }
+
+    /// Gives a book that has just opened the layout `id` and the zoom of each layout.
+    /// Ids that name no layout of this window change nothing.
+    pub(in crate::ui) fn restore<'a>(&self, id: &str, zooms: impl Iterator<Item = (&'a str, f64)>) {
+        let inner = &self.inner;
+        for (layout, zoom) in zooms {
+            if layout == inner.shown.get() {
+                inner.area.surface().set_zoom(zoom);
+            } else if let Some(known) = self.ids().into_iter().find(|known| *known == layout) {
+                inner.zooms.borrow_mut().insert(known, zoom);
+            }
+        }
+        self.show(id);
     }
 
     /// Binds `win.page-layout` to `window`. It exists only while a module offers a

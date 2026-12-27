@@ -2,7 +2,9 @@
 //! its durable save. The specialized paginated widget remains a separately
 //! tested spike.
 
+mod about_dialog;
 mod accelerators;
+mod app_actions;
 mod backup_settings;
 mod backups;
 mod banner_actions;
@@ -12,6 +14,10 @@ mod book_lifecycle;
 mod book_page;
 mod book_pane;
 mod book_shell;
+mod book_watch;
+mod bookshelf;
+mod break_marks;
+mod brighter;
 mod buffer_render;
 #[cfg(feature = "cards")]
 mod cards;
@@ -23,6 +29,7 @@ mod chapter_registry;
 mod chrome_dimming;
 mod close_guard;
 mod corner_status;
+mod cover;
 mod cut_date;
 mod darling_tools;
 mod edit_actions;
@@ -38,14 +45,19 @@ mod feature_state;
 #[cfg(feature = "fixture")]
 mod fixture_module;
 mod flush_pump;
+mod folder_check;
+mod fonts;
 mod format_tags;
 mod go_to;
 mod go_to_place;
 mod hosts;
 mod i18n;
+mod layout_memory;
 mod library_dir;
+mod library_folder;
 mod library_text;
-mod library_view;
+mod look;
+mod look_store;
 mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]
@@ -91,6 +103,7 @@ mod smoke;
 mod snapshot_page;
 mod snapshot_tools;
 mod spelling_tools;
+mod start;
 mod step_render;
 mod structure_edit;
 mod structure_face;
@@ -99,11 +112,14 @@ mod structure_view;
 mod structure_writes;
 mod style;
 mod title_field;
+mod typing_correction;
 mod undo_toast;
+mod welcome;
 mod window;
 mod window_actions;
 mod writing_day;
 
+pub use folder_check::check_library_folder;
 pub(crate) use i18n::init;
 pub(crate) use library_dir::{parse as parse_launch, usage as usage_text, LaunchOptions};
 pub(crate) use smoke::check_italian_locale;

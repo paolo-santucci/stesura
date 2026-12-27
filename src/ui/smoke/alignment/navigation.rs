@@ -15,7 +15,7 @@ use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use stesura_core::storage::Library;
 
-use crate::ui::window::build_window;
+use crate::ui::smoke::scenario_window;
 
 /// How long a check waits for the main loop to reach a state.
 const WAIT: Duration = Duration::from_secs(10);
@@ -35,7 +35,7 @@ pub(super) fn run() {
         .expect("the navigation smoke application registers");
     let root = tempfile::tempdir().expect("a temporary library");
     let (library, book) = seeded_library(root.path());
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     window.set_default_size(1440, 900);
     window.present();
     state.open_book(book);

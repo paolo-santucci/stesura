@@ -944,6 +944,7 @@ dependencies = [
  "gettext-rs",
  "gtk4",
  "libadwaita",
+ "pango",
  "serde",
  "stesura-core",
  "tempfile",

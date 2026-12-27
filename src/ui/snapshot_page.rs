@@ -7,6 +7,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::{gettext, ngettext};
@@ -20,8 +21,9 @@ use super::buffer_render::{self, RenderTarget};
 use super::chapter_label;
 use super::chapter_registry::{ChapterRegistry, ChapterTally};
 use super::format_tags::{apply_metrics, build_tag_table, TagMetrics};
+use super::look;
 use super::page_layer::PageLayer;
-use super::page_theme::{PageTheme, BODY_SIZE_PX};
+use super::page_theme::PageTheme;
 
 /// The tag of a word the book no longer has (`mark.removed`).
 const REMOVED: &str = "removed";
@@ -51,6 +53,7 @@ pub(super) struct SnapshotPage {
     note: gtk::Label,
     text: gtk::TextView,
     tags: gtk::TextTagTable,
+    zoom: Rc<Cell<f64>>,
     /// The chapters of the list on screen, in order.
     listed: RefCell<Vec<Uuid>>,
 }
@@ -67,9 +70,11 @@ impl SnapshotPage {
         for class in ["caption", "page-muted"] {
             note.add_css_class(class);
         }
-        let theme = PageTheme::paper();
-        let tags = build_tag_table(&theme, TagMetrics::new(BODY_SIZE_PX, 1.0));
-        tags.add(&removed_tag(&theme));
+        let theme = PageTheme::current();
+        let tags = build_tag_table(&theme, TagMetrics::new(theme.body_px, 1.0));
+        tags.add(&removed_tag());
+        let zoom = Rc::new(Cell::new(1.0));
+        apply_theme(&tags, zoom.get());
         let text = gtk::TextView::builder()
             .editable(false)
             .accepts_tab(false)
@@ -77,6 +82,8 @@ impl SnapshotPage {
             .justification(gtk::Justification::Fill)
             .build();
         text.add_css_class("page-text");
+        let (followed, scale) = (tags.clone(), Rc::clone(&zoom));
+        look::connect_changed(&text, move |_| apply_theme(&followed, scale.get()));
         let menu = gio::Menu::new();
         menu.append(Some(&gettext("Copy to Darlings")), Some(COPY_ACTION));
         text.set_extra_menu(Some(&menu));
@@ -93,6 +100,7 @@ impl SnapshotPage {
             note,
             text,
             tags,
+            zoom,
             listed: RefCell::default(),
         }
     }
@@ -108,8 +116,8 @@ impl SnapshotPage {
 
     pub(super) fn set_zoom(&self, zoom: f64) {
         self.layer.set_zoom(zoom);
-        let metrics = TagMetrics::new(BODY_SIZE_PX, zoom);
-        apply_metrics(&self.tags, &PageTheme::paper(), metrics);
+        self.zoom.set(zoom);
+        apply_theme(&self.tags, zoom);
     }
 
     /// Lists the chapters of `snapshot` and selects `chapter`, or the first when it
@@ -376,13 +384,22 @@ fn chapter_factory(width: Option<i32>) -> gtk::SignalListItemFactory {
 
 /// The look of a lost word: a tint and a double line, both of `page.ornament`, so
 /// that neither colour nor the author's own underline has to tell it.
-fn removed_tag(theme: &PageTheme) -> gtk::TextTag {
+fn removed_tag() -> gtk::TextTag {
     gtk::TextTag::builder()
         .name(REMOVED)
-        .background_rgba(&theme.ornament.rgba().with_alpha(0.2))
         .underline(pango::Underline::Double)
-        .underline_rgba(&theme.ornament.rgba())
         .build()
+}
+
+/// Gives the tags the colours and the sizes of the page in use at `zoom`.
+fn apply_theme(tags: &gtk::TextTagTable, zoom: f64) {
+    let theme = PageTheme::current();
+    apply_metrics(tags, &theme, TagMetrics::new(theme.body_px, zoom));
+    if let Some(removed) = tags.lookup(REMOVED) {
+        let ornament = theme.ornament.rgba();
+        removed.set_background_rgba(Some(&ornament.with_alpha(0.2)));
+        removed.set_underline_rgba(Some(&ornament));
+    }
 }
 
 /// When a snapshot was taken, in the time zone and the words of the author, such

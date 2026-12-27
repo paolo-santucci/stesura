@@ -229,20 +229,10 @@ impl BookPages {
         changed
     }
 
-    /// Sets the text again in the colours of `theme`.
-    pub(super) fn set_theme(&mut self, theme: PageTheme) {
-        self.typesetter.set_theme(theme);
-        self.forget_lines();
-    }
-
-    /// Sets the text again on sheets of the size of `page`.
-    pub(super) fn set_page(&mut self, page: PageSize) {
-        self.typesetter.set_page(page);
-        self.forget_lines();
-    }
-
-    /// Lets go every line: what they were set with has changed.
-    fn forget_lines(&mut self) {
+    /// Sets the text again in the colours and sizes of `theme`, on sheets of the size
+    /// of `page`: every line is let go.
+    pub(super) fn set_look(&mut self, theme: PageTheme, page: PageSize) {
+        self.typesetter.set_look(theme, page);
         for slot in &mut self.slots {
             slot.pages = None;
             slot.stale = true;

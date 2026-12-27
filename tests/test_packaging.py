@@ -15,7 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 INSTALL = ROOT / "data/install.sh"
 LICENCES = ROOT / "data/licenses"
-LICENCE_TEXTS = ("README.md", "crates.txt", "musl.txt", "typst-crates.txt", "typst-fonts.txt")
+FONTS = ROOT / "data/fonts"
+LICENCE_TEXTS = ("README.md", "crates.txt", "musl.txt", "neo.txt", "typst-crates.txt", "typst-fonts.txt")
 DICTIONARIES = ROOT / "crates/stesura-core/dictionaries"
 
 
@@ -94,6 +95,28 @@ class DictionaryTests(unittest.TestCase):
             name = word_list.stem
             self.assertTrue((DICTIONARIES / "licenses" / f"README_{name}.txt").is_file(), name)
             self.assertIn(f"| `{name}` |", readme)
+
+
+def font_files():
+    """The font files of the repository, one folder below `data/fonts`."""
+    return [path for path in FONTS.glob("*/*") if path.suffix in (".ttf", ".otf")]
+
+
+class FontTests(unittest.TestCase):
+    def test_fonts_are_the_recorded_bytes(self):
+        lines = (FONTS / "SHA256SUMS").read_text().splitlines()
+        recorded = {name: digest for digest, name in (line.split() for line in lines)}
+        actual = {
+            str(path.relative_to(FONTS)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in font_files()
+        }
+        self.assertEqual(actual, recorded)
+
+    def test_every_font_has_a_licence_text_and_a_row(self):
+        readme = (FONTS / "README.md").read_text()
+        for folder in {path.parent for path in font_files()}:
+            self.assertTrue((folder / "LICENSE.txt").is_file(), folder.name)
+            self.assertIn(f"| `{folder.name}` |", readme)
 
 
 class PackagingTests(unittest.TestCase):
@@ -194,6 +217,12 @@ class PackagingTests(unittest.TestCase):
             expected[f"{licences}/README.md"] = DICTIONARIES / "README.md"
             for text in (DICTIONARIES / "licenses").iterdir():
                 expected[f"{licences}/{text.name}"] = text
+            fonts = f"share/licenses/{APP_ID}/fonts"
+            expected[f"{fonts}/README.md"] = FONTS / "README.md"
+            for text in FONTS.glob("*/LICENSE.txt"):
+                expected[f"{fonts}/{text.relative_to(FONTS)}"] = text
+            for file in font_files():
+                expected[f"share/stesura/fonts/{file.relative_to(FONTS)}"] = file
             # The project's own licence, and the inventory with the texts of the parts in the bundle.
             expected[f"share/licenses/{APP_ID}/LICENSE"] = ROOT / "LICENSE"
             for text in LICENCE_TEXTS:

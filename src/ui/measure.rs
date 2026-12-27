@@ -51,7 +51,7 @@ use stesura_core::storage::Library;
 use super::hosts::page_host::CONTINUOUS;
 use super::measure_whole::{self, Operation};
 use super::page_surface::PageSurface;
-use super::window::build_window;
+use super::smoke::scenario_window;
 
 /// Characters typed at each place of the book.
 const EDITS_PER_PLACE: usize = 60;
@@ -571,7 +571,7 @@ fn measure(copy: &Path) -> Result<Measured, Stop> {
     app.register(None::<&gio::Cancellable>)
         .map_err(|error| Stop::Failed(error.to_string()))?;
     enable_layouts(&library).map_err(|error| Stop::Failed(error.to_string()))?;
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     window.set_default_size(WINDOW_SIZE.0, WINDOW_SIZE.1);
     window.present();
     let context = glib::MainContext::default();

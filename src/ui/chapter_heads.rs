@@ -25,7 +25,7 @@
 //! into the reserved 2 em and, when long enough, over the first lines.
 
 use super::chapter_label::{self, Heading};
-use super::page_theme::{Color, PageTheme, BODY_SIZE_PX};
+use super::page_theme::{Color, PageTheme};
 use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, pango};
@@ -163,6 +163,8 @@ pub(super) struct ChapterHeads {
     clicked: Rc<RefCell<Option<HeadClicked>>>,
     ink_muted: Color,
     zoom: f64,
+    /// The body size of the page, in pixels at zoom 1.
+    body_px: f64,
 }
 
 impl ChapterHeads {
@@ -175,6 +177,7 @@ impl ChapterHeads {
             clicked: Rc::default(),
             ink_muted: theme.ink_muted,
             zoom: 1.0,
+            body_px: theme.body_px,
         }
     }
 
@@ -251,10 +254,12 @@ impl ChapterHeads {
     /// Sets the zoom and the colour used by every head and restyles them, when
     /// either differs from the current look.
     pub(super) fn set_look(&mut self, theme: &PageTheme, zoom: f64) {
-        if self.ink_muted == theme.ink_muted && self.zoom == zoom {
+        let is_same = self.ink_muted == theme.ink_muted && self.body_px == theme.body_px;
+        if is_same && self.zoom == zoom {
             return;
         }
         self.ink_muted = theme.ink_muted;
+        self.body_px = theme.body_px;
         self.zoom = zoom;
         for head in &self.heads {
             self.apply_style(head);
@@ -337,7 +342,7 @@ impl ChapterHeads {
     /// the heading level. The label inherits the zoomed
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self, head: &Head) {
-        let em = BODY_SIZE_PX * self.zoom;
+        let em = self.body_px * self.zoom;
         let attributes = head_attributes(&head.heading.number, self.ink_muted, em);
         head.label.label.set_attributes(Some(&attributes));
     }

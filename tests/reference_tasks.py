@@ -87,8 +87,7 @@ def writing_tasks(tasks):
     keys, library = tasks.keys, tasks.library
 
     def new_book(task):
-        task.text("Reference")
-        task.key("Return", "page manuscript", "focus editor")
+        task.key("ctrl+n", "page manuscript", "focus editor")
 
     tasks.run("BEN-01", new_book)
     tasks.writes_on("BEN-01", "Alfa beta")
@@ -278,7 +277,7 @@ def run(binary, root):
     home.mkdir()
     env = {
         **os.environ, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple", "LC_ALL": "C.UTF-8",
-        "HOME": str(home),
+        "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
     }
     report = smoke.Report(root / "report")
     keys = smoke.Keyboard(report)

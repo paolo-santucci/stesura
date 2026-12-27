@@ -41,7 +41,7 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
         &manuscript,
         &book.title,
         &book.language,
-        library.page_format()?,
+        &library.page_settings()?,
         &headings,
     );
 

@@ -85,7 +85,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             hide_when_disabled: false,
         })
     };
-    let slot = "main-menu.page";
+    let slot = "main-menu.layout";
     let continuous = entry("page-continuous", 0, CONTINUOUS, || gettext("Continuous"));
     hosts.register(slot, continuous)?;
     let single = entry("page-single", 1, SINGLE, || gettext("Single Page"));
@@ -177,9 +177,5 @@ impl PageSurface for PagedSurface {
 
     fn book_changed(&self) {
         self.view.mark_stale();
-    }
-
-    fn page_format_changed(&self) {
-        self.view.take_page_format();
     }
 }

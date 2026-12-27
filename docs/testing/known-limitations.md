@@ -32,17 +32,17 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Backups | They are made while Stesura is open. There is no command to restore one: unpack the ZIP into an empty folder ([file format](../FILE-FORMAT.md)). |
 | Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
 | Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
+| Goals and Sprints | "Today" counts the words of the open book on every computer, not those of the other books. The chart and the goals are of the last 30 days and of one book. A sprint ends when its book closes, and no list of past sprints is kept. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
 ## Not built yet
 
-Against the reference tasks of the specification: footnotes (BEN-06, M14), goals and sprints (BEN-16, M14).
+Against the reference tasks of the specification: footnotes (BEN-06, M14).
 
 Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 01, 13 | Goals popover and the "today" count | G-24 | M14 |
 | 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
 | 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
 | 08 | Page Kind… | G-18 | M13 |

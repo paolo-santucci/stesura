@@ -25,7 +25,7 @@ const LEAST_WIDTH: i32 = 240;
 const GAP: f64 = 3.0;
 const ROUNDING: f64 = 3.0;
 /// How much of the plot the highest value takes: the label of the goal stays inside.
-const FILLED: f64 = 0.88;
+const FILLED: f64 = 0.85;
 /// How strong the lines and the labels are, over the colour of the text.
 const LINE: f32 = 0.25;
 const LABEL: f32 = 0.7;
@@ -58,6 +58,18 @@ fn day_at(days: &[DayCount], x: f64, width: f64) -> Option<DayCount> {
     )]
     let index = (x / width * days.len() as f64) as usize;
     days.get(index).copied()
+}
+
+/// Where the row of the label of the goal starts: over the line, and over the bars that
+/// the label, `label` wide at the end of the chart, would cover.
+fn goal_label_row(days: &[DayCount], goal: u32, width: f64, label: f64) -> f64 {
+    let top = top_of(days, Some(goal));
+    let highest = (0..days.len())
+        .map(|index| bar(days, index, top, width))
+        .filter(|(x, bar_width, _)| x + bar_width > width - label)
+        .map(|(_, _, height)| height)
+        .fold(f64::from(goal) / top * PLOT, f64::max);
+    PLOT - highest - LABELS
 }
 
 mod imp {
@@ -124,22 +136,25 @@ mod imp {
             let ink = self.obj().color();
             let line = ink.with_alpha(ink.alpha() * LINE);
             snapshot.append_color(&line, &rect(0.0, PLOT, width, 1.0));
-            self.draw_label(snapshot, &words::short_day(first.day), Side::Start, PLOT);
-            let today = pgettext("goals", "Today");
-            self.draw_label(snapshot, &today, Side::End, PLOT);
+            let first_day = self.label(&words::short_day(first.day));
+            self.draw_label(snapshot, &first_day, 0.0, PLOT);
+            let today = self.label(&pgettext("goals", "Today"));
+            self.draw_label(snapshot, &today, width - width_of(&today), PLOT);
             if let Some(goal) = self.goal.get() {
                 let y = PLOT - f64::from(goal) / top * PLOT;
                 self.draw_goal(snapshot, y, width);
                 let label =
                     pgettext("goals", "Goal {words}").replace("{words}", &grouped(goal.into()));
-                self.draw_label(snapshot, &label, Side::End, y - LABELS);
+                let label = self.label(&label);
+                let label_width = width_of(&label);
+                let row = goal_label_row(&days, goal, width, label_width);
+                self.draw_label(snapshot, &label, width - label_width, row);
             }
         }
     }
 
-    enum Side {
-        Start,
-        End,
+    fn width_of(label: &pango::Layout) -> f64 {
+        label.pixel_size().0.into()
     }
 
     #[allow(clippy::cast_possible_truncation)]
@@ -181,24 +196,22 @@ mod imp {
             );
         }
 
-        /// A line of text in the row of [`LABELS`] that starts at `y`.
-        #[allow(clippy::cast_possible_truncation)]
-        fn draw_label(&self, snapshot: &gtk::Snapshot, text: &str, side: Side, y: f64) {
-            let widget = self.obj();
-            let layout = widget.create_pango_layout(Some(text));
+        fn label(&self, text: &str) -> pango::Layout {
+            let layout = self.obj().create_pango_layout(Some(text));
             let small = pango::AttrList::new();
             small.insert(pango::AttrFloat::new_scale(pango::SCALE_SMALL));
             layout.set_attributes(Some(&small));
-            let (width, height) = layout.pixel_size();
-            let x = match side {
-                Side::Start => 0,
-                Side::End => widget.width() - width,
-            };
-            let y = y + (LABELS - f64::from(height)) / 2.0;
-            let ink = widget.color();
+            layout
+        }
+
+        /// Draws `label` at `x`, in the middle of the row of [`LABELS`] that starts at `y`.
+        #[allow(clippy::cast_possible_truncation)]
+        fn draw_label(&self, snapshot: &gtk::Snapshot, label: &pango::Layout, x: f64, y: f64) {
+            let y = y + (LABELS - f64::from(label.pixel_size().1)) / 2.0;
+            let ink = self.obj().color();
             snapshot.save();
             snapshot.translate(&graphene::Point::new(x as f32, y as f32));
-            snapshot.append_layout(&layout, &ink.with_alpha(ink.alpha() * LABEL));
+            snapshot.append_layout(label, &ink.with_alpha(ink.alpha() * LABEL));
             snapshot.restore();
         }
     }
@@ -262,6 +275,18 @@ mod tests {
         assert!((height(Some(2000), 2) - PLOT * FILLED / 2.0).abs() < 0.001);
         assert!((height(None, 1) * 2.0 - height(None, 2)).abs() < 0.001);
         assert!(height(None, 0) == 0.0, "a day without words has no bar");
+    }
+
+    #[test]
+    fn the_label_of_the_goal_covers_no_bar_and_stays_in_the_chart() {
+        // Three bars of 100 px: the label is over the last one.
+        let row = |words: &[u32]| goal_label_row(&days(words), 1000, 300.0, 60.0);
+        let line = |words: &[u32]| PLOT - 1000.0 / top_of(&days(words), Some(1000)) * PLOT;
+        let lower = [1500, 0, 900];
+        assert!((row(&lower) - (line(&lower) - LABELS)).abs() < 0.001);
+        let higher = [0, 0, 1500];
+        assert!((row(&higher) - (PLOT * (1.0 - FILLED) - LABELS)).abs() < 0.001);
+        assert!(row(&higher) >= 0.0);
     }
 
     #[test]

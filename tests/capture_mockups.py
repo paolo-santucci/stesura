@@ -16,6 +16,7 @@ shadows or focus handling by a shell.
 """
 import argparse
 import contextlib
+import datetime
 import os
 from pathlib import Path
 import struct
@@ -435,6 +436,41 @@ def about(_book):
     press("F10", "Up", "Return")
 
 
+def goals_popover(_book):
+    """The goals, from the status in the corner."""
+    manuscript(False, False)
+    press("ctrl+shift+t")
+
+
+def sprint_page(book):
+    goals_popover(book)
+    press("Return")
+
+
+def sprint(book, words, written):
+    """A sprint of `words`, of which `written` are there."""
+    sprint_page(book)
+    xdotool("type", str(words))
+    press("Return", "End")
+    xdotool("type", "--delay", "20", " lamp" * written)
+    # The save, then the count that follows it.
+    time.sleep(3 * SETTLE)
+
+
+def running_sprint(book):
+    sprint(book, 50, 31)
+    press("ctrl+shift+t")
+
+
+def finished_sprint(book):
+    sprint(book, 12, 12)
+
+
+def goals_dialog(book):
+    goals_popover(book)
+    press("Tab", "Return")
+
+
 def full_screen(_book):
     manuscript(False, False)
     press("F11")
@@ -497,6 +533,7 @@ STATES = {
     "10": find,
     "11": placeholder,
     "12": main_menu,
+    "13": goals_popover,
     "14": notes,
     "15": outline,
     "16": outline_list,
@@ -526,6 +563,10 @@ EXTRA = {
     "about": about,
     "fullscreen": full_screen,
     "pages": single_pages,
+    "sprint-page": sprint_page,
+    "sprint-running": running_sprint,
+    "sprint-finished": finished_sprint,
+    "goals-dialog": goals_dialog,
     "preferences-general": lambda _book: preferences_page(0),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
@@ -538,8 +579,29 @@ FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
-# The mockups drawn with the Corkboard enabled; they need a build that has it.
-CARDS = ("01", "15", "16")
+# The modules each screen is drawn with; they need a build that has them.
+GOALS = ("01", "13", "18", "19", "27", "sprint-page", "sprint-running", "sprint-finished", "goals-dialog")
+MODULES = {
+    **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(("15", "16"), ("cards",)),
+    "01": ("cards", "goals"), "pages": ("page-views",),
+}
+
+
+def seed_goals(library, books):
+    """The goals of the mockups, and the last thirty days of the first book."""
+    (library / "goals.toml").write_text("schema_version = 1\nwords_a_day = 2000\n", encoding="utf-8")
+    # A writing day begins at four in the morning.
+    today = (datetime.datetime.now() - datetime.timedelta(hours=4)).date()
+    days = {today - datetime.timedelta(days=ago): (ago * 733) % 2600 for ago in range(1, 30) if ago % 5}
+    days[today] = 1240
+    for book, goal in books.items():
+        (book / "progress").mkdir()
+        (book / "progress" / "goal.toml").write_text(
+            f"schema_version = 2\nwords = {goal}\n", encoding="utf-8")
+    lines = [f"{day} = {words}" for day, words in sorted(days.items())]
+    # The file of another computer of the author.
+    (next(iter(books)) / "progress" / "0000000a.toml").write_text(
+        "\n".join(["schema_version = 2", "", "[days]", *lines]) + "\n", encoding="utf-8")
 
 
 def capture(number, binary, output, display, framebuffer):
@@ -550,10 +612,18 @@ def capture(number, binary, output, display, framebuffer):
         book = seed_library(documents / "Stesura", parted=number in PARTED)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
-        optional = {**dict.fromkeys(CARDS, "cards"), "pages": "page-views"}.get(number)
-        if optional:
-            enabled = f"schema_version = 1\n\n[features]\n{optional} = true\n"
-            (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
+        library = book.parent.parent
+        modules = MODULES.get(number, ())
+        if modules:
+            enabled = "".join(f"{name} = true\n" for name in modules)
+            (library / "library.toml").write_text(
+                f"schema_version = 1\n\n[features]\n{enabled}", encoding="utf-8"
+            )
+        if "goals" in modules:
+            goals = {book: 6000}
+            for title, _, words in SHELF[:1] if number in SHELVES else ():
+                goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
+            seed_goals(library, goals)
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -601,14 +671,14 @@ def main(argv=None):
         help="a build with --features fixture: only it has a Features page (mockup 21)",
     )
     parser.add_argument(
-        "--cards-binary", type=Path, default=ROOT / "target/cards/debug/stesura",
-        help="a build with --features cards, for the mockups with the Corkboard",
+        "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
+        help="a build with --features cards,goals,page-views, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)
     for number in arguments.only.split(","):
         builds = {"21": arguments.fixture_binary}
-        builds.update(dict.fromkeys(CARDS, arguments.cards_binary))
+        builds.update(dict.fromkeys(MODULES, arguments.modules_binary))
         binary = builds.get(number, arguments.binary)
         with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
             capture(number, binary.resolve(), arguments.output, display, framebuffer)

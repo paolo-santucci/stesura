@@ -2759,3 +2759,15 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## The keyboard smoke in parts (2026-12-27)
+
+Requirement IDs: NAT-04 (every action by keys), CI. Owner request: the remaining milestones; Milestones 14 and 15 add steps to this check, which took 57 to 60 of its 60 seconds.
+
+**Changes.** `tests/keyboard_smoke.py` runs `PARTS` one after another: `library`, `writing`, `structure`, `menus` and, in the builds that have them, `page-views`. Each part starts the application on a new library, has the 60 seconds to itself and runs alone with `--part`. A whole run still fails unless the parts together drove every action. No step was removed. The limit of 60 seconds of the shell specification (NFR-09 there) is now for each part: a part that comes near it is divided.
+
+**Rule for new steps.** They go in the part of their subject; an optional module gets a part of its own, with its feature in the third column of `PARTS`.
+
+**Found on the way.** With the menus as the first thing done in a book, the report of the application did not list the first menu, because it looked for the menus only when the focus next moved. The report does it when the book is on screen now. The application itself was right.
+
+**Evidence.** Development container, debug build, one run each: the longest part takes 20.4 s with `cards,page-views`, 17.2 s in the default build and 17.3 s with `fixture`. Before, the same steps took 59.5 s in one piece with `cards,page-views`. The unit tests of the script, with four new ones, and the packaging contract tests pass.

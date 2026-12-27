@@ -410,10 +410,19 @@ fn observe(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
             report(Line::FocusVisible(shows_focus(&focused)));
         }
     });
-    state.stack.connect_visible_child_name_notify(|stack| {
+    let weak = Rc::downgrade(state);
+    state.stack.connect_visible_child_name_notify(move |stack| {
         if let Some(name) = stack.visible_child_name() {
             report(Line::Page(&name));
         }
+        // The book is not yet the open one here, nor when its text takes the focus. A
+        // key that opens a menu may be the first thing that happens in it.
+        let weak = weak.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(state) = weak.upgrade() {
+                name_regions(&state);
+            }
+        });
     });
     let buttons = [
         &state.shelf.recovery.cancel,

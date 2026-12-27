@@ -3,7 +3,7 @@
 //!
 //! There is nothing to confirm: Enter, Esc and a click outside all close the
 //! popover and keep what was typed, so a reminder is three keys away and none is
-//! lost by leaving. Only Resolve answers otherwise.
+//! lost by leaving. Only the button, where there is one, answers otherwise.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -27,8 +27,8 @@ const TEXT_PADDING: i32 = 8;
 pub(super) enum Answer {
     /// The text as it was when the popover closed.
     Text(String),
-    /// The Resolve button.
-    Resolve,
+    /// The button beside the hint.
+    Button,
 }
 
 type Done = Box<dyn FnOnce(Answer)>;
@@ -37,15 +37,16 @@ type Done = Box<dyn FnOnce(Answer)>;
 pub(super) struct NotePopover {
     popover: gtk::Popover,
     text: gtk::TextView,
-    resolve: gtk::Button,
-    resolved: Cell<bool>,
+    button: gtk::Button,
+    pressed: Cell<bool>,
     done: RefCell<Option<Done>>,
 }
 
 impl NotePopover {
     /// Builds the popover under `parent`, the widget [`NotePopover::open`]'s
-    /// rectangles are in. With `resolvable` it has the Resolve button.
-    pub(super) fn new(parent: &impl IsA<gtk::Widget>, resolvable: bool) -> Rc<Self> {
+    /// rectangles are in. A `button` has this label and closes the popover with an answer
+    /// of its own.
+    pub(super) fn new(parent: &impl IsA<gtk::Widget>, button: Option<&str>) -> Rc<Self> {
         let text = gtk::TextView::builder()
             .wrap_mode(gtk::WrapMode::WordChar)
             .accepts_tab(false)
@@ -67,11 +68,12 @@ impl NotePopover {
             .build();
         hint.add_css_class("caption");
         hint.add_css_class("dim-label");
-        let resolve = gtk::Button::with_label(&gettext("Resolve"));
-        resolve.set_visible(resolvable);
+        let is_answerable = button.is_some();
+        let button = gtk::Button::with_label(button.unwrap_or_default());
+        button.set_visible(is_answerable);
         let foot = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         foot.append(&hint);
-        foot.append(&resolve);
+        foot.append(&button);
         let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
         style::margin(&content, 6);
         content.append(&scrolled);
@@ -80,14 +82,18 @@ impl NotePopover {
         popover.set_parent(parent);
         parent.connect_destroy({
             let popover = popover.clone();
-            move |_| popover.unparent()
+            move |_| {
+                if popover.parent().is_some() {
+                    popover.unparent();
+                }
+            }
         });
 
         let this = Rc::new(Self {
             popover,
             text,
-            resolve,
-            resolved: Cell::new(false),
+            button,
+            pressed: Cell::new(false),
             done: RefCell::new(None),
         });
         this.connect();
@@ -117,9 +123,9 @@ impl NotePopover {
         self.text.add_controller(keys);
 
         let weak = Rc::downgrade(self);
-        self.resolve.connect_clicked(move |_| {
+        self.button.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() {
-                this.resolved.set(true);
+                this.pressed.set(true);
                 this.popover.popdown();
             }
         });
@@ -128,8 +134,8 @@ impl NotePopover {
             let Some(this) = weak.upgrade() else {
                 return;
             };
-            let answer = if this.resolved.replace(false) {
-                Answer::Resolve
+            let answer = if this.pressed.replace(false) {
+                Answer::Button
             } else {
                 Answer::Text(style::buffer_text(&this.text.buffer()))
             };
@@ -161,6 +167,16 @@ impl NotePopover {
         self.text.grab_focus();
     }
 
+    /// Takes the popover off its parent, for a feature that is turned off. What was
+    /// typed in an open one is answered first.
+    #[cfg(feature = "footnotes")]
+    pub(super) fn remove(&self) {
+        self.popover.popdown();
+        if self.popover.parent().is_some() {
+            self.popover.unparent();
+        }
+    }
+
     /// Points the open popover at `place`, for a page that moves under it.
     /// Closed, it stays as it is.
     pub(super) fn point_to(&self, place: &gdk::Rectangle) {
@@ -169,8 +185,8 @@ impl NotePopover {
         }
     }
 
-    /// The popover, its text and its Resolve button, for the smoke.
+    /// The popover, its text and its button.
     pub(super) fn parts(&self) -> (&gtk::Popover, &gtk::TextView, &gtk::Button) {
-        (&self.popover, &self.text, &self.resolve)
+        (&self.popover, &self.text, &self.button)
     }
 }

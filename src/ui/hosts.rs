@@ -21,6 +21,7 @@ pub(super) mod slots;
 pub(super) mod status_host;
 pub(super) mod view_host;
 
+use super::footnote_face::FootnoteItem;
 use super::sections_face::SectionsItem;
 use super::structure_face::FaceItem;
 use aid_host::{AidHost, WritingAid};
@@ -29,8 +30,8 @@ use menu_host::{MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    AID_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST,
-    STRUCTURE_HOST, VIEW_HOST,
+    AID_HOST, FOOTNOTE_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST,
+    STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
 };
 use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
@@ -74,6 +75,8 @@ pub(super) enum HostItem {
     Face(FaceItem),
     /// A way to show the sections of a chapter in MARGIN; slot `sections`.
     Sections(SectionsItem),
+    /// A way to write a footnote; slot `footnote`.
+    Footnote(FootnoteItem),
     /// What accompanies the writing for as long as the book is open; slot `aid`.
     Aid(WritingAid),
     /// What comes before the words in the corner status; slot `status`.
@@ -98,6 +101,8 @@ pub(super) struct HostsReport {
     pub(super) faces: Vec<&'static str>,
     /// The ids of the ways to show the sections of a chapter in MARGIN.
     pub(super) sections: Vec<&'static str>,
+    /// The ids of the ways to write a footnote.
+    pub(super) footnotes: Vec<&'static str>,
     /// The ids of the writing aids.
     pub(super) aids: Vec<&'static str>,
     /// The ids of the tools of the corner status.
@@ -125,6 +130,8 @@ pub(super) struct BookHosts {
     pub(super) faces: OfferHost<FaceItem>,
     /// The ways to show the sections of a chapter in the MARGIN pane.
     pub(super) sections: OfferHost<SectionsItem>,
+    /// The ways to write a footnote; the first one is used.
+    pub(super) footnotes: OfferHost<FootnoteItem>,
     /// What accompanies the writing.
     pub(super) aids: AidHost,
     /// The corner status.
@@ -133,7 +140,7 @@ pub(super) struct BookHosts {
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `footnote`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -160,6 +167,7 @@ impl BookHosts {
             (MARGIN_HOST, None, HostItem::Margin(section)) => self.margin.add(section),
             (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
+            (FOOTNOTE_HOST, None, HostItem::Footnote(item)) => self.footnotes.add(item),
             (AID_HOST, None, HostItem::Aid(aid)) => self.aids.add(aid),
             (STATUS_HOST, None, HostItem::Status(item)) => self.status.add(item),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
@@ -172,7 +180,7 @@ impl BookHosts {
                 .map_err(|error| Self::full_slot(error, slot)),
             (
                 VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | STATUS_HOST
-                | AID_HOST,
+                | FOOTNOTE_HOST | AID_HOST,
                 None,
                 _,
             ) => Err(wrong_kind()),
@@ -191,6 +199,7 @@ impl BookHosts {
             + self.row_menu.remove_owner(owner)
             + self.faces.remove_owner(owner)
             + self.sections.remove_owner(owner)
+            + self.footnotes.remove_owner(owner)
             + self.aids.remove_owner(owner)
             + self.status.remove_owner(owner)
     }
@@ -205,6 +214,7 @@ impl BookHosts {
             row_menu: self.row_menu.sections(),
             faces: self.faces.ids(),
             sections: self.sections.ids(),
+            footnotes: self.footnotes.ids(),
             aids: self.aids.ids(),
             status: self.status.ids(),
         }

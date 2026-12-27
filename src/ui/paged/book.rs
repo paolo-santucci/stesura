@@ -12,12 +12,14 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use stesura_core::manuscript::ChapterDocument;
-use stesura_core::manuscript::{Manuscript, PageSketch};
+use stesura_core::manuscript::{
+    ChapterDocument, Footnote, FootnoteIndex, FootnoteWords, Manuscript, PageSketch,
+};
 use uuid::Uuid;
 
 use super::chapter::{log_refusal, ChapterPages, Piece, Place, Spot};
 use super::display::{paragraphs, Chip, Preedit, Sketch};
+use super::footnotes::Endnotes;
 use super::geometry::PageSize;
 use super::sketches::NamedSketch;
 use super::typeset::Typesetter;
@@ -40,6 +42,8 @@ struct Slot {
     sketches: Vec<PageSketch>,
     /// The words in the place of the text, while the page has none.
     stand_in: Option<StandIn>,
+    /// Its footnotes, with their numbers in the book.
+    footnotes: Vec<Footnote>,
     pages: Option<ChapterPages>,
     /// `pages` are those of an older text.
     stale: bool,
@@ -69,6 +73,7 @@ pub(super) struct BookPages {
     typesetter: Typesetter,
     book: Option<Manuscript>,
     slots: Vec<Slot>,
+    footnotes: FootnoteIndex,
     /// The first character of each chapter, and the end of the text plus one.
     starts: Vec<usize>,
     /// The first page of each chapter, and the number of pages.
@@ -82,6 +87,7 @@ impl BookPages {
             typesetter,
             book: None,
             slots: Vec::new(),
+            footnotes: FootnoteIndex::default(),
             starts: vec![0],
             first_pages: vec![0],
         }
@@ -132,6 +138,7 @@ impl BookPages {
                         preedit: None,
                         sketches: Vec::new(),
                         stand_in: None,
+                        footnotes: Vec::new(),
                         pages: None,
                         stale: true,
                         counted: None,
@@ -150,6 +157,8 @@ impl BookPages {
         }
         changed |= self.take_sketches(book.page_sketches());
         changed |= self.take_stand_ins(stand_ins(&book));
+        self.footnotes.follow(&book);
+        changed |= self.take_footnotes(self.footnotes.footnotes());
         self.book = Some(book);
         changed |= self.compose(preedit);
         self.renumber();
@@ -188,6 +197,60 @@ impl BookPages {
             }
         }
         changed
+    }
+
+    /// Gives each chapter its part of `footnotes`, which are in reading order. A
+    /// footnote before a chapter changes the numbers in it.
+    fn take_footnotes(&mut self, footnotes: Vec<Footnote>) -> bool {
+        let mut footnotes = footnotes.into_iter().peekable();
+        let mut changed = false;
+        for slot in &mut self.slots {
+            let chapter = slot.document.id();
+            let mut own = Vec::new();
+            while let Some(footnote) = footnotes.next_if(|next| next.at.chapter == chapter) {
+                own.push(footnote);
+            }
+            if slot.footnotes != own {
+                slot.footnotes = own;
+                slot.stale = true;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// The footnote whose number is shown at `offset`, as its number and its words.
+    pub(super) fn footnote_at(&mut self, offset: usize) -> Option<(usize, FootnoteWords)> {
+        if offset >= self.len() {
+            return None;
+        }
+        let (chapter, at) = self.locate(offset);
+        let number = self.pages_of(chapter)?.numeral_at(at)?;
+        let own = self.slots[chapter].footnotes.iter();
+        let found = own.into_iter().find(|own| own.number == number)?;
+        Some((number, found.words.clone()))
+    }
+
+    /// The number of the footnote in the list under a point of `page`, in page units
+    /// from the top left of its text.
+    pub(super) fn endnote_at(&self, page: usize, x: f64, y: f64) -> Option<usize> {
+        let width = self.typesetter.page().body_width();
+        let inside = (0.0..=width).contains(&x);
+        let (own, pages) = self.chapter_pages(page)?;
+        pages.endnotes().at(own, y).filter(|_| inside)
+    }
+
+    /// The footnotes listed on `page`, once its chapter is set.
+    pub(super) fn endnotes(&self, page: usize) -> Option<(usize, &Endnotes)> {
+        let (own, pages) = self.chapter_pages(page)?;
+        Some((own, pages.endnotes()))
+    }
+
+    /// The chapter of `page` once it is set, and the page counted from its first.
+    fn chapter_pages(&self, page: usize) -> Option<(usize, &ChapterPages)> {
+        let chapter = self.chapter_of_page(page);
+        let pages = self.slots.get(chapter)?.pages.as_ref()?;
+        Some((page - self.first_page(chapter), pages))
     }
 
     /// Every sketch of the book that stands on the page, in reading order.
@@ -347,8 +410,10 @@ impl BookPages {
             slot.preedit.as_ref(),
             &slot.sketches,
             slot.stand_in.as_ref(),
+            &slot.footnotes,
         );
-        match ChapterPages::new(&self.typesetter, text, head, slot.pages.take()) {
+        let old = slot.pages.take();
+        match ChapterPages::new(&self.typesetter, text, head, &slot.footnotes, old) {
             Ok(pages) => {
                 slot.counted = Some(pages.page_count());
                 slot.pages = Some(pages);
@@ -448,15 +513,23 @@ impl BookPages {
             LineStep::Pages(count) => {
                 let place = self.place(spot)?;
                 let page = i64::try_from(place.page).ok()? + i64::from(count);
-                let Ok(page) = usize::try_from(page) else {
+                let Ok(mut page) = usize::try_from(page) else {
                     return Some(Spot::default());
                 };
-                // The chapter that begins there may not have been counted.
-                self.set(self.chapter_of_page(page));
-                if page >= self.page_count() {
-                    return Some(self.end());
+                // A page of footnotes has no line of the text: the caret would stay at
+                // the end of the one before it, so it goes on to the next page.
+                loop {
+                    // The chapter that begins there may not have been counted.
+                    self.set(self.chapter_of_page(page));
+                    if page >= self.page_count() {
+                        return Some(self.end());
+                    }
+                    let found = self.spot_at(page, x, place.y + place.height / 2.0)?;
+                    if count < 0 || self.place(found)?.page > place.page {
+                        return Some(found);
+                    }
+                    page += 1;
                 }
-                self.spot_at(page, x, place.y + place.height / 2.0)
             }
         }
     }

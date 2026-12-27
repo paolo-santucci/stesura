@@ -161,6 +161,7 @@ fn demote_inline_list(content: &[Inline], seen: &mut Seen) -> Option<Vec<Inline>
                 .map(|children| Inline::Span(attributes.clone(), children)),
             Inline::Text(_)
             | Inline::Anchor(_)
+            | Inline::Footnote(_)
             | Inline::Placeholder { .. }
             | Inline::Unknown(_) => None,
         };

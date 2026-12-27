@@ -7,7 +7,7 @@
 //! where it lands. A text from anywhere else is pasted as text,
 //! and its Markdown emphasis becomes formatting when that help is on (EDT-01).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
@@ -33,19 +33,24 @@ struct State {
     editor: Weak<BookEditor>,
     bridge: Rc<EditBridge>,
     kept: RefCell<Option<Kept>>,
+    /// True while a cut takes its text away.
+    cutting: Rc<Cell<bool>>,
 }
 
 /// Takes over copy, cut and paste of the text of `editor`, and returns the two
 /// handlers for the other widgets that show it. The handlers keep the state;
-/// `bridge` pastes the texts that are not a kept passage.
+/// `bridge` pastes the texts that are not a kept passage. `cutting` is true while the
+/// text of a cut leaves the buffer: that text is not lost.
 pub(super) fn connect(
     editor: &Rc<BookEditor>,
     bridge: Rc<EditBridge>,
+    cutting: Rc<Cell<bool>>,
 ) -> (CopyHandler, PasteHandler) {
     let state = Rc::new(State {
         editor: Rc::downgrade(editor),
         bridge,
         kept: RefCell::new(None),
+        cutting,
     });
     let copying = state.clone();
     let copy: CopyHandler = Rc::new(move |cut| copying.copy(cut));
@@ -85,7 +90,9 @@ impl State {
         }));
         if cut {
             // Through the buffer, as any deletion: the edit bridge asks the session.
+            self.cutting.set(true);
             view.buffer().delete_selection(true, true);
+            self.cutting.set(false);
             editor.surface().reveal_caret();
         }
         true

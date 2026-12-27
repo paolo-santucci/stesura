@@ -29,6 +29,8 @@ use super::edit_bridge;
 use super::embedded_widgets;
 use super::enter_controller::{self, EnterController};
 use super::find_tools::FindTools;
+use super::footnote_marks::FootnoteMarks;
+use super::footnote_tools::FootnoteTools;
 use super::hosts::aid_host::AidContext;
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
@@ -60,6 +62,8 @@ pub(super) struct BookShell {
     structure: Rc<StructureTools>,
     sections: Rc<SectionTools>,
     sketches: Rc<SketchPage>,
+    footnotes: Rc<FootnoteTools>,
+    footnote_marks: Rc<FootnoteMarks>,
     darlings: Rc<DarlingTools>,
     snapshots: Rc<SnapshotTools>,
     spelling: Rc<SpellingTools>,
@@ -98,18 +102,29 @@ impl BookShell {
                 .is_some_and(|editor| step_render::render(&editor, step))
         });
 
+        let undo_toast = UndoToast::new(show_toast.clone());
+        let selection_menu = selection_menu();
+        let cutting = Rc::new(Cell::new(false));
+        // Before the bridge: the deletion of a footnote is not one of text.
+        let footnotes = FootnoteTools::install(
+            editor,
+            window,
+            &selection_menu,
+            undo_toast.clone(),
+            cutting.clone(),
+        );
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
         typing_correction::connect(editor);
         // After the bridge, which refuses deletions.
         embedded_widgets::leave_before_deletion(editor.view());
-        let (copy, paste) = passage_clipboard::connect(editor, bridge);
+        let (copy, paste) = passage_clipboard::connect(editor, bridge, cutting);
         let enter = enter_controller::connect(editor, render.clone());
-        let undo_toast = UndoToast::new(show_toast.clone());
         let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
         let notes = NoteTools::install(editor, undo_toast.clone());
         let structure = StructureTools::install(editor, undo_toast.clone());
         let sections = SectionTools::install(editor, undo_toast.clone());
         let sketches = SketchPage::install(editor, window, undo_toast.clone());
+        let footnote_marks = FootnoteMarks::install(editor);
         let darlings = DarlingTools::install(editor, window, undo_toast.clone());
         let context_menu = gio::Menu::new();
         let spelling = SpellingTools::install(
@@ -120,7 +135,7 @@ impl BookShell {
             Rc::clone(&show_toast),
         );
         let find = FindTools::install(editor, window, undo_toast.clone());
-        context_menu.append_section(None, &selection_menu());
+        context_menu.append_section(None, &selection_menu);
         editor.view().set_extra_menu(Some(&context_menu));
 
         // Undo and Redo run from any view, so they go where the change is.
@@ -173,7 +188,14 @@ impl BookShell {
             undo_toast.clone(),
             Rc::clone(&commit_fields),
         );
-        let edit_actions = EditActions::install(editor, window, replay, commit_fields);
+        let edit_actions = {
+            let footnotes = Rc::downgrade(&footnotes);
+            let field_takes = Rc::new(move |action| {
+                let footnotes = footnotes.upgrade();
+                footnotes.is_some_and(|footnotes| footnotes.take(action))
+            });
+            EditActions::install(editor, window, replay, commit_fields, field_takes)
+        };
         let chapter_actions = ChapterActions::install(window, editor, undo_toast, render);
         let project = &editor.page().project;
         let chrome = Chrome {
@@ -229,6 +251,8 @@ impl BookShell {
             structure,
             sections,
             sketches,
+            footnotes,
+            footnote_marks,
             darlings,
             snapshots,
             spelling,
@@ -247,6 +271,7 @@ impl BookShell {
         self.chapter_actions.uninstall(window);
         self.placeholders.uninstall(window);
         self.sketches.uninstall(window);
+        self.footnotes.uninstall();
         self.darlings.uninstall(window);
         self.snapshots.uninstall(window);
         self.spelling.uninstall(window);
@@ -304,6 +329,17 @@ impl BookShell {
     /// The placeholder tools, for the smoke.
     pub(super) fn placeholders(&self) -> &Rc<PlaceholderTools> {
         &self.placeholders
+    }
+
+    /// The footnote commands, for the smoke.
+    #[cfg(feature = "footnotes")]
+    pub(super) fn footnotes(&self) -> &Rc<FootnoteTools> {
+        &self.footnotes
+    }
+
+    /// The footnotes on the page, for the smoke.
+    pub(super) fn footnote_marks(&self) -> &Rc<FootnoteMarks> {
+        &self.footnote_marks
     }
 
     /// Preview and Export…, for the smoke.

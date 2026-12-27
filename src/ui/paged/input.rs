@@ -384,7 +384,7 @@ impl PagedView {
         // The buffer told of the move, which forgot these two.
         self.imp().upstream.set(spot.upstream);
         self.imp().column.set(None);
-        self.announce_placeholder(spot.offset);
+        self.announce_mark(spot.offset);
     }
 
     fn choose_emoji(&self) {

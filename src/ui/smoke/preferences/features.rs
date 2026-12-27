@@ -87,6 +87,7 @@ fn rig(text: &str) -> Rig {
 #[cfg(not(any(
     feature = "cards",
     feature = "fixture",
+    feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
     feature = "page-views"
@@ -104,6 +105,7 @@ pub(super) fn run() {
     #[cfg(not(any(
         feature = "cards",
         feature = "fixture",
+        feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
         feature = "page-views"

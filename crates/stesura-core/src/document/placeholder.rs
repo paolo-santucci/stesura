@@ -4,10 +4,7 @@
 //! resolving it is [`ChapterDocument::replace`] over its one scalar. What that
 //! function cannot do, because a replacement is plain text, is here.
 
-use super::edit::{
-    flatten, kind_block, line_feed, locate_block, split_items, Atom, BlockKind, Item,
-};
-use super::format::renested;
+use super::edit::Atom;
 use super::model::{Block, ChapterDocument, Inline, Paragraph, PlaceholderId, Verse};
 use crate::{Error, Result};
 
@@ -41,33 +38,16 @@ impl ChapterDocument {
         id: PlaceholderId,
         reminder: &str,
     ) -> Result<Self> {
-        let blocks = self.body().blocks();
-        let (index, rel) = locate_block(blocks, offset)?;
-        let (kind, items) = text_items(&blocks[index])?;
-        let (mut items, tail) = split_items(items, rel)?;
-        let marks = match (items.last(), tail.first()) {
-            (Some(left), Some(right)) => left
-                .marks
-                .iter()
-                .filter(|mark| right.marks.contains(mark))
-                .cloned()
-                .collect(),
-            _ => Vec::new(),
-        };
-        items.push(Item {
-            marks,
-            atom: Atom::Placeholder {
-                id,
-                reminder: reminder.into(),
-            },
-        });
-        items.extend(tail);
         if reminder.contains(['\n', '\r', '\0', '\u{FFFC}']) {
             return Err(Error::UnsupportedText);
         }
-        let mut next = blocks.to_vec();
-        next[index] = kind_block(kind, renested(items))?;
-        self.with_blocks(next)
+        self.with_atom_at(
+            offset,
+            Atom::Placeholder {
+                id,
+                reminder: reminder.into(),
+            },
+        )
     }
 
     /// This chapter with the reminder of placeholder `id` set to `reminder`, or
@@ -109,53 +89,17 @@ impl ChapterDocument {
 
     /// The placeholders of the chapter in reading order.
     pub(crate) fn placeholders(&self) -> Vec<PlacedMark> {
-        let mut found = Vec::new();
-        let mut offset = 0;
-        for (index, block) in self.body().blocks().iter().enumerate() {
-            if index > 0 {
-                offset += 1;
-            }
-            match block {
-                Block::Paragraph(paragraph) => {
-                    collect(paragraph.content(), &mut offset, &mut found);
-                }
-                Block::Verse(verse) => {
-                    for (line_index, line) in verse.lines().iter().enumerate() {
-                        if line_index > 0 {
-                            offset += 1;
-                        }
-                        collect(line, &mut offset, &mut found);
-                    }
-                }
-                Block::SectionBreak(_) | Block::Unknown(_) => offset += 1,
-            }
-        }
-        found
-    }
-}
-
-/// The kind and items of a text block.
-///
-/// # Errors
-///
-/// [`Error::ProtectedContent`]: a scene break or an unknown block holds no text.
-fn text_items(block: &Block) -> Result<(BlockKind, Vec<Item>)> {
-    let mut items = Vec::new();
-    match block {
-        Block::Paragraph(paragraph) => {
-            flatten(paragraph.content(), &mut Vec::new(), &mut items);
-            Ok((BlockKind::Paragraph(paragraph.style()), items))
-        }
-        Block::Verse(verse) => {
-            for (index, line) in verse.lines().iter().enumerate() {
-                if index > 0 {
-                    items.push(line_feed());
-                }
-                flatten(line, &mut Vec::new(), &mut items);
-            }
-            Ok((BlockKind::Verse, items))
-        }
-        Block::SectionBreak(_) | Block::Unknown(_) => Err(Error::ProtectedContent),
+        let atoms = self.body().atomic_inlines().into_iter();
+        atoms
+            .filter_map(|(offset, inline)| match inline {
+                Inline::Placeholder { id, reminder } => Some(PlacedMark {
+                    id: *id,
+                    offset,
+                    reminder: reminder.clone(),
+                }),
+                _ => None,
+            })
+            .collect()
     }
 }
 
@@ -181,28 +125,6 @@ fn reworded(content: &[Inline], id: PlaceholderId, reminder: &str) -> Option<Vec
     let mut next = content.to_vec();
     next[index] = inline;
     Some(next)
-}
-
-/// Adds the placeholders of a sibling list to `found` and moves `offset` past it.
-fn collect(content: &[Inline], offset: &mut usize, found: &mut Vec<PlacedMark>) {
-    for inline in content {
-        match inline {
-            Inline::Text(text) => *offset += text.chars().count(),
-            Inline::Marked(_, children) | Inline::Span(_, children) => {
-                collect(children, offset, found);
-            }
-            Inline::Placeholder { id, reminder } => {
-                found.push(PlacedMark {
-                    id: *id,
-                    offset: *offset,
-                    reminder: reminder.clone(),
-                });
-                *offset += 1;
-            }
-            Inline::Anchor(_) => *offset += 1,
-            Inline::Unknown(unknown) => *offset += unknown.raw().chars().count(),
-        }
-    }
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
 # Sources holding author-visible strings; po/update-pot.sh extracts from these.
+crates/stesura-core/src/features/footnotes.rs
 crates/stesura-core/src/features/focus_mode.rs
 crates/stesura-core/src/features/goals.rs
 crates/stesura-core/src/features/page_views.rs
@@ -37,6 +38,10 @@ src/ui/error_text.rs
 src/ui/failure_text.rs
 src/ui/find_bar.rs
 src/ui/find_tools.rs
+src/ui/footnote_list.rs
+src/ui/footnote_marks.rs
+src/ui/footnote_tools.rs
+src/ui/footnotes.rs
 src/ui/go_to.rs
 src/ui/goals.rs
 src/ui/goals/chart.rs

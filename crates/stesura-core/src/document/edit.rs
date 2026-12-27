@@ -33,6 +33,8 @@ pub(super) enum Atom {
     },
     /// An atomic anchor (one U+FFFC).
     Anchor(AnchorId),
+    /// An atomic footnote (one U+FFFC); its words travel with it.
+    Footnote(Vec<Inline>),
     /// An unknown inline, as wide as its raw text.
     Unknown(UnknownInline),
 }
@@ -77,14 +79,14 @@ impl Item {
     fn len(&self) -> usize {
         match &self.atom {
             Atom::Unknown(unknown) => unknown.raw().chars().count(),
-            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) => 1,
+            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) | Atom::Footnote(_) => 1,
         }
     }
 
     fn first_char(&self) -> Option<char> {
         match &self.atom {
             Atom::Char(c) => Some(*c),
-            Atom::Placeholder { .. } | Atom::Anchor(_) => Some('\u{FFFC}'),
+            Atom::Placeholder { .. } | Atom::Anchor(_) | Atom::Footnote(_) => Some('\u{FFFC}'),
             Atom::Unknown(unknown) => unknown.raw().chars().next(),
         }
     }
@@ -92,7 +94,9 @@ impl Item {
     fn last_char(&self) -> Option<char> {
         match &self.atom {
             Atom::Unknown(unknown) => unknown.raw().chars().next_back(),
-            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) => self.first_char(),
+            Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) | Atom::Footnote(_) => {
+                self.first_char()
+            }
         }
     }
 
@@ -386,7 +390,7 @@ fn inline_len(content: &[Inline]) -> usize {
         .map(|inline| match inline {
             Inline::Text(text) => text.chars().count(),
             Inline::Marked(_, children) | Inline::Span(_, children) => inline_len(children),
-            Inline::Placeholder { .. } | Inline::Anchor(_) => 1,
+            Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => 1,
             Inline::Unknown(unknown) => unknown.raw().chars().count(),
         })
         .sum()
@@ -400,7 +404,10 @@ fn contains_unknown(block: &Block) -> bool {
             Inline::Marked(_, children) | Inline::Span(_, children) => {
                 inlines_contain_unknown(children)
             }
-            Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) => false,
+            Inline::Text(_)
+            | Inline::Placeholder { .. }
+            | Inline::Anchor(_)
+            | Inline::Footnote(_) => false,
         })
     }
     match block {
@@ -448,6 +455,7 @@ pub(super) fn flatten(content: &[Inline], marks: &mut Vec<Enclosing>, items: &mu
                 reminder: reminder.clone(),
             },
             Inline::Anchor(id) => Atom::Anchor(*id),
+            Inline::Footnote(words) => Atom::Footnote(words.clone()),
             Inline::Unknown(unknown) => Atom::Unknown(unknown.clone()),
         };
         items.push(Item {
@@ -808,6 +816,10 @@ pub(super) fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
                     flush_text(&mut text, &mut inlines);
                     inlines.push(Inline::Anchor(id));
                 }
+                Atom::Footnote(words) => {
+                    flush_text(&mut text, &mut inlines);
+                    inlines.push(Inline::Footnote(words));
+                }
                 Atom::Unknown(unknown) => {
                     flush_text(&mut text, &mut inlines);
                     inlines.push(Inline::Unknown(unknown));
@@ -827,7 +839,33 @@ pub(super) fn build_inlines(mut items: Vec<Item>, depth: usize) -> Vec<Inline> {
         });
     }
     flush_text(&mut text, &mut inlines);
-    inlines
+    take_in_footnotes(inlines)
+}
+
+/// Puts a footnote that stands directly before an underline or a span inside it, as
+/// its first character: side by side their sources would read as one construct (see
+/// [`Inline::Footnote`]). No character moves.
+fn take_in_footnotes(mut siblings: Vec<Inline>) -> Vec<Inline> {
+    // From the last to the first, so that of two footnotes in a row both go in.
+    for index in (1..siblings.len()).rev() {
+        let is_followed = matches!(
+            &siblings[index - 1..=index],
+            [
+                Inline::Footnote(_),
+                Inline::Marked(Mark::Underline, _) | Inline::Span(..)
+            ]
+        );
+        if !is_followed {
+            continue;
+        }
+        let footnote = siblings.remove(index - 1);
+        if let Inline::Marked(_, children) | Inline::Span(_, children) = &mut siblings[index - 1] {
+            children.insert(0, footnote);
+            // The one that was first inside can be an underline or a span too.
+            *children = take_in_footnotes(std::mem::take(children));
+        }
+    }
+    siblings
 }
 
 fn flush_text(text: &mut String, inlines: &mut Vec<Inline>) {

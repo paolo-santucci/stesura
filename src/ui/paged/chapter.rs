@@ -4,9 +4,11 @@ use std::ops::Range;
 
 use gtk::glib;
 use stesura_core::layout::{Line, Pagination};
+use stesura_core::manuscript::Footnote;
 use stesura_core::page_style::DropCap;
 
 use super::display::{Paragraph, Sketch};
+use super::footnotes::Endnotes;
 use super::typeset::{pixels, SetParagraph, Typesetter};
 
 /// A place in a chapter: the line, and the page and height it has.
@@ -59,6 +61,8 @@ pub(super) struct ChapterPages {
     /// The first line of each paragraph in the chapter.
     first_lines: Vec<usize>,
     pagination: Pagination,
+    /// The footnotes after the last line, which can take pages of their own.
+    endnotes: Endnotes,
 }
 
 impl ChapterPages {
@@ -72,6 +76,7 @@ impl ChapterPages {
         typesetter: &Typesetter,
         paragraphs: Vec<Paragraph>,
         head: i32,
+        footnotes: &[Footnote],
         old: Option<Self>,
     ) -> Result<Self, stesura_core::layout::LayoutError> {
         let (mut kept, pagination) = match old {
@@ -125,17 +130,30 @@ impl ChapterPages {
             Some(old) => old.reflow(&lines, at, body)?,
             None => Pagination::full(&lines, at, body)?,
         };
+        let last = pagination.page_count() - 1;
+        let text_end = pagination.lines().last();
+        let text_end = text_end.map_or(0, |line| line.y + line.height);
+        let endnotes = Endnotes::new(typesetter, footnotes, last, text_end);
         Ok(Self {
             sets: kept,
             starts,
             first_lines,
             pagination,
+            endnotes,
         })
     }
 
     /// Pages of the chapter, one at least.
     pub(super) fn page_count(&self) -> usize {
-        self.pagination.page_count()
+        self.endnotes
+            .end_page()
+            .map_or(0, |page| page + 1)
+            .max(self.pagination.page_count())
+    }
+
+    /// The footnotes after the last line.
+    pub(super) fn endnotes(&self) -> &Endnotes {
+        &self.endnotes
     }
 
     /// How many lines the chapter has.
@@ -255,6 +273,15 @@ impl ChapterPages {
             let top = self.origin(line) + pixels(set.lines.last()?.top) + set.sketch_top();
             Some((sketch, self.line_page(line), top))
         })
+    }
+
+    /// The number of the footnote whose mark is character `at` of the chapter.
+    pub(super) fn numeral_at(&self, at: usize) -> Option<usize> {
+        let paragraph = self.starts.partition_point(|start| *start <= at) - 1;
+        let own = at - self.starts[paragraph];
+        let numerals = &self.sets[paragraph].paragraph.numerals;
+        let found = numerals.iter().find(|numeral| numeral.at == own)?;
+        Some(found.number)
     }
 
     /// The placeholder shown at character `at` of the chapter.

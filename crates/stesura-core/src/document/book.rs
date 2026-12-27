@@ -396,6 +396,7 @@ fn insert_inline_ids(content: &[Inline], seen: &mut HashSet<InTextId>) -> Result
             }
             Inline::Text(_)
             | Inline::Anchor(_)
+            | Inline::Footnote(_)
             | Inline::Placeholder { .. }
             | Inline::Unknown(_) => {}
         }
@@ -448,7 +449,7 @@ fn inlines_hold_typed_identifier(content: &[Inline]) -> bool {
         Inline::Marked(_, children) | Inline::Span(_, children) => {
             inlines_hold_typed_identifier(children)
         }
-        Inline::Text(_) | Inline::Unknown(_) => false,
+        Inline::Text(_) | Inline::Footnote(_) | Inline::Unknown(_) => false,
     })
 }
 

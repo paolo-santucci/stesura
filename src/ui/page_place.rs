@@ -1,5 +1,6 @@
 //! Places in the text of the book, between the buffer and the session.
 
+use gtk::gdk;
 use gtk::prelude::*;
 use stesura_core::manuscript::Position;
 
@@ -47,6 +48,19 @@ pub(super) fn go_to(editor: &BookEditor, place: Position) {
         editor.show_manuscript();
         editor.surface().text().grab_focus();
     }
+}
+
+/// The mark before the caret, moved to the nearest edge of the page while it is
+/// out of sight.
+///
+/// A visit to a mark scrolls the page over several frames, and the blank paper
+/// of a new chapter is only measured in the next one, so the mark can still be
+/// far below the window when its popover opens.
+pub(super) fn before_caret(editor: &BookEditor) -> gdk::Rectangle {
+    let caret = editor.view().buffer().cursor_position();
+    let mark = editor.surface().character_area((caret - 1).max(0));
+    let edge = gdk::Rectangle::new(0, 0, 1, 1);
+    editor.page().area.within(&mark.unwrap_or(edge))
 }
 
 /// Part of the window's height kept free above and below a place shown.

@@ -13,7 +13,7 @@
 //! own `impl EditingSession` block there.
 
 use crate::calendar::Moment;
-use crate::document::model::PlaceholderId;
+use crate::document::model::{ChapterDocument, PlaceholderId};
 use crate::manuscript::{Manuscript, Mark, Position, Projection};
 use crate::storage::{BaselineCheck, Library, Manifest, OpenedBook};
 use crate::{Error, Result};
@@ -31,6 +31,7 @@ mod failure;
 mod find_replace;
 mod flush_schedule;
 mod flush_worker;
+mod footnotes;
 mod formatting;
 mod grouping;
 mod history;
@@ -170,6 +171,9 @@ pub struct EditingSession {
     /// The placeholder inserted by the latest history entry, whose first
     /// reminder belongs to that entry.
     fresh_placeholder: Option<PlaceholderId>,
+    /// The place of the footnote inserted by the latest history entry, for the same
+    /// reason.
+    fresh_footnote: Option<Position>,
     /// The snapshot before the first change of a writing day.
     day: DaySnapshot,
     /// Where the words of an emphasis typed in Markdown end, and its marks, until the
@@ -215,6 +219,7 @@ impl EditingSession {
             origin,
             deletion_run: None,
             fresh_placeholder: None,
+            fresh_footnote: None,
             day: DaySnapshot::default(),
             emphasis_end: None,
             carried: 0,
@@ -453,8 +458,11 @@ impl EditingSession {
         }
     }
 
-    /// Notes that the live text is ahead of the disk.
+    /// Notes that the live text is ahead of the disk. What was inserted before this
+    /// edit is no longer the latest entry, so nothing completes it.
     fn mark_dirty(&mut self) {
+        self.fresh_placeholder = None;
+        self.fresh_footnote = None;
         self.schedule.note_edit(self.clock.now());
         if matches!(self.state, FlushState::Clean) {
             self.state = FlushState::Dirty;

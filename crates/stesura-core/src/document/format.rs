@@ -507,7 +507,7 @@ fn is_blank(item: &Item) -> bool {
 fn item_width(item: &Item) -> usize {
     match &item.atom {
         Atom::Unknown(unknown) => unknown.raw().chars().count(),
-        Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) => 1,
+        Atom::Char(_) | Atom::Placeholder { .. } | Atom::Anchor(_) | Atom::Footnote(_) => 1,
     }
 }
 
@@ -547,7 +547,7 @@ fn inlines_width(content: &[Inline]) -> usize {
         .map(|inline| match inline {
             Inline::Text(text) => text.chars().count(),
             Inline::Marked(_, children) | Inline::Span(_, children) => inlines_width(children),
-            Inline::Placeholder { .. } | Inline::Anchor(_) => 1,
+            Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => 1,
             Inline::Unknown(unknown) => unknown.raw().chars().count(),
         })
         .sum()
@@ -592,7 +592,9 @@ fn holds_unknown(content: &[Inline]) -> bool {
     content.iter().any(|inline| match inline {
         Inline::Unknown(_) => true,
         Inline::Marked(_, children) | Inline::Span(_, children) => holds_unknown(children),
-        Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) => false,
+        Inline::Text(_) | Inline::Placeholder { .. } | Inline::Anchor(_) | Inline::Footnote(_) => {
+            false
+        }
     })
 }
 

@@ -110,6 +110,12 @@ pub enum InlineAtom {
         /// Offset of its scalar in the chapter text.
         at: usize,
     },
+    /// A footnote, which shows its number there. The number is that of its place in
+    /// the book: see [`Manuscript::footnotes`].
+    Footnote {
+        /// Offset of its scalar in the chapter text.
+        at: usize,
+    },
 }
 
 /// The view's read model of one chapter.
@@ -129,7 +135,7 @@ pub struct ChapterLayout {
     pub marks: Vec<MarkRun>,
     /// The unknown inlines, whose text is read-only.
     pub kept_inlines: Vec<Range<usize>>,
-    /// The placeholders and anchors in order.
+    /// The placeholders, anchors and footnotes in order.
     pub atoms: Vec<InlineAtom>,
 }
 
@@ -176,6 +182,10 @@ impl Walk {
                 }
                 Inline::Anchor(_) => {
                     self.atoms.push(InlineAtom::Anchor { at: self.pos });
+                    self.leaf(1, set);
+                }
+                Inline::Footnote(_) => {
+                    self.atoms.push(InlineAtom::Footnote { at: self.pos });
                     self.leaf(1, set);
                 }
                 Inline::Unknown(unknown) => {

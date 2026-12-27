@@ -119,7 +119,8 @@ fn finds_and_goes_back(app: &adw::Application) {
     look_for(&rig, "lume");
     act(&rig.window, "find-next");
 
-    assert!(bar.bar.height() > 0);
+    // Its height comes with the next frame, which a release build is ahead of.
+    wait_until("the bar on the screen", || bar.bar.height() > 0);
     close(&rig);
     wait_until("the room of the bar given back", || bar.bar.height() == 0);
     assert_eq!(selection(&editor), before, "back to the starting point");

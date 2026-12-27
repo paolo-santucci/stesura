@@ -5,11 +5,19 @@ use stesura_core::manuscript::CutDate;
 
 /// Today in the author's time zone; `None` when the system has no usable clock.
 pub(super) fn today() -> Option<CutDate> {
-    let now = glib::DateTime::now_local().ok()?;
+    date_of(&glib::DateTime::now_local().ok()?)
+}
+
+/// The day in the author's time zone at `seconds` since the epoch.
+pub(super) fn day_of(seconds: i64) -> Option<CutDate> {
+    date_of(&glib::DateTime::from_unix_local(seconds).ok()?)
+}
+
+fn date_of(time: &glib::DateTime) -> Option<CutDate> {
     CutDate::new(
-        u16::try_from(now.year()).ok()?,
-        u8::try_from(now.month()).ok()?,
-        u8::try_from(now.day_of_month()).ok()?,
+        u16::try_from(time.year()).ok()?,
+        u8::try_from(time.month()).ok()?,
+        u8::try_from(time.day_of_month()).ok()?,
     )
 }
 

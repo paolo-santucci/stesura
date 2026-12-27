@@ -15,7 +15,8 @@ use uuid::Uuid;
 
 /// Parses a body (a chapter, note or Darling file) into blocks.
 ///
-/// The source is split on `"\n\n"` into segments, one per block. One final
+/// The source is split on `"\n\n"` into segments, one per block; a LitRPG box
+/// (FILE-FORMAT.md) is one segment whatever its blank lines. One final
 /// `"\n"` that is not part of a separator is stripped first and recorded as
 /// [LineEnding::Newline]. Each segment is classified by [classify] (spec 5.2.2,
 /// rules 1 to 6); a segment the grammar does not model becomes an unknown block.
@@ -62,9 +63,9 @@ fn parse_with(source: &str, seen: &mut Seen, sections: bool) -> Body {
     let (text, ending) = split_final_newline(source);
     let mut first_section = SectionMark::Unmarked;
     let mut blocks: Vec<Block> = Vec::new();
-    // str::split never yields zero segments. Each segment adds one block, except
-    // a marker that is folded into the section it marks.
-    for (index, segment) in text.split("\n\n").enumerate() {
+    // There is always a segment. Each adds one block, except a marker that is
+    // folded into the section it marks.
+    for (index, segment) in segments(text).into_iter().enumerate() {
         match classify(segment, sections) {
             Shape::Marker(id) if index == 0 => first_section = SectionMark::Marked(id),
             Shape::Marker(id) => match blocks.last_mut() {
@@ -113,6 +114,42 @@ fn split_final_newline(source: &str) -> (&str, LineEnding) {
         Some(rest) if !rest.is_empty() && !rest.ends_with('\n') => (rest, LineEnding::Newline),
         _ => (source, LineEnding::None),
     }
+}
+
+/// The segments of a source: what stands between two blank lines, or a whole box.
+fn segments(text: &str) -> Vec<&str> {
+    let mut segments = Vec::new();
+    let mut rest = text;
+    // Each turn takes the segment at the start of `rest` and the blank line after it.
+    loop {
+        let end = box_end(rest).or_else(|| rest.find("\n\n"));
+        let Some(end) = end.filter(|end| *end < rest.len()) else {
+            segments.push(rest);
+            return segments;
+        };
+        segments.push(&rest[..end]);
+        rest = &rest[end + 2..];
+    }
+}
+
+/// The length of the LitRPG box `text` starts with: from its fence to the first line
+/// that is the same fence again. `None` when there is no box, or when it is not
+/// closed or has text right after it; its parts are then segments like any other.
+fn box_end(text: &str) -> Option<usize> {
+    let ticks = text.bytes().take_while(|byte| *byte == b'`').count();
+    let (fence, opened) = text.split_at(ticks);
+    if ticks < 3 || !opened.starts_with(" litrpg\n") {
+        return None;
+    }
+    let mut at = ticks + " litrpg\n".len();
+    for line in text[at..].split_inclusive('\n') {
+        if line.trim_end_matches('\n') == fence {
+            let end = at + fence.len();
+            return (end == text.len() || text[end..].starts_with("\n\n")).then_some(end);
+        }
+        at += line.len();
+    }
+    None
 }
 
 fn whole_source_as_unknown_block(source: &str) -> Body {
@@ -437,6 +474,32 @@ mod tests {
     fn multi_line_segment_is_one_unknown_block() {
         assert_eq!(blocks("a\nb"), vec![unknown("a\nb")]);
         assert_eq!(blocks("| a\nb"), vec![unknown("| a\nb")]);
+    }
+
+    #[test]
+    fn a_litrpg_box_is_one_block_whatever_it_holds() {
+        let whole = "``` litrpg\n[HP 10]\n\n***\n\n| a\n```";
+        let long = "```` litrpg\n```\n\nb\n````";
+        let source = format!("a\n\n{whole}\n\n{long}\n\nb");
+        let expected = vec![
+            text_para("a"),
+            unknown(whole),
+            unknown(long),
+            text_para("b"),
+        ];
+        assert_eq!(blocks(&source), expected);
+        assert_round_trips(&source);
+        assert_eq!(blocks(whole), vec![unknown(whole)]);
+        assert_round_trips(&format!("{whole}\n"));
+        // Not closed, or not a box: cut at the blank lines as before.
+        for source in [
+            "``` litrpg\na\n\nb",
+            "``` litrpg\na\n\nb\n```\nc",
+            "``` rust\na\n\nb\n```",
+        ] {
+            assert_eq!(blocks(source).len(), 2, "{source}");
+            assert_round_trips(source);
+        }
     }
 
     #[test]

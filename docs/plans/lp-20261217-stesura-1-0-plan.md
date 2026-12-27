@@ -792,7 +792,7 @@ mockups: []
 ### Milestone 15 — Import, export, publication, languages (outline)
 
 **Target date**: none (D-10); after M13, beside M14; 15-E closes after M14S
-**Status**: [ ] not started
+**Status**: [ ] in progress (lane 15-A)
 **Effort**: L
 **Spec phase**: Phase 15
 **FRs in scope**: FR-33, FR-34
@@ -804,7 +804,7 @@ mockups: []
 **Mockups**: 08 (Export Chapter…; G-28).
 
 **Lanes** (outline):
-- **15-A — NEO library** (first, as soon as M13 closes).
+- **15-A — NEO library** (first, as soon as M13 closes): built, see the checkpoint of 2026-12-27.
 - **15-B — Manuscripts in**: DOCX, TXT and Markdown.
 - **15-C — Books out**: EPUB, DOCX, Export Chapter… (G-28), and the module More Exports.
 - **15-D — Agents and printers** (after 15-C): Manuscript Format, Paperback for KDP, Email Draft to Myself.

@@ -83,6 +83,9 @@ pub enum Error {
     /// A snapshot is incomplete or damaged, or the history of the book is not a
     /// folder.
     InvalidSnapshot,
+    /// The folder to import from is not a library of the application it is taken
+    /// for. Nothing was written.
+    InvalidSource,
     /// The feature is not compiled into this build.
     UnknownFeature,
 }
@@ -123,6 +126,7 @@ impl fmt::Display for Error {
             Self::InvalidItem => "an item file of the book cannot be trusted",
             Self::InvalidRegistry => "the library settings file cannot be trusted",
             Self::InvalidSnapshot => "a snapshot of the book cannot be trusted",
+            Self::InvalidSource => "the folder is not a library that can be imported",
             Self::UnknownFeature => "the feature is not part of this build",
         };
         formatter.write_str(message)
@@ -175,6 +179,7 @@ mod tests {
             Error::Serialization,
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
+            Error::InvalidSource,
             Error::UnknownFeature,
         ];
 
@@ -212,6 +217,7 @@ mod tests {
             Error::InvalidItem => "invalid-item",
             Error::InvalidRegistry => "invalid-registry",
             Error::InvalidSnapshot => "invalid-snapshot",
+            Error::InvalidSource => "invalid-source",
             Error::UnknownFeature => "unknown-feature",
         }
     }
@@ -229,6 +235,7 @@ mod tests {
             Error::InvalidItem,
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
+            Error::InvalidSource,
             Error::UnknownFeature,
         ];
 
@@ -271,6 +278,7 @@ mod tests {
             Error::InvalidItem,
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
+            Error::InvalidSource,
             Error::UnknownFeature,
         ];
 

@@ -537,7 +537,7 @@ mod tests {
     /// each unknown block stands for any number of Pandoc blocks
     /// ([check_model_regions]). [region_goldens_differ_under_the_strict_rule] fails
     /// when an entry conforms block for block, so the list cannot go stale.
-    const REGION_GOLDENS: [(&str, &str); 5] = [
+    const REGION_GOLDENS: [(&str, &str); 4] = [
         (
             "foreign_crlf",
             "Pandoc splits a CRLF blank line into two paragraphs, the codec keeps one unknown block",
@@ -545,10 +545,6 @@ mod tests {
         (
             "foreign_footnote",
             "a footnote definition is not a Pandoc block, it becomes the note of the paragraph",
-        ),
-        (
-            "foreign_litrpg_box",
-            "a blank line inside a fence splits two unknown blocks, Pandoc reads one code block",
         ),
         (
             "foreign_litrpg_fence",

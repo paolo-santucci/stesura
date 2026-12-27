@@ -87,6 +87,7 @@ fn rig(text: &str) -> Rig {
     feature = "cards",
     feature = "fixture",
     feature = "footnotes",
+    feature = "focus-mode",
     feature = "page-views"
 )))]
 fn no_module_no_page() {
@@ -103,6 +104,7 @@ pub(super) fn run() {
         feature = "cards",
         feature = "fixture",
         feature = "footnotes",
+        feature = "focus-mode",
         feature = "page-views"
     )))]
     no_module_no_page();

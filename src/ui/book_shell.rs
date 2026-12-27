@@ -31,9 +31,11 @@ use super::enter_controller::{self, EnterController};
 use super::find_tools::FindTools;
 use super::footnote_marks::FootnoteMarks;
 use super::footnote_tools::FootnoteTools;
+use super::hosts::aid_host::AidContext;
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
 use super::hosts::BookHosts;
+use super::look_store::LookStore;
 use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
@@ -79,6 +81,7 @@ impl BookShell {
     /// Connects the book's page and installs its actions on `window`.
     ///
     /// * `library`: where the spelling settings are.
+    /// * `looks`: where the settings of the page are.
     /// * `memory`: the caret memory of the whole run, shared by every book.
     /// * `show_toast`: presents a toast in the window's overlay.
     pub(super) fn install(
@@ -86,6 +89,7 @@ impl BookShell {
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         library: Library,
+        looks: LookStore,
         memory: Rc<CaretMemory>,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Self {
@@ -212,10 +216,15 @@ impl BookShell {
         return_to_text::install(editor);
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
-        hosts
-            .pages
-            .set_text(page_text(editor, &sketches, copy, paste, context_menu));
+        let text = page_text(editor, &sketches, copy, paste, context_menu);
+        hosts.pages.set_text(text.clone());
         hosts.pages.install_action(window);
+        hosts.aids.open(AidContext {
+            text,
+            window: window.clone(),
+            looks,
+            show_toast: Rc::clone(&show_toast),
+        });
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
         let output = OutputTools::install(editor, window, app, show_toast);
@@ -259,6 +268,7 @@ impl BookShell {
         }
         self.hosts.views.uninstall_actions(window, app);
         self.hosts.pages.uninstall_action();
+        self.hosts.aids.close();
     }
 
     /// The chapter actions, which the BOOK pane dispatches to.

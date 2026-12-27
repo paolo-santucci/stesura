@@ -32,6 +32,7 @@ mod sketches;
 mod typeset;
 mod view;
 
+use std::ops::Range;
 use std::rc::Rc;
 
 use gettextrs::gettext;
@@ -138,6 +139,14 @@ impl PageSurface for PagedSurface {
 
     fn reveal_caret(&self) {
         self.view.show_caret();
+    }
+
+    fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
+        self.view.focus_on(unit, fades);
+    }
+
+    fn hold_line(&self, holds: bool) {
+        self.view.hold_line(holds);
     }
 
     fn show_chapter(&self, index: usize, travel: Travel) {

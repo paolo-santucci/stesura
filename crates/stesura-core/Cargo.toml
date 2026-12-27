@@ -16,6 +16,8 @@ cards = []
 page-views = ["dep:hypher"]
 # The commands that write footnotes.
 footnotes = []
+# Focus Mode and typewriter scrolling (EDT-08): the sentence of the caret.
+focus-mode = []
 
 [dependencies]
 serde.workspace = true

@@ -233,9 +233,9 @@ impl Typesetter {
         units(SKETCH_GAP_EM * self.theme.body_px)
     }
 
-    /// The text of a chapter head, set at zoom 1.
-    pub(super) fn head_attributes(&self, heading: &Heading) -> pango::AttrList {
-        let attributes = head_attributes(heading, self.theme.ink_muted, self.theme.body_px);
+    /// The text of a chapter head in `ink`, set at zoom 1.
+    pub(super) fn head_attributes(&self, heading: &Heading, ink: Color) -> pango::AttrList {
+        let attributes = head_attributes(heading, ink, self.theme.body_px);
         attributes.insert(pango::AttrFontDesc::new(&self.font(self.theme.body_px)));
         attributes
     }
@@ -248,7 +248,7 @@ impl Typesetter {
         layout.set_text(&heading.text());
         layout.set_width(units(self.page.body_width()));
         layout.set_wrap(pango::WrapMode::WordChar);
-        layout.set_attributes(Some(&self.head_attributes(heading)));
+        layout.set_attributes(Some(&self.head_attributes(heading, self.theme.ink_muted)));
         let space = units((HEAD_ABOVE_EM + HEAD_BELOW_EM) * self.theme.body_px);
         (space + layout.size().1).min(self.body() / 2)
     }

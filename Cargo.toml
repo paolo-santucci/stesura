@@ -48,6 +48,8 @@ cards = ["stesura-core/cards"]
 page-views = ["stesura-core/page-views"]
 # Writing footnotes. Shipped, off until enabled; every build shows them.
 footnotes = ["stesura-core/footnotes"]
+# Focus Mode and typewriter scrolling (EDT-08). Shipped, off until enabled.
+focus-mode = ["stesura-core/focus-mode"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

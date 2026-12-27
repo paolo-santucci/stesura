@@ -7,6 +7,7 @@
 
 use adw::prelude::*;
 
+use crate::ui::hosts::aid_host::AidHost;
 use crate::ui::hosts::margin_host::{MarginHost, MarginSection};
 use crate::ui::hosts::menu_host::{MenuEntry, MenuHost};
 use crate::ui::hosts::offer_host::OfferHost;
@@ -35,6 +36,7 @@ fn hosts() -> BookHosts {
         faces: OfferHost::new(),
         sections: OfferHost::new(),
         footnotes: OfferHost::new(),
+        aids: AidHost::default(),
     }
 }
 

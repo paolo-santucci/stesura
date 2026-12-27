@@ -24,6 +24,15 @@ msgstr "Note numerate alla fine di ogni capitolo"
 msgid "New Footnote"
 msgstr "Nuova nota a piè di pagina"
 
+#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
+#: src/ui/preferences/page_page.rs
+msgid "Focus Mode"
+msgstr "Modalità concentrazione"
+
+#: crates/stesura-core/src/features/focus_mode.rs
+msgid "Dim everything but the paragraph or sentence"
+msgstr "Attenua tutto tranne il paragrafo o la frase"
+
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
 msgstr "Viste a pagine"
@@ -221,6 +230,10 @@ msgstr "Scatta istantanea"
 #: src/ui/accelerators.rs
 msgid "Snapshots…"
 msgstr "Istantanee…"
+
+#: src/ui/accelerators.rs src/ui/preferences/page_page.rs
+msgid "Typewriter Scrolling"
+msgstr "Scorrimento da macchina da scrivere"
 
 #: src/ui/accelerators.rs
 msgid "Fullscreen"
@@ -2152,6 +2165,21 @@ msgid "Wider"
 msgstr "Più larga"
 
 #: src/ui/preferences/page_page.rs
+msgctxt "focus mode"
+msgid "Off"
+msgstr "Disattivata"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "focus mode"
+msgid "Paragraph"
+msgstr "Paragrafo"
+
+#: src/ui/preferences/page_page.rs
+msgctxt "focus mode"
+msgid "Sentence"
+msgstr "Frase"
+
+#: src/ui/preferences/page_page.rs
 msgid "13.5 × 21.5 cm"
 msgstr "13,5 × 21,5 cm"
 
@@ -2198,6 +2226,10 @@ msgstr "Dimensione del testo"
 #: src/ui/preferences/page_page.rs
 msgid "Page Width"
 msgstr "Larghezza della pagina"
+
+#: src/ui/preferences/page_page.rs
+msgid "Keep the line you write at the same height"
+msgstr "La riga che scrivi resta alla stessa altezza"
 
 #: src/ui/preferences/page_page.rs
 msgid "Brighter Interface"

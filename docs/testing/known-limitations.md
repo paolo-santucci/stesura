@@ -49,9 +49,7 @@ Against the mockups, from the gap map of the plan:
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
 | 01, 13 | Goals popover and the "today" count | G-24 | M14 |
-| 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
 | 08 | Export Chapter… | G-28 | M15 |
-| 12 | In the main menu: Focus Mode, Typewriter Scrolling | G-04 | M14 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | New screenplay; the goal of a book; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |

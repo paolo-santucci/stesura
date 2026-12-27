@@ -2833,6 +2833,40 @@ The lanes were captured one by one, on builds without the others. The eleven scr
 
 29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
 
+## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
+
+Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entries of the main menu that mockup 12 has and the build had not.
+
+**Changes.**
+- *An optional module,* `focus-mode`, off by default at build time and in a library, without dependency on another module. While it is off nothing of it is registered and the page behaves as before.
+- *Focus Mode* (Shift+Ctrl+F, main menu, Preferences) leaves the paragraph or the sentence of the caret in full ink and dims the rest, chapter heads and scene breaks included. `crates/stesura-core/src/sentence.rs` finds the sentence, with the abbreviations that smart typography knows. `src/ui/unit_focus.rs` paints half of the sheet colour over the rest, which gives `page.ink-dim` exactly: no text is coloured or laid out again. In high contrast a bar stands beside the unit instead.
+- *Typewriter Scrolling* (main menu, Preferences) keeps the line of the caret at 45 % of the window after an edit and after a key, with room below the last line. A click and the wheel leave the page where it is.
+- Both work in the continuous view and in the page views, and are kept on the computer (`page-look.toml`).
+- *A fifth host,* `src/ui/hosts/aid_host.rs`: a module registers a writing aid, which starts with each book and stops with it.
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the row that chooses between paragraph and sentence; reminders keep their colour, because they ask for attention; the first lines of a book stand higher than 45 %, where the page starts.
+
+**The page that moved by itself.** The owner reported it twice (pull requests 72 and 74). The scroll of this module runs only while Typewriter Scrolling is on. The window smoke writes at the top and at the bottom of the window, with the module off and with it on and both switches off, and checks that the page stays. The scenarios of those two reports, which write after a new chapter, still pass in the builds without the module and with it.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1252 plus 4 integration tests, and 1265 plus 4 with all features. The 513 application unit tests with all features: three failed at first (two lists of the shortcut table, and a colour that the style sheet held twice), were corrected and passed on their own; the other 510 were not run again. The application smoke of the default build, of `focus-mode` and of `cards,page-views,focus-mode`; the first equals its golden file and the second has a new one. The keyboard smoke of the same three builds, in 37.8, 39.6 and 56.3 s of the 60 s allowed. Clippy with `-D warnings` for the default build, `focus-mode` alone and all features; rustfmt; the Python contract tests. New smoke scenarios read the page from its picture: the unit in ink, the rest dimmed, the line at 45 % in every frame that is drawn, a new chapter that starts there, a click that moves nothing.
+
+**Mockup check.** `tests/capture_mockups.py --only 04,12,21,22,focus-paragraph` on the debug build with `cards,page-views,focus-mode`, in the development container: Xvfb, 1440 x 900, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04 | Deviation fixed | The scene break was not dimmed; now it is. The sentence of the caret, the rest, the chapter head and the caret at 45 % match. The drop cap and the ornament of the mockup are not in the continuous page, as before; the caret is in another sentence |
+| 12 | CANON GAP | Focus Mode with Shift+Ctrl+F, Typewriter Scrolling with its check mark and Fullscreen, in that order, match. The other entries that differ have their decisions of 2026-12-26 |
+| 21 | Matches for this module | Focus Mode has its row and switch. The modules of the other lanes are not delivered yet |
+| 22 | CANON GAP | Typewriter Scrolling has its row. The row Focus Mode is not in the mockup; decision of 2026-12-27, assumed |
+
+**Not run.** The Flatpak (CI), Orca, real GNOME on Wayland, a real input method. The bar of high contrast was not seen on a screen: unit tests cover where it stands.
+
+**Merge with main (2026-12-27).** The keyboard smoke is in parts now, so the steps of this module are the part `focus-mode`, which takes 4.1 s here. The times above are of the run in one piece.
+
+**A key that came too early.** The keyboard smoke of the release build failed once in CI at the menu of an unknown word ([job](https://github.com/paolo-santucci/stesura/actions/runs/52049462304/job/160936997700)), and passed twelve times here. The report gave the entries of that menu the name of the text, which reports the focus while the menu opens, so the script could press Return before an entry had the focus. That is the reading of the two reports, not a failure repeated here. The entries report `text-menu` now, and the scripts wait for it.
+
+**Next step.** The other lanes of wave 14-1.
+
 ## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
 
 Requirement IDs: IMP-04, FR-34 (in part), ADR-07, AD-11. Scope: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 6.
@@ -2913,7 +2947,9 @@ Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-0
 
 **Joined with the import from NEO (lane 15-A).** An imported footnote is now one the author can open. The word count of the import report leaves out the footnotes as whole elements; its tests pass on the joined code (1310 core and 518 application tests, all features).
 
-**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first, and waits for the focus on the entry of the word (`word-entry`) instead of any change of focus. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
+**Joined with Focus Mode (same wave).** The number, the rule and the list of the footnotes dim with the rest of the page in both views; seen in two captures of the build with all four modules, not covered by a test. On that code: 1318 core and 524 application tests with all features, Clippy, rustfmt and the Python contract tests; the smokes of the default, `footnotes` and `focus-mode` builds equal their golden files, and that of the four modules together passes; all seven parts of the keyboard smoke and the reference tasks pass on the build with the four modules.
+
+**A failure of the keyboard smoke that came and went.** `Return win.remove-personal-word` failed once in CI and in about one local run of ten. The pointer rested where the context menu opened; GTK gives the focus to the entry under it, so Return ran Insert Emoji. The smoke now moves the pointer to the corner of the screen first. The focus on `text-menu`, which the scripts wait for since Focus Mode, was needed too but did not exclude this case. An author who opens the menu by key with the pointer at rest there meets the same behaviour of GTK, as in every GTK application; it was not changed.
 
 **Known limits.** Footnotes are not in the word counts (as agreed, Q13-5), and Find does not search them. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote, because Pandoc would not read the footnote there. In a justified line of the page views that has a number and ends in a divided word, the hyphen stands about 5 px in the margin.
 

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|footnotes|page-views|cards,footnotes,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|footnotes|page-views|focus-mode|cards,footnotes,page-views,focus-mode]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -78,6 +78,8 @@ ACTIONS = (
 PAGE_LAYOUT = "win.page-layout"
 # The key of the Footnotes module, in the builds that have it.
 FOOTNOTE = "win.footnote"
+# In the shortcut table, but the window has them only while Focus Mode is on.
+FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -106,7 +108,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, PAGE_LAYOUT, FOOTNOTE):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -758,12 +760,29 @@ def page_view_steps(keys, library):
         keys.type("type the reminder", "Ask")
         keys.press("Escape keeps the reminder", "Escape", "focus pages", visible=False)
         keys.act("win.zoom-in", "ctrl+plus")
-        keys.press("the menu of the text", "shift+F10")
+        keys.press("the menu of the text", "shift+F10", "focus text-menu", visible=False)
         keys.press("Escape closes it", "Escape", "focus pages", visible=False)
         keys.act("win.previous-chapter", "ctrl+Prior")
         keys.act("win.next-chapter", "ctrl+Next")
         keys.press("to the end", "ctrl+End")
     choose_layout(keys, 0, "focus editor")
+
+
+def focus_steps(keys, library):
+    """Writes with the page dimmed and the line held, then turns both off (EDT-08)."""
+    for word in ("Attenta", None):
+        keys.act("win.focus-mode", "ctrl+shift+f")
+        lines = keys.press(
+            "F10 opens the menu for typewriter scrolling", "F10",
+            "focus header-bar", "menu *", visible=False,
+        )
+        for key in menu_keys(last_menu_line(lines, "F10"), "win.typewriter-scrolling"):
+            send_key(key)
+        keys.act("win.typewriter-scrolling", "Return", "focus editor", visible=False)
+        if word:
+            keys.type("type on the held line", f" {word}", "status saved")
+            wait_for_text(keys.report, library, word)
+            keys.act("win.undo", "ctrl+z")
 
 
 def wait_for_text(report, library, text):
@@ -947,9 +966,7 @@ def word_menu(keys, name):
     A key opens the menu with the focus there (BEN-09). The focus passes over the
     entries of GTK first, and Return on one of those would run that entry.
     """
-    keys.press(
-        f"Shift+F10 opens the menu for {name}", "shift+F10", "focus word-entry", visible=False
-    )
+    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus text-menu", visible=False)
     keys.act(name, "Return", "focus editor", visible=False)
 
 
@@ -1190,6 +1207,13 @@ def footnotes_part(keys, library, _features):
     leave_book(keys)
 
 
+def focus_mode_part(keys, library, _features):
+    """Writing with the page dimmed and the line held."""
+    open_two_chapters(keys)
+    focus_steps(keys, library)
+    leave_book(keys)
+
+
 # The parts of a run, in order: name, steps, and the feature without which it is left out.
 PARTS = (
     ("library", library_part, None),
@@ -1198,6 +1222,7 @@ PARTS = (
     ("menus", menus_part, None),
     ("footnotes", footnotes_part, "footnotes"),
     ("page-views", page_views_part, "page-views"),
+    ("focus-mode", focus_mode_part, "focus-mode"),
 )
 
 
@@ -1459,7 +1484,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted(ACTIONS), sorted([*table, *EXTRA_ACTIONS]))
+        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS]), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):

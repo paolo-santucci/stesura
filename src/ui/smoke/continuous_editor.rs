@@ -1724,8 +1724,11 @@ fn shortcuts_and_actions(app: &adw::Application) {
     let mut seen: Vec<&str> = Vec::new();
     for entry in SHORTCUTS.iter() {
         let name = entry.action.strip_prefix("win.").expect("a window action");
-        assert!(
+        // An optional module adds its actions when it is turned on, and here it is off.
+        let is_of_a_module = ["focus-mode", "typewriter-scrolling"].contains(&name);
+        assert_eq!(
             rig.window.lookup_action(name).is_some(),
+            !is_of_a_module,
             "{name} is in the map"
         );
         if entry.scope != Scope::BookPane {

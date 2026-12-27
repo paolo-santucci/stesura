@@ -57,9 +57,11 @@ use super::format_tags::{
 use super::look;
 use super::page_glide::{PageGlide, Travel};
 use super::page_theme::{self, Color, Desk, PageTheme};
-use super::selection_rows::selection_rows;
+use super::selection_rows::{selection_rows, text_rows, TextRow};
 use super::sheet_fill::{self, FillSizes};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
+use super::typewriter;
+use super::unit_focus::{UnitFocus, UnitRow};
 
 /// `page.width + 2 x 24 px` rule of bible 4.4: extra window width the sheet needs.
 const NARROW_EXTRA: f64 = 48.0;
@@ -220,6 +222,14 @@ struct HeldScroll {
     is_kept: bool,
 }
 
+/// The line of the caret on its way to the place typewriter scrolling holds it at.
+#[derive(Clone, Copy, Debug)]
+struct DueLine {
+    since: Instant,
+    /// Whether the scroll went there once.
+    is_brought: bool,
+}
+
 mod imp {
     use super::*;
 
@@ -250,6 +260,15 @@ mod imp {
         pub(super) last_is_empty: Cell<bool>,
         /// The scroll to keep while GTK lays out an edit that moved that gap.
         pub(super) held_scroll: Cell<Option<HeldScroll>>,
+        /// The part of the text in full ink.
+        pub(super) focus: UnitFocus,
+        /// Typewriter scrolling. Nothing below counts while it is off.
+        pub(super) holds_line: Cell<bool>,
+        /// Set by what moves the line, until GTK has laid the text out.
+        pub(super) due_line: Cell<Option<DueLine>>,
+        /// The last thing the author did was to point: the caret goes where they
+        /// clicked, and the page must not run away under the pointer.
+        pub(super) is_pointing: Cell<bool>,
     }
 
     impl Default for ManuscriptView {
@@ -269,6 +288,10 @@ mod imp {
                 sheets_settled: Cell::new(false),
                 last_is_empty: Cell::new(false),
                 held_scroll: Cell::new(None),
+                focus: UnitFocus::default(),
+                holds_line: Cell::new(false),
+                due_line: Cell::new(None),
+                is_pointing: Cell::new(false),
             }
         }
     }
@@ -315,11 +338,13 @@ mod imp {
                 if let Some(view) = weak.upgrade() {
                     view.imp().wanted_chapter.set(None);
                     view.imp().held_scroll.set(None);
+                    view.imp().due_line.set(None);
                     view.imp().glide.stop();
                 }
                 glib::Propagation::Proceed
             });
             view.add_controller(wheel);
+            self.tell_pointer_from_keys();
 
             // The system high-contrast and dark settings change the theme.
             let style = adw::StyleManager::default();
@@ -359,8 +384,13 @@ mod imp {
         /// text out with them.
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
             self.apply_column_margins(f64::from(width));
+            let was_height = self.obj().height();
             self.parent_size_allocate(width, height, baseline);
             self.keep_held_scroll();
+            if self.holds_line.get() && height != was_height {
+                self.expect_line();
+            }
+            self.keep_line();
         }
 
         /// A system style setting (font, icon theme, DPI) changed: redraw the
@@ -413,6 +443,9 @@ mod imp {
                     break_marks::paint(self.obj().upcast_ref(), &snapshot, &colour);
                 }
             }
+            if layer == gtk::TextViewLayer::AboveText {
+                self.paint_focus(&snapshot);
+            }
             self.parent_snapshot_layer(layer, snapshot);
         }
     }
@@ -439,8 +472,89 @@ mod imp {
                     };
                     imp.wanted_chapter
                         .set(imp.wanted_chapter.get().map(at_once));
+                    if imp.holds_line.get() && !imp.is_pointing.get() {
+                        imp.expect_line();
+                    }
                 }
             });
+        }
+
+        /// Notes whether the author points or types, before GTK moves the caret.
+        fn tell_pointer_from_keys(&self) {
+            let view = self.obj();
+            let press = gtk::GestureClick::new();
+            press.set_button(0);
+            press.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let weak = view.downgrade();
+            press.connect_pressed(move |_, _, _, _| {
+                if let Some(view) = weak.upgrade() {
+                    view.imp().is_pointing.set(true);
+                    view.imp().due_line.set(None);
+                }
+            });
+            view.add_controller(press);
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let weak = view.downgrade();
+            keys.connect_key_pressed(move |_, _, _, _| {
+                if let Some(view) = weak.upgrade() {
+                    view.imp().is_pointing.set(false);
+                }
+                glib::Propagation::Proceed
+            });
+            view.add_controller(keys);
+        }
+
+        /// Asks for the line of the caret at its place after the next layout. Safe in
+        /// a signal of the text, where the scroll must not move.
+        pub(super) fn expect_line(&self) {
+            self.due_line.set(Some(DueLine {
+                since: Instant::now(),
+                is_brought: false,
+            }));
+            self.queue_layout_notice();
+        }
+
+        /// Scrolls the line of the caret to its place while it is due. GTK can take
+        /// more than one allocation, so it stays due for [`HOLD_TIME`], and for one
+        /// scroll at least. After that the scroll belongs to the author.
+        fn keep_line(&self) {
+            let Some(due) = self.due_line.get() else {
+                return;
+            };
+            if due.is_brought && due.since.elapsed() > HOLD_TIME {
+                self.due_line.set(None);
+                return;
+            }
+            let view = self.obj();
+            // A chapter on its way ends with its first line at the same place.
+            let is_on_the_way = self.glide.is_running() || self.wanted_chapter.get().is_some();
+            if is_on_the_way || !view.is_mapped() {
+                return;
+            }
+            let Some(scroll) = view.vadjustment() else {
+                return;
+            };
+            self.due_line.set(Some(DueLine {
+                is_brought: true,
+                ..due
+            }));
+            let buffer = view.buffer();
+            let line = view.iter_location(&buffer.iter_at_mark(&buffer.get_insert()));
+            // Buffer coordinates start below the top margin of the view.
+            let above = scroll.value() - f64::from(view.visible_rect().y());
+            let value = self.top_holding(&line) + above;
+            if (value - scroll.value()).abs() >= 1.0 {
+                scroll.set_value(value);
+            }
+        }
+
+        /// The top of the window that has `line` at its place, in the coordinates of
+        /// the line and in whole pixels.
+        fn top_holding(&self, line: &gdk::Rectangle) -> f64 {
+            let middle = f64::from(line.y()) + f64::from(line.height()) / 2.0;
+            let height = f64::from(self.obj().visible_rect().height());
+            typewriter::top_holding(middle, height).round()
         }
 
         /// Connects `value-changed` and `changed` of the current vertical
@@ -528,6 +642,7 @@ mod imp {
                     imp.layout_queued.set(false);
                     imp.sync_sheet_fill();
                     imp.follow_wanted_chapter();
+                    imp.keep_line();
                     // The borrow ends before a listener runs: it may reach back.
                     let listeners = imp.layout_listeners.borrow().clone();
                     for listener in listeners {
@@ -590,6 +705,10 @@ mod imp {
         /// more than one allocation, so the scroll is held for [`HOLD_TIME`], and for
         /// one allocation at least, however late it comes.
         fn keep_held_scroll(&self) {
+            // Typewriter scrolling has a place of its own for the line.
+            if self.holds_line.get() {
+                self.held_scroll.set(None);
+            }
             let Some(held) = self.held_scroll.get() else {
                 return;
             };
@@ -642,7 +761,11 @@ mod imp {
             if let Some(blank) = filled.below_last {
                 let note = f64::from(view.end_space(starts.len().saturating_sub(1)));
                 let desk = f64::from(theme.desk_top) * zoom;
-                let margin = (below + desk + blank + note).round() as i32;
+                let mut margin = (below + desk + blank + note).round() as i32;
+                if self.holds_line.get() {
+                    let room = typewriter::room_below(f64::from(view.height()));
+                    margin = margin.max(room.ceil() as i32);
+                }
                 if view.bottom_margin() != margin {
                     view.set_bottom_margin(margin);
                     is_settled = false;
@@ -695,6 +818,7 @@ mod imp {
                     imp.glide_to_chapter(wanted.index);
                 } else if imp.scroll_to_chapter(wanted.index) {
                     imp.wanted_chapter.set(None);
+                    imp.keep_line();
                 }
                 // A scroll under way queues the next notice itself.
             });
@@ -737,6 +861,12 @@ mod imp {
             let view = self.obj();
             let sheet = view.sheet_rect_of(index)?;
             let line = view.iter_location(&view.chapter_start(index)?);
+            if self.holds_line.get() {
+                let top = self.top_holding(&line).max(-f64::from(view.top_margin()));
+                let height = f64::from((view.visible_rect().height() - line.height()).max(1));
+                let align = (f64::from(line.y()) - top) / height;
+                return Some(ChapterPlace { top, align });
+            }
             let desk = f64::from(self.theme.get().desk_top) * self.scale();
             let room = f64::from(line.y()) - sheet.top + desk;
             // GTK aligns a point of the line with the same point of the window, so
@@ -803,6 +933,30 @@ mod imp {
             }
         }
 
+        /// AboveText layer: the wash around the unit of Focus Mode.
+        fn paint_focus(&self, snapshot: &gtk::Snapshot) {
+            let view = self.obj();
+            let sheets: Vec<SheetRect> = view
+                .sheet_rects()
+                .into_iter()
+                .map(|(_, rect)| rect)
+                .collect();
+            let (buffer, column) = (view.buffer(), f64::from(view.left_margin()));
+            self.focus
+                .paint(snapshot, &self.theme.get(), &sheets, |unit| {
+                    let place = |offset| buffer.iter_at_offset(offset);
+                    let rows = text_rows(view.upcast_ref(), place(unit.start), place(unit.end));
+                    let row = |row: TextRow| UnitRow {
+                        x: row.x,
+                        y: row.y,
+                        width: row.width,
+                        height: row.height,
+                        column,
+                    };
+                    rows.into_iter().map(row).collect()
+                });
+        }
+
         /// BelowText layer: the desk, then the sheet of each visible chapter.
         ///
         /// Layer coordinates are text-buffer coordinates, the same ones
@@ -867,6 +1021,10 @@ impl ManuscriptView {
     /// Tells the view that the text of chapters changed, and nothing else. Called
     /// inside the edit, before GTK lays the text out and scrolls to the caret.
     pub(super) fn text_applied(&self) {
+        self.imp().is_pointing.set(false);
+        if self.is_line_held() {
+            self.imp().expect_line();
+        }
         self.imp().pass_last_gap();
         self.buffer_applied();
     }
@@ -931,9 +1089,57 @@ impl ManuscriptView {
         spaces[owner as usize].get(chapter).copied().unwrap_or(0)
     }
 
-    /// The page theme in use, for the owner of the chapter heads.
+    /// The page theme in use.
     pub(super) fn theme(&self) -> PageTheme {
         self.imp().theme.get()
+    }
+
+    /// The colour of the chapter heads, which stand over the page and so over the
+    /// wash of Focus Mode too.
+    pub(super) fn head_ink(&self) -> Color {
+        self.theme().head_ink(self.imp().focus.is_on())
+    }
+
+    /// Leaves the characters of `unit` in full ink and dims the others; `None` dims
+    /// nothing. The change fades with `fades`, which must not follow an edit.
+    pub(super) fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
+        let was_on = self.imp().focus.is_on();
+        self.imp().focus.set(self, unit, fades);
+        let is_on = self.imp().focus.is_on();
+        if is_on != was_on {
+            // The scene breaks are labels, over the wash: the stylesheet dims them.
+            if is_on {
+                self.add_css_class("page-focused");
+            } else {
+                self.remove_css_class("page-focused");
+            }
+            // The heads take their colour when they are placed.
+            self.imp().queue_layout_notice();
+        }
+    }
+
+    /// Turns typewriter scrolling on or off. Turning it on brings the line of the
+    /// caret to its place; turning it off leaves the page where it is.
+    pub(super) fn hold_line(&self, holds: bool) {
+        let imp = self.imp();
+        if imp.holds_line.replace(holds) == holds {
+            return;
+        }
+        imp.due_line.set(None);
+        imp.queue_layout_notice();
+        if holds {
+            imp.expect_line();
+        }
+    }
+
+    pub(super) fn is_line_held(&self) -> bool {
+        self.imp().holds_line.get()
+    }
+
+    /// Brings the line of the caret to the place where it is held.
+    pub(super) fn bring_line(&self) {
+        self.imp().is_pointing.set(false);
+        self.imp().expect_line();
     }
 
     pub(super) fn zoom(&self) -> f64 {

@@ -29,7 +29,7 @@ python3 tests/test_packaging.py
 python3 tests/test_flatpak.py
 ```
 
-All Rust tests are unit tests inside `src/`; `tests/` contains only the Python contract tests. Run the app with `CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1`; its data goes to `<XDG data dir>/stesura-development/library`.
+All Rust tests are unit tests inside `src/`; `tests/` contains only the Python contract tests. Run the app with `CARGO_PROFILE_DEV_DEBUG=0 cargo run -j 1`; its data goes to the folder chosen at the first start, `Stesura` in the user's documents by default; pass `-- --library-dir <new-dir>` to keep a trial apart.
 
 `spikes/native-pagination/` is a separate Cargo project (paginated editor and Typst experiments) with its own workflow, which builds it with `cargo +stable`. It is not part of the application build.
 
@@ -40,7 +40,7 @@ All Rust tests are unit tests inside `src/`; `tests/` contains only the Python c
 1. Run the build as a CI action: dispatch the Flatpak workflow (`.github/workflows/flatpak.yml` has `workflow_dispatch`) on the branch or exact SHA under test, e.g. `gh workflow run flatpak.yml --ref <branch>`. For an experiment with its own workflow, dispatch that one. Find the run id with `gh run list --workflow flatpak.yml --branch <branch> -L 1` and confirm it ran on the exact SHA.
 2. Wait for it in one bounded foreground command: `gh run watch <run-id> --exit-status`. A failed, cancelled or timed-out run is not a pass.
 3. Download the artifact from that run into a new empty directory: `gh run download <run-id> -n stesura-development-flatpak -D <dir>` (the workflow uploads `stesura-development.flatpak`).
-4. Install it for the user only: `flatpak install --user --bundle <dir>/stesura-development.flatpak`. Use synthetic data only and never install over a real user library (the development build keeps its data under `stesura-development`).
+4. Install it for the user only: `flatpak install --user --bundle <dir>/stesura-development.flatpak`. Use synthetic data only and never install over a real user library (the first start proposes `Stesura` in the user's documents, the same folder a real library would use).
 5. Run it and record what you observed, with the run URL and SHA. Do not claim results you did not observe.
 
 Pushing the branch and dispatching a workflow publish work, so do both only with the owner's authorization (AGENTS.md section 4).

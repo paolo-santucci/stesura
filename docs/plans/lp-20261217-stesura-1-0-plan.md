@@ -668,7 +668,7 @@ mockups: all delivered
 ### Milestone 13 — Core completion (outline)
 
 **Target date**: none (D-10); after M12, re-specified first
-**Status**: [ ] not started
+**Status**: [ ] in progress: all lanes are in main, MC-01 and MC-02 are open
 **Effort**: XL
 **Spec phase**: Phase 13
 **FRs in scope**: FR-31
@@ -691,9 +691,9 @@ mockups: all delivered
 
 **Phase transition criteria**:
 - [ ] MC-01 — A revised LP-spec details Phase 13 with first-test feedback incorporated, and portal file access (LIB-06, PKG-04) is validated first (R-19).
-- [ ] MC-02 — Every FR-31 requirement has a passing gate recorded in `DEVELOPMENT.md`.
+- [ ] MC-02 — Every FR-31 requirement has a passing gate recorded in `DEVELOPMENT.md`. Reviewed on 2026-12-27: open for the address of the donation link (UX-10, owner) and for reading a slow disk away from the main thread when a book opens and when the shelf is built again (STO-11, before E2E-11 of Milestone 16).
 - [x] MC-04 — The file format is frozen: footnotes, alignment, LitRPG boxes and page kinds have their syntax (ADR-15 amendment approved by the owner), and `docs/FILE-FORMAT.md` says that every later change converts the books after a backup.
-- [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
+- [x] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
 
 **SP generation brief**:
 ```yaml
@@ -728,7 +728,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 **Mockups**: 01 ("today" count), 04 (sentence focus), 13, 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
 
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
-- **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
+- **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes (built on 2026-12-27, mockup 30).
 - **14-2**: Poetry and Chapter Notes Pages (built already, they gain a switch; on in libraries that exist), Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
 - **14-3**: Pen Names and Bound Shelves (several authors, Duplicate of LIB-04, Reshelve and binding); Covers, imported and painted, with the network permission.
 
@@ -748,7 +748,7 @@ risks: [R-17]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §5, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
-mockups: [01, 04, 13, 15, 18, 19]
+mockups: [01, 04, 13, 15, 18, 19, 30]
 gaps: [G-24, G-25, G-27]
 lanes: one per module, in waves 14-1, 14-2, 14-3
 ```

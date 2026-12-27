@@ -2771,3 +2771,96 @@ Requirement IDs: DAT-02, MOD-05, NFR-03; ADR-15, first amendment, point 3. It cl
 **Evidence.** Development container, debug build: the 1256 core tests and the 3 long-book tests pass, with Clippy on the core crate and rustfmt. The two golden boxes now agree with Pandoc 3.15 block for block, and left the list of samples compared loosely. The property test of the codec failed on two bodies with stray fences, which led to the second change. The whole application is checked by CI on the pull request.
 
 **Next step.** The Footnotes module of wave 14-1.
+
+## The keyboard smoke in parts (2026-12-27)
+
+Requirement IDs: NAT-04 (every action by keys), CI. Owner request: the remaining milestones; Milestones 14 and 15 add steps to this check, which took 57 to 60 of its 60 seconds.
+
+**Changes.** `tests/keyboard_smoke.py` runs `PARTS` one after another: `library`, `writing`, `structure`, `menus` and, in the builds that have them, `page-views`. Each part starts the application on a new library, has the 60 seconds to itself and runs alone with `--part`. A whole run still fails unless the parts together drove every action. No step was removed. The limit of 60 seconds of the shell specification (NFR-09 there) is now for each part: a part that comes near it is divided.
+
+**Rule for new steps.** They go in the part of their subject; an optional module gets a part of its own, with its feature in the third column of `PARTS`.
+
+**Found on the way.** With the menus as the first thing done in a book, the report of the application did not list the first menu, because it looked for the menus only when the focus next moved. The report does it when the book is on screen now. The application itself was right.
+
+**Evidence.** Development container, debug build, one run each: the longest part takes 20.4 s with `cards,page-views`, 17.2 s in the default build and 17.3 s with `fixture`. Before, the same steps took 59.5 s in one piece with `cards,page-views`. The unit tests of the script, with four new ones, and the packaging contract tests pass.
+
+## Milestone 13: the review of MC-02 and MC-03 (2026-12-27)
+
+Requirement IDs: FR-31, FR-38; MC-02 and MC-03 of LP Milestone 13.
+
+### MC-02: a gate for every requirement of FR-31
+
+"Core" and "application" are the unit tests, "smoke" is `--smoke` and "keys" is `tests/keyboard_smoke.py`; CI runs them all. "Sandbox" is `flatpak/check-portal-folder.py`, in the Flatpak workflow. The checkpoints of the lanes above have the details.
+
+| Requirement | Gate | State |
+|---|---|---|
+| LIB-01 | Smoke `Start`: four pages, next start, missing library | Passes |
+| LIB-02, LIB-03 | Smoke `Bookshelf`; keys, part `library` | Passes |
+| LIB-04 | Smoke `Bookshelf` (delete, Undo); sandbox (the system trash takes the book, or the book stays) | Passes. Duplicate is Milestone 14, export from the shelf Milestone 15 |
+| LIB-06, PKG-04 | Smoke `Start` (another folder); sandbox, on both kinds of folder: replacement, lock, change from outside, trash | Passes. **Not run:** the real file chooser and the revocation of a real permission |
+| COV-01 | Core `cover`: style, layout and lettering of a seed as in NEO; smoke `Bookshelf` | Passes |
+| DOC-04, DOC-05 | Core `page_kind`; smoke scenarios of `page_kinds.rs`; `tests/check_pdf.py`; keys, part `menus` | Passes |
+| EDT-02 | Core `typing` (quotes, sentences, emphasis, French spaces); smoke `Page look` | Passes |
+| EDT-04 | Application and core tests of the drop cap and the fonts; `check_pdf.py` | Passes. `CANON GAP`: no drop cap in the continuous view |
+| EDT-06 | Smoke `Page look` (zoom of each view) and `Page views` | Passes |
+| NOT-06, STO-07, STO-08, STO-09 | Core `storage/snapshots`, with interruption at each step; smoke `Snapshots`; keys, part `writing` (BEN-15) | Passes |
+| STO-04 | Smoke `Bookshelf` (a change from outside); core `disk_check`; sandbox | Passes |
+| DAT-05 | Core: other schema versions are refused and not modified; links and paths that leave the book are refused; damaged books are listed | Passes. No conversion exists, because no later format does |
+| STO-06 | Core `storage/backup`: an archive is unpacked and opened as a library, rotation, files that do not answer; smoke `Backups` | Passes |
+| STO-11 | Core (a file that does not answer is not an empty one); smoke `Start` (missing folder) | **In part.** Opening a book, and the shelf after one of its commands, read on the main thread: a disk that stops answering then holds the window |
+| STO-12 | Sandbox: trash taken and trash refused | Passes for the trash. The protection of imports comes with the imports, Milestone 15 |
+| FIND-01 | Core `manuscript/search`; smoke `Find and Replace`; keys, part `writing`; reference task BEN-10 | Passes |
+| UX-05, UX-06 | Smoke `Page look`; application tests of the themes | Passes |
+| UX-07 | Keys: F11 | The key asks for full screen; the result was **not seen**, because Xvfb has no window manager. Focus Mode and Typewriter Scrolling are Milestone 14 |
+| UX-10 | Smoke `Page look` (About); keys (Preferences, shortcuts) | **In part.** No link for donations, in About or in AppStream: the owner has not given an address |
+| OPT-02, OPT-04 | Smoke `Page look` and `Preferences`: kept, a refused save goes back, size of the interface | Passes. The language of the interface is Milestone 15 (15-E) |
+
+**Result: MC-02 stays open** for two things. The donation link needs its address from the owner. STO-11 asks that the main loop stays free on a slow disk; it is in the known limitations now, and the plan names it as work before E2E-11 (Milestone 16). A local folder, one that Syncthing keeps included, is not affected.
+
+### MC-03: the mockups on the joined build
+
+The lanes were captured one by one, on builds without the others. The eleven screens were captured again on a build with `cards,page-views` that has all of them (`2ae0296` and the change to the report of the keyboard smoke above), with `tests/capture_mockups.py` on Xvfb, 1440 x 900, and compared side by side by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04, 05 | CANON GAP | As in the table of the look of the page: no drop cap in the continuous view, sentence focus in Milestone 14 |
+| 06, 07, 08 | Matches | As in the table of lane 13-D |
+| 10 | CANON GAP | As in the table of lane 13-E: the menu Search Options is added |
+| 18, 19 | CANON GAP | As in the table of the library: New screenplay (14S) and the goal (14) are absent |
+| 20 | CANON GAP | The fonts are those the owner chose |
+| 21 | CANON GAP | The two modules that exist, off |
+| 22 | Deviation fixed | The second switch of Brighter Interface said "Outline, Notes and Darlings", while the view is called Structure in the header; it says "Structure, Notes and Darlings" now. The other differences are those of the table above, `CANON GAP` |
+
+29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
+
+## Milestone 14, wave 14-1: the Footnotes module (2026-12-27)
+
+Requirement IDs: NOT-03, NOT-05, BEN-06, MOD-01 to MOD-06, OPT-01, OPT-03, DAT-05; E2E-04 and E2E-17 in part. The syntax is the one frozen in Milestone 13, so no book is converted.
+
+**Core.**
+- A footnote is one atomic inline that holds its words (`document/footnote.rs`, `document/atomic.rs`). It moves with cut, paste, split and merge. One that Stesura cannot read whole stays byte for byte.
+- `EditingSession` inserts, rewrites and removes a footnote, each as one Undo step. A removed one with words goes to the Darlings in the same step.
+- Numbers are counted, never stored: `manuscript::FootnoteIndex` follows the edits and the order of the chapters.
+- The PDF and the preview set the words at the foot of the page of their number, with bold, italic, underline and strikethrough.
+
+**Interface.** The book shows its footnotes in every build: the number in the text (`footnote_marks`), the list under the last line of the chapter (`footnote_list`), and both on the pages of the page views (`paged/footnotes`). The optional module `footnotes` adds what writes them: Shift+Ctrl+T, New Footnote in the context menu, and the popover (`footnotes`, `footnote_tools`). The contract between the two is `footnote_face`. The module is off in a new library and is in the Flatpak bundle.
+
+**A defect found on the way, in main.** In the page views the second or third line beside the large initial was missing when the line before it ended in a divided word. Pango gave each letter of that line the width of the initial, so all but the first stood outside the sheet. No word is divided there now. A new step of the smoke of the page views fails on the code before the correction (a letter 777 px wide) and passes after it.
+
+**Decisions.** The owner is asked about two points on decision cards: mockup 30 with its place of the notes, and the key. Assumed until then, and noted in the bible as `CANON GAP`: Shift+Ctrl+T, because Shift+Ctrl+N of NEO is New Chapter here; and the list at the end of the chapter in the page views, as in the continuous page.
+
+**Evidence.** Development container, debug build, synthetic data: the workspace tests with all features (1281 core, 513 application, 4 others; one application test failed first on a colour written twice in the stylesheet, and passed with the 24 tests of its module after the correction). The application smoke of the default build and of the build with `cards,footnotes,page-views` equals its golden file; it holds the new scenarios of the footnotes: without the module, with it, switched off with a book open, reopened from disk, and on pages. The keyboard smoke of the parts `writing`, `footnotes` and `page-views`; the reference tasks, BEN-06 in 3 steps of 3. Clippy with `-D warnings` for all features, rustfmt, the Python contract tests. The other builds and the whole keyboard run are left to CI.
+
+**Known limits.** Footnotes are not in the word counts (as agreed, Q13-5), and Find does not search them. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote, because Pandoc would not read the footnote there. In a justified line of the page views that has a number and ends in a divided word, the hyphen stands about 5 px in the margin.
+
+**Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method in the popover.
+
+**Next step.** The other lanes of wave 14-1.
+
+## Milestone 14 mockup check: footnotes (2026-12-27)
+
+**Means of capture.** `tests/capture_mockups.py --only 30` on a debug build with `footnotes` in the development container: Xvfb, 1440 x 900, dark scheme, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 30 | matches | Number, popover with its hint and button, rule and list as drawn. The capture starts at the head of the chapter, which the mockup has scrolled away. The popover has no arrow and square corners under Xvfb, as mockup 11 has there |

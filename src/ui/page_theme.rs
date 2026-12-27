@@ -531,7 +531,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
         ".page-surface {{\n  background-color: {desk};\n}}\n\
          .page-surface.preview-pages:focus-visible {{\n  outline: 2px solid alpha(@accent_color, 0.5);\n  outline-offset: -2px;\n}}\n\
          textview.page-surface, .page-surface .page-text, .page-surface .page-title {{\n  font-family: {fonts};\n}}\n\
-         textview.page-surface, .page-surface .page-sheet, .page-surface .page-text {{\n  color: {ink};\n}}\n\
+         textview.page-surface, .page-surface .page-sheet, .page-surface .page-text, .page-surface .page-footnote-row {{\n  color: {ink};\n}}\n\
          textview.page-surface, .page-surface .page-text {{\n  line-height: {line_height}em;\n}}\n\
          .page-surface textview.page-text {{\n  background-color: transparent;\n}}\n\
          textview.page-surface text selection {{\n  background-color: transparent;\n}}\n\
@@ -543,18 +543,17 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          .page-surface .page-note.page-contents {{\n  font-style: normal;\n}}\n\
          .page-surface .page-dismiss {{\n  font-size: 0.8em;\n  font-weight: normal;\n  min-height: 0;\n  margin-top: 0.4em;\n  padding: 2px 8px;\n}}\n\
          .page-surface .page-dim {{\n  color: {dim};\n}}\n\
-         .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
+         .page-surface .page-ornament, .page-surface .page-footnote, .page-surface .page-footnote-row .page-ornament, .page-surface .page-footnote-rule {{\n  color: {ornament};\n}}\n\
          .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
          padding: 0 3px;\n  margin-bottom: -0.3em;\n  border-radius: 2px;\n  background-color: {mark_background};\n  \
          color: {mark_text};\n  {mark_edge};\n}}\n\
          .page-surface .page-footnote {{\n  font-size: {numeral}em;\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
-         padding: 0 1px;\n  margin-bottom: {rise}em;\n  border-radius: 2px;\n  background: none;\n  color: {ornament};\n}}\n\
+         padding: 0 1px;\n  margin-bottom: {rise}em;\n  border-radius: 2px;\n  background: none;\n}}\n\
          .page-surface .page-footnote-row {{\n  font-size: {note}em;\n  font-weight: normal;\n  min-height: 0;\n  \
-         padding: 0;\n  border-radius: 2px;\n  background: none;\n  color: {ink};\n}}\n\
+         padding: 0;\n  border-radius: 2px;\n  background: none;\n}}\n\
          .page-surface .page-footnote-row label {{\n  line-height: {note_line}em;\n}}\n\
-         .page-surface .page-footnote-row .page-ornament {{\n  color: {ornament};\n}}\n\
          .page-surface .page-footnote:disabled, .page-surface .page-footnote-row:disabled {{\n  filter: none;\n  opacity: 1;\n}}\n\
-         .page-surface .page-footnote-rule {{\n  min-height: 1px;\n  background-color: alpha({ornament}, {rule});\n}}\n",
+         .page-surface .page-footnote-rule {{\n  min-height: 1px;\n  background-color: currentColor;\n  opacity: {rule};\n}}\n",
         numeral = NUMERAL_EM,
         rise = NUMERAL_RISE_EM / NUMERAL_EM - NUMERAL_DESCENT_EM,
         note = NOTE_EM,

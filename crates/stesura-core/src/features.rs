@@ -291,7 +291,12 @@ mod tests {
             .collect()
     }
 
-    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+    #[cfg(not(any(
+        feature = "cards",
+        feature = "fixture",
+        feature = "footnotes",
+        feature = "page-views"
+    )))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
         let registry = FeatureRegistry::compiled();
@@ -310,6 +315,7 @@ mod tests {
         let ids: Vec<_> = descriptors.iter().map(|feature| feature.id).collect();
         let built = [
             ("cards", cfg!(feature = "cards")),
+            ("footnotes", cfg!(feature = "footnotes")),
             ("page-views", cfg!(feature = "page-views")),
             ("fixture", cfg!(feature = "fixture")),
         ];
@@ -330,6 +336,19 @@ mod tests {
 
         assert!(registry.is_enabled(&states, "cards"));
         assert_eq!(offered(registry, &states, Platform::GnomeDesktop), [""; 0]);
+    }
+
+    #[cfg(feature = "footnotes")]
+    #[test]
+    fn footnotes_offer_their_command_only_when_enabled() {
+        let registry = FeatureRegistry::compiled();
+        let mut states = FeatureStates::default();
+        assert_eq!(offered(registry, &states, Platform::GnomeDesktop), [""; 0]);
+
+        states.set(&registry, "footnotes", true).unwrap();
+
+        let offered = offered(registry, &states, Platform::GnomeDesktop);
+        assert_eq!(offered, ["footnote"]);
     }
 
     #[cfg(feature = "fixture")]

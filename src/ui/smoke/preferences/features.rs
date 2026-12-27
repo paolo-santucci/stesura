@@ -83,7 +83,12 @@ fn rig(text: &str) -> Rig {
 }
 
 /// A build without modules offers no page (FR-17).
-#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+#[cfg(not(any(
+    feature = "cards",
+    feature = "fixture",
+    feature = "footnotes",
+    feature = "page-views"
+)))]
 fn no_module_no_page() {
     let rig = rig(WITH_UNKNOWN);
     assert!(
@@ -94,7 +99,12 @@ fn no_module_no_page() {
 }
 
 pub(super) fn run() {
-    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+    #[cfg(not(any(
+        feature = "cards",
+        feature = "fixture",
+        feature = "footnotes",
+        feature = "page-views"
+    )))]
     no_module_no_page();
     #[cfg(feature = "fixture")]
     with_module::run();

@@ -77,15 +77,24 @@ impl Fixture {
         saved
     }
 
-    /// Checks that `edit` is one step of the history, both ways.
+    /// The words the author wrote, as a goal counts them.
+    fn written(&self) -> i64 {
+        let words = self.session.manuscript().story_words();
+        i64::try_from(words).unwrap() - self.session.carried_words()
+    }
+
+    /// Checks that `edit` is one step of the history, both ways, and never writing.
     fn one_step(&mut self, edit: impl FnOnce(&mut Self)) -> Vec<String> {
-        let before = self.shape();
+        let (before, written) = (self.shape(), self.written());
         edit(self);
         let after = self.shape();
+        assert_eq!(self.written(), written, "no word was written");
         self.session.undo().unwrap().unwrap();
         assert_eq!(self.shape(), before);
+        assert_eq!(self.written(), written, "nor by Undo");
         self.session.redo().unwrap().unwrap();
         assert_eq!(self.shape(), after);
+        assert_eq!(self.written(), written, "nor by Redo");
         after
     }
 }
@@ -160,6 +169,24 @@ fn a_section_goes_out_of_the_manuscript_with_its_words_and_sketch_and_back() {
     let chapter = &book.session.manuscript().chapters()[0];
     let source = crate::markdown::serialise_chapter(chapter);
     assert!(source.contains("two *words*"), "{source}");
+}
+
+#[test]
+fn a_footnote_goes_out_with_its_section_and_back() {
+    let mut book = fixture(&[(Some("A"), "one\n\n***\n\ntwo^[del *Trecento*] words")]);
+    let notes = |book: &Fixture| book.session.manuscript().footnotes().to_vec();
+    let start = notes(&book);
+    assert_eq!(start.len(), 1);
+    book.one_step(|book| {
+        book.moved(&[book.section(0, 1)], CardPlace::Loose(0));
+    });
+    let card = &book.session.manuscript().items().loose()[0];
+    assert_eq!(card.body.atomic_inlines().len(), 1);
+    let place = CardPlace::Section(book.at(0, 1));
+    book.one_step(|book| {
+        book.moved(&[book.loose(0)], place);
+    });
+    assert_eq!(notes(&book), start);
 }
 
 #[test]

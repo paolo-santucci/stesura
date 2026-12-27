@@ -256,7 +256,7 @@ impl EditingSession {
             let caret_before = caret_at(&self.live, from);
             let caret = caret_after(&after, caret_before);
             let changes = whole_changes(&self.live, &after.book);
-            let outcome = self.record_passage_edit(after.book, caret_before, caret, changes);
+            let outcome = self.record_carried_edit(after.book, caret_before, caret, changes);
             let EditOutcome::Applied { caret, report } = outcome else {
                 return Ok(None);
             };

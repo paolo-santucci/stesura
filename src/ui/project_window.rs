@@ -205,18 +205,21 @@ impl ProjectPage {
             hosts: hosts.clone(),
         });
         page.connect_breakpoints();
-        for split in [&page.book_split, &page.margin_split] {
-            split.connect_show_sidebar_notify({
-                let page = Rc::downgrade(&page);
-                move |_| {
-                    if let Some(page) = page.upgrade() {
-                        page.place_status();
-                    }
+        page.follow_panes();
+        (page, hosts)
+    }
+
+    /// Keeps the status in the corner that the open panes leave free.
+    fn follow_panes(self: &Rc<Self>) {
+        for split in [&self.book_split, &self.margin_split] {
+            let page = Rc::downgrade(self);
+            split.connect_show_sidebar_notify(move |_| {
+                if let Some(page) = page.upgrade() {
+                    page.place_status();
                 }
             });
         }
-        page.place_status();
-        (page, hosts)
+        self.place_status();
     }
 
     /// Installs `breakpoint.narrow` and `breakpoint.compact`.

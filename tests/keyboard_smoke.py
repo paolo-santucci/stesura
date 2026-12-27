@@ -963,7 +963,7 @@ def word_menu(keys, name):
 
     A key opens the menu with the focus there (BEN-09).
     """
-    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus text-menu", visible=False)
+    keys.press(f"Shift+F10 opens the menu for {name}", "shift+F10", "focus word-menu", visible=False)
     keys.act(name, "Return", "focus editor", visible=False)
 
 

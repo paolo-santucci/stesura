@@ -2943,12 +2943,15 @@ Resident memory of one run each, debug build of the default features, developmen
 **Changes.**
 - The handlers of the binder, of the project page, of Go To, of the rename popover and of the save banner hold their owner weakly. `ProjectPage` and `GoToPopover` are shared through an `Rc` and are no longer cloned.
 - The place where the page views are drawn is a weak reference in `PageText`: it holds the view, and the view held it.
+- The page views part from the input method when they leave the window. With IBus, which GNOME uses, the method kept the page and the page kept the method. CI found it: the development container has no IBus. It was repeated here with the IBus module unpacked beside the build, failing before and passing after.
 - The menu of a chapter row leaves its list when the binder ends. A `GtkListBox` that is freed with a popover still in it never finishes.
 - `look::connect_changed` forgets its listener when the widget is freed.
 
 **The test.** The window smoke has a new scenario, `src/ui/smoke/closed_book.rs`: it closes a book that was only read, then one that was worked on twice with every module on, every view and every page layout, and fails if the session, the page, a widget or the text is still there. It failed before each part of the correction, the page views last. A new handler that holds its owner strongly makes it fail again.
 
-**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The keyboard smoke of the default build failed the first time at the menu of an unknown word (`win.remove-personal-word`) and passed there in 18 later runs. The same failure is in CI on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)).
+**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The smoke of `cards,page-views,focus-mode` ran with IBus too.
+
+**The keyboard smoke that failed now and then** at `win.remove-personal-word`, also on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)). The report shows that GTK gives the focus to its own first entry of the menu and the page then moves it to the entry of the word; the script waited for any entry, so its Return could come between the two. The entry of the word has a name now, `word-menu`, and the scripts wait for it. The failure itself could not be repeated here at will, before or after, so the cause is a reading of the order in the report.
 
 **Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
 

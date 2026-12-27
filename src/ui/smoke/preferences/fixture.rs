@@ -18,7 +18,8 @@ use stesura_core::storage::Library;
 use crate::ui::feature_state::FeatureState;
 use crate::ui::hosts::{BookHosts, HostsReport, Owner};
 use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 
 /// A library whose `library.toml` enables the fixture feature.
 const FIXTURE_ENABLED: &str = "schema_version = 1\n\n[features]\nfixture = true\n";
@@ -73,9 +74,9 @@ fn assert_shell_only(report: &HostsReport) {
     assert_eq!(report.margin, SHELL_MARGIN);
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
-    assert_eq!(report.main_menu[3].1, OUTPUT);
+    assert_eq!(report.main_menu[4].1, OUTPUT);
     assert!(
         !names(&report.row_menu).contains(&"export"),
         "no export group without the module"
@@ -92,10 +93,10 @@ fn assert_with_fixture(report: &HostsReport) {
     assert_eq!(report.margin[SHELL_MARGIN.len()..], ["fixture-margin"]);
     assert_eq!(
         names(&report.main_menu),
-        ["view", "format", "chapter", "output", "app"]
+        ["page", "view", "format", "chapter", "output", "app"]
     );
     assert_eq!(
-        report.main_menu[3].1,
+        report.main_menu[4].1,
         [OUTPUT[0], OUTPUT[1], "fixture-output"]
     );
     let export = report.row_menu.iter().find(|(name, _)| *name == "export");
@@ -116,7 +117,7 @@ pub(super) fn run() {
     let root = tempfile::tempdir().expect("a temporary library");
     fs::write(root.path().join("library.toml"), FIXTURE_ENABLED).expect("the library file");
     let library = Library::open(root.path()).expect("a library");
-    let (window, state) = build_window(&app, library);
+    let (window, state) = scenario_window(&app, library);
     window.set_default_size(1400, 800);
     // The feature actions go to a window of their own, so that they cannot
     // double the ones the book window may register itself.

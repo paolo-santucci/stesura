@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 13:14+0000\n"
+"POT-Creation-Date: 2026-12-26 19:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -354,6 +354,10 @@ msgstr ""
 msgid "Reset zoom"
 msgstr ""
 
+#: src/ui/accelerators.rs
+msgid "Fullscreen"
+msgstr ""
+
 #: src/ui/accelerators.rs src/ui/preview_dialog.rs
 msgid "Preview"
 msgstr ""
@@ -367,7 +371,11 @@ msgid "Preferences"
 msgstr ""
 
 #: src/ui/accelerators.rs
-msgid "Keyboard shortcuts"
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "About Stesura"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
@@ -887,7 +895,40 @@ msgid "Page"
 msgstr ""
 
 #: src/ui/hosts/slots.rs
+msgid "Layout"
+msgstr ""
+
+#: src/ui/hosts/slots.rs
 msgid "Chapter"
+msgstr ""
+
+#: src/ui/about_dialog.rs
+msgid ""
+"The page follows the light or dark style of the system, or the profile you "
+"choose: Paper, Night or Light."
+msgstr ""
+
+#: src/ui/about_dialog.rs
+msgid ""
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
+msgstr ""
+
+#: src/ui/about_dialog.rs
+msgid "The page fills the whole screen with F11."
+msgstr ""
+
+#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolosantucci.Stesura.metainfo.xml
+msgid "Write and organize books"
+msgstr ""
+
+#: src/ui/about_dialog.rs
+msgid "Fonts"
+msgstr ""
+
+#: src/ui/app_actions.rs
+msgid "Leave Fullscreen"
 msgstr ""
 
 #: src/ui/preferences/features_page.rs
@@ -931,6 +972,60 @@ msgid "Spelling"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
+msgid "Follow System"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Paper"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Night"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page profile"
+msgid "Light"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Off"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Literary"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Fantasy"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "drop cap"
+msgid "Sci-Fi"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Regular"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wide"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgctxt "page width"
+msgid "Wider"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
 msgid "13.5 × 21.5 cm"
 msgstr ""
 
@@ -947,11 +1042,107 @@ msgid "15.2 × 22.9 cm"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
+msgid "Profile"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Follows the system style unless you choose one"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Body Font"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Drop Cap"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "In single and facing pages, the preview and the PDF"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "{size} px"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Text Size"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Page Width"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Brighter Interface"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Writing and Library"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Make the quiet text of these views easier to read"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Outline, Notes and Darlings"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "The same for these views and for the side panes"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Typing"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Markdown Emphasis"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Type *word* for italics and **word** for bold"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Smart Typography"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Quotation marks, dashes and capitals in the language of the book"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Show Non-Breaking Marks"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Mark non-breaking spaces and soft hyphens"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Preview and PDF"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Chapter Titles Only"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
+msgid "Leave the chapter number out where a chapter has a title"
+msgstr ""
+
+#: src/ui/preferences/page_page.rs
 msgid "Page Size"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
 msgid "For single and facing pages, the preview and the PDF"
+msgstr ""
+
+#: src/ui/preferences/shortcuts_page.rs
+msgid "Shortcuts"
 msgstr ""
 
 #: src/ui/project_window/main_menu.rs
@@ -1296,11 +1487,6 @@ msgstr ""
 #: data/io.github.paolosantucci.Stesura.desktop
 #: data/io.github.paolosantucci.Stesura.metainfo.xml
 msgid "Stesura"
-msgstr ""
-
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
-msgid "Write and organize books"
 msgstr ""
 
 #: data/io.github.paolosantucci.Stesura.desktop

@@ -14,6 +14,7 @@ mod launch;
 mod locale_check;
 mod new_page;
 mod output;
+mod page_look;
 #[cfg(feature = "page-views")]
 mod page_views;
 mod preferences;
@@ -23,7 +24,7 @@ mod save_failure;
 mod spelling;
 mod structure;
 
-use super::window::{build_window, Workspace};
+use super::window::{build_window_with, Workspace};
 use adw::prelude::*;
 use failure as failure_smoke;
 use gtk::{gio, glib};
@@ -33,7 +34,7 @@ pub(crate) use locale_check::run as check_italian_locale;
 use recovery::recovery_smoke;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use stesura_core::storage::Library;
+use stesura_core::storage::{DeviceSettings, Library};
 
 /// How long a smoke waits for a book to close before it fails.
 const CLOSE_WAIT: Duration = Duration::from_secs(10);
@@ -64,6 +65,26 @@ pub(super) fn return_to_library(state: &Rc<Workspace>) {
     }
 }
 
+/// A window on `library` with the settings of a first start, in a folder of their own
+/// that goes with the window: a scenario never sees or changes those of the person
+/// who runs it.
+///
+/// # Panics
+/// Without a temporary folder.
+pub(super) fn scenario_window(
+    app: &adw::Application,
+    library: Library,
+) -> (adw::ApplicationWindow, Rc<Workspace>) {
+    let folder = tempfile::tempdir().expect("a folder for the settings");
+    let device = DeviceSettings::at(folder.path().to_path_buf());
+    let (window, state) = build_window_with(app, library, device);
+    window.connect_destroy(move |_| {
+        // Held until now, so that the folder is there for as long as the window.
+        let _ = &folder;
+    });
+    (window, state)
+}
+
 pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     adw::init()?;
     let root = tempfile::tempdir()?;
@@ -72,7 +93,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)?;
-    let (window, state) = build_window(&app, Library::open(root.path())?);
+    let (window, state) = scenario_window(&app, Library::open(root.path())?);
     state.shelf.entry.set_text("Il ponte");
     state.create_book();
     assert_eq!(
@@ -121,6 +142,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "page-views")]
     page_views::run_all();
     preferences::run_all();
+    page_look::run_all();
     window.close();
     println!("Application smoke: create, native buffer, save, shelf, reopen, exact UTF-8");
     Ok(())

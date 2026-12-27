@@ -5,17 +5,24 @@
 //! [`book_lifecycle`](super::book_lifecycle); the library shelf is in
 //! [`library_view`](super::library_view).
 
+use super::app_actions;
 use super::book_editor::BookEditor;
 use super::book_shell::{self, BookShell};
+use super::brighter;
 use super::caret_memory::CaretMemory;
 use super::error_text::message;
 use super::feature_state::FeatureState;
+use super::fonts;
 use super::hosts::{BookHosts, Owner};
+use super::layout_memory::LayoutMemory;
 use super::library_view::ShelfWidgets;
+use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
 use super::preferences::general_page::{general_page, GeneralContext};
 use super::preferences::page_page::{page_page, PageContext};
+use super::preferences::shortcuts_page::shortcuts_page;
 use super::preferences::{Preferences, PreferencesPageItem};
+use super::shortcuts_dialog::ShortcutGroup;
 use super::smoke::keyboard::{report, Line};
 use super::style::margin;
 use super::APP_ID;
@@ -25,8 +32,7 @@ use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
-use stesura_core::page_format::PageFormat;
-use stesura_core::storage::Library;
+use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
 
 /// The window's state: the library, the two pages and the book that is open.
@@ -48,6 +54,8 @@ pub(super) struct Workspace {
     pub(super) toasts: adw::ToastOverlay,
     /// The caret of every book left during this run (FR-57).
     pub(super) memory: Rc<CaretMemory>,
+    /// The panes, the page layout and the zoom of the last book on this computer.
+    pub(super) layout: LayoutMemory,
     /// True from a close request until the wait for a clean session ends: the
     /// pump waits for one caller at a time.
     pub(super) closing: Cell<bool>,
@@ -55,8 +63,6 @@ pub(super) struct Workspace {
     /// `library.toml` could not be read, and then nothing is written over it)
     /// and the actions registered for them.
     pub(super) features: Rc<FeatureState>,
-    /// The size of the pages in use, chosen in Preferences.
-    pub(super) page_format: Rc<Cell<PageFormat>>,
     /// The Preferences window.
     pub(super) preferences: Preferences,
 }
@@ -65,6 +71,19 @@ pub(super) fn build_window(
     app: &adw::Application,
     library: Library,
 ) -> (adw::ApplicationWindow, Rc<Workspace>) {
+    build_window_with(app, library, look_store::device_settings())
+}
+
+/// [`build_window`] with the settings of this computer in `device`, which a scenario
+/// keeps in a folder of its own.
+pub(super) fn build_window_with(
+    app: &adw::Application,
+    library: Library,
+    device: DeviceSettings,
+) -> (adw::ApplicationWindow, Rc<Workspace>) {
+    // Before the first widget with text of the page.
+    fonts::register();
+    let looks = LookStore::load(library.clone(), device.clone());
     let (shelf, shelf_page) = ShelfWidgets::build();
     let stack = page_stack(&library_page(&shelf_page));
     let toasts = adw::ToastOverlay::new();
@@ -76,11 +95,6 @@ pub(super) fn build_window(
     if let Some(error) = features_error {
         eprintln!("{}", message(&error));
     }
-    // The same for the page settings.
-    let page_format = Rc::new(Cell::new(library.page_format().unwrap_or_else(|error| {
-        eprintln!("{}", message(&error));
-        PageFormat::default()
-    })));
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
     back.set_widget_name("library-button");
     back.set_tooltip_text(Some(&gettext("Back to the library")));
@@ -92,9 +106,9 @@ pub(super) fn build_window(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
             general_context(&library, &toasts, weak.clone()),
-            page_context(&library, &page_format, &toasts, weak.clone()),
+            page_context(&looks, &toasts),
+            shortcuts_source(&window, weak.clone()),
         ),
-        page_format,
         features,
         library,
         current: RefCell::new(None),
@@ -107,11 +121,14 @@ pub(super) fn build_window(
         window: window.downgrade(),
         toasts,
         memory: Rc::new(CaretMemory::default()),
+        layout: LayoutMemory::new(device),
         closing: Cell::new(false),
     });
     connect_shelf(&state);
     connect_back(&state);
     install_library_action(&window, &state);
+    app_actions::install(&window, &state, &looks);
+    brighter::follow(&window);
     book_shell::install_accelerators(app);
     install_preferences_action(&window, &state);
     connect_close_request(&window, &state);
@@ -172,38 +189,38 @@ fn general_context(
     }
 }
 
-/// What the Page page needs from the window. The pages on screen are looked up when
-/// their size changes, and the workspace is held weakly, as in
-/// [`features_context`].
-fn page_context(
-    library: &Library,
-    format: &Rc<Cell<PageFormat>>,
-    toasts: &adw::ToastOverlay,
-    workspace: Weak<Workspace>,
-) -> PageContext {
+/// What the Page page needs from the window.
+fn page_context(store: &LookStore, toasts: &adw::ToastOverlay) -> PageContext {
     let toasts = toasts.clone();
     PageContext {
-        library: library.clone(),
-        format: Rc::clone(format),
+        store: store.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
-        format_changed: Rc::new(move || {
-            let editor = workspace
-                .upgrade()
-                .and_then(|state| state.current.borrow().clone());
-            if let Some(editor) = editor {
-                editor.page().area.surface().page_format_changed();
-            }
-        }),
     }
 }
 
-/// The Preferences window of this build: the General and Page pages, and the Features
+/// What the Shortcuts page lists: read each time the page is built, because the keys
+/// follow the open book and the features that are on. Both are held weakly.
+fn shortcuts_source(
+    window: &adw::ApplicationWindow,
+    workspace: Weak<Workspace>,
+) -> impl Fn() -> Vec<ShortcutGroup> + 'static {
+    let window = window.downgrade();
+    move || {
+        let (Some(workspace), Some(window)) = (workspace.upgrade(), window.upgrade()) else {
+            return Vec::new();
+        };
+        app_actions::offered_shortcuts(&workspace, &window)
+    }
+}
+
+/// The Preferences window of this build: the General, Page and Shortcuts pages, and the Features
 /// page when the build offers a feature.
 fn build_preferences(
     features: &Rc<FeatureState>,
     context: FeaturesContext,
     general: GeneralContext,
     pages: PageContext,
+    shortcuts: impl Fn() -> Vec<ShortcutGroup> + 'static,
 ) -> Preferences {
     let mut preferences = Preferences::new();
     let general = Rc::new(general);
@@ -220,6 +237,13 @@ fn build_preferences(
             page_page(&pages)
         }))
         .expect("the Page page is registered once");
+    preferences
+        .add_page(PreferencesPageItem::new(
+            "shortcuts",
+            Owner::Shell,
+            move || shortcuts_page(&shortcuts()),
+        ))
+        .expect("the Shortcuts page is registered once");
     if features_page(features, &context).is_none() {
         return preferences;
     }

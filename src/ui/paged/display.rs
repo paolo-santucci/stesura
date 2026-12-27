@@ -14,6 +14,7 @@ use stesura_core::manuscript::{
     BlockKind, ChapterLayout, InlineAtom, MarkRun, PageSketch, ParagraphStyle, PlaceholderId,
     SectionId,
 };
+use stesura_core::page_style::initial;
 
 use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
 
@@ -21,6 +22,9 @@ use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
 const SOFT_HYPHEN: char = '\u{ad}';
 /// The space at each side of the words on a placeholder.
 const CHIP_PADDING: char = '\u{2009}';
+/// Stands before the words of a line beside the large initial, as wide as it. A
+/// letter, so that the line never breaks after it.
+const BESIDE_INITIAL: char = 'x';
 
 /// How the lines of a paragraph are set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +95,9 @@ pub(super) struct Paragraph {
     pub(super) preedit: Option<Preedit>,
     /// The sketch of the section that ends here.
     pub(super) sketch: Option<Sketch>,
+    /// Characters at the start that can be drawn as the large initial of the chapter,
+    /// with the quotation marks before the letter (EDT-04).
+    pub(super) initial: Option<usize>,
 }
 
 /// The part of `range` inside `block`, counted from the start of the block.
@@ -108,6 +115,8 @@ pub(super) fn paragraphs(
     sketches: &[PageSketch],
 ) -> Vec<Paragraph> {
     let mut scalars = layout.text.chars();
+    // Until the first paragraph of prose, the only one that can have the initial.
+    let mut opens_chapter = true;
     let mut taken = 0;
     let mut found = Vec::with_capacity(layout.blocks.len());
     // The lists of a layout are in text order, like the blocks: each block takes
@@ -135,6 +144,7 @@ pub(super) fn paragraphs(
             hidden: Vec::new(),
             preedit: None,
             sketch: None,
+            initial: None,
         };
         while let Some((run, rest)) = marks.split_first() {
             if run.range.start >= range.end {
@@ -186,9 +196,26 @@ pub(super) fn paragraphs(
         // A section ends where one of its paragraphs does.
         let sketch = sketches.iter().find(|sketch| sketch.end == range.end);
         paragraph.sketch = sketch.map(Sketch::from);
+        let is_prose = matches!(block.kind, BlockKind::Paragraph(_));
+        if opens_chapter && is_prose && !paragraph.text.is_empty() {
+            opens_chapter = false;
+            paragraph.initial = initial_of(&paragraph);
+        }
+        if paragraph.initial.is_some() {
+            paragraph.setting = Setting::Flush;
+        }
         found.push(paragraph);
     }
     found
+}
+
+/// How many characters `paragraph` opens with that can be its large initial. None
+/// while an input method composes among them.
+fn initial_of(paragraph: &Paragraph) -> Option<usize> {
+    let (before, letter) = initial(&paragraph.text)?;
+    let taken = before.chars().count() + letter.chars().count();
+    let composes = paragraph.preedit.as_ref().is_some_and(|p| p.at < taken);
+    (!composes).then_some(taken)
 }
 
 /// The string Pango sets for a paragraph.
@@ -199,22 +226,30 @@ pub(super) struct Display {
     starts: Vec<usize>,
     /// The bytes of the words of the input method, and of the caret in them.
     preedit: Option<(Range<usize>, usize)>,
+    /// The byte of each [`BESIDE_INITIAL`].
+    beside: Vec<usize>,
 }
 
 impl Display {
     /// The string of `paragraph`, with a place to divide a word before each
-    /// character of `hyphens`.
-    pub(super) fn new(paragraph: &Paragraph, hyphens: &[usize]) -> Self {
+    /// character of `hyphens`. The lines that start at the characters `beside` stand
+    /// beside the large initial.
+    pub(super) fn new(paragraph: &Paragraph, hyphens: &[usize], beside: &[usize]) -> Self {
         let mut shown = Self {
             text: String::with_capacity(paragraph.text.len() + 2 * hyphens.len()),
             starts: Vec::with_capacity(paragraph.text.len() + 1),
             preedit: None,
+            beside: Vec::with_capacity(beside.len()),
         };
         let mut hyphens = hyphens.iter().peekable();
         let mut chips = paragraph.chips.iter().peekable();
         for (at, scalar) in paragraph.text.chars().enumerate() {
             if hyphens.next_if(|place| **place == at).is_some() {
                 shown.text.push(SOFT_HYPHEN);
+            }
+            if beside.contains(&at) {
+                shown.beside.push(shown.text.len());
+                shown.text.push(BESIDE_INITIAL);
             }
             shown.compose(paragraph, at);
             shown.starts.push(shown.text.len());
@@ -251,6 +286,12 @@ impl Display {
             .map(char::len_utf8)
             .sum();
         self.preedit = Some((start..self.text.len(), start + caret));
+    }
+
+    /// The bytes that stand for the initial at the start of each line beside it.
+    pub(super) fn beside(&self) -> impl Iterator<Item = Range<usize>> + '_ {
+        let wide = BESIDE_INITIAL.len_utf8();
+        self.beside.iter().map(move |at| *at..*at + wide)
     }
 
     /// Characters of the paragraph.
@@ -300,6 +341,7 @@ impl Display {
         // What follows a letter and belongs to none is past it.
         let letter = self.text[start..].chars().next().map_or(0, char::len_utf8);
         let is_letter = self.text[start + letter..].starts_with(SOFT_HYPHEN)
+            || self.beside.contains(&(start + letter))
             || self.composed().is_some_and(|words| words.start <= byte);
         if is_letter || byte - start > (self.byte(after) - start) / 2 {
             after
@@ -325,6 +367,7 @@ mod tests {
             hidden: Vec::new(),
             preedit: None,
             sketch: None,
+            initial: None,
         }
     }
 
@@ -338,7 +381,7 @@ mod tests {
 
     #[test]
     fn plain_text_is_itself() {
-        let shown = Display::new(&plain("aè🌱b"), &[]);
+        let shown = Display::new(&plain("aè🌱b"), &[], &[]);
         assert_eq!(shown.text, "aè🌱b");
         assert_eq!((shown.len(), shown.byte(2), shown.byte(9)), (4, 3, 8));
         for at in 0..=4 {
@@ -349,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_hyphen_belongs_to_no_character() {
-        let shown = Display::new(&plain("perché"), &[3]);
+        let shown = Display::new(&plain("perché"), &[3], &[]);
         assert_eq!(shown.text, "per\u{ad}ché");
         assert_eq!(shown.byte(3), 5, "the caret is after the hyphen");
         assert_eq!(shown.nearest(3), 3, "the end of the first line");
@@ -360,7 +403,7 @@ mod tests {
     fn a_placeholder_shows_its_reminder_as_one_character() {
         let mut paragraph = plain("a\u{fffc}b");
         paragraph.chips = vec![chip(1, "the name")];
-        let shown = Display::new(&paragraph, &[]);
+        let shown = Display::new(&paragraph, &[], &[]);
         assert_eq!(shown.text, "a\u{2009}the\u{a0}name\u{2009}b");
         let end = shown.byte(2);
         assert_eq!(shown.nearest(4), 1);
@@ -376,14 +419,14 @@ mod tests {
             text: "にほ".to_owned(),
             cursor: 1,
         });
-        let shown = Display::new(&paragraph, &[]);
+        let shown = Display::new(&paragraph, &[], &[]);
         assert_eq!(shown.text, "aにほb");
         assert_eq!((shown.byte(1), shown.caret(1)), (7, 4));
         assert_eq!((shown.caret(0), shown.caret(2)), (0, 8));
         assert_eq!(shown.composed(), Some(1..7));
         assert_eq!(shown.nearest(4), 1);
         paragraph.preedit.as_mut().expect("composing").at = 2;
-        let shown = Display::new(&paragraph, &[]);
+        let shown = Display::new(&paragraph, &[], &[]);
         assert_eq!(shown.text, "abにほ");
         assert_eq!((shown.byte(2), shown.caret(2)), (8, 5));
     }
@@ -392,9 +435,63 @@ mod tests {
     fn an_anchor_shows_nothing() {
         let mut paragraph = plain("a\u{fffc}b");
         paragraph.hidden = vec![1];
-        let shown = Display::new(&paragraph, &[]);
+        let shown = Display::new(&paragraph, &[], &[]);
         assert_eq!(shown.text, "ab");
         assert_eq!((shown.byte(1), shown.byte(2), shown.byte(3)), (1, 1, 2));
+    }
+
+    #[test]
+    fn a_line_beside_the_initial_starts_after_its_room() {
+        let shown = Display::new(&plain("The ferry left"), &[6], &[4, 6]);
+        assert_eq!(shown.text, "The xfe\u{ad}xrry left");
+        let room: Vec<_> = shown.beside().collect();
+        assert_eq!(room, [4..5, 9..10]);
+        for at in [4, 6] {
+            assert_eq!(shown.nearest(shown.byte(at)), at);
+            assert_eq!(shown.character_from(shown.byte(at)), at);
+        }
+        assert_eq!(shown.character_from(4), 4, "the room belongs to its line");
+        assert_eq!(shown.nearest(4), 4);
+    }
+
+    /// The initials of the paragraphs of a chapter with `texts`, all of prose.
+    fn initials(texts: &[&str], preedit: Option<&Preedit>) -> Vec<Option<usize>> {
+        let mut at = 0;
+        let blocks = texts.iter().map(|text| {
+            let range = at..at + text.chars().count();
+            at = range.end + 1;
+            BlockLayout {
+                range,
+                kind: BlockKind::Paragraph(ParagraphStyle::Body),
+                opens_section: false,
+            }
+        });
+        let layout = ChapterLayout {
+            chapter: Uuid::nil(),
+            title: None,
+            blocks: blocks.collect(),
+            text: texts.join("\n"),
+            marks: Vec::new(),
+            kept_inlines: std::iter::empty().collect(),
+            atoms: Vec::new(),
+        };
+        let found = paragraphs(&layout, preedit, &[]);
+        found.iter().map(|paragraph| paragraph.initial).collect()
+    }
+
+    #[test]
+    fn only_the_first_prose_of_a_chapter_has_an_initial() {
+        assert_eq!(initials(&["One", "Two"], None), [Some(1), None]);
+        assert_eq!(initials(&["", "«Two»"], None), [None, Some(2)]);
+        assert_eq!(initials(&["E\u{300} so"], None), [Some(2)]);
+        assert_eq!(initials(&["— One", "Two"], None), [None, None]);
+        let composing = |at| Preedit {
+            at,
+            text: "e".to_owned(),
+            cursor: 1,
+        };
+        assert_eq!(initials(&["One"], Some(&composing(0))), [None]);
+        assert_eq!(initials(&["One"], Some(&composing(1))), [Some(1)]);
     }
 
     #[test]

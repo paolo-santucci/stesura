@@ -19,7 +19,7 @@ use gtk::prelude::*;
 use stesura_core::manuscript::SectionId;
 
 use super::manuscript_view::ManuscriptView;
-use super::page_theme::{BODY_LINE_HEIGHT, BODY_SIZE_PX};
+use super::page_theme::BODY_LINE_HEIGHT;
 use super::paragraph_space;
 
 /// Name of the tags that make room inside a chapter; the number is the note's.
@@ -55,10 +55,11 @@ struct Sizes {
 }
 
 impl Sizes {
-    fn at(zoom: f64) -> Self {
+    /// The sizes for a body of `body_px` pixels at `zoom`.
+    fn at(body_px: f64, zoom: f64) -> Self {
         Self {
-            line: BODY_LINE_HEIGHT * BODY_SIZE_PX * zoom,
-            gap: GAP_EM * BODY_SIZE_PX * zoom,
+            line: BODY_LINE_HEIGHT * body_px * zoom,
+            gap: GAP_EM * body_px * zoom,
         }
     }
 
@@ -208,7 +209,7 @@ impl SketchNotes {
         if width <= 0 {
             return;
         }
-        let sizes = Sizes::at(view.zoom());
+        let sizes = Sizes::at(view.theme().body_px, view.zoom());
         let buffer = view.buffer();
         let on_screen = view.visible_chapters();
         let (notes, widgets) = (self.notes.borrow(), self.widgets.borrow());
@@ -305,7 +306,7 @@ mod tests {
 
     #[test]
     fn the_sizes_follow_the_zoom() {
-        let (one, two) = (Sizes::at(1.0), Sizes::at(2.0));
+        let (one, two) = (Sizes::at(17.0, 1.0), Sizes::at(17.0, 2.0));
         assert_eq!((two.line, two.gap), (2.0 * one.line, 2.0 * one.gap));
     }
 }

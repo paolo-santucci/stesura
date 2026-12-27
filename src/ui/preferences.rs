@@ -25,6 +25,8 @@ use adw::prelude::*;
 pub(super) mod features_page;
 pub(super) mod general_page;
 pub(super) mod page_page;
+pub(super) mod setting_rows;
+pub(super) mod shortcuts_page;
 
 use super::hosts::ordered::{Keyed, Ordered};
 use super::hosts::slots::{order_of, PREFERENCES_ORDER};
@@ -122,8 +124,10 @@ impl Preferences {
         for page in self.pages.iter() {
             dialog.add(&(page.build)());
         }
-        let previous_focus =
-            gtk::prelude::GtkWindowExt::focus(window).map(|widget| widget.downgrade());
+        // Not the menu the dialog was chosen from: it is closed when the dialog ends.
+        let previous_focus = gtk::prelude::GtkWindowExt::focus(window)
+            .filter(|widget| widget.ancestor(gtk::MenuButton::static_type()).is_none())
+            .map(|widget| widget.downgrade());
         let open = Rc::clone(&self.open);
         dialog.connect_closed(move |_| {
             open.borrow_mut().take();

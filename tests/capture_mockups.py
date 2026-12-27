@@ -321,11 +321,22 @@ def main_menu(_book):
     press("F10")
 
 
-def features(_book):
+def preferences_page(steps):
+    """Opens Preferences on the page `steps` after General."""
     manuscript(False, False)
     press("ctrl+comma")
     # The dialog opens on General, with the focus on its button in the switcher.
-    press("Right", "Right", "space")
+    press(*["Right"] * steps, "space")
+
+
+def about(_book):
+    manuscript(False, False)
+    press("F10", "Up", "Return")
+
+
+def full_screen(_book):
+    manuscript(False, False)
+    press("F11")
 
 
 def shortcuts(_book):
@@ -376,6 +387,8 @@ STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
     "03": lambda _book: manuscript(False, False),
+    "04": lambda _book: manuscript(False, False),
+    "05": lambda _book: manuscript(True, True),
     "08": row_menu,
     "09": go_to,
     "11": placeholder,
@@ -384,7 +397,8 @@ STATES = {
     "15": outline,
     "16": outline_list,
     "17": darlings,
-    "21": features,
+    "21": lambda _book: preferences_page(2),
+    "22": lambda _book: preferences_page(1),
     "23": shortcuts,
     "24": delete_toast,
     "25": save_error,
@@ -392,8 +406,23 @@ STATES = {
     "27": narrow,
     "28": narrow_book_pane,
 }
-# The mockup of the bookshelf is light; every other one of the check is dark.
-LIGHT = ("26",)
+def single_pages(_book):
+    manuscript(False, False)
+    # After the four profiles of the page and Continuous.
+    press("F10", *["Down"] * 5, "Return", "ctrl+Prior", "ctrl+Next")
+
+
+# Screens without a mockup, captured only when `--only` names them.
+EXTRA = {
+    "about": about,
+    "fullscreen": full_screen,
+    "pages": single_pages,
+    "preferences-shortcuts": lambda _book: preferences_page(3),
+}
+# The mockups with a light window; every other one of the check is dark.
+LIGHT = ("05", "26")
+# The mockups with another page than Paper.
+PROFILES = {"04": "night", "05": "light"}
 # The mockups drawn with the Corkboard enabled; they need a build that has it.
 CARDS = ("01", "15", "16")
 
@@ -402,11 +431,17 @@ def capture(number, binary, output, display, framebuffer):
     """Runs the app once, brings it into the state of `number` and saves the screen."""
     with tempfile.TemporaryDirectory() as home:
         book = seed_library(Path(home) / "stesura-development" / "library")
-        if number in CARDS:
-            enabled = "schema_version = 1\n\n[features]\ncards = true\n"
+        optional = {**dict.fromkeys(CARDS, "cards"), "pages": "page-views"}.get(number)
+        if optional:
+            enabled = f"schema_version = 1\n\n[features]\n{optional} = true\n"
             (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
         config = Path(home) / "config"
         gtk_settings(config)
+        profile = PROFILES.get(number, "paper")
+        (config / "stesura-development").mkdir()
+        (config / "stesura-development" / "page-look.toml").write_text(
+            f'schema_version = 1\nprofile = "{profile}"\n', encoding="utf-8"
+        )
         env = {
             **os.environ, "XDG_CONFIG_HOME": str(config),
             "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
@@ -425,7 +460,7 @@ def capture(number, binary, output, display, framebuffer):
             # Out of the page: a pointer at rest in the corner covers and hovers nothing.
             xdotool("mousemove", str(width - 1), str(height - 1))
             time.sleep(SETTLE)
-            STATES[number](book)
+            (STATES | EXTRA)[number](book)
             (output / f"{number}.png").write_bytes(png_from_xwd(framebuffer.read_bytes()))
         for folder in (book, book / "manuscript"):
             folder.chmod(0o700)

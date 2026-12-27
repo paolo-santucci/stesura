@@ -54,7 +54,6 @@ use super::margin_pane::MarginPane;
 use super::page_area::PageArea;
 use super::page_glide::Travel;
 use super::page_surface::PageSurface;
-use super::page_theme::BODY_SIZE_PX;
 use super::project_window::ProjectPage;
 use super::save_banner::SaveBanner;
 use super::smoke::keyboard::{report, Line, Status};
@@ -826,7 +825,7 @@ impl BookEditor {
         let theme = view.theme();
         let mut heads = self.heads.borrow_mut();
         heads.set_look(&theme, view.zoom());
-        heads.place(&placements, f64::from(theme.pad_top), BODY_SIZE_PX);
+        heads.place(&placements, f64::from(theme.pad_top), theme.body_px);
     }
 
     /// Tells the project page how much desk is free at the right of the

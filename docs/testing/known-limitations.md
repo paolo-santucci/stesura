@@ -1,5 +1,7 @@
 # Known limitations of the first user-test candidate
 
+The parts about the page, Preferences and the main menu follow the work of Milestone 13, lanes 13-F and 13-H.
+
 What the candidate of Milestone 12 does not do, or does with a limit. It is development, not release. The milestones are those of [the plan](../plans/lp-20261217-stesura-1-0-plan.md). What only the owner can check is in [owner-check-2.md](owner-check-2.md).
 
 ## Before you start
@@ -16,8 +18,10 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Writing | Three Enters in the middle of a paragraph make empty paragraphs. Split Chapter is the command for that. |
 | Writing | Dragging text inside the page drops the placeholders in it. Cut and paste keeps them, and Undo brings them back. |
 | Writing | A line that mixes left-to-right and right-to-left text shows the selection as one block. |
-| Page | The typeface is the serif of the system, and Libertinus Serif in the preview and the PDF. Gelasio, the one of the design, is not in the bundle. No drop cap, no hyphenation in the continuous page, no setting for justified text (M13). |
-| Page views | The layout is not remembered: a book opens in the continuous page. No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
+| Page | No drop cap in the continuous page (the page views, the preview and the PDF have it), no hyphenation there, no setting for justified text. A page font other than the six is not offered. |
+| Page | Each correction made while typing is an Undo step of its own, so the 50 steps of the history are used faster. A selection over the drop cap is painted on its first line only. |
+| About | No link for donations: its address is not decided. |
+| Page views | No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
 | Structure | A section has no title in the format: its card and its line show a letter, with its sketch or its first words. |
 | Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |
 | Preview | The pages are pictures: Orca hears the number of the page, not its text. |
@@ -36,16 +40,15 @@ Against the mockups, from the gap map of the plan:
 |---|---|---|---|
 | 01, 13 | Goals popover and the "today" count | G-24 | M14 |
 | 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
-| 04, 05, 22 | Night and Light page, Brighter Interface, drop cap | G-20 | M13 |
 | 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
 | 08 | Page Kind… | G-18 | M13 |
 | 08 | Export Chapter… | G-28 | M15 |
 | 10 | Find and Replace, search button in the header | G-19 | M13 |
-| 12 | In the main menu: Snapshots…, Keyboard Shortcuts, About Stesura, Fullscreen, the group Page, Focus | G-04 | M13; Focus M14 |
+| 12 | In the main menu: Snapshots…, Focus Mode, Typewriter Scrolling | G-04 | M13; the last two M14 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |
 | 20 | First-run page | G-22 | M13 |
-| 21, 22 | Preferences other than the Features page and the spelling language | G-21 | M13 |
+| 21 | The other optional features | G-21 | M14 to M15 |
 | 26 | Deleting a book, with Undo and the system trash in place of the alert | G-23 | M13 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.

@@ -14,6 +14,7 @@ mod error;
 pub mod export;
 pub mod features;
 pub mod fonts;
+pub mod import;
 pub mod layout;
 pub mod manuscript;
 pub mod markdown;

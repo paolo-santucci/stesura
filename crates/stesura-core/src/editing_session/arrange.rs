@@ -231,6 +231,33 @@ impl EditingSession {
         })
     }
 
+    /// Adds a copy of `pages`, which come from a manuscript written elsewhere, before
+    /// the chapter `index` or at the end, as one history entry. Their words count as
+    /// carried over and not as written today.
+    ///
+    /// # Errors
+    /// [`SessionError::Rejected`] with [`Error::InvalidLocation`] for an index past the
+    /// end and [`Error::InvalidStructuralEdit`] for a second Contents.
+    /// [`SessionError::Storage`] when a write fails. Nothing changed then.
+    pub fn insert_pages(
+        &mut self,
+        pages: &Manuscript,
+        index: usize,
+    ) -> std::result::Result<Option<Arranged>, SessionError> {
+        self.rearrange(None, |live| {
+            let mut identifiers = identifiers(live);
+            let mut taken = Vec::with_capacity(pages.chapters().len());
+            for page in pages.chapters() {
+                let body = with_fresh_identifiers(page.body(), &identifiers)?;
+                collect_identifiers(&body, &mut identifiers);
+                let title = page.title().map(str::to_owned);
+                let copy = ChapterDocument::new(Uuid::new_v4(), title, body);
+                taken.push(Taken::Chapter(Arc::new(copy.of_kind(page.kind()))));
+            }
+            put(live, live.clone(), taken, CardPlace::Chapter(index))
+        })
+    }
+
     /// Makes the book that `change` gives for the live one that of the session, as
     /// one history entry; `None` when they are the same. `from` is the card the edit
     /// starts at, for the caret.

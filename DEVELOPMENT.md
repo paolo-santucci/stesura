@@ -3175,3 +3175,30 @@ Requirement IDs: IMP-04, GOA-01, FR-34 (in part). It closes the next step of the
 **Limits.** A book imported by a build older than this one keeps its goal in `imported/neo/book.json` only: an import never changes a book that is already here. With a Japanese or Chinese interface NEO counts characters without writing it in the library, so the import takes those numbers for words. Only invented libraries were imported.
 
 **Next step.** Lanes 15-B and 15-C.
+
+## Milestone 15, lane 15-B: reading Word, text and Markdown manuscripts (2026-12-27)
+
+Requirement IDs: IMP-01, IMP-02, STO-12, part of FR-34. **Implemented in the domain library, not reachable from the application yet:** the preview has no approved mockup, so there is no menu item, dialog or drop target.
+
+**What it does.** `stesura_core::import::FoundManuscript::read` reads a file and writes nothing. It returns the pages found, how they were found, the title, the author and a counted list of what was not carried over or changed. The pages are a `Manuscript`, so the preview can number and count them as the editor does.
+
+- `Library::create_with_pages` makes a new book of them, complete or not at all.
+- `EditingSession::insert_pages` puts them in an open book as one Undo step, with new identifiers. Their words count as carried, not as written.
+
+**How it is built** (`crates/stesura-core/src/import/`). `plain_text`, `markdown` and `docx` each turn a file into the same pieces (`source`). `division` finds the pages in them, with the words for "chapter" in `labels`; `conversion` writes the body of each page in the dialect of Stesura and reads it back.
+
+- *Pages*: from the headings; else from lines such as "Chapter 3" or numbers that count up; else from the page breaks; else the whole text is one chapter. What is not taken for a title stays in the text.
+- *Kept*: bold, italic, underline, strikethrough, centred and right-aligned paragraphs, scene breaks, stanzas in a verse style, footnotes. A paragraph of Markdown that is already in the dialect of Stesura is taken as it is.
+- *Changed, and counted*: endnotes become footnotes, a note on a title a paragraph below it, lists text with their bullet or number, a table a paragraph for each row, headings below the chapters bold paragraphs, tracked changes are taken as accepted, raised letters come down to the line, links lose their address.
+- *Left out, and counted*: pictures and embedded objects, comments, hidden text, formulas, signs of symbol fonts, the list of contents, HTML tags.
+- *Not reported*: fonts, sizes, colours, small capitals, headers and footers. They belong to the layout, which Stesura sets for the whole book.
+
+**Files that are not trusted (STO-12).** Nothing is unpacked to the disk, no link is followed, a document type is refused, so no entity can grow. Limits: 12 million letters, 128 MiB for each part, 128 elements inside each other, 2 million nodes for each paragraph or table. A password or the format of Word 2003 has an error of its own.
+
+**Dependencies.** `quick-xml` 0.43.0 (MIT) reads the XML and `pulldown-cmark` 0.13.6 (MIT, without its default features) the Markdown of others; `unicase` comes with the second. The licence inventory has them.
+
+**Evidence.** Development container, debug build, synthetic data: 1,414 unit tests of the domain library, 59 of them new. Read by hand too, with a temporary program that is not in the repository: documents written by python-docx, by Pandoc and by LibreOffice, and a text exported by LibreOffice. The one of LibreOffice showed two ways of drawing a scene break that were missed, now covered by tests. A Markdown file of a million words took 3 seconds in a release build.
+
+**Limits.** No document saved by Word itself was read. A text file that is not Unicode is read as Western European. A deleted paragraph mark in tracked changes does not join the two paragraphs. The round trip with the export to Word (15-C) has no test: the lane that merges second adds it. No screen changed, so no mockup was compared.
+
+**Next step.** The preview, New › Import Manuscript…, dropping a file on a shelf and Import Chapters…, when the owner has approved the mockup.

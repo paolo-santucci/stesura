@@ -22,6 +22,7 @@ mod side;
 mod surface;
 
 pub(super) use look::rules;
+pub(super) use picture::picture;
 
 use std::rc::Rc;
 

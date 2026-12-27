@@ -88,6 +88,7 @@ const STATE_RULES: &str = "\
     .book-card.selected, .loose-card.selected {\n  outline: 2px solid @accent_bg_color;\n  outline-offset: -2px;\n}\n\
     .card-check {\n  color: @accent_bg_color;\n}\n\
     .page-surface .book-card.dragged, .loose-card.dragged {\n  opacity: 0.4;\n  outline: 2px dashed currentColor;\n  outline-offset: -2px;\n}\n\
+    .page-surface .book-card.lifted, .loose-card.lifted {\n  outline: none;\n  box-shadow: none;\n}\n\
     .card-lasso {\n  border: 1px solid @accent_bg_color;\n  background-color: alpha(@accent_bg_color, 0.2);\n}\n";
 
 /// The cards of the MARGIN pane are chrome, not paper: the colours of the system.

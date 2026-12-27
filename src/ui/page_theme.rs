@@ -548,8 +548,12 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     )
 }
 
+/// The shade of the card that shows under a dragged one when several move together.
+#[cfg(feature = "cards")]
+pub(super) const UNDER_SHADE: gtk::gdk::RGBA = gtk::gdk::RGBA::new(0.0, 0.0, 0.0, 0.1);
+
 /// The letters on the system accent, as libadwaita has them for every accent.
-const ON_ACCENT: Color = Color::rgb(0xff, 0xff, 0xff);
+pub(super) const ON_ACCENT: Color = Color::rgb(0xff, 0xff, 0xff);
 
 /// Colour of the selected text's background, as libadwaita has it: the system
 /// accent at 30 % while the page has the focus, the ink at 10 % otherwise.

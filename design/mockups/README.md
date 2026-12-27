@@ -50,6 +50,12 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `32-sprint-running.png` | Goals popover and corner status in a sprint | GOA-02 | 14 |
 | `33-goals-and-progress.png` | Dialog with the goals and the last 30 days | GOA-01 | 14 |
 | `34-sprint-finished.png` | Toast at the end of a sprint | GOA-02, UX-08 | 14 |
+| `40-corkboard-selection.png` | Corkboard, the rectangle that selects cards | OUT-06 | 14 |
+| `41-corkboard-selection-menu.png` | Corkboard, menu of the selected cards | OUT-06, OUT-07, OUT-09 | 14 |
+| `42-corkboard-drag-several.png` | Corkboard, three cards dragged together, with their number | OUT-06, ROW-05 | 14 |
+| `43-corkboard-moved-to-loose.png` | Loose Cards after three sections were moved there, with the Undo toast | OUT-07, UX-08 | 14 |
+| `44-loose-card-menu.png` | Menu of a loose card | OUT-07, OUT-09 | 14 |
+| `45-corkboard-pasted-list.png` | Corkboard after a list was pasted, with an empty Loose Cards pane | OUT-09, UX-08 | 14 |
 
 ## Not drawn yet
 

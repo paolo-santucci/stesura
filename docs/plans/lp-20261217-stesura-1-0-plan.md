@@ -212,7 +212,7 @@ Differences between the build on main at `0c66aed` and the mockups, found by rea
 | G-24 | Closed by M14, wave 14-1. No goals popover; no "today" count in the corner status | 01, 13 | GOA-01, GOA-02 | M14, wave 14-1 |
 | G-25 | Closed by M14, wave 14-1. No sentence or paragraph focus, typewriter scrolling | 04 | EDT-08 | M14, wave 14-1 |
 | G-26 | Closed by M8. No section cards at the top of MARGIN | 01 | OUT-08, D-12 | 8-D |
-| G-27 | Closed by M14, wave 14-1. No loose cards pane | 15 | OUT-07 | 14-1 |
+| G-27 | Closed by M14, wave 14-1. No loose cards pane | 15, 40 to 45 | OUT-06, OUT-07, OUT-09 | 14-1 |
 | G-28 | No Export Chapter… item | 08 | EXP-02 | 15-C |
 
 G-09 is "not found by a search", not a full reading of `src/ui/book_pane.rs`; the M7 SP-spec confirms it.
@@ -725,7 +725,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
 
-**Mockups**: 01 ("today" count), 04 (sentence focus), 13 and 30 to 34 (goals and sprints; 30 to 34 approved by the owner on 2026-12-27), 15 (loose cards), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
+**Mockups**: 01 ("today" count), 04 (sentence focus), 13 and 30 to 34 (goals and sprints; 30 to 34 approved by the owner on 2026-12-27), 15 (loose cards) and 40 to 45 (the rest of the Corkboard, approved by the owner on 2026-12-27), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
 
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
@@ -748,7 +748,7 @@ risks: [R-17]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §5, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
-mockups: [01, 04, 13, 15, 18, 19, 30, 31, 32, 33, 34]
+mockups: [01, 04, 13, 15, 18, 19, 30, 31, 32, 33, 34, 40, 41, 42, 43, 44, 45]
 gaps: [G-24, G-25, G-27]
 lanes: one per module, in waves 14-1, 14-2, 14-3
 ```

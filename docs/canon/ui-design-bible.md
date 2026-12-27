@@ -368,7 +368,9 @@ The context menu of a card adds Move to Loose Cards (or Move to Manuscript), Pas
 
 **A pasted list** (OUT-09). Between chapters the first level makes chapters and the deeper ones their sections; on a section or a loose card every item makes one card. The items go after the card, or take its place while it is empty. Their text is the sketch, and no text of the manuscript is written. Paste as Cards makes a card of each line of any text. Ctrl+V does the same with a list in the Outline.
 
-<!-- CANON GAP (M14, OUT-06, OUT-09): no mockup shows a selection, its rectangle, these keys or the entries of the menus. Decision: 2026-12-27, assumed, pending the owner's review: the keys of a GTK grid for the selection, Shift+Ctrl+L because it was free. A chapter among the selected cards goes only between chapters, and the sections with it become chapters. -->
+**Several cards dragged** (OUT-06, mockup 42). The picture under the pointer is the card that was taken, without the outline of the selection. A second one shows under it, 7 px to the right and below and 10 % darker, and a pill at the top end corner says how many cards move: white bold figures at the small size of the window font on the system accent, 24 px high.
+
+<!-- CANON GAP (M14, OUT-06, OUT-09): the owner approved mockups 40 to 45 on 2026-12-27 for the selection, its rectangle and the entries of the menus. They do not show the keys. Decision: 2026-12-27, assumed: the keys of a GTK grid for the selection, Shift+Ctrl+L because it was free. A chapter among the selected cards goes only between chapters, and the sections with it become chapters. -->
 
 ### 6.5.1 Outline list (OUT-04, mockup 16)
 

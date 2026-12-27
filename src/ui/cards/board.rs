@@ -561,9 +561,12 @@ impl Cards {
                 .iter()
                 .position(|c| Rc::ptr_eq(c, &card))?;
             let width = this.layout.placed().1.get(index)?.width;
-            let picture = picture(card.widget().upcast_ref(), width, x, y);
-            source.set_icon(picture.paintable.as_ref(), picture.hot.0, picture.hot.1);
             this.desk.begin_drag(card_of(card.line()));
+            let count = this.desk.dragged().len();
+            // The picture has no check icon; `show_drag` follows and brings it back.
+            card.show_state(false, false);
+            let picture = picture(card.widget().upcast_ref(), width, (x, y), count);
+            source.set_icon(picture.paintable.as_ref(), picture.hot.0, picture.hot.1);
             // No open card stands over the places to drop.
             this.rest();
             Some(dragged_content(card_of(card.line())))

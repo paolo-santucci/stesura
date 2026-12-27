@@ -453,9 +453,12 @@ impl LoosePane {
         let (this, of) = (Rc::downgrade(self), Rc::downgrade(card));
         source.connect_prepare(move |source, x, y| {
             let (this, card) = (this.upgrade()?, of.upgrade()?);
-            let picture = picture(card.root.upcast_ref(), card.root.width(), x, y);
-            source.set_icon(picture.paintable.as_ref(), picture.hot.0, picture.hot.1);
             this.desk.begin_drag(card.card());
+            let count = this.desk.dragged().len();
+            // The picture has no check icon; `show_drag` follows and brings it back.
+            show_selected(&card.root, &card.check, false);
+            let picture = picture(card.root.upcast_ref(), card.root.width(), (x, y), count);
+            source.set_icon(picture.paintable.as_ref(), picture.hot.0, picture.hot.1);
             this.rest();
             Some(super::desk::dragged_content(card.card()))
         });

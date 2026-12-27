@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::pgettext;
-use gtk::{gdk, glib};
+use gtk::{gdk, glib, graphene};
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
@@ -18,6 +18,7 @@ use super::continuous_editor::{
 };
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
+use crate::ui::cards::picture;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::outline_paste;
 use crate::ui::structure_edit::Line;
@@ -76,6 +77,32 @@ fn tools_of(card: &gtk::Widget) -> Vec<gtk::Button> {
     buttons
         .filter(|button: &gtk::Button| button.has_css_class("card-tool"))
         .collect()
+}
+
+/// How many pixels of the picture of `card`, dragged as one of `count`, have the accent.
+fn accent_in_picture(card: &gtk::Widget, count: usize) -> usize {
+    let picture = picture(card, card.width(), (10.0, 10.0), count);
+    let picture = picture.paintable.expect("the card has a picture");
+    let (width, height) = (picture.intrinsic_width(), picture.intrinsic_height());
+    let snapshot = gtk::Snapshot::new();
+    picture.snapshot(&snapshot, f64::from(width), f64::from(height));
+    let node = snapshot.to_node().expect("the picture draws something");
+    let renderer = card.native().and_then(|native| native.renderer());
+    let bounds = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
+    let texture = renderer
+        .expect("the window is drawn")
+        .render_texture(node, Some(&bounds));
+    let stride = usize::try_from(width).expect("a width") * 4;
+    let mut pixels = vec![0; stride * usize::try_from(height).expect("a height")];
+    texture.download(&mut pixels, stride);
+    let accent = adw::StyleManager::default().accent_color_rgba();
+    // As `download` gives them: blue, green, red, then alpha.
+    let accent = [accent.blue(), accent.green(), accent.red()].map(|part| part * 255.0);
+    let is_accent = |pixel: &&[u8; 4]| {
+        let mut parts = pixel.iter().zip(accent);
+        parts.all(|(have, want)| (f32::from(*have) - want).abs() < 2.0)
+    };
+    pixels.as_chunks().0.iter().filter(is_accent).count()
 }
 
 fn title_shown(rig: &Rig, index: usize) -> bool {
@@ -158,6 +185,17 @@ fn corkboard(app: &adw::Application) {
         first.width() > at_rest && second.width() == at_rest
     });
     assert!(!title_shown(&rig, 1));
+    second.add_css_class("selected");
+    assert_eq!(
+        accent_in_picture(&second, 1),
+        0,
+        "one card has no number, and a lifted one no outline"
+    );
+    assert!(
+        accent_in_picture(&second, 3) > 100,
+        "several dragged cards say how many they are"
+    );
+    second.remove_css_class("selected");
     sketch.grab_focus();
     settle();
     on_line(&rig, "to-section");

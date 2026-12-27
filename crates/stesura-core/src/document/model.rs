@@ -7,6 +7,7 @@
 //! only by the parser.
 
 use crate::markdown::attributes::{classify, AttributeKind};
+use crate::markdown::segments;
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -431,8 +432,9 @@ impl Body {
     /// # Errors
     ///
     /// - [`Error::InvalidDocument`]: no block while `first_section` is
-    ///   `Unmarked`, or `LineEnding::Newline` after a final empty body paragraph
-    ///   (that state would serialise like a different one).
+    ///   `Unmarked`, `LineEnding::Newline` after a final empty body paragraph, or a
+    ///   code fence left open in one unknown block and closed in a later one, as
+    ///   when two chapters are joined (those states would be read back as others).
     /// - [`Error::DuplicateIdentifier`]: an `AnchorId` or `PlaceholderId` occurs
     ///   twice. The kinds are independent: one UUID may be used once as each. A
     ///   [`SectionId`] may repeat inside a body (FR-11): the model stores what the
@@ -447,6 +449,13 @@ impl Body {
                 if paragraph.style == ParagraphStyle::Body && paragraph.content.is_empty()
         );
         if ending == LineEnding::Newline && ends_in_empty_body_paragraph {
+            return Err(Error::InvalidDocument);
+        }
+        let unknown = blocks.iter().filter_map(|block| match block {
+            Block::Unknown(unknown) => Some(unknown.raw()),
+            Block::Paragraph(_) | Block::Verse(_) | Block::SectionBreak(_) => None,
+        });
+        if !segments::stay_apart(unknown) {
             return Err(Error::InvalidDocument);
         }
         check_identifiers_unique(&blocks)?;

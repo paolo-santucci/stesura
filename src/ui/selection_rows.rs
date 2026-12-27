@@ -9,9 +9,9 @@
 
 use gtk::prelude::*;
 
-/// One painted row, in buffer coordinates.
+/// One row of a range of the text, in buffer coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct SelectionRow {
+pub(super) struct TextRow {
     pub(super) x: f64,
     pub(super) y: f64,
     pub(super) width: f64,
@@ -47,10 +47,20 @@ fn leading(view: &gtk::TextView, iter: &gtk::TextIter) -> i32 {
 }
 
 /// The rows of the selection of `view` that can be on screen, top to bottom.
-pub(super) fn selection_rows(view: &gtk::TextView) -> Vec<SelectionRow> {
-    let Some((selected_from, selected_to)) = view.buffer().selection_bounds() else {
+pub(super) fn selection_rows(view: &gtk::TextView) -> Vec<TextRow> {
+    let Some((from, to)) = view.buffer().selection_bounds() else {
         return Vec::new();
     };
+    text_rows(view, from, to)
+}
+
+/// The rows from `range_start` to `range_end` that can be on screen, top to bottom.
+/// An empty range has one row, of no width.
+pub(super) fn text_rows(
+    view: &gtk::TextView,
+    range_start: gtk::TextIter,
+    range_end: gtk::TextIter,
+) -> Vec<TextRow> {
     let visible = view.visible_rect();
     let column = (
         f64::from(view.left_margin()),
@@ -58,16 +68,16 @@ pub(super) fn selection_rows(view: &gtk::TextView) -> Vec<SelectionRow> {
     );
     // The paragraph at the top of the window may start above it.
     let (first_visible, _) = view.line_at_y(visible.y());
-    let mut at = selected_from.max(first_visible);
+    let mut at = range_start.max(first_visible);
     let mut rows = Vec::new();
-    // One turn per display line, until the selection or the window ends.
-    while at < selected_to {
+    // One turn per display line, until the range or the window ends.
+    while at < range_end || (rows.is_empty() && at == range_end) {
         let mut line_end = at;
         if !line_end.ends_line() {
             view.forward_display_line_end(&mut line_end);
         }
-        let runs_on = selected_to > line_end;
-        let to = line_end.min(selected_to);
+        let runs_on = range_end > line_end;
+        let to = line_end.min(range_end);
         let from_box = view.iter_location(&at);
         if from_box.y() > visible.y() + visible.height() {
             break;
@@ -80,7 +90,7 @@ pub(super) fn selection_rows(view: &gtk::TextView) -> Vec<SelectionRow> {
             column,
             runs_on,
         );
-        rows.push(SelectionRow {
+        rows.push(TextRow {
             x,
             y: f64::from(from_box.y() - space),
             width,

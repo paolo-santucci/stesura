@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|cards,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|focus-mode|cards,page-views,focus-mode]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -70,6 +70,8 @@ ACTIONS = (
 )
 # The choice of a page view: three entries of the main menu, one action.
 PAGE_LAYOUT = "win.page-layout"
+# In the shortcut table, but the window has them only while Focus Mode is on.
+FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -98,7 +100,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, PAGE_LAYOUT):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -759,6 +761,23 @@ def page_view_steps(keys, library):
     choose_layout(keys, 0, "focus editor")
 
 
+def focus_steps(keys, library):
+    """Writes with the page dimmed and the line held, then turns both off (EDT-08)."""
+    for word in ("Attenta", None):
+        keys.act("win.focus-mode", "ctrl+shift+f")
+        lines = keys.press(
+            "F10 opens the menu for typewriter scrolling", "F10",
+            "focus header-bar", "menu *", visible=False,
+        )
+        for key in menu_keys(last_menu_line(lines, "F10"), "win.typewriter-scrolling"):
+            send_key(key)
+        keys.act("win.typewriter-scrolling", "Return", "focus editor", visible=False)
+        if word:
+            keys.type("type on the held line", f" {word}", "status saved")
+            wait_for_text(keys.report, library, word)
+            keys.act("win.undo", "ctrl+z")
+
+
 def wait_for_text(report, library, text):
     """Waits until a chapter of any book holds `text`."""
     deadline = report.clock() + STEP_TIMEOUT
@@ -1112,6 +1131,8 @@ def action_steps(keys, library, features):
     find_steps(keys, library)
     if "page-views" in features:
         page_view_steps(keys, library)
+    if "focus-mode" in features:
+        focus_steps(keys, library)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(
@@ -1333,7 +1354,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted(ACTIONS), sorted([*table, *EXTRA_ACTIONS]))
+        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS]), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):

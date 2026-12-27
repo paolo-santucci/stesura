@@ -5,6 +5,8 @@
 //! them. The commands that move, point at or zoom the text reach the one on screen
 //! through [`PageSurface`], so none of them knows which it is.
 
+use std::ops::Range;
+
 use gtk::gdk;
 use gtk::prelude::*;
 
@@ -57,6 +59,15 @@ pub(super) trait PageSurface {
     /// view does nothing: its headings are those of `chapter_heads`.
     fn mark_titles(&self, _marks: TitleMarks) {}
 
+    /// Leaves the characters of `unit` in full ink and dims the rest of the page;
+    /// `None` dims nothing. The change fades with `fades`, which must not follow an
+    /// edit.
+    fn focus_on(&self, unit: Option<Range<i32>>, fades: bool);
+
+    /// Keeps the line of the caret at one height of the window while the author
+    /// writes and moves with the keys, or stops.
+    fn hold_line(&self, holds: bool);
+
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
@@ -86,6 +97,10 @@ impl PageSurface for ManuscriptView {
     }
 
     fn reveal_caret(&self) {
+        if self.is_line_held() {
+            self.bring_line();
+            return;
+        }
         let caret = self.buffer().get_insert();
         self.scroll_to_mark(&caret, REVEAL_MARGIN, false, 0.0, 0.0);
     }
@@ -103,6 +118,14 @@ impl PageSurface for ManuscriptView {
     fn offset_at(&self, x: f64, y: f64) -> Option<i32> {
         let (x, y) = self.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
         self.iter_at_location(x, y).map(|at| at.offset())
+    }
+
+    fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
+        ManuscriptView::focus_on(self, unit, fades);
+    }
+
+    fn hold_line(&self, holds: bool) {
+        ManuscriptView::hold_line(self, holds);
     }
 
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {

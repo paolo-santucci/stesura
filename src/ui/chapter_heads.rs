@@ -164,6 +164,7 @@ pub(super) struct ChapterHeads {
     /// The listener of the clicks, shared with the gesture of every label.
     clicked: Rc<RefCell<Option<HeadClicked>>>,
     theme: PageTheme,
+    ink: Color,
     zoom: f64,
     /// The hits of a search in the titles.
     marks: TitleMarks,
@@ -178,6 +179,7 @@ impl ChapterHeads {
             spare: Vec::new(),
             clicked: Rc::default(),
             theme: *theme,
+            ink: theme.ink_muted,
             zoom: 1.0,
             marks: TitleMarks::new(),
         }
@@ -254,11 +256,12 @@ impl ChapterHeads {
 
     /// Sets the zoom and the colour used by every head and restyles them, when
     /// either differs from the current look.
-    pub(super) fn set_look(&mut self, theme: &PageTheme, zoom: f64) {
-        if self.theme == *theme && self.zoom == zoom {
+    pub(super) fn set_look(&mut self, theme: &PageTheme, ink: Color, zoom: f64) {
+        if self.theme == *theme && self.ink == ink && self.zoom == zoom {
             return;
         }
         self.theme = *theme;
+        self.ink = ink;
         self.zoom = zoom;
         for head in &self.heads {
             self.apply_style(head);
@@ -348,12 +351,12 @@ impl ChapterHeads {
     }
 
     /// Applies `type.chapter-head` to the label of `head`: the title at 1.6 times the
-    /// body size, the number small and spaced, both in `page.ink-muted`, with
+    /// body size, the number small and spaced, both in the colour of the look, with
     /// the heading level. The label inherits the zoomed
     /// body font from the text view, so the zoom is not applied here again.
     fn apply_style(&self, head: &Head) {
         let em = self.theme.body_px * self.zoom;
-        let attributes = head_attributes(&head.heading, self.theme.ink_muted, em);
+        let attributes = head_attributes(&head.heading, self.ink, em);
         if let Some(marks) = self.marks.get(&head.chapter) {
             title_marks::add_to(&attributes, &head.heading, marks, &self.theme);
         }

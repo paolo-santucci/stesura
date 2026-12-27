@@ -2759,3 +2759,33 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
+
+Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entries of the main menu that mockup 12 has and the build had not.
+
+**Changes.**
+- *An optional module,* `focus-mode`, off by default at build time and in a library, without dependency on another module. While it is off nothing of it is registered and the page behaves as before.
+- *Focus Mode* (Shift+Ctrl+F, main menu, Preferences) leaves the paragraph or the sentence of the caret in full ink and dims the rest, chapter heads and scene breaks included. `crates/stesura-core/src/sentence.rs` finds the sentence, with the abbreviations that smart typography knows. `src/ui/unit_focus.rs` paints half of the sheet colour over the rest, which gives `page.ink-dim` exactly: no text is coloured or laid out again. In high contrast a bar stands beside the unit instead.
+- *Typewriter Scrolling* (main menu, Preferences) keeps the line of the caret at 45 % of the window after an edit and after a key, with room below the last line. A click and the wheel leave the page where it is.
+- Both work in the continuous view and in the page views, and are kept on the computer (`page-look.toml`).
+- *A fifth host,* `src/ui/hosts/aid_host.rs`: a module registers a writing aid, which starts with each book and stops with it.
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the row that chooses between paragraph and sentence; reminders keep their colour, because they ask for attention; the first lines of a book stand higher than 45 %, where the page starts.
+
+**The page that moved by itself.** The owner reported it twice (pull requests 72 and 74). The scroll of this module runs only while Typewriter Scrolling is on. The window smoke writes at the top and at the bottom of the window, with the module off and with it on and both switches off, and checks that the page stays. The scenarios of those two reports, which write after a new chapter, still pass in the builds without the module and with it.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1252 plus 4 integration tests, and 1265 plus 4 with all features. The 513 application unit tests with all features: three failed at first (two lists of the shortcut table, and a colour that the style sheet held twice), were corrected and passed on their own; the other 510 were not run again. The application smoke of the default build, of `focus-mode` and of `cards,page-views,focus-mode`; the first equals its golden file and the second has a new one. The keyboard smoke of the same three builds, in 37.8, 39.6 and 56.3 s of the 60 s allowed. Clippy with `-D warnings` for the default build, `focus-mode` alone and all features; rustfmt; the Python contract tests. New smoke scenarios read the page from its picture: the unit in ink, the rest dimmed, the line at 45 % in every frame that is drawn, a new chapter that starts there, a click that moves nothing.
+
+**Mockup check.** `tests/capture_mockups.py --only 04,12,21,22,focus-paragraph` on the debug build with `cards,page-views,focus-mode`, in the development container: Xvfb, 1440 x 900, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04 | Deviation fixed | The scene break was not dimmed; now it is. The sentence of the caret, the rest, the chapter head and the caret at 45 % match. The drop cap and the ornament of the mockup are not in the continuous page, as before; the caret is in another sentence |
+| 12 | CANON GAP | Focus Mode with Shift+Ctrl+F, Typewriter Scrolling with its check mark and Fullscreen, in that order, match. The other entries that differ have their decisions of 2026-12-26 |
+| 21 | Matches for this module | Focus Mode has its row and switch. The modules of the other lanes are not delivered yet |
+| 22 | CANON GAP | Typewriter Scrolling has its row. The row Focus Mode is not in the mockup; decision of 2026-12-27, assumed |
+
+**Not run.** The Flatpak (CI), Orca, real GNOME on Wayland, a real input method. The bar of high contrast was not seen on a screen: unit tests cover where it stands.
+
+**Next step.** The other lanes of wave 14-1.

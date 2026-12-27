@@ -56,7 +56,7 @@ impl PagedView {
             match (count - 1) % 3 {
                 0 => {
                     if let Some(spot) = view.spot_at(x, y) {
-                        view.place_caret(spot, extend);
+                        view.point_caret(spot, extend);
                     }
                 }
                 1 => view.select_around_caret(word_around),
@@ -197,7 +197,7 @@ impl PagedView {
         if let Some(spot) = self.spot_at(x, y) {
             let selected = self.selection();
             if !selected.is_some_and(|range| range.contains(&spot.offset)) {
-                self.place_caret(spot, false);
+                self.point_caret(spot, false);
             }
         }
         self.open_menu(Some((x, y)));

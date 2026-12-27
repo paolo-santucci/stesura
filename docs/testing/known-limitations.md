@@ -43,11 +43,9 @@ Against the mockups, from the gap map of the plan:
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
 | 01, 13 | Goals popover and the "today" count | G-24 | M14 |
-| 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
 | 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
 | 08 | Page Kind… | G-18 | M13 |
 | 08 | Export Chapter… | G-28 | M15 |
-| 12 | In the main menu: Focus Mode, Typewriter Scrolling | G-04 | M14 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |
 | 20 | First-run page | G-22 | M13 |

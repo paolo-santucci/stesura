@@ -11,7 +11,7 @@ moves its tasks from there to a function here.
 
     xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/debug/stesura
 
-The binary must have the modules of the Flatpak bundle (`cards,page-views`).
+The binary must have the modules of the Flatpak bundle (`cards,page-views,focus-mode`).
 """
 import argparse
 import os

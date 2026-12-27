@@ -253,6 +253,20 @@ impl PageTheme {
         theme
     }
 
+    /// Whether this is the high contrast variant (bible 4.5).
+    pub(super) fn is_high_contrast(&self) -> bool {
+        self.placeholder.bordered
+    }
+
+    /// The colour of a chapter head: `page.ink-dim` while Focus Mode dims the page.
+    pub(super) fn head_ink(&self, is_dimmed: bool) -> Color {
+        if is_dimmed {
+            self.ink_dim
+        } else {
+            self.ink_muted
+        }
+    }
+
     /// The colour of the marks of non-breaking characters, when they show.
     pub(super) fn break_mark_colour(&self) -> Option<gdk::RGBA> {
         self.break_marks
@@ -517,7 +531,7 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
          .page-surface .page-note {{\n  font-style: italic;\n  line-height: {line_height}em;\n}}\n\
          .page-surface .page-note.page-contents {{\n  font-style: normal;\n}}\n\
          .page-surface .page-dismiss {{\n  font-size: 0.8em;\n  font-weight: normal;\n  min-height: 0;\n  margin-top: 0.4em;\n  padding: 2px 8px;\n}}\n\
-         .page-surface .page-dim {{\n  color: {dim};\n}}\n\
+         .page-surface .page-dim, .page-surface.page-focused .page-ornament {{\n  color: {dim};\n}}\n\
          .page-surface .page-ornament {{\n  color: {ornament};\n}}\n\
          .page-surface .page-placeholder {{\n  font-weight: normal;\n  min-height: 0;\n  min-width: 0;\n  \
          padding: 0 3px;\n  margin-bottom: -0.3em;\n  border-radius: 2px;\n  background-color: {mark_background};\n  \

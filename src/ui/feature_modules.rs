@@ -24,6 +24,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::cards::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
+    #[cfg(feature = "focus-mode")]
+    super::focus_mode::UI,
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];

@@ -10,13 +10,14 @@ checks that each one exists at the right size.
     dbus-run-session -- python3 tests/capture_mockups.py OUTPUT-DIR [--only 01,09]
 
 It needs Xvfb, dbus-run-session and xdotool, a plain build in target/debug
-and builds with the modules that some mockups show (see --focus-binary and
---cards-binary).
+and one with the modules that some mockups show (see --modules-binary). Mockup 45
+needs GTK for Python too.
 X11 without a window manager: it says nothing about Wayland, real GNOME, window
 shadows or focus handling by a shell.
 """
 import argparse
 import contextlib
+import datetime
 import os
 from pathlib import Path
 import struct
@@ -70,8 +71,22 @@ CHAPTERS = (
 )
 # The Outline in the switch of mockups 15 and 16.
 LIST_SWITCH = ("1298", "82")
-# A card of the board and one beside it, in the window of mockup 15.
-SELECTED = (("600", "300"), ("1300", "210"))
+# In the window of mockup 15 at 100 %: three sections of the third chapter and the
+# first loose card.
+SECTIONS = ((650, 580), (870, 580), (650, 740))
+LOOSE_CARD = (1300, 150)
+# The rectangle of mockup 40, from the empty board to the third section.
+RECTANGLE = ((1060, 760), (800, 560))
+# What the author copies for mockup 45, and the owner of the clipboard meanwhile.
+PASTED = "The lamp goes out for one night.\n\tElio counts the ships.\n\tNobody writes it in the log.\nThe inspector arrives early.\n"
+CLIPBOARD = """
+import sys, gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, GLib, Gtk
+Gtk.init()
+Gdk.Display.get_default().get_clipboard().set(sys.argv[1])
+GLib.MainLoop().run()
+"""
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
@@ -427,12 +442,57 @@ def corkboard(_book):
     press("ctrl+3")
 
 
-def selected_cards(_book):
-    corkboard(_book)
-    # A card of the board and a loose one, as a hand selects them.
-    for point in SELECTED:
-        xdotool("mousemove", *point, "keydown", "ctrl", "click", "1", "keyup", "ctrl")
+def hold_drag(start, end):
+    """Drags with the pointer and leaves the button down, for a picture of the way."""
+    keyboard_smoke.hold_drag(start, end)
+    time.sleep(SETTLE)
+
+
+def drawn_rectangle(book):
+    corkboard(book)
+    hold_drag(*RECTANGLE)
+
+
+def click(point, button):
+    xdotool("mousemove", *map(str, point), "click", button)
+    time.sleep(SETTLE)
+
+
+def selected_cards(book):
+    corkboard(book)
+    for point in SECTIONS:
+        xdotool("keydown", "ctrl")
+        click(point, "1")
+        xdotool("keyup", "ctrl")
+
+
+def selection_menu(book):
+    selected_cards(book)
+    click(SECTIONS[0], "3")
+
+
+def dragged_cards(book):
+    selected_cards(book)
+    hold_drag(SECTIONS[0], (1060, 370))
+
+
+def cards_moved_out(book):
+    selected_cards(book)
+    press("ctrl+shift+l")
+
+
+def loose_card_menu(book):
+    corkboard(book)
+    click(LOOSE_CARD, "3")
+
+
+def pasted_list(book):
+    corkboard(book)
+    with subprocess.Popen([sys.executable, "-c", CLIPBOARD, PASTED]) as owner:
         time.sleep(SETTLE)
+        # From the card of the caret to that of the chapter after it.
+        press("ctrl+Down", "ctrl+v")
+        owner.terminate()
 
 
 def outline_list(_book):
@@ -464,6 +524,41 @@ def preferences_page(steps):
 def about(_book):
     manuscript(False, False)
     press("F10", "Up", "Return")
+
+
+def goals_popover(_book):
+    """The goals, from the status in the corner."""
+    manuscript(False, False)
+    press("ctrl+shift+t")
+
+
+def sprint_page(book):
+    goals_popover(book)
+    press("Return")
+
+
+def sprint(book, words, written):
+    """A sprint of `words`, of which `written` are there."""
+    sprint_page(book)
+    xdotool("type", str(words))
+    press("Return", "End")
+    xdotool("type", "--delay", "20", " lamp" * written)
+    # The save, then the count that follows it.
+    time.sleep(3 * SETTLE)
+
+
+def running_sprint(book):
+    sprint(book, 50, 31)
+    press("ctrl+shift+t")
+
+
+def finished_sprint(book):
+    sprint(book, 12, 12)
+
+
+def goals_dialog(book):
+    goals_popover(book)
+    press("Tab", "Return")
 
 
 def full_screen(_book):
@@ -528,6 +623,7 @@ STATES = {
     "10": find,
     "11": placeholder,
     "12": main_menu,
+    "13": goals_popover,
     "14": notes,
     "15": corkboard,
     "16": outline_list,
@@ -543,6 +639,17 @@ STATES = {
     "26": irreversible,
     "27": narrow,
     "28": narrow_book_pane,
+    "30": goals_popover,
+    "31": sprint_page,
+    "32": running_sprint,
+    "33": goals_dialog,
+    "34": finished_sprint,
+    "40": drawn_rectangle,
+    "41": selection_menu,
+    "42": dragged_cards,
+    "43": cards_moved_out,
+    "44": loose_card_menu,
+    "45": pasted_list,
 }
 
 
@@ -555,7 +662,6 @@ def single_pages(_book):
 # Screens without a mockup, captured only when `--only` names them.
 EXTRA = {
     "about": about,
-    "cards-selected": selected_cards,
     "focus-paragraph": focused,
     "fullscreen": full_screen,
     "pages": single_pages,
@@ -571,17 +677,39 @@ FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
 # The mockups with another page than Paper.
 PROFILES = {"04": "night", "05": "light"}
-# The mockups drawn with the Corkboard enabled; they need a build that has it.
-CARDS = ("01", "15", "16", "cards-selected")
-# The mockups drawn with Focus Mode enabled; they need a build that has it.
+# The modules each screen is drawn with; they need a build that has them.
+CARDS = ("15", "16", "40", "41", "42", "43", "44", "45")
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
-# What the author chose of it.
+GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
+# What the author chose of Focus Mode.
 FOCUS_LOOK = {
     "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',
     "12": "typewriter_scrolling = true\n",
     "22": "typewriter_scrolling = true\n",
     "focus-paragraph": "focus_mode = true\n",
 }
+MODULES = {
+    **dict.fromkeys(FOCUS, ("focus-mode",)),
+    **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
+    "01": ("cards", "goals"), "pages": ("page-views",),
+}
+
+
+def seed_goals(library, books):
+    """The goals of the mockups, and the last thirty days of the first book."""
+    (library / "goals.toml").write_text("schema_version = 1\nwords_a_day = 2000\n", encoding="utf-8")
+    # A writing day begins at four in the morning.
+    today = (datetime.datetime.now() - datetime.timedelta(hours=4)).date()
+    days = {today - datetime.timedelta(days=ago): (ago * 733) % 2600 for ago in range(1, 30) if ago % 5}
+    days[today] = 1240
+    for book, goal in books.items():
+        (book / "progress").mkdir()
+        (book / "progress" / "goal.toml").write_text(
+            f"schema_version = 2\nwords = {goal}\n", encoding="utf-8")
+    lines = [f"{day} = {words}" for day, words in sorted(days.items())]
+    # The file of another computer of the author.
+    (next(iter(books)) / "progress" / "0000000a.toml").write_text(
+        "\n".join(["schema_version = 2", "", "[days]", *lines]) + "\n", encoding="utf-8")
 
 
 def capture(number, binary, output, display, framebuffer):
@@ -592,13 +720,18 @@ def capture(number, binary, output, display, framebuffer):
         book = seed_library(documents / "Stesura", parted=number in PARTED)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
-        optional = {
-            **dict.fromkeys(CARDS, "cards"), **dict.fromkeys(FOCUS, "focus-mode"),
-            "pages": "page-views",
-        }.get(number)
-        if optional:
-            enabled = f"schema_version = 1\n\n[features]\n{optional} = true\n"
-            (book.parent.parent / "library.toml").write_text(enabled, encoding="utf-8")
+        library = book.parent.parent
+        modules = MODULES.get(number, ())
+        if modules:
+            enabled = "".join(f"{name} = true\n" for name in modules)
+            (library / "library.toml").write_text(
+                f"schema_version = 1\n\n[features]\n{enabled}", encoding="utf-8"
+            )
+        if "goals" in modules:
+            goals = {book: 6000}
+            for title, _, words in SHELF[:1] if number in SHELVES else ():
+                goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
+            seed_goals(library, goals)
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -643,18 +776,13 @@ def main(argv=None):
     parser.add_argument("--only", default=",".join(STATES), help="mockup numbers, comma separated")
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
-        "--focus-binary", type=Path, default=ROOT / "target/focus/debug/stesura",
-        help="a build with --features focus-mode, for the mockups with Focus Mode",
-    )
-    parser.add_argument(
-        "--cards-binary", type=Path, default=ROOT / "target/cards/debug/stesura",
-        help="a build with --features cards, for the mockups with the Corkboard",
+        "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
+        help="a build with --features cards,focus-mode,goals,page-views, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)
     for number in arguments.only.split(","):
-        builds = dict.fromkeys(FOCUS, arguments.focus_binary)
-        builds.update(dict.fromkeys(CARDS, arguments.cards_binary))
+        builds = dict.fromkeys(MODULES, arguments.modules_binary)
         binary = builds.get(number, arguments.binary)
         with screen(mockup_capture.expected_size(number)) as (display, framebuffer):
             capture(number, binary.resolve(), arguments.output, display, framebuffer)

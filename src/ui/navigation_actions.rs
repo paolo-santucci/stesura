@@ -994,6 +994,7 @@ impl NavigationActions {
             extras.extend(structure_keys::shortcuts());
             let faces = hosts.faces.items();
             extras.extend(faces.iter().flat_map(|face| (face.shortcuts)()));
+            extras.extend(hosts.status.shortcut());
         }
         extras
     }

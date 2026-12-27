@@ -69,7 +69,7 @@ impl EditingSession {
         let mut live = self.live.clone();
         live.set_items(items.with_darlings(darlings)?);
         let outcome = live.replace(start, end, "")?;
-        Ok(self.record_passage_edit(live, end, outcome.caret, outcome.changes))
+        Ok(self.record_carried_edit(live, end, outcome.caret, outcome.changes))
     }
 
     /// Puts Darling `id` back in the text, as one history entry.
@@ -128,7 +128,7 @@ impl EditingSession {
         let (caret, change) = insert_body(&mut live, place, &passage)?;
         live.set_items(without);
         let EditOutcome::Applied { caret, report } =
-            self.record_passage_edit(live, place, caret, vec![change])
+            self.record_carried_edit(live, place, caret, vec![change])
         else {
             return Err(Error::InvalidStructuralEdit);
         };

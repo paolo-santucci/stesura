@@ -18,6 +18,7 @@ pub(super) mod offer_host;
 pub(super) mod ordered;
 pub(super) mod page_host;
 pub(super) mod slots;
+pub(super) mod status_host;
 pub(super) mod view_host;
 
 use super::sections_face::SectionsItem;
@@ -28,9 +29,10 @@ use menu_host::{MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    AID_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STRUCTURE_HOST,
-    VIEW_HOST,
+    AID_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST,
+    STRUCTURE_HOST, VIEW_HOST,
 };
+use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
 
 /// Who registered an item. Removing by owner is how a module turns itself off
@@ -74,6 +76,8 @@ pub(super) enum HostItem {
     Sections(SectionsItem),
     /// What accompanies the writing for as long as the book is open; slot `aid`.
     Aid(WritingAid),
+    /// What comes before the words in the corner status; slot `status`.
+    Status(StatusItem),
 }
 
 /// The ids held by each host, in display order. Two reports of the same
@@ -96,6 +100,8 @@ pub(super) struct HostsReport {
     pub(super) sections: Vec<&'static str>,
     /// The ids of the writing aids.
     pub(super) aids: Vec<&'static str>,
+    /// The ids of the tools of the corner status.
+    pub(super) status: Vec<&'static str>,
 }
 
 /// The hosts of one book window, addressed by slot id. Cloning shares
@@ -121,11 +127,13 @@ pub(super) struct BookHosts {
     pub(super) sections: OfferHost<SectionsItem>,
     /// What accompanies the writing.
     pub(super) aids: AidHost,
+    /// The corner status.
+    pub(super) status: StatusHost,
 }
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -153,6 +161,7 @@ impl BookHosts {
             (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
             (AID_HOST, None, HostItem::Aid(aid)) => self.aids.add(aid),
+            (STATUS_HOST, None, HostItem::Status(item)) => self.status.add(item),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .main_menu
                 .add(section, entry)
@@ -162,7 +171,8 @@ impl BookHosts {
                 .add(section, entry)
                 .map_err(|error| Self::full_slot(error, slot)),
             (
-                VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | AID_HOST,
+                VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | STATUS_HOST
+                | AID_HOST,
                 None,
                 _,
             ) => Err(wrong_kind()),
@@ -182,6 +192,7 @@ impl BookHosts {
             + self.faces.remove_owner(owner)
             + self.sections.remove_owner(owner)
             + self.aids.remove_owner(owner)
+            + self.status.remove_owner(owner)
     }
 
     /// The ids each host holds now, in display order.
@@ -195,6 +206,7 @@ impl BookHosts {
             faces: self.faces.ids(),
             sections: self.sections.ids(),
             aids: self.aids.ids(),
+            status: self.status.ids(),
         }
     }
 

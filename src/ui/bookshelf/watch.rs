@@ -56,7 +56,9 @@ fn look_again(state: &Rc<Workspace>) {
         if differs && state.shelf.page.is_mapped() && !state.shelf.is_busy() {
             state.show_library(found);
         } else {
-            state.shelf.count_words(&state.library);
+            state
+                .shelf
+                .count_words(&state.library, state.features.enabled("goals"));
         }
     });
 }

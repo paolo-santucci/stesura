@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 mod arrange;
 mod boundary;
+mod carried;
 mod change_report;
 mod clock;
 mod darlings;
@@ -176,6 +177,8 @@ pub struct EditingSession {
     /// Where the words of an emphasis typed in Markdown end, and its marks, until the
     /// next edit: what is typed there does not take them.
     emphasis_end: Option<(Position, &'static [Mark])>,
+    /// See [`EditingSession::carried_words`].
+    carried: i64,
 }
 
 impl EditingSession {
@@ -216,6 +219,7 @@ impl EditingSession {
             fresh_placeholder: None,
             day: DaySnapshot::default(),
             emphasis_end: None,
+            carried: 0,
         })
     }
 
@@ -539,6 +543,7 @@ impl EditingSession {
             place,
             report,
             note,
+            carried,
         }) = replay
         else {
             return Ok(None);
@@ -546,6 +551,7 @@ impl EditingSession {
         if !structural {
             // Only memory changes. Whatever the entry sets is written as it is:
             // identity comes from recorded edits only (M5D-06).
+            self.carried += carried;
             match direction {
                 Direction::Undo => {
                     for step in steps.iter().rev() {
@@ -587,7 +593,7 @@ impl EditingSession {
             self.step_cursor_back(direction);
             let failure = classify_failure(&self.library, manifest.book.id, error);
             if let Ok(live) = rebuilt {
-                self.live = live;
+                self.take_over(live);
                 self.manifest = manifest;
             }
             return Err(SessionError::Storage(failure));
@@ -602,7 +608,7 @@ impl EditingSession {
                 return Err(SessionError::Storage(failure));
             }
         };
-        self.live = live;
+        self.take_over(live);
         self.manifest = manifest;
         self.identify.clear();
         self.schedule.clear();

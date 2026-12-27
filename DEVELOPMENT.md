@@ -2910,6 +2910,69 @@ Requirement IDs: EDT-08, FR-20, UX-05, UX-14. Closes gap G-25, and the two entri
 
 **Next step.** The other lanes of wave 14-1.
 
+## Milestone 14, wave 14-1: Goals and Sprints (2026-12-27)
+
+Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-03. Closes gap G-24. GOA-04 belongs to the screenplay.
+
+**Changes.**
+- *What counts as written (GOA-03).* `EditingSession::carried_words` says how many words came into the text or left it without being written or deleted by the author: a passage moved to the Darlings or back, a chapter deleted or restored, a snapshot restored. "Today" is the change of the total less those words, and Undo takes both back. A move, a split and a merge leave the total as it is.
+- *Core.* The module `progress` has the count of the days and the sprint, without a clock or a file of its own. `storage/progress.rs` keeps the goal of a book and the words of its days, `storage/goals_file.rs` the goal of a day, `storage/device_file.rs` the name of the computer.
+- *The files.* `goals.toml` in the library and `progress/` in a book, described in `docs/FILE-FORMAT.md`. They are new files: nothing in the frozen format changes, so no book is converted. Each computer writes its own file and a day is their sum, which closes Q-02 of the specification.
+- *A new host.* `src/ui/hosts/status_host.rs`: a module can lead the right corner status and answer a click or Enter on it. The shell knows nothing of goals.
+- *The module.* `src/ui/goals.rs` and `src/ui/goals/`, behind the Cargo feature `goals`, off until the author turns it on. The bundle has it.
+- *The bookshelf.* A book with a goal shows "48,312 / 80,000 words" and a bar.
+- *Checks.* The CI job `smoke-goals`, the part `goals` of the keyboard smoke, BEN-16 in `tests/reference_tasks.py`, and the states of the module in `tests/capture_mockups.py`, whose `--modules-binary` replaces `--cards-binary`.
+
+**Decisions assumed** (reversible). "Today" is of the open book, on every computer, and never below zero on screen; the goal of a day is of the library. A sprint ends when its book closes. The words of a day are written up to five seconds after the save of the text, off the main thread, and at once when the book closes. The interface that mockup 13 does not show follows a proposal shown to the owner on 2026-12-27 (`CANON GAP` in bible 6.2).
+
+**Found with real keys and a real pointer,** after the scenarios of the window had passed, because these press the buttons themselves:
+- Enter in the number of the sprint did nothing. Seen red in the keyboard smoke and in the reference tasks. The popover now takes the key before the number does.
+- A click on the corner status only gave it the focus. Seen in a capture; no automatic check drives the pointer there.
+- GTK acts a quarter of a second after Enter on a button. The popover acts when the key goes down, so that what is typed next is not lost.
+- The bar on the bookshelf made its cover wider than the others. Seen in the capture of mockup 18.
+
+**Tests.** The tests of the module were written with its code and not seen to fail for the lack of it, except as above.
+
+**Evidence.** Development container, debug build, synthetic data, after the merge of main at `2d063c8`: 523 application and 1292 core unit tests with all features, 0 failed; Clippy with `-D warnings` for the default build, `goals` and all features; rustfmt; the application smoke of the default and `goals` builds, equal to their golden files, and of `cards,goals,page-views`; all parts of the keyboard smoke with `cards,goals,page-views`; the reference tasks, BEN-16 in 4 steps of 4; the Python contract tests. Before that merge also the application smoke of `fixture` and the keyboard smoke of the default build. **Not run here:** the release profile and the Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a library shared by two real computers.
+
+**The sandbox in Italian.** The Flatpak workflow failed on `2344d29` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52050696888/job/160940805370)): the scenario of the goals compared English texts, and that job runs it in Italian. The application was right. The scenario now takes its texts from the catalogs; the whole smoke of the `cards,goals,page-views` build passes here in both languages.
+
+**After the import from NEO (`06326a2`) was joined:** 528 application and 1320 core unit tests with all features, Clippy for the default build and all features, the smoke of `goals` against its golden file, the Italian smoke and all parts of the keyboard smoke of `cards,goals,page-views`, and the contract tests passed here.
+
+**After Focus Mode (`aeb8ad8`) was joined.** The bundle has `cards,focus-mode,goals,page-views`. `tests/capture_mockups.py` draws the screens of every module with one build, `--modules-binary`, which replaces `--focus-binary`. Two findings of the smoke with all the modules, which no earlier build had together:
+- It took longer than its 280 seconds here. Each text that was still alive loaded the same style sheet again at every change of the look, and Focus Mode changes it often. `page_theme::load` now leaves rules that are already in use alone: the part of Focus Mode went from 127 to 53 seconds.
+- A check of Focus Mode read the picture of the page 60 ms after a letter, and on a busy machine the page still waited for its layout. It waits for the picture now; what it asserts is the same.
+
+The scenarios also left widgets of closed books alive (1,584 listeners of the look at the end). The application did too, and pull request 93 corrected it.
+
+**After that correction (`d5304a8`) was joined.** The smoke of the goals closes a book in a sprint, after its popover and its dialog were open, with the check of `closed_book`. It failed: the popover hung from the corner status until the next idle moment, and the status now goes with its book before that, so GTK warned of a label with a child left. The popover lets go when its anchor is destroyed. Seen red, then green. Run again on the joined code: all unit tests, Clippy, rustfmt, the contract tests, the smoke of `goals`, and the Italian and keyboard smokes of the four modules.
+
+**A race of the keyboard smoke.** The job `smoke-goals` failed once on `7d98f27` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52065476090/job/160988045572)), in the part `library`, without the module. The test changed a chapter from outside and then typed. The watch for outside changes, which runs every ten seconds, came between the two and read the book again, as it should with nothing left to save, so no save was refused. Reproduced by a pause of ten seconds there. The test now changes the file while a letter waits for its save: 18 runs of 18, six at a time.
+
+Evidence, same container: 534 application and 1324 core unit tests with all features, Clippy for the default build and all features, rustfmt, the Python contract tests, the smokes of `goals` and `focus-mode` against their golden files, the keyboard smoke of `focus-mode` and of the four modules, and the Italian smoke of the four modules three times at once.
+
+**Next step.** The other modules of wave 14-1.
+
+## Milestone 14 mockup check: goals and sprints (2026-12-27)
+
+**Means of capture.** `tests/capture_mockups.py` on a debug build with `cards,goals,page-views` in the development container: Xvfb, 1440 x 900 (27 at 400 x 860), compared by eye. The book is the synthetic one of the script, so the figures differ from those drawn.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | matches | Judged for the "today" count only: "1,240 today · 3,586 words · Saved" in the foot of MARGIN |
+| 13 | CANON GAP | Heading, the two goals with their bars and "Start a Sprint…" match. "Goals and Progress" is one button more: mockup 30, approved by the owner on 2026-12-27, takes the place of this one. The accent is that of the system. Xvfb has no compositor, so the popover has square corners and no arrow |
+| 18 | deviation fixed | Judged for the goal only. The bar made its cover wider than the others; now it is as wide as the cover. Words, goal and bar match. New screenplay is still absent (14S) |
+| 19 | deviation fixed | As 18, in the dark style |
+| 21 | matches | Judged for the row "Goals and Sprints" only, off at first |
+| 27 | matches | Judged for the "today" count only: "Ch. 3 · 1,240 today · Saved" in the subtitle |
+| 30 | matches | Regions, order and labels. Corners, arrow and accent as in 13 |
+| 31 | matches | Back, Words and Time, the number with the focus, Start |
+| 32 | matches | The sprint over the goals, "31 / 50 sprint" in the corner |
+| 33 | matches | The card of the last 30 days and the two goals. The numbers in the two rows have no thousands separator, which the mockup draws |
+| 34 | matches | "Sprint finished: 12 words in 1 minute" |
+
+The owner approved mockups 30 to 34 on 2026-12-27, with captures of the build beside them. These five were captured again after the merge of `d5304a8`, with `cards,focus-mode,goals,page-views`.
+
 ## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
 
 Requirement IDs: IMP-04, FR-34 (in part), ADR-07, AD-11. Scope: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 6.

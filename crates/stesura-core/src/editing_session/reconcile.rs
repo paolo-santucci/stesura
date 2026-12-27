@@ -265,7 +265,7 @@ impl EditingSession {
         let in_step = manuscript == persisted;
         self.manifest = book.manifest.clone();
         self.book = BookSlot::Home(Box::new(book));
-        self.live = manuscript;
+        self.take_over(manuscript);
         self.history = History::default();
         self.deletion_run = None;
         let live = &self.live;

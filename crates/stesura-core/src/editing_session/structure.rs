@@ -620,7 +620,7 @@ impl EditingSession {
             );
             if disk_moved {
                 if let Ok(live) = rebuilt {
-                    self.live = live;
+                    self.take_over(live);
                     self.manifest = manifest;
                 }
             }
@@ -634,7 +634,7 @@ impl EditingSession {
         // The command is durable. If the text cannot be rebuilt, the session
         // no longer matches the disk.
         match rebuilt {
-            Ok(live) => self.live = live,
+            Ok(live) => self.take_over(live),
             Err(error) => {
                 let failure = StorageFailure::Unrecoverable {
                     cause: Arc::new(error),
@@ -739,7 +739,7 @@ impl EditingSession {
                 match edited_chapters(&working, book) {
                     Ok(differing) => {
                         self.manifest = book.manifest.clone();
-                        self.live = working;
+                        self.take_over(working);
                         self.identify.extend(differing);
                         self.mark_dirty();
                     }
@@ -787,7 +787,7 @@ impl EditingSession {
             chapters: changes.clone(),
             structure_changed,
         };
-        self.live = working;
+        self.take_over(working);
         let unwritten_text = !unwritten.is_empty() || unwritten_items;
         self.identify.extend(unwritten);
         let at = self.clock.now().saturating_duration_since(self.origin);

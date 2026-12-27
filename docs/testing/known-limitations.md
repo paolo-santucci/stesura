@@ -33,6 +33,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Backups | They are made while Stesura is open. There is no command to restore one: unpack the ZIP into an empty folder ([file format](../FILE-FORMAT.md)). |
 | Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
 | Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
+| Goals and Sprints | "Today" counts the words of the open book on every computer, not those of the other books. The chart and the goals are of the last 30 days and of one book. A sprint ends when its book closes, and no list of past sprints is kept. |
 | Library | The trash of the system takes a deleted book only from `Stesura` in your documents. In a folder given through the file chooser the book stays on the shelf, and a message says why. |
 | Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
@@ -42,16 +43,15 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 
 ## Not built yet
 
-Against the reference tasks of the specification: footnotes (BEN-06, M14), goals and sprints (BEN-16, M14).
+Against the reference tasks of the specification: footnotes (BEN-06, M14).
 
 Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 01, 13 | Goals popover and the "today" count | G-24 | M14 |
 | 08 | Export Chapter… | G-28 | M15 |
 | 15 | Loose cards pane | G-27 | M14 |
-| 18, 19 | New screenplay; the goal of a book; imported and painted covers | G-23 | M14S; M14 |
+| 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.

@@ -45,6 +45,11 @@ impl LookStore {
         Self { library, device }
     }
 
+    /// The settings of this computer, for what is not of the page.
+    pub(super) fn device(&self) -> &DeviceSettings {
+        &self.device
+    }
+
     /// Changes the settings of this computer, on disk and then on screen.
     ///
     /// # Errors

@@ -379,6 +379,13 @@ impl ProjectPage {
         None
     }
 
+    /// Runs `open` when the author clicks the right status, or presses Enter on it.
+    /// It answers whether something opened: if not, the key and the click keep the
+    /// meaning they have in a label.
+    pub(super) fn connect_status_chosen(&self, open: impl Fn() -> bool + 'static) {
+        self.right.connect_chosen(&Rc::new(open));
+    }
+
     /// The hosts that modules register into.
     pub(super) fn hosts(&self) -> &ShellHosts {
         &self.hosts

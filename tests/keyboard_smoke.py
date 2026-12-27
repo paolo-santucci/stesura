@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|focus-mode|cards,page-views,focus-mode]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|goals|page-views|cards,focus-mode,goals,page-views]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -81,6 +81,8 @@ ACTIONS = (
 PAGE_LAYOUT = "win.page-layout"
 # In the shortcut table, but the window has them only while Focus Mode is on.
 FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
+# The popover of Goals and Sprints, only in a build with that module.
+GOALS = "win.goals"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -109,7 +111,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, GOALS):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -786,6 +788,24 @@ def focus_steps(keys, library):
             keys.act("win.undo", "ctrl+z")
 
 
+def goals_steps(keys, library):
+    """Starts a sprint of words and ends it by keys alone (GOA-02, KEY-05).
+
+    Return starts nothing on the page of the goals: only a running sprint puts End Sprint
+    under the focus, whose Return goes back to the text.
+    """
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Return opens the page of the sprint", "Return", visible=False)
+    keys.type("the words of the sprint", "250")
+    keys.press("Return starts it", "Return", "focus editor", visible=False)
+    keys.type("write in the sprint", " vela")
+    wait_for_text(keys.report, library, " vela")
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Return ends the sprint", "Return", "focus editor", visible=False)
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+
+
 def wait_for_text(report, library, text):
     """Waits until a chapter of any book holds `text`."""
     deadline = report.clock() + STEP_TIMEOUT
@@ -1040,8 +1060,11 @@ def turn_off_module(keys, library, name):
     keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
 
 
-def drag(start, end):
-    """Drags with the pointer, in steps, as a hand does: a jump starts no drag."""
+def hold_drag(start, end):
+    """Takes what is at `start` to `end` with the pointer and keeps the button down.
+
+    In steps, as a hand does: a jump starts no drag.
+    """
     steps = 12
     points = [
         [str(round(a + (b - a) * step / steps)) for a, b in zip(start, end)]
@@ -1053,6 +1076,11 @@ def drag(start, end):
         time.sleep(0.03)
     # A hand rests before it lets go; without it the drop can come before the place.
     time.sleep(0.1)
+
+
+def drag(start, end):
+    """Drags with the pointer and lets go."""
+    hold_drag(start, end)
     xdotool("mouseup", "1")
 
 
@@ -1207,6 +1235,13 @@ def menus_part(keys, library, features):
     leave_book(keys)
 
 
+def goals_part(keys, library, _features):
+    """A sprint, from the corner status and back to the text."""
+    open_two_chapters(keys)
+    goals_steps(keys, library)
+    leave_book(keys)
+
+
 def page_views_part(keys, library, _features):
     """Writing on single and facing pages."""
     open_two_chapters(keys)
@@ -1227,6 +1262,7 @@ PARTS = (
     ("writing", writing_part, None),
     ("structure", structure_part, None),
     ("menus", menus_part, None),
+    ("goals", goals_part, "goals"),
     ("page-views", page_views_part, "page-views"),
     ("focus-mode", focus_mode_part, "focus-mode"),
 )

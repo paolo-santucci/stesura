@@ -274,13 +274,13 @@ impl Bookshelf {
         focus.is_some_and(|focus| focus.ancestor(gtk::Popover::static_type()).is_some())
     }
 
-    /// Counts the words of the books that can be read.
-    fn count_words(&self, library: &Library) {
+    /// Counts the words of the books that can be read, with their goals when asked.
+    fn count_words(&self, library: &Library, with_goals: bool) {
         let tiles = self.tiles.borrow();
         let counted = tiles
             .iter()
             .filter_map(|tile| Some((tile.id, tile.words.clone()?)));
-        self.words.show(library, counted.collect());
+        self.words.show(library, counted.collect(), with_goals);
     }
 
     fn focused_book(&self) -> Option<Uuid> {
@@ -526,7 +526,7 @@ impl Workspace {
         shelf.covers.replace(covers);
         self.show_damaged(&shown.listing);
         shelf.tiles.replace(tiles);
-        shelf.count_words(&self.library);
+        shelf.count_words(&self.library, self.features.enabled("goals"));
         shelf.arranged.replace(arranged);
         shelf.shown.replace(Some(shown));
         shelf.filter();

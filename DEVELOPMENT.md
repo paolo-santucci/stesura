@@ -2752,13 +2752,25 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 
 **What the freeze asks of later work.** A build that needs another format raises `schema_version`, makes a backup and converts. No such conversion exists yet, because there is nothing to convert: the first change that needs one brings it. Milestone 14 adds the features on the syntax above, which needs no conversion.
 
-**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece.
+**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece. (Fixed on 27 December 2026, see the next checkpoint.)
 
 **Evidence.** Development container, debug build: the core tests, Clippy on the core crate, rustfmt and the documentation tests pass. The golden chapters passed at the first run, because the codec already kept these forms: they guard the format, they did not drive a change. CI passed on `480432a`, before pull requests 79 and 81 were merged in. No mockup is concerned.
 
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## Milestone 14: a fenced block is read as one piece (2026-12-27)
+
+Requirement IDs: DAT-02, MOD-05, NFR-03; ADR-15, first amendment, point 3. It closes the known limit of the checkpoint above, before the first module of wave 14-1.
+
+**Changes.**
+- `markdown/segments.rs` cuts a body into the source of its blocks. The blank lines between the two fences of a code block belong to the block, so a LitRPG box, or any other fenced block, is one read-only piece: no part of it is read as prose, a break or a section marker, and no edit can write among its lines. A fence that is never closed is text, as Pandoc reads it.
+- `Body::new` refuses a body in which a fence left open in one unknown block would be closed by a later one. Only joining or moving text that already holds such a stray fence can make one, and the edit is refused with nothing changed.
+
+**Evidence.** Development container, debug build: the 1256 core tests and the 3 long-book tests pass, with Clippy on the core crate and rustfmt. The two golden boxes now agree with Pandoc 3.15 block for block, and left the list of samples compared loosely. The property test of the codec failed on two bodies with stray fences, which led to the second change. The whole application is checked by CI on the pull request.
+
+**Next step.** The Footnotes module of wave 14-1.
 
 ## Milestone 15, lane 15-A: import of a NEO library (2026-12-27)
 
@@ -2771,13 +2783,12 @@ Requirement IDs: IMP-04, FR-34 (in part), ADR-07, AD-11. Scope: `docs/specs/lp-2
 - *Again and again.* The identifiers follow from the names in NEO. A second import adds only new books. Each book appears with one rename, so a stop or a failure leaves whole books only.
 - *Interface.* Import From NEO… in the New menu of the library, a question with the number of books, progress with Stop, and the report with Copy Report. English and Italian.
 - *Format.* The new folder `imported/` is an addition: books of format version 2 stay as they are, and an older build ignores it. Backups and the copy to another library folder hold it. `loose/` is written for the first time, in the form agreed with the Corkboard lane.
-- *LitRPG box.* It is read as one piece now, which closes the known limit of the format freeze.
 - *New dependency:* `serde_json`, because the files of NEO are JSON.
 - Two source checks changed: the one that forbade the name of the `loose/` folder is gone, because this milestone writes it; the one that forbids the vocabulary of a removed store leaves out the import, which reads the field names of NEO.
 
 **Decisions assumed** (reversible). The whole library is imported, with no choice of books. Snapshots arrive as taken by the author, so none is removed after 30 days. A page book of a bound shelf becomes a book of its own; the cover of one is kept as files. Sketches are not part of a snapshot here. Words are counted by the rules of Stesura on both sides, so a total can differ from the one NEO shows.
 
-**Evidence.** Development container, debug build, synthetic data: 1281 core tests with 3 of the long book, 461 application unit tests, the application smoke of the default build against its golden file, Clippy with `-D warnings`, rustfmt and the Python contract tests. An invented library with one of everything arrives with equal counts, and its folder is the same byte for byte afterwards. A book with doubled identifiers, control characters and broken lists arrives too; writing that test found a doubled sketch that was lost and an indented line of verse in bold that did not come back, both fixed. The other builds, the Italian smoke and the keyboard smoke are left to CI.
+**Evidence.** Development container, debug build, synthetic data: 1281 core tests with 3 of the long book, 461 application unit tests, the application smoke of the default build against its golden file, Clippy with `-D warnings`, rustfmt and the Python contract tests, before main was joined; the core tests and Clippy again after it. An invented library with one of everything arrives with equal counts, and its folder is the same byte for byte afterwards. A book with doubled identifiers, control characters and broken lists arrives too; writing that test found a doubled sketch that was lost and an indented line of verse in bold that did not come back, both fixed. The other builds, the Italian smoke and the keyboard smoke are left to CI.
 
 **Mockup check.** No mockup shows the import: recorded as "no mockup" and as a `CANON GAP` in the bible (6.6). The question and the report were captured from the debug build under Xvfb, in English (dark) and Italian (light), and looked at. The progress dialog was not captured: a small library ends before it can be seen.
 

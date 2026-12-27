@@ -18,6 +18,7 @@ mod parse;
 mod performance;
 #[cfg(test)]
 mod properties;
+pub(crate) mod segments;
 mod serialise;
 
 pub(crate) use canonical::canonical_block;

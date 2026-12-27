@@ -532,12 +532,12 @@ mod tests {
     /// Chapter goldens whose unknown blocks Pandoc segments differently from the
     /// codec, with the reason. The codec cuts blocks at a blank line and keeps what
     /// it does not understand whole; Pandoc reads a footnote definition into the
-    /// note, a fence across blank lines, an indented line as code and a CRLF blank
+    /// note, an indented line as code and a CRLF blank
     /// line as two paragraphs. Their typed blocks are still compared in order, and
     /// each unknown block stands for any number of Pandoc blocks
     /// ([check_model_regions]). [region_goldens_differ_under_the_strict_rule] fails
     /// when an entry conforms block for block, so the list cannot go stale.
-    const REGION_GOLDENS: [(&str, &str); 4] = [
+    const REGION_GOLDENS: [(&str, &str); 3] = [
         (
             "foreign_crlf",
             "Pandoc splits a CRLF blank line into two paragraphs, the codec keeps one unknown block",
@@ -545,10 +545,6 @@ mod tests {
         (
             "foreign_footnote",
             "a footnote definition is not a Pandoc block, it becomes the note of the paragraph",
-        ),
-        (
-            "foreign_litrpg_fence",
-            "a blank line inside a fence splits two unknown blocks, Pandoc reads one code block",
         ),
         (
             "foreign_screenplay",

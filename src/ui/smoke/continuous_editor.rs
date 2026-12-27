@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::glib;
-use stesura_core::manuscript::{BlockKind, Mark, MarkRun};
+use stesura_core::manuscript::{Mark, MarkRun};
 use stesura_core::page_kind::{ChapterKind, PageRole};
 use stesura_core::page_look::PageLook;
 use stesura_core::storage::{DeviceSettings, Library};
@@ -366,7 +366,13 @@ pub(super) fn end_group(editor: &BookEditor) {
 }
 
 /// Turns the module `feature` on or off, as its switch in Preferences does.
-#[cfg(any(feature = "cards", feature = "footnotes", feature = "page-views"))]
+#[cfg(any(
+    feature = "cards",
+    feature = "chapter-notes",
+    feature = "footnotes",
+    feature = "page-views",
+    feature = "poetry"
+))]
 pub(super) fn switch_feature(rig: &Rig, editor: Option<&BookEditor>, feature: &str, on: bool) {
     let hosts = editor.map(|editor| editor.page().hosts.clone());
     let context = crate::ui::feature_state::ToggleContext {
@@ -1013,7 +1019,7 @@ fn formatting_and_enter_gestures(app: &adw::Application) {
     );
     assert!(!editor.view().buffer().iter_at_offset(1).has_tag(&bold));
 
-    // Flush and poetry on a paragraph, and back; each is one entry.
+    // Flush on a paragraph, and back, is one entry.
     place_caret(&editor, 12);
     let kind = |editor: &BookEditor| {
         editor
@@ -1029,12 +1035,7 @@ fn formatting_and_enter_gestures(app: &adw::Application) {
     act(&rig.window, "flush");
     let flushed = kind(&editor);
     assert_ne!(flushed, plain, "flush changes the paragraph");
-    end_group(&editor);
-    act(&rig.window, "poetry");
-    assert!(matches!(kind(&editor), BlockKind::StanzaLine { .. }));
-    assert_agree(&editor, "poetry");
-    act(&rig.window, "undo");
-    assert_eq!(kind(&editor), flushed);
+    assert_agree(&editor, "flush");
     act(&rig.window, "undo");
     assert_eq!(kind(&editor), plain);
     assert_agree(&editor, "undo of the block styles");
@@ -1739,7 +1740,7 @@ fn shortcuts_and_actions(app: &adw::Application) {
     for entry in SHORTCUTS.iter() {
         let name = entry.action.strip_prefix("win.").expect("a window action");
         // An optional module adds its actions when it is turned on, and here it is off.
-        let is_of_a_module = ["focus-mode", "typewriter-scrolling"].contains(&name);
+        let is_of_a_module = ["focus-mode", "poetry", "typewriter-scrolling"].contains(&name);
         assert_eq!(
             rig.window.lookup_action(name).is_some(),
             !is_of_a_module,

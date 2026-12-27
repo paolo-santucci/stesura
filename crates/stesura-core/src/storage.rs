@@ -46,6 +46,7 @@ mod page_file;
 mod progress;
 mod root;
 mod settings_file;
+mod settled_features;
 mod shelf_zoom;
 mod shelves_file;
 mod snapshots;

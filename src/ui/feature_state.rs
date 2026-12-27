@@ -53,8 +53,13 @@ impl FeatureState {
     /// Reads `library.toml` and registers the actions of the enabled features.
     ///
     /// A read error keeps the default state, so that the books still open, and
-    /// is returned for the caller to report. Nothing is written, so a damaged
+    /// is returned for the caller to report. Nothing is written then, so a damaged
     /// file is never replaced.
+    ///
+    /// The features that every book once had get their flag here, the first time this
+    /// build opens the library (OPT-01). The flag is stored at once: later a new library
+    /// would look like one from before. A flag that cannot be stored counts for as long
+    /// as the window is open, and is logged.
     pub(super) fn new(
         library: &Library,
         window: &adw::ApplicationWindow,
@@ -71,11 +76,25 @@ impl FeatureState {
         app: &adw::Application,
         modules: &'static [ModuleUi],
     ) -> (Rc<Self>, Option<Error>) {
-        let (stored, error) = match library.library_state() {
-            Ok(stored) => (stored, None),
+        let registry = FeatureRegistry::compiled();
+        let read = library.library_state().and_then(|mut stored| {
+            let is_changed = library.settle_features(&mut stored, &registry)?;
+            Ok((stored, is_changed))
+        });
+        let (stored, error) = match read {
+            Ok((mut stored, is_changed)) => {
+                if is_changed {
+                    if let Err(error) = library.save_library_state(&mut stored) {
+                        glib::g_warning!(
+                            "stesura",
+                            "the switches of this library could not be stored: {error:?}"
+                        );
+                    }
+                }
+                (stored, None)
+            }
             Err(error) => (LibraryState::default(), Some(error)),
         };
-        let registry = FeatureRegistry::compiled();
         let platform = Platform::GnomeDesktop;
         let actions =
             feature_actions::register(window, app, &registry, stored.features(), platform);
@@ -136,7 +155,14 @@ impl FeatureState {
     /// Re-reads `library.toml` after an `ExternalChange` and adopts it. A read
     /// that fails too leaves the stored state as it was, and is logged.
     fn refresh_from_disk(&self, context: &ToggleContext<'_>) {
-        match context.library.library_state() {
+        let read = context.library.library_state().and_then(|mut fresh| {
+            // Stored with the next switch the author uses.
+            context
+                .library
+                .settle_features(&mut fresh, &self.registry)?;
+            Ok(fresh)
+        });
+        match read {
             Ok(fresh) => self.adopt(fresh, context, None),
             Err(error) => glib::g_warning!(
                 "stesura",

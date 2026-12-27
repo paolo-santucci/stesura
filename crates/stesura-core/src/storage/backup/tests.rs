@@ -78,6 +78,16 @@ fn an_unpacked_backup_is_the_library_it_came_from() {
     let (root, library, id) = fixture();
     let other = library.create("Altro", "it-IT").unwrap();
     fs::write(root.path().join("library.toml"), "schema_version = 1\n").unwrap();
+    // What an import kept, of the library and of a book.
+    let kept = [
+        Path::new("imported/neo-a/x.png").to_path_buf(),
+        Path::new(BOOKS).join(id.to_string()).join("imported/neo/a"),
+    ];
+    for file in &kept {
+        let file = root.path().join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "x").unwrap();
+    }
     let archive = back_up(&library, 26);
     assert_eq!(
         archive.file_name().unwrap(),
@@ -85,6 +95,9 @@ fn an_unpacked_backup_is_the_library_it_came_from() {
     );
 
     let (restored_root, restored) = unpack(&archive);
+    for file in &kept {
+        assert!(restored_root.path().join(file).is_file(), "{file:?}");
+    }
     for id in [id, other.manifest.book.id] {
         let (before, after) = (library.load(id).unwrap(), restored.load(id).unwrap());
         assert_eq!(after.manifest, before.manifest);

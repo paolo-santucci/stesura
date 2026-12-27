@@ -21,6 +21,7 @@ book without Stesura.
   page.toml             the size of the page
   custom-words.toml     the words you added to the spell check, and its language
   books/<book-uuid>/    one folder for each book
+  imported/             what an import kept because Stesura has no place for it
 ```
 
 You choose the folder at the first start; Stesura proposes `Stesura` in your
@@ -45,6 +46,7 @@ books/<book-uuid>/
   darlings/<darling-uuid>.md      a passage you cut and kept
   loose/<uuid>.md                 a section or chapter parked outside the manuscript
   history/<time>-<code>/          a snapshot: the book as it was at that moment
+  imported/                       originals that an import kept
 ```
 
 - **All manuscript prose is in `manuscript/`.** The other folders hold what
@@ -53,8 +55,9 @@ books/<book-uuid>/
   or reordering chapters changes `book.toml`, not the file names.
 - **One file per item** keeps conflicts small when a tool such as Syncthing
   copies the library between computers.
-- **`loose/` is part of the format but not yet written.** No operation creates a
-  loose card yet (it belongs to its own milestone); Stesura reads no file there.
+- **`loose/` is written only by the import from NEO** until the Corkboard has its own
+  milestone. Stesura shows no loose card yet, and keeps the files as they are.
+- **`imported/` holds originals.** See "Imported from NEO" below.
 
 You may also see `.deleted-<chapter-uuid>.toml` (the record of a deleted
 chapter), `conflicts/` (versions kept after an interrupted save met an outside
@@ -288,12 +291,13 @@ Elisa trova il biglietto e capisce di essere seguita.
 | `sections/` | Data about the section, such as tags | The sketch of the section (its card note), **not** its prose |
 | `notes/` | What the note refers to (book, chapter, section or point) and its order | The note |
 | `darlings/` | Where the passage came from: chapter, section and nearby words | The cut passage |
-| `loose/` | `kind` (`"section"` or `"chapter"`), order, and the title of a chapter | The parked prose |
+| `loose/` | `kind` (`"section"` or `"chapter"`), order, and of a chapter the title and, when it is not a plain one, `page` with a kind of page | The parked prose |
 
 - The identifier links a section to its file: `#s-0b9f…` in the chapter is
   `sections/0b9f….md`. The file exists only if there is something to store.
 - A parked section keeps its identifier, so its file in `sections/` stays valid.
-  Loose cards do not count as words and are not exported.
+  Loose cards do not count as words and are not exported. The sketch of a parked
+  section is in `sections/` under its identifier; that of a parked chapter is a note.
 - A Darling leaves no mark in the chapter it came from.
 - A section file has `schema_version` and, when the author closed the sketch shown
   beside the text of the section, `dismissed = true`; its identifier is the file
@@ -398,6 +402,27 @@ To restore a backup, unpack it into an empty folder: the result is a library.
 
 An archive whose name ends in `-incomplete` lacks the files that could not be read
 that day. These are counted apart, so they never push out a complete one.
+
+## Imported from NEO
+
+Import From NEO copies a library of NEO and only reads it. A book gets the same
+identifier every time, so a book that is already here is never imported twice.
+
+What Stesura has no place for is kept as NEO wrote it and never changes:
+
+```text
+books/<book-uuid>/imported/neo/
+  book.json             everything NEO knew of the book, word goals and daily counts included
+  chapters/<name>.html  a page that did not arrive whole, or that the book did not list
+  snapshots/<name>/     the same for a page of a snapshot
+  …                     cover pictures, and any list or notes page with something left over
+<library>/imported/
+  neo-<folder>/         a whole book that cannot be one here yet, such as a screenplay
+  neo-library-<code>/   library.json: shelves, pen names and preferences
+```
+
+Backups hold these folders. You can delete them when you no longer need the originals:
+Stesura does not read them.
 
 ## Reading a book without Stesura
 

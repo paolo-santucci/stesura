@@ -328,6 +328,12 @@ fn new_menu() -> gtk::MenuButton {
         &gettext("New Shelf…"),
         "library.new-shelf",
     ));
+    let sources = gio::Menu::new();
+    sources.append_item(&keys::menu_item(
+        &gettext("Import From NEO…"),
+        "library.import-neo",
+    ));
+    menu.append_section(None, &sources);
     let button = gtk::MenuButton::builder()
         .icon_name("list-add-symbolic")
         .menu_model(&menu)

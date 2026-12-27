@@ -2597,9 +2597,11 @@ Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-1
 
 **With the look of the page (PR #80), 2026-12-27.** The two lanes met in the composition of the PDF, the page views and the heads. The drop cap opens only the pages of the story: a Dedication, a Copyright page or a Part has none, on the screen and in the PDF. "Chapter titles only" holds for every page with a title. Tests: `only_the_pages_of_the_story_have_the_initial`, `a_page_outside_the_story_has_no_initial`. The place of a character on the pages is now the nearest pixel, not the one before: a line a hair short of a whole pixel made the smoke of the drop cap fail.
 
+**Two menus without their last entries, 2026-12-27.** Captures taken again after the merge showed the menu of a row without "Move to Darlings": its items were built again at each opening, and GTK kept a height too small for them. The list of Page Kind… had the same defect from the second time on. The items of the row menu stay as they are, and the list is a new popover each time; the smoke `the_list_of_kinds_opens_whole_each_time` opens it three times. Mockups 06, 07 and 08 were captured again on the joined build, with the same results as below.
+
 **With the bookshelf (PR #76), 2026-12-27.** The words under a cover counted every page, so they would have differed from the open book. `Library::book_words` counts the story only; red first with `the_words_of_a_book_are_those_of_its_story` (5 for 3).
 
-**A defect found by the keyboard smoke.** On a Part the menu of a row gave the focus to the entry for the numbers, which had just appeared, instead of Rename, so the arrow keys started from the wrong place. The menu now builds its items each time it opens. The new step failed before (the keys reached Move to Darlings) and passes now.
+**A defect found by the keyboard smoke.** On a Part the menu of a row gave the focus to the entry for the numbers, which had just appeared, instead of Rename, so the arrow keys started from the wrong place. The menu now gives the focus to its first item. The new step failed before (the keys reached Move to Darlings) and passes now.
 
 **Decisions assumed** (`CANON GAP` in the bible, 6.3): where the list of Page Kind… opens; the item for the numbers of the Parts; the look of the Contents and of centred pages.
 

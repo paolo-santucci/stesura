@@ -35,6 +35,7 @@ pub(super) fn run_all() {
     empty_pages_have_their_sheets(&app);
     the_contents_follow_the_titles(&app);
     a_page_of_another_kind_keeps_its_text(&app);
+    the_list_of_kinds_opens_whole_each_time(&app);
     parts_number_the_chapters(&app);
     the_pane_shows_the_row_of_a_new_page(&app);
     assert_no_toolkit_warnings();
@@ -171,6 +172,36 @@ fn a_page_of_another_kind_keeps_its_text(app: &adw::Application) {
     assert!(!is_centred(&editor, 0), "Undo gives the look back");
     assert_eq!(buffer_text(&editor), "uno\ndue");
     assert_agree(&editor, "another kind");
+    drop(editor);
+    rig.finish();
+}
+
+/// The list shows its last kinds the second time too, without a scroll.
+fn the_list_of_kinds_opens_whole_each_time(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["uno", "due"]);
+    let area = &editor.page().area;
+    for time in 1..=3 {
+        act(&rig.window, "page-kind");
+        let open = || {
+            let mut found = descendants(area.upcast_ref()).into_iter();
+            found.find(|child| child.widget_name() == "page-kinds" && child.is_mapped())
+        };
+        wait_until("the list of kinds", || open().is_some());
+        settle();
+        let list = open().and_downcast::<gtk::Popover>().expect("a popover");
+        let mut inside = descendants(list.upcast_ref()).into_iter();
+        let scrolled = inside.find_map(|child| child.downcast::<gtk::ScrolledWindow>().ok());
+        let scroll = scrolled.expect("the items").vadjustment();
+        assert!(
+            scroll.upper() <= scroll.page_size(),
+            "time {time}: {} of {} shown",
+            scroll.page_size(),
+            scroll.upper()
+        );
+        list.popdown();
+        wait_until("the list is closed", || open().is_none());
+    }
     drop(editor);
     rig.finish();
 }

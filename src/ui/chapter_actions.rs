@@ -30,7 +30,7 @@
 //! the next change of the session: any other chapter command and any change of
 //! the buffer, so its Undo always reverts the delete and never later typing.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
@@ -295,8 +295,8 @@ pub(super) struct ChapterActions {
     /// The chapter the rename popover is open for.
     renaming: Cell<Option<Uuid>>,
     popover: RenamePopover,
-    /// "Page Kind…", filled each time it opens.
-    kinds: gtk::PopoverMenu,
+    /// "Page Kind…", as it opened the last time.
+    kinds: RefCell<Option<gtk::PopoverMenu>>,
     actions: Vec<(&'static str, gio::SimpleAction)>,
 }
 
@@ -366,7 +366,7 @@ impl ChapterActions {
                 render,
                 renaming: Cell::new(None),
                 popover,
-                kinds: kinds_popover(editor),
+                kinds: RefCell::default(),
                 actions,
             }
         });
@@ -564,11 +564,16 @@ impl ChapterActions {
         let menu = page_menu::kinds_menu(&action, |kind| {
             kind != ChapterKind::Contents || can_be_contents
         });
-        self.kinds.set_menu_model(Some(&menu));
+        // A new popover each time: one that gets other items keeps a height that does
+        // not show them all.
+        let popover = kinds_popover(&editor, &menu);
         if let Some(place) = heading_place(&editor, &situation) {
-            self.kinds.set_pointing_to(Some(&place));
+            popover.set_pointing_to(Some(&place));
         }
-        self.kinds.popup();
+        popover.popup();
+        if let Some(last) = self.kinds.replace(Some(popover)) {
+            last.unparent();
+        }
     }
 
     /// Opens the rename popover at `place` with the title `chapter` has now.
@@ -660,15 +665,19 @@ fn heading_place(editor: &BookEditor, situation: &Situation) -> Option<gtk::gdk:
 }
 
 /// The popover of "Page Kind…", which gives the focus back to the page.
-fn kinds_popover(editor: &Rc<BookEditor>) -> gtk::PopoverMenu {
+fn kinds_popover(editor: &Rc<BookEditor>, menu: &gio::Menu) -> gtk::PopoverMenu {
     let area = &editor.page().area;
-    let popover = gtk::PopoverMenu::from_model(None::<&gio::Menu>);
+    let popover = gtk::PopoverMenu::from_model(Some(menu));
     popover.set_parent(area);
     popover.set_widget_name("page-kinds");
     popover.update_property(&[gtk::accessible::Property::Label(&gettext("Page Kind"))]);
     area.connect_destroy({
-        let popover = popover.clone();
-        move |_| popover.unparent()
+        let popover = popover.downgrade();
+        move |_| {
+            if let Some(popover) = popover.upgrade() {
+                popover.unparent();
+            }
+        }
     });
     let editor = Rc::downgrade(editor);
     popover.connect_closed(move |_| {

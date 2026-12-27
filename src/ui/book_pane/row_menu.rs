@@ -85,14 +85,30 @@ impl RowMenu {
 
     /// Pops the menu up, pointing at `rect` in the coordinates of the parent.
     pub(super) fn popup_at(&self, rect: &gdk::Rectangle) {
-        // GTK focuses the first item by its place, and an item that was hidden
-        // when the menu was last open has none yet: it would take the focus from
-        // Rename. New items start equal, so the first one has it.
-        self.popover.set_menu_model(None::<&gtk::gio::MenuModel>);
-        self.popover.set_menu_model(Some(self.host.model()));
         self.popover.set_pointing_to(Some(rect));
         self.popover.popup();
+        // GTK chooses the item to focus by its place, and one that was hidden when
+        // the menu was last open has none yet: it would take the focus from Rename.
+        if let Some(first) = first_item(self.popover.upcast_ref()) {
+            first.grab_focus();
+        }
     }
+}
+
+/// The first item of the menu that is there to use, in the order of the model.
+fn first_item(parent: &gtk::Widget) -> Option<gtk::Widget> {
+    let mut next = parent.first_child();
+    // Depth first: the items are inside the sections of the menu.
+    while let Some(child) = next {
+        if child.css_name() == "modelbutton" && child.is_visible() && child.is_sensitive() {
+            return Some(child);
+        }
+        if let Some(found) = first_item(&child) {
+            return Some(found);
+        }
+        next = child.next_sibling();
+    }
+    None
 }
 
 #[cfg(test)]

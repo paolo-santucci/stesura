@@ -81,6 +81,7 @@ pub use load_report::{
 pub use look_file::DeviceSettings;
 pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub(crate) use progress::ImportedProgress;
 pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub(crate) use snapshots::ImportedSnapshot;

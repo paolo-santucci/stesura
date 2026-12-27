@@ -1,7 +1,7 @@
 //! Go to popover: a search entry over the chapters and the other places of a book.
 //!
-//! The popover takes chapters in book order as plain `(Uuid, String)` values,
-//! id and stored title, and after them the places other modules offer
+//! The popover takes the pages in book order as plain values, id, role and
+//! stored title, and after them the places other modules offer
 //! ([`GoToPlace`]): placeholders and notes. It reports the choice through a
 //! callback. Wiring the `win.go-to` action is done by the window.
 
@@ -14,6 +14,7 @@ use gtk::prelude::*;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
+use stesura_core::page_kind::PageRole;
 use uuid::Uuid;
 
 /// First and last code point of the Unicode block of combining diacritical
@@ -25,8 +26,8 @@ const COMBINING_MARKS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
 pub(crate) struct Match {
     /// The chapter the row jumps to.
     pub(crate) id: Uuid,
-    /// The number of the chapter, from 1.
-    pub(crate) number: usize,
+    /// The number of the chapter, from 1; `None` for a page without one.
+    pub(crate) number: Option<usize>,
     /// The text shown in the row; the translated "Untitled chapter" when the
     /// chapter has no title.
     pub(crate) title: String,
@@ -69,15 +70,15 @@ fn matched_part(title: &str, needle: &str) -> Option<Range<usize>> {
 /// first, then the others; each group keeps the order of `chapters`. An empty
 /// query matches every chapter. A chapter with an empty title is matched, and
 /// shown, as the translated "Untitled chapter".
-pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, String)]) -> Vec<Match> {
+pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, PageRole, String)]) -> Vec<Match> {
     let needle = fold(query.trim());
     let mut prefix_matches = Vec::new();
     let mut other_matches = Vec::new();
     // Walk the chapters once in book order, sorting each hit into the
     // prefix or the substring group so both groups stay stable.
-    for (index, (id, title)) in chapters.iter().enumerate() {
-        let number = index + 1;
-        let title = chapter_label::list_title(Some(title));
+    for (id, role, title) in chapters {
+        let number = chapter_label::list_number(*role);
+        let title = chapter_label::list_title(*role, Some(title));
         let folded = fold(&title);
         let hit = Match {
             id: *id,
@@ -85,7 +86,8 @@ pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, String)]) -> Vec<Matc
             matched: matched_part(&title, &needle),
             title,
         };
-        if folded.starts_with(&needle) || number.to_string() == needle {
+        if folded.starts_with(&needle) || number.is_some_and(|number| number.to_string() == needle)
+        {
             prefix_matches.push(hit);
         } else if folded.contains(&needle) {
             other_matches.push(hit);
@@ -123,7 +125,7 @@ pub(crate) struct GoToPopover {
     entry: gtk::SearchEntry,
     list: gtk::ListBox,
     pages: gtk::Stack,
-    chapters: Rc<RefCell<Vec<(Uuid, String)>>>,
+    chapters: Rc<RefCell<Vec<(Uuid, PageRole, String)>>>,
     places: Rc<RefCell<Vec<GoToPlace>>>,
     shown: Rc<RefCell<Vec<Choice>>>,
 }
@@ -250,7 +252,11 @@ impl GoToPopover {
 
     /// Replaces the chapters offered, in book order, and the places listed after
     /// them, and refreshes the list.
-    pub(crate) fn set_entries(&self, chapters: Vec<(Uuid, String)>, places: Vec<GoToPlace>) {
+    pub(crate) fn set_entries(
+        &self,
+        chapters: Vec<(Uuid, PageRole, String)>,
+        places: Vec<GoToPlace>,
+    ) {
         *self.chapters.borrow_mut() = chapters;
         *self.places.borrow_mut() = places;
         self.refresh();
@@ -267,8 +273,10 @@ impl GoToPopover {
         self.list.remove_all();
         let mut shown = Vec::with_capacity(found.len());
         for hit in found {
+            let figure = hit.number.map(|number| number.to_string());
+            let figure = figure.unwrap_or_default();
             let words = title_label(&hit.title, hit.matched.as_ref());
-            self.list.append(&line(&hit.number.to_string(), &words));
+            self.list.append(&line(&figure, &words));
             shown.push(Choice::Chapter(hit.id));
         }
         for (place, matched) in match_places(&query, &self.places.borrow()) {
@@ -336,18 +344,40 @@ fn line(number: &str, words: &impl IsA<gtk::Widget>) -> gtk::Box {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stesura_core::page_kind::{page_roles, ChapterKind};
 
-    fn chapters(titles: &[&str]) -> Vec<(Uuid, String)> {
-        titles
-            .iter()
-            .map(|title| (Uuid::new_v4(), (*title).to_owned()))
+    fn pages(pages: &[(ChapterKind, &str)]) -> Vec<(Uuid, PageRole, String)> {
+        let roles = page_roles(pages.iter().map(|(kind, _)| *kind), false);
+        roles
+            .into_iter()
+            .zip(pages)
+            .map(|(role, (_, title))| (Uuid::new_v4(), role, (*title).to_owned()))
             .collect()
     }
 
-    fn titles_of(found: &[Match], source: &[(Uuid, String)]) -> Vec<String> {
+    fn chapters(titles: &[&str]) -> Vec<(Uuid, PageRole, String)> {
+        let all: Vec<_> = titles.iter().map(|t| (ChapterKind::Chapter, *t)).collect();
+        pages(&all)
+    }
+
+    #[test]
+    fn a_page_without_a_number_is_found_by_what_it_is() {
+        let source = pages(&[
+            (ChapterKind::Dedication, ""),
+            (ChapterKind::Part, "Harbour"),
+            (ChapterKind::Chapter, "Ferry"),
+        ]);
+        let found = match_titles("dedic", &source);
+        assert_eq!((found.len(), &*found[0].title), (1, "Dedication"));
+        // The number is that of the chapter, not of the Part.
+        let found = match_titles("1", &source);
+        assert_eq!((found.len(), &*found[0].title), (1, "Ferry"));
+    }
+
+    fn titles_of(found: &[Match], source: &[(Uuid, PageRole, String)]) -> Vec<String> {
         found
             .iter()
-            .map(|m| source.iter().find(|(id, _)| *id == m.id).unwrap().1.clone())
+            .map(|m| source.iter().find(|page| page.0 == m.id).unwrap().2.clone())
             .collect()
     }
 
@@ -400,7 +430,7 @@ mod tests {
         let source = chapters(&["Arrival", "Middle", "End"]);
         let found = match_titles("2", &source);
         assert_eq!(titles_of(&found, &source), ["Middle"]);
-        assert_eq!((found[0].number, &found[0].matched), (2, &None));
+        assert_eq!((found[0].number, &found[0].matched), (Some(2), &None));
     }
 
     #[test]

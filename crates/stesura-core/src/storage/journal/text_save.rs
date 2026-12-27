@@ -214,8 +214,7 @@ pub(super) fn build_document_intent(
                 &mut SectionId::new,
             );
             if !assigned.is_empty() {
-                let identified =
-                    ChapterDocument::new(chapter.id(), chapter.title().map(str::to_owned), body);
+                let identified = chapter.with_body(body)?;
                 after = serialise_chapter(&identified);
                 *document
                     .chapter_mut(chapter.id())

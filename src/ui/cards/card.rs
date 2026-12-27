@@ -15,6 +15,7 @@ use gettextrs::{gettext, ngettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, graphene, gsk, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
+use stesura_core::page_kind::PageRole;
 
 use crate::ui::chapter_label;
 use crate::ui::outline_list::{chapter_prompt, section_prompt, word_count};
@@ -274,8 +275,9 @@ impl Card {
         }
     }
 
-    /// Shows `chapter`, the one with this number, on the card of a chapter.
-    pub(super) fn show_chapter(&self, index: usize, chapter: &OutlineChapter) {
+    /// Shows `chapter` on the card of a chapter. A page that is not numbered has the
+    /// name of its kind in the place of the number (ROW-04).
+    pub(super) fn show_chapter(&self, chapter: &OutlineChapter) {
         self.line.set(Line::Chapter(chapter.id));
         let words = word_count(chapter.words);
         let count = u32::try_from(chapter.sections.len()).unwrap_or(u32::MAX);
@@ -288,7 +290,7 @@ impl Card {
                 .replace("{sections}", &sections)
                 .replace("{words}", &words)
         };
-        let name = chapter_label::numbered(index);
+        let name = chapter_label::name(chapter.role);
         if let Head::Chapter {
             number,
             words: length,
@@ -296,7 +298,10 @@ impl Card {
             ..
         } = &self.head
         {
-            number.set_label(&index.to_string());
+            number.set_label(&match chapter_label::list_number(chapter.role) {
+                Some(figure) => figure.to_string(),
+                None => name.clone(),
+            });
             // As in NEO, a chapter without words has nothing there.
             length.set_label(if chapter.words == 0 { "" } else { &words });
             let text = chapter.title.as_deref().unwrap_or_default();
@@ -305,13 +310,16 @@ impl Card {
                 .text()
                 .update_property(&[gtk::accessible::Property::Label(&name)]);
         }
+        // Only a page of the story has sections.
+        self.section_button
+            .set_visible(chapter.role.kind.tells_story());
         self.show_heading(self.root.has_css_class("open"));
         self.sketch.load(&chapter.sketch, &chapter_prompt(chapter));
         self.name(&name, &counts);
     }
 
-    /// Shows `section` of the chapter with this number on the card of a section.
-    pub(super) fn show_section(&self, chapter: usize, section: &OutlineSection) {
+    /// Shows `section` of `chapter` on the card of a section.
+    pub(super) fn show_section(&self, chapter: PageRole, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
         let counts = word_count(section.words);
         self.foot.set_label(&counts);

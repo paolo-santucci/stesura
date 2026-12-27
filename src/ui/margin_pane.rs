@@ -8,6 +8,7 @@ use super::hosts::margin_host::MarginHost;
 use super::style;
 use gettextrs::{ngettext, pgettext};
 use gtk::prelude::*;
+use stesura_core::page_kind::PageRole;
 
 /// The lines the pane shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,14 +22,14 @@ pub(crate) struct MarginText {
 }
 
 impl MarginText {
-    /// Builds the lines for chapter `number` with `title` and `words` words.
-    pub(crate) fn new(number: usize, title: &str, words: usize) -> Self {
+    /// Builds the lines for the page `role` with `title` and `words` words.
+    pub(crate) fn new(role: PageRole, title: &str, words: usize) -> Self {
         // The plural rule takes a u32; a larger count only needs the plural form.
         let plural_count = u32::try_from(words).unwrap_or(u32::MAX);
         Self {
             heading: pgettext("pane heading", "Margin · {chapter}")
-                .replace("{chapter}", &chapter_label::numbered(number)),
-            title: chapter_label::list_title(Some(title)),
+                .replace("{chapter}", &chapter_label::name(role)),
+            title: chapter_label::list_title(role, Some(title)),
             words: ngettext("{count} word", "{count} words", plural_count)
                 .replace("{count}", &words.to_string()),
         }
@@ -106,9 +107,9 @@ impl MarginPane {
         self.root.append(row);
     }
 
-    /// Shows the caret chapter's `number`, `title` (empty for untitled) and `words`.
-    pub(crate) fn refresh(&self, number: usize, title: &str, words: usize) {
-        let text = MarginText::new(number, title, words);
+    /// Shows what the caret's page is (`role`), its `title` (empty for untitled) and `words`.
+    pub(crate) fn refresh(&self, role: PageRole, title: &str, words: usize) {
+        let text = MarginText::new(role, title, words);
         self.heading.set_label(&text.heading);
         self.title.set_label(&text.title);
         self.words.set_label(&text.words);
@@ -118,17 +119,26 @@ impl MarginPane {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stesura_core::page_kind::ChapterKind;
+
+    fn chapter(number: usize) -> PageRole {
+        PageRole {
+            kind: ChapterKind::Chapter,
+            number: Some(number),
+            is_alone: false,
+        }
+    }
 
     #[test]
     fn untitled_chapter_shows_the_placeholder_and_zero_words() {
-        let text = MarginText::new(1, "", 0);
+        let text = MarginText::new(chapter(1), "", 0);
         assert_eq!(text.title, "Untitled chapter");
         assert_eq!(text.words, "0 words");
     }
 
     #[test]
     fn titled_chapter_shows_its_title_and_singular_words() {
-        let text = MarginText::new(3, "Arrival", 1);
+        let text = MarginText::new(chapter(3), "Arrival", 1);
         assert_eq!(text.heading, "Margin \u{b7} Chapter 3");
         assert_eq!(text.title, "Arrival");
         assert_eq!(text.words, "1 word");

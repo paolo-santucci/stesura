@@ -177,15 +177,18 @@ impl NoteTools {
         };
         let session = editor.session().borrow();
         let manuscript = session.manuscript();
+        let roles = manuscript.page_roles();
         let chapters = manuscript.chapters().iter().map(|chapter| chapter.id());
+        let chapters = chapters.zip(roles);
         let pages = std::iter::once(None).chain(chapters.map(Some));
         let mut places = Vec::new();
-        for (number, page) in pages.enumerate() {
+        for page in pages {
             let detail = match page {
-                Some(_) => pgettext("a place in the book", "Note · {chapter}")
-                    .replace("{chapter}", &chapter_label::numbered(number)),
+                Some((_, role)) => pgettext("a place in the book", "Note · {chapter}")
+                    .replace("{chapter}", &chapter_label::name(role)),
                 None => gettext("Book note"),
             };
+            let page = page.map(|(id, _)| id);
             for note in manuscript.page_notes(page) {
                 let weak = Rc::downgrade(self);
                 let subject = NoteSubject {
@@ -321,15 +324,14 @@ impl NoteTools {
         let manifest = session.manifest();
         let caret = self.chapter.get();
         let index = manifest.chapters.iter().position(|c| c.id == caret);
-        let number = chapter_label::numbered(index.unwrap_or(0) + 1);
         let title = index.and_then(|index| manifest.chapters[index].title.as_deref());
-        let place = match page {
-            Some(_) => number,
-            None => gettext("Book"),
-        };
-        let heading = match page {
-            Some(_) => chapter_label::list_title(title),
-            None => manifest.book.title.clone(),
+        let role = page.and_then(|_| session.manuscript().role_of(caret));
+        let (place, heading) = match role {
+            Some(role) => (
+                chapter_label::name(role),
+                chapter_label::list_title(role, title),
+            ),
+            None => (gettext("Book"), manifest.book.title.clone()),
         };
         let kicker = pgettext("heading of a notes page", "Notes · {place}");
         self.layer

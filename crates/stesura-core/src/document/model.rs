@@ -7,6 +7,7 @@
 //! only by the parser.
 
 use crate::markdown::attributes::{classify, AttributeKind};
+use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -543,20 +544,50 @@ fn record_inline_identifiers(content: &[Inline], seen: &mut SeenIdentifiers) -> 
     Ok(())
 }
 
-/// One chapter: its identity, the title mirrored from the manifest, and its body.
+/// One chapter: its identity, the title and the kind mirrored from the manifest,
+/// and its body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChapterDocument {
     id: Uuid,
     title: Option<String>,
+    kind: ChapterKind,
     body: Body,
 }
 
 impl ChapterDocument {
-    /// Assembles a chapter from an already validated body. The title mirrors the
-    /// manifest and is not validated here.
+    /// Assembles a plain chapter from an already validated body. The title mirrors
+    /// the manifest and is not validated here.
     #[must_use]
     pub fn new(id: Uuid, title: Option<String>, body: Body) -> Self {
-        Self { id, title, body }
+        Self {
+            id,
+            title,
+            kind: ChapterKind::Chapter,
+            body,
+        }
+    }
+
+    /// The same page as one of `kind`.
+    #[must_use]
+    pub fn of_kind(self, kind: ChapterKind) -> Self {
+        Self { kind, ..self }
+    }
+
+    /// The same page with `body` as its text. Every edit of a text ends here.
+    ///
+    /// # Errors
+    /// [`Error::GeneratedContents`] when the page is the Contents and would gain
+    /// text: its list is generated, never written (DOC-04).
+    pub(crate) fn with_body(&self, body: Body) -> Result<Self> {
+        if self.kind == ChapterKind::Contents && body.offsets().len() > self.body.offsets().len() {
+            return Err(Error::GeneratedContents);
+        }
+        Ok(Self {
+            id: self.id,
+            title: self.title.clone(),
+            kind: self.kind,
+            body,
+        })
     }
 
     /// The chapter UUID.
@@ -569,6 +600,12 @@ impl ChapterDocument {
     #[must_use]
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
+    }
+
+    /// What the page is in the book; like the title, it occupies no offsets.
+    #[must_use]
+    pub fn kind(&self) -> ChapterKind {
+        self.kind
     }
 
     /// The chapter body.
@@ -1065,7 +1102,14 @@ mod tests {
         assert_eq!(chapter.id(), id);
         assert_eq!(chapter.title(), Some("One"));
         assert_eq!(chapter.body(), &body);
-        assert_eq!(ChapterDocument::new(id, None, body).title(), None);
+        assert_eq!(ChapterDocument::new(id, None, body.clone()).title(), None);
+        assert_eq!(chapter.kind(), ChapterKind::Chapter);
+        let part = chapter.of_kind(ChapterKind::Part);
+        assert_eq!(
+            (part.kind(), part.title()),
+            (ChapterKind::Part, Some("One"))
+        );
+        assert_eq!(part.with_body(body).unwrap(), part);
     }
 
     #[test]

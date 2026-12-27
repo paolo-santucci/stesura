@@ -16,8 +16,6 @@ use super::structure_face::LineFields;
 /// The chapter of the caret, as the pane shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ChapterSections {
-    /// The number of the chapter in the book, from 1.
-    pub(super) number: usize,
     pub(super) chapter: OutlineChapter,
     /// The index of the section that holds the caret; `None` in the text that is
     /// the chapter's own.

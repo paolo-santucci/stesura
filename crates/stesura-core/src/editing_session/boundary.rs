@@ -4,7 +4,8 @@
 //! no session state. A range that is exactly one separator, reached by Backspace
 //! at the start of a chapter or by Delete at the end of the previous one, has a
 //! [`BoundaryKey`] (OQ-M5-07). A merge that would absorb a titled chapter or a
-//! chapter that opens with a marked section is refused with a typed
+//! chapter that opens with a marked section, or join pages of different kinds, is
+//! refused with a typed
 //! [`BoundaryRefusal`] (OQ-01, OQ-02).
 //!
 //! Callers decide whether to ask: typing over exactly a separator (EC-26) never
@@ -17,6 +18,7 @@ use super::structure::StructuralRequest;
 use super::EditingSession;
 use crate::document::model::SectionMark;
 use crate::manuscript::{Manuscript, Position};
+use crate::page_kind::ChapterKind;
 use crate::storage::Manifest;
 use crate::{Error, Result};
 use uuid::Uuid;
@@ -37,6 +39,9 @@ pub enum BoundaryRefusal {
     TitledChapter,
     /// The chapter that would be absorbed opens with a marked section.
     MarkedSection,
+    /// One of the two is a page of its own, such as a Part or a prologue, not a
+    /// chapter that goes on in the other.
+    OtherKind,
 }
 
 /// What joining two chapters across a separator did.
@@ -139,6 +144,10 @@ pub fn refusal(
         .get(index + 1)
         .filter(|chapter| chapter.id == key.removed)
         .ok_or(Error::InvalidLocation)?;
+    let retained = manifest.chapters[index].kind;
+    if absorbed.kind != ChapterKind::Chapter || !retained.tells_story() {
+        return Ok(Some(BoundaryRefusal::OtherKind));
+    }
     if absorbed.title.is_some() {
         return Ok(Some(BoundaryRefusal::TitledChapter));
     }

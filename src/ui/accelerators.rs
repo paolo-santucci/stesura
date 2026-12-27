@@ -421,6 +421,24 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         section: Section::General,
         overrides_text_view: false,
     },
+    // Focus Mode and typewriter scrolling: the window has the actions while the module
+    // is on.
+    ShortcutEntry {
+        action: "win.focus-mode",
+        accelerators: &["<Primary><Shift>f"],
+        scope: Scope::Window,
+        label: || gettext("Focus Mode"),
+        section: Section::View,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.typewriter-scrolling",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Typewriter Scrolling"),
+        section: Section::View,
+        overrides_text_view: false,
+    },
     ShortcutEntry {
         action: "win.fullscreen",
         accelerators: &["F11"],
@@ -791,6 +809,8 @@ mod tests {
             "win.preferences",
             "win.show-shortcuts",
             "win.about",
+            "win.focus-mode",
+            "win.typewriter-scrolling",
             "win.fullscreen",
             "win.library",
         ];
@@ -885,6 +905,7 @@ mod tests {
             // Take Snapshot has the key.
             "win.snapshots",
             "win.about",
+            "win.typewriter-scrolling",
         ];
         for entry in SHORTCUTS {
             assert_eq!(

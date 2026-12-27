@@ -14,6 +14,8 @@ mod quotes;
 mod sentences;
 
 pub(crate) use quotes::Habit;
+#[cfg(feature = "focus-mode")]
+pub(crate) use sentences::is_abbreviation;
 
 /// A space that does not break the line, as wide as a word space.
 const NO_BREAK_SPACE: char = '\u{A0}';

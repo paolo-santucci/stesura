@@ -186,9 +186,9 @@ Anatomy, top to bottom: `AdwHeaderBar` → `AdwOverlaySplitView` (start pane BOO
 - Below `breakpoint.compact` the switcher moves to an `AdwViewSwitcherBar` at the bottom, and the header centre shows the book title with chapter and word count as subtitle.
 - **One view only.** While Manuscript is the only built view, the header centre shows the book title (`AdwWindowTitle`) and no `AdwViewSwitcher`: no control is shown for a view that does not exist. The switcher appears when a second view exists.
 
-The main menu has these sections: Page (Follow System, Paper, Night, Light), Layout while the page views are on, then Fullscreen and Check Spelling with the submenus Format and Chapter, then Preview and Export…, then Preferences, Keyboard Shortcuts and About Stesura.
+The main menu has these sections: Page (Follow System, Paper, Night, Light), Layout while the page views are on, then Focus Mode and Typewriter Scrolling while their module is on, Fullscreen and Check Spelling with the submenus Format and Chapter, then Preview and Export…, then Preferences, Keyboard Shortcuts and About Stesura.
 
-<!-- CANON GAP (mockup 12): it has no Follow System, no Preview, no Check Spelling and no entries for the text and the chapters. Decision: 2026-12-26, assumed: Follow System is the way back from a chosen profile; Format and Chapter, which were sections, are submenus, so that the whole menu fits a window 768 px high. Focus Mode and Typewriter Scrolling (Milestone 14) and Snapshots… (lane 13-G) are absent until they exist. -->
+<!-- CANON GAP (mockup 12): it has no Follow System, no Preview, no Check Spelling and no entries for the text and the chapters. Decision: 2026-12-26, assumed: Follow System is the way back from a chosen profile; Format and Chapter, which were sections, are submenus, so that the whole menu fits a window 768 px high. Focus Mode (Shift+Ctrl+F) and Typewriter Scrolling are switches with a check mark. -->
 
 The third view is the Outline of the specification; its name in the interface is Structure (owner decision of 26 December 2026; mockups 01, 14 to 17 still write "Outline"). Until M8 the build had three views and Darlings was Ctrl+3.
 
@@ -274,8 +274,8 @@ Anatomy: desk → sheet → chapter head → paragraphs (with drop cap on the fi
 | State | Visual |
 |---|---|
 | Default | Sheet on the desk, caret in `page.ink`. |
-| Focus mode Paragraph / Sentence (EDT-08) | Text outside the active unit uses `page.ink-dim`; transition 150 ms. High contrast: margin bar instead. |
-| Typewriter scrolling | Active line held at 45 % of the viewport height. |
+| Focus mode Paragraph / Sentence (EDT-08) | Text outside the active unit uses `page.ink-dim`, scene breaks included; the text is not coloured again but covered by half of `page.sheet`, so nothing is laid out again. A sentence belongs to its closing quotation mark. Transition 150 ms, none after an edit. Reminders keep their colour. High contrast: a 3 px bar in the margin beside the unit instead. |
+| Typewriter scrolling | Active line held at 45 % of the viewport height, also at the end of the book, after an edit and after a key; the first lines of the book stand higher, where the page starts. A click and the wheel do not move the page to it; the next key does. |
 | Fullscreen (UX-07) | F11 or the main menu, in and out. The header stays, with a button that leaves full screen; caret and scroll keep their place. |
 | Read-only content (unsupported inline elements, §14.2) | Shown as an inline block with `page.ink-muted` label "Kept as in the file" and a dashed 1 px edge; focusable, announced as read-only. |
 | Empty chapter | Chapter head (`type.chapter-head`), `page.pad-top`, one empty line, `pad-bottom` (the bottom half of the `page.pad-top` / `pad-bottom` row). The caret sits on the empty line. |
@@ -437,7 +437,7 @@ The General page has Books (Library Folder, Begin New Books in the Outline), Spe
 
 The Page page has these groups, in this order. Every choice takes effect at once, with the caret kept in sight; one that cannot be saved goes back, with a toast.
 
-- Page: Profile, Body Font, Drop Cap, Text Size and Page Width, as `AdwComboRow`s.
+- Page: Profile, Body Font, Drop Cap, Text Size and Page Width, as `AdwComboRow`s; while the module Focus Mode is on, also Focus Mode (Off, Paragraph, Sentence), and Typewriter Scrolling as an `AdwSwitchRow`.
 - Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more.
 - Brighter Interface: Writing and Library; Structure, Notes and Darlings.
 - Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
@@ -449,7 +449,8 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 
 <!-- CANON GAP (OPT-02): no mockup shows the General page or a size of the interface. Decision: 2026-12-26, assumed: five sizes, kept on the computer; the page grows with the interface, as it does with the text size of the system. -->
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
-<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. Typewriter Scrolling comes with Milestone 14 and is absent. -->
+<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. -->
+<!-- CANON GAP (EDT-08): no mockup shows where the author chooses between paragraph and sentence. Decision: 2026-12-27, assumed: a row Focus Mode above Typewriter Scrolling. The menu turns Focus Mode on with the last choice. -->
 <!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->
 
 <!-- CANON GAP (LIB-01, mockup 20): the mockup shows one of the four pages. Decision: 2026-12-26, assumed: name, first view, look of the page and folder, in this order, each with Continue and the dots; the fonts are the six of Preferences cut to three, and the last page has Choose Later in the sandbox only. -->

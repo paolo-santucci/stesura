@@ -127,6 +127,34 @@ impl Default for InterfaceSize {
     }
 }
 
+/// The part of the text that Focus Mode leaves in full ink (EDT-08).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FocusUnit {
+    #[default]
+    Paragraph,
+    Sentence,
+}
+
+impl FocusUnit {
+    /// Every unit, in the order the author sees them.
+    pub const ALL: [Self; 2] = [Self::Paragraph, Self::Sentence];
+
+    /// The name of the unit in a settings file. It never changes.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Paragraph => "paragraph",
+            Self::Sentence => "sentence",
+        }
+    }
+
+    /// The unit with this [`FocusUnit::id`]; `None` for one this build does not have.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|unit| unit.id() == id)
+    }
+}
+
 /// Every setting of the device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageLook {
@@ -147,6 +175,13 @@ pub struct PageLook {
     /// The spaces, hyphens and soft hyphens that never break a line are marked.
     pub show_marks: bool,
     pub interface_size: InterfaceSize,
+    /// Focus Mode dims the text around [`PageLook::focus_unit`]. This setting and
+    /// the next two count only while the feature is on.
+    pub focus_mode: bool,
+    /// Kept while Focus Mode is off, so that turning it on goes back to it.
+    pub focus_unit: FocusUnit,
+    /// The line being written stays at the same height of the window.
+    pub typewriter_scrolling: bool,
 }
 
 impl Default for PageLook {
@@ -161,22 +196,29 @@ impl Default for PageLook {
             smart_typography: true,
             show_marks: false,
             interface_size: InterfaceSize::default(),
+            focus_mode: false,
+            focus_unit: FocusUnit::default(),
+            typewriter_scrolling: false,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{InterfaceSize, PageProfile, PageWidth, TextSize};
+    use super::{FocusUnit, InterfaceSize, PageProfile, PageWidth, TextSize};
 
     #[test]
-    fn every_profile_and_width_is_found_by_its_id() {
+    fn every_choice_is_found_by_its_id() {
         for profile in PageProfile::ALL {
             assert_eq!(PageProfile::from_id(profile.id()), Some(profile));
         }
         for width in PageWidth::ALL {
             assert_eq!(PageWidth::from_id(width.id()), Some(width));
         }
+        for unit in FocusUnit::ALL {
+            assert_eq!(FocusUnit::from_id(unit.id()), Some(unit));
+        }
+        assert_eq!(FocusUnit::from_id("word"), None);
         assert_eq!(PageProfile::from_id("sepia"), None);
         assert_eq!(PageWidth::from_id("narrow"), None);
     }

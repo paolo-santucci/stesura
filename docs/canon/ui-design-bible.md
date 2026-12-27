@@ -439,7 +439,7 @@ The Page page has these groups, in this order. Every choice takes effect at once
 
 - Page: Profile, Body Font, Drop Cap, Text Size and Page Width, as `AdwComboRow`s.
 - Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more.
-- Brighter Interface: Writing and Library; Outline, Notes and Darlings.
+- Brighter Interface: Writing and Library; Structure, Notes and Darlings.
 - Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
 - Preview and PDF: Chapter Titles Only, which leaves the number out where a chapter has a title.
 

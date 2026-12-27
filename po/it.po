@@ -2188,8 +2188,8 @@ msgid "Make the quiet text of these views easier to read"
 msgstr "Rende più leggibile il testo attenuato di queste viste"
 
 #: src/ui/preferences/page_page.rs
-msgid "Outline, Notes and Darlings"
-msgstr "Scaletta, Note e Darlings"
+msgid "Structure, Notes and Darlings"
+msgstr "Struttura, Note e Darlings"
 
 #: src/ui/preferences/page_page.rs
 msgid "The same for these views and for the side panes"

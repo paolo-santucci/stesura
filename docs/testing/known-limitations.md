@@ -1,14 +1,12 @@
-# Known limitations of the first user-test candidate
+# Known limitations of the test build
 
-The parts about the page, Preferences and the main menu follow the work of Milestone 13, lanes 13-F and 13-H.
-
-What the candidate of Milestone 12 does not do, or does with a limit. It is development, not release. The milestones are those of [the plan](../plans/lp-20261217-stesura-1-0-plan.md). What only the owner can check is in [owner-check-2.md](owner-check-2.md).
+What the build with the whole of Milestone 13 does not do, or does with a limit. It is development, not release. The milestones are those of [the plan](../plans/lp-20261217-stesura-1-0-plan.md). What only the owner can check is in [owner-check-2.md](owner-check-2.md).
 
 ## Before you start
 
-- **This candidate was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
+- **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
 - **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
-- **The data format is not frozen.** Use synthetic books only.
+- **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
 - **The optional modules Corkboard and Page Views are off** until you turn them on in Preferences, page Features.
 
 ## Limits of what is there
@@ -32,6 +30,11 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Backups | They are made while Stesura is open. There is no command to restore one: unpack the ZIP into an empty folder ([file format](../FILE-FORMAT.md)). |
 | Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
 | Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
+| Library | The trash of the system takes a deleted book only from `Stesura` in your documents. In a folder given through the file chooser the book stays on the shelf, and a message says why. |
+| Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
+| Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
+| Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
+| Interface | Its language is that of the system; the choice comes with M15. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
 ## Not built yet
@@ -44,21 +47,17 @@ Against the mockups, from the gap map of the plan:
 |---|---|---|---|
 | 01, 13 | Goals popover and the "today" count | G-24 | M14 |
 | 04 | Sentence and paragraph focus, typewriter scrolling | G-25 | M14 |
-| 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
-| 08 | Page Kind… | G-18 | M13 |
 | 08 | Export Chapter… | G-28 | M15 |
 | 12 | In the main menu: Focus Mode, Typewriter Scrolling | G-04 | M14 |
 | 15 | Loose cards pane | G-27 | M14 |
-| 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |
-| 20 | First-run page | G-22 | M13 |
+| 18, 19 | New screenplay; the goal of a book; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |
-| 26 | Deleting a book, with Undo and the system trash in place of the alert | G-23 | M13 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.
 
 ## Requirements
 
-Built, with automated checks: FR-01 to FR-30 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-31 to FR-35, which are Milestones 13 to 16 (14S included) and stay binding.
+Built, with automated checks: FR-01 to FR-31 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-32 to FR-35, which are Milestones 14 to 16 (14S included) and stay binding.
 
 ## The project
 

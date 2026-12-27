@@ -2,7 +2,7 @@
 //! them, so that both say the same.
 
 use gettextrs::{gettext, ngettext, pgettext};
-use stesura_core::neo::{BookReport, ImportReport, Remark, SetAside, Tally};
+use stesura_core::neo::{BookReport, DailyGoal, ImportReport, Remark, SetAside, Tally};
 
 use crate::ui::outline_list::{number, word_count};
 
@@ -204,7 +204,14 @@ fn remark(remark: &Remark) -> Line {
                 *count,
             ),
         ),
-        Remark::Goals => (gettext("Word Goal and Words of Each Day"), kept()),
+        Remark::Goals => (
+            gettext("Word Goal and Words of Each Day"),
+            gettext("They are here too. Turn on Goals and Sprints in Preferences to see them."),
+        ),
+        Remark::GoalsInCharacters => (
+            gettext("Word Goal and Words of Each Day"),
+            gettext("NEO counted characters here and Stesura counts words. They are kept."),
+        ),
         Remark::CoverPictures => (gettext("Cover Pictures"), kept()),
         Remark::SubtitleOrSeries => (gettext("Subtitle or Series"), kept()),
         Remark::PageSetup => (gettext("Print and Manuscript Setup"), kept()),
@@ -269,6 +276,16 @@ fn library(report: &ImportReport) -> Vec<Line> {
             is_count: false,
         });
     }
+    if let Some(goal) = report.daily_goal {
+        lines.push(Line {
+            title: gettext("Words a Day"),
+            detail: match goal {
+                DailyGoal::Taken(words) => number(usize::try_from(words).unwrap_or(usize::MAX)),
+                DailyGoal::Kept => kept.clone(),
+            },
+            is_count: matches!(goal, DailyGoal::Taken(_)),
+        });
+    }
     if !report.bound_shelves.is_empty() {
         lines.push(Line {
             title: pgettext("import", "Bound Shelves"),
@@ -318,6 +335,17 @@ mod tests {
             .map(|l| l.title.as_str())
             .collect();
         assert_eq!(titles, ["Words", "Word Goal and Words of Each Day"]);
+    }
+
+    #[test]
+    fn a_daily_goal_is_a_number_or_was_kept() {
+        let mut report = report();
+        report.daily_goal = Some(DailyGoal::Taken(1500));
+        let line = |report: &ImportReport| words_of(report).library.pop().unwrap();
+        assert_eq!(line(&report).title, "Words a Day");
+        assert_eq!(line(&report).detail, "1,500");
+        report.daily_goal = Some(DailyGoal::Kept);
+        assert!(!line(&report).is_count);
     }
 
     #[test]

@@ -73,8 +73,10 @@ pub enum Remark {
     ResolvedReminders(usize),
     /// Snapshots that lack the text of a chapter.
     IncompleteSnapshots(usize),
-    /// The word goals and the words of each day. Kept.
+    /// The word goal and the words of each day are here.
     Goals,
+    /// The same, counted in characters, which Stesura does not count. Kept.
+    GoalsInCharacters,
     /// The pictures of the cover. Kept.
     CoverPictures,
     /// The subtitle and the name of the series. Kept.
@@ -111,6 +113,15 @@ pub enum SetAside {
     CoverOfBoundShelf,
 }
 
+/// What became of the words the author wants to write on a day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DailyGoal {
+    /// It is the goal of this library now.
+    Taken(u32),
+    /// This library has another goal, or NEO counted characters. Kept.
+    Kept,
+}
+
 /// What an import did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportReport {
@@ -120,6 +131,8 @@ pub struct ImportReport {
     pub personal_words: usize,
     /// The names of authors other than the one that signs the library. Kept.
     pub pen_names: usize,
+    /// `None` when NEO has no daily goal, or this library has the same.
+    pub daily_goal: Option<DailyGoal>,
     /// Shelves that NEO binds into one book. Their books are here, one by one.
     pub bound_shelves: Vec<String>,
     /// The author stopped it: the books after the last one were not looked at.

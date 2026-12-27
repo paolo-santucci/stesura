@@ -3153,3 +3153,25 @@ Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Clos
 **Limits.** A crash at another moment would not be covered. The candidate `d5304a8` does not have this correction.
 
 **Next step.** The next candidate takes it in.
+
+## Milestone 15, lane 15-A: the goals of NEO (2026-12-27)
+
+Requirement IDs: IMP-04, GOA-01, FR-34 (in part). It closes the next step of the checkpoint of lane 15-A: Goals and Sprints is in `main` (pull request 90).
+
+**Changes.**
+- The import brings the goal of each book, the words of each day and, when the library here has none, the daily goal. The new core module `neo::goals` reads them.
+- The files of `progress/` are written with the book, before the rename that makes it appear, so no book is there without its goal. The days go in a file of their own, `6e656f00.toml`, not in that of the computer that imports: two computers that import the same library into a shared folder write the same file, and a day is not doubled.
+- NEO can count characters (`countUnit`). Such numbers are kept in `imported/` and not used, because Stesura counts words, and the report says so.
+- The report says that goal and days are here and that Goals and Sprints shows them, and has a line for the daily goal.
+
+**A failure found by CI, older than this work.** The Italian smoke stopped once at the list of snapshots with "No such file or directory" ([job](https://github.com/paolo-santucci/stesura/actions/runs/52153553381/job/161269914807)). The list takes no lock, and a snapshot that went to the trash between the look at its record and the reading of it made the whole list fail. Such a snapshot is left out now. A new core test moves a snapshot away and back while the list is read: it failed with the same error before the correction and passes after it.
+
+**Decisions assumed** (reversible). A day of NEO on which more was cut than written counts zero, as NEO shows it. Goals and days follow the word count of NEO and are not converted: for the same text Stesura can count a few words more or less.
+
+**Evidence.** Development container, debug build, synthetic data: 1315 core tests with 3 of the long book (one more with the correction above, run with the other tests of the snapshots), 470 application unit tests, the application smoke of the default build and of `goals` against their golden files, Clippy with `-D warnings` for both, rustfmt and the Python contract tests. After main with the footnotes was joined, the tests (1332 and 472), the default smoke and Clippy ran again and passed. The smoke imports a goal, a day and a daily goal and reads them back. The other builds, the Italian smoke and the keyboard smoke are left to CI.
+
+**Mockup check.** No mockup shows the import (see lane 15-A). The report has the same rows as before, one of them new; it was not captured again.
+
+**Limits.** A book imported by a build older than this one keeps its goal in `imported/neo/book.json` only: an import never changes a book that is already here. With a Japanese or Chinese interface NEO counts characters without writing it in the library, so the import takes those numbers for words. Only invented libraries were imported.
+
+**Next step.** Lanes 15-B and 15-C.

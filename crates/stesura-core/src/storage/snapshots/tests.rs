@@ -370,3 +370,31 @@ fn names_say_when_and_never_repeat() {
         assert_eq!(SnapshotId::parse(name), None, "{name}");
     }
 }
+
+/// The list takes no lock, so a snapshot can go to the trash between the look at its
+/// record and the reading of it.
+#[test]
+fn the_list_can_be_read_while_a_snapshot_goes() {
+    let (root, library, book) = fixture();
+    let id = book.manifest.book.id;
+    let folder = folder(
+        &library,
+        &book,
+        &take(&library, &book, SnapshotKind::Manual, 0),
+    );
+    let trash = root.path().join("trash");
+    std::thread::scope(|scope| {
+        // Leaves and comes back many times, so that the reader meets every moment of it.
+        let moving = scope.spawn(|| {
+            for _ in 0..20_000 {
+                fs::rename(&folder, &trash).unwrap();
+                fs::rename(&trash, &folder).unwrap();
+            }
+        });
+        while !moving.is_finished() {
+            let list = library.snapshots(id).unwrap();
+            assert_eq!(list.unreadable, 0);
+        }
+    });
+    assert_eq!(library.snapshots(id).unwrap().snapshots.len(), 1);
+}

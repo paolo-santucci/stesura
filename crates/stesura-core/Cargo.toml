@@ -21,6 +21,8 @@ page-views = ["dep:hypher"]
 footnotes = []
 # Focus Mode and typewriter scrolling (EDT-08): the sentence of the caret.
 focus-mode = []
+# More Exports (EXP-01): Markdown, a web page and plain text.
+more-exports = []
 
 [dependencies]
 serde.workspace = true

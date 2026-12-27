@@ -1,5 +1,5 @@
-//! Export… : the file chooser, the run in the background and its result
-//! (FR-30, EXP-08, bible 6.8).
+//! Export… and Export Chapter…: the file chooser, the run in the background and its result
+//! (FR-30, EXP-02, EXP-08, bible 6.8).
 //!
 //! The page stays editable while a book is exported: the PDF has the text of the
 //! moment the author chose the file. One export runs at a time, and the action
@@ -7,22 +7,30 @@
 //! a failure is a banner that stays until the author has read it or exports
 //! again.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
-use stesura_core::export::{CancelFlag, Destination, ExportError, Typst};
+use stesura_core::export::{CancelFlag, Composition, Destination, ExportError, Typst};
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
 use super::output_text;
-use super::output_tools::BookSnapshot;
+use super::output_tools::{publication, Scope};
 
 /// Distance of the progress from the bottom of the desk, over the corner status.
 const PROGRESS_BOTTOM: i32 = 3 * DESK_LABEL_MARGIN;
+
+/// The window actions that start an export. Both are disabled while one runs.
+pub(super) struct ExportActions {
+    /// `win.export`.
+    pub(super) book: gio::SimpleAction,
+    /// `win.export-chapter`, enabled on a page of the story with text.
+    pub(super) chapter: gio::SimpleAction,
+}
 
 /// The PDF export of one open book.
 pub(super) struct PdfExport {
@@ -30,13 +38,14 @@ pub(super) struct PdfExport {
     window: glib::WeakRef<adw::ApplicationWindow>,
     app: adw::Application,
     typst: Typst,
-    /// `win.export`, disabled while an export runs.
-    action: gio::SimpleAction,
+    actions: ExportActions,
     show_toast: Rc<dyn Fn(&adw::Toast)>,
     progress: gtk::Box,
     banner: adw::Banner,
     /// The words behind "Show Details".
     details: RefCell<String>,
+    /// What "Try Again" exports.
+    last_scope: Cell<Scope>,
     running: RefCell<Option<CancelFlag>>,
 }
 
@@ -46,7 +55,7 @@ impl PdfExport {
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         typst: Typst,
-        action: gio::SimpleAction,
+        actions: ExportActions,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Rc<Self> {
         let (progress, cancel) = progress();
@@ -60,11 +69,12 @@ impl PdfExport {
             window: window.downgrade(),
             app: app.clone(),
             typst,
-            action,
+            actions,
             show_toast,
             progress,
             banner,
             details: RefCell::default(),
+            last_scope: Cell::new(Scope::Book),
             running: RefCell::new(None),
         });
         let weak = Rc::downgrade(&this);
@@ -79,26 +89,86 @@ impl PdfExport {
                 this.show_details();
             }
         });
+        editor
+            .view()
+            .buffer()
+            .connect_notify_local(Some("cursor-position"), {
+                let weak = Rc::downgrade(&this);
+                move |_, _| {
+                    if let Some(this) = weak.upgrade() {
+                        this.refresh_actions();
+                    }
+                }
+            });
+        // The first words of an empty chapter, or another kind of page.
+        editor.connect_chrome_refreshed({
+            let weak = Rc::downgrade(&this);
+            move || {
+                if let Some(this) = weak.upgrade() {
+                    this.refresh_actions();
+                }
+            }
+        });
+        this.refresh_actions();
         this
     }
 
-    /// Asks where to put the PDF, then writes it there. The chooser itself asks
+    /// Sets which exports the author can start now.
+    fn refresh_actions(&self) {
+        let is_idle = self.running.borrow().is_none();
+        self.actions.book.set_enabled(is_idle);
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let Some(chapter) = editor.caret_chapter() else {
+            return;
+        };
+        // A signal in the middle of a session call: another one follows it.
+        let Ok(session) = editor.session().try_borrow() else {
+            return;
+        };
+        let manuscript = session.manuscript();
+        let mut chapters = manuscript.chapters().iter();
+        let is_story = chapters.any(|own| own.id() == chapter && own.kind().tells_story());
+        let has_text = manuscript.chapter_len(chapter).is_ok_and(|len| len > 0);
+        self.actions
+            .chapter
+            .set_enabled(is_idle && is_story && has_text);
+    }
+
+    /// The name suggested for the file of `scope`.
+    fn suggested_name(editor: &BookEditor, scope: Scope) -> String {
+        let session = editor.session().borrow();
+        let manifest = session.manifest();
+        let book = &manifest.book.title;
+        let Scope::Chapter(id) = scope else {
+            return output_text::file_name(book);
+        };
+        let chapter = manifest.chapters.iter().find(|chapter| chapter.id == id);
+        let role = session.manuscript().role_of(id);
+        let title = role.zip(chapter).map(|(role, chapter)| {
+            output_text::chapter_file_title(book, role, chapter.title.as_deref())
+        });
+        output_text::file_name(title.as_ref().unwrap_or(book))
+    }
+
+    /// Asks where to put the PDF of `scope`, then writes it there. The chooser itself asks
     /// before it hands over the name of a file that exists.
-    pub(super) fn choose_file(self: &Rc<Self>) {
+    pub(super) fn choose_file(self: &Rc<Self>, scope: Scope) {
         let (Some(editor), Some(window)) = (self.editor.upgrade(), self.window.upgrade()) else {
             return;
         };
         if self.running.borrow().is_some() {
             return;
         }
+        self.last_scope.set(scope);
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(&gettext("PDF documents")));
         filter.add_mime_type("application/pdf");
-        let title = editor.session().borrow().manifest().book.title.clone();
         let chooser = gtk::FileDialog::builder()
             .title(gettext("Export to PDF"))
             .accept_label(gettext("Export"))
-            .initial_name(output_text::file_name(&title))
+            .initial_name(Self::suggested_name(&editor, scope))
             .default_filter(&filter)
             .modal(true)
             .build();
@@ -109,7 +179,7 @@ impl PdfExport {
             };
             match chosen {
                 Ok(file) => match file.path() {
-                    Some(path) => this.write_to(path),
+                    Some(path) => this.write_to(scope, path),
                     // A place that is not a folder of this computer.
                     None => this.fail(gettext("Choose a folder on this computer.")),
                 },
@@ -120,20 +190,23 @@ impl PdfExport {
         });
     }
 
-    /// Exports the book as it is now to `path`, which the author has just chosen.
+    /// Exports `scope` as it is now to `path`, which the author has just chosen.
     /// Does nothing while another export runs.
-    pub(super) fn write_to(self: &Rc<Self>, path: PathBuf) {
+    pub(super) fn write_to(self: &Rc<Self>, scope: Scope, path: PathBuf) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
         if self.running.borrow().is_some() {
             return;
         }
-        let book = BookSnapshot::of(&editor);
+        let Some(text) = publication(&editor, scope) else {
+            self.fail(gettext("This chapter is no longer in the book."));
+            return;
+        };
         let destination = Destination::chosen(path.clone());
         let cancel = CancelFlag::default();
         self.running.replace(Some(cancel.clone()));
-        self.action.set_enabled(false);
+        self.refresh_actions();
         self.banner.set_revealed(false);
         self.progress.set_visible(true);
         self.progress.announce(
@@ -142,8 +215,9 @@ impl PdfExport {
         );
 
         let typst = self.typst.clone();
-        let run =
-            gio::spawn_blocking(move || typst.export_pdf(&book.compose(), &destination, &cancel));
+        let run = gio::spawn_blocking(move || {
+            typst.export_pdf(&Composition::new(&text), &destination, &cancel)
+        });
         // Keeps the process until the compiler is gone and its files with it.
         let hold = self.app.hold();
         let weak = Rc::downgrade(self);
@@ -160,7 +234,7 @@ impl PdfExport {
 
     fn finish(&self, result: Result<usize, ExportError>, path: PathBuf) {
         self.running.replace(None);
-        self.action.set_enabled(true);
+        self.refresh_actions();
         // The keyboard may be on Cancel, which is about to go.
         let had_focus = self.progress.focus_child().is_some();
         self.progress.set_visible(false);
@@ -218,7 +292,7 @@ impl PdfExport {
             };
             this.banner.set_revealed(false);
             if response == "again" {
-                this.choose_file();
+                this.choose_file(this.last_scope.get());
             }
         });
         dialog.present(Some(&self.banner));

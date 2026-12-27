@@ -629,6 +629,15 @@ impl BookEditor {
         }
     }
 
+    /// The chapter the caret is in now. `None` in the middle of a change of the page,
+    /// while the registry cannot be read or cannot place the caret.
+    pub(super) fn caret_chapter(&self) -> Option<Uuid> {
+        let caret = usize::try_from(self.page.view.buffer().cursor_position()).ok()?;
+        let registry = self.registry.try_borrow().ok()?;
+        let position = registry.tally().spans().position(caret).ok()?;
+        Some(position.chapter)
+    }
+
     /// Where the caret is, from the buffer and the registry. A caret the
     /// registry cannot place (the two disagree) is reported at the start of the
     /// first chapter, and the next `verify_full` repairs the page.

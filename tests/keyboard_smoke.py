@@ -73,7 +73,7 @@ ACTIONS = (
     "win.find", "win.find-replace", "win.find-next", "win.find-previous",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
-    "win.take-snapshot", "win.snapshots", "win.preview", "win.export",
+    "win.take-snapshot", "win.snapshots", "win.preview", "win.export", "win.export-chapter",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -723,6 +723,9 @@ def output_steps(keys):
     keys.press("Escape closes the preview", "Escape", "focus editor", visible=False)
     keys.act("win.export", "ctrl+shift+e")
     keys.press("Escape closes the file chooser", "Escape")
+    row_action(keys, "win.export-chapter")
+    keys.press("Escape closes the file chooser of the chapter", "Escape")
+    keys.press("Escape goes back to the page", "Escape", "focus editor", visible=False)
 
 
 def choose_layout(keys, entry, focus):

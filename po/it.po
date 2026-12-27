@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:13+0000\n"
+"POT-Creation-Date: 2026-12-27 19:48+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -130,6 +130,10 @@ msgstr "Rinomina"
 #: src/ui/accelerators.rs
 msgid "Page Kind…"
 msgstr "Tipo di pagina…"
+
+#: src/ui/accelerators.rs
+msgid "Export Chapter…"
+msgstr "Esporta capitolo…"
 
 #: src/ui/accelerators.rs
 msgid "Restart Chapter Numbers in Each Part"
@@ -2210,6 +2214,10 @@ msgstr "Scegli una cartella di questo computer."
 #: src/ui/pdf_export.rs
 msgid "The file chooser could not open."
 msgstr "Non è stato possibile aprire il selettore dei file."
+
+#: src/ui/pdf_export.rs
+msgid "This chapter is no longer in the book."
+msgstr "Questo capitolo non è più nel libro."
 
 #: src/ui/pdf_export.rs
 msgid "Exporting…"

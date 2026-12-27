@@ -39,6 +39,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
+| Export | Export… and Export Chapter… write a PDF only: EPUB and Word are written by the core and wait for the window where the format is chosen. |
 | Interface | Its language is that of the system; the choice comes with M15. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
@@ -48,7 +49,6 @@ Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 08 | Export Chapter… | G-28 | M15 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |

@@ -217,7 +217,10 @@ fn joined(window: &adw::ApplicationWindow, state: &std::rc::Rc<Workspace>) {
     assert_eq!(names(&start.main_menu), SHELL_SECTIONS);
     assert_eq!(start.main_menu[4].1, launch::OUTPUT);
     assert_eq!(start.main_menu[5].1, launch::APP);
-    assert_eq!(names(&start.row_menu), ["edit", "order", "darlings"]);
+    assert_eq!(
+        names(&start.row_menu),
+        ["edit", "order", "export", "darlings"]
+    );
     let navigation = state
         .shell
         .borrow()

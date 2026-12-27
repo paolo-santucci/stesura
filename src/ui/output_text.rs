@@ -33,8 +33,15 @@ pub(super) fn headings(roles: &[PageRole], titles: &[Option<String>]) -> Vec<Cha
         .collect()
 }
 
-/// The name suggested for the PDF of the book `title`: the title without what a
-/// file name cannot hold.
+/// What the file of one chapter is called, extension not counted: the book, then the
+/// chapter by its place in it. `role` and `title` are those of the chapter.
+pub(super) fn chapter_file_title(book: &str, role: PageRole, title: Option<&str>) -> String {
+    let page = chapter_label::entry(role, title).unwrap_or_else(|| chapter_label::name(role));
+    format!("{book} – {page}")
+}
+
+/// The name suggested for the PDF of the text called `title`: the title without what
+/// a file name cannot hold.
 pub(super) fn file_name(title: &str) -> String {
     let mut name = String::new();
     // Copies the title until the name is full.
@@ -116,6 +123,30 @@ mod tests {
         assert_eq!(file_name("..."), "Untitled book.pdf");
         assert_eq!(file_name(" .hidden"), "hidden.pdf");
         assert_eq!(file_name("Perché? 🌉"), "Perché? 🌉.pdf");
+    }
+
+    #[test]
+    fn the_file_of_a_chapter_names_the_book_and_the_chapter() {
+        let kinds = [
+            ChapterKind::Prologue,
+            ChapterKind::Chapter,
+            ChapterKind::Chapter,
+        ];
+        let roles = page_roles(kinds, false);
+        let name = |index: usize, title| chapter_file_title("Il ponte", roles[index], title);
+
+        assert_eq!(name(0, None), "Il ponte – Prologue");
+        assert_eq!(name(1, None), "Il ponte – Chapter 1");
+        assert_eq!(
+            name(2, Some("The Ferry")),
+            "Il ponte – Chapter 2 – The Ferry"
+        );
+        // The only chapter of a story has no number on its page.
+        let alone = page_roles([ChapterKind::Chapter], false)[0];
+        assert_eq!(
+            chapter_file_title("Il ponte", alone, None),
+            "Il ponte – Chapter 1"
+        );
     }
 
     #[test]

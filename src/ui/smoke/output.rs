@@ -11,6 +11,7 @@ use adw::prelude::*;
 use stesura_core::page_format::PageFormat;
 
 use crate::ui::look;
+use crate::ui::output_tools::Scope;
 
 use super::continuous_editor::{
     act, action_enabled, assert_no_toolkit_warnings, commit, place_caret, settle, wait_until, Rig,
@@ -31,6 +32,7 @@ pub(super) fn run_all() {
     app.register(None::<&gtk::gio::Cancellable>)
         .expect("the smoke application registers");
     preview_and_export(&app);
+    one_chapter(&app);
     closing_the_book(&app);
     println!("{LINE}");
     assert_no_toolkit_warnings();
@@ -82,7 +84,7 @@ fn preview_and_export(app: &adw::Application) {
     let path = folder.path().join("Il ponte.pdf");
     place_caret(&editor, 0);
     commit(&editor, "Ieri ");
-    export.write_to(path.clone());
+    export.write_to(Scope::Book, path.clone());
     assert!(export.is_running() && progress.is_visible());
     assert!(
         !action_enabled(&rig.window, "export"),
@@ -104,14 +106,14 @@ fn preview_and_export(app: &adw::Application) {
     american.library.format = PageFormat::In6x9;
     look::set(american);
     let american = folder.path().join("american.pdf");
-    export.write_to(american.clone());
+    export.write_to(Scope::Book, american.clone());
     wait_until("the PDF of 6 by 9 inches", || !export.is_running());
     let american = fs::read(&american).expect("the PDF");
     assert!(holds(&american, "432 648"), "a page is 6 by 9 inches");
     fs::remove_file(folder.path().join("american.pdf")).expect("one file is enough");
 
     // Cancel leaves the file the author wanted to replace as it was.
-    export.write_to(path.clone());
+    export.write_to(Scope::Book, path.clone());
     let cancel = progress
         .last_child()
         .and_downcast::<gtk::Button>()
@@ -126,10 +128,10 @@ fn preview_and_export(app: &adw::Application) {
     assert!(!banner.is_revealed(), "Cancel is not a failure");
 
     // A failure stays on screen until the next export.
-    export.write_to(folder.path().join("gone").join("a.pdf"));
+    export.write_to(Scope::Book, folder.path().join("gone").join("a.pdf"));
     wait_until("the failure", || !export.is_running());
     assert!(banner.is_revealed());
-    export.write_to(path.clone());
+    export.write_to(Scope::Book, path.clone());
     assert!(!banner.is_revealed());
     wait_until("the second PDF", || !export.is_running());
     assert_eq!(
@@ -137,6 +139,42 @@ fn preview_and_export(app: &adw::Application) {
         ["Il ponte.pdf"],
         "nothing is left behind"
     );
+    drop(editor);
+    rig.finish();
+}
+
+/// Export Chapter… is there on a page of the story with text, and gives that page
+/// alone: no title page, no blank page before it, and its number in the book.
+fn one_chapter(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["Elisa arrivò sul ponte.", "", "«Sono qui», disse."]);
+    let folder = tempfile::tempdir().expect("a folder");
+    let export = output(&rig).export().clone();
+    place_caret(&editor, 0);
+    assert!(action_enabled(&rig.window, "export-chapter"));
+    // The empty chapter, between the two line breaks, until it has a word.
+    place_caret(&editor, 24);
+    assert!(!action_enabled(&rig.window, "export-chapter"));
+    commit(&editor, "Notte");
+    wait_until("the first word", || {
+        action_enabled(&rig.window, "export-chapter")
+    });
+
+    let second = editor.caret_chapter().expect("the chapter of the caret");
+    let path = folder.path().join("two.pdf");
+    export.write_to(Scope::Chapter(second), path.clone());
+    for name in ["export", "export-chapter"] {
+        assert!(!action_enabled(&rig.window, name), "one export at a time");
+    }
+    wait_until("the PDF of the chapter", || !export.is_running());
+    let pdf = fs::read(&path).expect("the PDF");
+    assert!(holds(&pdf, "/Count 1"), "one page");
+    assert!(action_enabled(&rig.window, "export-chapter"));
+
+    // A chapter that went away is a failure, never the whole book.
+    let gone = folder.path().join("gone.pdf");
+    export.write_to(Scope::Chapter(uuid::Uuid::new_v4()), gone.clone());
+    assert!(export.parts().1.is_revealed() && !gone.exists());
     drop(editor);
     rig.finish();
 }
@@ -152,10 +190,12 @@ fn closing_the_book(app: &adw::Application) {
     let long = "Il mare era calmo. ".repeat(20_000);
     editor.view().buffer().insert_at_cursor(&long);
     drop(editor);
-    tools.export().write_to(folder.path().join("a.pdf"));
+    tools
+        .export()
+        .write_to(Scope::Book, folder.path().join("a.pdf"));
     super::return_to_library(&rig.state);
     assert!(!tools.export().is_running() && !preview.is_open());
-    for name in ["preview", "export"] {
+    for name in ["preview", "export", "export-chapter"] {
         assert!(rig.window.lookup_action(name).is_none(), "{name} is gone");
     }
     rig.finish();

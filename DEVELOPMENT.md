@@ -3153,3 +3153,38 @@ Requirement IDs: none; it concerns the safety of the text (E2E-05, STO-01). Clos
 **Limits.** A crash at another moment would not be covered. The candidate `d5304a8` does not have this correction.
 
 **Next step.** The next candidate takes it in.
+
+## Milestone 15-C, first part: the formats and Export Chapter… (2026-12-27)
+
+Requirement IDs: EXP-01 and TIT-04 in the core, EXP-02 in the window as PDF, EXP-08 for the module More Exports in the core. Closes G-28. What an author can do now is export one chapter as PDF. **EPUB, Word, Markdown, HTML and TXT cannot be reached from the window yet**: no approved mockup shows where the format is chosen.
+
+**One input for every format.** `export/publication.rs` has `Publication`: a book or one chapter, with the words of its headings. `Composition::new` takes it instead of five arguments. `DocumentFormat` in `export/document.rs` writes the other formats, through the same guarded write as the PDF: whole or not at all, never over a file nobody agreed to replace, nothing after Cancel.
+
+**What leaves the book is decided in one place.** `export/printed.rs` turns the pages into pieces that have no room for a placeholder, an anchor, the mark of a section or the attributes of a span, so no writer can let one out. It also numbers the footnotes, drops pages with nothing on them and makes the Contents. Notes and Darlings are not in a chapter and never get there.
+
+| Format | What it is |
+|---|---|
+| EPUB 3 | One file for each page, a navigation document that is also the Contents page, landmarks, accessibility metadata, footnotes as pop-ups, the cover given by the caller. The reader chooses the font; no initials |
+| DOCX | Named styles (Title, Heading 1 and 2, Body Text, First Paragraph, Verse, Scene Break), real footnotes, a Contents field with its entries, page numbers, the body font of the book at 12 pt with 1.5 lines, A4 or Letter by the language |
+| Markdown | The spelling of the files of the book, so that Stesura and Pandoc read it again |
+| HTML | One page that needs no other file |
+| TXT | The words, with the footnotes under each chapter |
+
+The last three are behind the feature `more-exports` of the core. No switch in Preferences names it yet, because it would do nothing. No dependency was added.
+
+**Export Chapter….** The row menu has it after Move Down, on a page of the story with text (mockup 08). It opens the file chooser for a PDF named after the book and the chapter. The PDF has no title page, does not start with a blank page, and the chapter keeps its number. `book.typ` has two new parameters for this, `title-page` and `breaks`.
+
+**Evidence.** Development container, debug build, synthetic data.
+- `tests/check_exports.py`, new, runs in CI in the job `tests-all-features`: Pandoc 3.15 reads the EPUB, the DOCX, the HTML and the Markdown and finds the words in order, the emphasis and the footnotes; every link in the EPUB and the DOCX leads somewhere; no placeholder, anchor or section mark is in any file. Here EPUBCheck 5.2.1 ran apart on the same kind of book: 0 errors, 0 warnings.
+- LibreOffice 24.2 opened the DOCX and Chromium the HTML; both were looked at. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
+- `tests/check_pdf.py` in its three formats, after the change of the template.
+- 549 application and 1399 core unit tests with all features, 1379 core tests without; Clippy with `-D warnings` for the default and for all features; rustfmt; the application smoke against its golden file, with a new scenario for one chapter; the keyboard smoke, which opens Export Chapter… by keys alone; the Python contract tests of packaging and catalogs.
+- The unit tests of the writers were written together with the code, not seen to fail first. Two failed at their first run because they expected a lone `<` to be escaped; the expectation was wrong, as the codec keeps it.
+
+| Mockup | Result | Notes |
+|---|---|---|
+| 08 | matches | Capture under Xvfb with `tests/capture_mockups.py --only 08`: Export Chapter… stands alone between Move Down and Move to Darlings. `CANON GAP` in bible 6.8 for what follows the click |
+
+**Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. A test that exports a DOCX and imports it again waits for the import (15-B).
+
+**Next step.** The window with the choice of the format and the switch of More Exports, once the owner approves the mockup; there the cover of the shelf goes into the EPUB.

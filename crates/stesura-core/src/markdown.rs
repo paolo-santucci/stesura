@@ -26,4 +26,6 @@ pub(crate) use parse::parse_item_body;
 pub use parse::{parse_body, parse_chapter};
 pub(crate) use serialise::footnote_source;
 pub(crate) use serialise::opening_char;
+#[cfg(feature = "more-exports")]
+pub(crate) use serialise::{escape_line, inline_source};
 pub use serialise::{serialise_body, serialise_chapter};

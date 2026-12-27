@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 18:50+0000\n"
+"POT-Creation-Date: 2026-12-27 19:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -131,6 +131,10 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Page Kind…"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Export Chapter…"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -2052,6 +2056,10 @@ msgstr ""
 
 #: src/ui/pdf_export.rs
 msgid "The file chooser could not open."
+msgstr ""
+
+#: src/ui/pdf_export.rs
+msgid "This chapter is no longer in the book."
 msgstr ""
 
 #: src/ui/pdf_export.rs

@@ -184,6 +184,26 @@ pub(crate) fn footnote_source(text: &str) -> String {
     format!("^[{}]", escape_text(text, position))
 }
 
+/// The source of `content` as the whole of a paragraph.
+#[cfg(feature = "more-exports")]
+pub(crate) fn inline_source(content: &[Inline]) -> String {
+    let mut out = String::new();
+    write_content(&mut out, content);
+    out
+}
+
+/// The source of `text`, a line without marks, as the whole of a paragraph.
+#[cfg(feature = "more-exports")]
+pub(crate) fn escape_line(text: &str) -> String {
+    let position = Position {
+        starts_paragraph: true,
+        ends_paragraph: true,
+        previous: None,
+        next: None,
+    };
+    escape_text(text, position)
+}
+
 /// The first source character of a non-text inline, the one a preceding run abuts.
 /// A text run is never followed by another, so `Text` has no answer here.
 pub(crate) fn opening_char(inline: &Inline) -> Option<char> {

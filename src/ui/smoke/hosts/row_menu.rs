@@ -38,13 +38,13 @@ const CHAPTERS: [&str; 3] = ["uno", "due due", "tre tre tre"];
 /// The caret offset where the third chapter starts: the text of the first two
 /// chapters and the newline after each.
 const THIRD_CHAPTER_START: i32 = 12;
-/// The only actions the row menu may show before the milestones that deliver the rest
-/// (Page Kind, Export Chapter and Move to Darlings stay absent).
-const ALLOWED_ACTIONS: [&str; 5] = [
+/// The only actions the row menu of a one-chapter book may show, and the moves.
+const ALLOWED_ACTIONS: [&str; 6] = [
     "win.rename-chapter",
     "win.page-kind",
     "win.move-chapter-up",
     "win.move-chapter-down",
+    "win.export-chapter",
     TEST_ACTION,
 ];
 
@@ -278,6 +278,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.rename-chapter",
                 "win.page-kind",
                 "win.move-chapter-down",
+                "win.export-chapter",
                 "win.delete-chapter",
             ]),
         ),
@@ -288,6 +289,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.page-kind",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
+                "win.export-chapter",
                 "win.delete-chapter",
             ]),
         ),
@@ -297,6 +299,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.rename-chapter",
                 "win.page-kind",
                 "win.move-chapter-up",
+                "win.export-chapter",
                 "win.delete-chapter",
             ]),
         ),
@@ -311,8 +314,8 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
         assert_eq!(pane.shown().actions, expected, "row {index} of three");
         assert_eq!(
             pane.shown().separators,
-            2,
-            "three groups have two separators"
+            3,
+            "four groups have three separators"
         );
         pane.close_menu();
     }
@@ -336,6 +339,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.rename-chapter",
                 "win.page-kind",
                 "win.move-chapter-up",
+                "win.export-chapter",
                 "win.delete-chapter",
             ]),
             "{how}: the entries differ"
@@ -373,8 +377,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     );
     assert_eq!(pane.list.selected_row().map(|row| row.index()), Some(0));
 
-    // A module's entry in the empty export group appears in its place with one
-    // separator before it, and goes with its owner.
+    // A module's entry joins the export group in its place and goes with its owner.
     page.hosts
         .register(
             "row-menu.export",
@@ -401,12 +404,13 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 "win.page-kind",
                 "win.move-chapter-up",
                 "win.move-chapter-down",
+                "win.export-chapter",
                 TEST_ACTION,
                 "win.delete-chapter",
             ]),
             separators: 3,
         },
-        "the export group follows the order group after one separator"
+        "the entry joins Export Chapter… in the export group"
     );
     pane.close_menu();
     assert_eq!(page.hosts.remove_owner(TEST_OWNER), 1);
@@ -414,8 +418,8 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
     run_loop_for(Duration::from_millis(100));
     assert_eq!(
         pane.shown().separators,
-        2,
-        "the removed group left a separator"
+        3,
+        "the removed entry changed the groups"
     );
     assert!(!pane.shown().actions.iter().any(|name| name == TEST_LABEL));
     pane.close_menu();
@@ -426,7 +430,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
 }
 
 /// A book of one chapter: its row can neither move up nor down, so the menu
-/// holds nothing of the order group, no separator, and only what a module adds.
+/// holds nothing of the order group.
 fn one_chapter_book(state: &Rc<Workspace>) {
     open_chapters(state, "La diga", &["uno"]);
     let editor = state.current.borrow().clone().expect("the book opened");
@@ -436,10 +440,10 @@ fn one_chapter_book(state: &Rc<Workspace>) {
     pane.secondary_click(x, y);
     run_loop_for(Duration::from_millis(100));
     let shown = pane.shown();
-    assert_eq!(shown.separators, 0, "a one-chapter menu draws a separator");
+    assert_eq!(shown.separators, 1, "Export Chapter… stands apart");
     assert_eq!(
         shown.actions,
-        actions(&["win.rename-chapter", "win.page-kind"]),
+        actions(&["win.rename-chapter", "win.page-kind", "win.export-chapter"]),
         "a one-chapter menu holds no moves"
     );
     let allowed = actions(&ALLOWED_ACTIONS);

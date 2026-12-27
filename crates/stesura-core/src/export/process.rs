@@ -47,7 +47,7 @@ impl CancelFlag {
     }
 }
 
-/// Why there is no PDF or no preview. The destination is unchanged after each.
+/// Why there is no file or no preview. The destination is unchanged after each.
 #[derive(Debug)]
 pub enum ExportError {
     /// The caller cancelled the run.
@@ -63,7 +63,7 @@ pub enum ExportError {
     Working(io::Error),
     /// A file appeared at the destination after the author chose it.
     DestinationExists,
-    /// The PDF could not be written to the destination.
+    /// The file could not be written to the destination.
     Destination(io::Error),
 }
 
@@ -133,17 +133,7 @@ impl Typst {
             }
             Err(error) => return Err(ExportError::Working(error)),
         };
-        // The last moment to stop: from here the file appears.
-        if cancel.is_cancelled() {
-            return Err(ExportError::Cancelled);
-        }
-        destination.publish(&pdf).map_err(|error| {
-            if error.kind() == io::ErrorKind::AlreadyExists {
-                ExportError::DestinationExists
-            } else {
-                ExportError::Destination(error)
-            }
-        })?;
+        publish(&pdf, destination, cancel)?;
         Ok(pdf.len())
     }
 
@@ -259,6 +249,29 @@ impl Typst {
         let _ = child.wait();
         Err(stopped)
     }
+}
+
+/// Puts the finished file `bytes` at `destination`, unless the author cancelled.
+///
+/// # Errors
+/// [`ExportError::Cancelled`], [`ExportError::DestinationExists`] and
+/// [`ExportError::Destination`]; the destination is then as it was.
+pub(super) fn publish(
+    bytes: &[u8],
+    destination: &Destination,
+    cancel: &CancelFlag,
+) -> Result<(), ExportError> {
+    // The last moment to stop: from here the file appears.
+    if cancel.is_cancelled() {
+        return Err(ExportError::Cancelled);
+    }
+    destination.publish(bytes).map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            ExportError::DestinationExists
+        } else {
+            ExportError::Destination(error)
+        }
+    })
 }
 
 fn is_executable(path: &Path) -> bool {

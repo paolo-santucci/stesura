@@ -1,4 +1,4 @@
-//! Where a PDF goes, and what the author agreed to there.
+//! Where an exported file goes, and what the author agreed to there.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -70,10 +70,10 @@ impl Destination {
         let directory = target.parent().unwrap_or(Path::new("/"));
         let mut beside = tempfile::Builder::new()
             .prefix(".stesura-")
-            .suffix(".pdf")
+            .suffix(".part")
             .tempfile_in(directory)?;
         beside.write_all(bytes)?;
-        // A temporary file is private; the PDF keeps the access of the old one. A
+        // A temporary file is private; the new one keeps the access of the old one. A
         // file system without permissions leaves it private, which loses nothing.
         let permissions = fs::metadata(&target)?.permissions();
         let _ = beside.as_file().set_permissions(permissions);

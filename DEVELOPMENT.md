@@ -2540,11 +2540,25 @@ Mockup 29 was compared with one build, not kept, that drew the covers from the s
 
 **Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script.
 
-**Next step.** The owner's answer about deleted books and the review of the pull request.
+**Next step.** The section below, then the other lanes of Milestone 13.
+
+## Milestone 13: deleted books go to the system trash (2026-12-27)
+
+Requirement IDs: LIB-04, STO-12, PKG-04.
+
+**Decision of the owner (2026-12-27).** The Flatpak has a fixed permission on one folder, `Stesura` in the documents of the author (`--filesystem=xdg-documents/Stesura:create`), so that the system trash takes a deleted book. LIB-04 and STO-12 stay as they were. This replaces the folder `deleted-books` of the section above, which is removed.
+
+**Changes.** The first start in the sandbox proposes that folder, as outside it; without the permission it asks for one, as before. When the file chooser gives the same folder through the portal, Stesura uses its own path. In any other folder of the portal the trash still refuses the book: it comes back on the shelf, whole, and a toast says that the folder has no system trash.
+
+**Evidence.** `flatpak/check-portal-folder.py` runs in the installed Flatpak in CI on both kinds of folder. Its result is recorded on the pull request. The shelf scenario of the smoke checks that a refused book stays whole.
+
+**Limits.** The choice of the same folder in the real file chooser was not tried. An older desktop portal does not tell the real place of a folder: there the author who chooses `Documents` by hand gets a folder without the trash.
+
+**Next step.** The other lanes of Milestone 13.
 
 ## Milestone 13, lane 13-F: the size of the interface and the zoom of each view (2026-12-26)
 
-Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that the checkpoint above lists as not done.
+Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that the checkpoint of lanes 13-F and 13-H lists as not done.
 
 **Changes.**
 - *Interface Size.* Preferences, General: 90, 100, 110, 125 or 150 % of the text size of the system, kept on the computer (`page-look.toml`). `src/ui/interface_size.rs` multiplies the resolution of the type that GTK has from the system, so every window and dialog follows at once.
@@ -2553,7 +2567,7 @@ Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that t
 
 **Decisions assumed** (reversible, `CANON GAP` in the design bible): the five sizes and their place; the page grows with the interface, as it does with the text size of the system; the cards have the zoom of Structure, between 50 and 150 %.
 
-**Evidence.** Development container, debug build, synthetic data. Core tests 1120 plus 4 integration tests and 459 application unit tests with `cards,page-views`, 0 failed. The application smoke and the keyboard smoke of the default, `cards`, `fixture` and `page-views` builds; each application smoke equals its golden file apart from the accessibility line. Clippy with `-D warnings`, rustfmt and the Python contract tests. New checks in the smoke: each view keeps its own zoom and the next book has the same; a size chosen in Preferences changes the resolution, and 100 % gives back that of the system. They were written with the code and not seen to fail for the lack of it. Before the merge of the library lanes (PR #76), CI passed on `1a94456`. After it, on 27 December 2026: 1162 core tests plus 4 integration tests and 466 application unit tests, Clippy for three builds, and the application smoke of the default, `cards` and `fixture` builds passed here; the `page-views` smoke and the keyboard smokes are left to CI on the pull request. Not run here: the Flatpak, the release profile, real GNOME, Orca.
+**Evidence.** Development container, debug build, synthetic data. Core tests 1120 plus 4 integration tests and 459 application unit tests with `cards,page-views`, 0 failed. The application smoke and the keyboard smoke of the default, `cards`, `fixture` and `page-views` builds; each application smoke equals its golden file apart from the accessibility line. Clippy with `-D warnings`, rustfmt and the Python contract tests. New checks in the smoke: each view keeps its own zoom and the next book has the same; a size chosen in Preferences changes the resolution, and 100 % gives back that of the system. They were written with the code and not seen to fail for the lack of it. Before the merge of the library lanes (PR #76), CI passed on `1a94456`. After it, on 27 December 2026: 1162 core tests plus 4 integration tests and 466 application unit tests, Clippy for three builds, and the application smoke of the default, `cards` and `fixture` builds passed here; on this commit, `537ac74`, every job of CI passed too, the `page-views` smoke included, which here ran out of its 150 seconds on a slow machine. Then PR #82 was merged in. Not run here: the Flatpak, the release profile, real GNOME, Orca.
 
 **Mockup check.** No mockup shows the General page: recorded as "no mockup". `tests/capture_mockups.py --only preferences-general` captured it from the debug build under Xvfb, and it was looked at. Mockup 22 was captured again and has not changed.
 

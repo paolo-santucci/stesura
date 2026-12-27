@@ -2,13 +2,13 @@
 //! The lock coordinates Stesura processes only, not external editors.
 
 use super::*;
-use std::fs::OpenOptions;
 
 pub(super) const LOCK_NAME: &str = ".write-lock";
 
 impl Library {
     /// Take the exclusive advisory lock of one book, blocking until it is free.
-    /// The lock is released when the returned handle is dropped. A lock entry
+    /// The lock is released when the returned handle is dropped. A file system without
+    /// locks is served by [`Root::lock`](crate::storage::root::Root::lock). A lock entry
     /// that is not a regular file is a corrupt book.
     ///
     /// # Errors
@@ -29,14 +29,7 @@ impl Library {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
         }
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)?;
-        lock.lock()?;
-        Ok(lock)
+        Ok(self.root.lock(&path, &id.to_string())?)
     }
 }
 

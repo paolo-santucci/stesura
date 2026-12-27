@@ -178,16 +178,12 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     app.activate();
     let window = app.active_window().expect("activation presents a window");
     let content = window.clone().upcast::<gtk::Widget>();
-    let entry = find_named(&content, "title-entry")
-        .and_downcast::<gtk::Entry>()
-        .expect("the shelf has a title entry");
     let create = find_named(&content, "new-book")
         .and_downcast::<gtk::Button>()
         .expect("the shelf has a New book button");
     let stack = page_stack(&content);
     assert_eq!(stack.visible_child_name().as_deref(), Some("library"));
 
-    entry.set_text("Il faro");
     create.emit_clicked();
     let books = root.path().join("books");
     let created = fs::read_dir(&books).map_or(0, Iterator::count);

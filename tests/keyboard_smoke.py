@@ -357,14 +357,14 @@ class Keyboard:
 
 def recovery_steps(keys):
     """Postpones the interrupted save of the seeded book, then recovers it."""
-    keys.activate("recovery-row", "focus cancel-recovery")
+    keys.activate("recovery-tile", "focus cancel-recovery")
     keys.press(
         "Alt+C postpone recovery", "alt+c",
-        "status recovery-postponed", "focus title-entry",
+        "status recovery-postponed", "focus recovery-tile",
     )
-    keys.activate("recovery-row", "focus cancel-recovery")
+    keys.press("Enter on recovery-tile", "Return", "focus cancel-recovery")
     keys.press(
-        "Alt+R recover", "alt+r", "status recovered", "focus title-entry", "books 2"
+        "Alt+R recover", "alt+r", "status recovered", "focus book-tile", "books 2"
     )
 
 
@@ -377,19 +377,24 @@ def write_and_autosave(keys, text):
 
 
 def create_and_open_steps(keys):
-    """Creates a book by Enter and by Alt+N, leaves by both keys, opens one."""
+    """Creates a book by the button and by Ctrl+N, leaves both, opens one (LIB-01)."""
     in_manuscript = ("page manuscript", "focus editor")
-    in_library = ("page library", "focus title-entry")
-    keys.type("type first title", "Keyboard one")
-    keys.press("Enter creates a book", "Return", *in_manuscript)
+    in_library = ("page library", "focus book-tile")
+    keys.activate("new-book", *in_manuscript)
     write_and_autosave(keys, "Elisa")
     keys.press("Alt+Left back", "alt+Left", *in_library, "books 3")
-    keys.type("type second title", "Keyboard two")
-    keys.press("Alt+N creates a book", "alt+n", *in_manuscript)
+    keys.press("Ctrl+N creates a book", "ctrl+n", *in_manuscript)
     # The back button has no mnemonic since M6 (icon only): Alt+Left is the key.
     keys.press("Alt+Left back again", "alt+Left", *in_library, "books 4")
-    keys.activate("book-row", *in_manuscript)
+    keys.press("Enter opens the book in focus", "Return", *in_manuscript)
     keys.press("Alt+Left after opening", "alt+Left", *in_library)
+    for key in ("ctrl+plus", "ctrl+minus", "ctrl+0"):
+        keys.press(f"{key} on the shelf", key)
+    keys.press("Ctrl+F searches the library", "ctrl+f", "focus library-search")
+    keys.type("search for a book", "key")
+    # The writer looks at what it found.
+    keys.report.sleep(LOOK)
+    keys.press("Escape closes the search", "Escape", "focus book-tile", visible=False)
 
 
 def fixture_steps(keys, enabled):
@@ -420,7 +425,7 @@ def must_stay_quiet(keys, action, *keys_pressed):
 
 def edit_steps(keys):
     """Undo, Redo and the marks of an open book (FR-02, FR-11, FR-42)."""
-    keys.activate("book-row", "page manuscript", "focus editor")
+    keys.activate("book-tile", "page manuscript", "focus editor")
     must_stay_quiet(keys, "Ctrl+Z with nothing to undo", "ctrl+z")
     keys.type("type a word", "Alpha", "status unsaved", "status saved")
     keys.act("win.undo", "ctrl+z")
@@ -453,8 +458,7 @@ def enter_gesture_steps(keys, library):
 
     In a book of its own, so that the other steps keep the chapters they expect.
     """
-    keys.type("type the title of the Enter book", "Keyboard Enter")
-    keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
+    keys.press("Ctrl+N creates the Enter book", "ctrl+n", "page manuscript", "focus editor")
     write_and_autosave(keys, "Alpha")
     before = len(chapter_files(library))
     for _ in range(3):
@@ -467,7 +471,7 @@ def enter_gesture_steps(keys, library):
     write_and_autosave(keys, "Gamma")
     if chapter_holding(library, "Gamma").read_text(encoding="utf-8").strip() != "Gamma":
         raise SmokeFailure("Enter three times: the text is not alone in the new chapter")
-    keys.press("Alt+Left leaves the Enter book", "alt+Left", "page library", "focus title-entry")
+    keys.press("Alt+Left leaves the Enter book", "alt+Left", "page library", "focus book-tile")
 
 
 def view_steps(keys):
@@ -643,8 +647,8 @@ def row_action(keys, name, *expected):
     """From the page, runs `name` from the menu of the row of the caret's page."""
     to_book_pane(keys)
     lines = keys.press("Shift+F10 opens the row menu", "shift+F10", "menu *", visible=False)
-    for _ in range(menu_down_count(last_menu_line(lines, "Shift+F10"), name)):
-        send_key("Down")
+    for key in menu_keys(last_menu_line(lines, "Shift+F10"), name):
+        send_key(key)
     keys.act(name, "Return", *expected, visible=False)
 
 
@@ -1059,7 +1063,7 @@ def action_steps(keys, library, features):
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
     keys.act(
-        "win.library", "alt+Left", "page library", "focus title-entry"
+        "win.library", "alt+Left", "page library", "focus book-tile"
     )
 
 
@@ -1084,8 +1088,7 @@ def retry_steps(keys, library):
 
     Runs last: the book stays open with its banner.
     """
-    keys.type("type third title", "Keyboard three")
-    keys.press("Enter creates a book", "Return", "page manuscript", "focus editor")
+    keys.press("Ctrl+N creates the last book", "ctrl+n", "page manuscript", "focus editor")
     write_and_autosave(keys, MARKER)
     chapter = chapter_holding(library, MARKER)
     chapter.write_bytes(EXTERNAL)
@@ -1212,7 +1215,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("'status unsaved'", str(failure.exception))
 
     def test_should_find_expected_line_after_repeated_focus_lines(self):
-        self.append("focus title-entry\nfocus title-entry\npage library\nbooks 2\n")
+        self.append("focus book-tile\nfocus book-tile\npage library\nbooks 2\n")
 
         lines = self.report.wait("start", 0, ["books 2"])
 
@@ -1253,11 +1256,11 @@ class ReportTests(unittest.TestCase):
             self.report.wait("Tab", 0, ["focus banner-action"])
 
     def test_should_not_require_focus_visible_when_told_so(self):
-        self.append("focus title-entry\n")
+        self.append("focus book-tile\n")
 
-        lines = self.report.wait("start", 0, ["focus title-entry"], visible=False)
+        lines = self.report.wait("start", 0, ["focus book-tile"], visible=False)
 
-        self.assertEqual(lines, ["focus title-entry"])
+        self.assertEqual(lines, ["focus book-tile"])
 
 
 class VocabularyTests(unittest.TestCase):

@@ -197,6 +197,8 @@ mod tests {
                 language: "en".into(),
                 format: BookFormat::Novel,
                 restart_numbering_by_part: false,
+                author: None,
+                cover_seed: None,
             },
             chapters: chapters
                 .iter()

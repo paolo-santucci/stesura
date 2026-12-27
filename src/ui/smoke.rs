@@ -2,6 +2,7 @@
 
 mod alignment;
 mod author_tools;
+mod bookshelf;
 #[cfg(feature = "cards")]
 mod cards;
 mod continuous_editor;
@@ -23,6 +24,7 @@ mod preferences;
 mod recovery;
 mod save_failure;
 mod spelling;
+mod start;
 mod structure;
 
 use super::window::{build_window_with, Workspace};
@@ -95,7 +97,6 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
         .build();
     app.register(None::<&gio::Cancellable>)?;
     let (window, state) = scenario_window(&app, Library::open(root.path())?);
-    state.shelf.entry.set_text("Il ponte");
     state.create_book();
     assert_eq!(
         state.stack.visible_child_name().as_deref(),
@@ -125,6 +126,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Library::open(root.path())?.load(id)?.prose()?, prose);
     failure_smoke::run(&app)?;
     launch::run()?;
+    bookshelf::run(&app)?;
+    start::run()?;
     hosts::run();
     alignment::run();
     #[cfg(feature = "fixture")]

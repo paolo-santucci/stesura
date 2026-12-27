@@ -2549,6 +2549,36 @@ Requirement IDs: UX-05, UX-06, UX-07, UX-10, EDT-01, EDT-02, EDT-04, EDT-06, EDT
 
 **Next step.** The owner's review of the pull request; the other lanes of Milestone 13.
 
+## Milestone 13 library mockup check: the folder, the first start and the bookshelf (2026-12-26)
+
+Requirement IDs: LIB-01, LIB-02, LIB-03, LIB-04 (without Duplicate), LIB-06, COV-01, STO-04, STO-12, PKG-04, OPT-02, OPT-04, UX-11 (LP Milestone 13, lanes 13-A, 13-B and 13-C; gaps G-22 and G-23). The owner asked to implement the remaining milestones directly (2026-12-26). The owner's check of Milestone 12 on real GNOME was not made and stays open.
+
+**The library folder (13-A).** The first start proposes `Stesura` in the documents of the author; in the sandbox the folder comes from the file chooser portal. `start.toml`, in the settings of the device, remembers it. Preferences changes it: Stesura says that the books stay where they are and offers to copy them. A folder that is not there gives a page with Try Again and Choose Folder…, and no new library is made in its place. A library of an earlier build, in the hidden folder of the sandbox, opens as before, with a banner that offers a visible folder. The shelf and the open book are read again every 10 seconds and when the window gets the focus; an open book without unsaved text takes the new version, and one with unsaved text goes through the choice that existed already.
+
+**The first start (13-B).** Four pages: name, first view of a new book, look of the page with a live sample, folder. Every page can be passed with Enter. The choices are in Preferences afterwards.
+
+**The bookshelf (13-C).** Shelves with names, search by title and author, details, rename, a new cover, a deletion with Undo. Books and shelves move by drag, by menu and by key. A new book opens at once, untitled. Ctrl+Plus, Ctrl+Minus and Ctrl+0, also in the main menu, give the covers one of six sizes from 75 % to 200 %, which `window.toml` keeps for this computer, beside the zoom of the page layouts; no milestone had this part of LIB-06. The covers are a port of `covers.js` of NEO at `f559fd1` (MIT): the same seed gives the same cover, and the title is real text. `shelves.toml` keeps the shelves; `docs/FILE-FORMAT.md` describes it, `author`, `cover_seed` and `deleted-books/`.
+
+**Point T-1, the portal.** Observed in the installed Flatpak in CI ([run](https://github.com/paolo-santucci/stesura/actions/runs/51989274931), commit `cd5b364`, `flatpak/check-portal-folder.py`): in a folder of the document portal an atomic replacement works, a saved book is read back, and a change from outside is seen. Read in the source of xdg-desktop-portal and GLib, versions 1.18 to 1.22 of the first: `flock` answers ENOSYS there, so the lock of a book falls back to a local one, which does not hold against another computer; inotify does not see a change from outside, hence the 10 seconds; the trash portal refuses such a folder. The deleted book then goes to `deleted-books` in the library, and a toast says so.
+
+**Open for the owner.** LIB-04 and STO-12 say that a book stays in the library when the trash is not available. The build keeps it in `deleted-books` instead. The question is with the owner; the requirements were not changed.
+
+**Means of capture.** `tests/capture_mockups.py --only 18,19,20` on Xvfb, X11 without a window manager, in the development container: 1440 x 900 for the shelf, 660 x 640 for the first start, debug build, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 18 | CANON GAP | Header, shelves, tiles, covers and word counts match. The heading of a shelf has a small arrow that opens its commands (bible 6.6). Absent because they come later: New screenplay (Milestone 14S), the goal bar (Milestone 14). The seeds differ, so the covers do |
+| 19 | CANON GAP | As 18, in the dark scheme |
+| 20 | CANON GAP | Heading, sample, two rows, Continue and dots match. The fonts are those the owner decided, not those of the mockup; the other three pages have no mockup (bible 6.9) |
+
+Mockup 29 was compared with one build, not kept, that drew the covers from the seeds of the mockup: the seven pictures and the seven type layouts are the same. The lower part of the second row was outside the window.
+
+**Evidence.** Development container, debug build, synthetic data. The application smoke has two new scenarios: Bookshelf (new, rename, cover, shelves, order, search, zoom, delete, Undo, a change from outside) and Start (first start, next start, missing library, another folder). The keyboard smoke makes a book with the button and with Ctrl+N, opens one, searches, and recovers a save. It found a defect: Escape left the focus nowhere useful when the search closed; now it goes to the book that was found. 424 application unit tests, Clippy with `-D warnings`, rustfmt and the Python contract tests passed. The core tests ran in CI. The scenarios were written after the code they test and, apart from that defect, were not seen to fail.
+
+**Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script.
+
+**Next step.** The owner's answer about deleted books and the review of the pull request.
+
 ## Page kinds and Parts (Milestone 13, lane 13-D, 2026-12-26)
 
 Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-12; FR-31. Gaps G-17 and G-18 are closed.
@@ -2565,7 +2595,9 @@ Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-1
 
 **A defect found by the captures, older than this lane.** When another page became the first of the book, the page that was first got no space above it, so two sheets touched. `buffer_render/apply.rs` now looks for such pages after each structural step. Red first: the check of the buffer test failed with `page at 15` for a chapter moved to the front, and the new smoke scenario failed with two sheets that overlapped; both pass.
 
-**With the look of the page (PR #80), 2026-12-27.** The two lanes met in the composition of the PDF, the page views and the heads. The drop cap opens only the pages of the story: a Dedication, a Copyright page or a Part has none, on the screen and in the PDF. "Chapter titles only" holds for every page with a title. Tests: `only_the_pages_of_the_story_have_the_initial`, `a_page_outside_the_story_has_no_initial`.
+**With the look of the page (PR #80), 2026-12-27.** The two lanes met in the composition of the PDF, the page views and the heads. The drop cap opens only the pages of the story: a Dedication, a Copyright page or a Part has none, on the screen and in the PDF. "Chapter titles only" holds for every page with a title. Tests: `only_the_pages_of_the_story_have_the_initial`, `a_page_outside_the_story_has_no_initial`. The place of a character on the pages is now the nearest pixel, not the one before: a line a hair short of a whole pixel made the smoke of the drop cap fail.
+
+**With the bookshelf (PR #76), 2026-12-27.** The words under a cover counted every page, so they would have differed from the open book. `Library::book_words` counts the story only; red first with `the_words_of_a_book_are_those_of_its_story` (5 for 3).
 
 **A defect found by the keyboard smoke.** On a Part the menu of a row gave the focus to the entry for the numbers, which had just appeared, instead of Rename, so the arrow keys started from the wrong place. The menu now builds its items each time it opens. The new step failed before (the keys reached Move to Darlings) and passes now.
 

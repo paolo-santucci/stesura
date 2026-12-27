@@ -9,6 +9,8 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
 - **The optional modules Corkboard and Page Views are off** until you turn them on in Preferences, page Features.
 
+- **A crash seen three times in the automatic tests has no known cause.** One came while the application was closing, after its work; the other two probably did as well. It did not come back in some 400 repeated tests and over 2,000 starts and closes. If Stesura closes by itself, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
+
 ## Limits of what is there
 
 | Area | Limit |

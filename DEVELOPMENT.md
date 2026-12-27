@@ -2866,10 +2866,11 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 
 | Mockup | Result | Detail |
 |---|---|---|
-| 01 | Matches, for the "today" count | "1,240 today · 3,586 words · Saved" in the foot of MARGIN. The rest of the screen was not judged again |
-| 13 | CANON GAP | Heading, the two goals with their bars and "Start a Sprint…" match. "Goals and Progress" is one button more. The accent is that of the system. Xvfb has no compositor, so the popover has square corners and no arrow |
-| 18, 19 | Matches, for the goal | Words, goal and bar under the cover. New screenplay is still absent (14S) |
-| 21 | Matches, for this feature | The row "Goals and Sprints", off at first |
-| 27 | Matches, for the "today" count | "Ch. 3 · 1,240 today · Saved" in the subtitle |
+| 01 | matches | Judged for the "today" count only: "1,240 today · 3,586 words · Saved" in the foot of MARGIN |
+| 13 | CANON GAP | Heading, the two goals with their bars and "Start a Sprint…" match. "Goals and Progress" is one button more: decision of 2026-12-27, assumed (bible 6.2). The accent is that of the system. Xvfb has no compositor, so the popover has square corners and no arrow |
+| 18 | deviation fixed | Judged for the goal only. The bar made its cover wider than the others; now it is as wide as the cover. Words, goal and bar match. New screenplay is still absent (14S) |
+| 19 | deviation fixed | As 18, in the dark style |
+| 21 | matches | Judged for the row "Goals and Sprints" only, off at first |
+| 27 | matches | Judged for the "today" count only: "Ch. 3 · 1,240 today · Saved" in the subtitle |
 
 The page of the sprint, the running sprint, the end of a sprint and the dialog have no approved mockup. They were captured and compared with the proposal: regions, order and labels are the same. The numbers in the dialog have no thousands separator, which the proposal draws.

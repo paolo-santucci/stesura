@@ -521,7 +521,7 @@ def narrow_book_pane(_book):
 def footnote(_book):
     """The fifth footnote open in its popover, from the keyboard."""
     manuscript(False, False)
-    press(*["ctrl+Down"] * 2, *["ctrl+Right"] * 5, "ctrl+shift+t")
+    press(*["ctrl+Down"] * 2, *["ctrl+Right"] * 5, "ctrl+shift+n")
 
 
 STATES = {

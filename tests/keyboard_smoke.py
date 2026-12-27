@@ -457,7 +457,7 @@ def chapter_steps(keys):
     """Rename, new chapter, chapter jumps and the key the page keeps (FR-29..FR-51)."""
     keys.act("win.rename-chapter", "F2")
     keys.press("Escape closes the rename popover", "Escape", "focus editor", visible=False)
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
     # On the page this key is GTK's paragraph selection, not a chapter move.
     must_stay_quiet(keys, "Shift+Ctrl+Up on the page", "ctrl+shift+Up", "Right")
@@ -605,7 +605,7 @@ def menu_steps(keys, fixture):
             continue
         # The menu closes on its own, and the author is back in the text (NAT-04).
         keys.act(name, "Return", "focus editor", visible=False)
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
 
 
 def row_menu_steps(keys):
@@ -737,7 +737,7 @@ def page_view_steps(keys, library):
     The accent comes from a dead key, which GTK's simple input method composes: the
     letter reaches the book only when the composition ends.
     """
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     for entry in (1, 2):
         choose_layout(keys, entry, "focus pages")
         word = f"Pagina{entry}"
@@ -830,7 +830,7 @@ def author_steps(keys, library, fixture):
     """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
     notes, _, darlings = view_keys(fixture)
     # In a chapter just made, still empty: its popover stays open for the words.
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
     keys.type("type a reminder in an empty chapter", "Later")
     keys.press("Escape keeps that reminder", "Escape", "focus editor", visible=False)
@@ -1022,11 +1022,11 @@ def find_steps(keys, library):
 
 def footnote_steps(keys, library):
     """A footnote with keys alone: write it, open it again, let it go (NOT-03, BEN-06)."""
-    keys.act(FOOTNOTE, "ctrl+shift+t", "focus footnote-popover", visible=False)
+    keys.act(FOOTNOTE, "ctrl+shift+n", "focus footnote-popover", visible=False)
     keys.type("type the footnote", "Pharos")
     keys.press("Escape keeps the footnote", "Escape", "focus editor", visible=False)
     wait_for_text(keys.report, library, "^[Pharos]")
-    keys.act(FOOTNOTE, "ctrl+shift+t", "focus footnote-popover", visible=False)
+    keys.act(FOOTNOTE, "ctrl+shift+n", "focus footnote-popover", visible=False)
     keys.press("Tab to Move to Darlings", "Tab", "focus *", visible=False)
     keys.press("Return moves it", "Return", "focus editor", visible=False)
     wait_for_items(keys.report, library, "darlings", "Pharos", "a footnote let go")
@@ -1150,7 +1150,7 @@ def open_two_chapters(keys):
     """Opens the seeded book and leaves the caret in a second chapter, after its text."""
     open_book(keys)
     keys.type("type a word", "Alpha", "status unsaved", "status saved")
-    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.act("win.new-chapter", "ctrl+shift+t")
     keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
 
 

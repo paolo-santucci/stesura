@@ -137,7 +137,7 @@ def writing_tasks(tasks):
         raise SmokeFailure(f"BEN-05: {text!r}")
 
     def footnote(task):
-        task.key("ctrl+shift+t", "focus footnote-popover")
+        task.key("ctrl+shift+n", "focus footnote-popover")
         task.text("Rebuilt in 1931.")
         task.key("Escape", "focus editor")
 

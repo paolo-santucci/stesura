@@ -12,6 +12,6 @@ pub(super) const DESCRIPTOR: FeatureDescriptor = FeatureDescriptor {
     actions: &[ActionDescriptor {
         name: "footnote",
         label: translatable("New Footnote"),
-        accelerator: "<Primary><Shift>t",
+        accelerator: "<Primary><Shift>n",
     }],
 };

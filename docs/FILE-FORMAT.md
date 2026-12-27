@@ -202,9 +202,12 @@ the features come with Milestone 14.
   backticks, the fence is one backtick longer than that line.
 
 Until Milestone 14 Stesura keeps the marks byte for byte. A footnote is shown read-only,
-and the text of an aligned paragraph can be edited. A box is not recognised as one piece
-yet: it is divided at its blank lines, and a part that looks like a paragraph or a break
-is treated as one. Do not edit a chapter that has such a box in Stesura before then.
+and the text of an aligned paragraph can be edited. A box, like every fenced code block
+(three or more backticks or tildes, closed by a line of at least as many), is one piece
+that Stesura shows read-only: its blank lines do not divide it, and nothing in it is read
+as prose, a break or a marker. A fence that is never closed is text, as in Pandoc. An edit
+that would let a fence left open in one place be closed in another, such as joining two
+chapters, is refused.
 
 ### Sections
 

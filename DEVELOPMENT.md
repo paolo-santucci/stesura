@@ -2752,10 +2752,124 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 
 **What the freeze asks of later work.** A build that needs another format raises `schema_version`, makes a backup and converts. No such conversion exists yet, because there is nothing to convert: the first change that needs one brings it. Milestone 14 adds the features on the syntax above, which needs no conversion.
 
-**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece.
+**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece. (Fixed on 27 December 2026, see the next checkpoint.)
 
 **Evidence.** Development container, debug build: the core tests, Clippy on the core crate, rustfmt and the documentation tests pass. The golden chapters passed at the first run, because the codec already kept these forms: they guard the format, they did not drive a change. CI passed on `480432a`, before pull requests 79 and 81 were merged in. No mockup is concerned.
 
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## Milestone 14: a fenced block is read as one piece (2026-12-27)
+
+Requirement IDs: DAT-02, MOD-05, NFR-03; ADR-15, first amendment, point 3. It closes the known limit of the checkpoint above, before the first module of wave 14-1.
+
+**Changes.**
+- `markdown/segments.rs` cuts a body into the source of its blocks. The blank lines between the two fences of a code block belong to the block, so a LitRPG box, or any other fenced block, is one read-only piece: no part of it is read as prose, a break or a section marker, and no edit can write among its lines. A fence that is never closed is text, as Pandoc reads it.
+- `Body::new` refuses a body in which a fence left open in one unknown block would be closed by a later one. Only joining or moving text that already holds such a stray fence can make one, and the edit is refused with nothing changed.
+
+**Evidence.** Development container, debug build: the 1256 core tests and the 3 long-book tests pass, with Clippy on the core crate and rustfmt. The two golden boxes now agree with Pandoc 3.15 block for block, and left the list of samples compared loosely. The property test of the codec failed on two bodies with stray fences, which led to the second change. The whole application is checked by CI on the pull request.
+
+**Next step.** The Footnotes module of wave 14-1.
+
+## The keyboard smoke in parts (2026-12-27)
+
+Requirement IDs: NAT-04 (every action by keys), CI. Owner request: the remaining milestones; Milestones 14 and 15 add steps to this check, which took 57 to 60 of its 60 seconds.
+
+**Changes.** `tests/keyboard_smoke.py` runs `PARTS` one after another: `library`, `writing`, `structure`, `menus` and, in the builds that have them, `page-views`. Each part starts the application on a new library, has the 60 seconds to itself and runs alone with `--part`. A whole run still fails unless the parts together drove every action. No step was removed. The limit of 60 seconds of the shell specification (NFR-09 there) is now for each part: a part that comes near it is divided.
+
+**Rule for new steps.** They go in the part of their subject; an optional module gets a part of its own, with its feature in the third column of `PARTS`.
+
+**Found on the way.** With the menus as the first thing done in a book, the report of the application did not list the first menu, because it looked for the menus only when the focus next moved. The report does it when the book is on screen now. The application itself was right.
+
+**Evidence.** Development container, debug build, one run each: the longest part takes 20.4 s with `cards,page-views`, 17.2 s in the default build and 17.3 s with `fixture`. Before, the same steps took 59.5 s in one piece with `cards,page-views`. The unit tests of the script, with four new ones, and the packaging contract tests pass.
+
+## Milestone 13: the review of MC-02 and MC-03 (2026-12-27)
+
+Requirement IDs: FR-31, FR-38; MC-02 and MC-03 of LP Milestone 13.
+
+### MC-02: a gate for every requirement of FR-31
+
+"Core" and "application" are the unit tests, "smoke" is `--smoke` and "keys" is `tests/keyboard_smoke.py`; CI runs them all. "Sandbox" is `flatpak/check-portal-folder.py`, in the Flatpak workflow. The checkpoints of the lanes above have the details.
+
+| Requirement | Gate | State |
+|---|---|---|
+| LIB-01 | Smoke `Start`: four pages, next start, missing library | Passes |
+| LIB-02, LIB-03 | Smoke `Bookshelf`; keys, part `library` | Passes |
+| LIB-04 | Smoke `Bookshelf` (delete, Undo); sandbox (the system trash takes the book, or the book stays) | Passes. Duplicate is Milestone 14, export from the shelf Milestone 15 |
+| LIB-06, PKG-04 | Smoke `Start` (another folder); sandbox, on both kinds of folder: replacement, lock, change from outside, trash | Passes. **Not run:** the real file chooser and the revocation of a real permission |
+| COV-01 | Core `cover`: style, layout and lettering of a seed as in NEO; smoke `Bookshelf` | Passes |
+| DOC-04, DOC-05 | Core `page_kind`; smoke scenarios of `page_kinds.rs`; `tests/check_pdf.py`; keys, part `menus` | Passes |
+| EDT-02 | Core `typing` (quotes, sentences, emphasis, French spaces); smoke `Page look` | Passes |
+| EDT-04 | Application and core tests of the drop cap and the fonts; `check_pdf.py` | Passes. `CANON GAP`: no drop cap in the continuous view |
+| EDT-06 | Smoke `Page look` (zoom of each view) and `Page views` | Passes |
+| NOT-06, STO-07, STO-08, STO-09 | Core `storage/snapshots`, with interruption at each step; smoke `Snapshots`; keys, part `writing` (BEN-15) | Passes |
+| STO-04 | Smoke `Bookshelf` (a change from outside); core `disk_check`; sandbox | Passes |
+| DAT-05 | Core: other schema versions are refused and not modified; links and paths that leave the book are refused; damaged books are listed | Passes. No conversion exists, because no later format does |
+| STO-06 | Core `storage/backup`: an archive is unpacked and opened as a library, rotation, files that do not answer; smoke `Backups` | Passes |
+| STO-11 | Core (a file that does not answer is not an empty one); smoke `Start` (missing folder) | **In part.** Opening a book, and the shelf after one of its commands, read on the main thread: a disk that stops answering then holds the window |
+| STO-12 | Sandbox: trash taken and trash refused | Passes for the trash. The protection of imports comes with the imports, Milestone 15 |
+| FIND-01 | Core `manuscript/search`; smoke `Find and Replace`; keys, part `writing`; reference task BEN-10 | Passes |
+| UX-05, UX-06 | Smoke `Page look`; application tests of the themes | Passes |
+| UX-07 | Keys: F11 | The key asks for full screen; the result was **not seen**, because Xvfb has no window manager. Focus Mode and Typewriter Scrolling are Milestone 14 |
+| UX-10 | Smoke `Page look` (About); keys (Preferences, shortcuts) | **In part.** No link for donations, in About or in AppStream: the owner has not given an address |
+| OPT-02, OPT-04 | Smoke `Page look` and `Preferences`: kept, a refused save goes back, size of the interface | Passes. The language of the interface is Milestone 15 (15-E) |
+
+**Result: MC-02 stays open** for two things. The donation link needs its address from the owner. STO-11 asks that the main loop stays free on a slow disk; it is in the known limitations now, and the plan names it as work before E2E-11 (Milestone 16). A local folder, one that Syncthing keeps included, is not affected.
+
+### MC-03: the mockups on the joined build
+
+The lanes were captured one by one, on builds without the others. The eleven screens were captured again on a build with `cards,page-views` that has all of them (`2ae0296` and the change to the report of the keyboard smoke above), with `tests/capture_mockups.py` on Xvfb, 1440 x 900, and compared side by side by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 04, 05 | CANON GAP | As in the table of the look of the page: no drop cap in the continuous view, sentence focus in Milestone 14 |
+| 06, 07, 08 | Matches | As in the table of lane 13-D |
+| 10 | CANON GAP | As in the table of lane 13-E: the menu Search Options is added |
+| 18, 19 | CANON GAP | As in the table of the library: New screenplay (14S) and the goal (14) are absent |
+| 20 | CANON GAP | The fonts are those the owner chose |
+| 21 | CANON GAP | The two modules that exist, off |
+| 22 | Deviation fixed | The second switch of Brighter Interface said "Outline, Notes and Darlings", while the view is called Structure in the header; it says "Structure, Notes and Darlings" now. The other differences are those of the table above, `CANON GAP` |
+
+29 is not a screen and was compared in the library lane. **MC-03 is met.** The look on real GNOME is row OC-10 of owner check 2: not made.
+
+## Milestone 14, wave 14-1: Goals and Sprints (2026-12-27)
+
+Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-03. Closes gap G-24. GOA-04 belongs to the screenplay.
+
+**Changes.**
+- *What counts as written (GOA-03).* `EditingSession::carried_words` says how many words came into the text or left it without being written or deleted by the author: a passage moved to the Darlings or back, a chapter deleted or restored, a snapshot restored. "Today" is the change of the total less those words, and Undo takes both back. A move, a split and a merge leave the total as it is.
+- *Core.* The module `progress` has the count of the days and the sprint, without a clock or a file of its own. `storage/progress.rs` keeps the goal of a book and the words of its days, `storage/goals_file.rs` the goal of a day, `storage/device_file.rs` the name of the computer.
+- *The files.* `goals.toml` in the library and `progress/` in a book, described in `docs/FILE-FORMAT.md`. They are new files: nothing in the frozen format changes, so no book is converted. Each computer writes its own file and a day is their sum, which closes Q-02 of the specification.
+- *A new host.* `src/ui/hosts/status_host.rs`: a module can lead the right corner status and answer a click or Enter on it. The shell knows nothing of goals.
+- *The module.* `src/ui/goals.rs` and `src/ui/goals/`, behind the Cargo feature `goals`, off until the author turns it on. The bundle has it.
+- *The bookshelf.* A book with a goal shows "48,312 / 80,000 words" and a bar.
+- *Checks.* The CI job `smoke-goals`, the part `goals` of the keyboard smoke, BEN-16 in `tests/reference_tasks.py`, and the states of the module in `tests/capture_mockups.py`, whose `--modules-binary` replaces `--cards-binary`.
+
+**Decisions assumed** (reversible). "Today" is of the open book, on every computer, and never below zero on screen; the goal of a day is of the library. A sprint ends when its book closes. The words of a day are written up to five seconds after the save of the text, off the main thread, and at once when the book closes. The interface that mockup 13 does not show follows a proposal shown to the owner on 2026-12-27 (`CANON GAP` in bible 6.2).
+
+**Found with real keys and a real pointer,** after the scenarios of the window had passed, because these press the buttons themselves:
+- Enter in the number of the sprint did nothing. Seen red in the keyboard smoke and in the reference tasks. The popover now takes the key before the number does.
+- A click on the corner status only gave it the focus. Seen in a capture; no automatic check drives the pointer there.
+- GTK acts a quarter of a second after Enter on a button. The popover acts when the key goes down, so that what is typed next is not lost.
+- The bar on the bookshelf made its cover wider than the others. Seen in the capture of mockup 18.
+
+**Tests.** The tests of the module were written with its code and not seen to fail for the lack of it, except as above.
+
+**Evidence.** Development container, debug build, synthetic data, after the merge of main at `2d063c8`: 523 application and 1292 core unit tests with all features, 0 failed; Clippy with `-D warnings` for the default build, `goals` and all features; rustfmt; the application smoke of the default and `goals` builds, equal to their golden files, and of `cards,goals,page-views`; all parts of the keyboard smoke with `cards,goals,page-views`; the reference tasks, BEN-16 in 4 steps of 4; the Python contract tests. Before that merge also the application smoke of `fixture` and the keyboard smoke of the default build. **Not run here:** the release profile and the Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a library shared by two real computers.
+
+**Next step.** The other modules of wave 14-1.
+
+## Milestone 14 mockup check: goals and sprints (2026-12-27)
+
+**Means of capture.** `tests/capture_mockups.py` on a debug build with `cards,goals,page-views` in the development container: Xvfb, 1440 x 900 (27 at 400 x 860), compared by eye. The book is the synthetic one of the script, so the figures differ from those drawn.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | Matches, for the "today" count | "1,240 today · 3,586 words · Saved" in the foot of MARGIN. The rest of the screen was not judged again |
+| 13 | CANON GAP | Heading, the two goals with their bars and "Start a Sprint…" match. "Goals and Progress" is one button more. The accent is that of the system. Xvfb has no compositor, so the popover has square corners and no arrow |
+| 18, 19 | Matches, for the goal | Words, goal and bar under the cover. New screenplay is still absent (14S) |
+| 21 | Matches, for this feature | The row "Goals and Sprints", off at first |
+| 27 | Matches, for the "today" count | "Ch. 3 · 1,240 today · Saved" in the subtitle |
+
+The page of the sprint, the running sprint, the end of a sprint and the dialog have no approved mockup. They were captured and compared with the proposal: regions, order and labels are the same. The numbers in the dialog have no thousands separator, which the proposal draws.

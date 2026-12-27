@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:08+0000\n"
+"POT-Creation-Date: 2026-12-27 03:20+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1928,7 +1928,7 @@ msgid "Make the quiet text of these views easier to read"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
-msgid "Outline, Notes and Darlings"
+msgid "Structure, Notes and Darlings"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs

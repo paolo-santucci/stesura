@@ -7,6 +7,11 @@ Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
     xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|goals|page-views|cards,goals,page-views]
 
+The run is divided into the parts of `PARTS`, one after another. Each starts the
+application again on a new library, so no part waits for what another did, and
+`--part NAME` runs one alone. New steps go in the part they belong to; a new subject,
+such as an optional module, gets a part of its own.
+
 The parsing, waiting and process tests of this file need no display:
 
     python3 -m unittest discover -s tests -p keyboard_smoke.py
@@ -33,7 +38,8 @@ STEP_TIMEOUT = 5.0
 # Report lines a failed wait for a file shows.
 REPORTS_SHOWN = 12
 STARTUP_TIMEOUT = 10.0
-# NFR-09: the whole run, so that it stays cheap enough for every CI run.
+# NFR-09: each part, so that it stays cheap enough for every CI run. A part that comes
+# near it is divided; the limit is not raised.
 BUDGET = 60.0
 # How long a key that must do nothing is given to prove it (spec 7.3).
 QUIET = 2.0
@@ -434,7 +440,6 @@ def must_stay_quiet(keys, action, *keys_pressed):
 
 def edit_steps(keys):
     """Undo, Redo and the marks of an open book (FR-02, FR-11, FR-42)."""
-    keys.activate("book-tile", "page manuscript", "focus editor")
     must_stay_quiet(keys, "Ctrl+Z with nothing to undo", "ctrl+z")
     keys.type("type a word", "Alpha", "status unsaved", "status saved")
     keys.act("win.undo", "ctrl+z")
@@ -1114,9 +1119,35 @@ def cards_steps(keys, library):
     turn_off_module(keys, library, "cards")
 
 
-def action_steps(keys, library, features):
-    """Every action of spec 5.1.11 by keys alone; ends back in the library."""
+def library_part(keys, library, features):
+    """Recovery, the shelf and the books made in it; ends with the banner of a refused save."""
+    recovery_steps(keys)
+    create_and_open_steps(keys)
+    fixture_steps(keys, "fixture" in features)
+    enter_gesture_steps(keys, library)
+    retry_steps(keys, library)
+
+
+def open_book(keys):
+    keys.activate("book-tile", "page manuscript", "focus editor")
+
+
+def open_two_chapters(keys):
+    """Opens the seeded book and leaves the caret in a second chapter, after its text."""
+    open_book(keys)
+    keys.type("type a word", "Alpha", "status unsaved", "status saved")
+    keys.act("win.new-chapter", "ctrl+shift+n")
+    keys.type("type in the new chapter", "Beta", "status unsaved", "status saved")
+
+
+def leave_book(keys):
+    keys.act("win.library", "alt+Left", "page library", "focus book-tile")
+
+
+def writing_part(keys, library, features):
+    """The text and what stands beside it: marks, notes, snapshots, spelling, search."""
     fixture = "fixture" in features
+    open_book(keys)
     edit_steps(keys)
     chapter_steps(keys)
     view_steps(keys)
@@ -1125,20 +1156,67 @@ def action_steps(keys, library, features):
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
     snapshot_steps(keys, library)
-    if "cards" in features:
-        cards_steps(keys, library)
-    structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
     find_steps(keys, library)
-    if "goals" in features:
-        goals_steps(keys, library)
-    if "page-views" in features:
-        page_view_steps(keys, library)
+    leave_book(keys)
+
+
+def structure_part(keys, library, features):
+    """The Structure view, as cards where the build has them and then as an outline."""
+    open_two_chapters(keys)
+    if "cards" in features:
+        cards_steps(keys, library)
+    structure_steps(keys, library, "fixture" in features)
+    leave_book(keys)
+
+
+def menus_part(keys, library, features):
+    """The primary menu, the regions of the window and the menu of a row."""
+    fixture = "fixture" in features
+    open_two_chapters(keys)
     menu_steps(keys, fixture)
     region_steps(keys, library, fixture)
-    keys.act(
-        "win.library", "alt+Left", "page library", "focus book-tile"
-    )
+    leave_book(keys)
+
+
+def goals_part(keys, library, _features):
+    """A sprint, from the corner status and back to the text."""
+    open_two_chapters(keys)
+    goals_steps(keys, library)
+    leave_book(keys)
+
+
+def page_views_part(keys, library, _features):
+    """Writing on single and facing pages."""
+    open_two_chapters(keys)
+    page_view_steps(keys, library)
+    leave_book(keys)
+
+
+# The parts of a run, in order: name, steps, and the feature without which it is left out.
+PARTS = (
+    ("library", library_part, None),
+    ("writing", writing_part, None),
+    ("structure", structure_part, None),
+    ("menus", menus_part, None),
+    ("goals", goals_part, "goals"),
+    ("page-views", page_views_part, "page-views"),
+)
+
+
+def parts_of(features, only=None):
+    """The names and steps of the parts a build with `features` runs, or of `only` one.
+
+    # Raises
+    SmokeFailure when the build has no part called `only`.
+    """
+    parts = [
+        (name, steps) for name, steps, feature in PARTS
+        if (feature is None or feature in features) and only in (None, name)
+    ]
+    if not parts:
+        raise SmokeFailure(f"this build has no part {only!r}")
+    return parts
 
 
 def chapter_holding(library, text):
@@ -1189,8 +1267,13 @@ def focus_window():
     xdotool("windowfocus", "--sync", found.splitlines()[-1])
 
 
-def run_smoke(binary, library, report_path, features):
-    """Drives every action of the shell by key events (spec 5.1.6)."""
+def run_part(name, steps, binary, library, report_path, features):
+    """Starts the application on a new library, runs `steps` and returns what they drove.
+
+    # Raises
+    SmokeFailure for a step without its effect, a control without a name, a key of the
+    fixture that acted when it should not, or a part over its budget.
+    """
     started = time.monotonic()
     # C.UTF-8 keeps the English msgids, on which the mnemonics depend.
     env = {
@@ -1207,20 +1290,37 @@ def run_smoke(binary, library, report_path, features):
     with running_app(command, env):
         report.wait("start", 0, ["ready", "books 2"], STARTUP_TIMEOUT)
         focus_window()
-        recovery_steps(keys)
-        create_and_open_steps(keys)
-        fixture_steps(keys, "fixture" in features)
-        action_steps(keys, library, features)
-        enter_gesture_steps(keys, library)
-        retry_steps(keys, library)
-        check_driven(keys.driven)
+        steps(keys, library, features)
         lines = report.lines_since(0)
-        check_fixture_actions(lines, "fixture" in features)
+        if name == "library":
+            check_fixture_actions(lines, "fixture" in features)
         check_accessible_names(lines)
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
-        raise SmokeFailure(f"run took {elapsed:.1f} s, budget {BUDGET:g} s")
-    print(f"Keyboard smoke: all shell actions respond ({elapsed:.1f} s)")
+        raise SmokeFailure(f"part {name} took {elapsed:.1f} s, budget {BUDGET:g} s")
+    print(f"Keyboard smoke, {name}: {elapsed:.1f} s", flush=True)
+    return keys.driven
+
+
+def run_smoke(binary, library, features, only=None):
+    """Drives every action of the shell by key events (spec 5.1.6).
+
+    Each part has a folder of its own below `library`. A run of all the parts also
+    checks that together they drove every action.
+    """
+    driven = set()
+    for name, steps in parts_of(features, only):
+        folder = library / name
+        folder.mkdir(parents=True)
+        try:
+            driven |= run_part(
+                name, steps, binary, folder / "library", folder / "report", features
+            )
+        except SmokeFailure as failure:
+            raise SmokeFailure(f"{name}: {failure}") from failure
+    if only is None:
+        check_driven(driven)
+        print("Keyboard smoke: all shell actions respond")
 
 
 def parse_arguments(argv):
@@ -1230,23 +1330,24 @@ def parse_arguments(argv):
         "--features", type=lambda names: names.split(","), default=[],
         help="the features the binary was built with, as cargo takes them: their keys must act",
     )
-    parser.add_argument("--library-dir", type=Path, help="must not exist yet")
+    parser.add_argument(
+        "--library-dir", type=Path,
+        help="where each part keeps its library; must not exist yet",
+    )
+    parser.add_argument("--part", choices=[name for name, _, _ in PARTS], help="one part alone")
     return parser.parse_args(argv)
 
 
 def main(argv=None, run=run_smoke):
     arguments = parse_arguments(argv)
     with tempfile.TemporaryDirectory() as work:
-        library = arguments.library_dir or Path(work) / "library"
+        library = arguments.library_dir or Path(work) / "parts"
         # Never run on a directory that could hold a real library (EC-33).
         if library.exists():
             print(f"{library} already exists; refusing to run", file=sys.stderr)
             return 1
         try:
-            run(
-                arguments.binary.resolve(), library, Path(work) / "report",
-                arguments.features,
-            )
+            run(arguments.binary.resolve(), library, arguments.features, arguments.part)
         except SmokeFailure as failure:
             print(f"Keyboard smoke failed: {failure}", file=sys.stderr)
             return 1
@@ -1503,6 +1604,44 @@ class StepCoverageTests(unittest.TestCase):
         self.assertEqual(keys.driven, {"win.undo"})
 
 
+class PartTests(unittest.TestCase):
+    """What a run is divided into, and what it still proves as a whole."""
+
+    def run_parts(self, driven, features=(), only=None):
+        ran = []
+
+        def part(name, *_arguments):
+            ran.append(name)
+            return driven.get(name, set())
+
+        with tempfile.TemporaryDirectory() as work:
+            with unittest.mock.patch(f"{__name__}.run_part", part):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    run_smoke(Path("unused"), Path(work) / "parts", features, only)
+        return ran
+
+    def test_should_accept_actions_that_different_parts_drove(self):
+        driven = {"writing": set(ACTIONS[:5]), "menus": set(ACTIONS[5:])}
+
+        self.assertEqual(
+            self.run_parts(driven), ["library", "writing", "structure", "menus"]
+        )
+
+    def test_should_fail_naming_an_action_that_no_part_drove(self):
+        with self.assertRaisesRegex(SmokeFailure, ACTIONS[0]):
+            self.run_parts({"writing": set(ACTIONS[1:])})
+
+    def test_should_run_one_part_without_asking_it_for_every_action(self):
+        self.assertEqual(self.run_parts({}, only="menus"), ["menus"])
+
+    def test_should_run_the_part_of_a_module_only_in_its_build(self):
+        names = [name for name, _ in parts_of(["cards", "page-views"])]
+
+        self.assertEqual(names[-1], "page-views")
+        with self.assertRaisesRegex(SmokeFailure, "page-views"):
+            parts_of(["cards"], "page-views")
+
+
 class FixtureActionTests(unittest.TestCase):
     BOTH = ["action fixture-first", "ready", "action fixture-second"]
 
@@ -1619,7 +1758,7 @@ class ProcessTests(unittest.TestCase):
         self.assertIsNotNone(process.poll())
 
     def test_should_exit_nonzero_and_name_the_action_when_a_step_fails(self):
-        def fail(_binary, _library, _report, _fixture):
+        def fail(_binary, _library, _features, _part):
             raise SmokeFailure("Alt+Left back: no report line")
 
         errors = io.StringIO()

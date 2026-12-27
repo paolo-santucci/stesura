@@ -2020,8 +2020,8 @@ msgid "Make the quiet text of these views easier to read"
 msgstr "Make the quiet text of these views easier to read"
 
 #: src/ui/preferences/page_page.rs
-msgid "Outline, Notes and Darlings"
-msgstr "Outline, Notes and Darlings"
+msgid "Structure, Notes and Darlings"
+msgstr "Structure, Notes and Darlings"
 
 #: src/ui/preferences/page_page.rs
 msgid "The same for these views and for the side panes"

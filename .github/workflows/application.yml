@@ -331,7 +331,7 @@ jobs:
         run: |
           xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura -- --smoke > "$RUNNER_TEMP/smoke-en.txt"'
           diff -u tests/golden/smoke-en.txt "$RUNNER_TEMP/smoke-en.txt"
-      # The script enforces its own 60 s budget; the build stays outside it.
+      # The script gives each of its parts 60 s; the build stays outside them.
       - name: Keyboard smoke
         run: |
           cargo build --locked -p stesura

@@ -113,8 +113,7 @@ pub(super) struct ShellHosts {
     pub(super) main_menu: MenuHost,
 }
 
-/// The project window content. Cloning shares the same widgets.
-#[derive(Clone)]
+/// The project window content. What its widgets call holds it weakly.
 pub(super) struct ProjectPage {
     root: adw::BreakpointBin,
     title: adw::WindowTitle,
@@ -154,7 +153,7 @@ impl ProjectPage {
         margin: &MarginPane,
         banner: &SaveBanner,
         page: &PageArea,
-    ) -> (Self, ShellHosts) {
+    ) -> (Rc<Self>, ShellHosts) {
         let left = Corner::new(gtk::Align::Start);
         let right = Corner::new(gtk::Align::End);
 
@@ -188,7 +187,7 @@ impl ProjectPage {
             views,
             main_menu: main_menu.host().clone(),
         };
-        let page = ProjectPage {
+        let page = Rc::new(ProjectPage {
             root,
             title,
             book_split,
@@ -204,12 +203,16 @@ impl ProjectPage {
             status: Rc::new(StatusState::new()),
             compact: Rc::new(Cell::new(false)),
             hosts: hosts.clone(),
-        };
+        });
         page.connect_breakpoints();
         for split in [&page.book_split, &page.margin_split] {
             split.connect_show_sidebar_notify({
-                let page = page.clone();
-                move |_| page.place_status()
+                let page = Rc::downgrade(&page);
+                move |_| {
+                    if let Some(page) = page.upgrade() {
+                        page.place_status();
+                    }
+                }
             });
         }
         page.place_status();
@@ -221,7 +224,7 @@ impl ProjectPage {
     /// Only the last matching breakpoint applies, so the compact one repeats
     /// the pane setters of the narrow one: below 600 sp the panes must still
     /// overlay the page.
-    fn connect_breakpoints(&self) {
+    fn connect_breakpoints(self: &Rc<Self>) {
         // Below narrow, both panes overlay the page and start closed so that an
         // overlay never covers the text on its own. The setters are undone
         // when the window grows past the breakpoint.
@@ -240,16 +243,22 @@ impl ProjectPage {
         // The header has no room for it at 360 sp (mockup 27); the keys stay.
         compact.add_setters(&[(&self.search_toggle, "visible", false)]);
         compact.connect_apply({
-            let page = self.clone();
+            let page = Rc::downgrade(self);
             move |_| {
+                let Some(page) = page.upgrade() else {
+                    return;
+                };
                 page.compact.set(true);
                 page.hosts.views.set_compact(true);
                 page.place_status();
             }
         });
         compact.connect_unapply({
-            let page = self.clone();
+            let page = Rc::downgrade(self);
             move |_| {
+                let Some(page) = page.upgrade() else {
+                    return;
+                };
                 page.compact.set(false);
                 page.hosts.views.set_compact(false);
                 page.place_status();

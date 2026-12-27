@@ -118,22 +118,21 @@ pub(crate) enum Choice {
     Place(GoToPlace),
 }
 
-/// The popover. Cloning shares the same widgets and state.
-#[derive(Clone)]
+/// The popover. What its widgets call holds it weakly.
 pub(crate) struct GoToPopover {
     popover: gtk::Popover,
     entry: gtk::SearchEntry,
     list: gtk::ListBox,
     pages: gtk::Stack,
-    chapters: Rc<RefCell<Vec<(Uuid, PageRole, String)>>>,
-    places: Rc<RefCell<Vec<GoToPlace>>>,
-    shown: Rc<RefCell<Vec<Choice>>>,
+    chapters: RefCell<Vec<(Uuid, PageRole, String)>>,
+    places: RefCell<Vec<GoToPlace>>,
+    shown: RefCell<Vec<Choice>>,
 }
 
 impl GoToPopover {
     /// Builds the popover. `on_chosen` receives what the author picked with
     /// Enter or a click; the popover has closed by then.
-    pub(crate) fn new(on_chosen: impl Fn(Choice) + 'static) -> Self {
+    pub(crate) fn new(on_chosen: impl Fn(Choice) + 'static) -> Rc<Self> {
         let entry = gtk::SearchEntry::builder()
             .placeholder_text(gettext("Go to chapter or note"))
             .build();
@@ -177,28 +176,35 @@ impl GoToPopover {
             .child(&content)
             .build();
 
-        let this = Self {
+        let this = Rc::new(Self {
             popover,
             entry,
             list,
             pages,
-            chapters: Rc::new(RefCell::new(Vec::new())),
-            places: Rc::new(RefCell::new(Vec::new())),
-            shown: Rc::new(RefCell::new(Vec::new())),
-        };
+            chapters: RefCell::new(Vec::new()),
+            places: RefCell::new(Vec::new()),
+            shown: RefCell::new(Vec::new()),
+        });
         let on_chosen = Rc::new(on_chosen);
 
         // Not `search-changed`, which waits for a pause: Enter right after the last
         // letter would open the first place of the list for the words before.
         this.entry.connect_changed({
-            let this = this.clone();
-            move |_| this.refresh()
+            let this = Rc::downgrade(&this);
+            move |_| {
+                if let Some(this) = this.upgrade() {
+                    this.refresh();
+                }
+            }
         });
         // Enter in the entry jumps to the selected row, else to the first one.
         this.entry.connect_activate({
-            let this = this.clone();
+            let this = Rc::downgrade(&this);
             let on_chosen = on_chosen.clone();
             move |_| {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
                 let index = this.list.selected_row().map_or(0, |row| row.index());
                 let chosen = this.shown.borrow().get(index as usize).cloned();
                 if let Some(choice) = chosen {
@@ -208,8 +214,11 @@ impl GoToPopover {
             }
         });
         this.list.connect_row_activated({
-            let this = this.clone();
+            let this = Rc::downgrade(&this);
             move |_, row| {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
                 let chosen = this.shown.borrow().get(row.index() as usize).cloned();
                 if let Some(choice) = chosen {
                     this.popover.popdown();
@@ -219,23 +228,38 @@ impl GoToPopover {
         });
         // Arrow keys in the entry move the selection without leaving it.
         this.entry.connect_next_match({
-            let this = this.clone();
-            move |_| this.move_selection(1)
+            let this = Rc::downgrade(&this);
+            move |_| {
+                if let Some(this) = this.upgrade() {
+                    this.move_selection(1);
+                }
+            }
         });
         this.entry.connect_previous_match({
-            let this = this.clone();
-            move |_| this.move_selection(-1)
+            let this = Rc::downgrade(&this);
+            move |_| {
+                if let Some(this) = this.upgrade() {
+                    this.move_selection(-1);
+                }
+            }
         });
         // The entry's own Esc handling clears the text; a second Esc, or Esc
         // on an empty entry, closes the popover, which returns focus to its
         // parent widget.
         this.entry.connect_stop_search({
-            let popover = this.popover.clone();
-            move |_| popover.popdown()
+            let this = Rc::downgrade(&this);
+            move |_| {
+                if let Some(this) = this.upgrade() {
+                    this.popover.popdown();
+                }
+            }
         });
         this.popover.connect_show({
-            let this = this.clone();
+            let this = Rc::downgrade(&this);
             move |_| {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
                 this.entry.set_text("");
                 this.refresh();
                 this.entry.grab_focus();

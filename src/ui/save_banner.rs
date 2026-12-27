@@ -210,8 +210,11 @@ impl SaveBanner {
             let simple = gio::SimpleAction::new(action.name(), None);
             if action == BannerAction::ShowDetails {
                 let model = model.clone();
-                let anchor = root.clone();
+                let anchor = root.downgrade();
                 simple.connect_activate(move |_, _| {
+                    let Some(anchor) = anchor.upgrade() else {
+                        return;
+                    };
                     let (heading, details) = {
                         let current = model.borrow();
                         (current.heading.clone(), current.details.clone())

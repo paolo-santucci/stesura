@@ -335,7 +335,7 @@ fn page_text(
             }
         }),
         menu,
-        area: editor.page().area.clone(),
+        area: editor.page().area.downgrade(),
     }
 }
 

@@ -2926,3 +2926,30 @@ The candidate is `2d063c8`, `main` after pull request 86. It has the whole of Mi
 **Open in Milestone 13.** MC-01 and the owner's check on real GNOME, Orca included, for Milestones 12 and 13 ([owner-check-2.md](docs/testing/owner-check-2.md)); MC-02 for the donation address and STO-11.
 
 **Next step.** The owner's check on the candidate; Milestones 14 and 15 go on beside it.
+
+## Milestone 13: a closed book leaves the memory (2026-12-27)
+
+Requirement IDs: none; it concerns the memory of a long session. Reported by the Goals lane, which counted listeners of closed books in the window smoke.
+
+**The fault was real in the application.** Closing a book freed its editing session, but not its page: about 851 of its 864 widgets and its text stayed until the application ended. Widgets held each other in circles, through signal handlers that kept a strong reference to the structure that owns the widget.
+
+| A book of 10 chapters, about 40,000 words | After opening it once | After opening and closing it 16 times |
+|---|---|---|
+| Before | 212 MB | 304 MB, about 6 MB more each time |
+| After | 202 MB | 204 MB, still from the sixth time on |
+
+Resident memory of one run each, debug build of the default features, development container, Xvfb; the measuring code is not in the repository.
+
+**Changes.**
+- The handlers of the binder, of the project page, of Go To, of the rename popover and of the save banner hold their owner weakly. `ProjectPage` and `GoToPopover` are shared through an `Rc` and are no longer cloned.
+- The place where the page views are drawn is a weak reference in `PageText`: it holds the view, and the view held it.
+- The menu of a chapter row leaves its list when the binder ends. A `GtkListBox` that is freed with a popover still in it never finishes.
+- `look::connect_changed` forgets its listener when the widget is freed.
+
+**The test.** The window smoke has a new scenario, `src/ui/smoke/closed_book.rs`: it closes a book that was only read, then one that was worked on twice with every module on, every view and every page layout, and fails if the session, the page, a widget or the text is still there. It failed before each part of the correction, the page views last. A new handler that holds its owner strongly makes it fail again.
+
+**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The keyboard smoke of the default build failed the first time at the menu of an unknown word (`win.remove-personal-word`) and passed there in 18 later runs. The same failure is in CI on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)).
+
+**Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
+
+**Next step.** A new candidate for the user test with this correction.

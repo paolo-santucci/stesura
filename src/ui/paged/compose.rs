@@ -61,7 +61,9 @@ impl PagedView {
         if self.imp().preedit.replace(preedit).is_none() && !composing {
             return;
         }
-        self.text().area.set_composing(composing);
+        if let Some(area) = self.text().area.upgrade() {
+            area.set_composing(composing);
+        }
         self.mark_stale();
         self.show_caret();
     }

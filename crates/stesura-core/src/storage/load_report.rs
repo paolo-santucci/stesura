@@ -19,6 +19,8 @@ pub enum ItemKind {
     Note,
     /// `darlings/<uuid>.md`.
     Darling,
+    /// `loose/<uuid>.md`.
+    Loose,
 }
 
 impl fmt::Display for ItemKind {
@@ -27,6 +29,7 @@ impl fmt::Display for ItemKind {
             Self::Section => f.write_str("section"),
             Self::Note => f.write_str("note"),
             Self::Darling => f.write_str("Darling"),
+            Self::Loose => f.write_str("loose card"),
         }
     }
 }
@@ -164,7 +167,12 @@ mod tests {
     fn rendered_text_has_no_path_separator() {
         let id = Uuid::from_u128(7);
         let mut rendered = Vec::new();
-        for kind in [ItemKind::Section, ItemKind::Note, ItemKind::Darling] {
+        for kind in [
+            ItemKind::Section,
+            ItemKind::Note,
+            ItemKind::Darling,
+            ItemKind::Loose,
+        ] {
             rendered.push(kind.to_string());
             rendered.push(format!("{:?}", TomlSource::Item(kind, id)));
             rendered.push(format!(

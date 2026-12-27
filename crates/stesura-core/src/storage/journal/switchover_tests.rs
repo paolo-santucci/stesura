@@ -263,7 +263,7 @@ fn save_manuscript_writes_only_the_edited_plain_chapter() {
 
 #[test]
 fn an_item_added_after_loading_blocks_a_text_save_before_any_write() {
-    for folder in ["sections", "notes", "darlings"] {
+    for folder in ["sections", "notes", "darlings", "loose"] {
         let (_root, library, mut book) = loaded();
         let ids = chapter_ids(&book);
         let dir = book_dir(&library, &book);

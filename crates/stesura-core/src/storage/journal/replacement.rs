@@ -1,5 +1,5 @@
-//! Replacing the chapters of a book by those of a snapshot, as one journaled
-//! change (STO-09).
+//! Replacing the chapters of a book by those of a snapshot, or by the same ones in
+//! another arrangement, as one journaled change (STO-09, OUT-06, OUT-07).
 //!
 //! One [`record::Intent`] writes the chapters whose text differs, an archive for
 //! every chapter that leaves the book, and then the manifest. A chapter that
@@ -8,13 +8,14 @@
 //! the archive it had. Only the `chapters` of the manifest change; the title of the
 //! book and its other details are those of now.
 
-use super::deletion::{archive_source, DeletedChapter};
+use super::deletion::{archive_source, archived_entry, DeletedChapter};
 use super::record::{self, FileWrite, OperationKind};
 use super::*;
 use crate::document::fragment::{collect_identifiers, with_fresh_identifiers};
 use crate::markdown::serialise_chapter;
 use crate::storage::snapshots::Snapshot;
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 use toml_edit::{DocumentMut, Item};
 
 /// The chapters of a book: how `book.toml` lists them, and their texts.
@@ -126,6 +127,56 @@ impl ChapterReplacement {
             after.chapters.insert(index, old[place].clone());
             after.source = with_chapter(&before.source, snapshot.manifest_text(), index, id)?;
         }
+        Ok(Self { before, after })
+    }
+
+    /// Prepares to give `book` the chapters `target`: some of its own, in any order
+    /// and with any text, and others that were not in it. Writes nothing.
+    ///
+    /// A chapter that was in the book once and comes back gets the manifest entry
+    /// its archive holds, with the keys this build does not know.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidBook`] when the baseline of `book` lacks a text, and the
+    /// errors of reading an archive.
+    pub(crate) fn rearranged(
+        library: &Library,
+        book: &OpenedBook,
+        target: &[Arc<ChapterDocument>],
+    ) -> Result<Self> {
+        let book_dir = library.books.join(book.manifest.book.id.to_string());
+        let before = ChapterSet::of(book)?;
+        let mut manifest = book.manifest.clone();
+        manifest.chapters.clear();
+        let mut restored = Vec::new();
+        let mut texts = BTreeMap::new();
+        for chapter in target {
+            let id = chapter.id();
+            let mut own = book.document.chapters();
+            // The text goes back byte for byte unless something in it has changed.
+            let text = match own.find(|own| own.id() == id) {
+                Some(own) if own.body() == chapter.body() => before.texts[&id].clone(),
+                Some(_) => serialise_chapter(chapter),
+                None => {
+                    let archive = on_disk(&book_dir, BookFile::DeletedChapter(id))?;
+                    restored.extend(archive.as_deref().map(archived_entry).transpose()?);
+                    serialise_chapter(chapter)
+                }
+            };
+            texts.insert(id, text);
+            manifest.chapters.push(Chapter {
+                id,
+                kind: chapter.kind(),
+                title: chapter.title().map(str::to_owned),
+                file: chapter_file(id),
+            });
+        }
+        let after = ChapterSet {
+            chapters: manifest.chapters.clone(),
+            source: manifest.render(&before.source, &restored)?,
+            texts,
+        };
         Ok(Self { before, after })
     }
 
@@ -289,15 +340,19 @@ impl Library {
             .iter()
             .map(|chapter| {
                 let text = &target.texts[&chapter.id];
+                // A chapter with the text it has is not read again.
+                let mut own = book.document.chapters();
+                let own = own.find(|own| own.id() == chapter.id);
+                let same = book.baseline.text(BookFile::Chapter(chapter.id)) == Some(text);
+                if let Some(own) = own.filter(|_| same) {
+                    let title = chapter.title.clone();
+                    return ChapterDocument::new(chapter.id, title, own.body().clone())
+                        .of_kind(chapter.kind);
+                }
                 parse_chapter(chapter.id, chapter.title.clone(), text).of_kind(chapter.kind)
             })
             .collect();
-        let document = BookDocument::new_with_section_repeats(
-            chapters,
-            book.document.notes().to_vec(),
-            book.document.darlings().to_vec(),
-            book.document.sections().to_vec(),
-        )?;
+        let document = book.document.with_repeating_chapters(chapters)?;
         self.apply_intent(id, &mut book.baseline, &intent)?;
         for (file, text) in unwritten {
             book.baseline.record(file, Some(text));

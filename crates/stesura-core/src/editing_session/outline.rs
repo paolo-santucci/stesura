@@ -14,7 +14,7 @@ use crate::document::model::{
     SectionMark,
 };
 use crate::document::section_blocks::SectionBlocks;
-use crate::document::{ItemLists, Note, NoteRole, NoteTarget, SectionNote};
+use crate::document::{ItemLists, LooseKind, Note, NoteRole, NoteTarget, SectionNote};
 use crate::manuscript::SectionPlace;
 use crate::markdown::parse_item_body;
 use crate::page_kind::ChapterKind;
@@ -24,6 +24,8 @@ use crate::page_kind::ChapterKind;
 pub enum SketchOf {
     Chapter(Uuid),
     Section(SectionPlace),
+    /// A loose card, a section or a chapter.
+    Loose(Uuid),
 }
 
 impl EditingSession {
@@ -43,24 +45,54 @@ impl EditingSession {
         match of {
             SketchOf::Chapter(chapter) => {
                 self.chapter_at(chapter)?;
-                let subject = NoteSubject {
-                    target: NoteTarget::Chapter(chapter),
-                    role: NoteRole::Outline,
-                };
-                let id = self.live.outline_note(chapter).map(|note| note.id);
-                let outcome = self.write_note(NoteSlot { subject, id }, text)?;
-                Ok(outcome != NoteOutcome::Unchanged)
+                self.write_chapter_sketch(chapter, text)
             }
-            SketchOf::Section(place) => self.write_section_sketch(place, text),
+            SketchOf::Section(place) => {
+                let (id, live) = self.with_identity(place)?;
+                let blocks = self.chapter_at(place.chapter)?.section_blocks();
+                let is_written = blocks.get(place.index).is_some_and(|own| !own.is_blank());
+                let is_whole_chapter = matches!(blocks.as_slice(), [only] if only.is_blank());
+                let sketched = (id, live, is_written, is_whole_chapter);
+                let is_changed = self.write_section_sketch(sketched, text)?;
+                if is_changed {
+                    self.identify.insert(place.chapter);
+                }
+                Ok(is_changed)
+            }
+            SketchOf::Loose(id) => {
+                let mut loose = self.live.items().loose().iter();
+                let card = loose
+                    .find(|card| card.id == id)
+                    .ok_or(Error::InvalidLocation)?;
+                if card.kind != LooseKind::Section {
+                    return self.write_chapter_sketch(id, text);
+                }
+                let is_written = card.body.offsets().len() > 0;
+                let id = SectionId::from_uuid(id);
+                self.write_section_sketch((id, self.live.clone(), is_written, false), text)
+            }
         }
     }
 
-    fn write_section_sketch(&mut self, place: SectionPlace, text: &str) -> Result<bool> {
-        let (id, mut live) = self.with_identity(place)?;
+    fn write_chapter_sketch(&mut self, chapter: Uuid, text: &str) -> Result<bool> {
+        let subject = NoteSubject {
+            target: NoteTarget::Chapter(chapter),
+            role: NoteRole::Outline,
+        };
+        let id = self.live.outline_note(chapter).map(|note| note.id);
+        let outcome = self.write_note(NoteSlot { subject, id }, text)?;
+        Ok(outcome != NoteOutcome::Unchanged)
+    }
+
+    /// Writes the sketch of a section, given with the text in which it has its
+    /// identity, whether it has prose and whether it is a blank whole chapter.
+    fn write_section_sketch(
+        &mut self,
+        (id, mut live, is_written, is_whole_chapter): (SectionId, Manuscript, bool, bool),
+        text: &str,
+    ) -> Result<bool> {
         let items = live.items().clone();
         let mut sections = items.sections().to_vec();
-        let blocks = self.chapter_at(place.chapter)?.section_blocks();
-        let is_written = blocks.get(place.index).is_some_and(|own| !own.is_blank());
         let index = sections.iter().position(|section| section.id == id);
         let index = index.unwrap_or_else(|| {
             sections.push(SectionNote {
@@ -77,12 +109,10 @@ impl EditingSession {
             return Ok(false);
         };
         sections[index].card = difference.applied(&sections[index].card)?;
-        let is_whole_chapter = matches!(blocks.as_slice(), [only] if only.is_blank());
         if text.is_empty() && !is_whole_chapter {
             sections.remove(index);
         }
         live.set_items(items.with_sections(sections)?);
-        self.identify.insert(place.chapter);
         self.record_note_text(live, sketch_subject(id), id.uuid(), &difference);
         Ok(true)
     }
@@ -409,7 +439,7 @@ impl EditingSession {
 
 /// Whether `sections` are those of a blank chapter the author has not divided:
 /// one empty section without a record.
-fn is_undivided_blank(live: &Manuscript, sections: &[SectionBlocks]) -> bool {
+pub(super) fn is_undivided_blank(live: &Manuscript, sections: &[SectionBlocks]) -> bool {
     let [only] = sections else {
         return false;
     };
@@ -484,7 +514,7 @@ fn sketch_subject(id: SectionId) -> NoteSubject {
 ///
 /// # Errors
 /// [`Error::InvalidLocation`] for an unknown chapter or section.
-fn start_in(live: &Manuscript, place: SectionPlace) -> Result<Position> {
+pub(super) fn start_in(live: &Manuscript, place: SectionPlace) -> Result<Position> {
     let mut chapters = live.chapters().iter();
     let chapter = chapters
         .find(|chapter| chapter.id() == place.chapter)
@@ -563,7 +593,7 @@ pub(super) fn sketch_to_chapter(live: &Manuscript, section: SectionId) -> Result
 ///
 /// # Errors
 /// None for a valid book: titles and sketches hold no identifier.
-fn sketch_to_section(
+pub(super) fn sketch_to_section(
     live: &Manuscript,
     chapter: &ChapterDocument,
     first: SectionId,

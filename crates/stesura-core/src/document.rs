@@ -37,5 +37,6 @@ pub(crate) mod section_identity;
 pub use items::ItemLists;
 
 pub use records::{
-    CutDate, Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+    CutDate, Darling, DarlingKind, DarlingOrigin, LooseCard, LooseKind, Note, NoteRole, NoteTarget,
+    SectionNote,
 };

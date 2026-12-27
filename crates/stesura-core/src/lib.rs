@@ -21,6 +21,7 @@ pub mod page_format;
 pub mod page_kind;
 pub mod page_look;
 pub mod page_style;
+pub mod pasted_outline;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]

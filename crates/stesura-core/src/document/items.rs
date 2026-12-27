@@ -1,20 +1,20 @@
-//! The notes, Darlings and section sketches of a book as one shared, immutable
+//! The notes, Darlings, section sketches and loose cards of a book as one shared, immutable
 //! value.
 //!
 //! The editing history keeps a whole manuscript before and after every group.
 //! These records travel in it as shared lists, so an undo step that moves a
 //! passage to the Darlings holds both sides of the move, and a step that does
-//! not touch them costs three pointers.
+//! not touch them costs four pointers.
 
-use super::book::{check_distinct, check_item_bodies};
+use super::book::{check_bodies, check_distinct, check_item_bodies};
 use super::model::{Body, SectionId};
-use super::records::{Darling, Note, SectionNote};
+use super::records::{Darling, LooseCard, Note, SectionNote};
 use crate::Result;
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// The notes and the Darlings of a book, each listed by `(order, id)`, and the
-/// sketches of its sections, whose place is that of their section.
+/// The notes, the Darlings and the loose cards of a book, each listed by
+/// `(order, id)`, and the sketches of its sections, whose place is that of their section.
 ///
 /// Identifiers are unique per list and no body holds a typed identifier of the
 /// text, so a value can be saved as it is. Cloning shares every list.
@@ -23,6 +23,7 @@ pub struct ItemLists {
     notes: Arc<Vec<Note>>,
     darlings: Arc<Vec<Darling>>,
     sections: Arc<Vec<SectionNote>>,
+    loose: Arc<Vec<LooseCard>>,
 }
 
 impl ItemLists {
@@ -38,6 +39,7 @@ impl ItemLists {
             notes: Arc::new(notes),
             darlings: Arc::new(darlings),
             sections: Arc::new(sections),
+            loose: Arc::default(),
         }
     }
 
@@ -60,6 +62,13 @@ impl ItemLists {
         &self.sections
     }
 
+    /// The sections and chapters that wait outside the manuscript, listed by
+    /// `(order, id)`.
+    #[must_use]
+    pub fn loose(&self) -> &[LooseCard] {
+        &self.loose
+    }
+
     /// What is stored for section `id`.
     #[must_use]
     pub fn section(&self, id: SectionId) -> Option<&SectionNote> {
@@ -74,6 +83,7 @@ impl ItemLists {
         Arc::ptr_eq(&self.notes, &other.notes)
             && Arc::ptr_eq(&self.darlings, &other.darlings)
             && Arc::ptr_eq(&self.sections, &other.sections)
+            && Arc::ptr_eq(&self.loose, &other.loose)
     }
 
     /// These lists with other notes.
@@ -88,8 +98,7 @@ impl ItemLists {
         notes.sort_by_key(|note| (note.order, note.id));
         Ok(Self {
             notes: Arc::new(notes),
-            darlings: Arc::clone(&self.darlings),
-            sections: Arc::clone(&self.sections),
+            ..self.clone()
         })
     }
 
@@ -105,9 +114,8 @@ impl ItemLists {
         check_item_bodies(&[], &darlings, &[])?;
         darlings.sort_by_key(|darling| (darling.order, darling.id));
         Ok(Self {
-            notes: Arc::clone(&self.notes),
             darlings: Arc::new(darlings),
-            sections: Arc::clone(&self.sections),
+            ..self.clone()
         })
     }
 
@@ -121,9 +129,24 @@ impl ItemLists {
         check_distinct(sections.iter().map(|section| section.id))?;
         check_item_bodies(&[], &[], &sections)?;
         Ok(Self {
-            notes: Arc::clone(&self.notes),
-            darlings: Arc::clone(&self.darlings),
             sections: Arc::new(sections),
+            ..self.clone()
+        })
+    }
+
+    /// These lists with other loose cards.
+    ///
+    /// # Errors
+    ///
+    /// - [`crate::Error::DuplicateIdentifier`]: an identifier occurs twice.
+    /// - [`crate::Error::InvalidDocument`]: a body holds a typed identifier.
+    pub(crate) fn with_loose(&self, mut loose: Vec<LooseCard>) -> Result<Self> {
+        check_distinct(loose.iter().map(|card| card.id))?;
+        check_bodies(loose.iter().map(|card| &card.body))?;
+        loose.sort_by_key(|card| (card.order, card.id));
+        Ok(Self {
+            loose: Arc::new(loose),
+            ..self.clone()
         })
     }
 
@@ -140,6 +163,26 @@ impl ItemLists {
         self.with_sections(sections)
     }
 
+    /// These lists with every record of `other` that they lack, for a state on disk
+    /// between two writes: whatever stops there, no record is lost.
+    ///
+    /// # Errors
+    ///
+    /// None for valid lists: the result has the invariants of the inputs.
+    pub(crate) fn joined_with(&self, other: &Self) -> Result<Self> {
+        fn join<T: Identified + Clone>(own: &[T], other: &[T]) -> Vec<T> {
+            let missing = |item: &&T| !own.iter().any(|kept| kept.uuid() == item.uuid());
+            own.iter()
+                .chain(other.iter().filter(missing))
+                .cloned()
+                .collect()
+        }
+        self.with_notes(join(&self.notes, &other.notes))?
+            .with_darlings(join(&self.darlings, &other.darlings))?
+            .with_sections(join(&self.sections, &other.sections))?
+            .with_loose(join(&self.loose, &other.loose))
+    }
+
     /// The order that puts a new note after every other one.
     pub(crate) fn next_note_order(&self) -> i64 {
         next_order(self.notes.last().map(|note| note.order))
@@ -148,6 +191,11 @@ impl ItemLists {
     /// The order that puts a new Darling after every other one.
     pub(crate) fn next_darling_order(&self) -> i64 {
         next_order(self.darlings.last().map(|darling| darling.order))
+    }
+
+    /// The order that puts a new loose card after every other one.
+    pub(crate) fn next_loose_order(&self) -> i64 {
+        next_order(self.loose.last().map(|card| card.order))
     }
 
     /// `theirs`, the lists now on disk, with what the session changed since
@@ -175,10 +223,14 @@ impl ItemLists {
         // A copy under a fresh identifier would belong to no section, so a sketch
         // changed on both sides keeps the two texts in the one record.
         let sections = merge_sections(&known.sections, &self.sections, &theirs.sections)?;
+        let loose = merge(&known.loose, &self.loose, &theirs.loose, |card, id| {
+            card.id = id;
+        });
         theirs
             .with_notes(notes)?
             .with_darlings(darlings)?
-            .with_sections(sections)
+            .with_sections(sections)?
+            .with_loose(loose)
     }
 }
 
@@ -226,6 +278,18 @@ impl Identified for Note {
 impl Identified for Darling {
     fn uuid(&self) -> Uuid {
         self.id.uuid()
+    }
+}
+
+impl Identified for SectionNote {
+    fn uuid(&self) -> Uuid {
+        self.id.uuid()
+    }
+}
+
+impl Identified for LooseCard {
+    fn uuid(&self) -> Uuid {
+        self.id
     }
 }
 

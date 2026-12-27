@@ -607,7 +607,7 @@ mod tests {
         // Every item folder of every golden book is listed; a missing folder is empty.
         for book in fs::read_dir(books).unwrap() {
             let book = book.unwrap().path();
-            for folder in ["sections", "notes", "darlings"] {
+            for folder in ["sections", "notes", "darlings", "loose"] {
                 let Ok(entries) = fs::read_dir(book.join(folder)) else {
                     continue;
                 };

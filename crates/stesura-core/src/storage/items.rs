@@ -1,5 +1,5 @@
-//! Reading the three item folders of a book: `sections/`, `notes/` and
-//! `darlings/` (FR-30 to FR-33, FR-39 to FR-41, MR-10).
+//! Reading the four item folders of a book: `sections/`, `notes/`, `darlings/`
+//! and `loose/` (FR-30 to FR-33, FR-39 to FR-41, MR-10).
 //!
 //! Each canonical file name (`<uuid>.md`, lowercase and hyphenated) is read once.
 //! The name set of every folder and the text of every file that could be read go
@@ -16,10 +16,10 @@
 use super::baseline::Baseline;
 use super::book_file::{parse_canonical_uuid, BookDir, BookFile};
 use super::item_file;
-use super::item_headers::{parse_darling, parse_note, parse_section};
+use super::item_headers::{parse_darling, parse_loose, parse_note, parse_section};
 use super::load_report::{DamagedItem, ItemDamage, ItemKind, LoadReport, TomlSource, UnknownKeys};
 use crate::document::model::{DarlingId, NoteId, SectionId};
-use crate::document::{Darling, Note, SectionNote};
+use crate::document::{Darling, LooseCard, Note, SectionNote};
 use crate::markdown::parse_item_body;
 use crate::{Error, Result};
 use std::ffi::OsStr;
@@ -34,9 +34,11 @@ pub(super) struct Items {
     pub(super) notes: Vec<Note>,
     /// Darling files, by file name; the document sorts them by `(order, id)`.
     pub(super) darlings: Vec<Darling>,
+    /// Loose cards, by file name; the document sorts them by `(order, id)`.
+    pub(super) loose: Vec<LooseCard>,
 }
 
-/// Reads the three item folders below `book_dir` and records what it saw in
+/// Reads the four item folders below `book_dir` and records what it saw in
 /// `baseline` and `report`.
 ///
 /// # Errors
@@ -99,10 +101,27 @@ pub(super) fn read(
             Ok((darling, parsed.unknown_keys))
         },
     )?;
+    let loose = read_kind(
+        ItemKind::Loose,
+        book_dir,
+        baseline,
+        report,
+        |id, header, body| {
+            let parsed = parse_loose(header)?;
+            let card = LooseCard {
+                id,
+                kind: parsed.value.kind,
+                order: parsed.value.order,
+                body: parse_item_body(body),
+            };
+            Ok((card, parsed.unknown_keys))
+        },
+    )?;
     Ok(Items {
         sections,
         notes,
         darlings,
+        loose,
     })
 }
 
@@ -112,6 +131,7 @@ fn folder(kind: ItemKind) -> BookDir {
         ItemKind::Section => BookDir::Sections,
         ItemKind::Note => BookDir::Notes,
         ItemKind::Darling => BookDir::Darlings,
+        ItemKind::Loose => BookDir::Loose,
     }
 }
 
@@ -121,6 +141,7 @@ fn file(kind: ItemKind, id: Uuid) -> BookFile {
         ItemKind::Section => BookFile::Section(id),
         ItemKind::Note => BookFile::Note(id),
         ItemKind::Darling => BookFile::Darling(id),
+        ItemKind::Loose => BookFile::Loose(id),
     }
 }
 
@@ -205,7 +226,8 @@ fn read_kind<T>(
 mod tests {
     use super::*;
     use crate::document::model::{NoteId, SectionId};
-    use crate::document::NoteTarget;
+    use crate::document::{LooseKind, NoteTarget};
+    use crate::page_kind::ChapterKind;
     use crate::storage::{
         BookState, DamagedItem, ItemDamage, ItemKind, Library, LoadReport, OpenedBook, TomlSource,
         UnknownKeys,
@@ -342,6 +364,50 @@ mod tests {
     }
 
     #[test]
+    fn loose_cards_load_in_order_and_keep_the_sketches_they_hold() {
+        let f = fixture();
+        let inside = uid(9);
+        let card = |keys: &str, body: &str| format!("+++\nschema_version = 2\n{keys}+++\n\n{body}");
+        let chapter = "order = 1\nkind = \"chapter\"\ntitle = \"Il molo\"\npage = \"prologue\"\n";
+        f.put(
+            "loose",
+            uid(1),
+            &card(
+                chapter,
+                &format!("Uno.\n\n::: {{#s-{inside}}}\n:::\n\n* * *\n"),
+            ),
+        );
+        f.put(
+            "loose",
+            uid(2),
+            &card("order = 0\nkind = \"section\"\nmood = 1\n", ""),
+        );
+        for section in [uid(2), uid(3)] {
+            f.put(
+                "sections",
+                section,
+                "+++\nschema_version = 2\n+++\n\nIdea.\n",
+            );
+        }
+        let book = f.load();
+        let loose = book.document().loose();
+        let kinds: Vec<_> = loose
+            .iter()
+            .map(|card| (card.id, card.kind.clone()))
+            .collect();
+        let prologue = LooseKind::Chapter {
+            title: Some("Il molo".to_owned()),
+            page: ChapterKind::Prologue,
+        };
+        assert_eq!(kinds, [(uid(2), LooseKind::Section), (uid(1), prologue)]);
+        assert!(loose[1].reading_text().starts_with("Uno."));
+        // Only the sketch whose section is nowhere is an orphan.
+        assert_eq!(book.load_report().orphan_sections, [uid(3)]);
+        assert_eq!(book.load_report().unknown_keys.len(), 1);
+        f.library.verify_baseline(&book).unwrap();
+    }
+
+    #[test]
     fn notes_of_equal_order_list_by_uuid_on_every_call() {
         let f = fixture();
         for n in [30, 10, 20] {
@@ -430,13 +496,14 @@ mod tests {
         match folder {
             "sections" => ItemKind::Section,
             "notes" => ItemKind::Note,
+            "loose" => ItemKind::Loose,
             _ => ItemKind::Darling,
         }
     }
 
     #[test]
     fn every_damaged_file_is_reported_and_the_book_still_opens() {
-        for folder in ["sections", "notes", "darlings"] {
+        for folder in ["sections", "notes", "darlings", "loose"] {
             let f = fixture();
             let cases = damage_cases(&f, folder);
             let snapshot = tree(&f.dir);

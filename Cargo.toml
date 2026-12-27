@@ -44,6 +44,8 @@ fixture = ["stesura-core/fixture"]
 cards = ["stesura-core/cards"]
 # Page views (FR-27): single and facing pages. Off in the Features page by default.
 page-views = ["stesura-core/page-views"]
+# Goals and sprints: word goals, daily words and sprints. Shipped, off until enabled.
+goals = ["stesura-core/goals"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

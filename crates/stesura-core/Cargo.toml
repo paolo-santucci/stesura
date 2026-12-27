@@ -12,6 +12,9 @@ default = []
 fixture = []
 # The Corkboard: chapters and sections as cards.
 cards = []
+# Goals and sprints: only the entry of the Features page; the counting and the files
+# are always there, so that an import can fill them.
+goals = []
 # Page views (FR-27): the hyphens of justified text.
 page-views = ["dep:hypher"]
 

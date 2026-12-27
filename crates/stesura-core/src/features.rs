@@ -10,12 +10,16 @@ use std::collections::{BTreeMap, HashSet};
 mod cards;
 #[cfg(feature = "fixture")]
 mod fixture;
+#[cfg(feature = "goals")]
+mod goals;
 #[cfg(feature = "page-views")]
 mod page_views;
 
 const COMPILED: &[FeatureDescriptor] = &[
     #[cfg(feature = "cards")]
     cards::DESCRIPTOR,
+    #[cfg(feature = "goals")]
+    goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
     page_views::DESCRIPTOR,
     #[cfg(feature = "fixture")]
@@ -24,7 +28,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
-#[cfg(feature = "page-views")]
+#[cfg(any(feature = "goals", feature = "page-views"))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
 }
@@ -287,7 +291,12 @@ mod tests {
             .collect()
     }
 
-    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+    #[cfg(not(any(
+        feature = "cards",
+        feature = "fixture",
+        feature = "goals",
+        feature = "page-views"
+    )))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
         let registry = FeatureRegistry::compiled();
@@ -306,6 +315,7 @@ mod tests {
         let ids: Vec<_> = descriptors.iter().map(|feature| feature.id).collect();
         let built = [
             ("cards", cfg!(feature = "cards")),
+            ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("fixture", cfg!(feature = "fixture")),
         ];

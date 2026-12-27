@@ -52,6 +52,9 @@ pub(super) struct Entry {
     kind: GroupKind,
     last_edit_at: Duration,
     ends_word: bool,
+    /// The words the entry brought into the story or took out of it without
+    /// writing them; see `EditingSession::carried_words`.
+    carried: i64,
 }
 
 /// What the session recorded for one text edit.
@@ -78,6 +81,9 @@ pub(super) struct Replay<'a> {
     pub report: ChangeReport,
     /// The note the entry edited, if any.
     pub note: Option<NoteSubject>,
+    /// The words this replay carries into the story, negative for out of it.
+    /// Zero for an entry with a structural step.
+    pub carried: i64,
 }
 
 /// One text edit that an open user action holds back from the history: the
@@ -254,6 +260,7 @@ impl History {
             kind: shape.group_kind(),
             last_edit_at: shape.at,
             ends_word: ends_word(shape.replacement),
+            carried: 0,
         });
     }
 
@@ -280,6 +287,7 @@ impl History {
             kind: GroupKind::Single,
             last_edit_at: at,
             ends_word: false,
+            carried: 0,
         });
         self.evict_oldest_beyond_limit();
         self.cursor = self.closed.len();
@@ -306,6 +314,13 @@ impl History {
         }
         *end = after.clone();
         true
+    }
+
+    /// Notes that the text entry just closed carried `words` into the story.
+    pub(super) fn carry_latest(&mut self, words: i64) {
+        if let Some(entry) = self.closed.back_mut() {
+            entry.carried = words;
+        }
     }
 
     /// Starts a user action, or nests inside the one that is running. The
@@ -450,6 +465,7 @@ impl History {
             place: report.place(),
             report,
             note: entry.note,
+            carried: -entry.carried,
         })
     }
 
@@ -467,6 +483,7 @@ impl History {
             place: report.place(),
             report,
             note: entry.note,
+            carried: entry.carried,
         })
     }
 

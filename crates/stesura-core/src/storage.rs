@@ -28,6 +28,7 @@ mod book_file;
 mod disk_check;
 #[cfg(feature = "fixture")]
 mod fixture;
+mod goals_file;
 mod item_file;
 mod item_headers;
 mod items;
@@ -40,6 +41,7 @@ mod look_file;
 mod manifest;
 mod metadata_change;
 mod page_file;
+mod progress;
 mod root;
 mod settings_file;
 mod shelf_zoom;

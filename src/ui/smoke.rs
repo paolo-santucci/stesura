@@ -5,6 +5,7 @@ mod author_tools;
 mod bookshelf;
 #[cfg(feature = "cards")]
 mod cards;
+mod closed_book;
 mod continuous_editor;
 mod editor_modules;
 mod failure;
@@ -144,6 +145,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     continuous_editor::run_all();
     fast_input::run_all();
     new_page::run_all();
+    closed_book::run_all();
     page_kinds::run_all();
     author_tools::run_all();
     snapshots::run_all();

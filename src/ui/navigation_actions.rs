@@ -289,7 +289,7 @@ pub(super) struct NavigationActions {
     excursion: ExcursionSlot<Snapshot>,
     periphery: Periphery,
     actions: Actions,
-    go_to: GoToPopover,
+    go_to: Rc<GoToPopover>,
     /// Lists the places of the other modules for Go to.
     places: RefCell<Option<PlaceSource>>,
     window: RefCell<Option<glib::WeakRef<gtk::Window>>>,

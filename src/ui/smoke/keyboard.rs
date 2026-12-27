@@ -32,6 +32,8 @@ const FOCUS_NAMES: &[&str] = &[
     "pages",
     "banner-action",
     "library-button",
+    // The entry of the text's menu for the word it opened at.
+    "word-menu",
     // The popover hangs from the header, whose name its entry must not take.
     "go-to",
     // The popover of Goals and Sprints hangs from the corner status.

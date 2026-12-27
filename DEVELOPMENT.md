@@ -2900,7 +2900,9 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 - It took longer than its 280 seconds here. Each text that was still alive loaded the same style sheet again at every change of the look, and Focus Mode changes it often. `page_theme::load` now leaves rules that are already in use alone: the part of Focus Mode went from 127 to 53 seconds.
 - A check of Focus Mode read the picture of the page 60 ms after a letter, and on a busy machine the page still waited for its layout. It waits for the picture now; what it asserts is the same.
 
-Not solved: the scenarios leave widgets of closed books alive (608 listeners of the look before the editor scenarios, 1,584 at the end). Whether the application itself keeps the page of a closed book was not measured.
+The scenarios also left widgets of closed books alive (1,584 listeners of the look at the end). The application did too, and pull request 93 corrected it.
+
+**After that correction (`d5304a8`) was joined.** The smoke of the goals closes a book in a sprint, after its popover and its dialog were open, with the check of `closed_book`. It failed: the popover hung from the corner status until the next idle moment, and the status now goes with its book before that, so GTK warned of a label with a child left. The popover lets go when its anchor is destroyed. Seen red, then green. Run again on the joined code: all unit tests, Clippy, rustfmt, the contract tests, the smoke of `goals`, and the Italian and keyboard smokes of the four modules.
 
 Evidence, same container: 534 application and 1324 core unit tests with all features, Clippy for the default build and all features, rustfmt, the Python contract tests, the smokes of `goals` and `focus-mode` against their golden files, the keyboard smoke of `focus-mode` and of the four modules, and the Italian smoke of the four modules three times at once.
 
@@ -2980,3 +2982,33 @@ The candidate is `2d063c8`, `main` after pull request 86. It has the whole of Mi
 **Open in Milestone 13.** MC-01 and the owner's check on real GNOME, Orca included, for Milestones 12 and 13 ([owner-check-2.md](docs/testing/owner-check-2.md)); MC-02 for the donation address and STO-11.
 
 **Next step.** The owner's check on the candidate; Milestones 14 and 15 go on beside it.
+
+## Milestone 13: a closed book leaves the memory (2026-12-27)
+
+Requirement IDs: none; it concerns the memory of a long session. Reported by the Goals lane, which counted listeners of closed books in the window smoke.
+
+**The fault was real in the application.** Closing a book freed its editing session, but not its page: about 851 of its 864 widgets and its text stayed until the application ended. Widgets held each other in circles, through signal handlers that kept a strong reference to the structure that owns the widget.
+
+| A book of 10 chapters, about 40,000 words | After opening it once | After opening and closing it 16 times |
+|---|---|---|
+| Before | 212 MB | 304 MB, about 6 MB more each time |
+| After | 202 MB | 204 MB, still from the sixth time on |
+
+Resident memory of one run each, debug build of the default features, development container, Xvfb; the measuring code is not in the repository.
+
+**Changes.**
+- The handlers of the binder, of the project page, of Go To, of the rename popover and of the save banner hold their owner weakly. `ProjectPage` and `GoToPopover` are shared through an `Rc` and are no longer cloned.
+- The place where the page views are drawn is a weak reference in `PageText`: it holds the view, and the view held it.
+- The page views part from the input method when they leave the window. With IBus, which GNOME uses, the method kept the page and the page kept the method. CI found it: the development container has no IBus. It was repeated here with the IBus module unpacked beside the build, failing before and passing after.
+- The menu of a chapter row leaves its list when the binder ends. A `GtkListBox` that is freed with a popover still in it never finishes.
+- `look::connect_changed` forgets its listener when the widget is freed.
+
+**The test.** The window smoke has a new scenario, `src/ui/smoke/closed_book.rs`: it closes a book that was only read, then one that was worked on twice with every module on, every view and every page layout, and fails if the session, the page, a widget or the text is still there. It failed before each part of the correction, the page views last. A new handler that holds its owner strongly makes it fail again.
+
+**Evidence.** Development container, debug build, synthetic data: the application smoke of the default build, `fixture`, `cards`, `page-views` and `cards,page-views,focus-mode`; the keyboard smoke of the first and the last; 467 application unit tests; Clippy with `-D warnings` for all features; rustfmt. The smoke of `cards,page-views,focus-mode` ran with IBus too.
+
+**The keyboard smoke that failed now and then** at `win.remove-personal-word`, also on `main` before this change ([run](https://github.com/paolo-santucci/stesura/actions/runs/52052998112)). The report shows that GTK gives the focus to its own first entry of the menu and the page then moves it to the entry of the word; the script waited for any entry, so its Return could come between the two. The entry of the word has a name now, `word-menu`, and the scripts wait for it. The failure itself could not be repeated here at will, before or after, so the cause is a reading of the order in the report.
+
+**Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
+
+**Next step.** A new candidate for the user test with this correction.

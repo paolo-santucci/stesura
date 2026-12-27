@@ -147,7 +147,7 @@ def spelling_tasks(tasks):
         task.key("F7", "action win.check-spelling")
 
     def correct(task):
-        task.key("shift+F10", "focus text-menu")
+        task.key("shift+F10", "focus word-menu")
         # The second suggestion: the first needs no key to reach it.
         task.key("Down")
         task.key("Return", "action win.replace-misspelling", "focus editor")

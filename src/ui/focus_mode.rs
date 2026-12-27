@@ -109,11 +109,13 @@ fn start(context: &AidContext) -> Box<dyn Any> {
     focus.handlers.replace(vec![edited, moved]);
     // The listener lives as long as the page, and does nothing once the module is off.
     let weak = Rc::downgrade(&focus);
-    look::connect_changed(&context.text.area, move |_| {
-        if let Some(focus) = weak.upgrade() {
-            focus.follow_look();
-        }
-    });
+    if let Some(area) = context.text.area.upgrade() {
+        look::connect_changed(&area, move |_| {
+            if let Some(focus) = weak.upgrade() {
+                focus.follow_look();
+            }
+        });
+    }
     focus.follow_look();
     Box::new(focus)
 }
@@ -143,7 +145,9 @@ impl Focus {
         for (action, (_, is_on, _)) in self.actions.iter().zip(SWITCHES) {
             action.set_state(&is_on(&look).to_variant());
         }
-        self.context.text.area.hold_line(look.typewriter_scrolling);
+        if let Some(area) = self.context.text.area.upgrade() {
+            area.hold_line(look.typewriter_scrolling);
+        }
         self.update();
     }
 
@@ -169,7 +173,9 @@ impl Focus {
         let look = look::current().device;
         let unit = look.focus_mode.then(|| self.unit(look.focus_unit));
         let fades = !self.is_edited.take();
-        self.context.text.area.focus_on(unit, fades);
+        if let Some(area) = self.context.text.area.upgrade() {
+            area.focus_on(unit, fades);
+        }
     }
 
     /// The characters of the paragraph or the sentence of the caret.
@@ -209,8 +215,10 @@ impl Drop for Focus {
         if let Some(update) = self.update.take() {
             update.remove();
         }
-        self.context.text.area.focus_on(None, false);
-        self.context.text.area.hold_line(false);
+        if let Some(area) = self.context.text.area.upgrade() {
+            area.focus_on(None, false);
+            area.hold_line(false);
+        }
         for action in &self.actions {
             self.context.window.remove_action(&action.name());
         }

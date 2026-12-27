@@ -11,6 +11,7 @@
 //! set once for the window by [`install_accelerators`]; only the navigation
 //! actions clear and set their own per book.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -350,7 +351,7 @@ fn page_text(
             }
         }),
         menu,
-        area: editor.page().area.clone(),
+        area: editor.page().area.downgrade(),
     }
 }
 
@@ -376,14 +377,30 @@ fn status_book(
             };
             let project = &editor.page().project;
             // A narrow window has the status in the title: the menu is at hand there.
-            match project.visible_status() {
-                Some(label) => popover.set_parent(label),
-                None => popover.set_parent(project.menu_button()),
-            }
+            let anchor: gtk::Widget = match project.visible_status() {
+                Some(label) => label.clone().upcast(),
+                None => project.menu_button().clone().upcast(),
+            };
+            popover.set_parent(&anchor);
             navigation.watch_popover(popover);
-            popover.connect_closed(|popover| {
-                let popover = popover.clone();
-                glib::idle_add_local_once(move || popover.unparent());
+            // A book that closes takes the anchor away before the idle below runs.
+            let gone = anchor.connect_destroy({
+                let popover = popover.downgrade();
+                move |_| {
+                    if let Some(popover) = popover.upgrade() {
+                        popover.unparent();
+                    }
+                }
+            });
+            let (anchor, gone) = (anchor.downgrade(), Cell::new(Some(gone)));
+            popover.connect_closed(move |popover| {
+                let (popover, anchor, gone) = (popover.clone(), anchor.clone(), gone.take());
+                glib::idle_add_local_once(move || {
+                    if let Some((anchor, gone)) = anchor.upgrade().zip(gone) {
+                        anchor.disconnect(gone);
+                    }
+                    popover.unparent();
+                });
             });
             popover.popup();
         }),

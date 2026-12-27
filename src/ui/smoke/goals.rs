@@ -6,6 +6,7 @@
 //! printed, so the golden output of the build stays that of the shell; a failed check
 //! panics.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -14,6 +15,7 @@ use gettextrs::{gettext, ngettext, pgettext};
 use gtk::{gio, glib};
 use stesura_core::manuscript::CutDate;
 
+use super::closed_book;
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, commit, descendants, place_caret, run_loop_for,
     settle, wait_until, Rig,
@@ -40,6 +42,7 @@ pub(super) fn run_all() {
     keeps_the_goals(&app);
     runs_a_sprint(&app);
     ends_a_sprint_early_and_by_time(&app);
+    leaves_nothing_of_a_closed_book(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -308,6 +311,42 @@ fn runs_a_sprint(app: &adw::Application) {
         .replace("{time}", &time);
     wait_until("the toast", || toast().contains(&said));
     drop(editor);
+    rig.finish();
+}
+
+/// A book closed in a sprint, after its popover and its dialog were open, does not stay
+/// in memory, and neither do they.
+fn leaves_nothing_of_a_closed_book(app: &adw::Application) {
+    let rig = Rig::new(app);
+    switch(&rig, None, true);
+    let opened = RefCell::new(Vec::new());
+    closed_book::leaves_nothing(&rig, "a book in a sprint", |editor| {
+        let open = open_popover(&rig, editor);
+        click(&open, &gettext("Goals and Progress"));
+        wait_until("the dialog", || rig.window.visible_dialog().is_some());
+        let dialog = rig.window.visible_dialog().expect("Goals and Progress");
+        child::<adw::SpinRow>(&dialog, 0).set_value(10.0);
+        settle();
+        dialog.force_close();
+        wait_until("the text has the focus", || editor.view().has_focus());
+
+        let open_again = open_popover(&rig, editor);
+        click(&open_again, &gettext("Start a Sprint…"));
+        click(&open_again, &pgettext("sprint", "Start"));
+        commit(editor, "uno ");
+        wait_until("the text has the focus", || editor.view().has_focus());
+        let widgets: [gtk::Widget; 3] = [open.upcast(), dialog.upcast(), open_again.upcast()];
+        let held = widgets.iter().map(ObjectExt::downgrade);
+        opened.borrow_mut().extend(held);
+    });
+    let alive = || {
+        opened
+            .borrow()
+            .iter()
+            .filter_map(glib::WeakRef::upgrade)
+            .count()
+    };
+    wait_until("the popovers and the dialog are gone", || alive() == 0);
     rig.finish();
 }
 

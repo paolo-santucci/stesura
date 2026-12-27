@@ -185,7 +185,7 @@ impl ConsistencyStats {
 ///
 /// Cloning a handle shares the widget, so the struct holds no `RefCell`.
 pub(super) struct Page {
-    pub(super) project: ProjectPage,
+    pub(super) project: Rc<ProjectPage>,
     pub(super) view: ManuscriptView,
     /// What holds the view, and the pages of a module while they are shown.
     pub(super) area: PageArea,

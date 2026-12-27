@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use gettextrs::{gettext, ngettext, pgettext};
 use gtk::{gio, glib};
 use stesura_core::manuscript::CutDate;
 
@@ -18,6 +19,7 @@ use super::continuous_editor::{
     settle, wait_until, Rig,
 };
 use crate::ui::book_editor::BookEditor;
+use crate::ui::corner_status::words_label;
 use crate::ui::feature_state::ToggleContext;
 
 const FEATURE: &str = "goals";
@@ -72,6 +74,24 @@ fn wait_for_status(editor: &BookEditor, start: &str) {
     wait_until(&what, || status(editor).starts_with(start));
 }
 
+// The texts are compared in the language of the run: the sandbox runs it in Italian too.
+
+/// The start of the status on a day with `today` words, in a book of `total`.
+fn day(today: u32, total: u64) -> String {
+    let today = pgettext("corner status", "{words} today").replace("{words}", &today.to_string());
+    format!("{today} · {}", words_label(total))
+}
+
+/// The start of the status in a sprint, in a book of `total` words.
+fn sprint(count: &str, total: u64) -> String {
+    let sprint = pgettext("corner status", "{count} sprint").replace("{count}", count);
+    format!("{sprint} · {}", words_label(total))
+}
+
+fn minutes(count: &str) -> String {
+    pgettext("sprint", "{minutes} min").replace("{minutes}", count)
+}
+
 /// The popover at the status.
 fn popover(editor: &BookEditor) -> Option<gtk::Popover> {
     let label = editor.page().project.visible_status()?.clone();
@@ -121,21 +141,22 @@ fn offered_only_while_on(app: &adw::Application) {
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&["alfa beta"]);
     let before = editor.page().hosts.describe();
-    assert_eq!(status(&editor), "2 words · Saved");
+    let saved = pgettext("corner status", "Saved");
+    assert_eq!(status(&editor), format!("{} · {saved}", words_label(2)));
     assert!(rig.window.lookup_action("goals").is_none());
     assert!(!editor.page().hosts.status.open());
 
     switch(&rig, Some(&editor), true);
-    assert_eq!(status(&editor), "0 today · 2 words · Saved");
+    assert_eq!(status(&editor), format!("{} · {saved}", day(0, 2)));
     assert_eq!(app.accels_for_action("win.goals").len(), 1);
     assert!(editor.page().hosts.status.shortcut().is_some());
     commit(&editor, "gamma ");
-    wait_for_status(&editor, "1 today · 3 words");
+    wait_for_status(&editor, &day(1, 3));
 
     let open = open_popover(&rig, &editor);
     switch(&rig, Some(&editor), false);
     assert!(!open.is_mapped(), "the popover leaves with the module");
-    assert!(status(&editor).starts_with("3 words"));
+    assert!(status(&editor).starts_with(&words_label(3)));
     assert!(rig.window.lookup_action("goals").is_none());
     assert!(app.accels_for_action("win.goals").is_empty());
     assert_eq!(editor.page().hosts.describe(), before);
@@ -150,22 +171,24 @@ fn counts_what_is_written(app: &adw::Application) {
     let id = editor.id;
     place_caret(&editor, 0);
     commit(&editor, "uno due tre ");
-    wait_for_status(&editor, "3 today · 7 words");
+    wait_for_status(&editor, &day(3, 7));
     let short = editor.page().project.status_text().right_short;
-    assert!(short.starts_with("3 today · Sav"), "{short}");
+    let today = pgettext("corner status", "{words} today").replace("{words}", "3");
+    assert!(short.starts_with(&today), "{short}");
+    assert!(!short.contains(&words_label(7)), "{short}");
 
     act(&rig.window, "move-chapter-down");
     // After "delta", a new line and "uno ".
     place_caret(&editor, 10);
     act(&rig.window, "split-chapter");
-    wait_for_status(&editor, "3 today · 7 words");
+    wait_for_status(&editor, &day(3, 7));
     act(&rig.window, "undo");
     act(&rig.window, "undo");
-    wait_for_status(&editor, "3 today · 7 words");
+    wait_for_status(&editor, &day(3, 7));
     act(&rig.window, "undo");
-    wait_for_status(&editor, "0 today · 4 words");
+    wait_for_status(&editor, &day(0, 4));
     act(&rig.window, "redo");
-    wait_for_status(&editor, "3 today · 7 words");
+    wait_for_status(&editor, &day(3, 7));
     assert_agree(&editor, "goals");
 
     drop(editor);
@@ -174,7 +197,7 @@ fn counts_what_is_written(app: &adw::Application) {
     assert_eq!(days.values().copied().collect::<Vec<_>>(), [3]);
     rig.state.open_book(id);
     let editor = rig.state.current.borrow().clone().expect("the book opened");
-    wait_for_status(&editor, "3 today · 7 words");
+    wait_for_status(&editor, &day(3, 7));
     drop(editor);
     rig.finish();
 }
@@ -189,24 +212,28 @@ fn keeps_the_goals(app: &adw::Application) {
     let added = rig.state.library.add_day_words(id, device, &[(past, 9)]);
     added.expect("a day is added");
     commit(&editor, "uno ");
-    wait_for_status(&editor, "1 today · 4 words");
+    wait_for_status(&editor, &day(1, 4));
 
     let open = open_popover(&rig, &editor);
     let shown = labels(&open);
-    assert!(shown.contains(&"Today".to_owned()), "{shown:?}");
+    assert!(shown.contains(&pgettext("goals", "Today")), "{shown:?}");
     assert!(!shown.iter().any(|label| label.contains('/')), "{shown:?}");
-    click(&open, "Goals and Progress");
+    click(&open, &gettext("Goals and Progress"));
     wait_until("the dialog", || rig.window.visible_dialog().is_some());
     let dialog = rig.window.visible_dialog().expect("Goals and Progress");
     run_loop_for(Duration::from_millis(300));
     let shown = labels(&dialog);
-    assert!(shown.contains(&"1 word".to_owned()), "{shown:?}");
-    let summary = "1 day of writing · 1 word today".to_owned();
+    assert!(shown.contains(&words_label(1)), "{shown:?}");
+    let days = ngettext("{count} day of writing", "{count} days of writing", 1);
+    let today = ngettext("{count} word today", "{count} words today", 1);
+    let summary = format!("{days} · {today}").replace("{count}", "1");
     assert!(shown.contains(&summary), "{shown:?}");
     child::<adw::SpinRow>(&dialog, 0).set_value(10.0);
     child::<adw::SpinRow>(&dialog, 1).set_value(8.0);
     settle();
-    assert!(labels(&dialog).contains(&"4 written, 50 %".to_owned()));
+    let written = pgettext("words of the book", "{words} written, {percent} %");
+    let written = written.replace("{words}", "4").replace("{percent}", "50");
+    assert!(labels(&dialog).contains(&written));
     dialog.force_close();
     wait_until("the text has the focus", || editor.view().has_focus());
 
@@ -230,10 +257,12 @@ fn keeps_the_goals(app: &adw::Application) {
     );
     let shelf = rig.window.clone().upcast::<gtk::Widget>();
     let is_shown = |text: &str| labels(&shelf).contains(&text.to_owned());
-    wait_until("the goal on the shelf", || is_shown("4 / 8 words"));
+    let with_goal = ngettext("{count} / {goal} word", "{count} / {goal} words", 8);
+    let with_goal = with_goal.replace("{count}", "4").replace("{goal}", "8");
+    wait_until("the goal on the shelf", || is_shown(&with_goal));
     switch(&rig, None, false);
     rig.state.refresh_library();
-    wait_until("the words alone", || is_shown("4 words"));
+    wait_until("the words alone", || is_shown(&words_label(4)));
     rig.finish();
 }
 
@@ -242,32 +271,41 @@ fn keeps_the_goals(app: &adw::Application) {
 fn runs_a_sprint(app: &adw::Application) {
     let (rig, editor) = open(app, &["alfa"]);
     commit(&editor, "uno ");
-    wait_for_status(&editor, "1 today");
+    wait_for_status(&editor, &day(1, 2));
     let open = open_popover(&rig, &editor);
-    click(&open, "Start a Sprint…");
+    click(&open, &gettext("Start a Sprint…"));
     let words = child::<gtk::SpinButton>(&open, 0);
     wait_until("the number has the focus", || {
         words.has_focus() || words.focus_child().is_some()
     });
     words.set_text("3");
-    click(&open, "Start");
-    assert_eq!(status(&editor), "0 / 3 sprint · 2 words · Saving");
+    click(&open, &pgettext("sprint", "Start"));
+    assert!(status(&editor).starts_with(&sprint("0 / 3", 2)));
     wait_until("the text has the focus", || editor.view().has_focus());
     commit(&editor, "due ");
-    wait_for_status(&editor, "1 / 3 sprint · 3 words");
+    wait_for_status(&editor, &sprint("1 / 3", 3));
 
     let open = open_popover(&rig, &editor);
     let shown = labels(&open);
-    for text in ["Sprint", "1 / 3", "0 min", "End Sprint", "Goals"] {
-        assert!(shown.contains(&text.to_owned()), "{text}: {shown:?}");
+    for text in [
+        pgettext("goals", "Sprint"),
+        "1 / 3".to_owned(),
+        minutes("0"),
+        gettext("End Sprint"),
+        gettext("Goals"),
+    ] {
+        assert!(shown.contains(&text), "{text}: {shown:?}");
     }
     open.popdown();
     wait_until("the text has the focus", || editor.view().has_focus());
     commit(&editor, "tre quattro ");
-    wait_for_status(&editor, "4 today · 5 words");
+    wait_for_status(&editor, &day(4, 5));
     assert!(editor.view().has_focus(), "the author writes on");
     let toast = || labels(&rig.window);
-    let said = "Sprint finished: 3 words in 1 minute".to_owned();
+    let time = ngettext("{count} minute", "{count} minutes", 1).replace("{count}", "1");
+    let said = gettext("Sprint finished: {words} in {time}")
+        .replace("{words}", &words_label(3))
+        .replace("{time}", &time);
     wait_until("the toast", || toast().contains(&said));
     drop(editor);
     rig.finish();
@@ -276,21 +314,22 @@ fn runs_a_sprint(app: &adw::Application) {
 fn ends_a_sprint_early_and_by_time(app: &adw::Application) {
     let (rig, editor) = open(app, &["alfa"]);
     let open = open_popover(&rig, &editor);
-    click(&open, "Start a Sprint…");
+    click(&open, &gettext("Start a Sprint…"));
     let kind = child::<adw::ToggleGroup>(&open, 0);
     kind.set_active_name(Some("time"));
     child::<gtk::SpinButton>(&open, 1).set_text("20");
-    click(&open, "Start");
-    assert!(status(&editor).starts_with("20 min left · 1 word"));
+    click(&open, &pgettext("sprint", "Start"));
+    let left = pgettext("corner status", "{minutes} min left").replace("{minutes}", "20");
+    assert!(status(&editor).starts_with(&format!("{left} · {}", words_label(1))));
 
     let open = open_popover(&rig, &editor);
-    assert!(labels(&open).contains(&"0 / 20 min".to_owned()));
-    click(&open, "End Sprint");
+    assert!(labels(&open).contains(&minutes("0 / 20")));
+    click(&open, &gettext("End Sprint"));
     assert!(!open.is_mapped());
-    wait_for_status(&editor, "0 today");
+    wait_for_status(&editor, &day(0, 1));
     // The next one offers what the last one was.
     let open = open_popover(&rig, &editor);
-    click(&open, "Start a Sprint…");
+    click(&open, &gettext("Start a Sprint…"));
     let kind = child::<adw::ToggleGroup>(&open, 0);
     assert_eq!(kind.active_name().as_deref(), Some("time"));
     let minutes = child::<gtk::SpinButton>(&open, 1);

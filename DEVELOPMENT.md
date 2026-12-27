@@ -2858,6 +2858,8 @@ Requirement IDs: GOA-01, GOA-02, GOA-03, BEN-16, MOD-01 to MOD-07, OPT-01, OPT-0
 
 **Evidence.** Development container, debug build, synthetic data, after the merge of main at `2d063c8`: 523 application and 1292 core unit tests with all features, 0 failed; Clippy with `-D warnings` for the default build, `goals` and all features; rustfmt; the application smoke of the default and `goals` builds, equal to their golden files, and of `cards,goals,page-views`; all parts of the keyboard smoke with `cards,goals,page-views`; the reference tasks, BEN-16 in 4 steps of 4; the Python contract tests. Before that merge also the application smoke of `fixture` and the keyboard smoke of the default build. **Not run here:** the release profile and the Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a library shared by two real computers.
 
+**The sandbox in Italian.** The Flatpak workflow failed on `2344d29` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52050696888/job/160940805370)): the scenario of the goals compared English texts, and that job runs it in Italian. The application was right. The scenario now takes its texts from the catalogs; the whole smoke of the `cards,goals,page-views` build passes here in both languages.
+
 **Next step.** The other modules of wave 14-1.
 
 ## Milestone 14 mockup check: goals and sprints (2026-12-27)

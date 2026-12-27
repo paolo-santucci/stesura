@@ -203,6 +203,9 @@ jobs:
           sudo install -m 0755 "$RUNNER_TEMP/$dist/typst" /usr/local/bin/typst
           typst --version
       # Catalogs go next to the debug binary, where the application looks for them.
+      - &keep-crashes
+        name: Keep the memory of a crash
+        run: sh .github/crash-trace.sh keep
       - name: Italian smoke
         shell: bash
         run: |
@@ -214,6 +217,10 @@ jobs:
           done
           unset LC_ALL
           LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+      - &show-crashes
+        name: Where it crashed
+        if: failure()
+        run: sh .github/crash-trace.sh show target/debug/stesura
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4
@@ -315,9 +322,7 @@ jobs:
       - *rust-toolchain
       - *cargo-cache
       - *typst
-      - &keep-crashes
-        name: Keep the memory of a crash
-        run: sh .github/crash-trace.sh keep
+      - *keep-crashes
       # xvfb-run merges stderr into stdout, so the redirect is inside it.
       - name: Application smoke
         shell: bash
@@ -329,10 +334,7 @@ jobs:
         run: |
           cargo build --locked -p stesura
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
-      - &show-crashes
-        name: Where it crashed
-        if: failure()
-        run: sh .github/crash-trace.sh show target/debug/stesura
+      - *show-crashes
   smoke-fixture:
     needs: changes
     if: needs.changes.outputs.application == 'true'

@@ -21,7 +21,6 @@ book without Stesura.
   page.toml             the size of the page
   custom-words.toml     the words you added to the spell check, and its language
   books/<book-uuid>/    one folder for each book
-  deleted-books/        books you deleted that the system trash did not take
 ```
 
 You choose the folder at the first start; Stesura proposes `Stesura` in your
@@ -31,7 +30,9 @@ in order, with its `id`, its `name` (missing for the first shelf until you name 
 `books`, the identifiers in order. A book that no shelf names is on the first shelf, so
 a book folder that you copy in by hand appears by itself.
 
-A folder in `deleted-books/` is a whole book. Move it back to `books/` to have it again.
+A deleted book goes to the system trash as a whole folder. Restore it from there to have
+it again. In the Flatpak the trash works for `Stesura` in your documents; in another
+folder the book stays where it is and Stesura says so.
 
 ## A book folder
 

@@ -3176,6 +3176,17 @@ Requirement IDs: IMP-04, GOA-01, FR-34 (in part). It closes the next step of the
 
 **Next step.** Lanes 15-B and 15-C.
 
+## Milestone 13: the third candidate for the user test (2026-12-27)
+
+The candidate is `65b0a0e`, `main` after pull requests 96, 91 and 95. It replaces `d5304a8`, which could crash while closing. Besides Milestone 13 it has Focus Mode, Goals and Sprints, Footnotes and the rest of the Corkboard (14) and the import from NEO (15), which owner check 2 does not cover. New Chapter is on Shift+Ctrl+T now, and the check says so.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52161143068), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52161144928) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`. It was not installed outside CI, and its checksum was not verified here.
+
+**Open in Milestone 13.** MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11.
+
+**Next step.** The owner's check on this candidate.
+
 ## Milestone 15-C, first part: the formats and Export Chapter… (2026-12-27)
 
 Requirement IDs: EXP-01 and TIT-04 in the core, EXP-02 in the window as PDF, EXP-08 for the module More Exports in the core. Closes G-28. What an author can do now is export one chapter as PDF. **EPUB, Word, Markdown, HTML and TXT cannot be reached from the window yet**: no approved mockup shows where the format is chosen.

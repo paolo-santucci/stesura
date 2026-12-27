@@ -3186,3 +3186,31 @@ The candidate is `65b0a0e`, `main` after pull requests 96, 91 and 95. It replace
 **Open in Milestone 13.** MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11.
 
 **Next step.** The owner's check on this candidate.
+
+## Milestone 14: LitRPG boxes and Vim keys, the core (2026-12-27)
+
+Requirement IDs: EDT-10, EDT-09, MOD-07; in part EXP-01, IMP-04. Wave 14-2. Both screens wait for the approval of their mockups, so nothing new can be switched on yet.
+
+**LitRPG boxes.** A box was a read-only block of the file. It is now `Block::Litrpg` in the document model, literal lines in the frozen syntax of [FILE-FORMAT.md](docs/FILE-FORMAT.md).
+- A line of a box is a line of the chapter, so typing, selection, search, copy, paste and Undo work in it as in prose. Smart typing, bold and italic stand aside there, and Enter only adds lines.
+- The session has the three commands of EDT-10: `open_box` for `[[` at the start of a line, `leave_box` for Enter on the blank last line, `unbox_first_line` for Backspace at the start. Each is one step of Undo. No key of the page calls them yet.
+- The import from NEO makes boxes that can be edited. The PDF prints them in a frame (`litrpg` in `book.typ`, agreed with the export lane).
+- On the page the lines are in IBM Plex Mono, `type.mono` of the design bible, now among the fonts of Stesura. The frame waits for the mockup.
+
+**Vim keys.** `vim` in the core, behind the feature `vim-keys` of the core alone: normal, insert, visual and whole-line visual mode, every motion of EDT-09, counts, `d`, `y` and `c` with a motion or doubled, `x`, `D`, `C`, `p`, `P`, `u`, Ctrl+R, `/`, `n`, `N`. It reads a key, the text and the caret, and answers with commands for the page. In insert mode it takes Esc alone. A line of Vim is a paragraph; plain `j`, `k` and the half page follow the lines of the screen, which the page measures.
+
+**Key order.** `key_order` names the stages of MOD-07 once and offers a key to them in order. Its tests press keys on a real session: Vim with a box, Vim with a screenplay, poetry with a box, each with a composition of the input method. The screenplay is a stand-in until Milestone 14S. The page does not use `key_order` yet; it will when the Vim keys are connected.
+
+**Assumptions to confirm.**
+- The words of a box count in the totals (Q-01 is open).
+- Two boxes side by side stay two.
+- Text that joins a box loses its bold and italic; what a box cannot hold, such as a footnote, is refused.
+- In normal mode Ctrl+D, Ctrl+U and Ctrl+R are those of Vim, before any shortcut of the application.
+
+**Evidence.** Development container, debug build, synthetic data: 1410 core unit tests with all features, the pandoc comparison among them; the long book test; Clippy with `-D warnings` for all features; rustfmt; the Python contract tests; the application smoke of the default build and of `page-views` against their golden files. A box was opened in a real run at 1440x900, in the continuous view and as pages; with keys alone, two Enters and `x  "y" -- z` typed in it were saved as typed. The PDF block was compiled with Typst 0.13.1 and looked at.
+
+**Mockup check.** The mockups of the box and of the Vim keys are not approved yet: not delivered, not compared.
+
+**Limits.** An input method was simulated, never a real one. The spell check still underlines words in a box as in prose. The keyboard smoke and the other feature builds were left to CI.
+
+**Next step.** After the approval: `[[`, the menu item and the frame of the box, the mode indicator, both rows of the Features page, and their smokes.

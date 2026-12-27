@@ -160,6 +160,8 @@ jobs:
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/footnotes -- -D warnings
       - name: Strict Clippy, Focus Mode
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/focus-mode -- -D warnings
+      - name: Strict Clippy, Vim keys of the core
+        run: cargo clippy --locked -p stesura-core --all-targets --features vim-keys -- -D warnings
       - name: Core for Android
         run: |
           rustup target add aarch64-linux-android

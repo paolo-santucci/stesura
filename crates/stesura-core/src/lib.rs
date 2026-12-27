@@ -14,6 +14,7 @@ mod error;
 pub mod export;
 pub mod features;
 pub mod fonts;
+pub mod key_order;
 pub mod layout;
 pub mod manuscript;
 pub mod markdown;
@@ -24,13 +25,15 @@ pub mod page_look;
 pub mod page_style;
 pub mod pasted_outline;
 pub mod progress;
-#[cfg(feature = "focus-mode")]
+#[cfg(any(feature = "focus-mode", feature = "vim-keys"))]
 pub mod sentence;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]
 mod testing;
 pub mod typing;
+#[cfg(feature = "vim-keys")]
+pub mod vim;
 pub mod window_layout;
 
 pub use error::{Error, Result};

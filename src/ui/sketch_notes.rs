@@ -223,7 +223,7 @@ impl SketchNotes {
         if width <= 0 {
             return;
         }
-        let sizes = Sizes::at(view.theme().body_px, view.zoom());
+        let sizes = Sizes::at(view.theme().body_px, view.scale());
         let buffer = view.buffer();
         let on_screen = view.visible_chapters();
         let (notes, widgets) = (self.notes.borrow(), self.widgets.borrow());

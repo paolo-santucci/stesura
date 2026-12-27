@@ -210,6 +210,56 @@ impl ChapterDocument {
         Ok(range.start + replacement.chars().count())
     }
 
+    /// Replaces each of `ranges` with `replacement`, which takes the look of the
+    /// first scalar it stands in for: a word in bold is replaced in bold.
+    ///
+    /// `ranges` are ascending, not empty and apart from each other; each lies in
+    /// one paragraph or stanza. Returns those that were replaced, in the offsets
+    /// before the call. A range the document protects is left alone and is missing
+    /// from the result: one that touches an unknown inline or block, or whose
+    /// removal the model has no spelling for (see [`ChapterDocument::replace`]).
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes on error.
+    ///
+    /// - [`Error::UnsupportedText`]: the replacement holds a line feed, `\r`, NUL
+    ///   or U+FFFC.
+    /// - [`Error::InvalidLocation`]: a range ends past the text or past its block.
+    pub(crate) fn replace_in_place(
+        &mut self,
+        ranges: &[Range<usize>],
+        replacement: &str,
+    ) -> Result<Vec<Range<usize>>> {
+        if replacement.contains(['\n', '\r', '\0', '\u{FFFC}']) {
+            return Err(Error::UnsupportedText);
+        }
+        let mut blocks = self.body().blocks().to_vec();
+        let mut replaced = Vec::with_capacity(ranges.len());
+        // From the last to the first, so that no replacement moves a range that
+        // is still to come.
+        for range in ranges.iter().rev() {
+            let (index, from) = locate_block(&blocks, range.start)?;
+            let to = from + range.len();
+            if range.is_empty() || to > block_len(&blocks[index]) {
+                return Err(Error::InvalidLocation);
+            }
+            match replace_in_block(&blocks[index], from..to, replacement) {
+                Ok(block) => {
+                    blocks[index] = block;
+                    replaced.push(range.clone());
+                }
+                Err(Error::ProtectedContent) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        replaced.reverse();
+        let ending = valid_ending(&blocks, self.body().ending());
+        let body = Body::new(self.body().first_section(), blocks, ending)?;
+        *self = ChapterDocument::new(self.id(), self.title().map(str::to_owned), body);
+        Ok(replaced)
+    }
+
     /// Cuts the body at a visible-text offset into the text before and the text
     /// from the offset on.
     ///
@@ -273,6 +323,31 @@ impl Body {
             .collect();
         Body::new(left.first_section(), blocks, right.ending())
     }
+}
+
+/// The block with `range`, which lies in it, replaced by text that looks like the
+/// first scalar of the range.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the block is atomic, the range touches an unknown
+/// inline, or the result has no canonical spelling.
+fn replace_in_block(block: &Block, range: Range<usize>, replacement: &str) -> Result<Block> {
+    let (Edge::Items(Some(kind), mut items), Edge::Items(_, tail)) =
+        cut_block(block, range.start, range.end)?
+    else {
+        return Err(Error::ProtectedContent);
+    };
+    // What the cut leaves on the right of the start begins with the scalar whose
+    // look the replacement takes.
+    let (_, from_start) = cut_block(block, range.start, range.start)?;
+    let marks = match from_start {
+        Edge::Items(_, items) => items.first().map(|item| item.marks.clone()),
+        Edge::Atomic(_) => None,
+    };
+    items.extend(typed(replacement, &marks.unwrap_or_default()));
+    items.extend(tail);
+    kind_block(kind, items)
 }
 
 /// Finds the block that holds `offset` and the offset inside it. The separator after
@@ -1411,5 +1486,76 @@ mod tests {
         assert_eq!(left.visible_text(), "ab\n");
         assert_eq!(right.visible_text(), "cd");
         assert_eq!(merged.visible_text(), "ab\n\ncd");
+    }
+
+    /// The source after replacing `ranges`, and the ranges that were replaced.
+    fn replaced_in_place(
+        source: &str,
+        ranges: &[Range<usize>],
+        replacement: &str,
+    ) -> (String, Vec<Range<usize>>) {
+        let mut chapter = chapter(source);
+        let done = chapter.replace_in_place(ranges, replacement).unwrap();
+        (markdown(&chapter), done)
+    }
+
+    #[test]
+    fn a_replacement_in_place_keeps_the_look_of_what_it_replaces() {
+        for (source, range, expected) in [
+            ("Un **lume** qui\n", 3..7, "Un **faro** qui\n"),
+            ("Un *lume* qui\n", 3..7, "Un *faro* qui\n"),
+            ("**lume** qui\n", 0..4, "**faro** qui\n"),
+            ("Un **bel** lume\n", 7..11, "Un **bel** faro\n"),
+            ("Un **lu**me\n", 3..7, "Un **faro**\n"),
+            ("Un lu**me**\n", 3..7, "Un faro\n"),
+        ] {
+            let (after, done) = replaced_in_place(source, std::slice::from_ref(&range), "faro");
+            assert_eq!(after, expected, "{source}");
+            assert_eq!(done, [range], "{source}");
+        }
+    }
+
+    #[test]
+    fn many_ranges_are_replaced_at_once_across_paragraphs_and_stanzas() {
+        let source = "Un lume, un **lume**.\n\n***\n\n| Il lume\n| lume\n";
+        let text: Vec<char> = chapter(source).body().visible_text().chars().collect();
+        let lume: Vec<char> = "lume".chars().collect();
+        let ranges: Vec<Range<usize>> = (0..=text.len() - 4)
+            .filter(|&at| text[at..at + 4] == lume[..])
+            .map(|at| at..at + 4)
+            .collect();
+        assert_eq!(ranges.len(), 4);
+        let (after, done) = replaced_in_place(source, &ranges, "faro 🌱");
+        assert_eq!(after, source.replace("lume", "faro 🌱"));
+        assert_eq!(done, ranges);
+        let (after, _) = replaced_in_place("Un lume qui\n", std::slice::from_ref(&(3..8)), "");
+        assert_eq!(after, "Un qui\n");
+    }
+
+    #[test]
+    fn a_protected_range_is_left_alone_and_the_others_are_replaced() {
+        let source = "lume `lume` lume\n";
+        let (after, done) = replaced_in_place(source, &[0..4, 6..10, 12..16], "faro");
+        assert_eq!(after, "faro `lume` faro\n");
+        assert_eq!(done, [0..4, 12..16]);
+    }
+
+    #[test]
+    fn a_replacement_in_place_refuses_text_and_places_that_cannot_be() {
+        let source = "Un lume\n\nQui\n";
+        let before = chapter(source);
+        for (range, text, error) in [
+            (3..7, "a\nb", Error::UnsupportedText),
+            (3..7, "\u{FFFC}", Error::UnsupportedText),
+            (5..9, "x", Error::InvalidLocation),
+            (3..70, "x", Error::InvalidLocation),
+        ] {
+            let mut edited = before.clone();
+            let refused = edited
+                .replace_in_place(std::slice::from_ref(&range), text)
+                .unwrap_err();
+            assert_eq!(refused.to_string(), error.to_string());
+            assert_eq!(edited, before);
+        }
     }
 }

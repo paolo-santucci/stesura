@@ -116,6 +116,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: true,
     },
     ShortcutEntry {
+        action: "win.find-replace",
+        accelerators: &["<Primary>h"],
+        scope: Scope::Window,
+        label: || gettext("Find and Replace"),
+        section: Section::Editing,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.check-spelling",
         // F7 beside the key of LNG-03: on many layouts, the Italian one among
         // them, the semicolon needs Shift.
@@ -310,6 +318,30 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.find",
+        accelerators: &["<Primary>f"],
+        scope: Scope::Window,
+        label: || gettext("Find"),
+        section: Section::Navigation,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.find-next",
+        accelerators: &["<Primary>g"],
+        scope: Scope::Window,
+        label: || gettext("Find next"),
+        section: Section::Navigation,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.find-previous",
+        accelerators: &["<Primary><Shift>g"],
+        scope: Scope::Window,
+        label: || gettext("Find previous"),
+        section: Section::Navigation,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.previous-chapter",
         accelerators: &["<Primary>Page_Up"],
         scope: Scope::PageCaptureAndWindow,
@@ -371,6 +403,22 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         scope: Scope::Window,
         label: || gettext("Reset zoom"),
         section: Section::View,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.take-snapshot",
+        accelerators: &["<Primary>s"],
+        scope: Scope::Window,
+        label: || gettext("Take Snapshot"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: "win.snapshots",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Snapshots…"),
+        section: Section::General,
         overrides_text_view: false,
     },
     ShortcutEntry {
@@ -602,6 +650,7 @@ mod tests {
             ("win.flush", "Flush Paragraph"),
             ("win.poetry", "Poetry"),
             ("win.body-paragraph", "Body Paragraph"),
+            ("win.snapshots", "Snapshots…"),
             ("win.export", "Export…"),
             ("win.preferences", "Preferences"),
         ] {
@@ -728,9 +777,15 @@ mod tests {
             "win.previous-chapter",
             "win.next-chapter",
             "win.go-to",
+            "win.find",
+            "win.find-replace",
+            "win.find-next",
+            "win.find-previous",
             "win.zoom-in",
             "win.zoom-out",
             "win.zoom-reset",
+            "win.take-snapshot",
+            "win.snapshots",
             "win.preview",
             "win.export",
             "win.preferences",
@@ -827,6 +882,8 @@ mod tests {
             "win.split-chapter",
             "win.merge-previous",
             "win.delete-chapter",
+            // Take Snapshot has the key.
+            "win.snapshots",
             "win.about",
         ];
         for entry in SHORTCUTS {

@@ -7,7 +7,7 @@ use crate::page_look::{InterfaceSize, PageLook, PageProfile, PageWidth, TextSize
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const FILE_NAME: &str = "page-look.toml";
 const SCHEMA_VERSION: u32 = 1;
@@ -88,6 +88,12 @@ impl DeviceSettings {
     #[must_use]
     pub fn at(folder: PathBuf) -> Self {
         Self { folder }
+    }
+
+    /// The folder the settings are in.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// Reads the page settings. Takes no lock and creates nothing. Without the file

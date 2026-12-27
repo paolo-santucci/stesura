@@ -154,6 +154,9 @@ fn zoom_of_each_view(app: &adw::Application) {
 /// 100 % is the size of the system again (OPT-02).
 fn interface_size(app: &adw::Application) {
     let rig = Rig::with_defaults(app);
+    let (editor, _) = rig.open(&["alfa"]);
+    let page = editor.page().view.clone();
+    let above = page.top_margin();
     let settings = gtk::Settings::default().expect("a display");
     let system = settings.gtk_xft_dpi();
     act(&rig.window, "preferences");
@@ -167,11 +170,16 @@ fn interface_size(app: &adw::Application) {
     row.set_selected(4);
     settle();
     assert_eq!(settings.gtk_xft_dpi(), system * 3 / 2);
+    // The space for the head of a chapter grows with its type.
+    let grown = f64::from(page.top_margin()) / f64::from(above);
+    assert!((grown - 1.5).abs() < 0.02, "the page grew by {grown}");
     row.set_selected(1);
     settle();
     assert_eq!(settings.gtk_xft_dpi(), system);
+    assert_eq!(page.top_margin(), above);
     dialog.force_close();
     settle();
+    drop((editor, page));
     rig.finish();
 }
 

@@ -27,12 +27,16 @@ What the candidate of Milestone 12 does not do, or does with a limit. It is deve
 | Preview | The pages are pictures: Orca hears the number of the page, not its text. |
 | Preview and PDF | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. PDF is the only format. |
 | Long books | On 200,000 words the first opening of Structure and each zoom step of the continuous page take longer than typing: see [m12-measurements.md](m12-measurements.md). |
+| Snapshots | A snapshot holds the text, the titles and the order of the chapters, not the notes, the Darlings or the sketches. Snapshots are not in the backup. Restoring gives back a chapter or the book, not a single section. |
+| Snapshots | The words marked as lost are compared one chapter at a time. In a chapter of more than about 2,000 changed words the marks are less exact: a word used elsewhere in the chapter may not be marked. |
+| Backups | They are made while Stesura is open. There is no command to restore one: unpack the ZIP into an empty folder ([file format](../FILE-FORMAT.md)). |
 | Reference tasks | BEN-09 stays within its three steps for the first two suggestions. The third takes four. |
+| Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
 ## Not built yet
 
-Against the reference tasks of the specification: footnotes (BEN-06, M14), Find and Replace (BEN-10, M13), snapshots (BEN-15, M13), goals and sprints (BEN-16, M14).
+Against the reference tasks of the specification: footnotes (BEN-06, M14), goals and sprints (BEN-16, M14).
 
 Against the mockups, from the gap map of the plan:
 
@@ -43,8 +47,7 @@ Against the mockups, from the gap map of the plan:
 | 06, 07 | Split button New Chapter with its menu, page kinds, Parts, placement chosen by the application | G-17 | M13 |
 | 08 | Page Kind… | G-18 | M13 |
 | 08 | Export Chapter… | G-28 | M15 |
-| 10 | Find and Replace, search button in the header | G-19 | M13 |
-| 12 | In the main menu: Snapshots…, Focus Mode, Typewriter Scrolling | G-04 | M13; the last two M14 |
+| 12 | In the main menu: Focus Mode, Typewriter Scrolling | G-04 | M14 |
 | 15 | Loose cards pane | G-27 | M14 |
 | 18, 19 | The bookshelf: covers, search, details, deletion of a book | G-23 | M13, with generated covers; imported and painted covers M14 |
 | 20 | First-run page | G-22 | M13 |

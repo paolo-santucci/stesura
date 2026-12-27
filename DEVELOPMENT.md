@@ -2633,6 +2633,95 @@ Requirement IDs: DOC-04, DOC-05, TIT-06, ROW-04, GOA-01 (which pages count), D-1
 
 The Contents, a Part, the Page Kind… list and the Corkboard with a Dedication and Parts have no mockup; they were captured and looked at.
 
+## Snapshots and backups (2026-12-26)
+
+Requirement IDs: STO-06, STO-07, STO-08, STO-09, NOT-06, BEN-15; FR-31 in part. Lane 13-G. Owner request, 2026-12-26: implement the remaining milestones.
+
+**Order of the gates.** The plan puts the owner's check of Milestone 12 on real GNOME before Milestone 13. It has not been made. The owner chose to go ahead, so it stays open here, and MC-01 of Milestone 13 with it.
+
+**What it does.**
+- `storage/snapshots.rs` keeps a snapshot of the manuscript in the `history/` folder of the book: `book.toml`, a SHA-256 for every chapter, and only the texts no other snapshot holds. The record is written last. Before a snapshot goes, the texts only it holds are copied into one that needs them, so the others stay whole.
+- Ctrl+S takes one. The session takes one before the first change of a writing day, which starts at four in the morning (`writing_day.rs`), and one before each restore. Those two kinds go after 30 days; the manual ones stay until the author deletes them.
+- A restore is one entry of the history, for a chapter or for the book. It goes through a new journal operation, `replace`. A chapter that the snapshot does not have goes to the Darlings.
+- The list is beside the Darlings. A snapshot is read on the sheet with the words the book has lost marked (`comparison.rs`), and a passage of it can go to the Darlings.
+- `storage/backup.rs` writes one ZIP a day of the library without the snapshots, reads it back before it gets its name and keeps 14 for each device. A file that does not answer within 20 seconds is left out and the archive is named incomplete. `backups.rs` runs it off the main thread, two minutes after the start and then every hour. Preferences, General, choose the folder.
+- Splitting and merging chapters lost the keys of `book.toml` that this build does not know. They keep them now, like every other change.
+
+**Decisions assumed** (reversible): the name of an archive has a random code for each device, kept in the configuration of the application; a snapshot holds the manuscript and not the notes, the Darlings or the sketches; a snapshot that the trash refuses is deleted for good only after an alert; a library opened with `--library-dir` gets no backups. New dependencies: `sha2` and `zip` (deflate only, in Rust).
+
+**Evidence.** Development container, debug build, synthetic data. After the merge of `main` with pull requests #76, #77, #80, #82 and #83: 1234 core tests (1230 of them unit tests) and 454 application unit tests, 0 failed. The application smoke of the default, `fixture`, `cards` and `page-views` builds, equal to the golden files apart from the accessibility line, with two new scenarios for the snapshots and the backups; the keyboard smoke of the default build, with a new step; Clippy with `-D warnings` for the default, `cards` and `page-views` features; rustfmt; the Python contract tests.
+
+BEN-15 is one step: Ctrl+S, pressed by the keyboard smoke. A test unpacks an archive and opens the library in it. Tests interrupt a snapshot, a removal, a restore and a backup at each of their steps. The tests were written with the code; only that of a restore with nothing to do was seen to fail first.
+
+**Mockup check.** `tests/capture_mockups.py` and a script on the same functions, on Xvfb, dark scheme, compared by eye. After the merge of `main` the reading page and Preferences were captured again.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 12 | CANON GAP | "Snapshots…" is the first entry of its group, without a key, as drawn. The other gaps of the checkpoints above stand |
+| 17 | Matches as before | With the MARGIN pane closed nothing changed. Open, it has the section Snapshots |
+| 22 | CANON GAP | The group Backups is not in the mockup (bible 6.9) |
+| none | The list, the reading page | No mockup (CANON GAP, bible 6.7). Captured at 1440 x 900, and the reading page at 360 x 760 without overflow |
+
+**Open.**
+- The folder chooser was not used through the document portal, and the trash was not seen to work: the container has none, so the smoke took the way of the alert.
+- Q-05: snapshots are outside the backup, as STO-06 says, so losing the library folder loses them.
+- MC-04, the freeze of the file format, is the last change of Milestone 13, in lane 13-D.
+
+**Not run.** Flatpak, the release profile, the licence audit (`cargo deny`), the Android build, Orca, real GNOME on Wayland: the first four are left to CI.
+
+**With the library folder and the page look.** The backups belong to the library that is open and use the folder chooser of `library_folder.rs`; `backup.toml` is beside the other settings of the computer. The reading page follows the profile, the font, the size and the width of the page. `--check-library-folder`, which CI runs in the sandbox on a folder of the document portal, now also takes, reads and deletes a snapshot and makes a backup.
+
+**With the kinds of page (PR #77).** A snapshot keeps the kind of every page, names the pages as the book does and counts only the words of the story. Restoring the book gives the kinds back; restoring one page keeps its present kind, unless it has become the Contents, which would hide its words. "Restart Chapter Numbers in Each Part" is a setting of the book and stays as it is. In the reading page a Dedication is not centred.
+
+**Merge.** On 27 December 2026 the owner allowed every pull request of the remaining milestones to be merged when its checks pass.
+
+**Next step.** Lane 13-E, then the freeze of the file format.
+
+## Find and Replace (Milestone 13-E, 2026-12-26)
+
+Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/specs/lp-20261226-m13-m15-clarification.md` §4. The owner's check of Milestone 12 on real GNOME, which the plan asks for before Milestone 13, is **not done and stays open**; the owner chose to go ahead without it.
+
+**Core.**
+- `manuscript/search.rs` finds a text in the whole manuscript, titles included, chapter by chapter, so no hit crosses a chapter. Without Match Case it folds case; composed and decomposed letters are the same, soft hyphens do not count, a straight quote or a plain space also finds the curved or non-breaking one.
+- `ChapterDocument::replace_in_place` gives the new text the look of the first character it replaces and leaves content this build does not edit alone.
+- `EditingSession::replace_hit` and `replace_every_hit` look for the hits again before they write. Each is one history entry, whatever the number of chapters.
+
+**Interface.** `find_bar` (widgets), `find_tools` (behaviour), `find_marks` (tags of the hits, at most 5 ms in a row), `find_origin` (the way back), `title_marks` (hits in the headings). The behaviour is in the bible, 6.1. Marks are never part of the session, the history or the files. The continuous view and the page views both draw them. The search button of the header, Ctrl+F, Ctrl+H, Ctrl+G and Shift+Ctrl+G are in the shortcut table.
+
+**Decisions assumed** (reversible): Match Case and Whole Words are in a menu after the arrows, because mockup 10 shows no place for them; hits go around the ends of the book; a selection of up to 100 characters inside a paragraph becomes the words to find; Notes and Darlings are not searched, as agreed.
+
+**Red, then green.** The core tests (10 for the search, 4 for the replacement in place, 7 for the session) were seen to fail first. Most of the window scenario was written after the code. Faults found while testing, and fixed:
+- The first letter typed right after Ctrl+F was lost at times: during the first frame of the slide of `GtkSearchBar` the field has the focus but is not mapped. The bar now opens at once. Seen red in the window smoke.
+- The first fix for it, no transition, left 80 px of empty room under the header with the bar closed. The keyboard smoke of the `cards` build found it, by a drag that missed. Seen red in the window smoke, then fixed with a slide of zero length.
+- With the focus in the text, the next hit was shown but not selected: the caret was placed first and the selection made after, and X11 told of the dropped selection late. The hit is now selected in one step. Seen red.
+- With minimise and maximise buttons the header with the search button needed 395 px, more than a narrow window has, and Libadwaita warned. The button now goes away below `breakpoint.compact`, as in mockup 27; the keys stay. Seen red in a new smoke step.
+- The Flatpak run in Italian failed at the first push ([job](https://github.com/paolo-santucci/stesura/actions/runs/51993469965/job/160756872537)): the page scenario of the smoke waited for a heading with the English words "Chapter Two". The same failure was seen here with a `page-views` build in Italian, which passes after the correction. The application was right.
+- The test that pins the list of actions, and the smoke that kept Find out until this milestone, were changed on purpose.
+
+**Performance.** Release profile, 1,203,960 characters, 28,000 hits: find 11.7 ms, replace all 400 ms, in memory. No baseline: the function is new. The search runs at each letter without a delay.
+
+**Verified here** (development container, debug build, synthetic data): the workspace tests, default (411 application, 1094 core) and all features (459 and 1103); after the last interface fixes the application tests again, the core not having changed; the application smoke of the default, `cards`, `fixture` and `page-views` builds against their golden files; the Italian smoke; the keyboard smoke of the default, `cards` and `page-views` builds; the reference tasks, BEN-10 in 4 steps of 4; Clippy with `-D warnings`, default and all features; `cargo fmt --check`; the Python contract tests.
+
+**Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method.
+
+**Known limits.** Typing over a selected hit takes two Undo steps, as typing over any selection does in this build. Below 600 sp the bar opens only from the keyboard.
+
+**Merge with main (2026-12-27).** Lanes 13-F, 13-H, the library lane, 13-D and 13-G (pull requests 80, 76, 82, 77 and 78) are merged in. A page can now have a title without a number over it, and the mark of a hit in a title starts from the title itself (unit test). The page views now have a drop cap, which no mark of a hit covered: a hit on the first words of a chapter has a mark behind the large letter too, in the size of the letter, and the letter takes the ink of the hit. Seen in captures of a `page-views` build, not covered by an automatic test. The owner allowed the merge of the pull requests of the remaining milestones once their checks pass (2026-12-27).
+
+**A check that was too early.** The window smoke read the height of the open bar before the frame that gives it one. It failed in three CI jobs ([one](https://github.com/paolo-santucci/stesura/actions/runs/52036205871/job/160894993148)), never here; it now waits for the frame. The release build passed it here three times in a row.
+
+**Length of the keyboard smoke.** With the steps of Find the run of the `cards` and `page-views` build reached 60.0 s in CI, over its limit of 60 s ([job](https://github.com/paolo-santucci/stesura/actions/runs/52036205871/job/160894993155)). The limit stays. The steps of Find wait for two saves instead of four, and the keys of the fixture are checked on the report of the whole run instead of after a wait of 2 s, which also finds a later action. Here the same run went from 57.3 to 54.3 s (debug build).
+
+**Next step.** The other lanes of Milestone 13.
+
+## Milestone 13-E mockup check (2026-12-26)
+
+**Means of capture.** `tests/capture_mockups.py --only 10` on the debug build in the development container: Xvfb, 1440 x 900, dark scheme, compared by eye. The bar was also captured at 360 x 640 in English and in Italian and at 1024 x 600, light scheme, and mockup 15 again with the bar closed.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 10 | CANON GAP | Regions, order, labels, the number in the field, the two rows and the pressed search button match. One more button, the menu Search Options (Match Case, Whole Words), which the scope asks for and the mockup does not have; decision of 2026-12-26, assumed. The accent is that of the system, as the bible asks. In the continuous view the mark is as high as the line, not as the letters. Captured again after the merge of main on 2026-12-27, with the page font of lane 13-F: the same result. The drop cap is not in the continuous page, a limit of that lane; the page views have it |
+
 ## Milestone 13, lane 13-F: the size of the interface and the zoom of each view (2026-12-26)
 
 Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that the checkpoint of lanes 13-F and 13-H lists as not done.
@@ -2640,6 +2729,7 @@ Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that t
 **Changes.**
 - *Interface Size.* Preferences, General: 90, 100, 110, 125 or 150 % of the text size of the system, kept on the computer (`page-look.toml`). `src/ui/interface_size.rs` multiplies the resolution of the type that GTK has from the system, so every window and dialog follows at once.
 - *Zoom of each view.* `src/ui/view_zoom.rs` keeps one zoom for Notes, Structure and Darlings each, beside the one that each page layout has. The zoom keys and buttons act on the view on screen. The next book opens with the same zooms (`window.toml`).
+- *Large text.* The sheet of the continuous page, its margins and the space of the chapter heads now follow the text scale, like the page views. Before, at 150 % the title of a chapter touched the first line; the text size of the system had the same effect. The capture at 150 % showed it.
 - *One file, several writers.* `DeviceSettings::change_window_layout` reads, changes and writes under one lock, so a book that closes no longer puts back what another part of the application wrote, such as the zoom of the library (LIB-06, lane 13-C).
 
 **Decisions assumed** (reversible, `CANON GAP` in the design bible): the five sizes and their place; the page grows with the interface, as it does with the text size of the system; the cards have the zoom of Structure, between 50 and 150 %.

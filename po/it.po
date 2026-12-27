@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 01:19+0000\n"
+"POT-Creation-Date: 2026-12-27 01:35+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -57,6 +57,10 @@ msgstr "Annulla"
 #: src/ui/accelerators.rs src/ui/paged/input.rs
 msgid "Redo"
 msgstr "Ripeti"
+
+#: src/ui/accelerators.rs
+msgid "Find and Replace"
+msgstr "Trova e sostituisci"
 
 #: src/ui/accelerators.rs
 msgid "Check Spelling"
@@ -154,6 +158,18 @@ msgstr "Area successiva"
 msgid "Previous region"
 msgstr "Area precedente"
 
+#: src/ui/accelerators.rs src/ui/find_bar.rs
+msgid "Find"
+msgstr "Trova"
+
+#: src/ui/accelerators.rs
+msgid "Find next"
+msgstr "Trova successivo"
+
+#: src/ui/accelerators.rs
+msgid "Find previous"
+msgstr "Trova precedente"
+
 #: src/ui/accelerators.rs
 msgid "Previous chapter"
 msgstr "Capitolo precedente"
@@ -187,6 +203,14 @@ msgid "Reset zoom"
 msgstr "Ripristina zoom"
 
 #: src/ui/accelerators.rs
+msgid "Take Snapshot"
+msgstr "Scatta istantanea"
+
+#: src/ui/accelerators.rs
+msgid "Snapshots…"
+msgstr "Istantanee…"
+
+#: src/ui/accelerators.rs
 msgid "Fullscreen"
 msgstr "Schermo intero"
 
@@ -218,9 +242,29 @@ msgstr "Torna alla libreria"
 msgid "Leave Fullscreen"
 msgstr "Esci da schermo intero"
 
+#: src/ui/backups.rs
+msgid ""
+"The backup settings could not be read. Backups go to the library folder."
+msgstr ""
+"Non è stato possibile leggere le impostazioni dei backup. I backup vanno "
+"nella cartella della libreria."
+
+#: src/ui/backups.rs
+msgid "The backup could not be made."
+msgstr "Non è stato possibile fare il backup."
+
+#: src/ui/backups.rs
+msgid "The backup is incomplete, because some files could not be read."
+msgstr ""
+"Il backup è incompleto, perché non è stato possibile leggere alcuni file."
+
 #: src/ui/book_editor.rs
 msgid "The page was refreshed to match your text."
 msgstr "La pagina è stata aggiornata per corrispondere al tuo testo."
+
+#: src/ui/book_editor.rs
+msgid "The snapshot of the day could not be taken."
+msgstr "Non è stato possibile scattare l’istantanea del giorno."
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
 #: src/ui/outline_list.rs
@@ -396,6 +440,7 @@ msgid "Move to the shelf below"
 msgstr "Sposta sullo scaffale sotto"
 
 #: src/ui/bookshelf/keys.rs src/ui/bookshelf/tile.rs src/ui/paged/input.rs
+#: src/ui/snapshot_tools.rs
 msgid "Delete"
 msgstr "Elimina"
 
@@ -696,7 +741,7 @@ msgid ""
 msgstr ""
 "Le ultime modifiche non sono state salvate. Se chiudi ora, andranno perse."
 
-#: src/ui/close_guard.rs src/ui/darling_tools.rs
+#: src/ui/close_guard.rs src/ui/darling_tools.rs src/ui/snapshot_tools.rs
 msgctxt "dialog response"
 msgid "Cancel"
 msgstr "Annulla"
@@ -749,7 +794,7 @@ msgstr "."
 msgid "Cut, not lost"
 msgstr "Tagliati, non perduti"
 
-#: src/ui/darling_tools.rs
+#: src/ui/darling_tools.rs src/ui/snapshot_tools.rs
 msgid "The selection has no words"
 msgstr "La selezione non contiene parole"
 
@@ -931,6 +976,10 @@ msgstr ""
 "danneggiato. È stato lasciato invariato e non è stato modificato nulla."
 
 #: src/ui/error_text.rs
+msgid "This snapshot is incomplete or damaged."
+msgstr "Questa istantanea è incompleta o danneggiata."
+
+#: src/ui/error_text.rs
 msgid ""
 "The library settings file is damaged. Stesura is using default settings and "
 "will not change the file."
@@ -1097,6 +1146,54 @@ msgstr[1] ""
 "Le tue modifiche sono state riapplicate. %d capitoli sono cambiati in "
 "entrambi i posti; il testo del libro è stato conservato e i tuoi sono stati "
 "salvati come copie separate."
+
+#: src/ui/find_bar.rs
+msgid "Replace with"
+msgstr "Sostituisci con"
+
+#: src/ui/find_bar.rs
+msgid "Replace"
+msgstr "Sostituisci"
+
+#: src/ui/find_bar.rs
+msgid "Replace All"
+msgstr "Sostituisci tutto"
+
+#: src/ui/find_bar.rs
+msgid "Match Case"
+msgstr "Maiuscole/minuscole"
+
+#: src/ui/find_bar.rs
+msgid "Whole Words"
+msgstr "Parole intere"
+
+#: src/ui/find_bar.rs
+msgid "Search Options"
+msgstr "Opzioni di ricerca"
+
+#: src/ui/find_tools.rs
+msgid "{number} of {count}"
+msgstr "{number} di {count}"
+
+#: src/ui/find_tools.rs
+msgid "No results"
+msgstr "Nessun risultato"
+
+#: src/ui/find_tools.rs
+msgid "{count} result"
+msgid_plural "{count} results"
+msgstr[0] "{count} risultato"
+msgstr[1] "{count} risultati"
+
+#: src/ui/find_tools.rs
+msgid "Replaced: {count}. Not editable: {refused}."
+msgstr "Sostituite: {count}. Non modificabili: {refused}."
+
+#: src/ui/find_tools.rs
+msgid "{count} occurrence replaced"
+msgid_plural "{count} occurrences replaced"
+msgstr[0] "{count} occorrenza sostituita"
+msgstr[1] "{count} occorrenze sostituite"
 
 #: src/ui/go_to.rs
 msgid "Go to chapter or note"
@@ -1557,6 +1654,52 @@ msgctxt "state of a placeholder"
 msgid "Open"
 msgstr "Aperto"
 
+#: src/ui/preferences/backup_group.rs
+msgid "Backups"
+msgstr "Backup"
+
+#: src/ui/preferences/backup_group.rs
+msgid ""
+"Stesura makes a copy of the library every day and keeps the last 14. A copy "
+"on the same disk is lost with that disk, so a folder on another one is safer."
+msgstr ""
+"Stesura fa ogni giorno una copia della libreria e conserva le ultime 14. Una "
+"copia sullo stesso disco si perde insieme al disco: una cartella su un altro "
+"disco è più sicura."
+
+#: src/ui/preferences/backup_group.rs
+msgid "Backup Folder"
+msgstr "Cartella dei backup"
+
+#: src/ui/preferences/backup_group.rs
+msgid "Use the Library Folder"
+msgstr "Usa la cartella della libreria"
+
+#: src/ui/preferences/backup_group.rs src/ui/welcome.rs
+msgid "Choose…"
+msgstr "Scegli…"
+
+#: src/ui/preferences/backup_group.rs
+msgid "Last Backup"
+msgstr "Ultimo backup"
+
+#: src/ui/preferences/backup_group.rs
+msgid "In the library folder"
+msgstr "Nella cartella della libreria"
+
+#: src/ui/preferences/backup_group.rs
+msgid "None yet"
+msgstr "Ancora nessuno"
+
+#: src/ui/preferences/backup_group.rs
+msgid "Choose the Backup Folder"
+msgstr "Scegli la cartella dei backup"
+
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Scegli"
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr "Funzionalità opzionali"
@@ -1912,6 +2055,132 @@ msgstr "Aggiungi alle parole personali"
 msgid "Remove From Personal Words"
 msgstr "Togli dalle parole personali"
 
+#: src/ui/snapshot_page.rs
+msgid "Copy to Darlings"
+msgstr "Copia nei Darlings"
+
+#: src/ui/snapshot_page.rs
+msgid "Snapshot · {time}"
+msgstr "Istantanea · {time}"
+
+#: src/ui/snapshot_page.rs
+msgid "The text of this chapter is missing or damaged."
+msgstr "Il testo di questo capitolo manca o è danneggiato."
+
+#: src/ui/snapshot_page.rs
+msgid "{count} word is no longer in the book, and is marked."
+msgid_plural "{count} words are no longer in the book, and are marked."
+msgstr[0] "{count} parola non è più nel libro ed è evidenziata."
+msgstr[1] "{count} parole non sono più nel libro e sono evidenziate."
+
+#: src/ui/snapshot_page.rs
+msgid "Back to the Darlings"
+msgstr "Torna ai Darlings"
+
+#: src/ui/snapshot_page.rs
+msgid "Restore This Chapter"
+msgstr "Ripristina questo capitolo"
+
+#: src/ui/snapshot_page.rs
+msgid "Restore Whole Book"
+msgstr "Ripristina tutto il libro"
+
+#: src/ui/snapshot_page.rs
+msgid "Delete Snapshot"
+msgstr "Elimina istantanea"
+
+#: src/ui/snapshot_page.rs
+msgid "Chapter of the Snapshot"
+msgstr "Capitolo dell’istantanea"
+
+#: src/ui/snapshot_page.rs
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+#: src/ui/snapshot_tools.rs
+msgid "No snapshot was taken, because the text could not be saved."
+msgstr ""
+"L’istantanea non è stata scattata, perché non è stato possibile salvare il "
+"testo."
+
+#: src/ui/snapshot_tools.rs
+msgid "The snapshot could not be taken."
+msgstr "Non è stato possibile scattare l’istantanea."
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot taken"
+msgstr "Istantanea scattata"
+
+#: src/ui/snapshot_tools.rs
+msgid "Nothing has changed since the last snapshot"
+msgstr "Nulla è cambiato dall’ultima istantanea"
+
+#: src/ui/snapshot_tools.rs
+msgid "Chapter restored"
+msgstr "Capitolo ripristinato"
+
+#: src/ui/snapshot_tools.rs
+msgid "Book restored"
+msgstr "Libro ripristinato"
+
+#: src/ui/snapshot_tools.rs
+msgid "The chapter is the same as in the snapshot"
+msgstr "Il capitolo è uguale a quello dell’istantanea"
+
+#: src/ui/snapshot_tools.rs
+msgid "The book is the same as in the snapshot"
+msgstr "Il libro è uguale a quello dell’istantanea"
+
+#: src/ui/snapshot_tools.rs
+msgid "Copied to Darlings"
+msgstr "Copiato nei Darlings"
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot moved to the trash"
+msgstr "Istantanea spostata nel cestino"
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshot deleted"
+msgstr "Istantanea eliminata"
+
+#: src/ui/snapshot_tools.rs
+msgid "The snapshot could not be deleted."
+msgstr "Non è stato possibile eliminare l’istantanea."
+
+#: src/ui/snapshot_tools.rs
+msgid "Delete Snapshot Permanently?"
+msgstr "Eliminare definitivamente l’istantanea?"
+
+#: src/ui/snapshot_tools.rs
+msgid "It cannot be moved to the trash. The book stays as it is."
+msgstr "Non si può spostare nel cestino. Il libro resta com’è."
+
+#: src/ui/snapshot_tools.rs
+msgid "Snapshots"
+msgstr "Istantanee"
+
+#: src/ui/snapshot_tools.rs
+msgid "Taken by you"
+msgstr "Scattata da te"
+
+#: src/ui/snapshot_tools.rs
+msgid "Start of the day"
+msgstr "Inizio della giornata"
+
+#: src/ui/snapshot_tools.rs
+msgid "Before a restore"
+msgstr "Prima di un ripristino"
+
+#: src/ui/snapshot_tools.rs
+msgid "{count} snapshot is damaged and is not listed."
+msgid_plural "{count} snapshots are damaged and are not listed."
+msgstr[0] "{count} istantanea è danneggiata e non è nell’elenco."
+msgstr[1] "{count} istantanee sono danneggiate e non sono nell’elenco."
+
+#: src/ui/snapshot_tools.rs
+msgid "Stesura takes one before the first change of each day."
+msgstr "Stesura ne scatta una prima della prima modifica di ogni giorno."
+
 #: src/ui/spelling_tools.rs
 msgid "Spell checking off"
 msgstr "Controllo ortografico disattivato"
@@ -1950,11 +2219,6 @@ msgstr "_Chiudi"
 #: src/ui/start/change.rs src/ui/welcome.rs
 msgid "Choose the Folder of Your Library"
 msgstr "Scegli la cartella della tua libreria"
-
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
-msgstr "_Scegli"
 
 #: src/ui/start/change.rs
 msgid "This Folder Is in Use"
@@ -2116,10 +2380,6 @@ msgid "Plan the chapters first, then write them"
 msgstr "Prima progetti i capitoli, poi li scrivi"
 
 #: src/ui/welcome.rs
-msgid "Choose…"
-msgstr "Scegli…"
-
-#: src/ui/welcome.rs
 msgid "Start Writing"
 msgstr "Inizia a scrivere"
 
@@ -2213,3 +2473,6 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgid "Chapter"
+#~ msgstr "Capitolo"

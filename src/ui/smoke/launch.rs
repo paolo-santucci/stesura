@@ -51,12 +51,12 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
 /// The entries of the application section of every book.
 pub(super) const APP: [&str; 3] = ["win.preferences", "win.show-shortcuts", "win.about"];
 /// The output entries of the main menu, in order.
-pub(super) const OUTPUT: [&str; 2] = ["win.preview", "win.export"];
+pub(super) const OUTPUT: [&str; 3] = ["win.snapshots", "win.preview", "win.export"];
 
 /// The views the shell registers for every book.
 pub(super) const SHELL_VIEWS: [&str; 4] = ["manuscript", "notes", "outline", "darlings"];
 /// The MARGIN sections the shell registers for every book.
-pub(super) const SHELL_MARGIN: [&str; 2] = ["placeholders", "darlings"];
+pub(super) const SHELL_MARGIN: [&str; 3] = ["placeholders", "darlings", "snapshots"];
 
 /// What a book without optional modules shows: a switcher for the views of the
 /// shell, and a main menu with the sections every book has.

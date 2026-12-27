@@ -115,7 +115,8 @@ pub(super) fn run() {
 /// screen leaves the keys the author types to the page behind it.
 fn go_to_opens_under_the_header_centre(window: &adw::ApplicationWindow, project: &gtk::Widget) {
     activate(window, "go-to");
-    let entry = first_of::<gtk::SearchEntry>(project);
+    let header = first_of::<adw::HeaderBar>(project);
+    let entry = first_of::<gtk::SearchEntry>(header.upcast_ref());
     let popover = entry
         .ancestor(gtk::Popover::static_type())
         .and_downcast::<gtk::Popover>()
@@ -126,7 +127,6 @@ fn go_to_opens_under_the_header_centre(window: &adw::ApplicationWindow, project:
         .and_downcast::<gdk::Popup>()
         .expect("a mapped popover has a popup surface");
     wait_until("the size of the Go to popover", || popup.width() > 1);
-    let header = first_of::<adw::HeaderBar>(project);
     let centre = popup.position_x() + popup.width() / 2;
     assert!(
         (centre - window.width() / 2).abs() <= CENTRE_TOLERANCE,

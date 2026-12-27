@@ -36,6 +36,19 @@ pub(super) const PANE_PAGE: &str = "pane-page";
 const TITLE_SCALE: f64 = 1.6;
 /// CSS points per CSS pixel, at 96 pixels and 72 points per inch.
 pub(super) const POINTS_PER_PX: f64 = 72.0 / 96.0;
+/// `gtk-xft-dpi` at a text scale of 100 %: 96 dpi, in 1024ths.
+const PLAIN_DPI: f64 = 96.0 * 1024.0;
+
+/// How much larger than its size in points and pixels the type is drawn: the text size
+/// of the system times that of the interface. 1 while the display has not told yet.
+pub(super) fn text_scale(settings: &gtk::Settings) -> f64 {
+    let scale = f64::from(settings.gtk_xft_dpi()) / PLAIN_DPI;
+    if scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
 
 /// An opaque sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -521,6 +534,9 @@ pub(super) fn stylesheet(theme: &PageTheme) -> String {
     )
 }
 
+/// The letters on the system accent, as libadwaita has them for every accent.
+const ON_ACCENT: Color = Color::rgb(0xff, 0xff, 0xff);
+
 /// Colour of the selected text's background, as libadwaita has it: the system
 /// accent at 30 % while the page has the focus, the ink at 10 % otherwise.
 pub(super) fn selection_colour(theme: &PageTheme, focused: bool) -> gdk::RGBA {
@@ -530,6 +546,35 @@ pub(super) fn selection_colour(theme: &PageTheme, focused: bool) -> gdk::RGBA {
             .with_alpha(0.3);
     }
     theme.ink.rgba().with_alpha(0.1)
+}
+
+/// How a hit of a search is drawn (`mark.search-hit`, bible 4.2).
+pub(super) struct SearchHitLook {
+    pub(super) background: gdk::RGBA,
+    /// The colour of its letters; `None` keeps that of the text.
+    pub(super) ink: Option<gdk::RGBA>,
+}
+
+/// The look of the hit the author is at, or of the others: the accent, whole
+/// behind white letters or at 40 % behind the ink. In high contrast the current
+/// hit has the ink and the paper changed over.
+pub(super) fn search_hit_look(theme: &PageTheme, current: bool) -> SearchHitLook {
+    let accent = adw::StyleManager::default().accent_color_rgba();
+    if !current {
+        return SearchHitLook {
+            background: accent.with_alpha(0.4),
+            ink: None,
+        };
+    }
+    let (background, ink) = if theme.placeholder.bordered {
+        (theme.ink.rgba(), theme.sheet.rgba())
+    } else {
+        (accent, ON_ACCENT.rgba())
+    };
+    SearchHitLook {
+        background,
+        ink: Some(ink),
+    }
 }
 
 /// The colour of an action written on the paper, such as Restore: the accent as

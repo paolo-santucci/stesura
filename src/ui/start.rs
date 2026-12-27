@@ -183,6 +183,9 @@ impl Start {
             }
         });
         window.add_action(&choose);
+        workspace
+            .make_backups(self.device.folder().join("backup.toml"))
+            .start();
         if is_private {
             workspace.shelf.offer_folder();
         }

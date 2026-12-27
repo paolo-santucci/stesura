@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 #[cfg(test)]
 mod acceptance;
+mod backup;
 mod baseline;
 mod book_copy;
 mod book_details;
@@ -43,12 +44,14 @@ mod root;
 mod settings_file;
 mod shelf_zoom;
 mod shelves_file;
+mod snapshots;
 mod spelling_file;
 mod start_file;
 mod structural_command;
 mod toml_doc;
 
 pub use crate::page_kind::ChapterKind;
+pub use backup::{BackupOutcome, DeviceId};
 pub use book_copy::CopiedBooks;
 pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
@@ -60,7 +63,8 @@ pub(crate) use journal::fault as journal_fault;
 #[cfg(test)]
 pub(crate) use journal::fault::fail_at as arm_fault;
 pub use journal::{
-    ChapterDeletion, ChapterMerge, ChapterRestoration, ChapterSplit, RecoveryOutcome, RetainedCopy,
+    ChapterDeletion, ChapterMerge, ChapterReplacement, ChapterRestoration, ChapterSplit,
+    RecoveryOutcome, RetainedCopy,
 };
 pub use library_state::LibraryState;
 pub use listing::{BookState, DamageReason, DamagedBook, LibraryListing, ListedBook};
@@ -73,6 +77,7 @@ pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
 pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
+pub use snapshots::{Snapshot, SnapshotId, SnapshotInfo, SnapshotKind, SnapshotList};
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;

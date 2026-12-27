@@ -61,9 +61,10 @@ ACTIONS = (
     "win.next-placeholder", "win.previous-placeholder",
     "win.placeholder", "win.move-to-darlings", "win.dismiss-sketch",
     "win.go-to",
+    "win.find", "win.find-replace", "win.find-next", "win.find-previous",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
-    "win.preview", "win.export",
+    "win.take-snapshot", "win.snapshots", "win.preview", "win.export",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -397,16 +398,22 @@ def create_and_open_steps(keys):
     keys.press("Escape closes the search", "Escape", "focus book-tile", visible=False)
 
 
+FIXTURE_KEYS = (("ctrl+alt+1", "fixture-first"), ("ctrl+alt+2", "fixture-second"))
+
+
 def fixture_steps(keys, enabled):
-    """Primary+Alt+1/2 act once each in the fixture build, and never otherwise."""
-    report = keys.report
-    start = report.mark()
-    actions = (("ctrl+alt+1", "fixture-first"), ("ctrl+alt+2", "fixture-second"))
-    for key, name in actions:
+    """Primary+Alt+1/2; what they did is for `check_fixture_actions`."""
+    for key, name in FIXTURE_KEYS:
         keys.press(name, key, *([f"action {name}"] if enabled else []))
-    report.sleep(0.5 if enabled else QUIET)
-    seen = [s for s in report.lines_since(start) if s.startswith("action fixture")]
-    wanted = [f"action {name}" for _, name in actions] if enabled else []
+
+
+def check_fixture_actions(lines, enabled):
+    """The keys of the fixture acted once each in its build, and never otherwise.
+
+    `lines` are those of the whole run, so a late action is found without a wait.
+    """
+    seen = [line for line in lines if line.startswith("action fixture")]
+    wanted = [f"action {name}" for _, name in FIXTURE_KEYS] if enabled else []
     if seen != wanted:
         raise SmokeFailure(f"fixture keys: expected {wanted}, got {seen}")
 
@@ -832,6 +839,27 @@ def author_steps(keys, library, fixture):
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
+def snapshot_steps(keys, library):
+    """A snapshot is one key; the menu opens the list, and Return reads and restores (BEN-15)."""
+    snapshots = lambda: len(list(library.glob("books/*/history/*/snapshot.toml")))
+    keys.type("type before the snapshot", " Compass", "status saved")
+    before = snapshots()
+    keys.act("win.take-snapshot", "ctrl+s")
+    wait_for_book(keys, "Ctrl+S", lambda: snapshots() > before)
+    lines = keys.press(
+        "F10 opens the menu for the snapshots", "F10",
+        "focus header-bar", "menu *", visible=False,
+    )
+    for key in menu_keys(last_menu_line(lines, "F10"), "win.snapshots"):
+        send_key(key)
+    keys.act("win.snapshots", "Return", "focus margin-section", visible=False)
+    keys.press("Return reads the snapshot", "Return", "focus snapshot-page", visible=False)
+    keys.press("Escape goes back to the list", "Escape", "focus margin-section", visible=False)
+    keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+    # Snapshots… opened the pane; the later steps start with it closed.
+    keys.act("win.toggle-margin-pane", "shift+F9")
+
+
 def sketch_holds(library, folder, text):
     return any(
         text.encode() in path.read_bytes() for path in library.glob(f"books/*/{folder}/*.md")
@@ -941,6 +969,28 @@ def spelling_steps(keys, library):
     word_menu(keys, "win.replace-misspelling")
     keys.act("win.undo", "ctrl+z")
     keys.act("win.check-spelling", "F7")
+
+
+def find_steps(keys, library):
+    """Finds, steps, goes back and replaces with keys alone (FIND-01, BEN-10)."""
+    keys.type("type words to find", " Faro e Faro")
+    keys.act("win.find", "ctrl+f", "focus find-field", visible=False)
+    keys.type("type the words", "faro")
+    keys.act("win.find-next", "ctrl+g")
+    keys.act("win.find-previous", "ctrl+shift+g")
+    keys.act("win.find-next", "Return")
+    keys.act("win.find-previous", "shift+Return")
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+    keys.type("write where the search began", " qui")
+    keys.act("win.find-replace", "ctrl+h", "focus replace-field", visible=False)
+    keys.type("type the other words", "Molo")
+    # From the caret after both words, the search went around to the first. The text
+    # on disk also tells where "qui" went.
+    keys.press("Return replaces", "Return")
+    wait_for_text(keys.report, library, "Molo e Faro qui")
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+    keys.act("win.undo", "ctrl+z")
+    wait_for_text(keys.report, library, "Faro e Faro qui")
 
 
 def turn_off_module(keys, library, name):
@@ -1054,10 +1104,12 @@ def action_steps(keys, library, features):
     output_steps(keys)
     view_switch_steps(keys, fixture)
     author_steps(keys, library, fixture)
+    snapshot_steps(keys, library)
     if "cards" in features:
         cards_steps(keys, library)
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
+    find_steps(keys, library)
     if "page-views" in features:
         page_view_steps(keys, library)
     menu_steps(keys, fixture)
@@ -1140,7 +1192,9 @@ def run_smoke(binary, library, report_path, features):
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
         check_driven(keys.driven)
-        check_accessible_names(report.lines_since(0))
+        lines = report.lines_since(0)
+        check_fixture_actions(lines, "fixture" in features)
+        check_accessible_names(lines)
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
         raise SmokeFailure(f"run took {elapsed:.1f} s, budget {BUDGET:g} s")
@@ -1425,6 +1479,23 @@ class StepCoverageTests(unittest.TestCase):
             keys.act("win.undo", "ctrl+z")
 
         self.assertEqual(keys.driven, {"win.undo"})
+
+
+class FixtureActionTests(unittest.TestCase):
+    BOTH = ["action fixture-first", "ready", "action fixture-second"]
+
+    def test_should_accept_one_action_for_each_key_in_the_fixture_build(self):
+        check_fixture_actions(self.BOTH, True)
+
+    def test_should_fail_when_an_action_ran_twice_or_not_at_all(self):
+        for lines in (self.BOTH + self.BOTH[:1], self.BOTH[:1]):
+            with self.assertRaises(SmokeFailure):
+                check_fixture_actions(lines, True)
+
+    def test_should_fail_when_a_key_acts_in_a_build_without_the_fixture(self):
+        check_fixture_actions(["ready", "action win.find"], False)
+        with self.assertRaises(SmokeFailure):
+            check_fixture_actions(self.BOTH, False)
 
 
 class AccessibleNameTests(unittest.TestCase):

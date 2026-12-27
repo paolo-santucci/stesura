@@ -6,6 +6,7 @@ src/main.rs
 src/ui/about_dialog.rs
 src/ui/accelerators.rs
 src/ui/app_actions.rs
+src/ui/backups.rs
 src/ui/book_editor.rs
 src/ui/book_pane.rs
 src/ui/book_shell.rs
@@ -31,6 +32,8 @@ src/ui/corner_status.rs
 src/ui/darling_tools.rs
 src/ui/error_text.rs
 src/ui/failure_text.rs
+src/ui/find_bar.rs
+src/ui/find_tools.rs
 src/ui/go_to.rs
 src/ui/hosts/slots.rs
 src/ui/library_dir.rs
@@ -51,6 +54,7 @@ src/ui/paged/input.rs
 src/ui/paged/sketches.rs
 src/ui/pdf_export.rs
 src/ui/placeholder_tools.rs
+src/ui/preferences/backup_group.rs
 src/ui/preferences/features_page.rs
 src/ui/preferences/general_page.rs
 src/ui/preferences/page_page.rs
@@ -68,6 +72,8 @@ src/ui/smoke/failure.rs
 src/ui/smoke/locale_check.rs
 src/ui/smoke/recovery.rs
 src/ui/smoke/spelling.rs
+src/ui/snapshot_page.rs
+src/ui/snapshot_tools.rs
 src/ui/spelling_tools.rs
 src/ui/start.rs
 src/ui/start/change.rs

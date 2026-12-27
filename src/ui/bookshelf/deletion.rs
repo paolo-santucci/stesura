@@ -10,7 +10,6 @@ use gtk::gio;
 use gtk::prelude::*;
 use uuid::Uuid;
 
-use crate::ui::error_text::message;
 use crate::ui::window::Workspace;
 
 /// Seconds the toast stays (bible 6.8, reversible result).
@@ -87,8 +86,8 @@ impl Workspace {
         }
     }
 
-    /// Moves the book to the trash, or inside the library when there is no trash for
-    /// it. When both fail the book is back on the shelf.
+    /// Moves the book to the system trash. When the trash does not take it, the book is
+    /// back on the shelf and a toast says why.
     fn remove_from_disk(self: &Rc<Self>, id: Uuid) {
         let mut leaving = self.shelf.leaving.borrow_mut();
         let Some(index) = leaving.iter().position(|book| book.id == id) else {
@@ -100,15 +99,10 @@ impl Workspace {
         if folder.trash(gio::Cancellable::NONE).is_ok() {
             return;
         }
-        match self.library.set_book_aside(id) {
-            Ok(_) => self.tell(
-                &gettext("“{title}” is in the folder “deleted-books” of the library")
-                    .replace("{title}", &book.title),
-            ),
-            Err(error) => {
-                self.refresh_library();
-                self.tell(&message(&error));
-            }
-        }
+        self.refresh_library();
+        self.tell(
+            &gettext("“{title}” was not deleted: this folder has no system trash")
+                .replace("{title}", &book.title),
+        );
     }
 }

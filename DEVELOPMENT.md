@@ -2540,7 +2540,21 @@ Mockup 29 was compared with one build, not kept, that drew the covers from the s
 
 **Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script.
 
-**Next step.** The owner's answer about deleted books and the review of the pull request.
+**Next step.** The section below, then the other lanes of Milestone 13.
+
+## Milestone 13: deleted books go to the system trash (2026-12-27)
+
+Requirement IDs: LIB-04, STO-12, PKG-04.
+
+**Decision of the owner (2026-12-27).** The Flatpak has a fixed permission on one folder, `Stesura` in the documents of the author (`--filesystem=xdg-documents/Stesura:create`), so that the system trash takes a deleted book. LIB-04 and STO-12 stay as they were. This replaces the folder `deleted-books` of the section above, which is removed.
+
+**Changes.** The first start in the sandbox proposes that folder, as outside it; without the permission it asks for one, as before. When the file chooser gives the same folder through the portal, Stesura uses its own path. In any other folder of the portal the trash still refuses the book: it comes back on the shelf, whole, and a toast says that the folder has no system trash.
+
+**Evidence.** `flatpak/check-portal-folder.py` runs in the installed Flatpak in CI on both kinds of folder. Its result is recorded on the pull request. The shelf scenario of the smoke checks that a refused book stays whole.
+
+**Limits.** The choice of the same folder in the real file chooser was not tried. An older desktop portal does not tell the real place of a folder: there the author who chooses `Documents` by hand gets a folder without the trash.
+
+**Next step.** The other lanes of Milestone 13.
 
 ## Snapshots and backups (2026-12-26)
 

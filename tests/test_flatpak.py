@@ -65,7 +65,8 @@ class FlatpakTests(unittest.TestCase):
         self.assertEqual(self.manifest["id"], APP_ID)
         self.assertEqual(self.manifest["command"], "stesura")
         self.assertEqual(set(self.manifest["finish-args"]), {
-            "--socket=wayland", "--socket=fallback-x11", "--share=ipc"
+            "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
+            "--filesystem=xdg-documents/Stesura:create",
         })
 
     def test_runtime_version(self):
@@ -84,7 +85,8 @@ class FlatpakTests(unittest.TestCase):
 
     def test_permissions_are_pinned(self):
         self.assertEqual(self.manifest["finish-args"], [
-            "--socket=wayland", "--socket=fallback-x11", "--share=ipc"
+            "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
+            "--filesystem=xdg-documents/Stesura:create",
         ])
 
     def test_build_commands_are_pinned(self):

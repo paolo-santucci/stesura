@@ -363,8 +363,9 @@ msgid "“{title}” deleted"
 msgstr "«{title}» eliminato"
 
 #: src/ui/bookshelf/deletion.rs
-msgid "“{title}” is in the folder “deleted-books” of the library"
-msgstr "«{title}» è nella cartella «deleted-books» della libreria"
+msgid "“{title}” was not deleted: this folder has no system trash"
+msgstr ""
+"«{title}» non è stato eliminato: questa cartella non ha un cestino di sistema"
 
 #: src/ui/bookshelf/details_dialog.rs
 msgctxt "book"

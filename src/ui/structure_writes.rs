@@ -5,10 +5,12 @@
 
 use std::rc::Rc;
 
-use stesura_core::editing_session::{SessionError, SketchOf};
+use gtk::prelude::TextViewExt;
+use stesura_core::editing_session::{Card, SessionError, SketchOf};
 use stesura_core::manuscript::Position;
 
 use super::book_editor::BookEditor;
+use super::card_edit::{self, CardEdit};
 use super::edit_bridge::sanitize_paste;
 use super::structure_edit::{apply, line_at, plan, Command, Edit, Line, Plan};
 use super::undo_toast::UndoToast;
@@ -43,7 +45,9 @@ pub(super) fn run_edit(
     edit: Edit,
 ) -> Option<Line> {
     undo_toast.dismiss();
-    let letters_before = letters_before_caret(editor, edit);
+    let letters_before = edit
+        .carried()
+        .and_then(|line| letters_before_caret(editor, line));
     let result = apply(&mut editor.session().borrow_mut(), edit);
     match result {
         Ok(applied) => applied.map(|applied| {
@@ -61,10 +65,48 @@ pub(super) fn run_edit(
     }
 }
 
-/// How far the caret is from the start of the text `edit` carries; `None` when it
-/// is elsewhere.
-fn letters_before_caret(editor: &BookEditor, edit: Edit) -> Option<usize> {
-    let line = edit.carried()?;
+/// Makes `edit` of cards and returns the first card it moved or added, `Some(None)`
+/// when it only took cards away. `None` when nothing changed.
+///
+/// A caret in the text of the one card that moves goes along, as in [`run_edit`].
+pub(super) fn run_cards(
+    editor: &Rc<BookEditor>,
+    undo_toast: &Rc<UndoToast>,
+    edit: &CardEdit,
+) -> Option<Option<Card>> {
+    undo_toast.dismiss();
+    let letters_before = edit
+        .carried()
+        .and_then(|line| letters_before_caret(editor, line));
+    let darlings = |editor: &BookEditor| {
+        let session = editor.session().borrow();
+        session.manuscript().items().darlings().len()
+    };
+    let darlings_before = darlings(editor);
+    let result = card_edit::apply(&mut editor.session().borrow_mut(), edit);
+    let arranged = match result {
+        Ok(arranged) => arranged?,
+        Err(error) => {
+            show_failure(editor, &error);
+            return None;
+        }
+    };
+    step_render::present_behind(editor, &arranged.step);
+    let line = arranged.first.and_then(card_edit::line_of);
+    let start = line.and_then(|line| start_of(editor, line));
+    if let (Some(letters), Some(start)) = (letters_before, start) {
+        let offset = start.offset + letters;
+        page_place::put_caret(editor, Position { offset, ..start });
+    }
+    if let Some(told) = edit.told(darlings(editor) > darlings_before) {
+        undo_toast.offer(&editor.view().buffer(), &told);
+    }
+    Some(arranged.first)
+}
+
+/// How far the caret is from the start of the text of `line`; `None` when it is
+/// elsewhere.
+fn letters_before_caret(editor: &BookEditor, line: Line) -> Option<usize> {
     let caret = page_place::caret(editor)?;
     let is_there = match line {
         Line::Chapter(chapter) => chapter == caret.chapter,
@@ -79,14 +121,10 @@ fn letters_before_caret(editor: &BookEditor, edit: Edit) -> Option<usize> {
 pub(super) fn write_sketch(
     editor: &Rc<BookEditor>,
     undo_toast: &UndoToast,
-    line: Line,
+    of: SketchOf,
     text: &str,
 ) -> bool {
     undo_toast.dismiss();
-    let of = match line {
-        Line::Chapter(chapter) => SketchOf::Chapter(chapter),
-        Line::Section(place) => SketchOf::Section(place),
-    };
     let result = {
         let mut session = editor.session().borrow_mut();
         session.write_sketch(of, sanitize_paste(text).as_ref())

@@ -1202,6 +1202,20 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
     // zoom makes it.
     let check_sheets = |label: &str| {
         run_loop_for(Duration::from_millis(100));
+        // GTK measures the lines again when it is idle, which a busy machine delays:
+        // the measures are taken once the height of the page rests, at most 2 s later.
+        let height = || view.vadjustment().expect("the view scrolls").upper();
+        let mut last = height();
+        let mut rested = 0;
+        for _ in 0..40 {
+            run_loop_for(Duration::from_millis(50));
+            let now = height();
+            rested = if now == last { rested + 1 } else { 0 };
+            last = now;
+            if rested == 3 {
+                break;
+            }
+        }
         // Every chapter is measured, whatever the window holds: each sheet is
         // taller by the chapter head space (FR-22), so the 760 px window shows
         // only three of the four.

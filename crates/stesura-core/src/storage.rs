@@ -61,7 +61,7 @@ pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
-pub(crate) use imported_book::{ImportedBook, LooseCard, OriginalFile};
+pub(crate) use imported_book::{ImportedBook, OriginalFile};
 #[cfg(test)]
 pub(crate) use journal::fault as journal_fault;
 /// Arms the thread-local fault plan of the journal; the flush worker tests arm it on the worker thread.
@@ -326,7 +326,12 @@ impl Library {
             BookDir::Manuscript,
             BTreeSet::from([chapter_name.file_name().unwrap_or_default().to_owned()]),
         );
-        for dir in [BookDir::Sections, BookDir::Notes, BookDir::Darlings] {
+        for dir in [
+            BookDir::Sections,
+            BookDir::Notes,
+            BookDir::Darlings,
+            BookDir::Loose,
+        ] {
             baseline.record_folder(dir, BTreeSet::new());
         }
         let document = BookDocument::new(
@@ -376,8 +381,9 @@ impl Library {
         let manifest = read_manifest(&book_dir, id, &mut baseline, &mut report)?;
         let chapters = read_chapters(&book_dir, &manifest, &mut baseline, &mut report)?;
         let items = items::read(&book_dir, &mut baseline, &mut report)?;
-        let document =
+        let mut document =
             BookDocument::assemble(chapters, items.notes, items.darlings, items.sections)?;
+        document.set_loose(items.loose)?;
         let issues = document.section_issues();
         report.duplicate_sections = issues
             .duplicates

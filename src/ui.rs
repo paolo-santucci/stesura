@@ -19,6 +19,7 @@ mod bookshelf;
 mod break_marks;
 mod brighter;
 mod buffer_render;
+mod card_edit;
 #[cfg(feature = "cards")]
 mod cards;
 mod caret_memory;
@@ -85,6 +86,7 @@ mod note_popover;
 mod note_tools;
 mod outline_face;
 mod outline_list;
+mod outline_paste;
 mod output_text;
 mod output_tools;
 mod page_area;

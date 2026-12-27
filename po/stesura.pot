@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 19:05+0000\n"
+"POT-Creation-Date: 2026-12-27 19:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -141,11 +141,13 @@ msgstr ""
 msgid "New Chapter"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
+#: src/ui/structure_view.rs
 msgid "Move Up"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/structure_view.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
+#: src/ui/structure_view.rs
 msgid "Move Down"
 msgstr ""
 
@@ -323,7 +325,8 @@ msgstr ""
 msgid "Add Another Kind of Page"
 msgstr ""
 
-#: src/ui/book_pane.rs src/ui/cards/side.rs src/ui/outline_list.rs
+#: src/ui/book_pane.rs src/ui/cards/loose.rs src/ui/cards/side.rs
+#: src/ui/outline_list.rs
 msgid "What happens here…"
 msgstr ""
 
@@ -575,12 +578,49 @@ msgstr ""
 msgid "Read-only"
 msgstr ""
 
+#: src/ui/card_edit.rs
+msgid "{count} card moved to Loose Cards"
+msgid_plural "{count} cards moved to Loose Cards"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/card_edit.rs
+msgid "{count} card moved to Darlings"
+msgid_plural "{count} cards moved to Darlings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/card_edit.rs
+msgid "{count} card deleted"
+msgid_plural "{count} cards deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/card_edit.rs
+msgid "{count} card added"
+msgid_plural "{count} cards added"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/cards.rs src/ui/cards/board.rs
 msgid "Corkboard"
 msgstr ""
 
 #: src/ui/cards.rs
 msgid "Chapters and sections as cards in the Structure view"
+msgstr ""
+
+#: src/ui/cards/board.rs
+msgid "Move to Loose Cards"
+msgstr ""
+
+#: src/ui/cards/board.rs src/ui/cards/loose.rs
+msgid "Paste as Cards"
+msgstr ""
+
+#: src/ui/cards/board.rs src/ui/cards/loose.rs
+msgctxt "command"
+msgid "Delete Card"
 msgstr ""
 
 #: src/ui/cards/card.rs
@@ -608,9 +648,59 @@ msgctxt "the length of a chapter, spoken"
 msgid "{sections} · {words}"
 msgstr ""
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/cards/loose.rs
 msgctxt "a card, spoken"
 msgid "{name}, {counts}"
+msgstr ""
+
+#: src/ui/cards/keys.rs
+msgid "Select a card"
+msgstr ""
+
+#: src/ui/cards/keys.rs
+msgid "Select the cards up to this one"
+msgstr ""
+
+#: src/ui/cards/keys.rs
+msgid "Delete the selected cards"
+msgstr ""
+
+#: src/ui/cards/keys.rs
+msgid "Move to Loose Cards, or back to the manuscript"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgctxt "a loose card"
+msgid "Idea"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Section · {words} · out of the manuscript"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgctxt "a loose card"
+msgid "Chapter"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "{chapter} · {words} · out of the manuscript"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Loose card"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Move to Manuscript"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "New Loose Card"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Loose Cards"
 msgstr ""
 
 #: src/ui/cards/side.rs src/ui/outline_list.rs src/ui/structure_view.rs

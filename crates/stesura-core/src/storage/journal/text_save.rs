@@ -9,12 +9,13 @@ use super::record::{FileWrite, Intent as Record, OperationKind};
 use super::*;
 use crate::document::model::{ChapterDocument, DarlingId, NoteId, SectionId};
 use crate::document::section_identity;
-use crate::document::{BookDocument, Darling, Note, SectionNote};
+use crate::document::{BookDocument, Darling, LooseCard, Note, SectionNote};
 use crate::manuscript::Manuscript;
 use crate::markdown::{parse_item_body, serialise_body, serialise_chapter};
 use crate::storage::item_file;
 use crate::storage::item_headers::{
-    parse_darling, parse_note, parse_section, render_darling, render_note, render_section,
+    parse_darling, parse_loose, parse_note, parse_section, render_darling, render_loose,
+    render_note, render_section,
 };
 use crate::storage::load_report::{ItemKind, LoadReport, SectionReassignment};
 use std::collections::{HashMap, HashSet};
@@ -268,13 +269,9 @@ pub(super) fn build_document_intent(
         document.set_sections(sections)?;
     }
     // Identifier uniqueness is a property of the whole book, so the parts are
-    // checked together; this copy exists only for the check.
-    BookDocument::new_with_section_repeats(
-        document.chapters().cloned().collect(),
-        document.notes().to_vec(),
-        document.darlings().to_vec(),
-        document.sections().to_vec(),
-    )?;
+    // checked together; this copy exists only for the check. The item lists were
+    // checked when they were made.
+    document.with_repeating_chapters(document.chapters().cloned().collect())?;
     let only_chapters = writes
         .iter()
         .all(|write| matches!(write.file, BookFile::Chapter(_)));
@@ -304,7 +301,7 @@ fn changed_write(opened: &OpenedBook, file: BookFile, after: Option<String>) -> 
     })
 }
 
-/// The writes of every section, note and Darling file whose record changed
+/// The writes of every section, note, Darling and loose card file whose record changed
 /// or was dropped, in the order of [`build_document_intent`]: all creations and
 /// rewrites, then all removals.
 ///
@@ -407,6 +404,27 @@ fn item_writes(opened: &OpenedBook, next: &BookDocument) -> Result<Vec<FileWrite
         }
     }
 
+    let old_loose: HashMap<Uuid, &LooseCard> =
+        baseline.loose().iter().map(|old| (old.id, old)).collect();
+    for card in next.loose() {
+        if old_loose.get(&card.id) == Some(&card) {
+            continue;
+        }
+        let file = BookFile::Loose(card.id);
+        if targets_damage(report, ItemKind::Loose, card.id) {
+            return Err(Error::InvalidItem);
+        }
+        let header = render_loose(card, opened.baseline.text(file));
+        let after = Some(item_file::join(&header, &serialise_body(&card.body)));
+        saved.extend(changed_write(opened, file, after));
+    }
+    let kept: HashSet<Uuid> = next.loose().iter().map(|new| new.id).collect();
+    for old in baseline.loose() {
+        if !kept.contains(&old.id) {
+            removed.extend(changed_write(opened, BookFile::Loose(old.id), None));
+        }
+    }
+
     saved.extend(removed);
     Ok(saved)
 }
@@ -463,6 +481,22 @@ pub(super) fn darling_record(id: Uuid, text: &str) -> Result<Darling> {
     })
 }
 
+/// The loose card an item file's text holds (see [`section_record`]).
+///
+/// # Errors
+///
+/// [`Error::CorruptJournal`] when the text is not a readable loose card.
+pub(super) fn loose_record(id: Uuid, text: &str) -> Result<LooseCard> {
+    let parts = item_file::split(text).map_err(|_| Error::CorruptJournal)?;
+    let parsed = parse_loose(parts.header).map_err(|_| Error::CorruptJournal)?;
+    Ok(LooseCard {
+        id,
+        kind: parsed.value.kind,
+        order: parsed.value.order,
+        body: parse_item_body(parts.body),
+    })
+}
+
 /// Whether a write of the `kind` item `id` must be refused: its file was found
 /// damaged at load, or its whole folder is not a real directory.
 fn targets_damage(report: &LoadReport, kind: ItemKind, id: Uuid) -> bool {
@@ -477,8 +511,8 @@ fn targets_damage(report: &LoadReport, kind: ItemKind, id: Uuid) -> bool {
 /// intent read back from disk or built by a caller that is not trusted.
 ///
 /// A `Text` intent holds only writes that replace an existing chapter file. A
-/// `Document` intent may also create, rewrite or remove section, note and
-/// Darling files, all removals after every creation and rewrite. Neither may
+/// `Document` intent may also create, rewrite or remove section, note,
+/// Darling and loose card files, all removals after every creation and rewrite. Neither may
 /// touch the manifest, create or remove a chapter, or name a file that is not
 /// part of the format: a file kind that does not exist cannot be read back at
 /// all, so such a record never reaches this check. The intent does not carry the
@@ -499,7 +533,12 @@ pub(super) fn validate(intent: &Record) -> Result<()> {
     for write in &intent.writes {
         match write.file {
             BookFile::Chapter(_) if write.before.is_some() && write.after.is_some() => {}
-            BookFile::Section(_) | BookFile::Note(_) | BookFile::Darling(_) if items_allowed => {
+            BookFile::Section(_)
+            | BookFile::Note(_)
+            | BookFile::Darling(_)
+            | BookFile::Loose(_)
+                if items_allowed =>
+            {
                 removing = removing || write.after.is_none();
                 if removing && write.after.is_some() {
                     return Err(Error::CorruptJournal);

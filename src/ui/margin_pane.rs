@@ -40,6 +40,8 @@ impl MarginText {
 #[derive(Clone)]
 pub(crate) struct MarginPane {
     root: gtk::Box,
+    /// What the pane says of the page, there while nothing takes its place.
+    own: gtk::Box,
     heading: gtk::Label,
     title: gtk::Label,
     words: gtk::Label,
@@ -68,9 +70,11 @@ impl MarginPane {
         // The pane has no control of its own, so the pane itself takes the focus when F6
         // lands here (FR-49); a GtkBox does not take it unless it is focusable.
         root.set_focusable(true);
-        root.append(&heading);
-        root.append(&title);
-        root.append(&words);
+        let own = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        own.append(&heading);
+        own.append(&title);
+        own.append(&words);
+        root.append(&own);
         // The sections of later milestones go below the header, in a container
         // that stays hidden while none is registered.
         let sections = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -79,10 +83,11 @@ impl MarginPane {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .vexpand(true)
             .build();
-        root.append(&scroller);
+        own.append(&scroller);
         let host = MarginHost::new(&sections);
         Self {
             root,
+            own,
             heading,
             title,
             words,
@@ -104,7 +109,22 @@ impl MarginPane {
     /// Puts `row` at the bottom of the pane, below every section (bible 6.3).
     pub(crate) fn add_bottom_row(&self, row: &gtk::Button) {
         style::margin(row, 6);
-        self.root.append(row);
+        self.own.append(row);
+    }
+
+    /// Shows `widget` in place of what the pane says of the page, or that again.
+    pub(crate) fn set_beside(&self, widget: Option<&gtk::Widget>) {
+        let shown = self.own.next_sibling();
+        if shown.as_ref() == widget {
+            return;
+        }
+        if let Some(shown) = shown {
+            self.root.remove(&shown);
+        }
+        if let Some(widget) = widget {
+            self.root.append(widget);
+        }
+        self.own.set_visible(widget.is_none());
     }
 
     /// Shows what the caret's page is (`role`), its `title` (empty for untitled) and `words`.

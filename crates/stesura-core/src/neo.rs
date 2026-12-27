@@ -299,7 +299,7 @@ impl Library {
             .filter(|section| !prose::words_of(&section.card).trim().is_empty())
             .count();
         inventory.darlings.here = document.darlings().len();
-        inventory.loose_cards.here = self.count_loose_cards(report.id)?;
+        inventory.loose_cards.here = document.loose().len();
         inventory.snapshots.here = self.snapshots(report.id)?.snapshots.len();
         Ok(())
     }

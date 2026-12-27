@@ -6,9 +6,11 @@ use super::replay;
 use super::*;
 use crate::document::model::{DarlingId, NoteId, SectionId};
 use crate::document::{
-    Darling, DarlingKind, DarlingOrigin, Note, NoteRole, NoteTarget, SectionNote,
+    Darling, DarlingKind, DarlingOrigin, LooseCard, LooseKind, Note, NoteRole, NoteTarget,
+    SectionNote,
 };
 use crate::markdown::{parse_item_body, serialise_chapter};
+use crate::page_kind::ChapterKind;
 use crate::storage::tests::snapshot;
 
 /// The three-chapter fixture book, read back through `load`.
@@ -60,7 +62,7 @@ fn section(text: &str) -> SectionNote {
 /// The relative names of every file below `notes/` and `darlings/`.
 fn item_folder_names(dir: &Path) -> Vec<String> {
     let mut names = Vec::new();
-    for folder in ["notes", "darlings", "sections"] {
+    for folder in ["notes", "darlings", "sections", "loose"] {
         let Ok(entries) = fs::read_dir(dir.join(folder)) else {
             continue;
         };
@@ -180,6 +182,58 @@ fn a_section_file_is_created_rewritten_and_removed_through_the_journal() {
     assert!(!path.exists());
     assert!(library.load(id).unwrap().document().sections().is_empty());
     assert_no_index_file(&dir);
+}
+
+#[test]
+fn a_loose_card_is_written_kept_by_every_change_of_the_chapters_and_removed() {
+    let (_root, library, mut book) = loaded();
+    let id = book.manifest.book.id;
+    let ids: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+    let mut card = LooseCard {
+        id: Uuid::new_v4(),
+        kind: LooseKind::Chapter {
+            title: Some("Il molo".to_owned()),
+            page: ChapterKind::Chapter,
+        },
+        order: 0,
+        body: parse_item_body("Pioveva."),
+    };
+    let path = book_dir(&library, &book).join(BookFile::Loose(card.id).relative_path());
+    let mut next = book.document().clone();
+    next.set_loose(vec![card.clone()]).unwrap();
+    library.save_document(&mut book, &next).unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "+++\nschema_version = 2\norder = 0\nkind = \"chapter\"\ntitle = \"Il molo\"\n+++\n\nPioveva."
+    );
+
+    // Every change of the list of chapters leaves the loose cards alone.
+    library
+        .set_chapter_title(&mut book, ids[0], Some("Uno"))
+        .unwrap();
+    library.move_chapter(&mut book, ids[2], 0).unwrap();
+    library.append_chapter(&mut book, None, "coda").unwrap();
+    library.delete_chapter(&mut book, ids[1]).unwrap();
+    library.restore_deleted_chapter(&mut book, ids[1]).unwrap();
+    library.split_chapter(&mut book, ids[1], 1).unwrap();
+    let last: Vec<Uuid> = book.manifest.chapters.iter().map(|c| c.id).collect();
+    let [.., before, after] = last.as_slice() else {
+        panic!("five chapters");
+    };
+    library.merge_chapters(&mut book, *before, *after).unwrap();
+    assert_eq!(book.document().loose(), [card.clone()]);
+    assert_eq!(library.load(id).unwrap().document(), book.document());
+
+    card.kind = LooseKind::Section;
+    let mut next = book.document().clone();
+    next.set_loose(vec![card]).unwrap();
+    library.save_document(&mut book, &next).unwrap();
+    assert!(!fs::read_to_string(&path).unwrap().contains("title"));
+    assert_eq!(library.load(id).unwrap().document().loose(), next.loose());
+
+    next.set_loose(Vec::new()).unwrap();
+    library.save_document(&mut book, &next).unwrap();
+    assert!(!path.exists());
 }
 
 #[test]

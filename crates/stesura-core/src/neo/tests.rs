@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::calendar::parse_day;
-use crate::document::{CutDate, NoteRole, NoteTarget};
+use crate::document::{CutDate, LooseCard, LooseKind, NoteRole, NoteTarget};
 use crate::storage::ChapterKind;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -407,6 +407,16 @@ fn a_loose_card_is_a_file_with_its_kind_and_its_sketch() {
     ] {
         assert!(cards[2].0.contains(part), "{part}: {}", cards[2].0);
     }
+
+    // The Corkboard reads them: an idea, a section with words, a chapter.
+    let book = library.load(id).unwrap();
+    let loose = book.document().loose();
+    let words: Vec<String> = loose.iter().map(LooseCard::reading_text).collect();
+    let words: Vec<&str> = words.iter().map(|words| words.trim()).collect();
+    assert_eq!(words, ["", "Tolta di qui.", "Capitolo messo via."]);
+    let page = ChapterKind::UnnumberedChapter;
+    let title = Some("Fuori".to_owned());
+    assert_eq!(loose[2].kind, LooseKind::Chapter { title, page });
 }
 
 #[test]

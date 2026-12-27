@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 mod footnotes;
 mod layout;
+mod loose;
 mod notes;
 mod outline;
 mod placeholders;
@@ -30,13 +31,14 @@ mod words;
 
 pub use crate::document::model::{ChapterDocument, DarlingId, NoteId, PlaceholderId, SectionId};
 pub use crate::document::{
-    CutDate, Darling, DarlingKind, DarlingOrigin, FootnoteRun, FootnoteWords, ItemLists, Note,
-    NoteRole, NoteTarget, SectionNote,
+    CutDate, Darling, DarlingKind, DarlingOrigin, FootnoteRun, FootnoteWords, ItemLists, LooseCard,
+    LooseKind, Note, NoteRole, NoteTarget, SectionNote,
 };
 pub use footnotes::{Footnote, FootnoteIndex};
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
 };
+pub use loose::LooseOutline;
 pub use outline::{OutlineChapter, OutlineSection, PageSketch, SectionPlace};
 pub use placeholders::Placeholder;
 pub(crate) use search::chapter_hits;
@@ -208,6 +210,15 @@ impl Manuscript {
     /// Replaces the notes and Darlings; the chapters keep their allocations.
     pub(crate) fn set_items(&mut self, items: ItemLists) {
         self.items = items;
+    }
+
+    /// This book with other chapters and the same items. The caller keeps the list
+    /// one that a book can have: never empty, and each chapter once.
+    pub(crate) fn with_chapters(&self, chapters: Vec<Arc<ChapterDocument>>) -> Self {
+        Self {
+            chapters,
+            ..self.clone()
+        }
     }
 
     /// Adds the sketches a save copied for sections it gave a new identifier.

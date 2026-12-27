@@ -8,13 +8,12 @@ use super::prose::{self, one_line, plain_item, Reminders, SourceSketch};
 use super::report::{BookReport, Inventory, Remark};
 use super::{darlings, goals, ImportOptions};
 use crate::document::model::{Body, NoteId, SectionId};
-use crate::document::{Note, NoteRole, NoteTarget, SectionNote};
+use crate::document::{LooseCard, LooseKind, Note, NoteRole, NoteTarget, SectionNote};
 use crate::manuscript::count_words;
 use crate::markdown::{parse_body, serialise_body};
 use crate::page_kind::ChapterKind;
 use crate::storage::{
-    chapter_file, Book, BookFormat, Chapter, ImportedBook, ImportedProgress, LooseCard, Manifest,
-    OriginalFile,
+    chapter_file, Book, BookFormat, Chapter, ImportedBook, ImportedProgress, Manifest, OriginalFile,
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -495,11 +494,15 @@ impl Reader<'_> {
             self.inventory.sketches.in_neo +=
                 sketches.iter().filter(has_text).count() + usize::from(!sketch.is_empty());
             self.sections.extend(converted.sections);
-            let chapter = is_chapter.then(|| {
+            let kind = if is_chapter {
                 let title = string(card, "title").map(without_controls);
-                let kind = string(card, "kind").map_or(ChapterKind::Chapter, kind_named);
-                (kind, title.filter(|title| !title.is_empty()))
-            });
+                LooseKind::Chapter {
+                    title: title.filter(|title| !title.is_empty()),
+                    page: string(card, "kind").map_or(ChapterKind::Chapter, kind_named),
+                }
+            } else {
+                LooseKind::Section
+            };
             if !sketch.is_empty() && is_chapter {
                 self.note(
                     &format!("outline {name}"),
@@ -516,7 +519,7 @@ impl Reader<'_> {
             }
             cards.push(LooseCard {
                 id,
-                chapter,
+                kind,
                 order: i64::try_from(index).unwrap_or(i64::MAX),
                 body: converted.body,
             });

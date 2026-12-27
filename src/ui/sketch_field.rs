@@ -109,6 +109,13 @@ impl SketchField {
         self.prompt.set_lines(PROMPT_LINES);
     }
 
+    /// Like [`SketchField::wrap_prompt`], for a field that grows for the words too.
+    #[cfg(feature = "cards")]
+    pub(super) fn fit_prompt(&self) {
+        self.wrap_prompt();
+        self.root.set_measure_overlay(&self.prompt, true);
+    }
+
     /// Whether the caret is at the start and at the end of the text, with nothing
     /// selected, so that an arrow key leaves the field.
     #[cfg(feature = "cards")]

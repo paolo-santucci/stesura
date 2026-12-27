@@ -97,6 +97,8 @@ fn work_on(rig: &Rig, editor: &Rc<BookEditor>) {
         hosts.pages.show(id);
         settle();
     }
+    #[cfg(feature = "cards")]
+    super::cards::use_the_board(rig);
 }
 
 /// Opens a book, does `work` in it and closes it: its editor, its page, every widget

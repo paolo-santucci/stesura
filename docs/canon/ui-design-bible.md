@@ -338,7 +338,7 @@ One of the two faces of the Structure view, there while the Cards feature is on.
 | Dragged card | The card at 70 %, leaning by 2°, with a shadow |
 | Place to drop | A solid line of the system accent in the middle of the space beside the cards, a third of the grid gap thick (4 px), so it touches none: upright between sections, lying between chapters. 4 px all round the card when the drop goes into the chapter |
 
-Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (the ink at 6 %; `var(--card-shade-color)` made a paper card too dark in the dark scheme), open (below), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields. The selected state comes with OUT-06 (M14).
+Layout: chapter card first in its row, scene cards to its right, wrapping only inside the group; continuation rows are indented under the first scene and the chapter column stays empty (decision of 15 December, ROW-02). States: default, hover (the ink at 6 %; `var(--card-shade-color)` made a paper card too dark in the dark scheme), open (below), keyboard focus (Libadwaita focus ring), selected (2 px inset outline in the system accent plus checked icon), dragging (lifted shadow, origin slot shows a dashed outline). Each card is a group announced as "Chapter ⟨n⟩, ⟨k⟩ sections · ⟨w⟩ words" or "Section ⟨letter⟩ of Chapter ⟨n⟩, ⟨w⟩ words"; its title and its sketch are fields.
 
 **Open and at rest** (owner request, 2026-12-26: as in NEO). At rest a card is one thing: a click anywhere on it opens it and any part of it can be dragged. The card that is written on is open: it lies over its neighbours, which do not move, and opens to the left where the board has no room on the right. It has two buttons, Go to Text and New Section: standard Libadwaita buttons in the ink of the card, of one width, 34 px high, with the access keys Alt+T and Alt+N. They are not stops of Tab, which goes to the next card. A click, the first letter typed on the card with the focus, and Enter or Alt+Enter for a new card open it; from there each card that takes the focus opens. A click beside the cards, a drag and leaving the view put it at rest. Entering the view opens none.
 
@@ -357,6 +357,25 @@ Drop: a section beside a section goes there, on a chapter card to the end of tha
 <!-- CANON GAP (M8, mockup 15): Go to Text (OUT-02) is a button of the open card, as in NEO, and in the context menu of every card. Decision: 2026-12-26, assumed. The buttons do not have the outlined pill of NEO: the HIG keeps the pill for the primary action of a view and gives neighbours one width. Decision: 2026-12-26, assumed, pending the owner's review. -->
 
 <!-- CANON GAP (M8, mockup 15): the zoom of the cards is that of the Structure view, held between 50 and 150 %. Manuscript (each page layout), Notes, Structure and Darlings each keep their own zoom, and Ctrl++, Ctrl+- and Ctrl+0 act on the view on screen (EDT-06). Decision: 2026-12-26, assumed. -->
+
+**Selection** (OUT-06). Ctrl+click takes a card in or out, Shift+click takes those from the last chosen card to this one, and a rectangle drawn on the empty board takes the cards it touches; with Ctrl or Shift it adds them. A plain click, a click beside the cards, typing, Escape and every change of the structure end the selection. A drag of a selected card moves them all, in the order of the book, and each command below acts on them all: one Undo step. The rectangle has a 1 px border in the system accent, filled with it at 20 %; a finger on the empty board scrolls instead.
+
+| Key | On a card |
+|---|---|
+| Ctrl+Space | Selects the card, or no longer |
+| Shift+Ctrl+Space | Selects from the last chosen card to this one |
+| Delete, Backspace | Deletes the selected cards; without a selection they are for the text |
+| Shift+Ctrl+L | Moves to the loose cards, or from there after the last card of the book that had the focus |
+| Shift+Ctrl+↑/↓ | Moves the selected cards, or a loose card, by one place |
+| Ctrl+V | A list of two items or more becomes cards; any other text is pasted in the field |
+
+The context menu of a card adds Move to Loose Cards (or Move to Manuscript), Paste as Cards and Delete Card. Deleting, pasting and leaving the manuscript show a toast with Undo.
+
+**A pasted list** (OUT-09). Between chapters the first level makes chapters and the deeper ones their sections; on a section or a loose card every item makes one card. The items go after the card, or take its place while it is empty. Their text is the sketch, and no text of the manuscript is written. Paste as Cards makes a card of each line of any text. Ctrl+V does the same with a list in the Outline.
+
+**Several cards dragged** (OUT-06, mockup 42). The picture under the pointer is the card that was taken, without the outline of the selection. A second one shows under it, 7 px to the right and below and 10 % darker, and a pill at the top end corner says how many cards move: white bold figures at the small size of the window font on the system accent, 24 px high.
+
+<!-- CANON GAP (M14, OUT-06, OUT-09): the owner approved mockups 40 to 45 on 2026-12-27 for the selection, its rectangle and the entries of the menus. They do not show the keys. Decision: 2026-12-27, assumed: the keys of a GTK grid for the selection, Shift+Ctrl+L because it was free. A chapter among the selected cards goes only between chapters, and the sections with it become chapters. -->
 
 ### 6.5.1 Outline list (OUT-04, mockup 16)
 
@@ -377,6 +396,23 @@ The number and the letter are buttons that go to the text. The keys act on the l
 <!-- CANON GAP (M8, mockup 16): the mockup gives sections a title; the format has none (docs/FILE-FORMAT.md). Decision: 2026-12-26, assumed: a section line is its sketch or, without one, the first words of its text in quotes. -->
 
 <!-- CANON GAP (M8, OUT-03): the HIG keeps Alt for the system and mnemonics, and OUT-03 names Alt+Enter. Decision: 2026-12-26, assumed: the approved requirement wins; the key acts only in the structure view and the menu has the command. -->
+
+### 6.5.2 Loose cards (OUT-07, mockup 15)
+
+While the Structure view is on screen and the Corkboard is on, the MARGIN pane shows the loose cards in place of what it says of the page, beside both faces: the heading Loose Cards, the cards one under the other 10 px apart, and the row "New Loose Card" at the bottom.
+
+| Part | Token |
+|---|---|
+| Card | Surface, ink, radius, padding, hover, focus, selected and dragged as on the board; the same size at every zoom |
+| Sketch | Body font 1.05 em; the first words of the text in quotes, or "What happens here…", in its place while it is empty |
+| Caption | Body font 0.82 em italic, secondary text: "Idea", "Section · ⟨w⟩ words · out of the manuscript", or the title of a chapter in place of "Section" |
+| Place to drop | The line of the board, lying between two cards |
+
+A loose card opens, rests and is dragged as one of the board. Enter opens a new one after it, until one is left blank; ↑ and ↓ go to the next card. Loose cards are in no count and in no output. A page that does not tell the story, such as a Dedication, cannot leave the book.
+
+<!-- CANON GAP (M14, mockup 15): the mockup says "Scene"; the word of the application is Section. The order of the cards is that of the author. Decision: 2026-12-27, assumed. -->
+
+<!-- CANON GAP (M14, MOD-05): with the Corkboard off the loose cards are not shown anywhere and stay in the files of the book; turned on again, it shows them. Decision: 2026-12-27, assumed. -->
 
 ### 6.6 Bookshelf (LIB-02)
 

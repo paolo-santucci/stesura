@@ -328,12 +328,13 @@ pub(in crate::storage) fn state_after(
     let mut notes = opened.document.notes().to_vec();
     let mut darlings = opened.document.darlings().to_vec();
     let mut sections = opened.document.sections().to_vec();
+    let mut loose = opened.document.loose().to_vec();
     // Each item write is a create (no before), a rewrite or a remove (no after)
     // of one file; the records of the post-state follow the files.
     for write in &intent.writes {
         let is_item = matches!(
             write.file,
-            BookFile::Section(_) | BookFile::Note(_) | BookFile::Darling(_)
+            BookFile::Section(_) | BookFile::Note(_) | BookFile::Darling(_) | BookFile::Loose(_)
         );
         let recorded = opened.baseline.text(write.file).is_some();
         // A create over a file the baseline holds, or a remove of one it does
@@ -366,10 +367,18 @@ pub(in crate::storage) fn state_after(
                     .transpose()?;
                 replace_record(&mut darlings, slot, record);
             }
+            BookFile::Loose(id) => {
+                let slot = loose.iter().position(|record| record.id == id);
+                let record = text
+                    .map(|text| text_save::loose_record(id, text))
+                    .transpose()?;
+                replace_record(&mut loose, slot, record);
+            }
             BookFile::Manifest | BookFile::Chapter(_) | BookFile::DeletedChapter(_) => {}
         }
     }
-    let document = BookDocument::new(chapters, notes, darlings, sections)?;
+    let mut document = BookDocument::new(chapters, notes, darlings, sections)?;
+    document.set_loose(loose)?;
     Ok((manifest, document))
 }
 

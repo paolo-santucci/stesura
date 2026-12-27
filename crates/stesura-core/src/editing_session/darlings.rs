@@ -176,7 +176,7 @@ impl EditingSession {
             .ok_or(SessionError::Rejected(Error::InvalidLocation))?;
         let request = StructuralRequest::Delete { chapter };
         let items = self.live.items();
-        let Some(darling) = chapter_darling(document, items, cut) else {
+        let Some(darling) = chapter_darling(document, items.next_darling_order(), cut) else {
             return self.execute(request);
         };
         let mut darlings = items.darlings().to_vec();
@@ -225,10 +225,10 @@ pub(super) fn passage_darling(
 }
 
 /// The Darling that keeps the text of a chapter leaving the book, dated `cut` and
-/// put after those of `items`; `None` for a chapter without a word in it.
+/// put at `order`; `None` for a chapter without a word in it.
 pub(super) fn chapter_darling(
     chapter: &ChapterDocument,
-    items: &ItemLists,
+    order: i64,
     cut: Option<CutDate>,
 ) -> Option<Darling> {
     holds_text(chapter.body()).then(|| Darling {
@@ -242,14 +242,14 @@ pub(super) fn chapter_darling(
             before: String::new(),
             after: String::new(),
         }),
-        order: items.next_darling_order(),
+        order,
         body: item_body(chapter.body()),
     })
 }
 
 /// Whether the text has anything worth keeping: more than white space and marks
 /// without words, such as scene breaks and placeholders. A footnote has its own words.
-fn holds_text(body: &Body) -> bool {
+pub(super) fn holds_text(body: &Body) -> bool {
     let has_words =
         |inline: &Inline| matches!(inline, Inline::Footnote(words) if !words.is_empty());
     let mut atoms = body.atomic_inlines().into_iter();
@@ -263,7 +263,7 @@ fn holds_text(body: &Body) -> bool {
 
 /// A passage of the text as the body of an item file, where identifiers of the
 /// text are kept as source and not typed (MR-07).
-fn item_body(passage: &Body) -> Body {
+pub(super) fn item_body(passage: &Body) -> Body {
     parse_item_body(&serialise_body(passage))
 }
 

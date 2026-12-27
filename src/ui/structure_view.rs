@@ -14,12 +14,14 @@ use std::rc::{Rc, Weak};
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
-use stesura_core::editing_session::StructuralRequest;
-use stesura_core::editing_session::{EditingSession, HistoryStep};
-use stesura_core::manuscript::{NoteRole, NoteTarget, OutlineChapter, SectionId};
+use stesura_core::editing_session::{
+    Card, EditingSession, HistoryStep, SketchOf, StructuralRequest,
+};
+use stesura_core::manuscript::{LooseOutline, NoteRole, NoteTarget, OutlineChapter, SectionId};
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
+use super::card_edit::{line_of, CardEdit};
 use super::hosts::slots::{order_of, STRUCTURE_HOST, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
 use super::hosts::{HostItem, Owner};
@@ -68,6 +70,8 @@ pub(super) struct StructureTools {
     faces: RefCell<Vec<Built>>,
     /// The outline the visible face shows, or `None` when it is out of date.
     shown: RefCell<Option<Vec<OutlineChapter>>>,
+    /// The loose cards on the MARGIN pane, or `None` when they are out of date.
+    shown_loose: RefCell<Option<Vec<LooseOutline>>>,
     /// The line that last had the focus since the view was shown.
     current: Cell<Option<Line>>,
     /// True from the moment the view leaves the screen until it is back. The
@@ -175,6 +179,7 @@ impl StructureTools {
             zoom,
             faces: RefCell::new(Vec::new()),
             shown: RefCell::new(None),
+            shown_loose: RefCell::new(None),
             current: Cell::new(None),
             arriving: Cell::new(true),
         });
@@ -250,6 +255,30 @@ impl StructureTools {
         }
         self.switch.set_visible(offers.len() > 1);
         self.follow_controls();
+        self.shown_loose.replace(None);
+        self.refresh_beside(&editor);
+    }
+
+    /// Puts the loose cards on the MARGIN pane while the view is on screen, and
+    /// brings them up to date. A face that is not shown can have them too: they
+    /// stand beside the Outline as well.
+    fn refresh_beside(&self, editor: &BookEditor) {
+        let is_shown = self.is_shown(editor);
+        let faces = self.faces.borrow();
+        let mut beside = faces
+            .iter()
+            .filter_map(|built| Some((&built.face, built.face.beside()?)));
+        let found = beside.next().filter(|_| is_shown);
+        let widget = found.as_ref().map(|(_, widget)| widget);
+        editor.page().margin_pane.set_beside(widget);
+        let Some((face, _)) = found else {
+            return;
+        };
+        let loose = editor.session().borrow().manuscript().loose_outline();
+        if self.shown_loose.borrow().as_ref() != Some(&loose) {
+            face.show_loose(&loose);
+            self.shown_loose.replace(Some(loose));
+        }
     }
 
     fn face(&self) -> Option<Rc<dyn StructureFace>> {
@@ -283,6 +312,16 @@ impl StructureTools {
         editor.connect_chrome_refreshed(move || {
             if let Some(this) = weak.upgrade() {
                 this.refresh();
+            }
+        });
+        let weak = Rc::downgrade(self);
+        let views = editor.page().hosts.views.stack().clone();
+        views.connect_visible_child_name_notify(move |_| {
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            if let Some(editor) = this.editor.upgrade() {
+                this.refresh_beside(&editor);
             }
         });
         // The view gets the focus when it is shown, when the BOOK pane goes to a
@@ -363,6 +402,7 @@ impl StructureTools {
         if !self.is_shown(&editor) {
             return;
         }
+        self.refresh_beside(&editor);
         let Some(face) = self.face() else {
             return;
         };
@@ -459,6 +499,37 @@ impl StructureTools {
         }
     }
 
+    /// Makes `edit` and leaves the caret in the first card it moved or added.
+    fn run_cards(&self, edit: &CardEdit) {
+        let Some(editor) = self.editor.upgrade() else {
+            return;
+        };
+        let Some(first) = structure_writes::run_cards(&editor, &self.undo_toast, edit) else {
+            return;
+        };
+        self.refresh();
+        match first {
+            // The pane of the loose cards can be closed.
+            Some(Card::Loose(card)) if self.focus_loose(card, None) => {}
+            Some(Card::Loose(_)) | None => self.focus_caret_line(),
+            Some(card) => {
+                if let Some(line) = line_of(card) {
+                    let face = self.face();
+                    // The text a chapter starts with is no line of its own.
+                    if !face.is_some_and(|face| face.focus_line(line, None)) {
+                        self.focus_line(Line::Chapter(line.chapter()), None);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Puts the caret in a loose card; `false` when none is on screen.
+    fn focus_loose(&self, card: Uuid, offset: Option<usize>) -> bool {
+        let faces: Vec<_> = self.faces.borrow().iter().map(|b| b.face.clone()).collect();
+        faces.iter().any(|face| face.focus_loose(card, offset))
+    }
+
     /// Gives a chapter the title typed in its line.
     fn rename(&self, chapter: Uuid, title: &str) {
         let Some(editor) = self.editor.upgrade() else {
@@ -481,13 +552,14 @@ impl StructureTools {
     }
 
     /// Writes the sketch the author is typing.
-    fn write_sketch(&self, line: Line, text: &str) {
+    fn write_sketch(&self, of: SketchOf, text: &str) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        if !structure_writes::write_sketch(&editor, &self.undo_toast, line, text) {
+        if !structure_writes::write_sketch(&editor, &self.undo_toast, of, text) {
             // The field shows the sketch again: what is shown is stale.
             self.shown.replace(None);
+            self.shown_loose.replace(None);
         }
     }
 
@@ -512,7 +584,8 @@ impl StructureTools {
         };
         if let Some(place) = &step.note {
             // The BOOK pane shows the sketch of a chapter in every other view.
-            let here = self.is_shown(&editor) || is_section(place);
+            let is_loose = loose_target(&editor.session().borrow(), place.note.target);
+            let here = self.is_shown(&editor) || is_section(place) || is_loose.is_some();
             return place.note.role == NoteRole::Outline && here;
         }
         let outline = editor.session().borrow().manuscript().outline();
@@ -527,14 +600,19 @@ impl StructureTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let (line, offset) = {
+        let (line, offset, loose) = {
             let session = editor.session().borrow();
             match &step.note {
-                Some(place) => (note_line(&session, place.note.target), Some(place.offset)),
-                None if step.report.structure_changed => {
-                    (Some(Line::Chapter(step.caret.chapter)), None)
+                Some(place) => {
+                    let target = place.note.target;
+                    let loose = loose_target(&session, target);
+                    let line = note_line(&session, target).filter(|_| loose.is_none());
+                    (line, Some(place.offset), loose)
                 }
-                None => (Some(line_at(&session, step.caret)), None),
+                None if step.report.structure_changed => {
+                    (Some(Line::Chapter(step.caret.chapter)), None, None)
+                }
+                None => (Some(line_at(&session, step.caret)), None, None),
             }
         };
         editor.page().hosts.views.show(STRUCTURE);
@@ -542,8 +620,14 @@ impl StructureTools {
         // after the idle that follows the focus of the sheet.
         let weak = Rc::downgrade(self);
         before_input::run(move || {
-            if let (Some(this), Some(line)) = (weak.upgrade(), line) {
-                this.refresh();
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            this.refresh();
+            if let Some(card) = loose {
+                // With the pane closed the sketch is written, out of sight.
+                this.focus_loose(card, offset);
+            } else if let Some(line) = line {
                 this.focus_line(line, offset);
             }
         });
@@ -557,7 +641,7 @@ impl StructureTools {
 
 fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
     let (title, sketch, key, line) = (weak.clone(), weak.clone(), weak.clone(), weak.clone());
-    let edit = weak.clone();
+    let (edit, cards, loose) = (weak.clone(), weak.clone(), weak.clone());
     Callbacks {
         on_title: Box::new(move |chapter, text| {
             if let Some(this) = title.upgrade() {
@@ -566,7 +650,7 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
         }),
         on_sketch: Box::new(move |line, text| {
             if let Some(this) = sketch.upgrade() {
-                this.write_sketch(line, text);
+                this.write_sketch(line.sketch(), text);
             }
         }),
         on_key: Box::new(move |line, pressed| {
@@ -584,12 +668,38 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
                 }
             });
         }),
+        on_cards: Box::new(move |asked| {
+            // As for a drop.
+            let cards = cards.clone();
+            before_input::run(move || {
+                if let Some(this) = cards.upgrade() {
+                    this.commit_fields();
+                    this.run_cards(&asked);
+                }
+            });
+        }),
+        on_loose_sketch: Box::new(move |card, text| {
+            if let Some(this) = loose.upgrade() {
+                this.write_sketch(SketchOf::Loose(card), text);
+            }
+        }),
         on_line: Box::new(move |entered| {
             if let Some(this) = line.upgrade() {
                 this.line_entered(entered);
             }
         }),
     }
+}
+
+/// The loose card whose sketch is the note on `target`.
+fn loose_target(session: &EditingSession, target: NoteTarget) -> Option<Uuid> {
+    let id = match target {
+        NoteTarget::Chapter(id) => id,
+        NoteTarget::Section(id) => id.uuid(),
+        NoteTarget::Book | NoteTarget::Anchor(_) => return None,
+    };
+    let mut loose = session.manuscript().items().loose().iter();
+    loose.find(|card| card.id == id).map(|card| card.id)
 }
 
 /// The line whose sketch is the note on `target`.

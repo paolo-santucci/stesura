@@ -4,6 +4,7 @@
 //! and between two chapters becomes a chapter. A chapter dropped on the middle of
 //! another becomes a section of it, and anywhere else goes before or after it.
 
+use stesura_core::editing_session::CardPlace;
 use stesura_core::manuscript::{OutlineChapter, SectionPlace};
 
 use super::geometry::{Measures, Rect, Slot};
@@ -144,6 +145,22 @@ fn chapter_edge(head: Rect, bottom: i32, (x, y): (f64, f64)) -> Edge {
     } else {
         Edge::Below
     }
+}
+
+/// The place among all cards that `hit` is, for a drop of several or of a loose one.
+pub(super) fn place(outline: &[OutlineChapter], slots: &[Slot], hit: Hit) -> Option<CardPlace> {
+    let slot = slots.get(hit.card)?;
+    let target = outline.get(slot.group)?;
+    Some(match hit.edge {
+        Edge::Above => CardPlace::Chapter(slot.group),
+        Edge::Below => CardPlace::Chapter(slot.group + 1),
+        Edge::Into => CardPlace::Section(end_of(target)),
+        Edge::Before | Edge::After => {
+            let beside = target.sections.get(slot.section?)?.place;
+            let index = beside.index + usize::from(hit.edge == Edge::After);
+            CardPlace::Section(SectionPlace { index, ..beside })
+        }
+    })
 }
 
 /// The edit that drops `dragged` at `hit`, or `None` where it would change

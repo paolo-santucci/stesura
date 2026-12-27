@@ -231,6 +231,7 @@ mod tests {
             BookFile::Section(Uuid::new_v4()),
             BookFile::Note(Uuid::new_v4()),
             BookFile::Darling(Uuid::new_v4()),
+            BookFile::Loose(Uuid::new_v4()),
         ] {
             let mut f = fixture();
             with_folders(&mut f);
@@ -325,7 +326,7 @@ mod tests {
         fs::create_dir(f.dir.path().join("notes")).unwrap();
         fs::write(f.dir.path().join("notes/.tmpBefore"), "x").unwrap();
         with_folders(&mut f);
-        for folder in ["manuscript", "sections", "notes", "darlings"] {
+        for folder in ["manuscript", "sections", "notes", "darlings", "loose"] {
             let dir = f.dir.path().join(folder);
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join(".tmpFile"), "x").unwrap();

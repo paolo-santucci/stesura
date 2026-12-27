@@ -36,12 +36,7 @@ pub(in crate::storage) fn build_append_intent(
     // only for the check.
     let mut chapters: Vec<ChapterDocument> = opened.document.chapters().cloned().collect();
     chapters.push(chapter.clone());
-    BookDocument::new(
-        chapters,
-        opened.document.notes().to_vec(),
-        opened.document.darlings().to_vec(),
-        opened.document.sections().to_vec(),
-    )?;
+    opened.document.with_chapters(chapters)?;
     let manifest_before = opened
         .baseline
         .text(BookFile::Manifest)

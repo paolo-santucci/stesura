@@ -7,7 +7,7 @@
 
 use super::Manuscript;
 use crate::document::model::SectionMark;
-use crate::document::{DarlingKind, Note, NoteRole, NoteTarget};
+use crate::document::{DarlingKind, LooseCard, Note, NoteRole, NoteTarget};
 use crate::markdown::demote::InTextId;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -26,8 +26,8 @@ impl Manuscript {
     /// The notes page of the target comes first when there is one. A chapter page
     /// also shows the notes on its sections and anchors, and any short note beyond
     /// the one under its row. The book page also shows every note whose target
-    /// cannot be found, except the notes of a chapter that waits in the Darlings:
-    /// they come back with it.
+    /// cannot be found, except the notes of a chapter that waits in the Darlings
+    /// and those of a loose card: they come back with it.
     #[must_use]
     pub fn page_notes(&self, chapter: Option<Uuid>) -> Vec<&Note> {
         let outline = chapter
@@ -71,7 +71,8 @@ impl Manuscript {
             }),
         };
         if home.is_none() && chapter.is_none() {
-            return !self.waits_in_darlings(note);
+            let is_loose = |card: &LooseCard| card.holds(note.target);
+            return !self.waits_in_darlings(note) && !self.items().loose().iter().any(is_loose);
         }
         home.is_some() && home == chapter
     }

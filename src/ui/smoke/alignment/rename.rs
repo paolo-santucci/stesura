@@ -200,13 +200,14 @@ fn bytes(path: &PathBuf) -> Vec<u8> {
     std::fs::read(path).expect("book.toml reads")
 }
 
-/// The row menu of the middle row lists Rename, then Move Up and Move Down, then
+/// The row menu of the middle row lists Rename and Page Kind…, then Move Up and Move Down, then
 /// Move to Darlings, with a separator between the groups.
 fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu) {
     select_row(list, 0);
     open_menu_on_row(list, 1);
     let mut labels: Vec<String> = [
         "win.rename-chapter",
+        "win.page-kind",
         "win.move-chapter-up",
         "win.move-chapter-down",
     ]

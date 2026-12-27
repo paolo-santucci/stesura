@@ -7,24 +7,27 @@
 //! What only the author should see never gets here (EXP-02, NOT-02): notes and
 //! Darlings are not part of a chapter, and placeholders and anchors are skipped.
 
-use crate::document::model::{Block, Body, Inline, Mark, ParagraphStyle};
+use crate::document::model::{Block, Body, ChapterDocument, Inline, Mark, ParagraphStyle};
 use crate::manuscript::Manuscript;
+use crate::page_kind::{ChapterKind, PageGroup};
 use crate::page_style::{initial, DropCap, HeadingStyle, PageSettings};
+use std::sync::Arc;
 
 mod pieces;
 
 /// The functions the generated source calls.
 const TEMPLATE: &str = include_str!("book.typ");
 
-/// How a chapter is announced, in the words of the caller: the core translates
+/// How a page is announced, in the words of the caller: the core translates
 /// nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChapterHeading {
-    /// The entry in the outline of the PDF, such as "Chapter 3 – The Ferry".
-    pub bookmark: String,
-    /// The line above the title, such as "Chapter Three".
-    pub number: String,
-    /// The title, when the chapter has one.
+    /// The entry in the outline of the PDF and in the Contents, such as
+    /// "Chapter 3 – The Ferry". `None` for a page that has none.
+    pub bookmark: Option<String>,
+    /// The line above the title, such as "Chapter Three", when the page has one.
+    pub number: Option<String>,
+    /// The title, when the page has one.
     pub title: Option<String>,
 }
 
@@ -73,9 +76,50 @@ impl Composition {
         }
         composition.source.push_str(")\n");
         let headings = headings.iter().map(Some).chain(std::iter::repeat(None));
-        for (chapter, heading) in manuscript.chapters().iter().zip(headings) {
-            composition.open_chapter(heading, settings.headings);
-            composition.body(chapter.body(), settings.drop_cap);
+        // The pages at the front of the book have no number; the first one after
+        // them starts the count, and a Part holds the chapters after it.
+        let pages = manuscript.chapters().iter();
+        let in_front = |page: &&Arc<ChapterDocument>| page.kind().group() == PageGroup::Front;
+        let front = pages.clone().take_while(in_front).count();
+        let mut in_part = false;
+        for ((index, chapter), heading) in pages.enumerate().zip(headings) {
+            let kind = chapter.kind();
+            in_part = match kind {
+                ChapterKind::Part => true,
+                ChapterKind::Chapter | ChapterKind::UnnumberedChapter => in_part,
+                _ => false,
+            };
+            let function = match kind {
+                _ if index < front => "front",
+                ChapterKind::Part => "part",
+                _ => "chapter",
+            };
+            let mut options = String::new();
+            if in_part && kind != ChapterKind::Part {
+                options.push_str(", level: 2");
+            }
+            if index == front && front > 0 {
+                options.push_str(", starts: true");
+            }
+            composition.open_page(function, heading, settings.headings, &options);
+            if kind == ChapterKind::Contents {
+                composition.source.push_str("#contents()\n");
+            }
+            let is_centred = kind.is_centred();
+            if is_centred {
+                composition.source.push_str("#centred[\n");
+            }
+            // The initial opens the pages of the story; the others are too short for it.
+            let has_initial = kind.tells_story();
+            let drop_cap = if has_initial {
+                settings.drop_cap
+            } else {
+                DropCap::Off
+            };
+            composition.body(chapter.body(), drop_cap);
+            if is_centred {
+                composition.source.push_str("]\n");
+            }
         }
         composition
     }
@@ -92,20 +136,30 @@ impl Composition {
         self.kept
     }
 
-    fn open_chapter(&mut self, heading: Option<&ChapterHeading>, style: HeadingStyle) {
+    /// Calls the `function` of the template that starts a page. A page with a title is
+    /// announced by it alone when `style` says so.
+    fn open_page(
+        &mut self,
+        function: &str,
+        heading: Option<&ChapterHeading>,
+        style: HeadingStyle,
+        options: &str,
+    ) {
         let Some(heading) = heading else {
             self.source.push_str("\n#pagebreak()\n");
             return;
         };
-        let title = heading.title.as_deref().map(literal);
-        let bookmark = literal(&heading.bookmark);
-        let (bookmark, number) = match &title {
-            Some(title) if style == HeadingStyle::TitleOnly => (title.clone(), "none".to_owned()),
-            _ => (bookmark, literal(&heading.number)),
+        let title = &heading.title;
+        let (bookmark, number) = if style == HeadingStyle::TitleOnly && title.is_some() {
+            (title, &None)
+        } else {
+            (&heading.bookmark, &heading.number)
         };
-        let title = title.unwrap_or_else(|| "none".to_owned());
-        self.source
-            .push_str(&format!("\n#chapter({bookmark}, {number}, {title})\n"));
+        let [bookmark, number, title] = [bookmark, number, title]
+            .map(|text| text.as_deref().map_or_else(|| "none".to_owned(), literal));
+        self.source.push_str(&format!(
+            "\n#{function}({bookmark}, {number}, {title}{options})\n",
+        ));
     }
 
     fn body(&mut self, body: &Body, drop_cap: DropCap) {
@@ -263,7 +317,6 @@ fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::document::model::ChapterDocument;
     use crate::markdown::parse_body;
     use crate::page_format::PageFormat;
     use crate::page_style::BodyFont;
@@ -285,8 +338,8 @@ pub(super) mod tests {
             .collect();
         let headings: Vec<ChapterHeading> = (1..=bodies.len())
             .map(|number| ChapterHeading {
-                bookmark: format!("Capitolo {number}"),
-                number: format!("Capitolo {number}"),
+                bookmark: Some(format!("Capitolo {number}")),
+                number: Some(format!("Capitolo {number}")),
                 title: None,
             })
             .collect();
@@ -338,8 +391,8 @@ pub(super) mod tests {
                 ..plain()
             },
             &[ChapterHeading {
-                bookmark: "Capitolo 1 – Il \"via\"".to_owned(),
-                number: "Capitolo uno".to_owned(),
+                bookmark: Some("Capitolo 1 – Il \"via\"".to_owned()),
+                number: Some("Capitolo uno".to_owned()),
                 title: Some("Il \"via\"".to_owned()),
             }],
         );
@@ -349,12 +402,72 @@ pub(super) mod tests {
             .contains(r#"#chapter("Capitolo 1 – Il \"via\"", "Capitolo uno", "Il \"via\"")"#));
     }
 
+    /// A book of one page per kind, each with its kind as heading and text.
+    pub(in crate::export) fn compose_kinds(
+        kinds: &[ChapterKind],
+        settings: &PageSettings,
+    ) -> Composition {
+        let mut pages = Vec::new();
+        let mut headings = Vec::new();
+        for kind in kinds {
+            let is_contents = *kind == ChapterKind::Contents;
+            let body = parse_body(if is_contents { "" } else { "Testo." });
+            pages.push(ChapterDocument::new(Uuid::new_v4(), None, body).of_kind(*kind));
+            headings.push(ChapterHeading {
+                bookmark: Some(kind.key().to_owned()),
+                number: None,
+                title: Some(kind.key().to_owned()),
+            });
+        }
+        let book = Manuscript::new(pages).unwrap();
+        Composition::new(&book, "Libro", "it", settings, &headings)
+    }
+
+    #[test]
+    fn each_kind_of_page_has_its_own_opening() {
+        use ChapterKind::*;
+        let kinds = [
+            Dedication,
+            Contents,
+            Prologue,
+            Part,
+            Chapter,
+            UnnumberedChapter,
+            Epilogue,
+            Acknowledgments,
+            Epigraph,
+        ];
+        let composition = compose_kinds(&kinds, &plain());
+        let calls: Vec<&str> = generated(&composition)
+            .lines()
+            .filter(|line| !line.contains("Testo") && line.starts_with('#'))
+            .skip(1)
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                "#front(\"dedication\", none, \"dedication\")",
+                "#centred[",
+                "#front(\"contents\", none, \"contents\")",
+                "#contents()",
+                "#chapter(\"prologue\", none, \"prologue\", starts: true)",
+                "#part(\"part\", none, \"part\")",
+                "#chapter(\"chapter\", none, \"chapter\", level: 2)",
+                "#chapter(\"unnumbered-chapter\", none, \"unnumbered-chapter\", level: 2)",
+                "#chapter(\"epilogue\", none, \"epilogue\")",
+                "#chapter(\"acknowledgments\", none, \"acknowledgments\")",
+                "#chapter(\"epigraph\", none, \"epigraph\")",
+                "#centred[",
+            ]
+        );
+    }
+
     /// The generated source of one chapter, titled "Il traghetto", with `settings`.
     fn with(settings: PageSettings, body: &str) -> String {
         let chapter = ChapterDocument::new(Uuid::new_v4(), None, parse_body(body));
         let heading = ChapterHeading {
-            bookmark: "Capitolo 1 – Il traghetto".to_owned(),
-            number: "Capitolo uno".to_owned(),
+            bookmark: Some("Capitolo 1 – Il traghetto".to_owned()),
+            number: Some("Capitolo uno".to_owned()),
             title: Some("Il traghetto".to_owned()),
         };
         let book = Manuscript::new(vec![chapter]).unwrap();
@@ -395,6 +508,17 @@ pub(super) mod tests {
             ),
             "{source}"
         );
+    }
+
+    #[test]
+    fn only_the_pages_of_the_story_have_the_initial() {
+        let has_initial = |kind| {
+            let composition = compose_kinds(&[kind], &PageSettings::default());
+            generated(&composition).contains("#opening(")
+        };
+        for kind in ChapterKind::ALL {
+            assert_eq!(has_initial(kind), kind.tells_story(), "{kind:?}");
+        }
     }
 
     #[test]

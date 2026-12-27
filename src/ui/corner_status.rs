@@ -9,6 +9,9 @@
 
 use gettextrs::{ngettext, pgettext};
 use stesura_core::editing_session::FlushState;
+use stesura_core::page_kind::PageRole;
+
+use super::chapter_label;
 
 /// Width in sp below which both labels move into the header subtitle
 /// (`breakpoint.compact`, bible section 5). The only definition: the window
@@ -132,13 +135,18 @@ pub(super) struct CornerText {
 impl CornerText {
     /// Builds both labels.
     ///
-    /// * `chapter`: the number of the caret's chapter, from 1.
-    /// * `percent`: how far into the chapter the caret is, 0 to 100.
+    /// * `page`: what the page of the caret is; a page without a number goes by its
+    ///   name.
+    /// * `percent`: how far into the page the caret is, 0 to 100.
     /// * `total_words`: the words of the whole book.
     /// * `state`: the durability of the text.
-    pub(super) fn new(chapter: usize, percent: u8, total_words: u64, state: SaveState) -> Self {
-        let chapter =
-            pgettext("corner status", "Ch. {number}").replace("{number}", &chapter.to_string());
+    pub(super) fn new(page: PageRole, percent: u8, total_words: u64, state: SaveState) -> Self {
+        let chapter = match chapter_label::list_number(page) {
+            Some(number) => {
+                pgettext("corner status", "Ch. {number}").replace("{number}", &number.to_string())
+            }
+            None => chapter_label::name(page),
+        };
         let left = pgettext("corner status", "{chapter} · {percent} %")
             .replace("{chapter}", &chapter)
             .replace("{percent}", &percent.to_string());
@@ -201,9 +209,26 @@ pub(super) fn announcement(previous: SaveState, current: SaveState) -> Option<St
 mod tests {
     use super::*;
     use stesura_core::editing_session::{FlushState, StorageFailure};
+    use stesura_core::page_kind::ChapterKind;
+
+    fn page(kind: ChapterKind, number: Option<usize>) -> PageRole {
+        PageRole {
+            kind,
+            number,
+            is_alone: false,
+        }
+    }
+
+    #[test]
+    fn a_page_without_a_number_goes_by_its_name() {
+        let left = |role| CornerText::new(role, 5, 0, SaveState::Saved).left;
+        assert_eq!(left(page(ChapterKind::Prologue, None)), "Prologue · 5 %");
+        assert_eq!(left(page(ChapterKind::Part, Some(2))), "Part II · 5 %");
+    }
 
     fn text(state: SaveState) -> CornerText {
-        CornerText::new(3, 42, 150_000, state)
+        let page = page(ChapterKind::Chapter, Some(3));
+        CornerText::new(page, 42, 150_000, state)
     }
 
     #[test]
@@ -236,7 +261,8 @@ mod tests {
 
     #[test]
     fn words_use_plural_forms_for_zero_one_and_two() {
-        let words = |n| CornerText::new(1, 0, n, SaveState::Saved).right;
+        let words =
+            |n| CornerText::new(page(ChapterKind::Chapter, Some(1)), 0, n, SaveState::Saved).right;
         assert_eq!(words(0), "0 words \u{b7} Saved");
         assert_eq!(words(1), "1 word \u{b7} Saved");
         assert_eq!(words(2), "2 words \u{b7} Saved");

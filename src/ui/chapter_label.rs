@@ -1,57 +1,136 @@
-//! How a chapter is named on screen.
+//! How a page of the book is named on screen.
 //!
-//! A chapter is numbered by its place in the book; the number is never stored.
-//! Its page shows the number in words above the title (`Chapter Three`, then
-//! `The Night Ferry`); the lists show the number and the title in two columns;
-//! the MARGIN heading and the corner status show the number alone. An untitled
-//! chapter has only its number on the page and `Untitled chapter` in the lists.
+//! A chapter and a Part are numbered by their place in the book; the number is
+//! never stored. The page of a chapter shows the number in words above the title
+//! (`Chapter Three`, then `The Night Ferry`), a Part shows it in Roman figures,
+//! and the other pages show what their kind needs: see [`heading`]. The lists show
+//! the number and the title in two columns; the MARGIN heading and the corner
+//! status show the short [`name`].
+//!
+//! No kind ever hides a title the author wrote: a page that has no heading of its
+//! own shows the title when there is one (DOC-04).
 //!
 //! The capitals of the page and pane headings are drawn, not written, so
 //! assistive technology and the translators meet ordinary words.
 
 use gettextrs::{gettext, pgettext};
+use stesura_core::page_kind::{ChapterKind, PageRole};
 
-/// The heading of a chapter on its sheet.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// The heading of a page on its sheet. A page can have neither line.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct Heading {
-    /// The small line: the word for chapter and the number.
-    pub(super) number: String,
-    /// The title under it, when the chapter has one.
+    /// The small line: the word for the page and its number.
+    pub(super) number: Option<String>,
+    /// The title under it.
     pub(super) title: Option<String>,
 }
 
 impl Heading {
     /// Both lines as one label holds them, the number first.
     pub(super) fn text(&self) -> String {
-        match &self.title {
-            Some(title) => format!("{}\n{title}", self.number),
-            None => self.number.clone(),
-        }
+        let lines: Vec<&str> = [&self.number, &self.title]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        lines.join("\n")
     }
 
     /// The heading as it is spoken, on one line.
     pub(super) fn spoken(&self) -> String {
-        match &self.title {
-            Some(title) => pgettext("chapter heading, spoken", "{chapter}: {title}")
-                .replace("{chapter}", &self.number)
-                .replace("{title}", title),
-            None => self.number.clone(),
+        match (&self.number, &self.title) {
+            (Some(number), Some(title)) => {
+                pgettext("chapter heading, spoken", "{chapter}: {title}")
+                    .replace("{chapter}", number)
+                    .replace("{title}", title)
+            }
+            (Some(line), None) | (None, Some(line)) => line.clone(),
+            (None, None) => String::new(),
         }
     }
-}
 
-/// The heading of the chapter on its sheet. `number` starts at 1. A line break
-/// in a title is shown as a space: the break separates the two lines.
-pub(super) fn heading(number: usize, title: Option<&str>) -> Heading {
-    Heading {
-        number: gettext("Chapter {number}").replace("{number}", &in_words(number)),
-        title: named(title).map(|title| title.replace(['\n', '\r'], " ")),
+    /// The page starts with its text.
+    pub(super) fn is_empty(&self) -> bool {
+        self.number.is_none() && self.title.is_none()
     }
 }
 
-/// The chapter by its number in figures, such as `Chapter 3`.
-pub(super) fn numbered(number: usize) -> String {
-    gettext("Chapter {number}").replace("{number}", &number.to_string())
+/// The heading of the page `role` on its sheet. A line break in a title is shown
+/// as a space: the break separates the two lines.
+///
+/// The one chapter of a story is not called `Chapter One` (DOC-05): it has its
+/// title, if any. The front pages but for the Contents have no heading.
+pub(super) fn heading(role: PageRole, title: Option<&str>) -> Heading {
+    let title = named(title).map(|title| title.replace(['\n', '\r'], " "));
+    let number = match (role.kind, role.number) {
+        (ChapterKind::Chapter, Some(number)) if !role.is_alone => {
+            Some(gettext("Chapter {number}").replace("{number}", &in_words(number)))
+        }
+        (ChapterKind::Part | ChapterKind::Prologue | ChapterKind::Epilogue, _) => Some(name(role)),
+        _ => None,
+    };
+    let title = title.or_else(|| match role.kind {
+        ChapterKind::Contents | ChapterKind::Acknowledgments | ChapterKind::AboutTheAuthor => {
+            Some(kind_name(role.kind))
+        }
+        _ => None,
+    });
+    Heading { number, title }
+}
+
+/// The page as one line of a list of contents, such as `Chapter 3 – The Ferry`.
+/// `None` for a page without a heading.
+pub(super) fn entry(role: PageRole, title: Option<&str>) -> Option<String> {
+    let heading = heading(role, title);
+    match (heading.number, heading.title) {
+        (Some(_), Some(title)) => Some(format!("{} – {title}", name(role))),
+        (Some(_), None) => Some(name(role)),
+        (None, title) => title,
+    }
+}
+
+/// The short name of a page: `Chapter 3`, `Part II`, `Prologue`.
+pub(super) fn name(role: PageRole) -> String {
+    let Some(number) = role.number else {
+        return kind_name(role.kind);
+    };
+    match role.kind {
+        ChapterKind::Part => gettext("Part {number}").replace("{number}", &roman(number)),
+        _ => gettext("Chapter {number}").replace("{number}", &number.to_string()),
+    }
+}
+
+/// The name of a kind of page, as the menus show it.
+pub(super) fn kind_name(kind: ChapterKind) -> String {
+    match kind {
+        ChapterKind::Chapter => pgettext("kind of page", "Chapter"),
+        ChapterKind::UnnumberedChapter => pgettext("kind of page", "Unnumbered Chapter"),
+        ChapterKind::Part => pgettext("kind of page", "Part"),
+        ChapterKind::Prologue => pgettext("kind of page", "Prologue"),
+        ChapterKind::Epilogue => pgettext("kind of page", "Epilogue"),
+        ChapterKind::Copyright => pgettext("kind of page", "Copyright"),
+        ChapterKind::Dedication => pgettext("kind of page", "Dedication"),
+        ChapterKind::Epigraph => pgettext("kind of page", "Epigraph"),
+        ChapterKind::Contents => pgettext("kind of page", "Contents"),
+        ChapterKind::Acknowledgments => pgettext("kind of page", "Acknowledgments"),
+        ChapterKind::AboutTheAuthor => pgettext("kind of page", "About the Author"),
+    }
+}
+
+/// The number in the first column of a list. Only a chapter has one there: the
+/// number of a Part is in its name.
+pub(super) fn list_number(role: PageRole) -> Option<usize> {
+    role.number.filter(|_| role.kind == ChapterKind::Chapter)
+}
+
+/// What stands for the page where a list is only one figure wide: its number, or a
+/// dot for a page that has none.
+pub(super) fn list_mark(role: PageRole) -> String {
+    match (role.kind, role.number) {
+        (ChapterKind::Part, Some(number)) => roman(number),
+        (_, Some(number)) => number.to_string(),
+        (_, None) => "•".to_owned(),
+    }
 }
 
 /// The letter of the section at `index`, which starts at 0: A to Z as in NEO,
@@ -80,10 +159,10 @@ pub(super) fn section_alone(index: usize) -> String {
 }
 
 /// "Section B of Chapter 3".
-pub(super) fn section_name(chapter: usize, index: usize) -> String {
+pub(super) fn section_name(chapter: PageRole, index: usize) -> String {
     gettext("Section {section} of {chapter}")
         .replace("{section}", &section_letter(index))
-        .replace("{chapter}", &numbered(chapter))
+        .replace("{chapter}", &name(chapter))
 }
 
 /// The name of the sketch of `place`, such as "Chapter 3".
@@ -91,14 +170,52 @@ pub(super) fn sketch_name(place: &str) -> String {
     pgettext("the note on a chapter or a section", "Sketch: {place}").replace("{place}", place)
 }
 
-/// The title in a list, or `Untitled chapter`.
-pub(super) fn list_title(title: Option<&str>) -> String {
-    named(title).map_or_else(|| gettext("Untitled chapter"), str::to_owned)
+/// The title in a list. Without one, a chapter is an `Untitled chapter` and any
+/// other page goes by its short name.
+pub(super) fn list_title(role: PageRole, title: Option<&str>) -> String {
+    named(title).map_or_else(
+        || match role.kind {
+            ChapterKind::Chapter | ChapterKind::UnnumberedChapter => untitled(),
+            _ => name(role),
+        },
+        str::to_owned,
+    )
+}
+
+/// `Untitled chapter`.
+pub(super) fn untitled() -> String {
+    gettext("Untitled chapter")
 }
 
 /// A title that names the chapter: `None` and a blank title are the same.
 fn named(title: Option<&str>) -> Option<&str> {
     title.filter(|text| !text.trim().is_empty())
+}
+
+/// `number` in Roman figures.
+fn roman(mut number: usize) -> String {
+    const FIGURES: [(usize, &str); 13] = [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ];
+    let mut figures = String::new();
+    // From the greatest value down, each as many times as it fits.
+    for (value, figure) in FIGURES {
+        figures.push_str(&figure.repeat(number / value));
+        number %= value;
+    }
+    figures
 }
 
 /// `number` in words, or in figures past the end of the translated list.
@@ -119,9 +236,21 @@ fn in_words(number: usize) -> String {
 mod tests {
     use super::*;
 
+    fn role(kind: ChapterKind, number: Option<usize>) -> PageRole {
+        PageRole {
+            kind,
+            number,
+            is_alone: false,
+        }
+    }
+
+    fn chapter(number: usize) -> PageRole {
+        role(ChapterKind::Chapter, Some(number))
+    }
+
     #[test]
     fn a_titled_chapter_has_its_number_in_words_above_the_title() {
-        let heading = heading(3, Some("The Night Ferry"));
+        let heading = heading(chapter(3), Some("The Night Ferry"));
         assert_eq!(heading.text(), "Chapter Three\nThe Night Ferry");
         assert_eq!(heading.spoken(), "Chapter Three: The Night Ferry");
     }
@@ -129,10 +258,47 @@ mod tests {
     #[test]
     fn an_untitled_chapter_is_just_chapter_and_its_number() {
         for title in [None, Some(""), Some("   ")] {
-            let heading = heading(1, title);
+            let heading = heading(chapter(1), title);
             assert_eq!(heading.text(), "Chapter One");
             assert_eq!(heading.spoken(), "Chapter One");
         }
+    }
+
+    #[test]
+    fn the_only_chapter_of_a_story_has_its_title_or_nothing() {
+        let alone = PageRole {
+            is_alone: true,
+            ..chapter(1)
+        };
+        assert!(heading(alone, None).is_empty());
+        assert_eq!(heading(alone, None).spoken(), "");
+        assert_eq!(heading(alone, Some("The Ferry")).text(), "The Ferry");
+        assert_eq!(name(alone), "Chapter 1");
+    }
+
+    #[test]
+    fn each_kind_of_page_has_the_heading_it_needs() {
+        use ChapterKind::*;
+        let text = |kind, title| heading(role(kind, None), title).text();
+        assert_eq!(heading(role(Part, Some(2)), None).text(), "Part II");
+        let part = heading(role(Part, Some(4)), Some("The Harbour"));
+        assert_eq!(part.text(), "Part IV\nThe Harbour");
+        assert_eq!(text(UnnumberedChapter, Some("Interlude")), "Interlude");
+        assert_eq!(text(UnnumberedChapter, None), "");
+        assert_eq!(text(Prologue, None), "Prologue");
+        assert_eq!(text(Epilogue, Some("Home")), "Epilogue\nHome");
+        assert_eq!(text(Contents, None), "Contents");
+        assert_eq!(text(Acknowledgments, Some("Thanks")), "Thanks");
+        assert_eq!(text(AboutTheAuthor, None), "About the Author");
+    }
+
+    #[test]
+    fn a_title_is_shown_whatever_the_page_becomes() {
+        for kind in ChapterKind::ALL {
+            let shown = heading(role(kind, None), Some("Kept"));
+            assert_eq!(shown.title.as_deref(), Some("Kept"), "{kind:?}");
+        }
+        assert!(heading(role(ChapterKind::Dedication, None), None).is_empty());
     }
 
     #[test]
@@ -144,9 +310,15 @@ mod tests {
     }
 
     #[test]
+    fn a_part_is_counted_in_roman_figures() {
+        let found = [1, 4, 9, 14, 40, 99].map(roman);
+        assert_eq!(found, ["I", "IV", "IX", "XIV", "XL", "XCIX"]);
+    }
+
+    #[test]
     fn a_title_never_adds_a_line_and_keeps_a_placeholder_as_typed() {
-        assert_eq!(heading(1, Some("a\nb")).text(), "Chapter One\na b");
-        let odd = heading(1, Some("{chapter}"));
+        assert_eq!(heading(chapter(1), Some("a\nb")).text(), "Chapter One\na b");
+        let odd = heading(chapter(1), Some("{chapter}"));
         assert_eq!(odd.spoken(), "Chapter One: {chapter}");
     }
 
@@ -157,14 +329,24 @@ mod tests {
             letters,
             ["A", "B", "Z", "AA", "AB", "AZ", "BA", "ZZ", "AAA"]
         );
-        assert_eq!(section_name(3, 1), "Section B of Chapter 3");
+        assert_eq!(section_name(chapter(3), 1), "Section B of Chapter 3");
+        let prologue = role(ChapterKind::Prologue, None);
+        assert_eq!(section_name(prologue, 0), "Section A of Prologue");
     }
 
     #[test]
-    fn the_lists_show_the_title_or_untitled() {
-        assert_eq!(list_title(Some("Arrival")), "Arrival");
-        assert_eq!(list_title(None), "Untitled chapter");
-        assert_eq!(list_title(Some(" ")), "Untitled chapter");
-        assert_eq!(numbered(3), "Chapter 3");
+    fn the_lists_show_the_title_or_what_the_page_is() {
+        assert_eq!(list_title(chapter(1), Some("Arrival")), "Arrival");
+        assert_eq!(list_title(chapter(1), None), "Untitled chapter");
+        assert_eq!(list_title(chapter(1), Some(" ")), "Untitled chapter");
+        let dedication = role(ChapterKind::Dedication, None);
+        assert_eq!(list_title(dedication, None), "Dedication");
+        let part = role(ChapterKind::Part, Some(1));
+        assert_eq!(list_title(part, None), "Part I");
+        assert_eq!(
+            (list_number(part), list_number(chapter(3))),
+            (None, Some(3))
+        );
+        assert_eq!(name(chapter(3)), "Chapter 3");
     }
 }

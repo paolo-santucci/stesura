@@ -206,7 +206,7 @@ impl ChapterDocument {
         next.extend_from_slice(&blocks[last + 1..]);
         let ending = valid_ending(&next, self.body().ending());
         let body = Body::new(self.body().first_section(), next, ending)?;
-        *self = ChapterDocument::new(self.id(), self.title().map(str::to_owned), body);
+        *self = self.with_body(body)?;
         Ok(range.start + replacement.chars().count())
     }
 

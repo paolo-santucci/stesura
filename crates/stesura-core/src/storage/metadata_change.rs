@@ -6,7 +6,8 @@ use super::journal::record::{FileWrite, Intent, OperationKind};
 use super::*;
 use crate::document::model::ChapterDocument;
 
-/// A book-bound, reversible chapter title or ordering change.
+/// A book-bound, reversible change of the titles, the kinds, the order or the
+/// numbering of the chapters.
 ///
 /// This is a command primitive, not a persistent or unified Undo history.
 /// Apply and revert preserve later saved prose for the same chapter IDs.
@@ -49,6 +50,48 @@ impl ChapterMetadataChange {
         })
     }
 
+    /// Prepare a page of another kind at another zero-based position, both in one
+    /// change, without touching storage.
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] for an unknown chapter or an out-of-range
+    /// position. [`Error::ProtectedContent`] for a page with text that would
+    /// become the Contents, which has none (DOC-04), and
+    /// [`Error::InvalidStructuralEdit`] for a second Contents.
+    pub fn place(
+        book: &OpenedBook,
+        id: Uuid,
+        kind: ChapterKind,
+        destination: usize,
+    ) -> Result<Self> {
+        let mut change = Self::reorder(book, id, destination)?;
+        let mut others = book.manifest.chapters.iter().filter(|entry| entry.id != id);
+        if kind == ChapterKind::Contents {
+            let mut chapters = book.document.chapters();
+            let page = chapters.find(|chapter| chapter.id() == id);
+            if page.is_some_and(|page| page.body().offsets().len() > 0) {
+                return Err(Error::ProtectedContent);
+            }
+            if others.any(|entry| entry.kind == ChapterKind::Contents) {
+                return Err(Error::InvalidStructuralEdit);
+            }
+        }
+        change.after.chapters[destination].kind = kind;
+        Ok(change)
+    }
+
+    /// Prepare a change of whether the chapters are numbered from 1 in each Part
+    /// (DOC-05), without touching storage.
+    #[must_use]
+    pub fn restart_numbering(book: &OpenedBook, by_part: bool) -> Self {
+        let mut after = book.manifest.clone();
+        after.book.restart_numbering_by_part = by_part;
+        Self {
+            before: book.manifest.clone(),
+            after,
+        }
+    }
+
     /// Apply or redo the prepared command.
     ///
     /// # Errors
@@ -87,14 +130,17 @@ impl ChapterMetadataChange {
 ///   manifest text.
 /// - [`Error::InvalidStructuralEdit`]: `after` is not a metadata change of
 ///   this book: another book record, or a chapter set that differs from the
-///   book's. Only titles and order may differ.
+///   book's. Only the titles, the kinds, the order and the numbering may differ.
 /// - [`Error::Serialization`]: the manifest cannot be written as TOML.
 pub(in crate::storage) fn metadata_intent(
     book: &OpenedBook,
     after: &Manifest,
 ) -> Result<Option<Intent>> {
     after.validate()?;
-    if after.book != book.manifest.book || after.chapters.len() != book.manifest.chapters.len() {
+    // Of the book itself, only the numbering is changed this way.
+    let mut record = book.manifest.book.clone();
+    record.restart_numbering_by_part = after.book.restart_numbering_by_part;
+    if after.book != record || after.chapters.len() != book.manifest.chapters.len() {
         return Err(Error::InvalidStructuralEdit);
     }
     // `after` has no duplicate ids (validated) and as many chapters as the
@@ -135,7 +181,7 @@ impl Library {
         let Some(intent) = metadata_intent(book, target)? else {
             return Ok(());
         };
-        // Follow the target chapter order and titles but retain each chapter's
+        // Follow the target chapter order, titles and kinds but retain each chapter's
         // saved body by stable ID. Built before the write so that nothing can
         // fail once the manifest is published.
         let mut chapters = Vec::with_capacity(target.chapters.len());
@@ -145,11 +191,10 @@ impl Library {
                 .chapters()
                 .find(|chapter| chapter.id() == entry.id)
                 .ok_or(Error::InvalidBook)?;
-            chapters.push(ChapterDocument::new(
-                entry.id,
-                entry.title.clone(),
-                kept.body().clone(),
-            ));
+            chapters.push(
+                ChapterDocument::new(entry.id, entry.title.clone(), kept.body().clone())
+                    .of_kind(entry.kind),
+            );
         }
         let document = BookDocument::new(
             chapters,
@@ -225,6 +270,62 @@ mod tests {
         assert_eq!(after.chapters[0].id, second);
         assert_eq!(after.chapters[1].id, book.manifest.chapters[0].id);
         intent.validate().unwrap();
+    }
+
+    #[test]
+    fn a_page_is_placed_with_its_kind_and_the_change_is_reversible() {
+        let (_root, library, mut book) = loaded();
+        let (id, second) = (book.manifest.book.id, book.manifest.chapters[1].id);
+        let before = book.manifest.clone();
+        let change = ChapterMetadataChange::place(&book, second, ChapterKind::Part, 0).unwrap();
+
+        change.apply(&library, &mut book).unwrap();
+        let saved = library.load(id).unwrap();
+        assert_eq!(saved.manifest.chapters[0].id, second);
+        assert_eq!(saved.manifest.chapters[0].kind, ChapterKind::Part);
+        for opened in [&saved, &book] {
+            let page = opened.document().chapters().next().unwrap();
+            assert_eq!(
+                (page.kind(), page.title()),
+                (ChapterKind::Part, Some("Due"))
+            );
+        }
+        assert_eq!(saved.chapter_prose(second).unwrap(), "due");
+
+        change.revert(&library, &mut book).unwrap();
+        assert_eq!(library.load(id).unwrap().manifest, before);
+    }
+
+    #[test]
+    fn the_contents_is_one_page_and_never_hides_text() {
+        let (_root, library, mut book) = loaded();
+        let ids: Vec<_> = book.manifest.chapters.iter().map(|c| c.id).collect();
+        let contents = ChapterKind::Contents;
+        assert!(matches!(
+            ChapterMetadataChange::place(&book, ids[1], contents, 1),
+            Err(Error::ProtectedContent)
+        ));
+        let change = ChapterMetadataChange::place(&book, ids[0], contents, 0).unwrap();
+        change.apply(&library, &mut book).unwrap();
+        library.save_chapter(&mut book, ids[1], "").unwrap();
+        assert!(matches!(
+            ChapterMetadataChange::place(&book, ids[1], contents, 1),
+            Err(Error::InvalidStructuralEdit)
+        ));
+        // The page of the Contents itself can be moved.
+        assert!(ChapterMetadataChange::place(&book, ids[0], contents, 1).is_ok());
+    }
+
+    #[test]
+    fn the_numbering_by_part_is_stored_and_reversible() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let change = ChapterMetadataChange::restart_numbering(&book, true);
+        change.apply(&library, &mut book).unwrap();
+        let stored = |library: &Library| library.load(id).unwrap().manifest.book;
+        assert!(stored(&library).restart_numbering_by_part);
+        change.revert(&library, &mut book).unwrap();
+        assert!(!stored(&library).restart_numbering_by_part);
     }
 
     #[test]

@@ -14,6 +14,7 @@ use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib, pango};
 use stesura_core::editing_session::{DarlingRestore, EditOutcome};
 use stesura_core::manuscript::{Darling, DarlingId, ItemLists, Position};
+use stesura_core::page_kind::PageRole;
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
@@ -40,7 +41,7 @@ const ENTRY_SPACE: i32 = 24;
 struct Shown {
     items: ItemLists,
     /// The chapters in order, which number the origins.
-    chapters: Vec<Uuid>,
+    chapters: Vec<(Uuid, PageRole)>,
     /// The chapter of the MARGIN section.
     chapter: Uuid,
 }
@@ -282,9 +283,10 @@ impl DarlingTools {
         let now = {
             let session = editor.session().borrow();
             let manuscript = session.manuscript();
+            let pages = manuscript.chapters().iter().map(|page| page.id());
             Shown {
                 items: manuscript.items().clone(),
-                chapters: manuscript.chapters().iter().map(|c| c.id()).collect(),
+                chapters: pages.zip(manuscript.page_roles()).collect(),
                 chapter: editor.shown_chapter(),
             }
         };
@@ -462,14 +464,14 @@ fn empty_line() -> gtk::Label {
 
 /// Where a Darling came from: the number its chapter has now, while the book
 /// holds it, and the title it had when the text was cut.
-fn origin(darling: &Darling, chapters: &[Uuid]) -> Option<String> {
+fn origin(darling: &Darling, chapters: &[(Uuid, PageRole)]) -> Option<String> {
     let origin = darling.origin.as_ref()?;
-    let place = chapters.iter().position(|id| *id == origin.chapter);
-    let number = place.map(|index| chapter_label::numbered(index + 1));
+    let place = chapters.iter().find(|(id, _)| *id == origin.chapter);
+    let number = place.map(|(_, role)| chapter_label::name(*role));
     let title = origin.title.clone();
     let parts: Vec<String> = number.into_iter().chain(title).collect();
     if parts.is_empty() {
-        return Some(chapter_label::list_title(None));
+        return Some(chapter_label::untitled());
     }
     Some(parts.join(" · "))
 }
@@ -493,14 +495,18 @@ mod tests {
             offset,
         };
         let _ = session.cut_to_darlings(at(0), at(4), None).unwrap();
+        let role = session.manuscript().role_of(first).unwrap();
         let mut darling = session.manuscript().items().darlings()[0].clone();
-        assert_eq!(origin(&darling, &[first]).unwrap(), "Chapter 1");
+        assert_eq!(origin(&darling, &[(first, role)]).unwrap(), "Chapter 1");
         darling.origin.as_mut().unwrap().title = Some("Harbor".to_owned());
-        assert_eq!(origin(&darling, &[first]).unwrap(), "Chapter 1 · Harbor");
+        assert_eq!(
+            origin(&darling, &[(first, role)]).unwrap(),
+            "Chapter 1 · Harbor"
+        );
         assert_eq!(origin(&darling, &[]).unwrap(), "Harbor");
         darling.origin.as_mut().unwrap().title = None;
         assert_eq!(origin(&darling, &[]).unwrap(), "Untitled chapter");
         darling.origin = None;
-        assert_eq!(origin(&darling, &[first]), None);
+        assert_eq!(origin(&darling, &[(first, role)]), None);
     }
 }

@@ -11,6 +11,7 @@ use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
 use stesura_core::manuscript::OutlineSection;
+use stesura_core::page_kind::PageRole;
 
 use crate::ui::chapter_label;
 use crate::ui::outline_list::quoted;
@@ -77,11 +78,13 @@ impl SideCard {
     fn show_chapter(&self, shown: &ChapterSections) {
         let chapter = &shown.chapter;
         self.line.set(Line::Chapter(chapter.id));
-        let numbered = chapter_label::numbered(shown.number);
+        let numbered = chapter_label::name(chapter.role);
         // As in NEO, a chapter without a title goes by its number.
         let title = chapter.title.as_deref().filter(|t| !t.trim().is_empty());
-        self.number.set_label(&shown.number.to_string());
-        self.number.set_visible(title.is_some());
+        let figure = chapter_label::list_number(chapter.role);
+        self.number
+            .set_label(&figure.map(|figure| figure.to_string()).unwrap_or_default());
+        self.number.set_visible(title.is_some() && figure.is_some());
         let title = title.unwrap_or(&numbered);
         self.name.set_label(title);
         self.name.set_ellipsize(pango::EllipsizeMode::None);
@@ -90,7 +93,7 @@ impl SideCard {
         self.speak(&numbered);
     }
 
-    fn show_section(&self, chapter: usize, section: &OutlineSection) {
+    fn show_section(&self, chapter: PageRole, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
         self.number.set_visible(false);
         let name = if section.opening.is_empty() {
@@ -219,7 +222,7 @@ impl SectionsFace for SideCards {
         let cards = self.cards.borrow().clone();
         cards[0].show_chapter(sections);
         for (section, card) in chapter.sections.iter().zip(&cards[1..]) {
-            card.show_section(sections.number, section);
+            card.show_section(sections.chapter.role, section);
             card.set_current(sections.current == Some(section.place.index));
         }
     }

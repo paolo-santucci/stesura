@@ -716,3 +716,22 @@ fn version_2_book_loads_without_rewriting_any_byte() {
     ));
     assert_eq!(snapshot(&dir), before);
 }
+
+/// The shelf says the number of the open book: a dedication is no part of it.
+#[test]
+fn the_words_of_a_book_are_those_of_its_story() {
+    let (_temp, library) = library();
+    let mut book = book_with(&library, 2);
+    let id = book.manifest.book.id;
+    for (index, prose) in ["Per Elio", "La nave parte."].into_iter().enumerate() {
+        let page = book.manifest.chapters[index].id;
+        library.save_chapter(&mut book, page, prose).unwrap();
+    }
+    assert_eq!(library.book_words(id).unwrap(), 5);
+
+    let path = book_dir(&library, id).join("book.toml");
+    let manifest = fs::read_to_string(&path).unwrap();
+    let dedication = manifest.replacen("kind = \"chapter\"", "kind = \"dedication\"", 1);
+    fs::write(&path, dedication).unwrap();
+    assert_eq!(library.book_words(id).unwrap(), 3);
+}

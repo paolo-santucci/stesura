@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 00:58+0000\n"
+"POT-Creation-Date: 2026-12-27 01:19+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -94,6 +94,14 @@ msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/keys.rs
 msgid "Rename"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Page Kind…"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Restart Chapter Numbers in Each Part"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/structure_view.rs
@@ -235,6 +243,10 @@ msgstr ""
 
 #: src/ui/book_pane.rs src/ui/note_tools.rs
 msgid "Book"
+msgstr ""
+
+#: src/ui/book_pane.rs
+msgid "Add Another Kind of Page"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/cards/side.rs src/ui/outline_list.rs
@@ -541,6 +553,14 @@ msgstr ""
 msgid "Chapter deleted"
 msgstr ""
 
+#: src/ui/chapter_actions.rs
+msgid "Page deleted"
+msgstr ""
+
+#: src/ui/chapter_actions.rs
+msgid "Page Kind"
+msgstr ""
+
 #: src/ui/chapter_label.rs
 msgctxt "chapter heading, spoken"
 msgid "{chapter}: {title}"
@@ -548,6 +568,65 @@ msgstr ""
 
 #: src/ui/chapter_label.rs
 msgid "Chapter {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgid "Part {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Chapter"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Unnumbered Chapter"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Part"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Prologue"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Epilogue"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Copyright"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Dedication"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Epigraph"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Contents"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "Acknowledgments"
+msgstr ""
+
+#: src/ui/chapter_label.rs
+msgctxt "kind of page"
+msgid "About the Author"
 msgstr ""
 
 #: src/ui/chapter_label.rs
@@ -764,6 +843,12 @@ msgstr ""
 
 #: src/ui/error_text.rs
 msgid ""
+"The Contents are made from the titles of the chapters and cannot be typed. "
+"Nothing was changed."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
 "The text of this book does not form a valid document. Nothing was changed."
 msgstr ""
 
@@ -892,6 +977,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/failure_text.rs
+msgid "These two pages are not of the same kind, so they cannot be joined."
+msgstr ""
+
+#: src/ui/failure_text.rs
 #, c-format
 msgid ""
 "Your text of %d chapter was kept as a separate copy. The book was reloaded."
@@ -936,6 +1025,7 @@ msgid "Format"
 msgstr ""
 
 #: src/ui/hosts/slots.rs
+msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr ""
 
@@ -1100,6 +1190,110 @@ msgstr ""
 msgid ""
 "The file could not be written there. Check that the folder still exists, "
 "that you can write in it and that the disk is not full."
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Front of the Book"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Back of the Book"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Prologue added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Epilogue added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Copyright added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Dedication added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Epigraph added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Contents added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "Acknowledgments added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgid "About the Author added"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "C_hapter"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Unnumbered Chapter"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Part"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "P_rologue"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Epilogue"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Copyright"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Dedication"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "Ep_igraph"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "C_ontents"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "_Acknowledgments"
+msgstr ""
+
+#: src/ui/page_menu.rs
+msgctxt "kind of page, in a menu"
+msgid "About the Au_thor"
+msgstr ""
+
+#: src/ui/page_stand_in.rs
+msgctxt "the start of a dedication"
+msgid "For…"
+msgstr ""
+
+#: src/ui/page_stand_in.rs
+msgid "The titles of the chapters appear here."
 msgstr ""
 
 #: src/ui/paged.rs
@@ -1672,6 +1866,10 @@ msgstr ""
 
 #: src/ui/structure_edit.rs
 msgid "The first section already starts its chapter."
+msgstr ""
+
+#: src/ui/structure_edit.rs
+msgid "Only a chapter, a prologue or an epilogue can hold sections."
 msgstr ""
 
 #: src/ui/structure_keys.rs

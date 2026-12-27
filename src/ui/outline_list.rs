@@ -12,6 +12,7 @@ use gettextrs::{gettext, ngettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
+use stesura_core::page_kind::PageRole;
 
 use super::sketch_field::SketchField;
 use super::structure_edit::Line;
@@ -100,12 +101,12 @@ impl OutlineList {
         let rows = self.rows.borrow().clone();
         let mut rows = rows.into_iter();
         // One row per line, in the order of `lines_of`.
-        for (index, chapter) in outline.iter().enumerate() {
+        for chapter in outline {
             if let Some(row) = rows.next() {
-                row.show_chapter(index + 1, chapter);
+                row.show_chapter(chapter);
             }
             for (section, row) in chapter.sections.iter().zip(rows.by_ref()) {
-                row.show_section(index + 1, section);
+                row.show_section(chapter.role, section);
             }
         }
     }
@@ -402,10 +403,11 @@ impl Row {
         }
     }
 
-    fn show_chapter(&self, index: usize, chapter: &OutlineChapter) {
+    fn show_chapter(&self, chapter: &OutlineChapter) {
         self.line.set(Line::Chapter(chapter.id));
-        let name = chapter_label::numbered(index);
-        self.number.set_label(&index.to_string());
+        let name = chapter_label::name(chapter.role);
+        self.number
+            .set_label(&chapter_label::list_mark(chapter.role));
         self.words.set_label(&word_count(chapter.words));
         if let Some(title) = &self.title {
             title.load(chapter.title.as_deref().unwrap_or_default());
@@ -416,7 +418,7 @@ impl Row {
         self.name(&name);
     }
 
-    fn show_section(&self, chapter: usize, section: &OutlineSection) {
+    fn show_section(&self, chapter: PageRole, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
         let letter = chapter_label::section_letter(section.ordinal);
         self.number.set_label(&letter);

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|page-views|cards,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|goals|page-views|cards,goals,page-views]
 
 The parsing, waiting and process tests of this file need no display:
 
@@ -70,6 +70,8 @@ ACTIONS = (
 )
 # The choice of a page view: three entries of the main menu, one action.
 PAGE_LAYOUT = "win.page-layout"
+# The popover of Goals and Sprints, only in a build with that module.
+GOALS = "win.goals"
 # Actions the keys drive that the shortcut table does not list. A name here
 # needs a step that presses its key; the vocabulary test compares both lists.
 EXTRA_ACTIONS = (
@@ -98,7 +100,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, PAGE_LAYOUT):
+    if name not in (*ACTIONS, PAGE_LAYOUT, GOALS):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -759,6 +761,24 @@ def page_view_steps(keys, library):
     choose_layout(keys, 0, "focus editor")
 
 
+def goals_steps(keys, library):
+    """Starts a sprint of words and ends it by keys alone (GOA-02, KEY-05).
+
+    Return starts nothing on the page of the goals: only a running sprint puts End Sprint
+    under the focus, whose Return goes back to the text.
+    """
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Return opens the page of the sprint", "Return", visible=False)
+    keys.type("the words of the sprint", "250")
+    keys.press("Return starts it", "Return", "focus editor", visible=False)
+    keys.type("write in the sprint", " vela")
+    wait_for_text(keys.report, library, " vela")
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Return ends the sprint", "Return", "focus editor", visible=False)
+    keys.act(GOALS, "ctrl+shift+t", "focus goals", visible=False)
+    keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
+
+
 def wait_for_text(report, library, text):
     """Waits until a chapter of any book holds `text`."""
     deadline = report.clock() + STEP_TIMEOUT
@@ -1110,6 +1130,8 @@ def action_steps(keys, library, features):
     structure_steps(keys, library, fixture)
     spelling_steps(keys, library)
     find_steps(keys, library)
+    if "goals" in features:
+        goals_steps(keys, library)
     if "page-views" in features:
         page_view_steps(keys, library)
     menu_steps(keys, fixture)

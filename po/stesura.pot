@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 02:02+0000\n"
+"POT-Creation-Date: 2026-12-27 03:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Goals and Sprints"
+msgstr ""
+
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Daily and book word goals, timed sprints"
+msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -282,7 +290,7 @@ msgstr[1] ""
 msgid "Chapters"
 msgstr ""
 
-#: src/ui/book_pane.rs src/ui/note_tools.rs
+#: src/ui/book_pane.rs src/ui/goals/popover.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr ""
 
@@ -514,6 +522,12 @@ msgstr ""
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr ""
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} / {goal} word"
+msgid_plural "{count} / {goal} words"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
 msgid "Placeholder"
@@ -753,6 +767,11 @@ msgstr ""
 #: src/ui/corner_status.rs
 msgctxt "corner status"
 msgid "{words} · {state}"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{progress} · {rest}"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -1104,6 +1123,159 @@ msgstr ""
 
 #: src/ui/go_to.rs
 msgid "Nothing matches"
+msgstr ""
+
+#: src/ui/goals/chart.rs
+msgctxt "writing days"
+msgid "{day}: {words}"
+msgstr ""
+
+#: src/ui/goals/chart.rs src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Today"
+msgstr ""
+
+#: src/ui/goals/chart.rs
+msgctxt "goals"
+msgid "Goal {words}"
+msgstr ""
+
+#: src/ui/goals/chart.rs
+msgid "Words of each day: {total}, {summary}"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgid "End Sprint"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgid "Start a Sprint…"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Words"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Time"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Sprint"
+msgstr ""
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals"
+msgstr ""
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals and Progress"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgid "Back"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgid "Words to Write"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgid "Minutes"
+msgstr ""
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Start"
+msgstr ""
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Last 30 Days"
+msgstr ""
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words a Day"
+msgstr ""
+
+#: src/ui/goals/progress_dialog.rs
+msgid "A day begins at 4 in the morning"
+msgstr ""
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words in the Book"
+msgstr ""
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Zero means no goal."
+msgstr ""
+
+#: src/ui/goals/tool.rs
+msgid "The words of the day or the goals could not be kept."
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "goal"
+msgid "{words} / {goal}"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{words} today"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{minutes} min left"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{count} sprint"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "sprint"
+msgid "{minutes} min"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgid "{count} minute"
+msgid_plural "{count} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/goals/words.rs
+msgid "Sprint finished: {words} in {time}"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgid "{count} day of writing"
+msgid_plural "{count} days of writing"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/goals/words.rs
+msgid "{count} word today"
+msgid_plural "{count} words today"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/goals/words.rs
+msgctxt "writing days"
+msgid "{days} · {today}"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written"
+msgstr ""
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written, {percent} %"
 msgstr ""
 
 #: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs

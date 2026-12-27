@@ -1,4 +1,5 @@
 # Sources holding author-visible strings; po/update-pot.sh extracts from these.
+crates/stesura-core/src/features/goals.rs
 crates/stesura-core/src/features/page_views.rs
 data/io.github.paolosantucci.Stesura.desktop
 data/io.github.paolosantucci.Stesura.metainfo.xml
@@ -19,6 +20,7 @@ src/ui/bookshelf/keys.rs
 src/ui/bookshelf/recovery.rs
 src/ui/bookshelf/section.rs
 src/ui/bookshelf/tile.rs
+src/ui/bookshelf/word_counts.rs
 src/ui/buffer_render.rs
 src/ui/cards.rs
 src/ui/cards/board.rs
@@ -35,6 +37,12 @@ src/ui/failure_text.rs
 src/ui/find_bar.rs
 src/ui/find_tools.rs
 src/ui/go_to.rs
+src/ui/goals.rs
+src/ui/goals/chart.rs
+src/ui/goals/popover.rs
+src/ui/goals/progress_dialog.rs
+src/ui/goals/tool.rs
+src/ui/goals/words.rs
 src/ui/hosts/slots.rs
 src/ui/library_dir.rs
 src/ui/library_folder.rs

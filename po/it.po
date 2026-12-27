@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 01:35+0000\n"
+"POT-Creation-Date: 2026-12-27 03:08+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -11,6 +11,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Goals and Sprints"
+msgstr "Obiettivi e sprint"
+
+#: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
+msgid "Daily and book word goals, timed sprints"
+msgstr "Obiettivi di parole per giorno e per libro, sprint a tempo"
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -283,7 +291,7 @@ msgstr[1] "{count} segnaposto aperti"
 msgid "Chapters"
 msgstr "Capitoli"
 
-#: src/ui/book_pane.rs src/ui/note_tools.rs
+#: src/ui/book_pane.rs src/ui/goals/popover.rs src/ui/note_tools.rs
 msgid "Book"
 msgstr "Libro"
 
@@ -523,6 +531,12 @@ msgstr "Nuova copertina"
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr "Sposta sullo scaffale"
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} / {goal} word"
+msgid_plural "{count} / {goal} words"
+msgstr[0] "{count} / {goal} parola"
+msgstr[1] "{count} / {goal} parole"
 
 #: src/ui/buffer_render.rs src/ui/placeholder_tools.rs
 msgid "Placeholder"
@@ -779,6 +793,11 @@ msgstr "{chapter} · {percent}%"
 msgctxt "corner status"
 msgid "{words} · {state}"
 msgstr "{words} · {state}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "{progress} · {rest}"
+msgstr "{progress} · {rest}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
@@ -1206,6 +1225,159 @@ msgstr "Risultati"
 #: src/ui/go_to.rs
 msgid "Nothing matches"
 msgstr "Nessun risultato"
+
+#: src/ui/goals/chart.rs
+msgctxt "writing days"
+msgid "{day}: {words}"
+msgstr "{day}: {words}"
+
+#: src/ui/goals/chart.rs src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Today"
+msgstr "Oggi"
+
+#: src/ui/goals/chart.rs
+msgctxt "goals"
+msgid "Goal {words}"
+msgstr "Obiettivo {words}"
+
+#: src/ui/goals/chart.rs
+msgid "Words of each day: {total}, {summary}"
+msgstr "Parole di ogni giorno: {total}, {summary}"
+
+#: src/ui/goals/popover.rs
+msgid "End Sprint"
+msgstr "Termina sprint"
+
+#: src/ui/goals/popover.rs
+msgid "Start a Sprint…"
+msgstr "Inizia uno sprint…"
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Words"
+msgstr "Parole"
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Time"
+msgstr "Tempo"
+
+#: src/ui/goals/popover.rs
+msgctxt "goals"
+msgid "Sprint"
+msgstr "Sprint"
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals"
+msgstr "Obiettivi"
+
+#: src/ui/goals/popover.rs src/ui/goals/progress_dialog.rs
+msgid "Goals and Progress"
+msgstr "Obiettivi e progressi"
+
+#: src/ui/goals/popover.rs
+msgid "Back"
+msgstr "Indietro"
+
+#: src/ui/goals/popover.rs
+msgid "Words to Write"
+msgstr "Parole da scrivere"
+
+#: src/ui/goals/popover.rs
+msgid "Minutes"
+msgstr "Minuti"
+
+#: src/ui/goals/popover.rs
+msgctxt "sprint"
+msgid "Start"
+msgstr "Inizia"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Last 30 Days"
+msgstr "Ultimi 30 giorni"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words a Day"
+msgstr "Parole al giorno"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "A day begins at 4 in the morning"
+msgstr "Un giorno comincia alle 4 del mattino"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Words in the Book"
+msgstr "Parole nel libro"
+
+#: src/ui/goals/progress_dialog.rs
+msgid "Zero means no goal."
+msgstr "Zero vuol dire nessun obiettivo."
+
+#: src/ui/goals/tool.rs
+msgid "The words of the day or the goals could not be kept."
+msgstr "Non è stato possibile conservare le parole del giorno o gli obiettivi."
+
+#: src/ui/goals/words.rs
+msgctxt "goal"
+msgid "{words} / {goal}"
+msgstr "{words} / {goal}"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{words} today"
+msgstr "{words} oggi"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{minutes} min left"
+msgstr "{minutes} min rimasti"
+
+#: src/ui/goals/words.rs
+msgctxt "corner status"
+msgid "{count} sprint"
+msgstr "{count} sprint"
+
+#: src/ui/goals/words.rs
+msgctxt "sprint"
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: src/ui/goals/words.rs
+msgid "{count} minute"
+msgid_plural "{count} minutes"
+msgstr[0] "{count} minuto"
+msgstr[1] "{count} minuti"
+
+#: src/ui/goals/words.rs
+msgid "Sprint finished: {words} in {time}"
+msgstr "Sprint finito: {words} in {time}"
+
+#: src/ui/goals/words.rs
+msgid "{count} day of writing"
+msgid_plural "{count} days of writing"
+msgstr[0] "{count} giorno di scrittura"
+msgstr[1] "{count} giorni di scrittura"
+
+#: src/ui/goals/words.rs
+msgid "{count} word today"
+msgid_plural "{count} words today"
+msgstr[0] "{count} parola oggi"
+msgstr[1] "{count} parole oggi"
+
+#: src/ui/goals/words.rs
+msgctxt "writing days"
+msgid "{days} · {today}"
+msgstr "{days} · {today}"
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written"
+msgstr "{words} scritte"
+
+#: src/ui/goals/words.rs
+msgctxt "words of the book"
+msgid "{words} written, {percent} %"
+msgstr "{words} scritte, {percent} %"
 
 #: src/ui/hosts/slots.rs src/ui/preferences/page_page.rs
 msgid "Page"
@@ -2473,6 +2645,11 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#, fuzzy
+#~ msgctxt "goals"
+#~ msgid "Book"
+#~ msgstr "Libro"
 
 #~ msgid "Chapter"
 #~ msgstr "Capitolo"

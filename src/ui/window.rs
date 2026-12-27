@@ -174,6 +174,7 @@ fn features_context(
     workspace: Weak<Workspace>,
 ) -> FeaturesContext {
     let toasts = toasts.clone();
+    let shown = workspace.clone();
     FeaturesContext {
         library: library.clone(),
         window: window.clone(),
@@ -185,6 +186,14 @@ fn features_context(
             Some(hosts)
         }),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
+        // The shelf shows the goals of the books only while the module is on. An open
+        // book hides the shelf, which is read again when it comes back.
+        changed: Rc::new(move || {
+            let on_shelf = shown.upgrade();
+            if let Some(state) = on_shelf.filter(|state| state.current.borrow().is_none()) {
+                state.refresh_library();
+            }
+        }),
         handler_runs: Rc::new(Cell::new(0)),
     }
 }

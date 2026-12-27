@@ -47,7 +47,7 @@
       "build-commands": [
         "rustc --version",
         "cargo --version",
-        "cargo build --frozen --release --features cards,page-views",
+        "cargo build --frozen --release --features cards,goals,page-views",
         "sh data/install.sh target/release/stesura /app"
       ],
       "sources": [

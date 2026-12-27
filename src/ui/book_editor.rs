@@ -49,6 +49,7 @@ use super::corner_status::{CornerText, SaveState};
 use super::error_text;
 use super::flush_pump::{FlushPump, FlushSnapshot};
 use super::hosts::slots::MANUSCRIPT_VIEW;
+use super::hosts::status_host::BookWords;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
@@ -683,7 +684,7 @@ impl BookEditor {
     /// announces a save error once (FR-52).
     ///
     /// This is the part of the chrome that follows every poll of the pump.
-    fn refresh_status(&self) {
+    pub(super) fn refresh_status(&self) {
         let (flush, book_title) = {
             let session = self.session.borrow();
             (
@@ -704,13 +705,19 @@ impl BookEditor {
             return;
         };
         let total_words = self.registry.borrow().tally().total_words();
+        let total = u64::try_from(total_words).unwrap_or(u64::MAX);
+        let carried = self.session.borrow().carried_words();
         let state = SaveState::from(&flush);
-        let text = CornerText::new(
-            role,
-            percent,
-            u64::try_from(total_words).unwrap_or(u64::MAX),
-            state,
-        );
+        // No borrow is held here: the tool may show a toast.
+        let lead = self.page.hosts.status.follow(BookWords {
+            total,
+            carried,
+            is_saved: state == SaveState::Saved,
+        });
+        let mut text = CornerText::new(role, percent, total, state);
+        if let Some(lead) = lead {
+            text = text.led_by(&lead);
+        }
         self.page.project.set_book_title(&book_title);
         self.page.project.set_status(&text);
         self.page.banner.show_state(&flush);

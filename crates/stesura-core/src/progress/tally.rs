@@ -69,6 +69,12 @@ impl Tally {
         .collect()
     }
 
+    /// Whether the disk does not have it all.
+    #[must_use]
+    pub fn has_unsaved(&self) -> bool {
+        self.unsaved.values().any(|words| *words != 0)
+    }
+
     /// What the disk does not have yet, to be written now.
     #[must_use]
     pub fn take_unsaved(&mut self) -> Vec<(CutDate, i64)> {

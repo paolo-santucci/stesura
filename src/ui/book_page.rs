@@ -20,6 +20,7 @@ use super::chapter_heads::ChapterHeads;
 use super::format_tags::{build_tag_table, TagMetrics};
 use super::hosts::offer_host::OfferHost;
 use super::hosts::page_host::PageHost;
+use super::hosts::status_host::StatusHost;
 use super::hosts::BookHosts;
 use super::manuscript_view::ManuscriptView;
 use super::margin_pane::MarginPane;
@@ -54,7 +55,7 @@ pub(super) fn build(
     let (project, _) = ProjectPage::new("", &book_pane, &margin_pane, &banner, &area);
     let shell = project.hosts().clone();
     // The shell owns the view and main-menu hosts, the panes own two more;
-    // the book window sees all five through one handle.
+    // the book window sees them all through one handle.
     let hosts = BookHosts {
         views: shell.views,
         pages: PageHost::new(&area),
@@ -63,6 +64,7 @@ pub(super) fn build(
         row_menu: book_pane.row_menu_host().clone(),
         faces: OfferHost::new(),
         sections: OfferHost::new(),
+        status: StatusHost::default(),
     };
     let heads = ChapterHeads::new(view.upcast_ref::<gtk::TextView>(), &theme);
     let page = Page {

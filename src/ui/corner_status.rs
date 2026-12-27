@@ -126,10 +126,11 @@ pub(super) struct CornerText {
     pub(super) left: String,
     /// Total words and save state, bottom right.
     pub(super) right: String,
-    /// The save state alone, the right label at a narrow desk margin. Until
-    /// the words written today exist (M14) it has no count: the book total is
-    /// not the figure bible 6.2 puts beside the state in its short form.
+    /// The right label at a narrow desk margin: the save state, after what a module
+    /// says before the words. The book total is left out (bible 6.2).
     pub(super) right_short: String,
+    /// Whether a module speaks before the words.
+    has_lead: bool,
 }
 
 impl CornerText {
@@ -158,14 +159,35 @@ impl CornerText {
             left,
             right,
             right_short: state.label(),
+            has_lead: false,
         }
     }
 
-    /// The chapter and the right label in one line for the header subtitle.
+    /// Puts what a module says, such as `1,240 today`, before the right label in both
+    /// of its forms (bible 6.2).
+    pub(super) fn led_by(mut self, lead: &str) -> Self {
+        let join = |rest: &str| {
+            pgettext("corner status", "{progress} · {rest}")
+                .replace("{progress}", lead)
+                .replace("{rest}", rest)
+        };
+        self.right = join(&self.right);
+        self.right_short = join(&self.right_short);
+        self.has_lead = true;
+        self
+    }
+
+    /// The chapter and the right label in one line for the header subtitle. After
+    /// what a module says there is no room for the total (mockup 27).
     pub(super) fn subtitle(&self) -> String {
+        let right = if self.has_lead {
+            &self.right_short
+        } else {
+            &self.right
+        };
         pgettext("corner status", "{chapter} · {right}")
             .replace("{chapter}", &self.chapter)
-            .replace("{right}", &self.right)
+            .replace("{right}", right)
     }
 }
 
@@ -292,6 +314,15 @@ mod tests {
     fn subtitle_joins_the_chapter_and_the_right_corner() {
         let corner = text(SaveState::Saved);
         assert_eq!(corner.subtitle(), "Ch. 3 \u{b7} 150,000 words \u{b7} Saved");
+    }
+
+    #[test]
+    fn what_a_module_says_comes_first_and_the_total_leaves_when_there_is_no_room() {
+        let corner = text(SaveState::Saved).led_by("1,240 today");
+        assert_eq!(corner.right, "1,240 today · 150,000 words · Saved");
+        assert_eq!(corner.right_short, "1,240 today · Saved");
+        assert_eq!(corner.subtitle(), "Ch. 3 · 1,240 today · Saved");
+        assert_eq!(corner.left, text(SaveState::Saved).left);
     }
 
     #[test]

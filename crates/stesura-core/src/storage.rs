@@ -25,6 +25,7 @@ mod baseline;
 mod book_copy;
 mod book_details;
 mod book_file;
+mod device_file;
 mod disk_check;
 #[cfg(feature = "fixture")]
 mod fixture;

@@ -75,6 +75,7 @@ mod toggling {
     use crate::ui::hosts::offer_host::OfferHost;
     use crate::ui::hosts::page_host::PageHost;
     use crate::ui::hosts::slots::{MAIN_MENU, ROW_MENU};
+    use crate::ui::hosts::status_host::StatusHost;
     use crate::ui::hosts::view_host::{ViewHost, ViewItem};
     use crate::ui::hosts::{BookHosts, HostError, HostItem, Owner};
     use crate::ui::manuscript_view::ManuscriptView;
@@ -100,6 +101,7 @@ mod toggling {
             row_menu: MenuHost::new(ROW_MENU),
             faces: OfferHost::new(),
             sections: OfferHost::new(),
+            status: StatusHost::default(),
         }
     }
 

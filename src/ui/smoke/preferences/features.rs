@@ -71,6 +71,7 @@ fn rig(text: &str) -> Rig {
                     .unwrap_or_default(),
             );
         }),
+        changed: Rc::new(|| ()),
         handler_runs: Rc::new(Cell::new(0)),
     };
     Rig {
@@ -83,7 +84,12 @@ fn rig(text: &str) -> Rig {
 }
 
 /// A build without modules offers no page (FR-17).
-#[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+#[cfg(not(any(
+    feature = "cards",
+    feature = "fixture",
+    feature = "goals",
+    feature = "page-views"
+)))]
 fn no_module_no_page() {
     let rig = rig(WITH_UNKNOWN);
     assert!(
@@ -94,7 +100,12 @@ fn no_module_no_page() {
 }
 
 pub(super) fn run() {
-    #[cfg(not(any(feature = "cards", feature = "fixture", feature = "page-views")))]
+    #[cfg(not(any(
+        feature = "cards",
+        feature = "fixture",
+        feature = "goals",
+        feature = "page-views"
+    )))]
     no_module_no_page();
     #[cfg(feature = "fixture")]
     with_module::run();

@@ -278,7 +278,7 @@ def run(binary, root):
     home.mkdir()
     env = {
         **os.environ, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple", "LC_ALL": "C.UTF-8",
-        "HOME": str(home),
+        "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
     }
     report = smoke.Report(root / "report")
     keys = smoke.Keyboard(report)

@@ -3,7 +3,8 @@
 //! nothing, so the smoke output lines stay as they are.
 
 use crate::ui::library_text;
-use crate::ui::window::{build_window, Workspace};
+use crate::ui::smoke::scenario_window;
+use crate::ui::window::Workspace;
 use adw::prelude::*;
 use gettextrs::gettext;
 #[cfg(feature = "fixture")]
@@ -18,7 +19,7 @@ use uuid::Uuid;
 
 pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
-    let (window, state) = build_window(app, Library::open(root.path())?);
+    let (window, state) = scenario_window(app, Library::open(root.path())?);
     assert_status(&state, &gettext("Create your first book."));
     rejects_blank_title(&state);
     reports_missing_chapter_file(&state, root.path())?;
@@ -212,7 +213,7 @@ pub(super) fn lists_damaged_and_recoverable_books(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let library = Library::open(root.path())?;
-    let (window, state) = build_window(app, library.clone());
+    let (window, state) = scenario_window(app, library.clone());
 
     library.create("Healthy", "it-IT")?;
     #[cfg(feature = "fixture")]

@@ -1,0 +1,159 @@
+//! How this computer shows the page and helps the typing (requirements UX-05, UX-06,
+//! EDT-06, OPT-02 and OPT-04).
+//!
+//! These settings belong to the device and not to the library, so two computers that
+//! share a library do not change each other's screen. What decides the look of the
+//! printed book is in [`crate::page_style`].
+
+/// The colours of the page. The chrome does not follow them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageProfile {
+    Paper,
+    Night,
+    Light,
+}
+
+impl PageProfile {
+    /// Every profile, in the order the author sees them.
+    pub const ALL: [Self; 3] = [Self::Paper, Self::Night, Self::Light];
+
+    /// The name of the profile in a settings file. It never changes.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Paper => "paper",
+            Self::Night => "night",
+            Self::Light => "light",
+        }
+    }
+
+    /// The profile with this [`PageProfile::id`]; `None` for one this build does not
+    /// have.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|profile| profile.id() == id)
+    }
+}
+
+/// The width of the sheet of the continuous page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PageWidth {
+    #[default]
+    Regular,
+    Wide,
+    Wider,
+}
+
+impl PageWidth {
+    /// Every width, in the order the author sees them.
+    pub const ALL: [Self; 3] = [Self::Regular, Self::Wide, Self::Wider];
+
+    /// The name of the width in a settings file. It never changes.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Regular => "regular",
+            Self::Wide => "wide",
+            Self::Wider => "wider",
+        }
+    }
+
+    /// The width with this [`PageWidth::id`]; `None` for one this build does not have.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|width| width.id() == id)
+    }
+}
+
+/// The size of the text on the page, in pixels at zoom 100 %.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextSize(u8);
+
+impl TextSize {
+    /// The smallest and the largest (design bible 4.3).
+    pub const MIN: u8 = 8;
+    pub const MAX: u8 = 22;
+
+    /// The size nearest to `pixels` that is allowed.
+    #[must_use]
+    pub fn new(pixels: u8) -> Self {
+        Self(pixels.clamp(Self::MIN, Self::MAX))
+    }
+
+    /// Every size, from the smallest.
+    pub fn all() -> impl Iterator<Item = Self> {
+        (Self::MIN..=Self::MAX).map(Self)
+    }
+
+    #[must_use]
+    pub fn pixels(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for TextSize {
+    fn default() -> Self {
+        Self(17)
+    }
+}
+
+/// Every setting of the device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageLook {
+    /// `None` until the author chooses one: the page follows the system, Night with
+    /// the dark style and Light with the light one.
+    pub profile: Option<PageProfile>,
+    pub text_size: TextSize,
+    pub page_width: PageWidth,
+    /// Brighter Interface for the page and the library.
+    pub brighter_writing: bool,
+    /// Brighter Interface for Outline, Notes and Darlings.
+    pub brighter_panes: bool,
+    /// `*word*` and `**word**` become italic and bold as they are typed.
+    pub markdown_emphasis: bool,
+    /// Quotation marks, apostrophes, dashes, ellipses and capitals are corrected as
+    /// they are typed, in the language of the book.
+    pub smart_typography: bool,
+    /// The spaces, hyphens and soft hyphens that never break a line are marked.
+    pub show_marks: bool,
+}
+
+impl Default for PageLook {
+    fn default() -> Self {
+        Self {
+            profile: None,
+            text_size: TextSize::default(),
+            page_width: PageWidth::default(),
+            brighter_writing: false,
+            brighter_panes: true,
+            markdown_emphasis: true,
+            smart_typography: true,
+            show_marks: false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PageProfile, PageWidth, TextSize};
+
+    #[test]
+    fn every_profile_and_width_is_found_by_its_id() {
+        for profile in PageProfile::ALL {
+            assert_eq!(PageProfile::from_id(profile.id()), Some(profile));
+        }
+        for width in PageWidth::ALL {
+            assert_eq!(PageWidth::from_id(width.id()), Some(width));
+        }
+        assert_eq!(PageProfile::from_id("sepia"), None);
+        assert_eq!(PageWidth::from_id("narrow"), None);
+    }
+
+    #[test]
+    fn a_text_size_stays_in_its_range() {
+        assert_eq!(TextSize::new(3).pixels(), 8);
+        assert_eq!(TextSize::new(90).pixels(), 22);
+        assert_eq!(TextSize::default().pixels(), 17);
+        assert_eq!(TextSize::all().count(), 15);
+    }
+}

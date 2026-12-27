@@ -10,6 +10,21 @@ pub struct Line {
     pub source: Range<usize>,
     /// Height in the caller's unit, with the space above and below the line.
     pub height: i32,
+    /// The room the line needs on its page: its height, or more when the lines after
+    /// it have to be on the same page. More than a page has counts as a page.
+    pub room: i32,
+}
+
+impl Line {
+    /// A line that needs no more room than its height.
+    #[must_use]
+    pub fn new(source: Range<usize>, height: i32) -> Self {
+        Self {
+            source,
+            height,
+            room: height,
+        }
+    }
 }
 
 /// One line on its page.
@@ -23,6 +38,8 @@ pub struct PlacedLine {
     pub y: i32,
     /// Height, as in [`Line::height`].
     pub height: i32,
+    /// Room, as in [`Line::room`].
+    pub room: i32,
 }
 
 /// Why a list of lines has no layout.
@@ -86,9 +103,10 @@ impl Pen {
         }
     }
 
-    /// This place, or the top of the next page when `height` does not fit here.
-    pub(super) fn with_room_for(self, height: i32, body: i32) -> Self {
-        if self.y > body - height {
+    /// This place, or the top of the next page when the room of `line` is not here.
+    pub(super) fn with_room_for(self, line: &Line, body: i32) -> Self {
+        let room = line.room.max(line.height).min(body);
+        if self.y > body - room {
             return Self {
                 page: self.page + 1,
                 y: 0,
@@ -104,6 +122,7 @@ impl Pen {
             page: self.page,
             y: self.y,
             height: line.height,
+            room: line.room,
         }
     }
 }
@@ -143,7 +162,7 @@ mod tests {
 
     #[test]
     fn lines_that_do_not_fit_or_leave_gaps_are_refused() {
-        let line = |source: Range<usize>, height| Line { source, height };
+        let line = |source: Range<usize>, height| Line::new(source, height);
         assert_eq!(
             check(&[line(0..2, 41)], 2, 40),
             Err(LayoutError::LineHeight)

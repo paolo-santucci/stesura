@@ -10,6 +10,7 @@ use super::chapter::Piece;
 use super::geometry::{Area, Desk};
 use super::typeset::{pixels, Typesetter};
 use super::view::PagedView;
+use crate::ui::break_marks;
 use crate::ui::format_tags::SPELLING;
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
 use crate::ui::page_theme::{self, PageTheme};
@@ -104,6 +105,19 @@ impl PagedView {
                     paint_chip(snapshot, theme, typesetter, (from, to), (y, height));
                 }
             }
+            if let Some(colour) = theme.break_mark_colour() {
+                let letters = typesetter.letter_height();
+                let top = y + (height - letters) / 2.0;
+                let source = piece.set.lines[line].source.clone();
+                let characters = piece.set.paragraph.text.chars().enumerate();
+                let shown = characters.skip(source.start).take(source.len());
+                for (at, _) in shown.filter(|(_, c)| break_marks::is_marked(*c)) {
+                    for (from, to) in piece.set.spans(line, &(at..at + 1)) {
+                        let width = (to - from).max(break_marks::TICK);
+                        snapshot.append_color(&colour, &rect(from, top, width, letters));
+                    }
+                }
+            }
             for (from, to) in selected_spans(piece, line, &selected, right) {
                 snapshot.append_color(&colour, &rect(from, y, to - from, height));
             }
@@ -121,6 +135,15 @@ impl PagedView {
         let origin = graphene::Point::new(piece.set.inset as f32, piece.origin as f32);
         snapshot.translate(&origin);
         snapshot.append_layout(&piece.set.layout, &gdk_colour(theme.ink));
+        if let Some(initial) = piece
+            .set
+            .initial
+            .as_ref()
+            .filter(|_| piece.lines.start == 0)
+        {
+            snapshot.translate(&graphene::Point::new(0.0, initial.top as f32));
+            snapshot.append_layout(&initial.layout, &gdk_colour(theme.ink));
+        }
         snapshot.restore();
         if cut {
             snapshot.pop();
@@ -146,7 +169,13 @@ impl PagedView {
         }
         let letters = typesetter.letter_height();
         for word in words {
-            let word = word.start.saturating_sub(start)..word.end - start;
+            // The line does not go across the large initial.
+            let initial = piece
+                .set
+                .initial
+                .as_ref()
+                .map_or(0, |initial| initial.shown);
+            let word = word.start.saturating_sub(start).max(initial)..word.end - start;
             for line in piece.lines.clone() {
                 let (y, height) = piece.line_box(line);
                 let letters_end = y + (height + letters) / 2.0;

@@ -32,7 +32,9 @@ mod main_menu;
 use self::corner::{Corner, StatusState};
 use self::main_menu::MainMenu;
 use super::accelerators::label_of;
+use super::app_actions;
 use super::book_pane::BookPane;
+use super::brighter;
 use super::corner_status::{placement, CornerText, Placement, COMPACT_BREAKPOINT_SP};
 use super::hosts::menu_host::MenuHost;
 use super::hosts::slots::{order_of, MANUSCRIPT_VIEW, VIEW_ORDER};
@@ -414,6 +416,25 @@ impl ProjectPage {
             .set_show_sidebar(!self.margin_split.shows_sidebar());
     }
 
+    /// Opens and closes the panes of a book that has just opened. A narrow window
+    /// closes them again, as it always does.
+    pub(super) fn show_panes(&self, book: bool, margin: bool) {
+        self.book_split.set_show_sidebar(book);
+        self.margin_split.set_show_sidebar(margin);
+    }
+
+    /// Whether the BOOK and the MARGIN pane are open; `None` while they lie over the
+    /// page, where the window itself closes them.
+    pub(super) fn docked_panes(&self) -> Option<(bool, bool)> {
+        let docked = !self.book_split.is_collapsed() && !self.margin_split.is_collapsed();
+        docked.then(|| {
+            (
+                self.book_split.shows_sidebar(),
+                self.margin_split.shows_sidebar(),
+            )
+        })
+    }
+
     /// What the window shows now, for the width scenario of the smoke.
     pub(super) fn observed(&self) -> Observed {
         Observed {
@@ -467,6 +488,9 @@ fn pane_splits(
     book.widget().set_vexpand(true);
     book_sidebar.append(book.widget());
     book_sidebar.append(&left.footer);
+    for pane in [&book_sidebar, &margin_sidebar] {
+        pane.add_css_class(brighter::PANE_CLASS);
+    }
 
     let margin_split = adw::OverlaySplitView::builder()
         .sidebar_position(gtk::PackType::End)
@@ -510,6 +534,7 @@ fn pack_header(
     let start = gtk::Box::new(gtk::Orientation::Horizontal, HEADER_SPACING);
     start.append(&book_toggle);
     header.pack_start(&start);
+    header.pack_end(&app_actions::leave_full_screen_button());
     header.pack_end(main_menu.button());
     header.pack_end(&margin_toggle);
     start

@@ -22,9 +22,10 @@ type Command = fn(&Rc<Workspace>);
 
 /// Fills the actions of the page.
 pub(super) fn install(state: &Rc<Workspace>) {
-    let commands: [(&str, Command); 3] = [
+    let commands: [(&str, Command); 4] = [
         ("new-book", Workspace::create_book),
         ("new-shelf", Workspace::ask_new_shelf),
+        ("import-neo", Workspace::choose_neo_library),
         ("search", |state| {
             state.shelf.search_bar.set_search_mode(true);
             state.shelf.search.grab_focus();

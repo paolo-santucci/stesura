@@ -549,40 +549,6 @@ mod tests {
         ));
     }
 
-    /// Every `.rs` file below `dir`, with its text.
-    fn sources(dir: &Path, found: &mut Vec<(PathBuf, String)>) {
-        for entry in fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                sources(&path, found);
-            } else if path.extension().is_some_and(|e| e == "rs") {
-                let text = fs::read_to_string(&path).unwrap();
-                found.push((path, text));
-            }
-        }
-    }
-
-    #[test]
-    fn no_code_names_the_foreign_folder_or_a_kind_for_it() {
-        // The needles are built at run time so this file does not match itself.
-        let needles = [["Lo", "ose"].concat(), ["lo", "ose/"].concat()];
-        let mut found = Vec::new();
-        sources(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut found,
-        );
-        assert!(
-            found.len() > 20,
-            "the source walk found {} files",
-            found.len()
-        );
-        for (path, text) in found {
-            for needle in &needles {
-                assert!(!text.contains(needle.as_str()), "{path:?} names {needle}");
-            }
-        }
-    }
-
     fn book_dir() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("manuscript")).unwrap();

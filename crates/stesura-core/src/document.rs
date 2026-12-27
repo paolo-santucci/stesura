@@ -38,6 +38,7 @@ pub(crate) mod section_blocks;
 pub(crate) mod section_identity;
 pub(crate) use footnote::PlacedFootnote;
 pub use footnote::{FootnoteRun, FootnoteWords};
+pub(crate) mod styled;
 pub use items::ItemLists;
 
 pub use records::{

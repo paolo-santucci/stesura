@@ -730,7 +730,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes.
 - **14-2**: Poetry and Chapter Notes Pages (built already, they gain a switch; on in libraries that exist), Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
-- **14-3**: Pen Names and Bound Shelves; Covers, imported and painted, with the network permission.
+- **14-3**: Pen Names and Bound Shelves (several authors, Duplicate of LIB-04, Reshelve and binding); Covers, imported and painted, with the network permission.
 
 **Phase transition criteria**:
 - [ ] MC-01 — The modules of waves 14-1 to 14-3 exist, each off by default in a new library, omittable and without dependency on another module.

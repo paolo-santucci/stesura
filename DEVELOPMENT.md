@@ -2904,6 +2904,8 @@ The scenarios also left widgets of closed books alive (1,584 listeners of the lo
 
 **After that correction (`d5304a8`) was joined.** The smoke of the goals closes a book in a sprint, after its popover and its dialog were open, with the check of `closed_book`. It failed: the popover hung from the corner status until the next idle moment, and the status now goes with its book before that, so GTK warned of a label with a child left. The popover lets go when its anchor is destroyed. Seen red, then green. Run again on the joined code: all unit tests, Clippy, rustfmt, the contract tests, the smoke of `goals`, and the Italian and keyboard smokes of the four modules.
 
+**A race of the keyboard smoke.** The job `smoke-goals` failed once on `7d98f27` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52065476090/job/160988045572)), in the part `library`, without the module. The test changed a chapter from outside and then typed. The watch for outside changes, which runs every ten seconds, came between the two and read the book again, as it should with nothing left to save, so no save was refused. Reproduced by a pause of ten seconds there. The test now changes the file while a letter waits for its save: 18 runs of 18, six at a time.
+
 Evidence, same container: 534 application and 1324 core unit tests with all features, Clippy for the default build and all features, rustfmt, the Python contract tests, the smokes of `goals` and `focus-mode` against their golden files, the keyboard smoke of `focus-mode` and of the four modules, and the Italian smoke of the four modules three times at once.
 
 **Next step.** The other modules of wave 14-1.
@@ -3012,3 +3014,14 @@ Resident memory of one run each, debug build of the default features, developmen
 **Limits.** Only books closed in the same window were measured, not a session of hours. Whether the crash of the smoke in CI had to do with these widgets is not known. The appearance does not change, so no mockup was compared.
 
 **Next step.** A new candidate for the user test with this correction.
+
+## Milestone 13: the second candidate for the user test (2026-12-27)
+
+The candidate is `d5304a8`, `main` after pull request 93. It replaces `2d063c8`, which kept every closed book in memory. Besides Milestone 13 it has Focus Mode (14) and the import from NEO (15), which owner check 2 does not cover.
+
+- [Application run](https://github.com/paolo-santucci/stesura/actions/runs/52064513853), started by hand on that commit: every job passed.
+- [Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52064515544) on that commit: passed; the bundle is its artifact `stesura-development-flatpak`, kept until 27 March 2027. It was not installed outside CI, and its checksum was not verified here.
+
+**Open in Milestone 13.** As for the first candidate: MC-01 and the owner's check on real GNOME for Milestones 12 and 13, Orca included; MC-02 for the donation address and STO-11; the cause of the crash in CI.
+
+**Next step.** The owner's check on this candidate.

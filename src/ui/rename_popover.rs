@@ -1,6 +1,7 @@
-//! Inline entry popover to rename a chapter (FR-29, EC-23).
+//! Inline entry popover for the name of a chapter, a book or a shelf (FR-29, EC-23,
+//! LIB-03).
 //!
-//! The popover is a `GtkPopover` with one entry, anchored to the chapter head,
+//! The popover is a `GtkPopover` with one entry, anchored to what it names,
 //! never a dialog. Enter validates the text with [`validate_title`]: a valid
 //! title closes the popover and is handed to the callback, which stores it
 //! through a session metadata command; an invalid one keeps the popover open
@@ -9,7 +10,6 @@
 //! `connect_closed` on [`RenamePopover::popover`].
 
 use super::error_text;
-use gettextrs::gettext;
 use gtk::prelude::*;
 use std::rc::Rc;
 use stesura_core::Error;
@@ -45,6 +45,14 @@ pub(super) fn validate_title(text: &str) -> Result<Option<String>, TitleError> {
     Ok(Some(trimmed.to_string()))
 }
 
+/// What the popover calls itself and its field.
+pub(super) struct RenameWords {
+    /// The hint in the empty field, which is also its accessible name.
+    pub(super) field: String,
+    /// The accessible name of the popover.
+    pub(super) name: String,
+}
+
 /// The rename popover. Cloning shares the same widgets.
 #[derive(Clone)]
 pub(super) struct RenamePopover {
@@ -54,17 +62,18 @@ pub(super) struct RenamePopover {
 }
 
 impl RenamePopover {
-    /// Builds the popover under `anchor` (the chapter head). `on_title`
+    /// Builds the popover under `anchor`. `on_title`
     /// receives the validated title after the popover has closed.
     pub(super) fn new(
         anchor: &impl IsA<gtk::Widget>,
+        words: &RenameWords,
         on_title: impl Fn(Option<String>) + 'static,
     ) -> Self {
         let entry = gtk::Entry::builder()
-            .placeholder_text(gettext("Chapter title"))
+            .placeholder_text(&words.field)
             .activates_default(false)
             .build();
-        entry.update_property(&[gtk::accessible::Property::Label(&gettext("Chapter title"))]);
+        entry.update_property(&[gtk::accessible::Property::Label(&words.field)]);
 
         // The label reserves room for three lines of its message: when the popover
         // grows as the message appears, the X11 surface of a popover (no compositor,
@@ -84,7 +93,7 @@ impl RenamePopover {
         content.append(&error);
         let popover = gtk::Popover::builder().child(&content).build();
         popover.set_parent(anchor);
-        popover.update_property(&[gtk::accessible::Property::Label(&gettext("Rename chapter"))]);
+        popover.update_property(&[gtk::accessible::Property::Label(&words.name)]);
 
         let this = Self {
             popover,
@@ -124,7 +133,7 @@ impl RenamePopover {
     }
 
     /// Opens the popover with `current` in the entry, selected, and focus in it.
-    /// An untitled chapter passes `None` and gets an empty entry.
+    /// What has no name yet passes `None` and gets an empty entry.
     pub(super) fn present(&self, current: Option<&str>) {
         self.entry.set_text(current.unwrap_or(""));
         self.error.set_label("");

@@ -1,6 +1,7 @@
 //! How the window of a book was left on a device, `window.toml` in the settings
 //! folder of the application (OPT-04). It is never in a library.
 
+use super::root::Root;
 use super::{settings_file, DeviceSettings};
 use crate::window_layout::{WindowLayout, Zoom};
 use crate::{Error, Result};
@@ -92,7 +93,7 @@ impl DeviceSettings {
     ) -> Result<WindowLayout> {
         fs::create_dir_all(&self.folder)?;
         let mut layout = WindowLayout::default();
-        settings_file::replace(&self.folder, FILE_NAME, || {
+        settings_file::replace(&Root::new(&self.folder), FILE_NAME, || {
             let before = self.window_layout()?;
             layout = before.clone();
             change(&mut layout);

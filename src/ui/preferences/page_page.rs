@@ -53,7 +53,7 @@ pub(in crate::ui) fn profile_name(profile: Option<PageProfile>) -> String {
     }
 }
 
-fn drop_cap_name(style: DropCap) -> String {
+pub(in crate::ui) fn drop_cap_name(style: DropCap) -> String {
     match style {
         DropCap::Off => pgettext("drop cap", "Off"),
         DropCap::Literary => pgettext("drop cap", "Literary"),

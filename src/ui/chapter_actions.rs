@@ -44,7 +44,7 @@ use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::edit_actions::StepRenderer;
-use super::rename_popover::RenamePopover;
+use super::rename_popover::{RenamePopover, RenameWords};
 use super::undo_toast::UndoToast;
 use super::{before_input, chapter_label, cut_date, failure_text};
 
@@ -292,7 +292,11 @@ impl ChapterActions {
         render: StepRenderer,
     ) -> Rc<Self> {
         let this = Rc::new_cyclic(|weak: &Weak<Self>| {
-            let popover = RenamePopover::new(&editor.page().area, {
+            let words = RenameWords {
+                field: gettext("Chapter title"),
+                name: gettext("Rename chapter"),
+            };
+            let popover = RenamePopover::new(&editor.page().area, &words, {
                 let weak = weak.clone();
                 move |title| {
                     if let Some(this) = weak.upgrade() {

@@ -11,6 +11,7 @@ use stesura_core::page_look::PageProfile;
 
 use super::about_dialog;
 use super::accelerators::SHORTCUTS;
+use super::bookshelf;
 use super::error_text;
 use super::hosts::menu_host::{table_entry, MenuEntry};
 use super::hosts::{BookHosts, HostItem, Owner};
@@ -139,7 +140,8 @@ pub(super) fn offered_shortcuts(
     let extras = shell
         .as_ref()
         .map(|shell| shell.navigation().extra_shortcuts());
-    let extras = extras.unwrap_or_default();
+    // Without a book open the bookshelf is on screen.
+    let extras = extras.unwrap_or_else(bookshelf::keys::shortcuts);
     // The table is checked by its tests; a fault here is a build error.
     shortcuts_dialog::visible_rows(SHORTCUTS, &extras, &|name| is_offered(window, name))
         .unwrap_or_else(|fault| {
@@ -160,7 +162,9 @@ fn show_shortcuts(workspace: &Workspace, window: &adw::ApplicationWindow) {
         navigation.show_shortcuts();
         return;
     }
-    match shortcuts_dialog::build(SHORTCUTS, &[], &|name| is_offered(window, name)) {
+    match shortcuts_dialog::build(SHORTCUTS, &bookshelf::keys::shortcuts(), &|name| {
+        is_offered(window, name)
+    }) {
         Ok(dialog) => dialog.present(Some(window)),
         // The table is checked by its tests; a fault here is a build error.
         Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),

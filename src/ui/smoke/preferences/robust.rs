@@ -190,14 +190,13 @@ mod scenarios {
 
     /// The switch of the fixture module below `root`.
     fn fixture_row(root: &gtk::Widget) -> adw::SwitchRow {
-        let descriptors = FeatureRegistry::compiled().descriptors();
-        let fixture = descriptors.iter().find(|found| found.id == "fixture");
+        let mut descriptors = FeatureRegistry::compiled().descriptors().iter();
+        let fixture = descriptors.find(|found| found.id == "fixture");
         let label = fixture.expect("this build has the fixture module").label;
-        // By title: in the whole dialog, other pages have switches too.
-        descendants::<adw::SwitchRow>(root)
-            .into_iter()
-            .find(|row| row.title() == label)
-            .expect("the row of the fixture module")
+        // Other pages of Preferences have switches of their own.
+        let mut rows = descendants::<adw::SwitchRow>(root).into_iter();
+        rows.find(|row| row.title() == crate::ui::preferences::features_page::translated(label))
+            .expect("the switch of the fixture module")
     }
 
     /// The switch of the fixture module on a freshly built Features page.

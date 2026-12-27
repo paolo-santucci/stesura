@@ -5,13 +5,16 @@
 //! holds belongs to the module that names it. `library.toml` has a writer of its
 //! own, which also refuses to replace bytes it has not read.
 
+use super::root::Root;
 use super::{prepared_file, sync_directory};
 use crate::{Error, Result};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io;
 use std::path::Path;
 
 const LOCK_NAME: &str = ".library-lock";
+/// The name of the library lock among the local locks; see [`Root::lock`].
+pub(super) const LOCK_ROLE: &str = "library";
 
 /// The text of the file `name` in `root`; `None` when there is no such file.
 /// Takes no lock and creates nothing.
@@ -47,7 +50,7 @@ pub(super) fn read(root: &Path, name: &str) -> Result<Option<String>> {
 /// regular file, and [`Error::Io`] when the write failed. The old file or the
 /// complete new one is on disk.
 pub(super) fn replace(
-    root: &Path,
+    root: &Root,
     name: &str,
     change: impl FnOnce() -> Result<Option<String>>,
 ) -> Result<()> {
@@ -59,13 +62,7 @@ pub(super) fn replace(
         Err(error) => return Err(error.into()),
     }
     // Held until the end of this function.
-    let lock = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(lock_path)?;
-    lock.lock()?;
+    let _lock = root.lock(&lock_path, LOCK_ROLE)?;
 
     let Some(source) = change()? else {
         return Ok(());

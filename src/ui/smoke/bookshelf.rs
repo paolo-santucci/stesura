@@ -96,9 +96,12 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     deletes(&state, &library, first);
 
     // A new book comes first, in front of the others.
+    let others = titles(&state);
     state.create_book();
     super::return_to_library(&state);
-    assert_eq!(titles(&state), [untitled.as_str(), "Vie del sale"]);
+    let shown = titles(&state);
+    assert_eq!(shown[0], untitled);
+    assert_eq!(shown[1..], others);
     window.close();
     println!("Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo");
     Ok(())
@@ -227,14 +230,11 @@ fn deletes(state: &Rc<Workspace>, library: &Library, first: Uuid) {
 
     run_on(state, "Il faro", "book.delete");
     state.finish_deletions();
-    assert!(!folder.exists(), "the book left the library");
-    assert_eq!(titles(state), ["Vie del sale"]);
-    // The folder of a test has no trash, so the book is kept in the library.
-    let kept = library
-        .folder()
-        .join("deleted-books")
-        .join(first.to_string());
-    if let Ok(entries) = fs::read_dir(&kept) {
-        assert!(entries.count() > 0, "the book is whole");
+    // The folder of a test usually has no trash: then the book stays, whole.
+    if folder.exists() {
+        assert_eq!(titles(state), ["Vie del sale", "Il faro"]);
+        library.load(first).expect("the book is whole");
+    } else {
+        assert_eq!(titles(state), ["Vie del sale"]);
     }
 }

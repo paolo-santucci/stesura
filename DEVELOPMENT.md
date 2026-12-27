@@ -2540,7 +2540,21 @@ Mockup 29 was compared with one build, not kept, that drew the covers from the s
 
 **Limits.** Books are read on the main thread, so a slow disk holds the window while the shelf is built. NFR-04 (recorded, not gated): window build p95 65.4 ms bare and 144.3 ms with 20 entries on this host. Not checked: real GNOME on Wayland, the real file chooser portal with an author in front of it, Orca, high contrast, a first start by keys only from a script.
 
-**Next step.** The owner's answer about deleted books and the review of the pull request.
+**Next step.** The section below, then the other lanes of Milestone 13.
+
+## Milestone 13: deleted books go to the system trash (2026-12-27)
+
+Requirement IDs: LIB-04, STO-12, PKG-04.
+
+**Decision of the owner (2026-12-27).** The Flatpak has a fixed permission on one folder, `Stesura` in the documents of the author (`--filesystem=xdg-documents/Stesura:create`), so that the system trash takes a deleted book. LIB-04 and STO-12 stay as they were. This replaces the folder `deleted-books` of the section above, which is removed.
+
+**Changes.** The first start in the sandbox proposes that folder, as outside it; without the permission it asks for one, as before. When the file chooser gives the same folder through the portal, Stesura uses its own path. In any other folder of the portal the trash still refuses the book: it comes back on the shelf, whole, and a toast says that the folder has no system trash.
+
+**Evidence.** `flatpak/check-portal-folder.py` runs in the installed Flatpak in CI on both kinds of folder. Its result is recorded on the pull request. The shelf scenario of the smoke checks that a refused book stays whole.
+
+**Limits.** The choice of the same folder in the real file chooser was not tried. An older desktop portal does not tell the real place of a folder: there the author who chooses `Documents` by hand gets a folder without the trash.
+
+**Next step.** The other lanes of Milestone 13.
 
 ## Find and Replace (Milestone 13-E, 2026-12-26)
 
@@ -2572,6 +2586,8 @@ Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/s
 **Known limits.** Typing over a selected hit takes two Undo steps, as typing over any selection does in this build. Below 600 sp the bar opens only from the keyboard.
 
 **Merge with main (2026-12-27).** Lanes 13-F, 13-H and the library lane (pull requests 80 and 76) are merged in. The page views now have a drop cap, which no mark of a hit covered: a hit on the first words of a chapter has a mark behind the large letter too, in the size of the letter, and the letter takes the ink of the hit. Seen in captures of a `page-views` build, not covered by an automatic test. The owner allowed the merge of the pull requests of the remaining milestones once their checks pass (2026-12-27).
+
+**Length of the keyboard smoke.** With the steps of Find the run of the `cards` and `page-views` build reached 60.0 s in CI, over its limit of 60 s ([job](https://github.com/paolo-santucci/stesura/actions/runs/52036205871/job/160894993155)). The limit stays. The steps of Find wait for two saves instead of four, and the keys of the fixture are checked on the report of the whole run instead of after a wait of 2 s, which also finds a later action. Here the same run went from 57.3 to 54.3 s (debug build).
 
 **Next step.** The other lanes of Milestone 13.
 

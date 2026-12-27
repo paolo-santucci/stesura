@@ -398,16 +398,22 @@ def create_and_open_steps(keys):
     keys.press("Escape closes the search", "Escape", "focus book-tile", visible=False)
 
 
+FIXTURE_KEYS = (("ctrl+alt+1", "fixture-first"), ("ctrl+alt+2", "fixture-second"))
+
+
 def fixture_steps(keys, enabled):
-    """Primary+Alt+1/2 act once each in the fixture build, and never otherwise."""
-    report = keys.report
-    start = report.mark()
-    actions = (("ctrl+alt+1", "fixture-first"), ("ctrl+alt+2", "fixture-second"))
-    for key, name in actions:
+    """Primary+Alt+1/2; what they did is for `check_fixture_actions`."""
+    for key, name in FIXTURE_KEYS:
         keys.press(name, key, *([f"action {name}"] if enabled else []))
-    report.sleep(0.5 if enabled else QUIET)
-    seen = [s for s in report.lines_since(start) if s.startswith("action fixture")]
-    wanted = [f"action {name}" for _, name in actions] if enabled else []
+
+
+def check_fixture_actions(lines, enabled):
+    """The keys of the fixture acted once each in its build, and never otherwise.
+
+    `lines` are those of the whole run, so a late action is found without a wait.
+    """
+    seen = [line for line in lines if line.startswith("action fixture")]
+    wanted = [f"action {name}" for _, name in FIXTURE_KEYS] if enabled else []
     if seen != wanted:
         raise SmokeFailure(f"fixture keys: expected {wanted}, got {seen}")
 
@@ -912,7 +918,7 @@ def spelling_steps(keys, library):
 
 def find_steps(keys, library):
     """Finds, steps, goes back and replaces with keys alone (FIND-01, BEN-10)."""
-    keys.type("type words to find", " Faro e Faro", "status saved")
+    keys.type("type words to find", " Faro e Faro")
     keys.act("win.find", "ctrl+f", "focus find-field", visible=False)
     keys.type("type the words", "faro")
     keys.act("win.find-next", "ctrl+g")
@@ -920,11 +926,11 @@ def find_steps(keys, library):
     keys.act("win.find-next", "Return")
     keys.act("win.find-previous", "shift+Return")
     keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
-    keys.type("write where the search began", " qui", "status saved")
-    wait_for_text(keys.report, library, "Faro e Faro qui")
+    keys.type("write where the search began", " qui")
     keys.act("win.find-replace", "ctrl+h", "focus replace-field", visible=False)
     keys.type("type the other words", "Molo")
-    # From the caret after both words, the search went around to the first.
+    # From the caret after both words, the search went around to the first. The text
+    # on disk also tells where "qui" went.
     keys.press("Return replaces", "Return")
     wait_for_text(keys.report, library, "Molo e Faro qui")
     keys.press("Escape goes back to the text", "Escape", "focus editor", visible=False)
@@ -1130,7 +1136,9 @@ def run_smoke(binary, library, report_path, features):
         enter_gesture_steps(keys, library)
         retry_steps(keys, library)
         check_driven(keys.driven)
-        check_accessible_names(report.lines_since(0))
+        lines = report.lines_since(0)
+        check_fixture_actions(lines, "fixture" in features)
+        check_accessible_names(lines)
     elapsed = time.monotonic() - started
     if elapsed >= BUDGET:
         raise SmokeFailure(f"run took {elapsed:.1f} s, budget {BUDGET:g} s")
@@ -1415,6 +1423,23 @@ class StepCoverageTests(unittest.TestCase):
             keys.act("win.undo", "ctrl+z")
 
         self.assertEqual(keys.driven, {"win.undo"})
+
+
+class FixtureActionTests(unittest.TestCase):
+    BOTH = ["action fixture-first", "ready", "action fixture-second"]
+
+    def test_should_accept_one_action_for_each_key_in_the_fixture_build(self):
+        check_fixture_actions(self.BOTH, True)
+
+    def test_should_fail_when_an_action_ran_twice_or_not_at_all(self):
+        for lines in (self.BOTH + self.BOTH[:1], self.BOTH[:1]):
+            with self.assertRaises(SmokeFailure):
+                check_fixture_actions(lines, True)
+
+    def test_should_fail_when_a_key_acts_in_a_build_without_the_fixture(self):
+        check_fixture_actions(["ready", "action win.find"], False)
+        with self.assertRaises(SmokeFailure):
+            check_fixture_actions(self.BOTH, False)
 
 
 class AccessibleNameTests(unittest.TestCase):

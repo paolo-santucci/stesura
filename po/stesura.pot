@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 01:00+0000\n"
+"POT-Creation-Date: 2026-12-27 01:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -352,7 +352,7 @@ msgid "“{title}” deleted"
 msgstr ""
 
 #: src/ui/bookshelf/deletion.rs
-msgid "“{title}” is in the folder “deleted-books” of the library"
+msgid "“{title}” was not deleted: this folder has no system trash"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs

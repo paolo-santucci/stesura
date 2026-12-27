@@ -2,8 +2,9 @@
 //!
 //! It runs what the application needs from a folder, on synthetic data, and says
 //! what happened: whole replacement of a file, the lock, a change from outside and
-//! the deletion of a book. CI runs it in the sandbox on a folder granted through the
-//! document portal, because that folder is not an ordinary file system.
+//! the deletion of a book. CI runs it in the sandbox on the folder that the application
+//! may always use, where the trash must work, and on one granted through the document
+//! portal, which is not an ordinary file system and has no trash.
 //!
 //! DIR must exist and be empty. What the check made there is left there.
 
@@ -36,19 +37,26 @@ pub fn check_library_folder(directory: &Path) -> Outcome {
         "a saved book is read back",
     )?;
     outside_change(&library, id)?;
+    if directory == library_folder::proposed_folder() {
+        println!("ok: this is the folder that the first start proposes");
+    }
     // The portals of 2026 refuse the trash for a folder they granted themselves.
     match gio::File::for_path(library.book_folder(id)).trash(gio::Cancellable::NONE) {
-        Ok(()) => println!("ok: the system trash takes the folder of a book"),
+        Ok(()) => {
+            println!("ok: the system trash takes the folder of a book");
+            require(
+                library.list()?.books.is_empty(),
+                "a deleted book is gone from the library",
+            )
+        }
         Err(error) => {
             println!("no system trash here: {error}");
-            library.set_book_aside(id)?;
-            println!("ok: the book is in the folder of the deleted books");
+            require(
+                library.load(id)?.prose()? == "Da fuori.",
+                "a book that the trash refuses is whole in the library",
+            )
         }
     }
-    require(
-        library.list()?.books.is_empty(),
-        "a deleted book is gone from the library",
-    )
 }
 
 /// Changes a chapter behind the back of the library, as another program would.

@@ -69,7 +69,7 @@ pub(super) struct Initial {
     /// Characters of the paragraph it shows.
     pub(super) shown: usize,
     /// The room the lines beside it leave free, as high as a line of the text.
-    room: pango::Rectangle,
+    pub(super) room: pango::Rectangle,
 }
 
 impl SetParagraph {

@@ -97,6 +97,36 @@ impl Default for TextSize {
     }
 }
 
+/// The size of the interface in per cent of the text size of the system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InterfaceSize(u8);
+
+impl InterfaceSize {
+    pub const ALL: [Self; 5] = [Self(90), Self(100), Self(110), Self(125), Self(150)];
+
+    /// The size of `percent`; `None` for one that is not offered.
+    #[must_use]
+    pub fn from_percent(percent: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|size| size.0 == percent)
+    }
+
+    #[must_use]
+    pub fn percent(self) -> u8 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn factor(self) -> f64 {
+        f64::from(self.0) / 100.0
+    }
+}
+
+impl Default for InterfaceSize {
+    fn default() -> Self {
+        Self(100)
+    }
+}
+
 /// Every setting of the device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageLook {
@@ -116,6 +146,7 @@ pub struct PageLook {
     pub smart_typography: bool,
     /// The spaces, hyphens and soft hyphens that never break a line are marked.
     pub show_marks: bool,
+    pub interface_size: InterfaceSize,
 }
 
 impl Default for PageLook {
@@ -129,13 +160,14 @@ impl Default for PageLook {
             markdown_emphasis: true,
             smart_typography: true,
             show_marks: false,
+            interface_size: InterfaceSize::default(),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{PageProfile, PageWidth, TextSize};
+    use super::{InterfaceSize, PageProfile, PageWidth, TextSize};
 
     #[test]
     fn every_profile_and_width_is_found_by_its_id() {
@@ -147,6 +179,15 @@ mod tests {
         }
         assert_eq!(PageProfile::from_id("sepia"), None);
         assert_eq!(PageWidth::from_id("narrow"), None);
+    }
+
+    #[test]
+    fn an_interface_size_is_one_of_those_offered() {
+        for size in InterfaceSize::ALL {
+            assert_eq!(InterfaceSize::from_percent(size.percent()), Some(size));
+        }
+        assert_eq!(InterfaceSize::from_percent(200), None);
+        assert!((InterfaceSize::default().factor() - 1.0).abs() < f64::EPSILON);
     }
 
     #[test]

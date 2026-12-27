@@ -294,7 +294,7 @@ impl DarlingTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        self.layer.set_zoom(editor.surface().zoom());
+        self.layer.set_zoom(editor.zoom().of(DARLINGS));
         let now = {
             let session = editor.session().borrow();
             let manuscript = session.manuscript();

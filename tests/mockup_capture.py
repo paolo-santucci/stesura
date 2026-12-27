@@ -26,6 +26,7 @@ CHECKS = {
         "01", "02", "03", "08", "09", "11", "12", "14", "15", "16", "17", "21", "23", "24",
         "25", "26", "27", "28",
     ),
+    "Milestone 13-E mockup check": ("10",),
     "Milestone 13-D mockup check": ("06", "07", "08"),
     "Milestone 13 library mockup check": ("18", "19", "20"),
     "Milestone 13 mockup check: the look of the page": ("04", "05", "12", "21", "22", "23"),

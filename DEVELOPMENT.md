@@ -2676,3 +2676,68 @@ BEN-15 is one step: Ctrl+S, pressed by the keyboard smoke. A test unpacks an arc
 **Merge.** On 27 December 2026 the owner allowed every pull request of the remaining milestones to be merged when its checks pass.
 
 **Next step.** Lane 13-E, then the freeze of the file format.
+
+## Find and Replace (Milestone 13-E, 2026-12-26)
+
+Requirement IDs: FIND-01, BEN-10, NAT-04, NAT-09; gap G-19. The scope is `docs/specs/lp-20261226-m13-m15-clarification.md` §4. The owner's check of Milestone 12 on real GNOME, which the plan asks for before Milestone 13, is **not done and stays open**; the owner chose to go ahead without it.
+
+**Core.**
+- `manuscript/search.rs` finds a text in the whole manuscript, titles included, chapter by chapter, so no hit crosses a chapter. Without Match Case it folds case; composed and decomposed letters are the same, soft hyphens do not count, a straight quote or a plain space also finds the curved or non-breaking one.
+- `ChapterDocument::replace_in_place` gives the new text the look of the first character it replaces and leaves content this build does not edit alone.
+- `EditingSession::replace_hit` and `replace_every_hit` look for the hits again before they write. Each is one history entry, whatever the number of chapters.
+
+**Interface.** `find_bar` (widgets), `find_tools` (behaviour), `find_marks` (tags of the hits, at most 5 ms in a row), `find_origin` (the way back), `title_marks` (hits in the headings). The behaviour is in the bible, 6.1. Marks are never part of the session, the history or the files. The continuous view and the page views both draw them. The search button of the header, Ctrl+F, Ctrl+H, Ctrl+G and Shift+Ctrl+G are in the shortcut table.
+
+**Decisions assumed** (reversible): Match Case and Whole Words are in a menu after the arrows, because mockup 10 shows no place for them; hits go around the ends of the book; a selection of up to 100 characters inside a paragraph becomes the words to find; Notes and Darlings are not searched, as agreed.
+
+**Red, then green.** The core tests (10 for the search, 4 for the replacement in place, 7 for the session) were seen to fail first. Most of the window scenario was written after the code. Faults found while testing, and fixed:
+- The first letter typed right after Ctrl+F was lost at times: during the first frame of the slide of `GtkSearchBar` the field has the focus but is not mapped. The bar now opens at once. Seen red in the window smoke.
+- The first fix for it, no transition, left 80 px of empty room under the header with the bar closed. The keyboard smoke of the `cards` build found it, by a drag that missed. Seen red in the window smoke, then fixed with a slide of zero length.
+- With the focus in the text, the next hit was shown but not selected: the caret was placed first and the selection made after, and X11 told of the dropped selection late. The hit is now selected in one step. Seen red.
+- With minimise and maximise buttons the header with the search button needed 395 px, more than a narrow window has, and Libadwaita warned. The button now goes away below `breakpoint.compact`, as in mockup 27; the keys stay. Seen red in a new smoke step.
+- The Flatpak run in Italian failed at the first push ([job](https://github.com/paolo-santucci/stesura/actions/runs/51993469965/job/160756872537)): the page scenario of the smoke waited for a heading with the English words "Chapter Two". The same failure was seen here with a `page-views` build in Italian, which passes after the correction. The application was right.
+- The test that pins the list of actions, and the smoke that kept Find out until this milestone, were changed on purpose.
+
+**Performance.** Release profile, 1,203,960 characters, 28,000 hits: find 11.7 ms, replace all 400 ms, in memory. No baseline: the function is new. The search runs at each letter without a delay.
+
+**Verified here** (development container, debug build, synthetic data): the workspace tests, default (411 application, 1094 core) and all features (459 and 1103); after the last interface fixes the application tests again, the core not having changed; the application smoke of the default, `cards`, `fixture` and `page-views` builds against their golden files; the Italian smoke; the keyboard smoke of the default, `cards` and `page-views` builds; the reference tasks, BEN-10 in 4 steps of 4; Clippy with `-D warnings`, default and all features; `cargo fmt --check`; the Python contract tests.
+
+**Not run.** The release profile and Flatpak (CI decides), Orca, high contrast, real GNOME on Wayland, a real input method.
+
+**Known limits.** Typing over a selected hit takes two Undo steps, as typing over any selection does in this build. Below 600 sp the bar opens only from the keyboard.
+
+**Merge with main (2026-12-27).** Lanes 13-F, 13-H, the library lane, 13-D and 13-G (pull requests 80, 76, 82, 77 and 78) are merged in. A page can now have a title without a number over it, and the mark of a hit in a title starts from the title itself (unit test). The page views now have a drop cap, which no mark of a hit covered: a hit on the first words of a chapter has a mark behind the large letter too, in the size of the letter, and the letter takes the ink of the hit. Seen in captures of a `page-views` build, not covered by an automatic test. The owner allowed the merge of the pull requests of the remaining milestones once their checks pass (2026-12-27).
+
+**A check that was too early.** The window smoke read the height of the open bar before the frame that gives it one. It failed in three CI jobs ([one](https://github.com/paolo-santucci/stesura/actions/runs/52036205871/job/160894993148)), never here; it now waits for the frame. The release build passed it here three times in a row.
+
+**Length of the keyboard smoke.** With the steps of Find the run of the `cards` and `page-views` build reached 60.0 s in CI, over its limit of 60 s ([job](https://github.com/paolo-santucci/stesura/actions/runs/52036205871/job/160894993155)). The limit stays. The steps of Find wait for two saves instead of four, and the keys of the fixture are checked on the report of the whole run instead of after a wait of 2 s, which also finds a later action. Here the same run went from 57.3 to 54.3 s (debug build).
+
+**Next step.** The other lanes of Milestone 13.
+
+## Milestone 13-E mockup check (2026-12-26)
+
+**Means of capture.** `tests/capture_mockups.py --only 10` on the debug build in the development container: Xvfb, 1440 x 900, dark scheme, compared by eye. The bar was also captured at 360 x 640 in English and in Italian and at 1024 x 600, light scheme, and mockup 15 again with the bar closed.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 10 | CANON GAP | Regions, order, labels, the number in the field, the two rows and the pressed search button match. One more button, the menu Search Options (Match Case, Whole Words), which the scope asks for and the mockup does not have; decision of 2026-12-26, assumed. The accent is that of the system, as the bible asks. In the continuous view the mark is as high as the line, not as the letters. Captured again after the merge of main on 2026-12-27, with the page font of lane 13-F: the same result. The drop cap is not in the continuous page, a limit of that lane; the page views have it |
+
+## Milestone 13, lane 13-F: the size of the interface and the zoom of each view (2026-12-26)
+
+Requirement IDs: OPT-02, OPT-04, EDT-06, OUT-02. Closes two of the points that the checkpoint of lanes 13-F and 13-H lists as not done.
+
+**Changes.**
+- *Interface Size.* Preferences, General: 90, 100, 110, 125 or 150 % of the text size of the system, kept on the computer (`page-look.toml`). `src/ui/interface_size.rs` multiplies the resolution of the type that GTK has from the system, so every window and dialog follows at once.
+- *Zoom of each view.* `src/ui/view_zoom.rs` keeps one zoom for Notes, Structure and Darlings each, beside the one that each page layout has. The zoom keys and buttons act on the view on screen. The next book opens with the same zooms (`window.toml`).
+- *Large text.* The sheet of the continuous page, its margins and the space of the chapter heads now follow the text scale, like the page views. Before, at 150 % the title of a chapter touched the first line; the text size of the system had the same effect. The capture at 150 % showed it.
+- *One file, several writers.* `DeviceSettings::change_window_layout` reads, changes and writes under one lock, so a book that closes no longer puts back what another part of the application wrote, such as the zoom of the library (LIB-06, lane 13-C).
+
+**Decisions assumed** (reversible, `CANON GAP` in the design bible): the five sizes and their place; the page grows with the interface, as it does with the text size of the system; the cards have the zoom of Structure, between 50 and 150 %.
+
+**Evidence.** Development container, debug build, synthetic data. Core tests 1120 plus 4 integration tests and 459 application unit tests with `cards,page-views`, 0 failed. The application smoke and the keyboard smoke of the default, `cards`, `fixture` and `page-views` builds; each application smoke equals its golden file apart from the accessibility line. Clippy with `-D warnings`, rustfmt and the Python contract tests. New checks in the smoke: each view keeps its own zoom and the next book has the same; a size chosen in Preferences changes the resolution, and 100 % gives back that of the system. They were written with the code and not seen to fail for the lack of it. Before the merge of the library lanes (PR #76), CI passed on `1a94456`. After it, on 27 December 2026: 1162 core tests plus 4 integration tests and 466 application unit tests, Clippy for three builds, and the application smoke of the default, `cards` and `fixture` builds passed here; on this commit, `537ac74`, every job of CI passed too, the `page-views` smoke included, which here ran out of its 150 seconds on a slow machine. Then PR #82 was merged in. Not run here: the Flatpak, the release profile, real GNOME, Orca.
+
+**Mockup check.** No mockup shows the General page: recorded as "no mockup". `tests/capture_mockups.py --only preferences-general` captured it from the debug build under Xvfb, and it was looked at. Mockup 22 was captured again and has not changed.
+
+**Limits.** While the size is not 100 %, a change of the text size in the system settings is taken at the next start or at the next choice in Preferences. The first start and the page of a missing library, which come before the main window, keep the size of the system.
+
+**Open: a crash of the smoke in CI.** Three application smokes ended with a segmentation fault (exit code 139): the Italian one on `6082922`, and those of `cards` and `page-views` on `819d603`. The log of the first shows every scenario passed and the crash while the process was closing; those of the other two do not say where. The other 40 or so smokes of this branch in CI passed, on the same code too. In the development container it never happened: about 60 whole smokes, some 600 runs of the last scenarios and 480 short ones, eight with freed memory filled with garbage. The cause is not known. `.github/crash-trace.sh` now makes CI print the stack of every thread when a smoke crashes; the next crash is to be read there.

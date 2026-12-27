@@ -32,6 +32,8 @@ src/ui/corner_status.rs
 src/ui/darling_tools.rs
 src/ui/error_text.rs
 src/ui/failure_text.rs
+src/ui/find_bar.rs
+src/ui/find_tools.rs
 src/ui/go_to.rs
 src/ui/hosts/slots.rs
 src/ui/library_dir.rs

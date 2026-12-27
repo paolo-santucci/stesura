@@ -4,13 +4,13 @@ A Stesura book is a folder of plain-text files. The prose is Markdown and the
 information about it is TOML, so you can read, search, back up and convert a
 book without Stesura.
 
-> **Status: implemented in the development code, CI not yet observed.** This page
-> describes format version 2 as approved in ADR-15 ([`DEVELOPMENT.md`](../DEVELOPMENT.md))
-> on 2026-12-22. The code on the ADR-15 rework branch reads and writes it and passes
-> its local gates (see the M4 rework checkpoint in `DEVELOPMENT.md`); exact-SHA CI
-> is pending. Until Milestone 13 closes the format can change without notice or
-> migration: do not keep real manuscripts in it. From then on it is frozen, and every
-> later change converts the books by itself after a backup (owner, 2026-12-26). If this page and ADR-15 disagree, ADR-15 decides.
+> **Status: frozen at the end of Milestone 13 (2026-12-27).** This page describes
+> format version 2, approved in ADR-15 and its first amendment
+> ([`DEVELOPMENT.md`](../DEVELOPMENT.md)). A book written in it stays readable: every
+> later change of the format converts the books by itself, after a backup (owner,
+> 2026-12-26). The syntax of footnotes, alignment and LitRPG boxes is part of the frozen
+> format, although the features come with Milestone 14. If this page and ADR-15
+> disagree, ADR-15 decides.
 
 ## The library folder
 
@@ -174,6 +174,31 @@ italic. Four or more stars in a row, a star next to a space (`* a*`) and an
 unclosed `**` are not marks, so they are kept as they are. An edit that would
 put two bold runs, or two italic runs, side by side, or italic around nothing but
 bold, is refused rather than rewritten.
+
+### Footnotes, alignment and LitRPG boxes
+
+These three have their final spelling, but Stesura cannot create or lay them out yet:
+the features come with Milestone 14.
+
+| Element | Written as |
+|---|---|
+| Footnote | `^[text of the note]`, inside the sentence, where its number goes |
+| Alignment of a paragraph | `[text]{.left}`, `{.center}`, `{.right}` or `{.justify}` around the whole paragraph |
+| LitRPG box | A code block that opens with three backticks, a space and `litrpg`, and closes with three backticks |
+
+- **Footnote.** The text is one paragraph with the marks of the prose; `[` and `]` in it
+  are escaped. The number is never stored.
+- **Alignment.** A paragraph has one of these or `.flush`, never two. The alignment of
+  the whole book is `alignment` under `[book]` in `book.toml`, with one of the same four
+  words; when it is missing the prose is justified.
+- **LitRPG box.** The text between the backticks is literal: spaces, columns and blank
+  lines stay, and nothing is escaped. If a line of the box starts with three or more
+  backticks, the fence is one backtick longer than that line.
+
+Until Milestone 14 Stesura keeps the marks byte for byte. A footnote is shown read-only,
+and the text of an aligned paragraph can be edited. A box is not recognised as one piece
+yet: it is divided at its blank lines, and a part that looks like a paragraph or a break
+is treated as one. Do not edit a chapter that has such a box in Stesura before then.
 
 ### Sections
 

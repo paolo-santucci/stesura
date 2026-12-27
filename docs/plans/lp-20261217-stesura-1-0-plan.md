@@ -692,7 +692,7 @@ mockups: all delivered
 **Phase transition criteria**:
 - [ ] MC-01 — A revised LP-spec details Phase 13 with first-test feedback incorporated, and portal file access (LIB-06, PKG-04) is validated first (R-19).
 - [ ] MC-02 — Every FR-31 requirement has a passing gate recorded in `DEVELOPMENT.md`.
-- [ ] MC-04 — The file format is frozen: footnotes, alignment, LitRPG boxes and page kinds have their syntax (ADR-15 amendment approved by the owner), and `docs/FILE-FORMAT.md` says that every later change converts the books after a backup.
+- [x] MC-04 — The file format is frozen: footnotes, alignment, LitRPG boxes and page kinds have their syntax (ADR-15 amendment approved by the owner), and `docs/FILE-FORMAT.md` says that every later change converts the books after a backup.
 - [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md` for the mockups of this milestone, with the means of capture; each deviation is fixed or logged as a `CANON GAP`.
 
 **SP generation brief**:

@@ -188,6 +188,18 @@ const GOLDENS: &[(&str, &str)] = &[
         "foreign_nested_span.md",
         include_str!("../../tests/golden/chapters/foreign_nested_span.md"),
     ),
+    (
+        "alignment.md",
+        include_str!("../../tests/golden/chapters/alignment.md"),
+    ),
+    (
+        "foreign_inline_footnote.md",
+        include_str!("../../tests/golden/chapters/foreign_inline_footnote.md"),
+    ),
+    (
+        "foreign_litrpg_box.md",
+        include_str!("../../tests/golden/chapters/foreign_litrpg_box.md"),
+    ),
 ];
 
 /// Modelled goldens: the source is parsed without any unknown node and shows
@@ -211,10 +223,11 @@ const MODELLED: &[(&str, &str)] = &[
     ("first_section_marker.md", "section:first-marked"),
     ("unmarked_break.md", "block:break-unmarked"),
     ("placeholder_empty.md", "inline:placeholder-empty"),
+    ("alignment.md", "inline:span"),
 ];
 
 /// Number of goldens that pin one preserved foreign syntax each.
-const FOREIGN_GOLDEN_COUNT: usize = 15;
+const FOREIGN_GOLDEN_COUNT: usize = 17;
 
 /// Strings no golden may hold: the first-text spelling of a section marker and the
 /// vocabulary of the sidecar that ADR-15 removed. The removed words are spelled in

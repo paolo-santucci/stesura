@@ -2752,13 +2752,25 @@ Requirement IDs: FR-31, MC-04 (LP Milestone 13), T-5; ADR-15 and its first amend
 
 **What the freeze asks of later work.** A build that needs another format raises `schema_version`, makes a backup and converts. No such conversion exists yet, because there is nothing to convert: the first change that needs one brings it. Milestone 14 adds the features on the syntax above, which needs no conversion.
 
-**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece.
+**Known limit.** Until Milestone 14 a LitRPG box is divided at its blank lines, and a part that looks like a paragraph or a break is treated as one. An unedited box stays byte for byte, but an edit of the chapter could put a section marker inside it. Stesura cannot create a box, so only a file written elsewhere has one. The format page warns of it, and the feature must read the box as one piece. (Fixed on 27 December 2026, see the next checkpoint.)
 
 **Evidence.** Development container, debug build: the core tests, Clippy on the core crate, rustfmt and the documentation tests pass. The golden chapters passed at the first run, because the codec already kept these forms: they guard the format, they did not drive a change. CI passed on `480432a`, before pull requests 79 and 81 were merged in. No mockup is concerned.
 
 **Open in Milestone 13.** MC-01 to MC-03 as the plan lists them, and the owner's check of Milestone 12 on real GNOME.
 
 **Next step.** The review of the open criteria of Milestone 13, then Milestone 14.
+
+## Milestone 14: a fenced block is read as one piece (2026-12-27)
+
+Requirement IDs: DAT-02, MOD-05, NFR-03; ADR-15, first amendment, point 3. It closes the known limit of the checkpoint above, before the first module of wave 14-1.
+
+**Changes.**
+- `markdown/segments.rs` cuts a body into the source of its blocks. The blank lines between the two fences of a code block belong to the block, so a LitRPG box, or any other fenced block, is one read-only piece: no part of it is read as prose, a break or a section marker, and no edit can write among its lines. A fence that is never closed is text, as Pandoc reads it.
+- `Body::new` refuses a body in which a fence left open in one unknown block would be closed by a later one. Only joining or moving text that already holds such a stray fence can make one, and the edit is refused with nothing changed.
+
+**Evidence.** Development container, debug build: the 1256 core tests and the 3 long-book tests pass, with Clippy on the core crate and rustfmt. The two golden boxes now agree with Pandoc 3.15 block for block, and left the list of samples compared loosely. The property test of the codec failed on two bodies with stray fences, which led to the second change. The whole application is checked by CI on the pull request.
+
+**Next step.** The Footnotes module of wave 14-1.
 
 ## Milestone 14, wave 14-1: Focus Mode and typewriter scrolling (2026-12-27)
 

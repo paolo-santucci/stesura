@@ -7,6 +7,7 @@
 
 use super::demote::{demote_inlines, Seen};
 use super::inline::parse_inline;
+use super::segments::segments;
 use crate::document::model::{
     Block, Body, ChapterDocument, LineEnding, Paragraph, ParagraphStyle, SectionId, SectionMark,
     UnknownBlock, Verse,
@@ -15,7 +16,8 @@ use uuid::Uuid;
 
 /// Parses a body (a chapter, note or Darling file) into blocks.
 ///
-/// The source is split on `"\n\n"` into segments, one per block. One final
+/// The source is cut at its blank lines into [segments], one per block; the blank
+/// lines of a fenced code block, such as a LitRPG box, stay inside it. One final
 /// `"\n"` that is not part of a separator is stripped first and recorded as
 /// [LineEnding::Newline]. Each segment is classified by [classify] (spec 5.2.2,
 /// rules 1 to 6); a segment the grammar does not model becomes an unknown block.
@@ -62,9 +64,9 @@ fn parse_with(source: &str, seen: &mut Seen, sections: bool) -> Body {
     let (text, ending) = split_final_newline(source);
     let mut first_section = SectionMark::Unmarked;
     let mut blocks: Vec<Block> = Vec::new();
-    // str::split never yields zero segments. Each segment adds one block, except
+    // There is always one segment at least. Each segment adds one block, except
     // a marker that is folded into the section it marks.
-    for (index, segment) in text.split("\n\n").enumerate() {
+    for (index, segment) in segments(text).into_iter().enumerate() {
         match classify(segment, sections) {
             Shape::Marker(id) if index == 0 => first_section = SectionMark::Marked(id),
             Shape::Marker(id) => match blocks.last_mut() {
@@ -437,6 +439,23 @@ mod tests {
     fn multi_line_segment_is_one_unknown_block() {
         assert_eq!(blocks("a\nb"), vec![unknown("a\nb")]);
         assert_eq!(blocks("| a\nb"), vec![unknown("| a\nb")]);
+    }
+
+    /// A LitRPG box is one unknown block, whatever its lines look like, so nothing in
+    /// it is read as prose, a break or a marker, and no edit can write in it.
+    #[test]
+    fn a_fenced_block_is_one_unknown_block_with_its_blank_lines() {
+        let boxed = format!("``` litrpg\nHP: 10\n\n***\n\n{}\n\nMP: 5\n```", marker(ID));
+        let source = format!("prima\n\n{boxed}\n\ndopo\n");
+        assert_eq!(
+            blocks(&source),
+            vec![text_para("prima"), unknown(&boxed), text_para("dopo")]
+        );
+        assert_round_trips(&source);
+        assert_eq!(
+            parse_item_body(&boxed).blocks().to_vec(),
+            vec![unknown(&boxed)]
+        );
     }
 
     #[test]

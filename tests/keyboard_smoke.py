@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|more-exports|page-views|poetry|cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -1086,6 +1086,58 @@ def poetry_steps(keys, library):
     wait_for_text(keys.report, library, "Beta")
 
 
+def litrpg_steps(keys, library):
+    """A paragraph made a box from the menu, and a box opened while writing (EDT-10)."""
+    lines = keys.press(
+        "F10 opens the menu for LitRPG Box", "F10", "focus header-bar", "menu *", visible=False,
+    )
+    for key in menu_keys(last_menu_line(lines, "F10"), "win.litrpg-box"):
+        send_key(key)
+    keys.press("Return makes a box", "Return", "focus editor", visible=False)
+    wait_for_text(keys.report, library, "``` litrpg\nBeta\n```")
+    keys.act("win.undo", "ctrl+z")
+    keys.press("Return starts a paragraph", "Return", visible=False)
+    keys.type("two brackets open a box", "[[HP 10")
+    wait_for_text(keys.report, library, "``` litrpg\nHP 10\n```")
+
+
+def vim_steps(keys, library, features):
+    """Vim keys turned on for this computer, commands and writing, then off (EDT-09)."""
+    switch_vim_keys(keys, library, features, True)
+    keys.type("open a line and write in it", "oGamma", "status saved")
+    wait_for_text(keys.report, library, "Gamma")
+    keys.press("Escape goes back to Normal", "Escape", visible=False)
+    keys.type("the start of the book, and a letter taken out", "ggx", "status saved")
+    wait_for_book(keys, "ggx", lambda: not chapters_hold(library, "Alpha"))
+    keys.type("Undo", "u", "status saved")
+    wait_for_book(keys, "u", lambda: chapters_hold(library, "Alpha"))
+    switch_vim_keys(keys, library, features, False)
+    keys.type("the letters write again", "ggx", "status saved")
+    wait_for_text(keys.report, library, "ggx")
+
+
+def chapters_hold(library, text):
+    """Whether a chapter of any book has `text`."""
+    files = library.glob("books/*/manuscript/*.md")
+    return any(text.encode() in path.read_bytes() for path in files)
+
+
+def switch_vim_keys(keys, library, features, turned_on):
+    """Space on the last switch of the Features page. The choice is one of the computer."""
+    open_features_page(keys)
+    # In a list of one row End takes the focus away from it.
+    if len(features) > 1:
+        keys.press("End goes to the last module", "End", visible=False)
+    keys.press("Space switches the Vim keys", "space", visible=False)
+    wanted = f"vim_keys = {str(turned_on).lower()}"
+    settings = library.parent / "config"
+    wait_for_book(
+        keys, wanted,
+        lambda: any(wanted in path.read_text(encoding="utf-8") for path in settings.rglob("page-look.toml")),
+    )
+    keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
+
+
 def chapter_notes_steps(keys, library, features):
     """The page of a chapter, then that of the book, and back (NOT-01)."""
     notes, *_ = view_keys("fixture" in features)
@@ -1102,14 +1154,19 @@ def chapter_notes_steps(keys, library, features):
     keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
 
 
-def turn_off_module(keys, library, name):
-    """Space turns off the module of the first switch in the Features page of Preferences."""
+def open_features_page(keys):
+    """Preferences on Features, with the focus on the switch of the first module."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
     # The dialog opens on General, with the focus on its button in the switcher.
     keys.press("Right to Page", "Right", visible=False)
     keys.press("Right to Features", "Right", visible=False)
     keys.press("Space shows Features", "space", visible=False)
     keys.press("Tab to the switch", "Tab", "focus *", visible=False)
+
+
+def turn_off_module(keys, library, name):
+    """Space turns off the module of the first switch in the Features page of Preferences."""
+    open_features_page(keys)
     keys.press(f"Space turns {name} off", "space", visible=False)
     settings = library / "library.toml"
     wait_for_book(
@@ -1322,6 +1379,20 @@ def poetry_part(keys, library, _features):
     leave_book(keys)
 
 
+def litrpg_part(keys, library, _features):
+    """Boxes, from the menu and while writing."""
+    open_two_chapters(keys)
+    litrpg_steps(keys, library)
+    leave_book(keys)
+
+
+def vim_part(keys, library, features):
+    """Commands with plain letters, on and off."""
+    open_two_chapters(keys)
+    vim_steps(keys, library, features)
+    leave_book(keys)
+
+
 def chapter_notes_part(keys, library, features):
     """Notes of a chapter and of the book."""
     open_two_chapters(keys)
@@ -1344,6 +1415,8 @@ PARTS = (
     ("menus", menus_part, None),
     ("footnotes", footnotes_part, "footnotes"),
     ("poetry", poetry_part, "poetry"),
+    ("litrpg", litrpg_part, "litrpg"),
+    ("vim-keys", vim_part, "vim-keys"),
     ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),
     ("page-views", page_views_part, "page-views"),

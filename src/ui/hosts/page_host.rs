@@ -19,6 +19,7 @@ use super::ordered::{Keyed, Ordered};
 use super::{HostError, Owner};
 use crate::ui::page_area::PageArea;
 use crate::ui::page_surface::PageSurface;
+use crate::ui::passage_clipboard::PasteAsHandler;
 
 /// The window action that chooses a layout; its parameter and state are the id.
 const PAGE_LAYOUT_ACTION: &str = "page-layout";
@@ -39,6 +40,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,
     /// Puts the text of the clipboard at the caret, or says why there is none.
     pub(in crate::ui) paste: Rc<dyn Fn(Result<String, glib::Error>)>,
+    /// Pastes a text of the clipboard at the caret in another way than the usual one.
+    pub(in crate::ui) paste_as: PasteAsHandler,
     /// Asks for the title of a chapter; the area is that of its heading.
     pub(in crate::ui) rename: Rc<dyn Fn(Uuid, gdk::Rectangle)>,
     /// Takes the sketch of a section off the page.

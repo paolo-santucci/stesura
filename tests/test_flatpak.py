@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 # The optional modules of a shipped build, each off until the author turns it on
 # (FR-20). The test-only fixture is never one of them.
-SHIPPED_FEATURES = "cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry"
+SHIPPED_FEATURES = "cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys"
 RELEASE_BUILD = f"cargo build --frozen --release --features {SHIPPED_FEATURES}"
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [

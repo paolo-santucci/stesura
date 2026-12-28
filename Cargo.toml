@@ -60,6 +60,11 @@ footnotes = ["stesura-core/footnotes"]
 focus-mode = ["stesura-core/focus-mode"]
 # Goals and sprints: word goals, daily words and sprints. Shipped, off until enabled.
 goals = ["stesura-core/goals"]
+# LitRPG boxes (EDT-10): the keys and the command that write one. Shipped, off until
+# enabled; every build shows them.
+litrpg = ["stesura-core/litrpg"]
+# Vim keys on the page (EDT-09). Shipped, off until enabled.
+vim-keys = ["stesura-core/vim-keys"]
 # More Exports (EXP-01): Markdown, web page and plain text. Shipped, off until enabled.
 more-exports = ["stesura-core/more-exports"]
 

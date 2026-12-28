@@ -21,6 +21,8 @@ mod goals;
 mod hosts;
 pub(super) mod keyboard;
 mod launch;
+#[cfg(feature = "litrpg")]
+mod litrpg;
 mod locale_check;
 #[cfg(feature = "more-exports")]
 mod more_exports;
@@ -41,6 +43,8 @@ mod snapshots;
 mod spelling;
 mod start;
 mod structure;
+#[cfg(feature = "vim-keys")]
+mod vim_keys;
 
 use super::window::{build_window_with, Workspace};
 use adw::prelude::*;
@@ -172,6 +176,10 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     page_views::run_all();
     #[cfg(feature = "focus-mode")]
     focus_mode::run_all();
+    #[cfg(feature = "litrpg")]
+    litrpg::run_all();
+    #[cfg(feature = "vim-keys")]
+    vim_keys::run_all();
     #[cfg(feature = "goals")]
     goals::run_all();
     #[cfg(feature = "more-exports")]

@@ -69,6 +69,9 @@ Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark d
 | `mark.placeholder.radius` | 2 px | |
 | `mark.unresolved` | `#c0392b` (5.2:1 on Paper) | Left edge of unresolved stickies in lists; always with the word or icon for "unresolved". |
 | `mark.footnote` | superscript numeral, `page.ornament`, 0.68 × body size, raised by 0.4 em | Arabic, through the whole book. It never makes its line higher, and stays on the line of the word before it. |
+| `mark.box` | fill `page.ink` at 4 %, 1 px edge of `page.ink-muted` at 60 %, radius 2 px, 16 px and 12 px inside, 1.1 × `type.box` over and under | The frame of a LitRPG box. High contrast: no fill, the edge in the whole ink. |
+| `mark.mode` | 1 px outline in the colour of the text, radius 6 px, 1 px and 8 px inside, bold caption | The mode of the Vim keys in the corner. Never dims. |
+| `mark.block-caret` | `page.ink` over the character, the letter in the colour of the sheet | Normal and the visual modes of the Vim keys. As high as the line; the selection keeps its own colour beside it. |
 | `mark.nb-space` | `page.ink` at 15 % (22 % in Night) | Behind a non-breaking space or hyphen, as wide as the character; a 1 px tick where a soft hyphen or a very narrow space is. Only when the option is on (OPT-02), never in a file or an export. |
 | `mark.search-hit` | system selection colour at 40 %, current hit at 100 % with white letters | In titles too. On a drop cap the mark is as high as the large letter. High contrast: ink and sheet change places, on the current hit alone; the others keep the 40 %. |
 | `mark.removed` | `page.ornament` at 20 % behind the word, and a double underline in `page.ornament` | A word of a snapshot that the book no longer has (STO-09, 6.7). The double line tells it without colour, and apart from the underline and strikethrough of the author. Values assumed, 26 December 2026. |
@@ -95,6 +98,7 @@ Bundled fonts are OFL or GUST-licensed and listed in the SEC-02 audit. Defaults 
 | `type.scene-break` | three asterisks on one line, `* * *`, centred, in `page.ornament`, 1.5 em above and below |
 | `type.screenplay` | Courier Prime 12 pt equivalent, industry layout (SCR) |
 | `type.mono` | IBM Plex Mono (LitRPG boxes, code-like inserts) |
+| `type.box` | `type.mono` at 0.82 × body size, lines of 1.6 em, no indent, left-aligned, never hyphenated |
 | `type.footnote` | body font, 0.8 × body size, lines of 1.2 em of the body (the words of a footnote under the text) |
 | `type.note` | body font, italic, 0.82 × body size (notes and sticky text on the page) |
 
@@ -520,7 +524,9 @@ The General page has the group Backups after Spelling (STO-06). Its description 
 These rules come from the mockups and from the talks with the lanes that build them. Tokens are those of sections 4 and 5. A feature that is not built yet stays absent.
 
 - **LitRPG (EDT-10; 36, 37).** "LitRPG Box" is a check item of Format, after Poetry.
-- **Vim keys (EDT-09; 38, 39, 46, 47).** The mode is an outlined label before "Ch. 3 · 42 %"; in a narrow window it leads the subtitle of the header. It is the one part of the corner status that never dims, because a mode must always show its state (NAT-02). Normal has a block caret.
+- **Vim keys (EDT-09; 38, 39, 46, 47).** The mode is an outlined label before "Ch. 3 · 42 %"; in a narrow window it leads the subtitle of the header. It is the one part of the corner status that never dims, because a mode must always show its state (NAT-02). Normal has a block caret. The other keys are in two more groups, "Vim Keys: Scrolling and Finding" and "Vim Keys: Editing". The switch in Features is kept for the computer and not for the library.
+<!-- CANON GAP (mockup 46): the search of `AdwShortcutsDialog` shows the rows found in one list, without the headings of their groups. Decision: 2026-12-28, assumed: the standard dialog stays; without a search the groups have their headings. -->
+<!-- CANON GAP (mockup 47): `AdwWindowTitle` dims its whole subtitle. Decision: 2026-12-28, assumed: the mode is told apart by its weight, not by a brighter colour. -->
 - **Import of a manuscript (IMP-01, IMP-02; 48 to 54).** Nothing is written before Import. The preview says how the chapters were found, lists every page found and, under "Needs a Look", only what is there. A file that cannot be read gives an `AdwAlertDialog`. "Import Chapters…" belongs to More Exports and is one Undo step.
 - **Export (EXP-01 to EXP-06; 55, 56, 73 to 75).** One dialog, with radio rows; it opens on the last format used. The PDF row is absent where Typst is missing. More Exports adds the group More Formats. "Agents and Printers" has a row for Manuscript Format and one for Paperback for KDP, each a page of the same dialog. "Export…" inside the preview goes straight to the PDF.
 - **Email Draft to Myself (EXP-07; 76).** Ctrl+E and the main menu. The author sends the message from their own mail application.

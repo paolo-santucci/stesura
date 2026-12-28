@@ -10,6 +10,7 @@ use std::ops::Range;
 use gtk::gdk;
 use gtk::prelude::*;
 
+use super::display_lines;
 use super::manuscript_view::ManuscriptView;
 use super::page_glide::Travel;
 use super::page_place::REVEAL_MARGIN;
@@ -67,6 +68,26 @@ pub(super) trait PageSurface {
     /// Keeps the line of the caret at one height of the window while the author
     /// writes and moves with the keys, or stops.
     fn hold_line(&self, holds: bool);
+
+    /// Shows the caret as a block over a character, or as a line between two.
+    fn set_block_caret(&self, is_block: bool);
+
+    /// The buffer offset `by` lines of the page under `from`, or over it for a negative
+    /// number, as near as can be to `column`, and the column that was kept: that of
+    /// `from` for `None`. The column has a meaning only for the next call. A step past
+    /// the first or the last line of the book ends on it.
+    #[cfg_attr(
+        not(feature = "vim-keys"),
+        allow(dead_code, reason = "only the Vim keys move by the lines of the page")
+    )]
+    fn step_lines(&self, from: i32, by: i32, column: Option<f64>) -> (i32, f64);
+
+    /// How many lines of the text the window holds, and at least one.
+    #[cfg_attr(
+        not(feature = "vim-keys"),
+        allow(dead_code, reason = "only the Vim keys move by the lines of the page")
+    )]
+    fn window_lines(&self) -> i32;
 
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
@@ -126,6 +147,18 @@ impl PageSurface for ManuscriptView {
 
     fn hold_line(&self, holds: bool) {
         ManuscriptView::hold_line(self, holds);
+    }
+
+    fn set_block_caret(&self, is_block: bool) {
+        ManuscriptView::set_block_caret(self, is_block);
+    }
+
+    fn step_lines(&self, from: i32, by: i32, column: Option<f64>) -> (i32, f64) {
+        display_lines::step(self.upcast_ref(), from, by, column)
+    }
+
+    fn window_lines(&self) -> i32 {
+        display_lines::in_window(self.upcast_ref())
     }
 
     fn heading_area(&self, index: usize) -> Option<gdk::Rectangle> {

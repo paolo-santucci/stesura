@@ -77,9 +77,11 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
+    feature = "litrpg",
     feature = "more-exports",
     feature = "page-views",
-    feature = "poetry"
+    feature = "poetry",
+    feature = "vim-keys"
 )))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
@@ -277,9 +279,11 @@ pub(super) fn run() {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
-        feature = "poetry"
+        feature = "poetry",
+        feature = "vim-keys"
     )))]
     without_modules(&app);
     #[cfg(feature = "fixture")]

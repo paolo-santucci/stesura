@@ -30,12 +30,16 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::poetry::UI,
     #[cfg(feature = "goals")]
     super::goals::UI,
+    #[cfg(feature = "litrpg")]
+    super::litrpg::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
     #[cfg(feature = "focus-mode")]
     super::focus_mode::UI,
     #[cfg(feature = "more-exports")]
     super::more_exports::UI,
+    #[cfg(feature = "vim-keys")]
+    super::vim_keys::UI,
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];

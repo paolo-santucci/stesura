@@ -49,15 +49,18 @@ use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, gio, glib, graphene, gsk};
 
+use super::block_caret;
+use super::box_frame;
 use super::break_marks;
 use super::chapter_heads::head_reserve;
 use super::format_tags::{
-    apply_metrics, apply_search_look, poetry_margins, TagMetrics, CHAPTER_GAP, POETRY,
+    apply_metrics, apply_search_look, box_margins, poetry_margins, TagMetrics, CHAPTER_GAP, LITRPG,
+    POETRY,
 };
 use super::look;
 use super::page_glide::{PageGlide, Travel};
 use super::page_theme::{self, Color, Desk, PageTheme};
-use super::selection_rows::{selection_rows, text_rows, TextRow};
+use super::selection_rows::{leading, text_rows, TextRow};
 use super::sheet_fill::{self, FillSizes};
 use super::sheet_geometry::{self, LineExtent, SheetMetrics, SheetRect};
 use super::typewriter;
@@ -91,6 +94,8 @@ struct ChapterPlace {
 /// What stands on the paper under the last line of a chapter, from the top.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum EndSpace {
+    /// The frame of a LitRPG box, below its last line. The view finds it by itself.
+    Box,
     /// The sketch of its last section.
     Sketch,
     /// Its footnotes.
@@ -98,7 +103,7 @@ pub(super) enum EndSpace {
 }
 
 impl EndSpace {
-    const COUNT: usize = 2;
+    const COUNT: usize = 3;
 }
 
 /// A chapter the view was asked to show.
@@ -247,6 +252,8 @@ mod imp {
         pub(super) layout_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
         /// The space a note takes under the text of each chapter; none past its end.
         pub(super) end_spaces: RefCell<[Vec<i32>; EndSpace::COUNT]>,
+        /// The last line of the book is an empty line of a LitRPG box.
+        pub(super) ends_in_open_box: Cell<bool>,
         /// True while that idle is queued, so many changes make one call.
         pub(super) layout_queued: Cell<bool>,
         /// The chapter to bring into view, until its sheet is there, and when to
@@ -266,6 +273,8 @@ mod imp {
         pub(super) holds_line: Cell<bool>,
         /// Set by what moves the line, until GTK has laid the text out.
         pub(super) due_line: Cell<Option<DueLine>>,
+        /// The caret is a block over a character.
+        pub(super) block_caret: Cell<bool>,
         /// The last thing the author did was to point: the caret goes where they
         /// clicked, and the page must not run away under the pointer.
         pub(super) is_pointing: Cell<bool>,
@@ -282,6 +291,7 @@ mod imp {
                 vadjustment: RefCell::default(),
                 layout_listeners: RefCell::default(),
                 end_spaces: RefCell::default(),
+                ends_in_open_box: Cell::new(false),
                 layout_queued: Cell::new(false),
                 wanted_chapter: Cell::new(None),
                 glide: PageGlide::default(),
@@ -291,6 +301,7 @@ mod imp {
                 focus: UnitFocus::default(),
                 holds_line: Cell::new(false),
                 due_line: Cell::new(None),
+                block_caret: Cell::new(false),
                 is_pointing: Cell::new(false),
             }
         }
@@ -396,6 +407,20 @@ mod imp {
         /// A system style setting (font, icon theme, DPI) changed: redraw the
         /// sheets and re-read the margins. Theme changes of libadwaita itself
         /// arrive through the style manager handlers of `constructed`.
+        /// The page once, and the block of the caret over it when there is one.
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            if !self.shows_block() {
+                self.parent_snapshot(snapshot);
+                return;
+            }
+            let page = gtk::Snapshot::new();
+            self.parent_snapshot(&page);
+            if let Some(page) = page.to_node() {
+                snapshot.append_node(&page);
+                block_caret::paint(snapshot, &page, &self.block_area(), &self.theme.get());
+            }
+        }
+
         fn system_setting_changed(&self, setting: &gtk::SystemSetting) {
             self.parent_system_setting_changed(setting);
             self.apply_layout();
@@ -438,6 +463,7 @@ mod imp {
         fn snapshot_layer(&self, layer: gtk::TextViewLayer, snapshot: gtk::Snapshot) {
             if layer == gtk::TextViewLayer::BelowText {
                 self.paint_desk_and_sheets(&snapshot);
+                self.paint_boxes(&snapshot);
                 self.paint_selection(&snapshot);
                 if let Some(colour) = self.theme.get().break_mark_colour() {
                     break_marks::paint(self.obj().upcast_ref(), &snapshot, &colour);
@@ -466,6 +492,9 @@ mod imp {
                 if let Some(view) = weak.upgrade() {
                     let imp = view.imp();
                     imp.glide.land();
+                    if imp.block_caret.get() {
+                        view.queue_draw();
+                    }
                     let at_once = |wanted| Wanted {
                         travel: Travel::AtOnce,
                         ..wanted
@@ -750,6 +779,7 @@ mod imp {
             };
             // The iterators stay valid: tags do not change the text.
             let starts = self.start_iters();
+            self.sync_box_spaces(&starts);
             let last_is_empty =
                 starts.len() > 1 && starts.last() == Some(&view.buffer().end_iter());
             self.last_is_empty.set(last_is_empty);
@@ -772,6 +802,35 @@ mod imp {
                 }
             }
             self.sheets_settled.set(is_settled);
+        }
+
+        /// Keeps the paper under each chapter that a LitRPG box ends free for its frame.
+        /// Set in place: the sheets of this very pass count with it.
+        fn sync_box_spaces(&self, starts: &[gtk::TextIter]) {
+            let pad = self.tag_metrics().box_pad_px().round() as i32;
+            let ends_open = self.ends_in_open_box.get();
+            let buffer_end = self.obj().buffer().end_iter();
+            let ends = (1..=starts.len()).map(|next| {
+                let mut end = starts.get(next).copied().unwrap_or(buffer_end);
+                if next < starts.len() {
+                    end.backward_char();
+                }
+                end
+            });
+            let spaces = ends
+                .map(|end| {
+                    if box_frame::ends_chapter(&end, ends_open) {
+                        pad
+                    } else {
+                        0
+                    }
+                })
+                .collect();
+            self.end_spaces.borrow_mut()[EndSpace::Box as usize] = spaces;
+        }
+
+        pub(super) fn tag_metrics(&self) -> TagMetrics {
+            TagMetrics::new(self.theme.get().body_px, self.scale())
         }
 
         /// Scrolls to the chapter that is wanted on screen, and again until its sheet
@@ -902,12 +961,17 @@ mod imp {
             }
             let view = self.obj();
             let (left, right) = column_margins(&self.metrics(), self.scale(), width);
-            // A stanza tag replaces the view's side margins, so it carries them too.
-            if let Some(poetry) = view.buffer().tag_table().lookup(POETRY) {
-                let metrics = TagMetrics::new(self.theme.get().body_px, self.scale());
-                let (tag_left, tag_right) = poetry_margins(metrics, left, right);
-                poetry.set_left_margin(tag_left);
-                poetry.set_right_margin(tag_right);
+            // The tag of a stanza or of a box replaces the view's side margins, so it
+            // carries them too.
+            let metrics = self.tag_metrics();
+            for (name, (tag_left, tag_right)) in [
+                (POETRY, poetry_margins(metrics, left, right)),
+                (LITRPG, box_margins(metrics, left, right)),
+            ] {
+                if let Some(tag) = view.buffer().tag_table().lookup(name) {
+                    tag.set_left_margin(tag_left);
+                    tag.set_right_margin(tag_right);
+                }
             }
             if view.left_margin() == left && view.right_margin() == right {
                 return;
@@ -918,11 +982,46 @@ mod imp {
             self.queue_layout_notice();
         }
 
-        /// BelowText layer, over the sheets: the selection, line by line.
+        /// BelowText layer, over the sheets: the frames of the LitRPG boxes.
+        fn paint_boxes(&self, snapshot: &gtk::Snapshot) {
+            let view = self.obj();
+            let (theme, scale) = (self.theme.get(), self.scale());
+            let left = f64::from(view.left_margin());
+            let width = f64::from(view.width() - view.right_margin()) - left;
+            let ends_open = self.ends_in_open_box.get();
+            for (top, bottom) in box_frame::frames(view.upcast_ref(), self.tag_metrics(), ends_open)
+            {
+                let area = graphene::Rect::new(
+                    left as f32,
+                    top as f32,
+                    width as f32,
+                    (bottom - top) as f32,
+                );
+                box_frame::paint(snapshot, &theme, area, scale);
+            }
+        }
+
+        /// BelowText layer, over the boxes: the selection, line by line.
         fn paint_selection(&self, snapshot: &gtk::Snapshot) {
             let view = self.obj();
             let colour = page_theme::selection_colour(&self.theme.get(), view.has_focus());
-            for row in selection_rows(view.upcast_ref()) {
+            let Some((start, end)) = view.buffer().selection_bounds() else {
+                return;
+            };
+            let (mut start, mut end) = (start, end);
+            if self.shows_block() {
+                let cell = block_caret::cell(&view.buffer());
+                let left = block_caret::beside(
+                    start.offset()..end.offset(),
+                    cell.0.offset()..cell.1.offset(),
+                );
+                start.set_offset(left.start);
+                end.set_offset(left.end);
+                if start == end {
+                    return;
+                }
+            }
+            for row in text_rows(view.upcast_ref(), start, end) {
                 let area = graphene::Rect::new(
                     row.x as f32,
                     row.y as f32,
@@ -931,6 +1030,29 @@ mod imp {
                 );
                 snapshot.append_color(&colour, &area);
             }
+        }
+
+        /// The block shows where the thin caret would: only with the focus.
+        fn shows_block(&self) -> bool {
+            self.block_caret.get() && self.obj().has_focus()
+        }
+
+        /// The place of the block, in the coordinates of the widget.
+        fn block_area(&self) -> graphene::Rect {
+            let view = self.obj();
+            let (at, _) = block_caret::cell(&view.buffer());
+            let letter = view.iter_location(&at);
+            let space = leading(view.upcast_ref(), &at);
+            let left = letter.x().min(letter.x() + letter.width());
+            let (x, y) =
+                view.buffer_to_window_coords(gtk::TextWindowType::Widget, left, letter.y() - space);
+            let width = f64::from(letter.width().abs());
+            graphene::Rect::new(
+                x as f32,
+                y as f32,
+                block_caret::width(width, &self.theme.get(), self.scale()) as f32,
+                (letter.height() + 2 * space) as f32,
+            )
         }
 
         /// AboveText layer: the wash around the unit of Focus Mode.
@@ -1083,6 +1205,36 @@ impl ManuscriptView {
         own.sum()
     }
 
+    /// Says whether the last line of the book is an empty line of a LitRPG box, which no
+    /// tag can say.
+    pub(super) fn set_ends_in_open_box(&self, ends: bool) {
+        if self.imp().ends_in_open_box.replace(ends) != ends {
+            self.buffer_applied();
+        }
+    }
+
+    /// Whether the line of `iter` is one of a LitRPG box.
+    #[cfg_attr(
+        not(feature = "litrpg"),
+        allow(dead_code, reason = "only the LitRPG boxes ask for it")
+    )]
+    pub(super) fn is_in_box(&self, iter: &gtk::TextIter) -> bool {
+        box_frame::is_line_of_box(iter, self.imp().ends_in_open_box.get())
+    }
+
+    /// The room the frame of a LitRPG box takes under the line of `iter`, when that is
+    /// the last of one.
+    pub(super) fn box_room_below(&self, iter: &gtk::TextIter) -> i32 {
+        let imp = self.imp();
+        let is_last = box_frame::is_last_line(iter)
+            || box_frame::ends_chapter(iter, imp.ends_in_open_box.get());
+        if is_last {
+            imp.tag_metrics().box_pad_px().round() as i32
+        } else {
+            0
+        }
+    }
+
     /// The part of [`ManuscriptView::end_space`] that belongs to `owner`.
     pub(super) fn end_space_of(&self, owner: EndSpace, chapter: usize) -> i32 {
         let spaces = self.imp().end_spaces.borrow();
@@ -1130,6 +1282,13 @@ impl ManuscriptView {
         if holds {
             imp.expect_line();
         }
+    }
+
+    /// Shows the caret as a block over a character, or as a line between two.
+    pub(super) fn set_block_caret(&self, is_block: bool) {
+        self.imp().block_caret.set(is_block);
+        self.set_cursor_visible(!is_block);
+        self.queue_draw();
     }
 
     pub(super) fn is_line_held(&self) -> bool {

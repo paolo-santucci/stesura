@@ -1,7 +1,7 @@
-//! Key controller that feeds Enter presses to the gesture.
+//! Taker of keys that feeds Enter presses to the gesture.
 //!
-//! One capture-phase [`gtk::EventControllerKey`] on the page sees every key before the text
-//! view's own bindings and input method. An Enter press is classified from the
+//! The page offers it every key that nothing before took ([`Stage::Enter`]), before the
+//! text view's own bindings and input method. An Enter press is classified from the
 //! caret's paragraph ([`classify`]) and fed to [`EnterGesture`], which answers
 //! what the press must do (M6D-14, FR-38 to FR-41):
 //!
@@ -36,10 +36,12 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditOutcome, HistoryStep, Place, SessionError};
+use stesura_core::key_order::Stage;
 use stesura_core::manuscript::{BlockKind, BlockLayout, Position};
 
 use super::book_editor::BookEditor;
-use super::enter_gesture::{route, EnterAction, EnterContext, EnterGesture, EnterRoute};
+use super::enter_gesture::{EnterAction, EnterContext, EnterGesture};
+use super::page_keys::{KeyPlace, KeyPress};
 use super::{error_text, failure_text};
 
 /// Shows a step the session recorded: applies its report to the buffer and
@@ -47,11 +49,11 @@ use super::{error_text, failure_text};
 /// registry and the buffer disagree.
 pub(super) type StepRenderer = Rc<dyn Fn(&HistoryStep) -> bool>;
 
-/// The handles of the controllers connected to a page. Dropping them does not
-/// disconnect anything: the controllers belong to the page area.
+/// What connects the gesture to a page. Dropping it gives the key back; the click
+/// controller belongs to the page area.
 pub(super) struct EnterController {
-    /// The capture-phase key controller.
-    pub(super) key: gtk::EventControllerKey,
+    /// The place among the takers of the keys of the page.
+    _key: KeyPlace,
     /// The capture-phase mouse press that resets the gesture.
     pub(super) click: gtk::GestureClick,
 }
@@ -125,17 +127,17 @@ pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterCon
     });
     let area = editor.page().area.clone();
 
-    let key = gtk::EventControllerKey::new();
-    key.set_propagation_phase(gtk::PropagationPhase::Capture);
     let weak = Rc::downgrade(editor);
-    let state = shared.clone();
-    key.connect_key_pressed(move |_, keyval, _, modifiers| {
-        let Some(editor) = weak.upgrade() else {
-            return gtk::glib::Propagation::Proceed;
-        };
-        on_key_pressed(&editor, &state, keyval, modifiers)
-    });
-    area.add_controller(key.clone());
+    let (state, missed) = (shared.clone(), shared.clone());
+    let key = area.keys().add(
+        Stage::Enter,
+        move |press| {
+            let editor = weak.upgrade();
+            editor.is_some_and(|editor| takes(&editor, &state, press))
+        },
+        // Something else did the work of the key, so the count starts again.
+        move || missed.gesture.borrow_mut().reset(),
+    );
 
     // A mouse press moves the caret or starts a selection.
     let click = gtk::GestureClick::new();
@@ -177,51 +179,35 @@ pub(super) fn connect(editor: &Rc<BookEditor>, render: StepRenderer) -> EnterCon
         state.gesture.borrow_mut().reset();
     });
 
-    EnterController { key, click }
+    EnterController { _key: key, click }
 }
 
-/// Handles one key press; the result tells the controller chain whether the key
-/// is consumed.
-fn on_key_pressed(
-    editor: &Rc<BookEditor>,
-    shared: &Shared,
-    keyval: gtk::gdk::Key,
-    modifiers: gtk::gdk::ModifierType,
-) -> gtk::glib::Propagation {
-    use gtk::glib::Propagation::{Proceed, Stop};
-
+/// Handles one key press; `true` when it did the work of the key.
+fn takes(editor: &Rc<BookEditor>, shared: &Shared, press: &KeyPress) -> bool {
     shared.own_newline.set(false);
-    // Enter on a control inside the text, such as a placeholder, is its own.
-    if editor.page().area.focus_is_inside() {
+    if !is_enter_press(press.key, press.held) {
         shared.gesture.borrow_mut().reset();
-        return Proceed;
-    }
-    if !is_enter_press(keyval, modifiers) {
-        shared.gesture.borrow_mut().reset();
-        return Proceed;
-    }
-    if route(editor.page().area.is_composing()) == EnterRoute::PropagateToInputMethod {
-        return Proceed;
+        return false;
     }
     // Enter over a selection replaces it: that is typing, not the gesture.
     let buffer = editor.view().buffer();
     if buffer.has_selection() {
         shared.gesture.borrow_mut().reset();
-        return Proceed;
+        return false;
     }
     let Some((at, context)) = caret_context(editor) else {
         shared.gesture.borrow_mut().reset();
-        return Proceed;
+        return false;
     };
     let action = shared.gesture.borrow_mut().press(at, context);
     if action == EnterAction::Newline {
         shared.own_newline.set(true);
-        return Proceed;
+        return false;
     }
     if !run_command(editor, &shared.render, action, at) {
         shared.gesture.borrow_mut().reset();
     }
-    Stop
+    true
 }
 
 /// The caret as a position in its chapter, and what surrounds it. `None` when

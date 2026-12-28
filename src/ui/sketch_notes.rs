@@ -18,6 +18,7 @@ use gtk::pango;
 use gtk::prelude::*;
 use stesura_core::manuscript::SectionId;
 
+use super::format_tags::line_space;
 use super::manuscript_view::{EndSpace, ManuscriptView};
 use super::page_stand_in::{NoteKey, NoteLook};
 use super::page_theme::BODY_LINE_HEIGHT;
@@ -238,8 +239,14 @@ impl SketchNotes {
             from.set_line_offset(0);
             let mut to = end;
             to.forward_line();
-            // The space at the end of a chapter is one with its blank paper.
-            let own_space = if note.ends_chapter { 0 } else { space };
+            // A box above the note has its frame between the two.
+            let frame = view.box_room_below(&end);
+            // The space at the end of a chapter is one with its blank paper, and the view
+            // keeps the room of the frame there.
+            let own_space = match (note.ends_chapter, space) {
+                (true, _) | (false, 0) => 0,
+                (false, space) => space + frame + line_space(&end),
+            };
             if note.ends_chapter {
                 end_spaces[note.chapter] = space;
             }
@@ -248,7 +255,7 @@ impl SketchNotes {
             let place = on_screen.contains(&note.chapter).then(|| {
                 let line = view.iter_location(&end);
                 let middle = f64::from(line.y()) + f64::from(line.height()) / 2.0;
-                let top = sizes.top(middle, note.is_blank).round() as i32;
+                let top = sizes.top(middle, note.is_blank).round() as i32 + frame;
                 (view.left_margin(), top)
             });
             moved |= widget.move_to(view, place.unwrap_or(PARKED));

@@ -8,6 +8,7 @@
 use gettextrs::{gettext, pgettext};
 
 use super::accelerators::{Section, ShortcutEntry};
+use super::key_caps::{self, KeyGroup};
 
 /// The order of the groups in the dialog; a section without entries is skipped.
 const SECTION_ORDER: [Section; 9] = [
@@ -133,7 +134,7 @@ pub(super) fn sections(table: &[ShortcutEntry]) -> Result<Vec<ShortcutGroup>, Se
 }
 
 /// Builds the dialog from `table` and `extras`, listing only the actions
-/// `is_present` accepts. Rows without an accelerator are left out: a shortcuts
+/// `is_present` accepts, and after them the `keys` that are no shortcuts. Rows without an accelerator are left out: a shortcuts
 /// window lists keys, and those actions live in the primary menu.
 ///
 /// # Errors
@@ -142,6 +143,7 @@ pub(super) fn sections(table: &[ShortcutEntry]) -> Result<Vec<ShortcutGroup>, Se
 pub(super) fn build(
     table: &[ShortcutEntry],
     extras: &[ExtraShortcut],
+    keys: Vec<KeyGroup>,
     is_present: &dyn Fn(&str) -> bool,
 ) -> Result<adw::ShortcutsDialog, SectionsFault> {
     let dialog = adw::ShortcutsDialog::new();
@@ -156,6 +158,7 @@ pub(super) fn build(
         }
         dialog.add(section);
     }
+    key_caps::add_to(&dialog, keys);
     Ok(dialog)
 }
 

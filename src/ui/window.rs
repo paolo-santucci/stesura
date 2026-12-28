@@ -18,6 +18,7 @@ use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
 use super::interface_size;
+use super::key_caps::KeyGroup;
 use super::layout_memory::LayoutMemory;
 use super::look_store::{self, LookStore};
 use super::preferences::features_page::{features_page, FeaturesContext};
@@ -113,7 +114,7 @@ pub(super) fn build_window_with(
     let window = main_window(app, &toasts);
     // A damaged settings file must not stop the books from opening: the state
     // is the default one, the error is printed once and the file is not written.
-    let (features, features_error) = FeatureState::new(&library, &window, app);
+    let (features, features_error) = FeatureState::new(&library, &looks, &window, app);
     if let Some(error) = features_error {
         eprintln!("{}", message(&error));
     }
@@ -249,11 +250,11 @@ fn page_context(
 fn shortcuts_source(
     window: &adw::ApplicationWindow,
     workspace: Weak<Workspace>,
-) -> impl Fn() -> Vec<ShortcutGroup> + 'static {
+) -> impl Fn() -> (Vec<ShortcutGroup>, Vec<KeyGroup>) + 'static {
     let window = window.downgrade();
     move || {
         let (Some(workspace), Some(window)) = (workspace.upgrade(), window.upgrade()) else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
         app_actions::offered_shortcuts(&workspace, &window)
     }
@@ -266,7 +267,7 @@ fn build_preferences(
     context: FeaturesContext,
     general: GeneralContext,
     pages: PageContext,
-    shortcuts: impl Fn() -> Vec<ShortcutGroup> + 'static,
+    shortcuts: impl Fn() -> (Vec<ShortcutGroup>, Vec<KeyGroup>) + 'static,
 ) -> Preferences {
     let mut preferences = Preferences::new();
     let general = Rc::new(general);
@@ -287,7 +288,10 @@ fn build_preferences(
         .add_page(PreferencesPageItem::new(
             "shortcuts",
             Owner::Shell,
-            move || shortcuts_page(&shortcuts()),
+            move || {
+                let (groups, keys) = shortcuts();
+                shortcuts_page(&groups, &keys)
+            },
         ))
         .expect("the Shortcuts page is registered once");
     if features_page(features, &context).is_none() {

@@ -6,6 +6,9 @@
 //! first, and only after the save succeeded does it replace the stored state,
 //! re-register the actions and update the hosts of the open book (HD-09).
 //!
+//! A feature that is a habit of the author at this computer, such as the Vim keys, has
+//! its flag among the settings of the device instead (OPT-04).
+//!
 //! No `RefCell` borrow of this type is held while GTK runs: adding or removing
 //! an action emits signals that other code answers, so each borrow ends in the
 //! statement that takes it.
@@ -26,6 +29,8 @@ use stesura_core::Error;
 use super::feature_actions::{self, FeatureActions};
 use super::feature_modules::{ModuleUi, MODULES};
 use super::hosts::{BookHosts, HostError, Owner};
+use super::look;
+use super::look_store::LookStore;
 
 /// What a toggle needs from the window that asks for it.
 pub(super) struct ToggleContext<'a> {
@@ -46,6 +51,8 @@ pub(super) struct FeatureState {
     modules: &'static [ModuleUi],
     /// The flags as stored; defaults when `library.toml` could not be read.
     stored: RefCell<LibraryState>,
+    /// Where the flags of this computer are kept.
+    looks: LookStore,
     actions: RefCell<FeatureActions>,
 }
 
@@ -62,16 +69,18 @@ impl FeatureState {
     /// as the window is open, and is logged.
     pub(super) fn new(
         library: &Library,
+        looks: &LookStore,
         window: &adw::ApplicationWindow,
         app: &adw::Application,
     ) -> (Rc<Self>, Option<Error>) {
-        Self::new_with_modules(library, window, app, MODULES)
+        Self::new_with_modules(library, looks, window, app, MODULES)
     }
 
     /// As [`FeatureState::new`], with the list of modules given instead of the
     /// compiled one, so that a smoke can offer a module that is not compiled in.
     pub(super) fn new_with_modules(
         library: &Library,
+        looks: &LookStore,
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         modules: &'static [ModuleUi],
@@ -103,6 +112,7 @@ impl FeatureState {
             platform,
             modules,
             stored: RefCell::new(stored),
+            looks: looks.clone(),
             actions: RefCell::new(actions),
         });
         (state, error)
@@ -115,6 +125,9 @@ impl FeatureState {
 
     /// True when the feature is compiled in and enabled in the stored state.
     pub(super) fn enabled(&self, id: &str) -> bool {
+        if let Some(is_on) = look::current().device.feature(id) {
+            return is_on && self.registry.get(id).is_some();
+        }
         self.registry
             .is_enabled(self.stored.borrow().features(), id)
     }
@@ -138,6 +151,12 @@ impl FeatureState {
         enabled: bool,
         context: &ToggleContext<'_>,
     ) -> Result<(), Error> {
+        if look::current().device.feature(id).is_some() {
+            self.looks
+                .change_device(|look| look.set_feature(id, enabled))?;
+            self.follow(context.hosts, |module, _| module.feature_id == id);
+            return Ok(());
+        }
         let mut next = self.stored.borrow().clone();
         next.features_mut().set(&self.registry, id, enabled)?;
         if let Err(error) = context.library.save_library_state(&mut next) {
@@ -175,8 +194,6 @@ impl FeatureState {
     /// hosts of the open book. `only` names the one feature whose module is
     /// installed again (a saved toggle); `None` reinstalls the modules whose flag
     /// differs from the state replaced (a refresh from disk).
-    ///
-    /// A module whose items cannot be installed is logged and removed again.
     fn adopt(&self, next: LibraryState, context: &ToggleContext<'_>, only: Option<&str>) {
         let was: Vec<bool> = self
             .modules
@@ -197,21 +214,27 @@ impl FeatureState {
         );
         *self.actions.borrow_mut() = registered;
 
-        let Some(hosts) = context.hosts else {
+        self.follow(context.hosts, |module, index| match only {
+            Some(id) => module.feature_id == id,
+            None => was[index] != self.enabled(module.feature_id),
+        });
+    }
+
+    /// Takes the modules that `is_touched` names, with their place in the list, out of
+    /// the hosts of the open book, and installs again those that are on.
+    ///
+    /// A module whose items cannot be installed is logged and removed again.
+    fn follow(&self, hosts: Option<&BookHosts>, is_touched: impl Fn(&ModuleUi, usize) -> bool) {
+        let Some(hosts) = hosts else {
             return;
         };
-        for (module, was) in self.modules.iter().zip(was) {
-            let now = self.enabled(module.feature_id);
-            let touched = match only {
-                Some(id) => module.feature_id == id,
-                None => was != now,
-            };
-            if !touched {
+        for (index, module) in self.modules.iter().enumerate() {
+            if !is_touched(module, index) {
                 continue;
             }
             // Items leave by owner first, so an enabled module never doubles.
             hosts.remove_owner(Owner::Feature(module.feature_id));
-            if now {
+            if self.enabled(module.feature_id) {
                 // The fault is logged by the call; the flag stays saved.
                 let _ = Self::install(module, hosts);
             }

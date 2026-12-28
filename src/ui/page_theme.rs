@@ -461,6 +461,20 @@ fn pane_muted_rule(theme: &PageTheme) -> String {
     )
 }
 
+/// The style class of the name of the mode of the keys in the corner.
+pub(super) const MODE_MARK_CLASS: &str = "mode-mark";
+
+/// `mark.mode`: an outline around the name, in the colour of the text beside it and at
+/// full strength (bible 6.10).
+fn mode_rule(theme: &PageTheme) -> String {
+    format!(
+        ".{MODE_MARK_CLASS} {{\n  border: 1px solid currentColor;\n  border-radius: 6px;\n  \
+         padding: 1px 8px;\n  font-weight: bold;\n}}\n\
+         .page-surface .{MODE_MARK_CLASS} {{\n  color: {};\n}}\n",
+        theme.desk_ink.css()
+    )
+}
+
 /// The messages that stand on the desk in place of a page, such as the wait for
 /// the preview. The colours of the chrome follow its scheme and the desk does
 /// not, so a message in them can be dark on dark.
@@ -495,6 +509,42 @@ pub(super) const NOTE_NUMBER_EM: f64 = 1.6;
 pub(super) const NOTE_INDENT_EM: f64 = 2.2;
 /// Height of a line of a footnote, in em of the body.
 pub(super) const NOTE_LINE_EM: f64 = 1.2;
+
+/// `type.box`: size of the letters of a LitRPG box, in em of the body.
+pub(super) const BOX_EM: f64 = 0.82;
+/// Height of a line of a box, in em of the box.
+const BOX_LINE_HEIGHT: f64 = 1.6;
+/// Height of a line of a box, in em of the body.
+pub(super) const BOX_LINE_EM: f64 = BOX_LINE_HEIGHT * BOX_EM;
+/// Space between a box and the text around it, in em of the body.
+pub(super) const BOX_MARGIN_EM: f64 = 1.1 * BOX_EM;
+/// Space between the frame of a box and its text, in page units.
+pub(super) const BOX_PAD_X: f64 = 16.0;
+pub(super) const BOX_PAD_Y: f64 = 12.0;
+/// Thickness and corner radius of the frame, in page units.
+pub(super) const BOX_EDGE: f64 = 1.0;
+pub(super) const BOX_RADIUS: f64 = 2.0;
+
+/// The colours of a LitRPG box (`mark.box`, bible 4.2).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct BoxLook {
+    pub(super) fill: gdk::RGBA,
+    pub(super) edge: gdk::RGBA,
+}
+
+/// The look of a box on the paper of `theme`. High contrast has the whole ink around
+/// it and nothing behind the letters.
+pub(super) fn box_look(theme: &PageTheme) -> BoxLook {
+    let (fill, edge) = if theme.placeholder.bordered {
+        (0.0, 1.0)
+    } else {
+        (0.04, 0.6)
+    };
+    BoxLook {
+        fill: theme.ink.rgba().with_alpha(fill),
+        edge: theme.ink_muted.rgba().with_alpha(edge),
+    }
+}
 
 /// Clamps `zoom` to 50 %..200 %; a NaN gives 100 %.
 pub(super) fn clamp_zoom(zoom: f64) -> f64 {
@@ -679,6 +729,7 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     let mut css = stylesheet(theme);
     css.push_str(&outline_rules(theme));
     css.push_str(&desk_message_rule(theme));
+    css.push_str(&mode_rule(theme));
     css.push_str(&pane_muted_rule(theme));
     css.push_str(&zoom_rule(theme, zoom));
     css

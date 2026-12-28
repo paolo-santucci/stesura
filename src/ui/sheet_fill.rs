@@ -16,7 +16,9 @@
 
 use gtk::prelude::*;
 
+use super::format_tags::line_space;
 use super::paragraph_space;
+use super::selection_rows::leading;
 
 /// Name of the tag of one chapter; the number is its place in the book.
 const TAG_PREFIX: &str = "sheet-fill-";
@@ -58,8 +60,7 @@ pub(super) fn tag_at(iter: &gtk::TextIter) -> Option<gtk::TextTag> {
 /// Height of the text from `start` to `end`, the first and last places of a
 /// chapter whose first paragraph carries `gap` pixels of space above it.
 ///
-/// Both ends are cursor boxes widened by the space the line height adds around
-/// a line, which is read above the first one. `None` while GTK has not laid the
+/// The end is a cursor box widened by the space the line height adds around a line. `None` while GTK has not laid the
 /// chapter out.
 pub(super) fn text_height(
     view: &gtk::TextView,
@@ -72,9 +73,8 @@ pub(super) fn text_height(
         return None;
     }
     let last = view.iter_location(end);
-    let top = first_y + gap;
-    let leading = view.iter_location(start).y() - top;
-    Some(f64::from(last.y() + last.height() + leading - top))
+    let bottom = last.y() + last.height() + leading(view, end);
+    Some(f64::from(bottom - (first_y + gap)))
 }
 
 /// Moves the chapter gap of the last chapter to where it belongs, after an edit of
@@ -163,12 +163,19 @@ pub(super) fn sync(
         };
         let mut paragraph = end;
         paragraph.set_line_offset(0);
+        let space = (blank + gap + note).round() as i32;
+        // The tag takes the place of the one that has the space of the line itself.
+        let space = if space == 0 {
+            0
+        } else {
+            space + line_space(&end)
+        };
         let is_written = paragraph_space::set_below(
             &buffer,
             &format!("{TAG_PREFIX}{index}"),
             &paragraph,
             next,
-            (blank + gap + note).round() as i32,
+            space,
         );
         is_settled &= !is_written;
     }

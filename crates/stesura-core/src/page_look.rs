@@ -182,6 +182,29 @@ pub struct PageLook {
     pub focus_unit: FocusUnit,
     /// The line being written stays at the same height of the window.
     pub typewriter_scrolling: bool,
+    /// The switch of the Vim keys: a habit of the author's hands at this computer, not
+    /// a property of the library (OPT-04).
+    pub vim_keys: bool,
+}
+
+/// The id of the one feature whose switch is a setting of the device.
+const VIM_KEYS: &str = "vim-keys";
+
+impl PageLook {
+    /// Whether the feature `id` is on at this computer; `None` for a feature whose
+    /// switch the library keeps.
+    #[must_use]
+    pub fn feature(&self, id: &str) -> Option<bool> {
+        (id == VIM_KEYS).then_some(self.vim_keys)
+    }
+
+    /// Turns the feature `id` on or off at this computer. Nothing changes for a feature
+    /// whose switch the library keeps, for which [`PageLook::feature`] has no answer.
+    pub fn set_feature(&mut self, id: &str, enabled: bool) {
+        if id == VIM_KEYS {
+            self.vim_keys = enabled;
+        }
+    }
 }
 
 impl Default for PageLook {
@@ -199,6 +222,7 @@ impl Default for PageLook {
             focus_mode: false,
             focus_unit: FocusUnit::default(),
             typewriter_scrolling: false,
+            vim_keys: false,
         }
     }
 }

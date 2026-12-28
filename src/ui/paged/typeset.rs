@@ -20,8 +20,8 @@ use crate::ui::footnote_list::word_attributes;
 use crate::ui::format_tags::{BODY_INDENT_EM, POETRY_INSET_EM, SCENE_BREAK_SPACE_EM};
 use crate::ui::page_stand_in::NoteLook;
 use crate::ui::page_theme::{
-    Color, PageTheme, BODY_LINE_HEIGHT, NOTE_EM, NOTE_INDENT_EM, NOTE_LINE_EM, NOTE_NUMBER_EM,
-    NUMERAL_EM, NUMERAL_RISE_EM,
+    Color, PageTheme, BODY_LINE_HEIGHT, BOX_EDGE, BOX_EM, BOX_LINE_EM, BOX_MARGIN_EM, BOX_PAD_X,
+    BOX_PAD_Y, NOTE_EM, NOTE_INDENT_EM, NOTE_LINE_EM, NOTE_NUMBER_EM, NUMERAL_EM, NUMERAL_RISE_EM,
 };
 
 /// Page units as Pango units.
@@ -84,6 +84,14 @@ impl SetParagraph {
         match &self.paragraph.sketch {
             Some(sketch) if !sketch.is_blank => pixels(last + self.sketch_gap),
             _ => 0.0,
+        }
+    }
+
+    /// The height of its letters, where those of the text are `body` high.
+    pub(super) fn letter_height(&self, body: f64) -> f64 {
+        match self.paragraph.setting {
+            Setting::Litrpg { .. } => BOX_EM * body,
+            _ => body,
         }
     }
 
@@ -368,6 +376,7 @@ impl Typesetter {
         let em = self.theme.body_px;
         let inset = match paragraph.setting {
             Setting::Verse => POETRY_INSET_EM * em,
+            Setting::Litrpg { .. } => BOX_PAD_X,
             _ => 0.0,
         };
         let layout = pango::Layout::new(&self.context);
@@ -409,8 +418,16 @@ impl Typesetter {
         }
 
         let around = match paragraph.setting {
-            Setting::SceneBreak => units(SCENE_BREAK_SPACE_EM * em),
-            _ => 0,
+            Setting::SceneBreak => (
+                units(SCENE_BREAK_SPACE_EM * em),
+                units(SCENE_BREAK_SPACE_EM * em),
+            ),
+            Setting::Litrpg { first, last } => {
+                let space = units(BOX_MARGIN_EM * em + BOX_PAD_Y + BOX_EDGE);
+                let of = |is_end: bool| if is_end { space } else { 0 };
+                (of(first), of(last))
+            }
+            _ => (0, 0),
         };
         let mut lines = lines_of(&layout, &display, around);
         // A paragraph shorter than its initial takes the height of it.
@@ -502,7 +519,11 @@ impl Typesetter {
         room: Option<pango::Rectangle>,
     ) -> pango::AttrList {
         let list = pango::AttrList::new();
-        let line_height = units(BODY_LINE_HEIGHT * self.theme.body_px);
+        let line_em = match paragraph.setting {
+            Setting::Litrpg { .. } => BOX_LINE_EM,
+            _ => BODY_LINE_HEIGHT,
+        };
+        let line_height = units(line_em * self.theme.body_px);
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
         let over = |mut attribute: pango::Attribute, bytes: Range<usize>| {
             attribute.set_start_index(u32::try_from(bytes.start).unwrap_or(u32::MAX));
@@ -512,7 +533,11 @@ impl Typesetter {
         match paragraph.setting {
             Setting::SceneBreak => list.insert(ink(self.theme.ornament)),
             Setting::Kept => list.insert(ink(self.theme.ink_muted)),
-            Setting::Litrpg => list.insert(pango::AttrString::new_family(MONO_FAMILY)),
+            Setting::Litrpg { .. } => {
+                list.insert(pango::AttrString::new_family(MONO_FAMILY));
+                let size = units(BOX_EM * self.theme.body_px);
+                list.insert(pango::AttrSize::new_size_absolute(size));
+            }
             _ => {}
         }
         for run in &paragraph.marks {
@@ -595,9 +620,9 @@ const INITIAL_GAP_EM: f64 = 0.35;
 /// Size of a page number, in em of the text.
 const NUMBER_SIZE_EM: f64 = 0.75;
 
-/// The lines of `layout`, with `around` empty space over the first and under the
+/// The lines of `layout`, with the empty space `around` over the first and under the
 /// last. Together they hold every character of the paragraph and its line break.
-fn lines_of(layout: &pango::Layout, display: &Display, around: i32) -> Vec<SetLine> {
+fn lines_of(layout: &pango::Layout, display: &Display, around: (i32, i32)) -> Vec<SetLine> {
     let mut lines: Vec<SetLine> = Vec::new();
     let mut iter = layout.iter();
     // Walks the lines from the first; an empty paragraph has one too.
@@ -624,11 +649,11 @@ fn lines_of(layout: &pango::Layout, display: &Display, around: i32) -> Vec<SetLi
     }
     if let Some(first) = lines.first_mut() {
         first.source.start = 0;
-        first.above = around;
-        first.height += around;
+        first.above = around.0;
+        first.height += around.0;
     }
     if let Some(last) = lines.last_mut() {
-        last.height += around;
+        last.height += around.1;
     }
     lines
 }

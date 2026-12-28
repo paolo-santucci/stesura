@@ -47,6 +47,7 @@ fn text(view: &ManuscriptView, area: &PageArea) -> PageText {
         book: Rc::new(|| None),
         copy: Rc::new(|_| false),
         paste: Rc::new(|_| ()),
+        paste_as: Rc::new(|_, _| {}),
         rename: Rc::new(|_, _| ()),
         dismiss_sketch: Rc::new(|_| ()),
         menu: gio::Menu::new(),

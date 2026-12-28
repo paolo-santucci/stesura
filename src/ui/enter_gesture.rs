@@ -1,6 +1,6 @@
 //! Enter press state machine (pure).
 //!
-//! The page's capture-phase key controller feeds each Enter press to
+//! The Enter controller of the page feeds each Enter press to
 //! [`EnterGesture`], which answers what the press must do: a plain paragraph
 //! break, the end of a stanza, a scene break, or a new chapter. Three presses
 //! in a row on the empty paragraph each press just made walk the gesture
@@ -41,24 +41,6 @@ pub(super) enum EnterAction {
     SceneBreak,
     /// Turn the scene break into a new chapter that starts after it.
     ChapterFromBreak,
-}
-
-/// How the key controller routes an Enter key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum EnterRoute {
-    /// An input-method composition is active: propagate the key to the input
-    /// method, call nothing and change no state (FR-41, EC-36).
-    PropagateToInputMethod,
-    /// Feed the press to [`EnterGesture::press`].
-    Count,
-}
-
-/// Decides whether an Enter key reaches the gesture at all.
-pub(super) fn route(preedit_active: bool) -> EnterRoute {
-    if preedit_active {
-        return EnterRoute::PropagateToInputMethod;
-    }
-    EnterRoute::Count
 }
 
 /// How many presses of the gesture have been counted.
@@ -253,19 +235,5 @@ mod tests {
             g.press(pos(c, 5), EnterContext::StanzaMidLine),
             EnterAction::Newline
         );
-    }
-
-    #[test]
-    fn preedit_routes_to_the_input_method_without_counting() {
-        let c = Uuid::from_u128(1);
-        assert_eq!(route(true), EnterRoute::PropagateToInputMethod);
-        assert_eq!(route(false), EnterRoute::Count);
-        // A preedit Enter never reaches `press`, so the count is unchanged:
-        // the next counted Enter is still the second.
-        let mut g = after_first_press(c);
-        if route(true) == EnterRoute::Count {
-            g.press(pos(c, 6), EMPTY);
-        }
-        assert_eq!(g.press(pos(c, 6), EMPTY), EnterAction::SceneBreak);
     }
 }

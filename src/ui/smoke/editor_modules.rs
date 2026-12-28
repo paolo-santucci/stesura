@@ -28,6 +28,7 @@ use crate::ui::edit_actions::{EditActions, StepRenderer};
 use crate::ui::edit_bridge::{self, EditBridge};
 use crate::ui::enter_controller::{self, EnterController};
 use crate::ui::format_tags::BOLD;
+use crate::ui::page_keys::KeyPress;
 use crate::ui::undo_toast::UndoToast;
 
 /// Runs every scenario of this module, one after the other.
@@ -451,14 +452,15 @@ fn chapter_count(editor: &BookEditor) -> usize {
     editor.session().borrow().manuscript().chapters().len()
 }
 
-/// One key press as the text view sees it: the capture controller gets it
-/// first and, unless it stops the key, the view types the key's text.
+/// One key press as the text view sees it: the takers of the page get it
+/// first and, unless one takes it, the view types the key's text.
 fn press(rig: &EnterRig, key: gtk::gdk::Key, typed: &str) -> bool {
-    use gtk::glib::translate::IntoGlib;
-    let handled = rig.controller.key.emit_by_name::<bool>(
-        "key-pressed",
-        &[&key.into_glib(), &0_u32, &gtk::gdk::ModifierType::empty()],
-    );
+    let area = &rig.editor.page().area;
+    let press = KeyPress {
+        key,
+        held: gtk::gdk::ModifierType::empty(),
+    };
+    let handled = area.keys().offer(&press, area.is_composing());
     if !handled && !typed.is_empty() {
         let buffer = rig.editor.view().buffer();
         buffer.insert_interactive_at_cursor(typed, true);

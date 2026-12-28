@@ -15,6 +15,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use stesura_core::storage::Library;
 
+use super::looks;
 use crate::ui::feature_state::FeatureState;
 use crate::ui::hosts::{BookHosts, HostsReport, Owner};
 use crate::ui::smoke::launch::{OUTPUT, SHELL_MARGIN, SHELL_VIEWS};
@@ -123,7 +124,12 @@ pub(super) fn run() {
     // The feature actions go to a window of their own, so that they cannot
     // double the ones the book window may register itself.
     let feature_window = adw::ApplicationWindow::new(&app);
-    let (features, error) = FeatureState::new(&state.library, &feature_window, &app);
+    let (features, error) = FeatureState::new(
+        &state.library,
+        &looks(&state.library),
+        &feature_window,
+        &app,
+    );
     assert!(error.is_none(), "a healthy library file: {error:?}");
     assert!(features.enabled("fixture"), "the fixture feature is on");
 

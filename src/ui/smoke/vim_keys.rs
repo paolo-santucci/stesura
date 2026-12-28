@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use gettextrs::pgettext;
 use gtk::gdk::{Key, ModifierType};
 use gtk::gio;
 use gtk::glib::translate::IntoGlib;
@@ -110,8 +111,14 @@ fn selected(editor: &BookEditor) -> Option<(i32, i32)> {
     bounds.map(|(start, end)| (start.offset(), end.offset()))
 }
 
+/// The mode on screen by its English name, whatever language the smoke runs in.
 fn mode(editor: &BookEditor) -> Option<String> {
-    editor.page().project.shown_mode()
+    let shown = editor.page().project.shown_mode()?;
+    let names = ["Normal", "Insert", "Visual"];
+    let name = names
+        .into_iter()
+        .find(|name| pgettext("vim mode", *name) == shown);
+    Some(name.map_or(shown, str::to_owned))
 }
 
 /// The switch goes to the settings of the computer and leaves the library as it was
@@ -182,7 +189,10 @@ fn the_mode_is_always_on_screen(app: &adw::Application) {
 
     rig.window.set_default_size(400, 860);
     wait_until("the narrow window", || {
-        project.status_subtitle().starts_with("Normal \u{b7} ")
+        let mode = pgettext("vim mode", "Normal");
+        project
+            .status_subtitle()
+            .starts_with(&format!("{mode} \u{b7} "))
     });
     assert_eq!(mode(&editor), None, "the header has it");
     assert!(!is_dimmed(project.header().upcast_ref()));

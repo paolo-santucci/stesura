@@ -3187,6 +3187,18 @@ The candidate is `65b0a0e`, `main` after pull requests 96, 91 and 95. It replace
 
 **Next step.** The owner's check on this candidate.
 
+## Milestones 14, 14S and 15: the mockups that were missing (2026-12-28)
+
+Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, LNG-07, LIB-04, LIB-05, BND-01 to BND-04, COV-02 to COV-04, SCR-01 to SCR-06, IMP-01, IMP-02 and EXP-01 to EXP-07. No code changed.
+
+**Changes.** 43 mockups, 36 to 39 and 46 to 84, are in `design/mockups/`, with their index. The owner approved them on 2026-12-28, and chose Wiktionary for Look Up, which closes Q-08. The design bible has their rules in section 6.10, and the plan names them in the three milestones.
+
+**Decisions assumed** (reversible). In a screenplay Ctrl+1…7 chooses the element, as SCR-02 asks, so the views change from the switcher.
+
+**Evidence.** HTML renders, checked by eye on contact sheets before the owner saw them. They are not screens of the application: each lane still records its own mockup check.
+
+**Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.
+
 ## Milestone 15-C, first part: the formats and Export Chapter… (2026-12-27)
 
 Requirement IDs: EXP-01 and TIT-04 in the core, EXP-02 in the window as PDF, EXP-08 for the module More Exports in the core. Closes G-28. What an author can do now is export one chapter as PDF. **EPUB, Word, Markdown, HTML and TXT cannot be reached from the window yet**: no approved mockup shows where the format is chosen.

@@ -388,6 +388,20 @@ pub(super) mod tests {
         }
     }
 
+    /// A rule of Typst that looks for the names fails on a paragraph like this one.
+    #[test]
+    fn a_paragraph_of_a_thousand_names_is_set() {
+        let Some(typst) = real() else { return };
+        let names = "Il mare e Tomaso. ".repeat(1000);
+        let book = paperback(publication(&[(
+            ChapterKind::Chapter,
+            heading(Some("Uno"), None),
+            &names,
+        )]));
+        let composition = Composition::paperback(&book, 0.625);
+        typst.pdf(&composition, &CancelFlag::default()).unwrap();
+    }
+
     #[test]
     fn a_book_the_printer_does_not_take_gives_no_file() {
         let Some(typst) = real() else { return };

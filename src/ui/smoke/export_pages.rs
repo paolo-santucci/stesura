@@ -125,7 +125,7 @@ fn the_page_keeps_what_is_set(app: &adw::Application) {
 /// short for Amazon is a failure that leaves nothing.
 fn two_files_in_a_folder(app: &adw::Application) {
     let rig = Rig::new(app);
-    let long = "Il mare era calmo e la luce girava. ".repeat(1500);
+    let long = "Il mare era calmo e la luce girava.\n\n".repeat(1200);
     let (editor, _) = rig.open(&[&long, "«Sono qui», disse."]);
     let folder = tempfile::tempdir().expect("a folder");
     let export = output(&rig).export().clone();

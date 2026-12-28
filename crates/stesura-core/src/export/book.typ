@@ -216,8 +216,9 @@
     if count < words.len() { linebreak(justify: true) }
   })
   let fits(count) = measure(beside(count), width: width).height < lines-height + 1pt
-  // The most words that fit: those up to `least` do, those up to `most` do not.
-  let (least, most) = (0, words.len() + 1)
+  // The most words that fit: those up to `least` do, those up to `most` do not. Three
+  // lines never hold 200 words, and a paragraph of thousands is slow to measure.
+  let (least, most) = (0, calc.min(words.len(), 200) + 1)
   while most - least > 1 {
     let middle = calc.quo(least + most, 2)
     if fits(middle) { least = middle } else { most = middle }

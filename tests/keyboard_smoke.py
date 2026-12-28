@@ -1418,13 +1418,25 @@ def focus_window(name="^Stesura$"):
 
     A menu that opens under a pointer at rest takes the entry below it as the
     focused one, so Return would run that entry and not the one a key chose.
+
+    The search asks every window of the display. It ends with an error (BadWindow) when
+    one of them, such as a dialog that was just closed, goes away meanwhile, so it is
+    made again until STARTUP_TIMEOUT.
     """
     xdotool("mousemove", "0", "0")
-    found = xdotool(
-        "search", "--sync", "--onlyvisible", "--name", name,
-        timeout=STARTUP_TIMEOUT,
-    )
-    xdotool("windowfocus", "--sync", found.splitlines()[-1])
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+    while True:
+        try:
+            found = xdotool(
+                "search", "--sync", "--onlyvisible", "--name", name,
+                timeout=STARTUP_TIMEOUT,
+            )
+            xdotool("windowfocus", "--sync", found.splitlines()[-1])
+            return
+        except SmokeFailure:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
 
 
 def run_part(name, steps, binary, library, report_path, features):

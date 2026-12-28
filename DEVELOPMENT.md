@@ -3343,6 +3343,8 @@ Requirement IDs: EXP-01, EXP-02, EXP-08, FR-38. An author can now export the boo
 
 The mockups are in the next section.
 
+**Seen in the CI.** On `c627c86` the keyboard smoke of Chapter Notes Pages stopped with an X error: `xdotool` was going through the windows while the file chooser closed. The step now looks again until its time limit. The same runs log `gtk_box_remove: assertion 'GTK_IS_BOX (box)' failed`. By its source, the path bar of the GTK 4.22.4 file chooser does this when it is closed while its folder is still being read; no code of Stesura is involved, and the development container did not reproduce it in 19 runs. One of those runs, before the correction, failed and its log was not kept, so its cause is not known; after it, eight whole runs passed. The job `release-keys` failed on the same commit because the window was not ready within 10 seconds of the start; three runs of the same release build passed in the development container.
+
 **Limits.** Under Xvfb the file chooser is that of GTK, not that of the desktop: the folder it proposes inside the Flatpak was not tried. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
 
 **Next step.** 15-D: Manuscript Format, Paperback for KDP and Email Draft to Myself (mockups 73 to 76).

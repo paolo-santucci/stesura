@@ -28,6 +28,7 @@ pub(crate) fn plain_text(body: &Body, reminders: Reminders) -> String {
             Block::Verse(verse) => {
                 lines.extend(verse.lines().iter().map(|words| line(words, reminders)));
             }
+            Block::Litrpg(boxed) => lines.push(boxed.text().to_owned()),
             Block::SectionBreak(_) => lines.push(SCENE_BREAK.to_owned()),
             Block::Unknown(unknown) => lines.push(unknown.raw().trim_end().to_owned()),
         }

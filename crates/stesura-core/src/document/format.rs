@@ -21,9 +21,10 @@
 //! Emphasis. A span always stays the outermost wrapper of its text, so a run of
 //! one mark that crosses a span boundary becomes one node on each side of it.
 
-use super::edit::{flatten, kind_block, Atom, BlockKind, Enclosing, Item, Wrapper};
+use super::edit::{block_len, flatten, kind_block, Atom, BlockKind, Enclosing, Item, Wrapper};
 use super::model::{
-    Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle, Verse,
+    Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph, ParagraphStyle,
+    Verse,
 };
 use crate::markdown::canonical_block;
 use crate::{Error, Result};
@@ -92,11 +93,11 @@ impl ChapterDocument {
     }
 
     /// The chapter with every paragraph `range` touches set to `style`, and every
-    /// stanza line it touches turned into a paragraph of that style; the range
+    /// line of a stanza or a LitRPG box it touches turned into a paragraph of that style; the range
     /// restyled is the extent of the touched blocks. `None` when nothing changes.
     ///
-    /// A stanza the range touches only in part splits around the new paragraphs:
-    /// the lines before and after stay stanzas of their own.
+    /// A stanza or a box the range touches only in part splits around the new
+    /// paragraphs: the lines before and after stay stanzas or boxes of their own.
     ///
     /// # Errors
     ///
@@ -124,6 +125,14 @@ impl ChapterDocument {
                     next.push(paragraph_of(style, paragraph.content().to_vec())?);
                 }
                 Block::Verse(verse) => next.extend(unstanza(verse, extent.start, &range, style)?),
+                Block::Litrpg(boxed) => {
+                    let parts = parted(boxed, extent.start, &range)?;
+                    next.extend(parts.before.map(Block::Litrpg));
+                    for line in parts.touched {
+                        next.push(paragraph_of(style, line)?);
+                    }
+                    next.extend(parts.after.map(Block::Litrpg));
+                }
                 Block::SectionBreak(_) => {
                     next.push(block.clone());
                     continue;
@@ -139,7 +148,8 @@ impl ChapterDocument {
     }
 
     /// The chapter with the paragraphs and stanzas `range` touches joined into one
-    /// stanza, one line per paragraph and the lines of a touched stanza kept; the
+    /// stanza, one line per paragraph and per touched line of a LitRPG box, and the
+    /// lines of a touched stanza kept; the
     /// range restyled is the extent of the touched blocks. `None` when the chapter
     /// would come out equal.
     ///
@@ -174,6 +184,19 @@ impl ChapterDocument {
                     }
                     lines.extend(verse.lines().iter().cloned());
                 }
+                Block::Litrpg(boxed) if touched => {
+                    let parts = parted(boxed, extent.start, &range)?;
+                    // Only the first or the last line touched can stand inside a box.
+                    if let Some(before) = parts.before {
+                        close_stanza(&mut next, &mut lines)?;
+                        next.push(Block::Litrpg(before));
+                    }
+                    lines.extend(parts.touched);
+                    if let Some(after) = parts.after {
+                        close_stanza(&mut next, &mut lines)?;
+                        next.push(Block::Litrpg(after));
+                    }
+                }
                 _ => {
                     close_stanza(&mut next, &mut lines)?;
                     next.push(block.clone());
@@ -183,6 +206,63 @@ impl ChapterDocument {
             touched_extent = Some(joined(touched_extent, extent));
         }
         close_stanza(&mut next, &mut lines)?;
+        match touched_extent {
+            Some(restyled) => self.finished(next, restyled),
+            None => Ok(None),
+        }
+    }
+
+    /// The chapter with the paragraphs and the lines of stanzas `range` touches joined
+    /// into one LitRPG box, one line each; a touched box takes them in. The range
+    /// restyled is the extent of the touched blocks. `None` when the chapter would come
+    /// out equal.
+    ///
+    /// The text of a box is literal, so the marks of the touched text are dropped. A
+    /// touched section break ends the run, as for [`ChapterDocument::with_stanza`].
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::InvalidLocation`]: the range is reversed or ends past the text.
+    /// - [`Error::ProtectedContent`]: a touched block holds something that is not text,
+    ///   such as a placeholder or a footnote.
+    pub(crate) fn with_box(&self, range: Range<usize>) -> Result<Option<Restyled>> {
+        let blocks = self.body().blocks();
+        let extents = extents(blocks, &range)?;
+        let mut next = Vec::with_capacity(blocks.len());
+        let mut lines: Vec<String> = Vec::new();
+        let mut touched_extent: Option<Range<usize>> = None;
+        for (block, extent) in blocks.iter().zip(&extents) {
+            let is_break = matches!(block, Block::SectionBreak(_));
+            if is_break || !touches(extent, &range) {
+                close_box(&mut next, &mut lines)?;
+                next.push(block.clone());
+                continue;
+            }
+            match block {
+                Block::Paragraph(paragraph) => lines.push(literal(paragraph.content())?),
+                Block::Litrpg(boxed) => lines.push(boxed.text().to_owned()),
+                Block::Verse(verse) => {
+                    let mut kept = Vec::new();
+                    // The touched lines are neighbours, so the kept ones stand before
+                    // or after all of them.
+                    for (line, line_extent) in
+                        verse.lines().iter().zip(line_extents(verse, extent.start))
+                    {
+                        if touches(&line_extent, &range) {
+                            close_stanza(&mut next, &mut kept)?;
+                            lines.push(literal(line)?);
+                        } else {
+                            close_box(&mut next, &mut lines)?;
+                            kept.push(line.clone());
+                        }
+                    }
+                    close_stanza(&mut next, &mut kept)?;
+                }
+                Block::SectionBreak(_) | Block::Unknown(_) => return Err(Error::ProtectedContent),
+            }
+            touched_extent = Some(joined(touched_extent, extent));
+        }
+        close_box(&mut next, &mut lines)?;
         match touched_extent {
             Some(restyled) => self.finished(next, restyled),
             None => Ok(None),
@@ -247,7 +327,8 @@ fn marked_parts(body: &Body, range: &Range<usize>) -> Result<Vec<MarkedPart>> {
     Ok(parts)
 }
 
-/// The block as items, or `None` for a section break, which holds no text.
+/// The block as items, or `None` for one that takes no mark: a section break holds no
+/// text, and that of a LitRPG box is literal.
 ///
 /// # Errors
 ///
@@ -272,7 +353,7 @@ fn flattened(block: &Block) -> Result<Option<(BlockKind, Vec<Item>)>> {
             }
             Ok(Some((BlockKind::Verse, items)))
         }
-        Block::SectionBreak(_) => Ok(None),
+        Block::Litrpg(_) | Block::SectionBreak(_) => Ok(None),
         Block::Unknown(_) => Err(Error::ProtectedContent),
     }
 }
@@ -521,7 +602,7 @@ fn extents(blocks: &[Block], range: &Range<usize>) -> Result<Vec<Range<usize>>> 
     let mut extents = Vec::with_capacity(blocks.len());
     let mut start = 0;
     for block in blocks {
-        let end = start + block_width(block);
+        let end = start + block_len(block);
         extents.push(start..end);
         // The separator between two blocks is one scalar.
         start = end + 1;
@@ -531,14 +612,6 @@ fn extents(blocks: &[Block], range: &Range<usize>) -> Result<Vec<Range<usize>>> 
         return Err(Error::InvalidLocation);
     }
     Ok(extents)
-}
-
-fn block_width(block: &Block) -> usize {
-    match block {
-        Block::Paragraph(paragraph) => inlines_width(paragraph.content()),
-        Block::Verse(verse) => line_extents(verse, 0).last().map_or(0, |line| line.end),
-        Block::SectionBreak(_) | Block::Unknown(_) => 1,
-    }
 }
 
 fn inlines_width(content: &[Inline]) -> usize {
@@ -630,6 +703,75 @@ fn unstanza(
         blocks.push(Block::Verse(Verse::new(kept)?));
     }
     Ok(blocks)
+}
+
+/// A LitRPG box cut around the lines a range touches.
+struct BoxParts {
+    before: Option<LitrpgBox>,
+    /// Each touched line as the content of a paragraph.
+    touched: Vec<Vec<Inline>>,
+    after: Option<LitrpgBox>,
+}
+
+/// Cuts the box that starts at `start` around the lines `range` touches.
+fn parted(boxed: &LitrpgBox, start: usize, range: &Range<usize>) -> Result<BoxParts> {
+    let mut before: Vec<&str> = Vec::new();
+    let mut touched = Vec::new();
+    let mut after: Vec<&str> = Vec::new();
+    let mut line_start = start;
+    for line in boxed.lines() {
+        let extent = line_start..line_start + line.chars().count();
+        line_start = extent.end + 1;
+        if touches(&extent, range) {
+            let text = (!line.is_empty()).then(|| Inline::Text(line.to_owned()));
+            touched.push(text.into_iter().collect());
+        } else if touched.is_empty() {
+            before.push(line);
+        } else {
+            after.push(line);
+        }
+    }
+    let of = |lines: Vec<&str>| {
+        (!lines.is_empty())
+            .then(|| LitrpgBox::new(&lines.join("\n")))
+            .transpose()
+    };
+    Ok(BoxParts {
+        before: of(before)?,
+        touched,
+        after: of(after)?,
+    })
+}
+
+/// The words of a sibling list without their marks.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the list holds something that is not text.
+fn literal(content: &[Inline]) -> Result<String> {
+    let mut text = String::new();
+    for inline in content {
+        match inline {
+            Inline::Text(value) => text.push_str(value),
+            Inline::Marked(_, children) | Inline::Span(_, children) => {
+                text.push_str(&literal(children)?);
+            }
+            Inline::Placeholder { .. }
+            | Inline::Anchor(_)
+            | Inline::Footnote(_)
+            | Inline::Unknown(_) => return Err(Error::ProtectedContent),
+        }
+    }
+    Ok(text)
+}
+
+/// Ends the box being collected: its lines become one block of `next`.
+fn close_box(next: &mut Vec<Block>, lines: &mut Vec<String>) -> Result<()> {
+    if !lines.is_empty() {
+        let text = std::mem::take(lines).join("\n");
+        next.push(Block::Litrpg(LitrpgBox::new(&text)?));
+    }
+    Ok(())
 }
 
 /// Ends the stanza being collected: its lines become one block of `next`.

@@ -7,11 +7,14 @@
 //! only by the parser.
 
 use crate::markdown::attributes::{classify, AttributeKind};
-use crate::markdown::{opening_char, segments};
+use crate::markdown::{litrpg, opening_char, segments};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use uuid::Uuid;
+
+pub use super::litrpg::LitrpgBox;
 
 /// Defines a stable-identifier newtype over a [`Uuid`]. One definition keeps the
 /// five identifier kinds identical while the type system keeps them apart: the
@@ -227,6 +230,8 @@ pub enum Block {
     Paragraph(Paragraph),
     /// A stanza: one or more lines of inline content (FR-04).
     Verse(Verse),
+    /// A LitRPG box: literal lines, whose spaces count (EDT-10).
+    Litrpg(LitrpgBox),
     /// An atomic section break, which opens the next section and carries its
     /// mark; one U+FFFC in the visible text.
     SectionBreak(SectionMark),
@@ -483,12 +488,22 @@ impl Body {
         if ending == LineEnding::Newline && ends_in_empty_body_paragraph {
             return Err(Error::InvalidDocument);
         }
-        let unknown = blocks.iter().filter_map(|block| match block {
-            Block::Unknown(unknown) => Some(unknown.raw()),
-            Block::Paragraph(_) | Block::Verse(_) | Block::SectionBreak(_) => None,
-        });
-        if !segments::stay_apart(unknown) {
-            return Err(Error::InvalidDocument);
+        // Only an unknown block can leave a fence open, but a box after it closes one.
+        if blocks
+            .iter()
+            .any(|block| matches!(block, Block::Unknown(_)))
+        {
+            let fenced: Vec<Cow<'_, str>> = blocks
+                .iter()
+                .filter_map(|block| match block {
+                    Block::Unknown(unknown) => Some(Cow::Borrowed(unknown.raw())),
+                    Block::Litrpg(boxed) => Some(Cow::Owned(litrpg::source(boxed))),
+                    Block::Paragraph(_) | Block::Verse(_) | Block::SectionBreak(_) => None,
+                })
+                .collect();
+            if !segments::stay_apart(fenced.iter().map(AsRef::as_ref)) {
+                return Err(Error::InvalidDocument);
+            }
         }
         check_identifiers_unique(&blocks)?;
         Ok(Self {
@@ -526,7 +541,7 @@ impl Body {
     pub fn sections(&self) -> impl Iterator<Item = SectionMark> + '_ {
         let breaks = self.blocks.iter().filter_map(|block| match block {
             Block::SectionBreak(mark) => Some(*mark),
-            Block::Paragraph(_) | Block::Verse(_) | Block::Unknown(_) => None,
+            Block::Paragraph(_) | Block::Verse(_) | Block::Litrpg(_) | Block::Unknown(_) => None,
         });
         std::iter::once(self.first_section).chain(breaks)
     }
@@ -558,7 +573,7 @@ fn check_identifiers_unique(blocks: &[Block]) -> Result<()> {
                     record_inline_identifiers(line, &mut seen)?;
                 }
             }
-            Block::SectionBreak(_) | Block::Unknown(_) => {}
+            Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => {}
         }
     }
     Ok(())

@@ -5,7 +5,7 @@
 //! around it is here.
 
 use super::edit::{
-    flatten, kind_block, line_feed, locate_block, split_items, Atom, BlockKind, Item,
+    block_len, flatten, kind_block, line_feed, locate_block, split_items, Atom, BlockKind, Item,
 };
 use super::format::renested;
 use super::model::{Block, Body, ChapterDocument, Inline};
@@ -20,8 +20,8 @@ impl ChapterDocument {
     /// # Errors
     ///
     /// - [`Error::InvalidLocation`]: `offset` is past the end of the text.
-    /// - [`Error::ProtectedContent`]: `offset` is on a scene break or an unknown
-    ///   block, inside an unknown inline, or where the atom has no spelling.
+    /// - [`Error::ProtectedContent`]: `offset` is on a scene break, an unknown
+    ///   block or a LitRPG box, inside an unknown inline, or where the atom has no spelling.
     pub(super) fn with_atom_at(&self, offset: usize, atom: Atom) -> Result<Self> {
         let blocks = self.body().blocks();
         let (index, rel) = locate_block(blocks, offset)?;
@@ -66,7 +66,9 @@ impl Body {
                         collect(line, &mut offset, &mut found);
                     }
                 }
-                Block::SectionBreak(_) | Block::Unknown(_) => offset += 1,
+                Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => {
+                    offset += block_len(block);
+                }
             }
         }
         found
@@ -77,7 +79,8 @@ impl Body {
 ///
 /// # Errors
 ///
-/// [`Error::ProtectedContent`]: a scene break or an unknown block holds no text.
+/// [`Error::ProtectedContent`]: a scene break or an unknown block holds no text, and a
+/// box holds nothing but text.
 pub(super) fn text_items(block: &Block) -> Result<(BlockKind, Vec<Item>)> {
     let mut items = Vec::new();
     match block {
@@ -94,7 +97,10 @@ pub(super) fn text_items(block: &Block) -> Result<(BlockKind, Vec<Item>)> {
             }
             Ok((BlockKind::Verse, items))
         }
-        Block::SectionBreak(_) | Block::Unknown(_) => Err(Error::ProtectedContent),
+        // The text of a box is literal: no atom has a spelling there.
+        Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => {
+            Err(Error::ProtectedContent)
+        }
     }
 }
 

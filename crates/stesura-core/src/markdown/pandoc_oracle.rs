@@ -192,6 +192,7 @@ pub(crate) fn expected_lines(body: &Body) -> Result<Vec<Expected>, String> {
         let line = match block {
             Block::Unknown(_) => Expected::AnyBlock,
             Block::Verse(_) => Expected::Exact("LineBlock".to_owned()),
+            Block::Litrpg(_) => Expected::Exact("CodeBlock".to_owned()),
             Block::SectionBreak(mark) => {
                 lines.push(Expected::Exact("HorizontalRule".to_owned()));
                 match mark {

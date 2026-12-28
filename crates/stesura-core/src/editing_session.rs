@@ -36,6 +36,7 @@ mod footnotes;
 mod formatting;
 mod grouping;
 mod history;
+mod litrpg;
 mod notes;
 mod outline;
 mod pages;

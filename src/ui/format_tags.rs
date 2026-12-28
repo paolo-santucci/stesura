@@ -14,6 +14,7 @@
 use gtk::glib::translate::IntoGlib;
 use gtk::pango;
 use gtk::prelude::*;
+use stesura_core::fonts::MONO_FAMILY;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
 
 use super::chapter_heads::head_reserve;
@@ -28,6 +29,8 @@ pub(super) const FLUSH: &str = "flush";
 /// Tag of a stanza line: `type.poetry.inset` on both sides, no indent,
 /// not justified.
 pub(super) const POETRY: &str = "poetry";
+/// Tag of a line of a LitRPG box: the letters of `type.mono`, no indent, not justified.
+pub(super) const LITRPG: &str = "litrpg";
 /// Tag of a paragraph of a dedication or an epigraph: in the middle, no indent.
 pub(super) const CENTRED: &str = "centred";
 /// Tag of the scene break paragraph.
@@ -86,6 +89,7 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
             BlockKind::Paragraph(ParagraphStyle::Body) if block.opens_section => INDENT_NONE,
             BlockKind::Paragraph(ParagraphStyle::Body) => INDENT,
             BlockKind::StanzaLine { .. } => POETRY,
+            BlockKind::BoxLine { .. } => LITRPG,
             BlockKind::SceneBreak => SCENE_BREAK,
             BlockKind::Kept => continue,
         };
@@ -251,6 +255,15 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
     );
     table.add(
         &gtk::TextTag::builder()
+            .name(LITRPG)
+            .family(MONO_FAMILY)
+            .indent(0)
+            // Columns of values stay where their spaces set them.
+            .justification(gtk::Justification::Left)
+            .build(),
+    );
+    table.add(
+        &gtk::TextTag::builder()
             .name(SCENE_BREAK)
             .indent(0)
             .justification(gtk::Justification::Center)
@@ -371,6 +384,19 @@ mod tests {
                 span(41..42, SCENE_BREAK),
                 span(0..5, BOLD),
             ]
+        );
+    }
+
+    #[test]
+    fn a_line_of_a_box_has_one_tag_even_where_a_section_opens() {
+        let line = |first, last| BlockKind::BoxLine { first, last };
+        let blocks = vec![
+            block(0..4, line(true, false), true),
+            block(5..5, line(false, true), false),
+        ];
+        assert_eq!(
+            tag_spans(&layout(blocks, Vec::new())),
+            vec![span(0..4, LITRPG), span(5..5, LITRPG)]
         );
     }
 

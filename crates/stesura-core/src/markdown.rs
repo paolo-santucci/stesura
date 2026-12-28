@@ -11,6 +11,7 @@ mod canonical;
 pub(crate) mod demote;
 mod escape;
 mod inline;
+pub(crate) mod litrpg;
 #[cfg(test)]
 mod pandoc_oracle;
 mod parse;

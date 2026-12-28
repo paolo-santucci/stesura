@@ -203,6 +203,11 @@ impl Composition {
                         .push_str(&format!("#verse({})\n", lines.join(", ")));
                     opens = false;
                 }
+                Block::Litrpg(boxed) => {
+                    self.source
+                        .push_str(&format!("#litrpg({})\n", literal(boxed.text())));
+                    opens = false;
+                }
                 Block::SectionBreak(_) => {
                     self.source.push_str("#scene-break()\n");
                     opens = true;
@@ -390,6 +395,23 @@ pub(super) mod tests {
              #verse([#\"Sei\"], [#\"sette\"])"
         );
         assert_eq!(composition.kept_passages(), 0);
+    }
+
+    #[test]
+    fn a_box_is_literal_text_in_the_fixed_width_letters() {
+        let source = "Uno.\n\n``` litrpg\n  HP: *10*\n\n\"MP\\\"\n```\n\nDue.";
+        let composition = compose("Il ponte", "it", &[source]);
+        let calls: Vec<&str> = generated(&composition).lines().rev().take(3).collect();
+        assert_eq!(
+            calls,
+            [
+                "#prose[#\"Due.\"]",
+                r##"#litrpg("  HP: *10*\u{a}\u{a}\"MP\\\"")"##,
+                "#flush[#\"Uno.\"]",
+            ]
+        );
+        assert_eq!(composition.kept_passages(), 0);
+        assert!(TEMPLATE.contains(&format!("font: (\"{}\"", crate::fonts::MONO_FAMILY)));
     }
 
     #[test]

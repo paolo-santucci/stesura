@@ -181,6 +181,7 @@ mod tests {
                 Block::Paragraph(_) => "paragraph",
                 Block::Verse(verse) if verse.lines().len() == 1 => "stanza1",
                 Block::Verse(_) => "stanza",
+                Block::Litrpg(_) => "box",
                 Block::SectionBreak(_) => "break",
                 Block::Unknown(_) => "unknown",
             })

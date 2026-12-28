@@ -422,7 +422,7 @@ fn insert_block_ids(
             }
             Ok(())
         }
-        Block::SectionBreak(_) | Block::Unknown(_) => Ok(()),
+        Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => Ok(()),
     }
 }
 
@@ -492,7 +492,7 @@ fn body_holds_typed_identifier(body: &Body) -> bool {
             .lines()
             .iter()
             .any(|line| inlines_hold_typed_identifier(line)),
-        Block::Unknown(_) => false,
+        Block::Litrpg(_) | Block::Unknown(_) => false,
     })
 }
 

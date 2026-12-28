@@ -62,8 +62,8 @@ fn closing_line_end(text: &str, unclosed: &mut Unclosed) -> Option<usize> {
 /// Whether no fence that one of `sources` leaves open is closed by a later one, so that
 /// the blocks they spell, in this order, are read back as the same blocks.
 ///
-/// `sources` are those of the unknown blocks of a body: no other block spells a line
-/// that is a fence. Reading them backwards keeps the check linear.
+/// `sources` are those of the unknown blocks and the LitRPG boxes of a body: no other
+/// block spells a line that is a fence. Reading them backwards keeps the check linear.
 pub(crate) fn stay_apart<'a>(sources: impl DoubleEndedIterator<Item = &'a str>) -> bool {
     // The longest closing line of each character after the source at hand.
     let mut later: Vec<Fence> = Vec::new();

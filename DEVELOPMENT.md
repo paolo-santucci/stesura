@@ -3187,6 +3187,18 @@ The candidate is `65b0a0e`, `main` after pull requests 96, 91 and 95. It replace
 
 **Next step.** The owner's check on this candidate.
 
+## Milestones 14, 14S and 15: the mockups that were missing (2026-12-28)
+
+Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, LNG-07, LIB-04, LIB-05, BND-01 to BND-04, COV-02 to COV-04, SCR-01 to SCR-06, IMP-01, IMP-02 and EXP-01 to EXP-07. No code changed.
+
+**Changes.** 43 mockups, 36 to 39 and 46 to 84, are in `design/mockups/`, with their index. The owner approved them on 2026-12-28, and chose Wiktionary for Look Up, which closes Q-08. The design bible has their rules in section 6.10, and the plan names them in the three milestones.
+
+**Decisions assumed** (reversible). In a screenplay Ctrl+1…7 chooses the element, as SCR-02 asks, so the views change from the switcher.
+
+**Evidence.** HTML renders, checked by eye on contact sheets before the owner saw them. They are not screens of the application: each lane still records its own mockup check.
+
+**Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.
+
 ## Milestone 14: switches for Poetry and Chapter Notes Pages (2026-12-27)
 
 Requirement IDs: OPT-01, OPT-03, MOD-01 to MOD-06, NOT-01, EDT-03 (the command, not its key). First part of wave 14-2. The owner decided on 26 December that both, which every book had, become features to turn on, as in NEO: on in a library that exists, off in a new one.

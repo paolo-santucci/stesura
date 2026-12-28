@@ -725,7 +725,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
 
-**Mockups**: 01 ("today" count), 04 (sentence focus), 13 and 30 to 34 (goals and sprints; 30 to 34 approved by the owner on 2026-12-27), 15 (loose cards) and 40 to 45 (the rest of the Corkboard, approved by the owner on 2026-12-27), 18 and 19 (imported and painted covers). A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
+**Mockups**: 01 ("today" count), 04 (sentence focus), 13 and 30 to 34 (goals and sprints; 30 to 34 approved by the owner on 2026-12-27), 15 (loose cards) and 40 to 45 (the rest of the Corkboard, approved by the owner on 2026-12-27), 18 and 19 (imported and painted covers). For waves 14-2 and 14-3, 36 to 39, 46, 47, 57 to 62, 64 to 72, 82 and 84, approved by the owner on 2026-12-28. A module without a mockup needs one, or the owner's word that the bible is enough, before its interface starts.
 
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes (built on 2026-12-27, mockup 35).
@@ -748,7 +748,7 @@ risks: [R-17]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §5, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 13 deliverables"
-mockups: [01, 04, 13, 15, 18, 19, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 45]
+mockups: [01, 04, 13, 15, 18, 19, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 82, 84]
 gaps: [G-24, G-25, G-27]
 lanes: one per module, in waves 14-1, 14-2, 14-3
 ```
@@ -767,7 +767,7 @@ lanes: one per module, in waves 14-1, 14-2, 14-3
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 5. It is scope, not a design: no code starts from it.
 
-**Mockups**: none; one, or the owner's word that the bible is enough, comes before the interface starts.
+**Mockups**: 77 to 81 and 83, approved by the owner on 2026-12-28.
 
 **Phase transition criteria**:
 - [ ] MC-01 — An experiment on the round trip of Fountain, with the convention for Shot, is decided first.
@@ -784,7 +784,7 @@ risks: [R-17]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §5
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01)
 input_from_previous: "Milestone 14 deliverables"
-mockups: []
+mockups: [77, 78, 79, 80, 81, 83]
 ```
 
 ---
@@ -801,7 +801,7 @@ mockups: []
 
 **Agreed scope**: `docs/specs/lp-20261226-m13-m15-clarification.md`, section 6. It is scope, not a design: no code starts from it.
 
-**Mockups**: 08 (Export Chapter…; G-28).
+**Mockups**: 08 (Export Chapter…; G-28); 48 to 54 (15-B), 55 and 56 (15-C), 73 to 76 (15-D), 62 and 63 (15-E), approved by the owner on 2026-12-28.
 
 **Lanes** (outline):
 - **15-A — NEO library** (first, as soon as M13 closes): built, see the checkpoint of 2026-12-27.
@@ -826,7 +826,7 @@ risks: [R-09, R-10]
 scope: docs/specs/lp-20261226-m13-m15-clarification.md §6, §7
 constraints: all from spec §5 + plan §3; outline only until re-specified (D-01); NEO is read-only
 input_from_previous: "Milestone 13 deliverables"
-mockups: [08]
+mockups: [08, 48, 49, 50, 51, 52, 53, 54, 55, 56, 62, 63, 73, 74, 75, 76]
 gaps: [G-28]
 lanes: [15-A NEO library, 15-B manuscripts in, 15-C books out, 15-D agents and printers, 15-E languages and dictionaries]
 ```
@@ -891,3 +891,5 @@ mockups: all
 - 2026-12-26 — manual (owner) — Names of the structure views settled: Structure (Struttura) for the view, Outline (Scaletta) for the list, Corkboard (Bacheca) for the cards, Sketch (Traccia) for the note of a chapter as well as of a section. The sketch in grey on the page is in Milestone 8 — impact: lane 8-D has no open name left. The owner also asked for Milestones 8 to 11 to be implemented in parallel, and allowed each of their pull requests, and those of Milestone 12, to be merged once its checks pass.
 
 - 2026-12-26 — manual (owner) — Fifteen questions on Milestones 13 to 15 and three contradictions between the documents answered by the owner; record and agreed scope in `docs/specs/lp-20261226-m13-m15-clarification.md` — impact: new Milestone 14S (Screenplay) between M14 and M16; the file format is frozen when M13 closes, with new criterion MC-04; generated covers move from M14 to M13, with mockups 18 and 19 redrawn and mockup 29 added, approved the same day; the NEO import is lane 15-A and starts when M13 closes; the module More Exports is delivered by M15; the network permission enters the package with painted covers in M14. MC-01 of M13 stays open: it needs the findings of the first user test. No implementation is authorised by this entry.
+
+- 2026-12-28 — manual (owner) — The owner approved mockups 36 to 39 and 46 to 84 for the screens of Milestones 14, 14S and 15 that had none, and chose Wiktionary for Look Up (Q-08) — impact: no screen of these milestones waits for a mockup; section 6.10 of the design bible has their rules.

@@ -375,6 +375,7 @@ pub(super) fn end_group(editor: &BookEditor) {
     feature = "footnotes",
     feature = "litrpg",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
     feature = "vim-keys"
 ))]

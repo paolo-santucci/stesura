@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::gio;
+use gtk::{gio, glib};
 use stesura_core::storage::{BookDetails, FirstView, Shelf, ShelfPlace, Shelves};
 use stesura_core::Result;
 use uuid::Uuid;
@@ -18,7 +18,7 @@ use crate::ui::structure_view::STRUCTURE;
 use crate::ui::window::Workspace;
 
 /// A command of the page.
-type Command = fn(&Rc<Workspace>);
+pub(super) type Command = fn(&Rc<Workspace>);
 
 /// Fills the actions of the page.
 pub(super) fn install(state: &Rc<Workspace>) {
@@ -94,11 +94,13 @@ impl Workspace {
         if let Some(shown) = self.shelf.shown.borrow().as_ref() {
             books.extend(shown.books());
         }
+        let on_screen = self.shelf.arranged.borrow().first().map(|shelf| shelf.id);
         let placed = self.library.change_shelves(&books, |shelves| {
             let all = shelves.all();
-            // The shelf may be gone since it was chosen.
-            let chosen = all.iter().find(|candidate| Some(candidate.id) == shelf);
-            let first = chosen.unwrap_or(&all[0]);
+            let find = |id| all.iter().find(|candidate| Some(candidate.id) == id);
+            // The shelf may be gone since it was chosen. The first one on screen is of the
+            // pen name in use, which signed the book.
+            let first = find(shelf).or_else(|| find(on_screen)).unwrap_or(&all[0]);
             match (first.id, first.books.first().copied()) {
                 (shelf, Some(leader)) => shelves.place(id, shelf, ShelfPlace::Before(leader)),
                 (shelf, None) => shelves.place(id, shelf, ShelfPlace::End),
@@ -175,10 +177,66 @@ impl Workspace {
         let weak = Rc::downgrade(self);
         let popover = RenamePopover::new(&self.shelf.add, &words, move |name| {
             if let (Some(state), Some(name)) = (weak.upgrade(), name) {
-                state.change_shelves(|shelves| shelves.add_shelf(&name).map(drop));
+                state.add_shelf(&name);
             }
         });
         popover.present(None);
+    }
+
+    /// Adds a shelf of the pen name in use.
+    fn add_shelf(self: &Rc<Self>, name: &str) {
+        let mut added = None;
+        self.change_shelves(|shelves| {
+            added = Some(shelves.add_shelf(name)?);
+            Ok(())
+        });
+        let Some(shelf) = added.filter(|_| self.has_pen_names()) else {
+            return;
+        };
+        let shelves = self.library.shelves();
+        let given = shelves.and_then(|own| self.library.give_shelf(shelf, own.author()));
+        self.refresh_library();
+        if let Err(error) = given {
+            self.tell(&message(&error));
+        }
+    }
+
+    /// Makes a copy of book `id`, which stands after it (LIB-04). The copy is made away
+    /// from the main thread: a long book has many files.
+    pub(super) fn duplicate_book(self: &Rc<Self>, id: Uuid) {
+        let Some(details) = self.shelf.details_of(id) else {
+            return;
+        };
+        let title = pgettext("book", "{title} (copy)").replace("{title}", &details.title);
+        let (library, name) = (self.library.clone(), title.clone());
+        let weak = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let made = gio::spawn_blocking(move || library.duplicate_book(id, &name)).await;
+            let Some(state) = weak.upgrade() else {
+                return;
+            };
+            match made {
+                Ok(Ok(copy)) => state.show_copy(id, copy, &title),
+                Ok(Err(error)) => state.tell(&message(&error)),
+                Err(_) => state.tell(&gettext("The book was not duplicated")),
+            }
+        });
+    }
+
+    /// Puts `copy` after book `id` and says that it is there.
+    fn show_copy(self: &Rc<Self>, id: Uuid, copy: Uuid, title: &str) {
+        self.change_shelves(|shelves| {
+            let mut all = shelves.all().iter();
+            let Some(shelf) = all.find(|shelf| shelf.books.contains(&id)) else {
+                return Ok(());
+            };
+            let at = shelf.books.iter().position(|book| *book == id);
+            let next = at.and_then(|at| shelf.books.get(at + 1)).copied();
+            let place = next.map_or(ShelfPlace::End, ShelfPlace::Before);
+            shelves.place(copy, shelf.id, place)
+        });
+        self.shelf.focus_book(Some(copy));
+        self.tell(&gettext("“{title}” is on the shelf").replace("{title}", title));
     }
 
     /// Asks for a new title of book `id` in a popover on its tile.

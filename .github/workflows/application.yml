@@ -156,6 +156,8 @@ jobs:
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/goals -- -D warnings
       - name: Strict Clippy, More Exports
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/more-exports -- -D warnings
+      - name: Strict Clippy, Pen Names
+        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/pen-names -- -D warnings
       - name: Strict Clippy, page views
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/page-views -- -D warnings
       - name: Strict Clippy, footnotes
@@ -175,7 +177,7 @@ jobs:
           rustup target add aarch64-linux-android
           cargo build --locked -p stesura-core --target aarch64-linux-android
       - name: Licence inventory
-        run: python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys data/licenses/crates.txt
+        run: python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys data/licenses/crates.txt
       # The two temporary policies prove that a violation turns the audit red.
       - name: Dependency audit
         shell: bash
@@ -528,6 +530,29 @@ jobs:
           cargo build --locked -p stesura --features more-exports
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features more-exports
       - *show-crashes
+  smoke-pen-names:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - *keep-crashes
+      - name: Application smoke, Pen Names
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features pen-names -- --smoke > "$RUNNER_TEMP/smoke-en-pen-names.txt"'
+          diff -u tests/golden/smoke-en-pen-names.txt "$RUNNER_TEMP/smoke-en-pen-names.txt"
+      - name: Keyboard smoke, Pen Names
+        run: |
+          cargo build --locked -p stesura --features pen-names
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features pen-names
+      - *show-crashes
   smoke-poetry:
     needs: changes
     if: needs.changes.outputs.application == 'true'
@@ -634,7 +659,7 @@ jobs:
       - *typst
       # The profile and the modules of the test bundle: what the author will run.
       - name: Application smoke, release profile
-        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys -- --smoke
+        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys -- --smoke
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic
@@ -671,9 +696,9 @@ jobs:
       - *cargo-cache
       - *typst
       - name: Release build, as shipped
-        run: cargo build --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys
+        run: cargo build --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys
       - name: Keyboard smoke, release profile
-        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys
+        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys
       # The steps of each reference task against the limits of the specification (NAT-09).
       - name: Reference tasks by keys alone
         run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
@@ -681,7 +706,7 @@ jobs:
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-focus-mode, smoke-footnotes, smoke-goals, smoke-more-exports, smoke-page-views, smoke-poetry, smoke-litrpg, smoke-vim-keys, smoke-chapter-notes, release, release-keys]
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-focus-mode, smoke-footnotes, smoke-goals, smoke-more-exports, smoke-page-views, smoke-pen-names, smoke-poetry, smoke-litrpg, smoke-vim-keys, smoke-chapter-notes, release, release-keys]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -693,7 +718,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success success success success success success success success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success success success success success success success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

@@ -230,6 +230,7 @@ impl Library {
             return Ok(SignedBooks::default());
         }
         let books = self.books_of(from, present)?;
+        let volumes = self.volumes_of(from)?;
         self.change_pen_names(|names| {
             if names.iter().any(|own| own.name.as_ref() == Some(&to)) {
                 return Err(Error::InvalidTitle);
@@ -244,6 +245,7 @@ impl Library {
             }
             Ok(())
         })?;
+        self.volume_pages().sign(&volumes, from, Some(&to));
         Ok(self.sign(&books, from, Some(&to)))
     }
 
@@ -260,6 +262,7 @@ impl Library {
         present: &[Uuid],
     ) -> Result<SignedBooks> {
         let books = self.books_of(name, present)?;
+        let volumes = self.volumes_of(name)?;
         let mut moved = Vec::new();
         self.change_pen_names(|names| {
             let settled = PenNames(names.clone());
@@ -282,6 +285,7 @@ impl Library {
             }
             Ok(())
         })?;
+        self.volume_pages().sign(&volumes, name, heir);
         Ok(self.sign(&books, name, heir))
     }
 
@@ -324,6 +328,15 @@ impl Library {
         let arranged = shelves.arranged(present).into_iter();
         let books = arranged.filter(|shelf| own.contains(&shelf.id));
         Ok(books.flat_map(|shelf| shelf.books).collect())
+    }
+
+    /// The volumes of the shelves of `name`, bound or not.
+    fn volumes_of(&self, name: Option<&str>) -> Result<Vec<Uuid>> {
+        let names = self.pen_names(&self.shelves()?)?;
+        let own = names.shelves_of(name);
+        let volumes = self.volumes()?.into_iter();
+        let volumes = volumes.filter(|volume| own.contains(&volume.shelf));
+        Ok(volumes.map(|volume| volume.id).collect())
     }
 
     /// Signs those of `books` that carry `from` with `to`. One that cannot be written
@@ -402,6 +415,24 @@ mod tests {
         fn author_of(&self, book: Uuid) -> Option<String> {
             self.library.load(book).unwrap().manifest.book.author
         }
+    }
+
+    #[test]
+    fn a_volume_is_signed_again_with_its_shelf() {
+        let fixture = fixture();
+        let library = &fixture.library;
+        let shelf = library.shelves().unwrap().all()[0].id;
+        let name = super::super::VolumeName {
+            title: "Il mare",
+            author: Some("E. Marini"),
+            language: "it-IT",
+        };
+        let volume = library.bind_shelf(shelf, name).unwrap();
+        library
+            .rename_pen_name(Some("E. Marini"), "Elena Marini", &fixture.books)
+            .unwrap();
+        let pages = library.volume_pages().load(volume.id).unwrap();
+        assert_eq!(pages.manifest.book.author, named("Elena Marini"));
     }
 
     fn named(name: &str) -> Option<String> {

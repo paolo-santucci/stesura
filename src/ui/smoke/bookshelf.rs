@@ -15,6 +15,9 @@ use uuid::Uuid;
 use super::launch::find_named;
 use super::scenario_window;
 use crate::ui::book_watch;
+use crate::ui::bookshelf::shelf_export::Source;
+use crate::ui::cover::CoverText;
+use crate::ui::export_format::DOCUMENTS;
 use crate::ui::window::Workspace;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -30,13 +33,13 @@ fn wait_until(what: &str, condition: impl Fn() -> bool) {
 }
 
 /// The titles on the shelf, in order.
-fn titles(state: &Workspace) -> Vec<String> {
+pub(super) fn titles(state: &Workspace) -> Vec<String> {
     let title = |tile: gtk::Widget| tile.tooltip_text().unwrap_or_default().into();
     state.shelf.rows().into_iter().map(title).collect()
 }
 
 /// Runs the command `action` of the book called `title`, as its menu and key do.
-fn run_on(state: &Workspace, title: &str, action: &str) {
+pub(super) fn run_on(state: &Workspace, title: &str, action: &str) {
     let mut tiles = state.shelf.rows().into_iter();
     let tile = tiles.find(|tile| tile.tooltip_text().as_deref() == Some(title));
     let tile = tile.unwrap_or_else(|| panic!("{title} is on the shelf"));
@@ -45,7 +48,7 @@ fn run_on(state: &Workspace, title: &str, action: &str) {
 }
 
 /// Types `text` in the open name popover and presses Enter.
-fn type_name(state: &Workspace, text: &str) {
+pub(super) fn type_name(state: &Workspace, text: &str) {
     let window = state.window.upgrade().expect("the window is open");
     wait_until("the name popover", || {
         let focus = gtk::prelude::GtkWindowExt::focus(&window);
@@ -93,6 +96,7 @@ pub(super) fn run(app: &adw::Application) -> Result<(), Box<dyn std::error::Erro
     moves_books(&state, &library, first)?;
     searches(&state);
     zooms(&state);
+    exports(&state, first);
     deletes(&state, &library, first);
 
     // A new book comes first, in front of the others.
@@ -157,6 +161,19 @@ fn moves_books(
     assert_eq!(shelves[1].name.as_deref(), Some("Finiti"));
     assert_eq!(titles(state), ["Vie del sale", "Il faro"]);
     Ok(())
+}
+
+/// A book is exported without being opened.
+fn exports(state: &Rc<Workspace>, id: Uuid) {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("libro.epub");
+    let manifest = state.library.load(id).expect("the book").manifest;
+    let cover = CoverText::of_book(&manifest);
+    state.write_from_shelf(Source::Book(id), cover, DOCUMENTS[0], path.clone());
+    assert!(state.is_exporting_from_shelf());
+    wait_until("the file", || !state.is_exporting_from_shelf());
+    assert!(fs::read(path).expect("the file").starts_with(b"PK"));
+    assert!(state.current.borrow().is_none());
 }
 
 /// The covers grow and shrink by steps, and this computer remembers the size.

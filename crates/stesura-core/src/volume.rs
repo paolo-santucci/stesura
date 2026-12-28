@@ -7,6 +7,12 @@
 //! reads a disk or translates a word: the caller names the pages from the [`PageRole`] of
 //! each.
 
+mod order;
+mod pages;
+
+pub use order::Arrangement;
+pub use pages::{add_page, move_page};
+
 use crate::document::model::{Body, ChapterDocument};
 use crate::manuscript::Manuscript;
 use crate::markdown::parse_chapter;
@@ -42,9 +48,13 @@ impl BooksPlace {
         named.or(usual).unwrap_or(pages.len())
     }
 
-    /// The place with `index` of `pages` before the books.
+    /// The place with `index` of `pages` before the books. Where they would usually be it
+    /// is [`BooksPlace::Usual`], so that a page added later finds its side of them.
     #[must_use]
     pub fn at(index: usize, pages: &[(Uuid, ChapterKind)]) -> Self {
+        if index == Self::Usual.index(pages) {
+            return Self::Usual;
+        }
         pages
             .get(index)
             .map_or(Self::Last, |(id, _)| Self::Before(*id))

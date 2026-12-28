@@ -49,6 +49,7 @@ mod enter_controller;
 mod enter_gesture;
 mod error_text;
 mod export_dialog;
+mod export_file;
 mod export_format;
 mod failure_text;
 mod feature_actions;

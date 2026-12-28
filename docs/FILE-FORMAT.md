@@ -21,7 +21,10 @@ book without Stesura.
   page.toml             the size of the page
   goals.toml            how many words you want to write on a day
   custom-words.toml     the words you added to the spell check, and its language
+  pen-names.toml        which shelves belong to which pen name
+  volumes.toml          the shelves bound into one book
   books/<book-uuid>/    one folder for each book
+  volumes/<uuid>/       the pages a bound shelf has of its own
   imported/             what an import kept because Stesura has no place for it
 ```
 
@@ -39,6 +42,23 @@ writes `true` for them if the library was in use before, and `false` if it is ne
 that is off changes nothing in the books: verse stays verse, and written notes stay. Vim
 Keys is the one feature that is not here: it is a habit of the keyboard, so each computer
 keeps it with its own settings.
+
+`pen-names.toml` and `volumes.toml` come with the optional feature Pen Names and Bound
+Shelves. They only add to the library: no book and no other file changes its format, and a
+version that does not know them shows every shelf and every book.
+
+`pen-names.toml` has `schema_version = 1` and one `[[names]]` entry for each pen name, with
+its `name` (missing for a library that signs with no name) and `shelves`, the identifiers of
+its shelves. The name in use is the `author` of `shelves.toml`. A shelf that no name owns
+belongs to the first one. The signature of a book is the `author` in its own `book.toml`.
+
+`volumes.toml` has `schema_version = 1` and one `[[volumes]]` entry for each shelf that was
+ever bound: `id`, `shelf`, `bound` (`false` after Unbind, so that the pages wait), `parts`
+(each book is a Part), `continuous` (the chapters are numbered through the whole volume)
+and, only when you moved it, `books_before`: the page the books stand before, or `"last"`.
+The folder `volumes/<id>/` has the format of a book, below, and holds the title and the
+author of the volume and only its own pages, such as the copyright page. The chapters stay
+in the books: nothing is copied.
 
 `goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
 daily goal.

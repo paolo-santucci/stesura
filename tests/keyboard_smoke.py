@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|pen-names|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -1407,6 +1407,44 @@ def focus_mode_part(keys, library, _features):
     leave_book(keys)
 
 
+def pen_names_part(keys, library, _features):
+    """A copy of a book, and its shelf bound into one book, with keys alone (LIB-04, BND-01)."""
+    keys.press("Ctrl+N creates a book", "ctrl+n", "page manuscript", "focus editor")
+    write_and_autosave(keys, "Alpha")
+    leave_book(keys)
+
+    def books():
+        return len(list(library.glob("books/*/book.toml")))
+
+    written = books()
+
+    def bound():
+        volumes = library / "volumes.toml"
+        return volumes.is_file() and "bound = true" in volumes.read_text(encoding="utf-8")
+
+    keys.press("Shift+F10 opens the menu of the book", "shift+F10", visible=False)
+    for entry in ("Rename", "Details", "Duplicate"):
+        keys.press(f"Down to {entry}", "Down", visible=False)
+    keys.press("Return makes a copy", "Return", visible=False)
+    wait_for_book(keys, "Duplicate", lambda: books() == written + 1)
+    for stop in ("the book", "New Book", "the heading of the shelf"):
+        keys.press(f"Shift+Tab to {stop}", "shift+Tab", visible=False)
+    keys.press("Space opens the menu of the shelf", "space", visible=False)
+    keys.press("Down to Bind Into One Book", "Down", visible=False)
+    keys.press("Return binds the shelf", "Return", "focus volume-tile", visible=False)
+    wait_for_book(keys, "Bind Into One Book", bound)
+    if books() != written + 1:
+        raise SmokeFailure("binding changed the books of the shelf")
+    # The new volume has the focus. Its first page goes past the first book.
+    keys.press("Return opens the volume", "Return", "focus volume-dialog", visible=False)
+    keys.tab_to("volume-pages")
+    keys.press("Shift+Ctrl+Down moves the page", "shift+ctrl+Down", visible=False)
+    volumes = library / "volumes.toml"
+    wait_for_book(
+        keys, "a page moved", lambda: "books_before" in volumes.read_text(encoding="utf-8")
+    )
+
+
 # The parts of a run, in order: name, steps, and the feature without which it is left out.
 PARTS = (
     ("library", library_part, None),
@@ -1419,6 +1457,7 @@ PARTS = (
     ("vim-keys", vim_part, "vim-keys"),
     ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),
+    ("pen-names", pen_names_part, "pen-names"),
     ("page-views", page_views_part, "page-views"),
     ("focus-mode", focus_mode_part, "focus-mode"),
 )

@@ -39,6 +39,8 @@ mod chrome_dimming;
 mod close_guard;
 mod corner_status;
 mod cover;
+#[cfg(feature = "covers")]
+mod covers;
 mod cut_date;
 mod darling_tools;
 mod display_lines;

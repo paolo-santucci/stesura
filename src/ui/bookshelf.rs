@@ -7,6 +7,7 @@
 //! [`book_lifecycle`](super::book_lifecycle).
 
 mod commands;
+mod cover_commands;
 mod deletion;
 mod details_dialog;
 mod drag;
@@ -27,7 +28,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookState, Library, LibraryListing, Shelf, ShelfZoom, Shelves,
+    BookCovers, BookDetails, BookState, Library, LibraryListing, Shelf, ShelfZoom, Shelves,
 };
 use uuid::Uuid;
 
@@ -52,9 +53,27 @@ const NO_RESULTS: &str = "no-results";
 struct Shown {
     listing: LibraryListing,
     shelves: Shelves,
+    /// The covers of the books that have more than the generated one.
+    covers: HashMap<Uuid, BookCovers>,
 }
 
 impl Shown {
+    /// `listing` on `shelves`, with the covers as they are on disk. A book whose covers
+    /// cannot be read has the generated one here; a command on them says why.
+    fn new(library: &Library, listing: LibraryListing, shelves: Shelves) -> Self {
+        let ids = listing.books.iter().map(|book| book.manifest.book.id);
+        let own = |id: Uuid| {
+            let covers = library.book_covers(id).ok()?;
+            (covers != BookCovers::default()).then_some((id, covers))
+        };
+        let covers = ids.filter_map(own).collect();
+        Self {
+            listing,
+            shelves,
+            covers,
+        }
+    }
+
     /// The books of the library, in the order of the listing.
     fn books(&self) -> Vec<Uuid> {
         let id = |book: &stesura_core::storage::ListedBook| book.manifest.book.id;
@@ -86,6 +105,8 @@ pub(super) struct Bookshelf {
     /// The covers on screen, kept so that a refresh paints only new ones.
     covers: RefCell<HashMap<CoverText, Cover>>,
     words: WordCounts,
+    /// The books whose next cover is being made, with what their tile says meanwhile.
+    awaited: RefCell<HashMap<Uuid, String>>,
     /// How large the covers are.
     zoom: Cell<ShelfZoom>,
     /// Deleted books whose toast still offers Undo: off the shelf, still on disk.
@@ -185,6 +206,7 @@ impl Bookshelf {
             arranged: RefCell::default(),
             covers: RefCell::default(),
             words: WordCounts::default(),
+            awaited: RefCell::default(),
             zoom: Cell::default(),
             leaving: RefCell::default(),
         }
@@ -255,6 +277,13 @@ impl Bookshelf {
             language: book.language.clone(),
             cover_seed: book.cover_seed,
         })
+    }
+
+    /// The covers of book `id` as the shelf shows them.
+    fn covers_of(&self, id: Uuid) -> BookCovers {
+        let shown = self.shown.borrow();
+        let covers = shown.as_ref().and_then(|shown| shown.covers.get(&id));
+        covers.cloned().unwrap_or_default()
     }
 
     /// The book after `id`, or the one before the last: where the focus goes when `id`
@@ -479,7 +508,7 @@ impl Workspace {
         } else {
             String::new()
         });
-        self.show_library(Shown { listing, shelves });
+        self.show_library(Shown::new(&self.library, listing, shelves));
     }
 
     /// Builds the shelves of `shown`, less the books that are leaving.
@@ -515,13 +544,15 @@ impl Workspace {
                     .iter()
                     .find(|b| b.manifest.book.id == *id);
                 let Some(book) = book else { continue };
-                let text = CoverText::of_book(&book.manifest);
+                let own = shown.covers.get(id).cloned().unwrap_or_default();
+                let text = CoverText::of_book(&book.manifest, &own);
                 let kept = shelf.covers.borrow().get(&text).cloned();
-                let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
+                let cover = kept.unwrap_or_else(|| Cover::new(text.clone(), &self.library, *id));
                 covers.insert(text, cover.clone());
                 let needs_recovery = book.state == BookState::RecoveryPending;
                 let tile = Tile::new(self, &book.manifest, one.id, &cover, needs_recovery);
                 zoom::resize(&tile.button, shelf.zoom.get());
+                tile.wait_for_cover(shelf.awaited.borrow().get(id).map(String::as_str));
                 line.append(&tile.button);
                 tiles.push(tile);
             }

@@ -7,7 +7,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
 - **ARM computers have no Preview and no PDF.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
-- **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints, Footnotes and More Exports are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
+- **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints, Footnotes, More Exports and Painted Covers are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
 - **Seven pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode, Goals and Sprints, Footnotes, and the loose cards and pasted outlines of the Corkboard (M14), and Import From NEO… in the New menu of the library (M15), with the goals and the daily words, tried on invented libraries only; Import Manuscript… in the same menu; and More Exports, with Import Chapters… in the main menu of a book. No document saved by Word itself was tried. The import from NEO does not write in the NEO library. A book already imported is not changed by a second import.
 - **The crash of the earlier builds is corrected.** They could crash while closing, after the books were written, because GTK was still drawing. If Stesura closes by itself all the same, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
 
@@ -36,6 +36,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Goals and Sprints | "Today" counts the words of the open book on every computer, not those of the other books. The chart and the goals are of the last 30 days and of one book. A sprint ends when its book closes, and no list of past sprints is kept. |
 | Library | The trash of the system takes a deleted book only from `Stesura` in your documents. In a folder given through the file chooser the book stays on the shelf, and a message says why. |
 | Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
+| Painted Covers | Tried with a service that imitates OpenAI only: never with a real key, a real picture or a real bill. The models asked first are in `crates/stesura-core/src/cover_painting.rs`. A painted cover stays on the shelf: the exports have your picture or the generated cover. The Flatpak has the permission to use the network from now on, and uses it only after Paint is pressed. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
 | Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. Manuscript Format, Paperback for KDP and Email Draft are not there yet. |
@@ -48,7 +49,7 @@ Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
+| 18, 19 | New screenplay | G-23 | M14S |
 | 21 | The other optional features | G-21 | M14 to M15 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.

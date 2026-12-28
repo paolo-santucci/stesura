@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashSet};
 mod cards;
 #[cfg(feature = "chapter-notes")]
 mod chapter_notes;
+#[cfg(feature = "covers")]
+mod covers;
 #[cfg(feature = "fixture")]
 mod fixture;
 #[cfg(feature = "focus-mode")]
@@ -46,6 +48,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     focus_mode::DESCRIPTOR,
     #[cfg(feature = "more-exports")]
     more_exports::DESCRIPTOR,
+    #[cfg(feature = "covers")]
+    covers::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
     litrpg::DESCRIPTOR,
     #[cfg(feature = "vim-keys")]
@@ -58,6 +62,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 /// does not translate; the Features page looks the msgid up.
 #[cfg(any(
     feature = "chapter-notes",
+    feature = "covers",
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
@@ -342,6 +347,7 @@ mod tests {
     #[cfg(not(any(
         feature = "cards",
         feature = "chapter-notes",
+        feature = "covers",
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
@@ -377,6 +383,7 @@ mod tests {
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
             ("more-exports", cfg!(feature = "more-exports")),
+            ("covers", cfg!(feature = "covers")),
             ("litrpg", cfg!(feature = "litrpg")),
             ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),

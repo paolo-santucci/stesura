@@ -16,14 +16,18 @@ X11 without a window manager: it says nothing about Wayland, real GNOME, window
 shadows or focus handling by a shell.
 """
 import argparse
+import base64
 import contextlib
 import datetime
+import http.server
+import json
 import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import zipfile
@@ -217,10 +221,15 @@ SHELF = (
 AUTHOR = "E. Marini"
 
 
-def seed_shelves(library, first):
-    """Adds the books of SHELF beside `first`, on the two shelves of the mockup."""
+# The shelf of mockups 69 to 72 and 82: the book that gets a cover stands first.
+COVERED = "Low Water"
+COVER_SHELF = ((COVERED, 0, 6480), *(book for book in SHELF if book[0] != "The Glass Cartographer"))
+
+
+def seed_shelves(library, first, others=SHELF):
+    """Adds the books of `others` beside `first`, on the two shelves of the mockup."""
     shelves = [[first.name], []]
-    for title, shelf, words in SHELF:
+    for title, shelf, words in others:
         book_id, chapter = (uuid.uuid5(uuid.NAMESPACE_URL, title + part) for part in ("", " 1"))
         book = library / "books" / str(book_id)
         (book / "manuscript").mkdir(parents=True)
@@ -231,7 +240,7 @@ def seed_shelves(library, first):
             f'restart_numbering_by_part = false\n\n[[chapters]]\nid = "{chapter}"\n'
             f'kind = "chapter"\ntitle = "One"\nfile = "{file}"\n', encoding="utf-8")
         (book / file).write_text(("lamp " * words).strip() + "\n", encoding="utf-8")
-        shelves[shelf].append(str(book_id))
+        shelves[shelf].insert(0 if title == COVERED else len(shelves[shelf]), str(book_id))
     manifest = first / "book.toml"
     text = manifest.read_text(encoding="utf-8")
     manifest.write_text(
@@ -318,6 +327,20 @@ def gtk_settings(config):
     )
 
 
+def png(width, height, rows):
+    """A PNG of 24-bit colours; each row of `rows` starts with its filter byte."""
+    def chunk(kind, body):
+        checksum = zlib.crc32(kind + body)
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", checksum)
+
+    return (
+        mockup_capture.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows)))
+        + chunk(b"IEND", b"")
+    )
+
+
 def png_from_xwd(data):
     """Converts an XWD dump of a 24-bit little-endian TrueColor screen to PNG bytes.
 
@@ -339,16 +362,7 @@ def png_from_xwd(data):
         rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
         rows += b"\0" + rgb
 
-    def chunk(kind, body):
-        checksum = zlib.crc32(kind + body)
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", checksum)
-
-    return (
-        mockup_capture.PNG_SIGNATURE
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(bytes(rows)))
-        + chunk(b"IEND", b"")
-    )
+    return png(width, height, rows)
 
 
 @contextlib.contextmanager
@@ -746,6 +760,102 @@ def new_menu(_book):
     rest_pointer()
 
 
+# In the window of mockup 69: where the menu of the book opens, the entry Cover of that
+# menu, and the entries under the pointer in mockups 69 and 82.
+BOOK_MENU = (310, 250)
+COVER_ENTRY = (450, 389)
+PAINT_ENTRY = (440, 383)
+GENERATED_ENTRY = (440, 306)
+PICTURE_SIZE = (1024, 1536)
+
+
+def painted_picture():
+    """What the service of the captures paints: a sky, a band of light and the sea."""
+    width, height = PICTURE_SIZE
+    rows = bytearray()
+    for y in range(height):
+        light = max(0.0, 1 - abs(y - 0.52 * height) / (0.12 * height))
+        sea = y > 0.72 * height
+        base = (24, 66, 84) if sea else (40 + y // 40, 84 + y // 40, 104)
+        glow = (232, 178, 108)
+        colour = bytes(round(b + (g - b) * light * 0.8) for b, g in zip(base, glow))
+        rows += b"\0" + colour * width
+    return png(width, height, rows)
+
+
+@contextlib.contextmanager
+def painting_service(paints):
+    """Stands in for OpenAI on this computer; yields its address. With `paints` false
+    the picture is never ready, as in mockup 71."""
+    ended = threading.Event()
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path.endswith("/responses"):
+                text = {"type": "output_text", "text": "A quiet sea at dusk."}
+                answer = {"output": [{"type": "message", "content": [text]}]}
+            else:
+                if not paints:
+                    ended.wait()
+                answer = {"data": [{"b64_json": base64.b64encode(painted_picture()).decode()}]}
+            body = json.dumps(answer).encode()
+            with contextlib.suppress(OSError):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        def log_message(self, *_arguments):
+            """The captures say what they did themselves."""
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service) as server:
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+        finally:
+            ended.set()
+            server.shutdown()
+
+
+def cover_menu(entry):
+    """The submenu Cover of the first book, with the pointer on `entry`."""
+    def open_menu(_book):
+        time.sleep(SETTLE)
+        click(BOOK_MENU, "3")
+        click(COVER_ENTRY, "1")
+        xdotool("mousemove", *map(str, entry))
+        time.sleep(SETTLE)
+
+    return open_menu
+
+
+def paint_dialog(book):
+    """The question before a cover is painted, with an invented key."""
+    cover_menu(PAINT_ENTRY)(book)
+    click(PAINT_ENTRY, "1")
+    xdotool("type", "sk-synthetic-key-0000000")
+    rest_pointer()
+
+
+def paint(book):
+    paint_dialog(book)
+    press("Return")
+    time.sleep(2 * SETTLE)
+
+
+def seed_painted_cover(book):
+    """The painted cover of mockup 82, as Stesura keeps it."""
+    folder = book / "assets"
+    folder.mkdir()
+    name = f"{uuid.uuid5(uuid.NAMESPACE_URL, COVERED + ' cover')}.png"
+    (folder / name).write_bytes(painted_picture())
+    (folder / "cover.toml").write_text(
+        f'schema_version = 2\nshown = "painted"\npainted = "{name}"\n', encoding="utf-8")
+
+
 def choose_manuscript(book, name, write):
     """Writes the file `name` and chooses it in the file chooser of GTK, which is open."""
     # The first folder of the home folder by its name, with only this file in it.
@@ -909,6 +1019,11 @@ STATES = {
     "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
+    "69": cover_menu(PAINT_ENTRY),
+    "70": paint_dialog,
+    "71": paint,
+    "72": paint,
+    "82": cover_menu(GENERATED_ENTRY),
 }
 
 
@@ -928,12 +1043,14 @@ EXTRA = {
     "footnotes-pages-first": lambda book: (single_pages(book), press("ctrl+Prior", "ctrl+Prior")),
     "footnotes-off": lambda _book: manuscript(False, False),
     "preferences-general": lambda _book: preferences_page(0),
+    "preferences-covers": lambda book: (paint(book), press("ctrl+comma")),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51")
+COVERS = ("69", "70", "71", "72", "82", "preferences-covers")
+LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", *COVERS)
 # The mockups of the bookshelf, which holds more than one book.
-SHELVES = ("18", "19", "48", "49", "50", "51")
+SHELVES = ("18", "19", "48", "49", "50", "51", *COVERS)
 # The mockup of the first start, and where its window is on the screen.
 FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
@@ -942,7 +1059,7 @@ PROFILES = {"04": "night", "05": "light"}
 # The modules each screen is drawn with; they need a build that has them.
 CARDS = ("15", "16", "40", "41", "42", "43", "44", "45")
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
-GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
+GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34", *COVERS)
 # What the author chose of Focus Mode.
 FOCUS_LOOK = {
     "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',
@@ -966,6 +1083,7 @@ MODULES = {
     "01": ("cards", "goals"), "pages": ("page-views",),
     **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,), ("more-exports",)),
     "14": ("chapter-notes",),
+    **dict.fromkeys(COVERS, ("covers", "goals")),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
@@ -1000,7 +1118,7 @@ def capture(number, binary, output, display, framebuffer):
         chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
         book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
-            seed_shelves(book.parent.parent, book)
+            seed_shelves(book.parent.parent, book, COVER_SHELF if number in COVERS else SHELF)
         library = book.parent.parent
         modules = MODULES.get(number, ())
         if modules:
@@ -1010,9 +1128,12 @@ def capture(number, binary, output, display, framebuffer):
             )
         if "goals" in modules:
             goals = {book: 6000}
+            # Salt Roads.
             for title, _, words in SHELF[:1] if number in SHELVES else ():
                 goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
             seed_goals(library, goals)
+        if number == "82":
+            seed_painted_cover(book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, COVERED)))
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -1035,7 +1156,11 @@ def capture(number, binary, output, display, framebuffer):
         }
         env.pop("WAYLAND_DISPLAY", None)
         os.environ["DISPLAY"] = display
-        with keyboard_smoke.running_app([str(binary)], env):
+        with contextlib.ExitStack() as service:
+            if number in COVERS:
+                # Never the real service, nor the keyring of who takes the captures.
+                env["STESURA_COVERS_AT"] = service.enter_context(painting_service(number != "71"))
+            service.enter_context(keyboard_smoke.running_app([str(binary)], env))
             width, height = mockup_capture.expected_size(number)
             title = "^Welcome to Stesura$" if number == FIRST_START else "^Stesura$"
             window = xdotool("search", "--sync", "--onlyvisible", "--name", title,
@@ -1062,7 +1187,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
+        help="a build with --features cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

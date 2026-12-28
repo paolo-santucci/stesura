@@ -36,6 +36,8 @@ pub(in crate::ui) struct GeneralContext {
     pub(in crate::ui) language_changed: Rc<dyn Fn()>,
     /// The backups of the library, where the application makes them.
     pub(in crate::ui) backups: Rc<dyn Fn() -> Option<Rc<Backups>>>,
+    /// The groups of the optional features that are on.
+    pub(in crate::ui) feature_groups: Rc<dyn Fn() -> Vec<adw::PreferencesGroup>>,
 }
 
 /// The name of `language` in the list.
@@ -81,6 +83,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .selected(row_of(stored(&context.library)))
         .build();
     let (backups, show_toast) = (context.backups.clone(), context.show_toast.clone());
+    let of_features = (context.feature_groups)();
     let interface = interface_group(context);
     let books = books_group(context);
     let context = context.clone();
@@ -119,6 +122,9 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         page.add(&backup_group(&backups, &show_toast));
     }
     page.add(&interface);
+    for group in &of_features {
+        page.add(group);
+    }
     page
 }
 

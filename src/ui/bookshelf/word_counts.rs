@@ -52,6 +52,15 @@ pub(super) struct WordCounts {
 }
 
 impl WordCounts {
+    /// The words of book `id` as they were counted last.
+    #[cfg_attr(
+        not(feature = "covers"),
+        allow(dead_code, reason = "only the covers module asks for it")
+    )]
+    pub(super) fn of(&self, id: Uuid) -> Option<usize> {
+        self.known.borrow().get(&id).map(|counted| counted.words)
+    }
+
     /// Fills the line of each book: at once with the last count, then with the count
     /// of the files as they are, and with the goal of the book when `with_goals`. A
     /// book that cannot be read keeps its line.

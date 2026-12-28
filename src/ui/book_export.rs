@@ -14,10 +14,12 @@ use std::rc::{Rc, Weak};
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
+use stesura_core::cover::PictureKind;
 use stesura_core::export::{
     CancelFlag, Composition, Destination, DocumentFormat, ExportError, Typst,
 };
-use stesura_core::storage::{DeviceSettings, LastExport};
+use stesura_core::storage::{BookCovers, CoverChoice, DeviceSettings, LastExport, Library};
+use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
@@ -41,11 +43,44 @@ pub(super) struct ExportActions {
     pub(super) chapter: gio::SimpleAction,
 }
 
+/// The cover of an EPUB before its file is known, which another thread reads or packs.
+struct ExportedCover {
+    library: Library,
+    book: Uuid,
+    /// The generated cover.
+    drawn: gdk::MemoryTexture,
+}
+
+impl ExportedCover {
+    /// The bytes of the picture: the file of the author as it is, or a PNG. A picture
+    /// that cannot be read is left for the generated cover, as on the shelf.
+    fn into_file(self) -> Vec<u8> {
+        let covers = self.library.book_covers(self.book).unwrap_or_default();
+        let own = match covers.shown() {
+            Some((CoverChoice::Picture, file)) => {
+                self.library.read_book_cover(self.book, file).ok()
+            }
+            _ => None,
+        };
+        let drawn = || self.drawn.save_to_png_bytes().to_vec();
+        match own {
+            // Many e-readers do not know WebP.
+            Some(bytes) if PictureKind::of(&bytes) == Some(PictureKind::Webp) => {
+                gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes))
+                    .map_or_else(|_| drawn(), |picture| picture.save_to_png_bytes().to_vec())
+            }
+            Some(bytes) => bytes,
+            None => drawn(),
+        }
+    }
+}
+
 /// The export of one open book.
 pub(super) struct BookExport {
     editor: Weak<BookEditor>,
     window: glib::WeakRef<adw::ApplicationWindow>,
     app: adw::Application,
+    library: Library,
     /// `None` where there is no compiler, and then no PDF is offered.
     typst: Option<Typst>,
     /// Where the format and the folder of the last export are kept.
@@ -69,7 +104,7 @@ impl BookExport {
         window: &adw::ApplicationWindow,
         app: &adw::Application,
         typst: Option<Typst>,
-        device: DeviceSettings,
+        (library, device): (Library, DeviceSettings),
         actions: ExportActions,
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Rc<Self> {
@@ -83,6 +118,7 @@ impl BookExport {
             editor: Rc::downgrade(editor),
             window: window.downgrade(),
             app: app.clone(),
+            library,
             typst,
             device,
             actions,
@@ -296,7 +332,7 @@ impl BookExport {
             return;
         };
         self.remember(format, &path);
-        let cover = Self::cover(&editor, scope, format.format);
+        let cover = self.cover(&editor, scope, format.format);
         let destination = Destination::chosen(path.clone());
         let cancel = CancelFlag::default();
         self.running.replace(Some(cancel.clone()));
@@ -318,7 +354,7 @@ impl BookExport {
                 Err(ExportError::Start(std::io::ErrorKind::NotFound.into()))
             }
             (ExportFormat::Document(document), _) => {
-                let cover = cover.map(|cover| cover.save_to_png_bytes());
+                let cover = cover.map(ExportedCover::into_file);
                 document
                     .export(&text, cover.as_deref(), &destination, &cancel)
                     .map(|_| ())
@@ -338,20 +374,28 @@ impl BookExport {
         });
     }
 
-    /// The cover of the shelf, for the one format that has it; a chapter has none.
+    /// The cover for the one format that has it; a chapter has none. The author's own
+    /// picture when the shelf shows it, else the generated one: a painted cover stays on
+    /// the shelf, as in NEO.
     fn cover(
+        &self,
         editor: &BookEditor,
         scope: Scope,
         format: ExportFormat,
-    ) -> Option<gdk::MemoryTexture> {
+    ) -> Option<ExportedCover> {
         let has_cover =
             scope == Scope::Book && format == ExportFormat::Document(DocumentFormat::Epub);
         if !has_cover {
             return None;
         }
         let renderer = editor.view().native()?.renderer()?;
-        let text = CoverText::of_book(editor.session().borrow().manifest());
-        Cover::new(text).picture(&renderer, COVER_WIDTH, COVER_HEIGHT)
+        let text = CoverText::of_book(editor.session().borrow().manifest(), &BookCovers::default());
+        let drawn = Cover::generated(text).picture(&renderer, COVER_WIDTH, COVER_HEIGHT)?;
+        Some(ExportedCover {
+            library: self.library.clone(),
+            book: editor.id,
+            drawn,
+        })
     }
 
     /// Keeps the format and the folder for the next export. A failure is printed: the

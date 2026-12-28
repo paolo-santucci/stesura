@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect the licence texts of the Rust crates inside a binary.
 
-    collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys OUTPUT
+    collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys OUTPUT
     collect.py --check ... OUTPUT      fail when OUTPUT is not what would be written
 
 The crates are those `cargo tree` links on the two architectures of the Flatpak, so
@@ -49,7 +49,12 @@ def licence_files(folder):
 
 def collect(manifest, package, features, targets, bundled):
     wanted = linked_crates(manifest, package, features, targets)
-    metadata = json.loads(cargo(manifest, "metadata", "--format-version", "1"))
+    # Without its features, the metadata leaves out the optional dependencies.
+    chosen = ["--all-features"] if features else []
+    metadata = json.loads(cargo(manifest, "metadata", "--format-version", "1", *chosen))
+    missing = wanted - {(p["name"], p["version"]) for p in metadata["packages"]}
+    if missing:
+        sys.exit(f"linked, but not in the metadata of cargo: {sorted(missing)}")
     crates, texts, silent = [], {}, []
     for entry in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
         # A package without a source is the project itself: its licence is LICENSE.

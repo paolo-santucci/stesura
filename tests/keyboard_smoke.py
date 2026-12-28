@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|covers|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -1386,6 +1386,44 @@ def litrpg_part(keys, library, _features):
     leave_book(keys)
 
 
+# A picture of the author, two pixels wide and three high, and its file name.
+PICTURE = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000002000000030802000000368849d600000010494441"
+    "54789c63300828002206140a0039a505a1f296e8170000000049454e44ae426082"
+)
+PICTURE_NAME = "0b9f3a4e-6c1d-4a52-9d7e-3f8a1c2b4d5e.png"
+
+
+def cover_steps(keys, library):
+    """The cover of a book, changed in the submenu of its menu and back (COV-02)."""
+    for book in library.glob("books/*"):
+        assets = book / "assets"
+        assets.mkdir()
+        (assets / PICTURE_NAME).write_bytes(PICTURE)
+        (assets / "cover.toml").write_text(
+            f'schema_version = 2\nshown = "picture"\npicture = "{PICTURE_NAME}"\n', encoding="utf-8")
+    # The shelf reads the covers again.
+    open_book(keys)
+    leave_book(keys)
+
+    def shown(name):
+        files = library.glob("books/*/assets/cover.toml")
+        return any(f'shown = "{name}"' in path.read_text(encoding="utf-8") for path in files)
+
+    # After Open, Rename… and Details…; in the submenu, after the way back.
+    for name, steps in (("generated", ["Down"]), ("picture", ["Down", "Down"])):
+        keys.press("Shift+F10 opens the menu of the book", "shift+F10", visible=False)
+        for key in ("Down", "Down", "Down", "Return", *steps, "Return"):
+            keys.press(f"{key} towards the {name} cover", key, visible=False)
+        both = lambda name=name: shown(name) and (name == "generated" or not shown("generated"))
+        wait_for_book(keys, f"the {name} cover", both)
+
+
+def covers_part(keys, library, _features):
+    """The cover of a book, from its menu on the shelf."""
+    cover_steps(keys, library)
+
+
 def vim_part(keys, library, features):
     """Commands with plain letters, on and off."""
     open_two_chapters(keys)
@@ -1416,6 +1454,7 @@ PARTS = (
     ("footnotes", footnotes_part, "footnotes"),
     ("poetry", poetry_part, "poetry"),
     ("litrpg", litrpg_part, "litrpg"),
+    ("covers", covers_part, "covers"),
     ("vim-keys", vim_part, "vim-keys"),
     ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),

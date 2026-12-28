@@ -39,6 +39,7 @@ CHECKS = {
     "Milestone 15 mockup check: exporting": ("08", "55", "56"),
     "Milestone 15 mockup check: import of a manuscript": ("48", "49", "50", "51"),
     "Milestone 15 mockup check: Import Chapters": ("52", "53", "54"),
+    "Milestone 14 mockup check: covers": ("69", "70", "71", "72", "82"),
 }
 MOCKUPS = tuple(sorted({number for numbers in CHECKS.values() for number in numbers}))
 NARROW_MOCKUPS = ("27", "28", "47")

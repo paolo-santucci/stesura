@@ -45,7 +45,7 @@ fn look_again(state: &Rc<Workspace>) {
         let read = gio::spawn_blocking(move || {
             let listing = library.list().ok()?;
             let shelves = library.shelves().ok()?;
-            Some(Shown { listing, shelves })
+            Some(Shown::new(&library, listing, shelves))
         });
         let (Ok(Some(found)), Some(state)) = (read.await, weak.upgrade()) else {
             return;

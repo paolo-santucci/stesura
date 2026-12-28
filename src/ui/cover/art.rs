@@ -1,4 +1,4 @@
-//! The abstract picture of a cover, painted into pixels.
+//! The picture of a cover as pixels: the abstract one, painted, or one from a file.
 
 use gtk::prelude::*;
 use gtk::{cairo, gdk, glib};
@@ -10,9 +10,14 @@ use stesura_core::cover::{
 const WIDTH: usize = 280;
 const HEIGHT: usize = 420;
 const BYTES: usize = 4;
+/// How many times larger than that a picture from a file is kept: it has detail, and the
+/// covers of the shelf can be zoomed.
+const FILE_SCALE: usize = 2;
 
-/// A painted picture: rows of blue, green, red and one unused byte.
-pub(super) struct Art {
+/// A picture, 2:3: rows of blue, green, red and one unused byte.
+pub(in crate::ui) struct Art {
+    width: usize,
+    height: usize,
     pixels: Vec<u8>,
 }
 
@@ -36,7 +41,41 @@ impl Art {
                 *part = level(f64::from(*part) + step);
             }
         }
-        Self { pixels }
+        Self {
+            width: WIDTH,
+            height: HEIGHT,
+            pixels,
+        }
+    }
+
+    /// The picture that the file `bytes` holds, with what goes past 2:3 cut at both
+    /// sides, and on white where it is transparent. `None` when it cannot be read.
+    ///
+    /// Decodes the whole picture: call it off the main thread.
+    #[allow(clippy::cast_precision_loss)]
+    pub(in crate::ui) fn of_picture(bytes: Vec<u8>) -> Option<Self> {
+        let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).ok()?;
+        let (width, height) = (WIDTH * FILE_SCALE, HEIGHT * FILE_SCALE);
+        let pixels = painted(width, height, |context| {
+            context.set_source_color(&gdk::RGBA::WHITE);
+            context.paint()?;
+            let (own_width, own_height) = (f64::from(texture.width()), f64::from(texture.height()));
+            let scale = (width as f64 / own_width).max(height as f64 / own_height);
+            context.translate(
+                (width as f64 - own_width * scale) / 2.0,
+                (height as f64 - own_height * scale) / 2.0,
+            );
+            context.scale(scale, scale);
+            context.set_source_surface(&surface_of(&texture)?, 0.0, 0.0)?;
+            // Without it the white ground shows through the outermost pixels.
+            context.source().set_extend(cairo::Extend::Pad);
+            context.paint()
+        });
+        Some(Self {
+            width,
+            height,
+            pixels: pixels.ok()?,
+        })
     }
 
     /// The ink that reads on a part of the picture, from the brightness there.
@@ -47,13 +86,19 @@ impl Art {
     )]
     pub(super) fn ink_over(&self, region: Region) -> Ink {
         let index = |place: f64, size: usize| ((place * size as f64) as usize).min(size - 1);
-        let (left, right) = (index(region.left, WIDTH), index(region.right, WIDTH));
-        let (top, bottom) = (index(region.top, HEIGHT), index(region.bottom, HEIGHT));
+        let (left, right) = (
+            index(region.left, self.width),
+            index(region.right, self.width),
+        );
+        let (top, bottom) = (
+            index(region.top, self.height),
+            index(region.bottom, self.height),
+        );
         let (mut sum, mut squares, mut count) = (0.0, 0.0, 0.0);
         // Mean and spread of the brightness; every second pixel is plenty.
         for row in (top..=bottom).step_by(2) {
             for column in (left..=right).step_by(2) {
-                let at = (row * WIDTH + column) * BYTES;
+                let at = (row * self.width + column) * BYTES;
                 let [blue, green, red] = [0, 1, 2].map(|part| f64::from(self.pixels[at + part]));
                 let light = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
                 sum += light;
@@ -68,11 +113,11 @@ impl Art {
     #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
     pub(super) fn into_texture(self) -> gdk::Texture {
         gdk::MemoryTexture::new(
-            WIDTH as i32,
-            HEIGHT as i32,
+            self.width as i32,
+            self.height as i32,
             gdk::MemoryFormat::B8g8r8x8,
             &glib::Bytes::from_owned(self.pixels),
-            WIDTH * BYTES,
+            self.width * BYTES,
         )
         .upcast()
     }
@@ -84,29 +129,50 @@ fn level(value: f64) -> u8 {
 }
 
 /// The pixels of `shapes`, without grain.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_precision_loss
-)]
+#[allow(clippy::cast_precision_loss)]
 fn shapes(shapes: &[Shape]) -> Result<Vec<u8>, cairo::Error> {
-    let stride = (WIDTH * BYTES) as i32;
+    painted(WIDTH, HEIGHT, |context| {
+        context.scale(WIDTH as f64 / PICTURE_WIDTH, HEIGHT as f64 / PICTURE_HEIGHT);
+        shapes.iter().try_for_each(|shape| shape_on(context, shape))
+    })
+}
+
+/// The pixels, `width` by `height`, that `paint` leaves on a black ground.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+fn painted(
+    width: usize,
+    height: usize,
+    paint: impl FnOnce(&cairo::Context) -> Result<(), cairo::Error>,
+) -> Result<Vec<u8>, cairo::Error> {
     let mut surface = cairo::ImageSurface::create_for_data(
-        vec![0; WIDTH * HEIGHT * BYTES],
+        vec![0; width * height * BYTES],
         cairo::Format::Rgb24,
-        WIDTH as i32,
-        HEIGHT as i32,
-        stride,
+        width as i32,
+        height as i32,
+        (width * BYTES) as i32,
     )?;
     let context = cairo::Context::new(&surface)?;
-    context.scale(WIDTH as f64 / PICTURE_WIDTH, HEIGHT as f64 / PICTURE_HEIGHT);
-    for shape in shapes {
-        shape_on(&context, shape)?;
-    }
+    paint(&context)?;
     drop(context);
     surface.flush();
     let pixels = surface.data().map_err(|_| cairo::Error::SurfaceFinished)?;
     Ok(pixels.to_vec())
+}
+
+/// `texture` as cairo reads it.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+fn surface_of(texture: &gdk::Texture) -> Result<cairo::ImageSurface, cairo::Error> {
+    let mut download = gdk::TextureDownloader::new(texture);
+    // The bytes of `Format::ARgb32` on every machine Stesura is built for.
+    download.set_format(gdk::MemoryFormat::B8g8r8a8Premultiplied);
+    let (pixels, stride) = download.download_bytes();
+    cairo::ImageSurface::create_for_data(
+        pixels.to_vec(),
+        cairo::Format::ARgb32,
+        texture.width(),
+        texture.height(),
+        stride as i32,
+    )
 }
 
 fn shape_on(context: &cairo::Context, shape: &Shape) -> Result<(), cairo::Error> {
@@ -174,6 +240,40 @@ mod tests {
         right: 1.0,
         bottom: 1.0,
     };
+
+    /// A PNG, `width` by `height`, blue at the left half and red at the right one.
+    fn two_halves(width: i32, height: i32) -> Vec<u8> {
+        let row = (0..width).flat_map(|x| {
+            if x * 2 < width {
+                [0, 0, 255]
+            } else {
+                [255, 0, 0]
+            }
+        });
+        let row: Vec<u8> = row.collect();
+        let pixels = row.repeat(usize::try_from(height).unwrap());
+        let format = gdk::MemoryFormat::R8g8b8;
+        let pixels = glib::Bytes::from_owned(pixels);
+        let texture = gdk::MemoryTexture::new(width, height, format, &pixels, row.len());
+        texture.save_to_png_bytes().to_vec()
+    }
+
+    #[test]
+    fn a_picture_from_a_file_fills_two_by_three_from_its_middle() {
+        for (width, height) in [(900, 600), (200, 600), (30, 45)] {
+            let art = Art::of_picture(two_halves(width, height)).unwrap();
+            assert_eq!(art.width * 3, art.height * 2);
+            let pixel = |x: usize, y: usize| {
+                let at = (y * art.width + x) * BYTES;
+                [art.pixels[at], art.pixels[at + 2]]
+            };
+            for y in [0, art.height - 1] {
+                assert_eq!(pixel(2, y), [255, 0], "{width}x{height}");
+                assert_eq!(pixel(art.width - 3, y), [0, 255], "{width}x{height}");
+            }
+        }
+        assert!(Art::of_picture(b"no picture".to_vec()).is_none());
+    }
 
     #[test]
     fn a_picture_is_painted_and_repeats() {

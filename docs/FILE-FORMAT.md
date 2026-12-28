@@ -60,6 +60,8 @@ books/<book-uuid>/
   history/<time>-<code>/          a snapshot: the book as it was at that moment
   progress/goal.toml              how many words the book should have
   progress/<device>.toml          the words of each day, written on one computer
+  assets/cover.toml               which cover the book shows
+  assets/<uuid>.png               a picture that is one of its covers, or .jpg or .webp
   imported/                       originals that an import kept
 ```
 
@@ -444,6 +446,32 @@ file, so no word is counted twice.
 
 These files were added after the format was frozen. They change nothing in the other
 files, and an earlier version of Stesura leaves them alone, so no book is converted.
+
+## Covers
+
+A book without `assets/` has the cover that Stesura draws from its title. Pictures of
+the author and covers painted from the text are in `assets/`, as they came: Stesura
+never changes them. `cover.toml` says which is shown:
+
+```toml
+schema_version = 2
+shown = "painted"
+picture = "0b9f3a4e-6c1d-4a52-9d7e-3f8a1c2b4d5e.jpg"
+painted = "5a1c7e90-2f4b-4c3d-8e6a-9b0d1f2a3c4e.png"
+```
+
+- `shown` is `generated`, `picture` or `painted`. Without it, or when its picture is
+  not named, the generated cover is shown.
+- `picture` is the picture of the author and `painted` the painted cover. A key that is
+  absent means that the book has none.
+- A picture that `cover.toml` does not name can stay behind after an interruption. It
+  does no harm and is not shown.
+
+The key of the author for OpenAI is never in the library.
+
+These files were added after the format was frozen. They change nothing in the other
+files, and an earlier version of Stesura leaves them alone and shows the generated
+cover, so no book is converted.
 
 ## Backups
 

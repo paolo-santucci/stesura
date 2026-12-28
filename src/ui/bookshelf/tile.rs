@@ -6,13 +6,14 @@ use std::rc::Rc;
 use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
-use stesura_core::storage::{Manifest, ShelfPlace};
+use stesura_core::storage::{CoverChoice, Manifest, ShelfPlace};
 use uuid::Uuid;
 
 use super::commands::Step;
 use super::word_counts::WordsLine;
 use super::{drag, keys, shelf_name};
 use crate::ui::cover::{Cover, HEIGHT, WIDTH};
+use crate::ui::feature_modules::on_shelf;
 use crate::ui::window::Workspace;
 
 /// One book on the shelf.
@@ -20,6 +21,8 @@ pub(super) struct Tile {
     pub(super) id: Uuid,
     pub(super) shelf: Uuid,
     pub(super) button: gtk::Button,
+    /// Lies over the cover while another one is being made, and says so.
+    awaited: gtk::Box,
     /// The line of the words, filled once they are counted; `None` for a book that
     /// needs recovery, whose label says so.
     pub(super) words: Option<WordsLine>,
@@ -65,7 +68,13 @@ impl Tile {
             words.set_label(&pgettext("book", "Recovery required"));
         }
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(&picture);
+        let awaited = awaited_cover();
+        let cover_and_wait = gtk::Overlay::builder()
+            .child(&picture)
+            .halign(gtk::Align::Center)
+            .build();
+        cover_and_wait.add_overlay(&awaited);
+        content.append(&cover_and_wait);
         content.append(&name);
         content.append(&words);
         // The words say it: the bar is a picture of them.
@@ -105,15 +114,18 @@ impl Tile {
                 state.open_book(id);
             }
         });
-        button.insert_action_group("book", Some(&actions(state, id)));
+        let actions = actions(state, id, cover.choice());
+        button.insert_action_group("book", Some(&actions));
         keys::add_keys(&button, "book");
-        add_menu(state, &button, shelf);
+        add_menu(state, &button, (id, shelf), actions);
         drag::offer(&button, id, cover);
         drag::accept(state, &button, shelf, ShelfPlace::Before(id));
+        drag::accept_file(state, &button, shelf, Some(id));
         Self {
             id,
             shelf,
             button,
+            awaited,
             words: (!needs_recovery).then_some(WordsLine {
                 label: words,
                 bar: goal,
@@ -121,6 +133,38 @@ impl Tile {
             search_text: format!("{title} {author}").to_lowercase(),
         }
     }
+}
+
+impl Tile {
+    /// Darkens the cover and says `what` on it; `None` shows it again.
+    pub(super) fn wait_for_cover(&self, what: Option<&str>) {
+        if let Some(label) = self.awaited.last_child().and_downcast::<gtk::Label>() {
+            label.set_label(what.unwrap_or_default());
+        }
+        self.awaited.set_visible(what.is_some());
+    }
+}
+
+/// The dark over a cover with a spinner and a line under it (mockup 71).
+fn awaited_cover() -> gtk::Box {
+    let spinner = adw::Spinner::builder()
+        .width_request(32)
+        .height_request(32)
+        .build();
+    let label = gtk::Label::new(None);
+    let shade = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .visible(false)
+        .build();
+    spinner.set_vexpand(true);
+    spinner.set_valign(gtk::Align::End);
+    label.set_vexpand(true);
+    label.set_valign(gtk::Align::Start);
+    shade.append(&spinner);
+    shade.append(&label);
+    shade.add_css_class("awaited-cover");
+    shade
 }
 
 /// The first tile of the first shelf: an empty cover that makes a book.
@@ -152,7 +196,7 @@ pub(super) fn new_book() -> gtk::Button {
     button
 }
 
-fn actions(state: &Rc<Workspace>, id: Uuid) -> gio::SimpleActionGroup {
+fn actions(state: &Rc<Workspace>, id: Uuid, shown: CoverChoice) -> gio::SimpleActionGroup {
     let group = gio::SimpleActionGroup::new();
     let add = |name: &str, run: fn(&Rc<Workspace>, Uuid)| {
         let action = gio::SimpleAction::new(name, None);
@@ -184,12 +228,38 @@ fn actions(state: &Rc<Workspace>, id: Uuid) -> gio::SimpleActionGroup {
         }
     });
     group.add_action(&to_shelf);
+    group.add_action(&show_cover(state, id, shown));
+    for module in on_shelf(state) {
+        (module.add_actions)(state, id, &group);
+    }
     group
+}
+
+/// Changes between the covers of book `id`; the menu marks the one that is `shown`.
+fn show_cover(state: &Rc<Workspace>, id: Uuid, shown: CoverChoice) -> gio::SimpleAction {
+    let action = gio::SimpleAction::new_stateful(
+        "show-cover",
+        Some(glib::VariantTy::STRING),
+        &shown.name().to_variant(),
+    );
+    let weak = Rc::downgrade(state);
+    action.connect_activate(move |_, target| {
+        let choice = target.and_then(|target| CoverChoice::from_name(target.str()?));
+        if let (Some(state), Some(choice)) = (weak.upgrade(), choice) {
+            state.show_cover(id, choice);
+        }
+    });
+    action
 }
 
 /// The menu of a book: on the secondary button, a long press, the Menu key and
 /// Shift+F10. It is made when it opens, because the shelves to move to change.
-fn add_menu(state: &Rc<Workspace>, button: &gtk::Button, shelf: Uuid) {
+fn add_menu(
+    state: &Rc<Workspace>,
+    button: &gtk::Button,
+    (id, shelf): (Uuid, Uuid),
+    actions: gio::SimpleActionGroup,
+) {
     let weak = Rc::downgrade(state);
     let weak_button = button.downgrade();
     // Opens the menu at the pointer, or at the tile for a key.
@@ -197,7 +267,7 @@ fn add_menu(state: &Rc<Workspace>, button: &gtk::Button, shelf: Uuid) {
         let (Some(state), Some(button)) = (weak.upgrade(), weak_button.upgrade()) else {
             return;
         };
-        let popover = gtk::PopoverMenu::from_model(Some(&menu(&state, shelf)));
+        let popover = gtk::PopoverMenu::from_model(Some(&menu(&state, (id, shelf), &actions)));
         popover.set_has_arrow(false);
         popover.set_halign(gtk::Align::Start);
         popover.set_parent(&button);
@@ -209,6 +279,13 @@ fn add_menu(state: &Rc<Workspace>, button: &gtk::Button, shelf: Uuid) {
         popover.connect_closed(|popover| {
             let popover = popover.clone();
             glib::idle_add_local_once(move || popover.unparent());
+        });
+        // A command draws the shelf again before that: the tile goes, and its menu with it.
+        let menu = popover.downgrade();
+        button.connect_destroy(move |_| {
+            if let Some(menu) = menu.upgrade() {
+                menu.unparent();
+            }
         });
         popover.popup();
     });
@@ -233,7 +310,54 @@ fn add_menu(state: &Rc<Workspace>, button: &gtk::Button, shelf: Uuid) {
     button.add_controller(keys);
 }
 
-fn menu(state: &Workspace, shelf: Uuid) -> gio::Menu {
+/// The submenu of the covers (mockups 69 and 82): the ones the book has, New Cover while
+/// it shows the generated one, and what the modules offer. `None` when New Cover would
+/// be alone in it.
+fn cover_menu(
+    state: &Rc<Workspace>,
+    id: Uuid,
+    actions: &gio::SimpleActionGroup,
+) -> Option<gio::Menu> {
+    let covers = state.shelf.covers_of(id);
+    let available: Vec<_> = covers.available().collect();
+    let offers: Vec<_> = on_shelf(state)
+        .map(|module| (module.cover_entries)(state, id, actions))
+        .collect();
+    if available.len() == 1 && offers.is_empty() {
+        return None;
+    }
+    let menu = gio::Menu::new();
+    if available.len() > 1 {
+        let choices = gio::Menu::new();
+        for choice in available {
+            let label = match choice {
+                CoverChoice::Generated => gettext("Generated Cover"),
+                CoverChoice::Picture => gettext("Your Picture"),
+                CoverChoice::Painted => gettext("Painted Cover"),
+            };
+            let item = gio::MenuItem::new(Some(&label), None);
+            let target = choice.name().to_variant();
+            item.set_action_and_target_value(Some("book.show-cover"), Some(&target));
+            choices.append_item(&item);
+        }
+        menu.append_section(None, &choices);
+    }
+    if covers.shown().is_none() {
+        let own = gio::Menu::new();
+        own.append_item(&keys::menu_item(&gettext("New Cover"), "book.new-cover"));
+        menu.append_section(None, &own);
+    }
+    for offer in offers {
+        menu.append_section(None, &offer);
+    }
+    Some(menu)
+}
+
+pub(super) fn menu(
+    state: &Rc<Workspace>,
+    (id, shelf): (Uuid, Uuid),
+    actions: &gio::SimpleActionGroup,
+) -> gio::Menu {
     let entry = keys::menu_item;
     let section = |entries: &[gio::MenuItem]| {
         let section = gio::Menu::new();
@@ -247,14 +371,15 @@ fn menu(state: &Workspace, shelf: Uuid) -> gio::Menu {
         None,
         &section(&[entry(&pgettext("book", "Open"), "book.open")]),
     );
-    menu.append_section(
-        None,
-        &section(&[
-            entry(&gettext("Rename…"), "book.rename"),
-            entry(&gettext("Details…"), "book.details"),
-            entry(&gettext("New Cover"), "book.new-cover"),
-        ]),
-    );
+    let own = section(&[
+        entry(&gettext("Rename…"), "book.rename"),
+        entry(&gettext("Details…"), "book.details"),
+    ]);
+    match cover_menu(state, id, actions) {
+        Some(covers) => own.append_submenu(Some(&gettext("Cover")), &covers),
+        None => own.append_item(&entry(&gettext("New Cover"), "book.new-cover")),
+    }
+    menu.append_section(None, &own);
     let place = section(&[
         entry(&gettext("Move Left"), "book.earlier"),
         entry(&gettext("Move Right"), "book.later"),

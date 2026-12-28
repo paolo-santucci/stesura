@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:37+0000\n"
+"POT-Creation-Date: 2026-12-28 13:39+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -21,6 +21,23 @@ msgstr "Chapter Notes Pages"
 msgid "A notes page for each chapter"
 msgstr "A notes page for each chapter"
 
+#: crates/stesura-core/src/features/covers.rs src/ui/covers/preferences.rs
+msgid "Painted Covers"
+msgstr "Painted Covers"
+
+#: crates/stesura-core/src/features/covers.rs
+msgid "Your own pictures as covers, and covers painted from the text"
+msgstr "Your own pictures as covers, and covers painted from the text"
+
+#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
+#: src/ui/preferences/page_page.rs
+msgid "Focus Mode"
+msgstr "Focus Mode"
+
+#: crates/stesura-core/src/features/focus_mode.rs
+msgid "Dim everything but the paragraph or sentence"
+msgstr "Dim everything but the paragraph or sentence"
+
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
 msgstr "Footnotes"
@@ -32,15 +49,6 @@ msgstr "Numbered notes at the end of each chapter"
 #: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
 msgid "New Footnote"
 msgstr "New Footnote"
-
-#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
-#: src/ui/preferences/page_page.rs
-msgid "Focus Mode"
-msgstr "Focus Mode"
-
-#: crates/stesura-core/src/features/focus_mode.rs
-msgid "Dim everything but the paragraph or sentence"
-msgstr "Dim everything but the paragraph or sentence"
 
 #: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
 msgid "Goals and Sprints"
@@ -100,11 +108,11 @@ msgstr ""
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 
 #: src/ui/about_dialog.rs
 msgid "The page fills the whole screen with F11."
@@ -119,8 +127,8 @@ msgstr "Write and organize books"
 msgid "Fonts"
 msgstr "Fonts"
 
-#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/paged/input.rs
-#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/covers/added.rs
+#: src/ui/paged/input.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Undo"
 
@@ -567,8 +575,9 @@ msgid "Language"
 msgstr "Language"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/covers/dialog.rs src/ui/export_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+#: src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
@@ -583,8 +592,8 @@ msgid "Book Details"
 msgstr "Book Details"
 
 #: src/ui/bookshelf/drag.rs
-msgid "Drop one manuscript at a time"
-msgstr "Drop one manuscript at a time"
+msgid "Drop one file at a time"
+msgstr "Drop one file at a time"
 
 #: src/ui/bookshelf/keys.rs
 msgid "Details"
@@ -613,11 +622,11 @@ msgstr "Delete"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 msgstr ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 
 #: src/ui/bookshelf/recovery.rs
 msgid "_Recover save"
@@ -672,6 +681,22 @@ msgid "New book"
 msgstr "New book"
 
 #: src/ui/bookshelf/tile.rs
+msgid "Generated Cover"
+msgstr "Generated Cover"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Your Picture"
+msgstr "Your Picture"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Painted Cover"
+msgstr "Painted Cover"
+
+#: src/ui/bookshelf/tile.rs
+msgid "New Cover"
+msgstr "New Cover"
+
+#: src/ui/bookshelf/tile.rs
 msgctxt "book"
 msgid "Open"
 msgstr "Open"
@@ -681,8 +706,8 @@ msgid "Details…"
 msgstr "Details…"
 
 #: src/ui/bookshelf/tile.rs
-msgid "New Cover"
-msgstr "New Cover"
+msgid "Cover"
+msgstr "Cover"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
@@ -981,8 +1006,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -996,8 +1021,8 @@ msgstr ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1066,6 +1091,142 @@ msgstr "{chapter} · {right}"
 msgctxt "thousands separator"
 msgid ","
 msgstr ","
+
+#: src/ui/covers.rs
+msgid "Choose Picture…"
+msgstr "Choose Picture…"
+
+#: src/ui/covers.rs
+msgid "Paint Again…"
+msgstr "Paint Again…"
+
+#: src/ui/covers.rs
+msgid "Paint From the Text…"
+msgstr "Paint From the Text…"
+
+#: src/ui/covers.rs
+msgid "Painting…"
+msgstr "Painting…"
+
+#: src/ui/covers.rs
+msgid "This computer has no keyring: Stesura forgets the key when it closes"
+msgstr "This computer has no keyring: Stesura forgets the key when it closes"
+
+#: src/ui/covers.rs
+msgid "Cover painted for “{title}”"
+msgstr "Cover painted for “{title}”"
+
+#: src/ui/covers.rs
+msgid "A cover can be painted once the story has 1,000 words"
+msgstr "A cover can be painted once the story has 1,000 words"
+
+#: src/ui/covers/choose.rs
+msgid "PNG, JPEG and WebP Pictures"
+msgstr "PNG, JPEG and WebP Pictures"
+
+#: src/ui/covers/choose.rs
+msgid "Choose a Cover"
+msgstr "Choose a Cover"
+
+#: src/ui/covers/choose.rs src/ui/neo_import.rs
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Choose"
+
+#: src/ui/covers/choose.rs
+msgid "New cover for “{title}”"
+msgstr "New cover for “{title}”"
+
+#: src/ui/covers/dialog.rs
+msgctxt "button"
+msgid "_Paint"
+msgstr "_Paint"
+
+#: src/ui/covers/dialog.rs
+msgid "Paint a Cover"
+msgstr "Paint a Cover"
+
+#: src/ui/covers/dialog.rs src/ui/covers/preferences.rs
+msgid "OpenAI Key"
+msgstr "OpenAI Key"
+
+#: src/ui/covers/dialog.rs
+msgid "Get a key from OpenAI"
+msgstr "Get a key from OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid "Kept in the keyring of this computer, never in the library."
+msgstr "Kept in the keyring of this computer, never in the library."
+
+#: src/ui/covers/dialog.rs
+msgid "What Happens"
+msgstr "What Happens"
+
+#: src/ui/covers/dialog.rs
+msgid "A part of the text goes to OpenAI"
+msgstr "A part of the text goes to OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid ""
+"The title and your name are not sent: Stesura writes them on the picture"
+msgstr "The title and your name are not sent: Stesura writes them on the picture"
+
+#: src/ui/covers/dialog.rs
+msgid "OpenAI charges your account for each picture"
+msgstr "OpenAI charges your account for each picture"
+
+#: src/ui/covers/dialog.rs
+msgid "Stesura asks for one picture and only when you press Paint"
+msgstr "Stesura asks for one picture and only when you press Paint"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI cannot be reached. Check the connection and try again"
+msgstr "OpenAI cannot be reached. Check the connection and try again"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not accept this key"
+msgstr "OpenAI does not accept this key"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not let this account paint pictures. Its settings say why"
+msgstr "OpenAI does not let this account paint pictures. Its settings say why"
+
+#: src/ui/covers/failure.rs
+msgid "Your OpenAI account has no credit left"
+msgstr "Your OpenAI account has no credit left"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI is busy. Try again in a few minutes"
+msgstr "OpenAI is busy. Try again in a few minutes"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI declined to paint this story"
+msgstr "OpenAI declined to paint this story"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI could not paint the cover. Try again later"
+msgstr "OpenAI could not paint the cover. Try again later"
+
+#: src/ui/covers/key_store.rs
+msgid "OpenAI key of Stesura"
+msgstr "OpenAI key of Stesura"
+
+#: src/ui/covers/preferences.rs
+msgid "Remove Key"
+msgstr "Remove Key"
+
+#: src/ui/covers/preferences.rs
+msgid "In the keyring of this computer, never in the library"
+msgstr "In the keyring of this computer, never in the library"
+
+#: src/ui/covers/preferences.rs
+msgid "Key removed"
+msgstr "Key removed"
+
+#: src/ui/covers/preferences.rs
+msgid "The keyring did not remove the key"
+msgstr "The keyring did not remove the key"
 
 #: src/ui/darling_tools.rs
 msgid "Cut, not lost"
@@ -1245,11 +1406,11 @@ msgstr "This snapshot is incomplete or damaged."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1258,6 +1419,12 @@ msgid ""
 msgstr ""
 "The library settings file is damaged. Stesura is using default settings and "
 "will not change the file."
+
+#: src/ui/error_text.rs
+msgid ""
+"This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or "
+"WebP file of up to 32 MB. Nothing was changed."
+msgstr "This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or WebP file of up to 32 MB. Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1299,11 +1466,11 @@ msgstr "To edit, or to send to an editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 msgstr ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 
 #: src/ui/failure_text.rs
 msgid "Your changes could not be saved. Nothing was written to the book."
@@ -1356,12 +1523,12 @@ msgstr "Book not readable"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 msgstr ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1389,11 +1556,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1798,11 +1965,11 @@ msgstr "No Chapters Found"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 msgstr ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "From the headings: {counts}"
@@ -2027,13 +2194,13 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 msgstr ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
@@ -2112,12 +2279,6 @@ msgstr "Import Chapters…"
 msgid "Choose the Folder “NEO Library”"
 msgstr "Choose the Folder “NEO Library”"
 
-#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
-msgstr "_Choose"
-
 #: src/ui/neo_import.rs
 msgid "Nothing to Import"
 msgstr "Nothing to Import"
@@ -2156,11 +2317,11 @@ msgstr[1] "{count} books are already here and stay as they are."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 msgstr ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 
 #: src/ui/neo_import/progress_dialog.rs
 msgid "Importing From NEO"
@@ -2203,11 +2364,11 @@ msgstr[1] "{count} Books Imported"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 msgstr ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
@@ -2517,11 +2678,11 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 msgstr ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 
 #: src/ui/page_menu.rs
 msgid "Front of the Book"

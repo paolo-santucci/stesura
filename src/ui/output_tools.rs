@@ -11,7 +11,7 @@ use adw::prelude::*;
 use gtk::gio;
 use stesura_core::export::{Publication, Typst};
 use stesura_core::manuscript::Manuscript;
-use stesura_core::storage::DeviceSettings;
+use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
 
 use super::accelerators::SHORTCUTS;
@@ -90,7 +90,7 @@ impl OutputTools {
         editor: &Rc<BookEditor>,
         window: &adw::ApplicationWindow,
         app: &adw::Application,
-        device: DeviceSettings,
+        (library, device): (Library, DeviceSettings),
         show_toast: Rc<dyn Fn(&adw::Toast)>,
     ) -> Rc<Self> {
         let typst = Typst::find();
@@ -120,7 +120,15 @@ impl OutputTools {
                 editor: Rc::downgrade(editor),
                 typst: typst.clone(),
                 app: app.clone(),
-                export: BookExport::new(editor, window, app, typst, device, export, show_toast),
+                export: BookExport::new(
+                    editor,
+                    window,
+                    app,
+                    typst,
+                    (library, device),
+                    export,
+                    show_toast,
+                ),
                 preview: std::cell::RefCell::new(None),
                 actions,
             }

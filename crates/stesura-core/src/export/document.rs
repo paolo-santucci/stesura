@@ -70,7 +70,7 @@ impl DocumentFormat {
     /// Writes `publication` to `destination` and returns the size in bytes. Blocks
     /// until the file is durable.
     ///
-    /// `cover` is the cover as a PNG picture, which only an EPUB has.
+    /// `cover` is the cover as a PNG, JPEG or WebP picture, which only an EPUB has.
     ///
     /// # Errors
     /// [`ExportError::Cancelled`], [`ExportError::Working`],

@@ -57,7 +57,7 @@ pub(super) fn install(state: &Rc<Workspace>) {
 pub(super) fn resize(tile: &gtk::Button, zoom: ShelfZoom) {
     let cover = tile.child().map(|child| match child.first_child() {
         // A book has its cover over its title; New Book is a cover only.
-        Some(first) if first.is::<gtk::Picture>() => first,
+        Some(first) if first.is::<gtk::Overlay>() => first.first_child().unwrap_or(first),
         _ => child,
     });
     if let Some(cover) = cover {

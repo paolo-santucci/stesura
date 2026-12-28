@@ -154,7 +154,7 @@ cc_smoke_image() {
     else
         cc_bad "libadwaita-1" "pkg-config finds no libadwaita 1.9 or newer"
     fi
-    for pc in pango pangocairo; do
+    for pc in pango pangocairo libsoup-3.0 libsecret-1; do
         if pkg-config --exists "$pc"; then
             cc_ok "pkg-config finds $pc $(pkg-config --modversion "$pc")"
         else

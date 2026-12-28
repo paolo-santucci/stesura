@@ -118,7 +118,7 @@ fn first_item(parent: &gtk::Widget) -> Option<gtk::Widget> {
 mod tests {
     use super::*;
     use crate::ui::hosts::menu_host::MenuEntry;
-    use crate::ui::hosts::Owner;
+    use crate::ui::hosts::{Books, Owner};
     use gtk::gio;
     use gtk::gio::prelude::MenuModelExt;
 
@@ -154,6 +154,7 @@ mod tests {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Any,
         }
     }
 

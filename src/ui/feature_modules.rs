@@ -5,6 +5,8 @@
 //! shell never knows a module's widgets. `MODULES` is the one list the window
 //! composition reads; a build without optional features has an empty one.
 
+#[cfg(feature = "screenplay")]
+use super::hosts::Owner;
 use super::hosts::{BookHosts, HostError};
 
 /// The contribution of one optional feature to the hosts of a book.
@@ -34,6 +36,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::litrpg::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
+    #[cfg(feature = "screenplay")]
+    SCREENPLAY,
     #[cfg(feature = "focus-mode")]
     super::focus_mode::UI,
     #[cfg(feature = "more-exports")]
@@ -43,3 +47,14 @@ pub(super) const MODULES: &[ModuleUi] = &[
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];
+
+/// The screenplay: what writes one, and the typed page. The page belongs to the module of
+/// the pages, which does not know this one, so they are put together here.
+#[cfg(feature = "screenplay")]
+const SCREENPLAY: ModuleUi = ModuleUi {
+    feature_id: super::screenplay::FEATURE_ID,
+    install: |hosts| {
+        super::paged::install_typed(hosts, Owner::Feature(super::screenplay::FEATURE_ID))?;
+        super::screenplay::install(hosts)
+    },
+};

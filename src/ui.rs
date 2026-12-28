@@ -118,7 +118,11 @@ mod page_spelling;
 mod page_stand_in;
 mod page_surface;
 mod page_theme;
-#[cfg(feature = "page-views")]
+#[cfg(any(feature = "page-views", feature = "screenplay"))]
+#[cfg_attr(
+    not(feature = "page-views"),
+    allow(dead_code, reason = "a screenplay has one of the layouts")
+)]
 mod paged;
 mod paragraph_space;
 mod passage_clipboard;
@@ -131,6 +135,8 @@ mod project_window;
 mod rename_popover;
 mod return_to_text;
 mod save_banner;
+#[cfg(feature = "screenplay")]
+mod screenplay;
 mod section_pane;
 mod sections_face;
 mod selection_rows;

@@ -116,6 +116,24 @@ pub(super) fn corner_form(desk_margin_px: i32, full_label_px: i32) -> CornerForm
     CornerForm::Full
 }
 
+/// Where the caret of a screenplay is and how long the screenplay is.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(
+    not(feature = "screenplay"),
+    allow(dead_code, reason = "only a screenplay has scenes and minutes")
+)]
+pub(super) struct ScriptStatus {
+    /// The caret is on the title page.
+    pub(super) on_title: bool,
+    /// The scene of the caret, counted from one; `None` before the first.
+    pub(super) scene: Option<usize>,
+    pub(super) scenes: usize,
+    /// The number of the page of the caret; `None` while it is not known.
+    pub(super) page: Option<usize>,
+    /// How many pages there are, each of which plays for a minute (GOA-04).
+    pub(super) pages: usize,
+}
+
 /// The two corner labels, already translated.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct CornerText {
@@ -131,6 +149,9 @@ pub(super) struct CornerText {
     pub(super) right_short: String,
     /// Whether a module speaks before the words.
     has_lead: bool,
+    /// The part of the right label whose figures are in bold (mockup 77); empty for
+    /// none.
+    strong: String,
 }
 
 impl CornerText {
@@ -160,7 +181,65 @@ impl CornerText {
             right,
             right_short: state.label(),
             has_lead: false,
+            strong: String::new(),
         }
+    }
+
+    /// Builds both labels for a screenplay: its scenes at the left, its pages and minutes
+    /// at the right (mockups 77 and 80).
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay has scenes and minutes")
+    )]
+    pub(super) fn of_script(status: ScriptStatus, state: SaveState) -> Self {
+        let plural = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        let left = match status.scene {
+            _ if status.on_title => pgettext("corner status", "Title page"),
+            Some(scene) => pgettext("corner status", "Scene {scene} of {scenes}")
+                .replace("{scene}", &scene.to_string())
+                .replace("{scenes}", &status.scenes.to_string()),
+            None => ngettext("{count} scene", "{count} scenes", plural(status.scenes))
+                .replace("{count}", &status.scenes.to_string()),
+        };
+        let pages = match status.page.filter(|_| !status.on_title) {
+            Some(page) => pgettext("corner status", "Page {page} of {pages}")
+                .replace("{page}", &page.to_string())
+                .replace("{pages}", &status.pages.to_string()),
+            None => pages_label(status.pages),
+        };
+        let join = |first: &str, rest: &str| {
+            pgettext("corner status", "{progress} · {rest}")
+                .replace("{progress}", first)
+                .replace("{rest}", rest)
+        };
+        let state = state.label();
+        CornerText {
+            chapter: left.clone(),
+            left,
+            right: join(&pages, &join(&minutes_label(status.pages), &state)),
+            right_short: join(&pages, &state),
+            has_lead: true,
+            strong: pages,
+        }
+    }
+
+    /// The bytes of the bold figures in `label`, one of the forms of the right label.
+    pub(super) fn strong_figures(&self, label: &str) -> Vec<std::ops::Range<usize>> {
+        let mut found: Vec<std::ops::Range<usize>> = Vec::new();
+        let part = label.find(&self.strong).filter(|_| !self.strong.is_empty());
+        let Some(start) = part else {
+            return found;
+        };
+        // Digits side by side are one figure.
+        let digits = self.strong.char_indices().filter(|(_, c)| c.is_numeric());
+        for (at, digit) in digits {
+            let own = start + at..start + at + digit.len_utf8();
+            match found.last_mut().filter(|last| last.end == own.start) {
+                Some(last) => last.end = own.end,
+                None => found.push(own),
+            }
+        }
+        found
     }
 
     /// Puts what a module says, such as `1,240 today`, before the right label in both
@@ -196,6 +275,26 @@ pub(super) fn words_label(words: u64) -> String {
     // Plural selection only needs the count modulo what the catalogs test.
     let plural_count = u32::try_from(words).unwrap_or(u32::MAX);
     ngettext("{count} word", "{count} words", plural_count).replace("{count}", &grouped(words))
+}
+
+/// "8 pages", of a screenplay.
+#[cfg_attr(
+    not(feature = "screenplay"),
+    allow(dead_code, reason = "only a screenplay counts its pages")
+)]
+pub(super) fn pages_label(pages: usize) -> String {
+    let plural_count = u32::try_from(pages).unwrap_or(u32::MAX);
+    ngettext("{count} page", "{count} pages", plural_count).replace("{count}", &pages.to_string())
+}
+
+/// "8 min", how long that many pages of a screenplay play.
+#[cfg_attr(
+    not(feature = "screenplay"),
+    allow(dead_code, reason = "only a screenplay plays for some minutes")
+)]
+pub(super) fn minutes_label(pages: usize) -> String {
+    pgettext("how long a screenplay plays", "{minutes} min")
+        .replace("{minutes}", &pages.to_string())
 }
 
 /// Formats `value` with the translated thousands separator.
@@ -380,5 +479,49 @@ mod tests {
         assert_eq!(announcement(Saved, Saving), None);
         assert_eq!(announcement(Saving, Saved), None);
         assert_eq!(announcement(NotSaved, Saved), None);
+    }
+
+    /// The caret in scene 3 of 6, on page 4 of 8.
+    const IN_A_SCENE: ScriptStatus = ScriptStatus {
+        on_title: false,
+        scene: Some(3),
+        scenes: 6,
+        page: Some(4),
+        pages: 8,
+    };
+
+    #[test]
+    fn a_screenplay_counts_scenes_pages_and_minutes() {
+        let corner = CornerText::of_script(IN_A_SCENE, SaveState::Saved);
+        assert_eq!(corner.left, "Scene 3 of 6");
+        assert_eq!(corner.right, "Page 4 of 8 \u{b7} 8 min \u{b7} Saved");
+        let bold: Vec<&str> = corner
+            .strong_figures(&corner.right)
+            .into_iter()
+            .map(|range| &corner.right[range])
+            .collect();
+        assert_eq!(bold, ["4", "8"], "the minutes are not in bold");
+        assert_eq!(corner.right_short, "Page 4 of 8 \u{b7} Saved");
+    }
+
+    #[test]
+    fn the_title_page_of_a_screenplay_has_no_number() {
+        let status = ScriptStatus {
+            on_title: true,
+            scene: None,
+            ..IN_A_SCENE
+        };
+        let corner = CornerText::of_script(status, SaveState::Saved);
+        assert_eq!(corner.left, "Title page");
+        assert_eq!(corner.right, "8 pages \u{b7} 8 min \u{b7} Saved");
+        assert_eq!(corner.strong_figures(&corner.right), [0..1]);
+    }
+
+    #[test]
+    fn what_comes_before_the_pages_is_not_in_bold() {
+        let corner = CornerText::of_script(IN_A_SCENE, SaveState::Saved).led_by("1,240 today");
+        let bold = corner.strong_figures(&corner.right);
+        assert_eq!(bold.len(), 2);
+        assert_eq!(&corner.right[bold[0].clone()], "4");
     }
 }

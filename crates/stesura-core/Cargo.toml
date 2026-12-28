@@ -30,7 +30,7 @@ focus-mode = []
 # of the document.
 litrpg = []
 # Screenplays (SCR-01..07): the page of a script and what writes it.
-screenplay = []
+screenplay = ["dep:hypher"]
 # More Exports (EXP-01): Markdown, a web page and plain text.
 more-exports = []
 # Vim keys (EDT-09): what each key means in each mode.

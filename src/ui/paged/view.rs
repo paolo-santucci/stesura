@@ -45,6 +45,7 @@ use crate::ui::hosts::page_host::PageText;
 use crate::ui::look;
 use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
+use crate::ui::page_surface::ScriptPlace;
 use crate::ui::page_theme::{clamp_zoom, text_scale, PageTheme, ZOOM_DEFAULT};
 use crate::ui::title_marks::{self, TitleMarks};
 use crate::ui::typewriter;
@@ -112,6 +113,8 @@ pub(super) mod imp {
         pub(in crate::ui::paged) caret_on: Cell<bool>,
         /// The caret is a block over a character. It does not blink.
         pub(in crate::ui::paged) block_caret: Cell<bool>,
+        /// The words that are suggested after the caret and are not in the text.
+        pub(in crate::ui::paged) ghost: RefCell<Option<String>>,
         pub(super) blink: RefCell<Option<glib::SourceId>>,
         /// Half periods left before the caret stops blinking.
         pub(super) blinks_left: Cell<u32>,
@@ -160,6 +163,7 @@ pub(super) mod imp {
                 input_method: OnceCell::new(),
                 caret_on: Cell::new(false),
                 block_caret: Cell::new(false),
+                ghost: RefCell::default(),
                 blink: RefCell::default(),
                 blinks_left: Cell::new(0),
                 stale: Cell::new(true),
@@ -407,6 +411,22 @@ impl PagedView {
         self.queue_draw();
     }
 
+    /// Shows `words` after the caret as a suggestion, or none.
+    pub(super) fn show_ghost(&self, words: Option<&str>) {
+        if self.imp().ghost.borrow().as_deref() != words {
+            self.imp().ghost.replace(words.map(str::to_owned));
+            self.queue_draw();
+        }
+    }
+
+    /// Where the caret is in the pages of a screenplay, once they are laid out.
+    pub(super) fn script_place(&self) -> Option<ScriptPlace> {
+        self.sync();
+        let spot = self.caret_spot();
+        let (page, pages) = self.pages().borrow_mut().script_place(spot)?;
+        Some(ScriptPlace { page, pages })
+    }
+
     /// Turns typewriter scrolling on or off. Turning it on brings the line of the
     /// caret to its place; turning it off leaves the page where it is.
     pub(super) fn hold_line(&self, holds: bool) {
@@ -487,6 +507,8 @@ impl PagedView {
     pub(super) fn mark_stale(&self) {
         let imp = self.imp();
         imp.stale.set(true);
+        // It was for the text as it was.
+        imp.ghost.replace(None);
         if imp.sync_queued.borrow().is_some() {
             return;
         }

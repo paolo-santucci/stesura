@@ -130,6 +130,8 @@ struct Inner {
     /// True while the host changes the stack itself, so that its own changes
     /// do not move the focus.
     quiet: Cell<bool>,
+    /// The keys of the views belong to something else.
+    keyless: Cell<bool>,
     binding: RefCell<Option<Binding>>,
 }
 
@@ -162,6 +164,7 @@ impl ViewHost {
             bar: RefCell::new(None),
             compact: Cell::new(false),
             quiet: Cell::new(false),
+            keyless: Cell::new(false),
             binding: RefCell::new(None),
         });
         let weak = Rc::downgrade(&inner);
@@ -272,6 +275,17 @@ impl ViewHost {
         self.sync_actions();
     }
 
+    /// Gives the keys of the views up while something else has them, or takes them back.
+    /// The switcher and the action stay.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay has another use for them")
+    )]
+    pub(in crate::ui) fn set_keyless(&self, keyless: bool) {
+        self.inner.keyless.set(keyless);
+        self.sync_actions();
+    }
+
     /// Removes the action and every accelerator, and stops following changes.
     pub(in crate::ui) fn uninstall_actions(
         &self,
@@ -292,7 +306,7 @@ impl ViewHost {
     /// One shortcuts row per view while two or more views exist.
     pub(in crate::ui) fn shortcuts(&self) -> Vec<ExtraShortcut> {
         let items = self.inner.items.borrow();
-        if items.len() < 2 {
+        if items.len() < 2 || self.inner.keyless.get() {
             return Vec::new();
         }
         items
@@ -428,6 +442,9 @@ impl ViewHost {
                 }
             });
             window.add_action(&action);
+        }
+        if self.inner.keyless.get() {
+            return;
         }
         let full_name = format!("win.{SHOW_VIEW_ACTION}");
         for (id, accelerator) in ids.iter().zip(VIEW_ACCELERATORS) {

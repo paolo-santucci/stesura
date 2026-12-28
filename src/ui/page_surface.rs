@@ -16,6 +16,19 @@ use super::page_glide::Travel;
 use super::page_place::REVEAL_MARGIN;
 use super::title_marks::TitleMarks;
 
+/// Where the caret is in the pages of a screenplay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "screenplay"),
+    allow(dead_code, reason = "only a screenplay has typed pages")
+)]
+pub(super) struct ScriptPlace {
+    /// The number of the page; `None` on the title page.
+    pub(super) page: Option<usize>,
+    /// How many numbered pages there are.
+    pub(super) pages: usize,
+}
+
 /// A widget that shows the shared text and lets the author edit it.
 ///
 /// Every rectangle is in the coordinates of [`PageSurface::widget`], which fills
@@ -92,6 +105,23 @@ pub(super) trait PageSurface {
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
+
+    /// Shows `words` after the caret in the ink of a hint, or none. They are no part of
+    /// the text. The continuous view shows none.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay suggests words")
+    )]
+    fn show_ghost(&self, _words: Option<&str>) {}
+
+    /// Where the caret is in the pages of a screenplay, when they are shown.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay has typed pages")
+    )]
+    fn script_place(&self) -> Option<ScriptPlace> {
+        None
+    }
 }
 
 impl PageSurface for ManuscriptView {

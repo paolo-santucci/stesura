@@ -5,15 +5,15 @@
 //! holds an entry: an empty section leaves no gap and no separator. The host
 //! needs no display, so every rule here is tested without one.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::gio;
-use gtk::glib::prelude::ToVariant;
+use gtk::prelude::*;
 
 use super::ordered::{Keyed, Ordered};
 use super::slots::Slot;
-use super::{HostError, Owner};
+use super::{Books, HostError, Owner};
 use crate::ui::accelerators::ShortcutEntry;
 
 /// The `hidden-when` value that hides a menu item whose action is disabled.
@@ -38,6 +38,8 @@ pub(in crate::ui) struct MenuEntry {
     pub(in crate::ui) accelerator: Option<&'static str>,
     /// Hide the item while its action is disabled (`hidden-when`).
     pub(in crate::ui) hide_when_disabled: bool,
+    /// The books whose menu has the entry.
+    pub(in crate::ui) books: Books,
 }
 
 impl Keyed for MenuEntry {
@@ -97,6 +99,7 @@ pub(in crate::ui) fn table_entry(
         target: None,
         accelerator: row.accelerators.first().copied(),
         hide_when_disabled,
+        books: Books::Any,
     }
 }
 
@@ -113,6 +116,8 @@ struct Section {
 pub(in crate::ui) struct MenuHost {
     root: gio::Menu,
     sections: Rc<RefCell<Vec<Section>>>,
+    /// The open book is a screenplay.
+    is_script: Rc<Cell<bool>>,
 }
 
 impl MenuHost {
@@ -131,6 +136,7 @@ impl MenuHost {
         Self {
             root: gio::Menu::new(),
             sections: Rc::new(RefCell::new(sections)),
+            is_script: Rc::default(),
         }
     }
 
@@ -154,12 +160,46 @@ impl MenuHost {
             .position(|candidate| candidate.slot.id == section)
             .ok_or_else(|| HostError::UnknownSlot(section.to_owned()))?;
         let item = entry.to_item();
+        let is_script = self.is_script.get();
+        let is_shown = entry.books.include(is_script);
         let position = sections[index].entries.insert(entry)?;
-        sections[index].menu.insert_item(position as i32, &item);
+        if !is_shown {
+            return Ok(());
+        }
+        let before = sections[index].entries.iter().take(position);
+        let shown = before.filter(|entry| entry.books.include(is_script));
+        let place = shown.count() as i32;
+        sections[index].menu.insert_item(place, &item);
         if !sections[index].linked {
             Self::link(&self.root, &mut sections, index);
         }
         Ok(())
+    }
+
+    /// Shows the entries for a screenplay, or those for the other books.
+    pub(in crate::ui) fn set_script(&self, is_script: bool) {
+        if self.is_script.replace(is_script) == is_script {
+            return;
+        }
+        let mut sections = self.sections.borrow_mut();
+        for index in 0..sections.len() {
+            Self::rebuild(&self.root, &mut sections, index, is_script);
+        }
+    }
+
+    /// Writes the entries of section `index` again, and links it while it has one.
+    fn rebuild(root: &gio::Menu, sections: &mut [Section], index: usize, is_script: bool) {
+        let section = &sections[index];
+        section.menu.remove_all();
+        let entries = section.entries.iter();
+        for entry in entries.filter(|entry| entry.books.include(is_script)) {
+            section.menu.append_item(&entry.to_item());
+        }
+        match (section.linked, section.menu.n_items() > 0) {
+            (true, false) => Self::unlink(root, sections, index),
+            (false, true) => Self::link(root, sections, index),
+            _ => {}
+        }
     }
 
     /// Removes every entry of `owner` and unlinks each section left empty.
@@ -173,13 +213,7 @@ impl MenuHost {
                 continue;
             }
             removed_total += removed;
-            sections[index].menu.remove_all();
-            for entry in sections[index].entries.iter() {
-                sections[index].menu.append_item(&entry.to_item());
-            }
-            if sections[index].entries.is_empty() {
-                Self::unlink(&self.root, &mut sections, index);
-            }
+            Self::rebuild(&self.root, &mut sections, index, self.is_script.get());
         }
         removed_total
     }
@@ -242,6 +276,7 @@ mod tests {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Any,
         }
     }
 

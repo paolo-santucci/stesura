@@ -174,6 +174,7 @@ mod tests {
             place: SectionPlace { chapter: id, index },
             ordinal: index,
             id: None,
+            scene: None,
             start: 0,
             words: 1,
             sketch: String::new(),

@@ -5,6 +5,9 @@
 //! layouts share the buffer, so choosing one changes neither the text nor the
 //! caret, the selection or the history. A layout is built when it is shown and
 //! dropped when it is left; its zoom is kept for the next time.
+//!
+//! A screenplay has no choice: it is always on typed pages (SCR-01) while a module
+//! offers them, and in the continuous view without one.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -62,6 +65,8 @@ pub(in crate::ui) struct PageItem {
     pub(in crate::ui) owner: Owner,
     /// The canonical order; lower comes first.
     pub(in crate::ui) order: u32,
+    /// The layout is that of the screenplays, and of no other book.
+    pub(in crate::ui) for_scripts: bool,
     /// Builds the layout on the text of the open book.
     pub(in crate::ui) build: fn(&PageText) -> Rc<dyn PageSurface>,
 }
@@ -136,6 +141,7 @@ impl PageHost {
         }
         self.inner.items.borrow_mut().insert(item)?;
         self.sync_action();
+        self.keep_typed();
         Ok(())
     }
 
@@ -164,12 +170,42 @@ impl PageHost {
     /// Gives the host the text its layouts show, once the book is connected.
     pub(in crate::ui) fn set_text(&self, text: PageText) {
         self.inner.text.replace(Some(text));
+        self.sync_action();
+        self.keep_typed();
     }
 
-    /// Shows the layout `id`. An id that names none, and any id before the book is
-    /// connected, changes nothing.
+    /// Whether the open book is a screenplay.
+    fn is_script(&self) -> bool {
+        self.inner
+            .text
+            .borrow()
+            .as_ref()
+            .is_some_and(|text| text.is_script)
+    }
+
+    /// The layout that the open book is always in: the typed pages of a screenplay.
+    fn only_layout(&self) -> Option<&'static str> {
+        if !self.is_script() {
+            return None;
+        }
+        let items = self.inner.items.borrow();
+        let mut typed = items.iter().filter(|item| item.for_scripts);
+        typed.next().map(|item| item.id)
+    }
+
+    /// Shows a screenplay on its typed pages.
+    fn keep_typed(&self) {
+        if let Some(id) = self.only_layout() {
+            self.show(id);
+        }
+    }
+
+    /// Shows the layout `id`, or that of a screenplay whatever `id` is. An id that names
+    /// none for this book, and any id before the book is connected, changes nothing.
     pub(in crate::ui) fn show(&self, id: &str) {
         let inner = &self.inner;
+        let id = self.only_layout().unwrap_or(id);
+        let is_script = self.is_script();
         if id == inner.shown.get() {
             return;
         }
@@ -177,7 +213,8 @@ impl PageHost {
             Some((CONTINUOUS, None))
         } else {
             let (items, text) = (inner.items.borrow(), inner.text.borrow());
-            let item = items.iter().find(|item| item.id == id);
+            let mut own = items.iter().filter(|item| item.for_scripts == is_script);
+            let item = own.find(|item| item.id == id);
             item.zip(text.as_ref())
                 .map(|(item, text)| (item.id, Some((item.build)(text))))
         };
@@ -237,7 +274,13 @@ impl PageHost {
         let Some(window) = self.inner.window.upgrade() else {
             return;
         };
-        if self.inner.items.borrow().is_empty() {
+        let has_choice = self
+            .inner
+            .items
+            .borrow()
+            .iter()
+            .any(|item| !item.for_scripts);
+        if !has_choice || self.is_script() {
             window.remove_action(PAGE_LAYOUT_ACTION);
         } else {
             window.add_action(&self.inner.action);

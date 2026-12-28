@@ -22,7 +22,7 @@ use super::hosts::margin_host::MarginSection;
 use super::hosts::menu_host::MenuEntry;
 use super::hosts::slots::{order_of, MARGIN_ORDER, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
-use super::hosts::{HostItem, Owner};
+use super::hosts::{Books, HostItem, Owner};
 use super::page_layer::PageLayer;
 use super::undo_toast::UndoToast;
 use super::window_actions::WindowActions;
@@ -137,6 +137,7 @@ impl DarlingTools {
             target: None,
             accelerator: None,
             hide_when_disabled: true,
+            books: Books::Any,
         };
         let hosts = &editor.page().hosts;
         for (slot, item) in [

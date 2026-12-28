@@ -139,6 +139,8 @@ pub(super) struct Availability {
     pub(super) requires_reopen: bool,
     /// The Manuscript is the view on screen, so its selection can be seen.
     pub(super) manuscript_shown: bool,
+    /// The book is a screenplay, whose lines have elements in the place of looks.
+    pub(super) is_script: bool,
 }
 
 /// Whether `action` is offered.
@@ -154,6 +156,12 @@ pub(super) fn is_enabled(action: EditAction, availability: Availability) -> bool
     match action {
         EditAction::Undo => availability.can_undo,
         EditAction::Redo => availability.can_redo,
+        // No program that opens a screenplay knows struck text or a style of prose.
+        EditAction::Strike | EditAction::Flush | EditAction::Poetry | EditAction::BodyParagraph
+            if availability.is_script =>
+        {
+            false
+        }
         _ => availability.manuscript_shown,
     }
 }
@@ -391,6 +399,7 @@ fn availability_of(editor: &BookEditor) -> Option<Availability> {
         can_redo: session.can_redo(),
         requires_reopen: session.requires_reopen(),
         manuscript_shown: editor.shows_manuscript(),
+        is_script: session.manuscript().is_screenplay(),
     })
 }
 
@@ -567,7 +576,21 @@ mod tests {
             can_redo,
             requires_reopen: false,
             manuscript_shown: true,
+            is_script: false,
         }
+    }
+
+    #[test]
+    fn a_screenplay_has_the_marks_of_a_typed_page_and_no_look() {
+        let script = Availability {
+            is_script: true,
+            ..available(true, true)
+        };
+        let offered = |action: &EditAction| is_enabled(*action, script);
+        let offered: Vec<EditAction> = EditAction::ALL.into_iter().filter(offered).collect();
+        let marks = [EditAction::Bold, EditAction::Italic, EditAction::Underline];
+        assert_eq!(offered[..2], [EditAction::Undo, EditAction::Redo]);
+        assert_eq!(offered[2..], marks);
     }
 
     #[test]
@@ -619,6 +642,7 @@ mod tests {
     fn only_undo_and_redo_are_offered_while_another_view_is_shown() {
         let elsewhere = Availability {
             manuscript_shown: false,
+            is_script: false,
             ..available(true, true)
         };
         for action in EditAction::ALL {
@@ -642,6 +666,7 @@ mod tests {
             can_redo: true,
             requires_reopen: true,
             manuscript_shown: true,
+            is_script: false,
         };
         for action in EditAction::ALL {
             assert!(!is_enabled(action, broken), "{action:?}");

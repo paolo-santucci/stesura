@@ -44,6 +44,7 @@ impl PagedView {
         let theme = self.imp().theme.get();
         let Some(cell) = self.block_area(&theme) else {
             self.paint(snapshot);
+            self.paint_ghost(snapshot, &theme);
             self.paint_caret(snapshot, &theme);
             return;
         };
@@ -138,15 +139,10 @@ impl PagedView {
                     &selection,
                 );
             }
+            // Of the page, not of the text, but in its ink (mockup 77).
             for remark in pages.remarks(page) {
                 let place = pages.typesetter().place_of(remark);
-                paint_typed(
-                    snapshot,
-                    number_ink,
-                    pages.typesetter(),
-                    &remark.text,
-                    place,
-                );
+                paint_typed(snapshot, theme.ink, pages.typesetter(), &remark.text, place);
             }
             if let Some((own, endnotes)) = pages.endnotes(page) {
                 endnotes.paint(snapshot, &theme, pages.typesetter(), own);
@@ -404,6 +400,24 @@ impl PagedView {
         let (start, end) = self.buffer().selection_bounds()?;
         let left = block_caret::beside(start.offset()..end.offset(), cell);
         Some(usize::try_from(left.start).ok()?..usize::try_from(left.end).ok()?)
+    }
+
+    /// Paints the words that are only suggested, after the caret.
+    fn paint_ghost(&self, snapshot: &gtk::Snapshot, theme: &PageTheme) {
+        let words = self.imp().ghost.borrow();
+        let Some(words) = words.as_deref().filter(|_| self.selection().is_none()) else {
+            return;
+        };
+        let (Some(area), Some(desk)) = (self.area(self.caret_spot()), self.imp().desk.get()) else {
+            return;
+        };
+        let pages = self.pages().borrow();
+        snapshot.save();
+        snapshot.translate(&graphene::Point::new(area.x as f32, area.y as f32));
+        snapshot.scale(desk.scale() as f32, desk.scale() as f32);
+        let typesetter = pages.typesetter();
+        paint_typed(snapshot, theme.ink_muted, typesetter, words, (0.0, 0.0));
+        snapshot.restore();
     }
 
     fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme) {

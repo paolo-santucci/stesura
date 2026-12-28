@@ -415,8 +415,9 @@ impl ProjectPage {
     pub(super) fn set_status(&self, text: &CornerText) {
         let right_changed = self.status.text.borrow().right != text.right;
         self.status.text.replace(text.clone());
-        self.left.set_text(&text.left);
-        self.right.set_text(&text.right);
+        self.left.set_text(&text.left, &[]);
+        let strong = text.strong_figures(&text.right);
+        self.right.set_text(&text.right, &strong);
         if right_changed {
             self.status.full_px.set(self.right.desk_text_width());
         }

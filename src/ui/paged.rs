@@ -2,7 +2,9 @@
 //! (FR-27, FR-28, PAG-01 to PAG-03). An optional module, off by default.
 //!
 //! The module offers two layouts to the page host and three entries to the main
-//! menu, and nothing else of the application knows it. Both layouts are one
+//! menu, and nothing else of the application knows it. The Screenplay feature has a
+//! third layout here, the typed pages of a script, which are there without the other
+//! two (MOD-07). Both layouts are one
 //! widget, [`PagedView`], on the buffer that the continuous view has too: the
 //! text, the caret, the selection and the history are the same, and only the lines
 //! and the pages are its own.
@@ -44,9 +46,9 @@ use gtk::prelude::*;
 use super::feature_modules::ModuleUi;
 use super::hosts::menu_host::MenuEntry;
 use super::hosts::page_host::{PageItem, PageText, CONTINUOUS};
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 use super::page_glide::Travel;
-use super::page_surface::PageSurface;
+use super::page_surface::{PageSurface, ScriptPlace};
 use super::title_marks::TitleMarks;
 use chapter::Spot;
 use geometry::Spread;
@@ -55,6 +57,9 @@ pub(super) use view::PagedView;
 /// The registry id of the feature and the owner of what it registers.
 const FEATURE_ID: &str = "page-views";
 const OWNER: Owner = Owner::Feature(FEATURE_ID);
+/// The id of the layout of a screenplay.
+#[cfg(feature = "screenplay")]
+pub(super) const TYPED: &str = "typed-pages";
 /// The ids of the two layouts.
 pub(super) const SINGLE: &str = "single-page";
 pub(super) const FACING: &str = "facing-pages";
@@ -71,6 +76,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             id,
             owner: OWNER,
             order,
+            for_scripts: false,
             build,
         })
     };
@@ -89,6 +95,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             target: Some(target),
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Prose,
         })
     };
     let slot = "main-menu.layout";
@@ -98,6 +105,19 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
     hosts.register(slot, single)?;
     let facing = entry("page-facing", 2, FACING, || gettext("Facing Pages"));
     hosts.register(slot, facing)
+}
+
+/// Offers the typed pages of a screenplay to the page host, for `owner`.
+#[cfg(feature = "screenplay")]
+pub(super) fn install_typed(hosts: &BookHosts, owner: Owner) -> Result<(), HostError> {
+    let typed = PageItem {
+        id: TYPED,
+        owner,
+        order: 2,
+        for_scripts: true,
+        build: |text| surface(text, Spread::Single),
+    };
+    hosts.register("page", HostItem::Page(typed))
 }
 
 /// The pages in the window, in a scroller of their own.
@@ -210,5 +230,13 @@ impl PageSurface for PagedSurface {
 
     fn book_changed(&self) {
         self.view.mark_stale();
+    }
+
+    fn show_ghost(&self, words: Option<&str>) {
+        self.view.show_ghost(words);
+    }
+
+    fn script_place(&self) -> Option<ScriptPlace> {
+        self.view.script_place()
     }
 }

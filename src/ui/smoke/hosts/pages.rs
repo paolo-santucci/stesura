@@ -36,6 +36,7 @@ fn item(id: &'static str) -> PageItem {
         id,
         owner: OWNER,
         order: 100,
+        for_scripts: false,
         build: second_view,
     }
 }

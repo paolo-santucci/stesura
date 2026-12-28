@@ -208,6 +208,10 @@ pub(super) struct CloseBlocked {
     pub(super) editor: Rc<BookEditor>,
 }
 
+/// What a module says in the corners in place of the chapter and the words, for a save
+/// state.
+pub(super) type CornerSource = Rc<dyn Fn(SaveState) -> CornerText>;
+
 /// Where the caret is, for the chrome.
 struct CaretPlace {
     chapter: Uuid,
@@ -253,6 +257,8 @@ pub(super) struct BookEditor {
     /// A chapter made while another view was on screen: its page is shown when the
     /// Manuscript comes back, if the caret is still in it.
     new_page: Cell<Option<Uuid>>,
+    /// Says what the corners show, in place of the chapter and the words.
+    corner: RefCell<Option<CornerSource>>,
     /// Told at the end of every `refresh_chrome`.
     chrome_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Told when the caret moved inside its chapter.
@@ -311,6 +317,7 @@ impl BookEditor {
                 chrome_queued: Cell::new(false),
                 written_behind: Cell::new(false),
                 new_page: Cell::new(None),
+                corner: RefCell::new(None),
                 chrome_listeners: RefCell::new(Vec::new()),
                 caret_listeners: RefCell::new(Vec::new()),
             }
@@ -723,7 +730,12 @@ impl BookEditor {
             carried,
             is_saved: state == SaveState::Saved,
         });
-        let mut text = CornerText::new(role, percent, total, state);
+        // The borrow ends before the module reads the book.
+        let source = self.corner.borrow().clone();
+        let mut text = match source {
+            Some(source) => source(state),
+            None => CornerText::new(role, percent, total, state),
+        };
         if let Some(lead) = lead {
             text = text.led_by(&lead);
         }
@@ -742,6 +754,16 @@ impl BookEditor {
         if let Some(message) = super::corner_status::announcement(previous, state) {
             self.page.project.announce(&message);
         }
+    }
+
+    /// Lets `source` say what the corners show, or the chapter and the words again.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay counts something else")
+    )]
+    pub(super) fn set_corner(&self, source: Option<CornerSource>) {
+        self.corner.replace(source);
+        self.refresh_status();
     }
 
     /// Updates the panes, the chapter heads, the view's chapter marks, the

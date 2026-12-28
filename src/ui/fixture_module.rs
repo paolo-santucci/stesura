@@ -17,7 +17,7 @@ use super::hosts::margin_host::MarginSection;
 use super::hosts::menu_host::MenuEntry;
 use super::hosts::slots::{order_of, MARGIN_ORDER};
 use super::hosts::view_host::ViewItem;
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of every item below.
 const FEATURE_ID: &str = "fixture";
@@ -77,6 +77,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Any,
         }),
     )?;
     hosts.register(
@@ -90,6 +91,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Any,
         }),
     )
 }

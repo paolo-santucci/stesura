@@ -8,7 +8,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 - They do not fix pixels. Font rasterisation, shadows, exact sizes and the sample text are illustrative. Token values come from the design bible, and behaviour comes from `docs/SPECIFICATION.md`. Order of precedence: specification, then design bible, then mockups.
 - A mockup may show elements that a later milestone delivers. Until then the element is absent from the build, never disabled or faked.
 - The mockups change only with the owner's approval. A lasting difference between the build and a mockup is either fixed, or logged as a `CANON GAP` with a decision, or the mockup is replaced.
-- All windows are 1440 × 900, except 27 and 28, which are 400 × 860, and 29, which is a table of covers. 18, 19 and 29 were rendered on 2026-12-26 with abstract covers and approved by the owner that day.
+- All windows are 1440 × 900, except 27, 28 and 47, which are 400 × 860, and 29, which is a table of covers. 18, 19 and 29 were rendered on 2026-12-26 with abstract covers and approved by the owner that day. 36 to 39 and 46 to 84 were rendered on 2026-12-27 and approved by the owner on 2026-12-28.
 
 ## Index
 
@@ -57,7 +57,52 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `43-corkboard-moved-to-loose.png` | Loose Cards after three sections were moved there, with the Undo toast | OUT-07, UX-08 | 14 |
 | `44-loose-card-menu.png` | Menu of a loose card | OUT-07, OUT-09 | 14 |
 | `45-corkboard-pasted-list.png` | Corkboard after a list was pasted, with an empty Loose Cards pane | OUT-09, UX-08 | 14 |
+| `36-litrpg-box.png` | A LitRPG box between two paragraphs | EDT-10 | 14-2 |
+| `37-litrpg-format-menu.png` | Format menu with "LitRPG Box" after Poetry, checked | EDT-10 | 14-2 |
+| `38-vim-normal.png` | Vim keys, Normal: block caret and the mode before the chapter in the corner | EDT-09, NAT-02 | 14-2 |
+| `39-vim-visual-lines.png` | Vim keys, Visual with whole lines | EDT-09, NAT-02 | 14-2 |
+| `46-vim-shortcuts.png` | Vim keys in the shortcuts window. Only the groups Modes and Moving are drawn; the other keys of EDT-09 go in further groups of the same form | EDT-09, KEY-06 | 14-2 |
+| `47-vim-narrow.png` | Vim keys in a narrow window: the mode leads the subtitle of the header | EDT-09 | 14-2 |
+| `48-import-menu.png` | New menu of the library with "Import Manuscript…" | IMP-01 | 15-B |
+| `49-import-manuscript.png` | Preview before an import: title, author, what needs a look, pages found | IMP-01 | 15-B |
+| `50-import-no-chapters.png` | The same preview for a file with no chapters to recognise | IMP-01 | 15-B |
+| `51-import-refused.png` | Alert for a file that cannot be read | IMP-01 | 15-B |
+| `52-import-chapters-menu.png` | Main menu with "Import Chapters…" after "Export…" (More Exports on) | IMP-02 | 15-B |
+| `53-import-chapters.png` | Preview for an open book, with the place of the new chapters | IMP-02 | 15-B |
+| `54-chapters-imported.png` | The chapters in their place, with the Undo toast | IMP-02, UX-08 | 15-B |
+| `55-export-book.png` | Export dialog: PDF, EPUB, Word Document. The PDF row is absent where Typst is missing | EXP-01 | 15-C |
+| `56-export-chapter.png` | Export of one chapter, with the group More Formats of the module More Exports. "Export Chapter…" itself is in the core | EXP-01, EXP-02 | 15-C |
+| `57-align-menu.png` | Format menu with the alignment of the paragraph and of all prose | EDT-05 | 14-2 |
+| `58-prose-aligned.png` | All prose aligned left, with the Undo toast | EDT-05, UX-08 | 14-2 |
+| `59-other-font.png` | Body Font with "Other Font…" and a font of this computer | EDT-04 | 14-2 |
+| `60-look-up-menu.png` | Context menu of a word with Look Up and "Read Aloud From Here" | LNG-07 | 14-2 |
+| `61-read-aloud.png` | Reading aloud: the sentence of now, and Stop | LNG-07 | 14-2 |
+| `62-preferences-general.png` | Preferences, General, with Reading Aloud, Look Up and the OpenAI key. It leaves out the groups Books and Backups, which stay | LNG-01, LNG-07, COV-04 | 14-2 and 14-3; Language 15-E |
+| `63-preferences-language.png` | The choice of the language of the interface | LNG-01, OPT-02 | 15-E |
+| `64-pen-names.png` | Pen names from the title of the library | LIB-05 | 14-3 |
+| `65-book-menu.png` | Menu of a book with Duplicate, Cover, "Move to Pen Name" and Export… | LIB-04, LIB-05 | 14-3; Export… 15-C |
+| `66-bind-shelf.png` | Menu of a shelf with "Bind Into One Book" | BND-01 | 14-3 |
+| `67-bound-shelf.png` | A bound shelf: the volume before its books | BND-01 | 14-3 |
+| `68-bound-book.png` | The pages and the chapters of the volume, and Unbind | BND-01 to BND-04 | 14-3 |
+| `69-cover-menu.png` | Cover menu of a book: new, picture, painting | COV-02, COV-03 | 14-3 |
+| `70-paint-cover.png` | The key and the consent before the first painted cover | COV-03, COV-04, PKG-05 | 14-3 |
+| `71-painting.png` | A cover being painted while the library stays usable | COV-03 | 14-3 |
+| `72-cover-painted.png` | The painted cover, with the Undo toast | COV-03 | 14-3 |
+| `73-export-more.png` | Export dialog with the group "Agents and Printers" | EXP-03, EXP-05 | 15-D |
+| `74-manuscript-format.png` | Manuscript Format | EXP-03, EXP-04 | 15-D |
+| `75-paperback.png` | Paperback for KDP. It promises no acceptance by Amazon | EXP-05, EXP-06 | 15-D |
+| `76-email-draft.png` | Email Draft to Myself | EXP-07 | 15-D |
+| `77-screenplay.png` | Screenplay page, with a suggested name in grey and an automatic (CONT'D) | SCR-01 to SCR-03, GOA-04 | 14S |
+| `78-screenplay-elements.png` | The seven elements with their keys | SCR-02 | 14S |
+| `79-screenplay-cards.png` | Structure of a screenplay: one card for each scene | SCR-05, ROW-06 | 14S |
+| `80-screenplay-title-page.png` | Title page of a screenplay | SCR-01 | 14S |
+| `81-export-screenplay.png` | Export of a screenplay: PDF, Fountain, Final Draft | SCR-06 | 14S |
+| `82-cover-switch.png` | Cover menu when a book has a painted cover too | COV-03 | 14-3 |
+| `83-library-screenplay.png` | New Screenplay in the library, and a typed cover | SCR-01 | 14S |
+| `84-read-aloud-no-voice.png` | Toast when no voice speaks the language of the book | LNG-07 | 14-2 |
 
 ## Not drawn yet
+
+Three things have no picture; their place is assumed (2026-12-28) and can change: "Email Draft to Myself" sits in the main menu after "Export…", the import of Fountain and Final Draft files uses "Import Manuscript…" (48), and the text of an error uses the alert of 51.
 
 No mockup exists for spelling suggestions (milestone 9, built without one), the single and facing page views (milestone 10), or the PDF preview and export (milestone 11). Those milestones follow the design bible alone unless the owner approves a mockup first; their check records "no mockup".

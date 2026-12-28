@@ -3189,13 +3189,13 @@ The candidate is `65b0a0e`, `main` after pull requests 96, 91 and 95. It replace
 
 ## Milestone 14: LitRPG boxes and Vim keys, the core (2026-12-27)
 
-Requirement IDs: EDT-10, EDT-09, MOD-07; in part EXP-01, IMP-04. Wave 14-2. Both screens wait for the approval of their mockups, so nothing new can be switched on yet.
+Requirement IDs: EDT-10, EDT-09, MOD-07; in part EXP-01, IMP-04. Wave 14-2. The mockups of both screens were approved on 2026-12-28, after this part was built, so nothing new can be switched on yet.
 
 **LitRPG boxes.** A box was a read-only block of the file. It is now `Block::Litrpg` in the document model, literal lines in the frozen syntax of [FILE-FORMAT.md](docs/FILE-FORMAT.md).
 - A line of a box is a line of the chapter, so typing, selection, search, copy, paste and Undo work in it as in prose. Smart typing, bold and italic stand aside there, and Enter only adds lines.
 - The session has the three commands of EDT-10: `open_box` for `[[` at the start of a line, `leave_box` for Enter on the blank last line, `unbox_first_line` for Backspace at the start. Each is one step of Undo. No key of the page calls them yet.
 - The import from NEO makes boxes that can be edited. The PDF prints them in a frame (`litrpg` in `book.typ`, agreed with the export lane).
-- On the page the lines are in IBM Plex Mono, `type.mono` of the design bible, now among the fonts of Stesura. The frame waits for the mockup.
+- On the page the lines are in IBM Plex Mono, `type.mono` of the design bible, now among the fonts of Stesura. The frame comes with the screen.
 
 **Vim keys.** `vim` in the core, behind the feature `vim-keys` of the core alone: normal, insert, visual and whole-line visual mode, every motion of EDT-09, counts, `d`, `y` and `c` with a motion or doubled, `x`, `D`, `C`, `p`, `P`, `u`, Ctrl+R, `/`, `n`, `N`. It reads a key, the text and the caret, and answers with commands for the page. In insert mode it takes Esc alone. A line of Vim is a paragraph; plain `j`, `k` and the half page follow the lines of the screen, which the page measures.
 
@@ -3209,8 +3209,20 @@ Requirement IDs: EDT-10, EDT-09, MOD-07; in part EXP-01, IMP-04. Wave 14-2. Both
 
 **Evidence.** Development container, debug build, synthetic data: 1410 core unit tests with all features, the pandoc comparison among them; the long book test; Clippy with `-D warnings` for all features; rustfmt; the Python contract tests; the application smoke of the default build and of `page-views` against their golden files. A box was opened in a real run at 1440x900, in the continuous view and as pages; with keys alone, two Enters and `x  "y" -- z` typed in it were saved as typed. The PDF block was compiled with Typst 0.13.1 and looked at.
 
-**Mockup check.** The mockups of the box and of the Vim keys are not approved yet: not delivered, not compared.
+**Mockup check.** 36, 37, 38, 39, 46 and 47: not delivered yet, not compared.
 
 **Limits.** An input method was simulated, never a real one. The spell check still underlines words in a box as in prose. The keyboard smoke and the other feature builds were left to CI.
 
-**Next step.** After the approval: `[[`, the menu item and the frame of the box, the mode indicator, both rows of the Features page, and their smokes.
+**Next step.** The screens: `[[`, the menu item and the frame of the box, the mode indicator, both rows of the Features page, and their smokes.
+
+## Milestones 14, 14S and 15: the mockups that were missing (2026-12-28)
+
+Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, LNG-07, LIB-04, LIB-05, BND-01 to BND-04, COV-02 to COV-04, SCR-01 to SCR-06, IMP-01, IMP-02 and EXP-01 to EXP-07. No code changed.
+
+**Changes.** 43 mockups, 36 to 39 and 46 to 84, are in `design/mockups/`, with their index. The owner approved them on 2026-12-28, and chose Wiktionary for Look Up, which closes Q-08. The design bible has their rules in section 6.10, and the plan names them in the three milestones.
+
+**Decisions assumed** (reversible). In a screenplay Ctrl+1…7 chooses the element, as SCR-02 asks, so the views change from the switcher.
+
+**Evidence.** HTML renders, checked by eye on contact sheets before the owner saw them. They are not screens of the application: each lane still records its own mockup check.
+
+**Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:37+0000\n"
+"POT-Creation-Date: 2026-12-28 14:44+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -82,6 +82,15 @@ msgstr "Poetry"
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Verse paragraphs that keep their line breaks"
 
+#: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
+#: src/ui/screenplay.rs
+msgid "Screenplay"
+msgstr "Screenplay"
+
+#: crates/stesura-core/src/features/screenplay.rs
+msgid "Scripts on typed pages, with scenes and a title page"
+msgstr "Scripts on typed pages, with scenes and a title page"
+
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
 msgid "Vim Keys"
 msgstr "Vim Keys"
@@ -100,11 +109,11 @@ msgstr ""
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 
 #: src/ui/about_dialog.rs
 msgid "The page fills the whole screen with F11."
@@ -181,12 +190,12 @@ msgid "New Chapter"
 msgstr "New Chapter"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr "Move Up"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr "Move Down"
 
@@ -401,6 +410,10 @@ msgid "Export stopped because the book was closed"
 msgstr "Export stopped because the book was closed"
 
 #: src/ui/book_export.rs
+msgid "Export Screenplay"
+msgstr "Export Screenplay"
+
+#: src/ui/book_export.rs
 msgid "Export Book"
 msgstr "Export Book"
 
@@ -480,6 +493,10 @@ msgid "New Book"
 msgstr "New Book"
 
 #: src/ui/bookshelf.rs
+msgid "New Screenplay"
+msgstr "New Screenplay"
+
+#: src/ui/bookshelf.rs
 msgid "New Shelf…"
 msgstr "New Shelf…"
 
@@ -517,7 +534,8 @@ msgstr "Writing now"
 msgid "Create your first book."
 msgstr "Create your first book."
 
-#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
+#: src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr "Untitled"
@@ -613,11 +631,11 @@ msgstr "Delete"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 msgstr ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 
 #: src/ui/bookshelf/recovery.rs
 msgid "_Recover save"
@@ -635,6 +653,11 @@ msgstr ""
 #: src/ui/bookshelf/recovery.rs src/ui/smoke/failure.rs
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recovery stopped. The recovery record is retained: {reason}"
+
+#: src/ui/bookshelf/screenplays.rs src/ui/cover/script.rs
+msgctxt "title page of a screenplay"
+msgid "Written by"
+msgstr "Written by"
 
 #: src/ui/bookshelf/section.rs
 msgid "Shelf {name}"
@@ -672,6 +695,11 @@ msgid "New book"
 msgstr "New book"
 
 #: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New screenplay"
+msgstr "New screenplay"
+
+#: src/ui/bookshelf/tile.rs
 msgctxt "book"
 msgid "Open"
 msgstr "Open"
@@ -687,6 +715,12 @@ msgstr "New Cover"
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr "Move to Shelf"
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} page, {count} min"
+msgid_plural "{count} pages, {count} min"
+msgstr[0] "{count} page, {count} min"
+msgstr[1] "{count} pages, {count} min"
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} / {goal} word"
@@ -770,6 +804,11 @@ msgctxt "button"
 msgid "_New Section"
 msgstr "_New Section"
 
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Scene"
+msgstr "_New Scene"
+
 #: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
@@ -806,6 +845,10 @@ msgstr "Move to Loose Cards, or back to the manuscript"
 msgctxt "a loose card"
 msgid "Idea"
 msgstr "Idea"
+
+#: src/ui/cards/loose.rs
+msgid "Scene · {words} · out of the manuscript"
+msgstr "Scene · {words} · out of the manuscript"
 
 #: src/ui/cards/loose.rs
 msgid "Section · {words} · out of the manuscript"
@@ -962,6 +1005,10 @@ msgid "Section {section} of {chapter}"
 msgstr "Section {section} of {chapter}"
 
 #: src/ui/chapter_label.rs
+msgid "Scene {number}"
+msgstr "Scene {number}"
+
+#: src/ui/chapter_label.rs
 msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr "Sketch: {place}"
@@ -981,8 +1028,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -996,8 +1043,8 @@ msgstr ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1054,6 +1101,27 @@ msgstr "{words} · {state}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "Title page"
+msgstr "Title page"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Scene {scene} of {scenes}"
+msgstr "Scene {scene} of {scenes}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} scene"
+msgid_plural "{count} scenes"
+msgstr[0] "{count} scene"
+msgstr[1] "{count} scenes"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Page {page} of {pages}"
+msgstr "Page {page} of {pages}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{progress} · {rest}"
 msgstr "{progress} · {rest}"
 
@@ -1061,6 +1129,17 @@ msgstr "{progress} · {rest}"
 msgctxt "corner status"
 msgid "{chapter} · {right}"
 msgstr "{chapter} · {right}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} page"
+msgstr[1] "{count} pages"
+
+#: src/ui/corner_status.rs
+msgctxt "how long a screenplay plays"
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #: src/ui/corner_status.rs
 msgctxt "thousands separator"
@@ -1245,11 +1324,11 @@ msgstr "This snapshot is incomplete or damaged."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1273,7 +1352,7 @@ msgstr "More Formats"
 msgid "Notes, placeholders and Darlings stay in Stesura."
 msgstr "Notes, placeholders and Darlings stay in Stesura."
 
-#: src/ui/export_format.rs
+#: src/ui/export_format.rs src/ui/script_export.rs
 msgid "PDF"
 msgstr "PDF"
 
@@ -1299,11 +1378,11 @@ msgstr "To edit, or to send to an editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 msgstr ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 
 #: src/ui/failure_text.rs
 msgid "Your changes could not be saved. Nothing was written to the book."
@@ -1356,12 +1435,12 @@ msgstr "Book not readable"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 msgstr ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1389,11 +1468,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1763,6 +1842,10 @@ msgid "Word, Text and Markdown Files"
 msgstr "Word, Text and Markdown Files"
 
 #: src/ui/manuscript_import.rs
+msgid "Word, Text, Markdown and Screenplay Files"
+msgstr "Word, Text, Markdown and Screenplay Files"
+
+#: src/ui/manuscript_import.rs
 msgctxt "button"
 msgid "_Open"
 msgstr "_Open"
@@ -1774,6 +1857,14 @@ msgstr "Import Manuscript"
 #: src/ui/manuscript_import.rs
 msgid "The Manuscript Was Not Imported"
 msgstr "The Manuscript Was Not Imported"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Scenes Found"
+msgstr "Scenes Found"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Screenplay"
+msgstr "Import Screenplay"
 
 #: src/ui/manuscript_import/preview_dialog.rs
 msgid "Place After"
@@ -1798,11 +1889,11 @@ msgstr "No Chapters Found"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 msgstr ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "From the headings: {counts}"
@@ -1858,14 +1949,6 @@ msgid "The file you chose stays as it is"
 msgstr "The file you chose stays as it is"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "The accented letters need a check"
-msgstr "The accented letters need a check"
-
-#: src/ui/manuscript_import/preview_text.rs
-msgid "The file does not say which letters it uses"
-msgstr "The file does not say which letters it uses"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{count} table became plain paragraphs"
 msgid_plural "{count} tables became plain paragraphs"
 msgstr[0] "{count} table became plain paragraphs"
@@ -1910,12 +1993,6 @@ msgstr[0] "{count} picture was left out"
 msgstr[1] "{count} pictures were left out"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "{count} comment was left out"
-msgid_plural "{count} comments were left out"
-msgstr[0] "{count} comment was left out"
-msgstr[1] "{count} comments were left out"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{pictures} and {comments} were left out"
 msgstr "{pictures} and {comments} were left out"
 
@@ -1930,6 +2007,20 @@ msgid "{count} comment"
 msgid_plural "{count} comments"
 msgstr[0] "{count} comment"
 msgstr[1] "{count} comments"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr "The accented letters need a check"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr "The file does not say which letters it uses"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] "{count} comment was left out"
+msgstr[1] "{count} comments were left out"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "{count} smaller heading became a bold line"
@@ -2014,6 +2105,22 @@ msgstr[0] "{count} web page tag was left out"
 msgstr[1] "{count} web page tags were left out"
 
 #: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+msgstr ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+msgstr ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+
+#: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
 msgstr "“{file}” Cannot Be Imported"
 
@@ -2027,13 +2134,13 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 msgstr ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
@@ -2074,6 +2181,16 @@ msgstr ""
 #: src/ui/manuscript_import/refusal.rs
 msgid "There is no text in this file."
 msgstr "There is no text in this file."
+
+#: src/ui/manuscript_import/script.rs src/ui/outline_list.rs
+#: src/ui/screenplay.rs
+msgctxt "a scene without a heading"
+msgid "New scene"
+msgstr "New scene"
+
+#: src/ui/manuscript_import/script.rs
+msgid "The Screenplay Was Not Imported"
+msgstr "The Screenplay Was Not Imported"
 
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
@@ -2156,11 +2273,11 @@ msgstr[1] "{count} books are already here and stay as they are."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 msgstr ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 
 #: src/ui/neo_import/progress_dialog.rs
 msgid "Importing From NEO"
@@ -2203,11 +2320,11 @@ msgstr[1] "{count} Books Imported"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 msgstr ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
@@ -2390,11 +2507,11 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 msgstr ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
@@ -2464,10 +2581,24 @@ msgid "Outline"
 msgstr "Outline"
 
 #: src/ui/outline_face.rs
+msgid "Enter: new scene"
+msgstr "Enter: new scene"
+
+#: src/ui/outline_face.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
+
+#: src/ui/outline_list.rs
+msgid "What happens in this scene?"
+msgstr "What happens in this scene?"
+
+#: src/ui/outline_list.rs
+msgid "{length} page"
+msgid_plural "{length} pages"
+msgstr[0] "{length} page"
+msgstr[1] "{length} pages"
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"
@@ -2517,11 +2648,11 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 msgstr ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 
 #: src/ui/page_menu.rs
 msgid "Front of the Book"
@@ -3070,6 +3201,109 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr "More actions"
 
+#: src/ui/screenplay.rs
+msgid "Underline Scene Headings"
+msgstr "Underline Scene Headings"
+
+#: src/ui/screenplay.rs
+msgid "Mark Continued Speeches"
+msgstr "Mark Continued Speeches"
+
+#: src/ui/screenplay.rs src/ui/screenplay/elements.rs
+msgid "Page Break"
+msgstr "Page Break"
+
+#: src/ui/screenplay.rs
+msgid "The elements, from Scene Heading to Shot"
+msgstr "The elements, from Scene Heading to Shot"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Scene Heading"
+msgstr "Scene Heading"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Action"
+msgstr "Action"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Character"
+msgstr "Character"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Parenthetical"
+msgstr "Parenthetical"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Dialogue"
+msgstr "Dialogue"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Transition"
+msgstr "Transition"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Shot"
+msgstr "Shot"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Centered Text"
+msgstr "Centered Text"
+
+#: src/ui/screenplay/elements.rs src/ui/screenplay/scenes.rs
+msgid "Title Page"
+msgstr "Title Page"
+
+#: src/ui/screenplay/elements.rs
+msgid "Choose the Element of the Line"
+msgstr "Choose the Element of the Line"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "pane heading"
+msgid "Element"
+msgstr "Element"
+
+#: src/ui/screenplay/scenes.rs
+msgid "Scenes"
+msgstr "Scenes"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "pane"
+msgid "New Scene"
+msgstr "New Scene"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "a scene, spoken"
+msgid "Scene {number}, {heading}, {length} pages"
+msgstr "Scene {number}, {heading}, {length} pages"
+
+#: src/ui/script_export.rs
+msgid "US Letter pages in the format of the industry"
+msgstr "US Letter pages in the format of the industry"
+
+#: src/ui/script_export.rs
+msgid "Fountain"
+msgstr "Fountain"
+
+#: src/ui/script_export.rs
+msgid "Plain text that most screenwriting applications open"
+msgstr "Plain text that most screenwriting applications open"
+
+#: src/ui/script_export.rs
+msgid "Final Draft"
+msgstr "Final Draft"
+
+#: src/ui/script_export.rs
+msgid "An FDX file for Final Draft"
+msgstr "An FDX file for Final Draft"
+
 #: src/ui/section_pane.rs src/ui/structure_view.rs
 msgctxt "command"
 msgid "New Section"
@@ -3366,6 +3600,16 @@ msgstr "Move down"
 msgid "Go to the text"
 msgstr "Go to the text"
 
+#: src/ui/structure_keys.rs
+msgctxt "shortcut"
+msgid "New scene"
+msgstr "New scene"
+
+#: src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Scene"
+msgstr "New Scene"
+
 #: src/ui/structure_view.rs
 msgid "Make It a Section"
 msgstr "Make It a Section"
@@ -3629,6 +3873,21 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgctxt "kind of page"
+#~ msgid "Screenplay"
+#~ msgstr "Screenplay"
+
+#~ msgctxt "shortcuts"
+#~ msgid "Screenplay"
+#~ msgstr "Screenplay"
+
+#~ msgid ""
+#~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
+#~ "of the library."
+#~ msgstr ""
+#~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
+#~ "of the library."
 
 #~ msgctxt "button"
 #~ msgid "_Export…"

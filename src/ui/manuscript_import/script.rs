@@ -38,7 +38,7 @@ pub(super) struct SceneList {
 pub(super) fn is_script(path: &Path) -> bool {
     let extension = path.extension().and_then(|extension| extension.to_str());
     let is_like = |own: &&str| extension.is_some_and(|name| name.eq_ignore_ascii_case(own));
-    SCRIPT_EXTENSIONS.iter().any(|own| is_like(&own))
+    SCRIPT_EXTENSIONS.iter().any(is_like)
 }
 
 /// The scenes with `headings` and the lengths in `counts`.

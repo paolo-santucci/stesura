@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:43+0000\n"
+"POT-Creation-Date: 2026-12-28 14:44+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -85,6 +85,15 @@ msgstr ""
 
 #: crates/stesura-core/src/features/poetry.rs
 msgid "Verse paragraphs that keep their line breaks"
+msgstr ""
+
+#: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
+#: src/ui/screenplay.rs
+msgid "Screenplay"
+msgstr ""
+
+#: crates/stesura-core/src/features/screenplay.rs
+msgid "Scripts on typed pages, with scenes and a title page"
 msgstr ""
 
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
@@ -182,12 +191,12 @@ msgid "New Chapter"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr ""
 
@@ -401,6 +410,10 @@ msgid "Export stopped because the book was closed"
 msgstr ""
 
 #: src/ui/book_export.rs
+msgid "Export Screenplay"
+msgstr ""
+
+#: src/ui/book_export.rs
 msgid "Export Book"
 msgstr ""
 
@@ -480,6 +493,10 @@ msgid "New Book"
 msgstr ""
 
 #: src/ui/bookshelf.rs
+msgid "New Screenplay"
+msgstr ""
+
+#: src/ui/bookshelf.rs
 msgid "New Shelf…"
 msgstr ""
 
@@ -517,7 +534,8 @@ msgstr ""
 msgid "Create your first book."
 msgstr ""
 
-#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
+#: src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr ""
@@ -633,6 +651,11 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr ""
 
+#: src/ui/bookshelf/screenplays.rs src/ui/cover/script.rs
+msgctxt "title page of a screenplay"
+msgid "Written by"
+msgstr ""
+
 #: src/ui/bookshelf/section.rs
 msgid "Shelf {name}"
 msgstr ""
@@ -669,6 +692,11 @@ msgid "New book"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New screenplay"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
 msgctxt "book"
 msgid "Open"
 msgstr ""
@@ -684,6 +712,12 @@ msgstr ""
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr ""
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} page, {count} min"
+msgid_plural "{count} pages, {count} min"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} / {goal} word"
@@ -767,6 +801,11 @@ msgctxt "button"
 msgid "_New Section"
 msgstr ""
 
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Scene"
+msgstr ""
+
 #: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
@@ -802,6 +841,10 @@ msgstr ""
 #: src/ui/cards/loose.rs
 msgctxt "a loose card"
 msgid "Idea"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Scene · {words} · out of the manuscript"
 msgstr ""
 
 #: src/ui/cards/loose.rs
@@ -959,6 +1002,10 @@ msgid "Section {section} of {chapter}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
+msgid "Scene {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
 msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr ""
@@ -1036,12 +1083,44 @@ msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "Title page"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Scene {scene} of {scenes}"
+msgstr ""
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} scene"
+msgid_plural "{count} scenes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Page {page} of {pages}"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{progress} · {rest}"
 msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
 msgid "{chapter} · {right}"
+msgstr ""
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/corner_status.rs
+msgctxt "how long a screenplay plays"
+msgid "{minutes} min"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -1227,7 +1306,7 @@ msgstr ""
 msgid "Notes, placeholders and Darlings stay in Stesura."
 msgstr ""
 
-#: src/ui/export_format.rs
+#: src/ui/export_format.rs src/ui/script_export.rs
 msgid "PDF"
 msgstr ""
 
@@ -1677,6 +1756,10 @@ msgid "Word, Text and Markdown Files"
 msgstr ""
 
 #: src/ui/manuscript_import.rs
+msgid "Word, Text, Markdown and Screenplay Files"
+msgstr ""
+
+#: src/ui/manuscript_import.rs
 msgctxt "button"
 msgid "_Open"
 msgstr ""
@@ -1687,6 +1770,14 @@ msgstr ""
 
 #: src/ui/manuscript_import.rs
 msgid "The Manuscript Was Not Imported"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Scenes Found"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Screenplay"
 msgstr ""
 
 #: src/ui/manuscript_import/preview_dialog.rs
@@ -1770,14 +1861,6 @@ msgid "The file you chose stays as it is"
 msgstr ""
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "The accented letters need a check"
-msgstr ""
-
-#: src/ui/manuscript_import/preview_text.rs
-msgid "The file does not say which letters it uses"
-msgstr ""
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{count} table became plain paragraphs"
 msgid_plural "{count} tables became plain paragraphs"
 msgstr[0] ""
@@ -1822,12 +1905,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "{count} comment was left out"
-msgid_plural "{count} comments were left out"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{pictures} and {comments} were left out"
 msgstr ""
 
@@ -1840,6 +1917,20 @@ msgstr[1] ""
 #: src/ui/manuscript_import/preview_text.rs
 msgid "{count} comment"
 msgid_plural "{count} comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1926,6 +2017,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
 msgstr ""
 
@@ -1972,6 +2075,16 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid "There is no text in this file."
+msgstr ""
+
+#: src/ui/manuscript_import/script.rs src/ui/outline_list.rs
+#: src/ui/screenplay.rs
+msgctxt "a scene without a heading"
+msgid "New scene"
+msgstr ""
+
+#: src/ui/manuscript_import/script.rs
+msgid "The Screenplay Was Not Imported"
 msgstr ""
 
 #: src/ui/margin_pane.rs
@@ -2274,8 +2387,8 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs
@@ -2344,9 +2457,23 @@ msgid "Outline"
 msgstr ""
 
 #: src/ui/outline_face.rs
+msgid "Enter: new scene"
+msgstr ""
+
+#: src/ui/outline_face.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "What happens in this scene?"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "{length} page"
+msgid_plural "{length} pages"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"
@@ -2939,6 +3066,109 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr ""
 
+#: src/ui/screenplay.rs
+msgid "Underline Scene Headings"
+msgstr ""
+
+#: src/ui/screenplay.rs
+msgid "Mark Continued Speeches"
+msgstr ""
+
+#: src/ui/screenplay.rs src/ui/screenplay/elements.rs
+msgid "Page Break"
+msgstr ""
+
+#: src/ui/screenplay.rs
+msgid "The elements, from Scene Heading to Shot"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Scene Heading"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Action"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Character"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Parenthetical"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Dialogue"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Transition"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Shot"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Centered Text"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs src/ui/screenplay/scenes.rs
+msgid "Title Page"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgid "Choose the Element of the Line"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "pane heading"
+msgid "Element"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgid "Scenes"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "pane"
+msgid "New Scene"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "a scene, spoken"
+msgid "Scene {number}, {heading}, {length} pages"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "US Letter pages in the format of the industry"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Fountain"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Plain text that most screenwriting applications open"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Final Draft"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "An FDX file for Final Draft"
+msgstr ""
+
 #: src/ui/section_pane.rs src/ui/structure_view.rs
 msgctxt "command"
 msgid "New Section"
@@ -3226,6 +3456,16 @@ msgstr ""
 
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgctxt "shortcut"
+msgid "New scene"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Scene"
 msgstr ""
 
 #: src/ui/structure_view.rs

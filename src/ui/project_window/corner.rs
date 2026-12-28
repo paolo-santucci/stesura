@@ -52,7 +52,7 @@ fn embolden(label: &gtk::Label, strong: &[Range<usize>]) {
         bold.set_end_index(u32::try_from(part.end).unwrap_or(u32::MAX));
         look.insert(bold);
     }
-    label.set_attributes(Some(&look).filter(|_| !strong.is_empty()));
+    label.set_attributes((!strong.is_empty()).then_some(&look));
 }
 
 /// One corner label on the desk and its twin in the footer of the pane on the

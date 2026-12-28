@@ -171,11 +171,11 @@ mod tests {
     #[test]
     fn the_style_of_the_screenplays_is_written_when_it_is_not_the_usual_one() {
         let (root, library) = library();
-        let mut change = |page: &mut PageSettings| {
+        let change = |page: &mut PageSettings| {
             page.script.underlines_headings = true;
             page.script.marks_continued = false;
         };
-        let written = library.change_page_settings(&mut change).unwrap();
+        let written = library.change_page_settings(change).unwrap();
         assert_eq!(library.page_settings().unwrap(), written);
         let source = fs::read_to_string(root.path().join("page.toml")).unwrap();
         assert!(source.ends_with("underline_scene_headings = true\ncontinued = false\n"));

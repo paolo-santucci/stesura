@@ -4,7 +4,7 @@
 //! so they are no accelerators of the window. This one table drives the view and
 //! gives the shortcuts window its rows.
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::gdk::{Key, ModifierType};
 
 use super::accelerators::Section;
@@ -124,7 +124,7 @@ pub(super) fn key_of(key: Key, state: ModifierType) -> Option<StructureKey> {
 /// that has no use there.
 fn script_label(binding: &Binding) -> Option<String> {
     match binding.means {
-        StructureKey::Run(Command::NewChapter) => Some(gettext("New scene")),
+        StructureKey::Run(Command::NewChapter) => Some(pgettext("shortcut", "New scene")),
         StructureKey::Run(
             Command::NewSection | Command::Indent | Command::ToSection | Command::ToChapter,
         ) => None,

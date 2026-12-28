@@ -114,7 +114,7 @@ pub(super) fn kind_name(kind: ChapterKind) -> String {
         ChapterKind::Contents => pgettext("kind of page", "Contents"),
         ChapterKind::Acknowledgments => pgettext("kind of page", "Acknowledgments"),
         ChapterKind::AboutTheAuthor => pgettext("kind of page", "About the Author"),
-        ChapterKind::Screenplay => pgettext("kind of page", "Screenplay"),
+        ChapterKind::Screenplay => gettext("Screenplay"),
     }
 }
 

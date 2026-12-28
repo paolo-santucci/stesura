@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:37+0000\n"
+"POT-Creation-Date: 2026-12-28 14:44+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -84,6 +84,15 @@ msgstr "Poesia"
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
 
+#: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
+#: src/ui/screenplay.rs
+msgid "Screenplay"
+msgstr "Sceneggiatura"
+
+#: crates/stesura-core/src/features/screenplay.rs
+msgid "Scripts on typed pages, with scenes and a title page"
+msgstr "Copioni su pagine dattiloscritte, con scene e frontespizio"
+
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
 msgid "Vim Keys"
 msgstr "Tasti di Vim"
@@ -97,13 +106,13 @@ msgid ""
 "The page follows the light or dark style of the system, or the profile you "
 "choose: Paper, Night or Light."
 msgstr ""
-"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che scegli:"
-" Carta, Notte o Chiaro."
+"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che "
+"scegli: Carta, Notte o Chiaro."
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
 "Sei caratteri per il testo e tre stili di capolettera, sulle pagine, "
 "nell’anteprima e nel PDF."
@@ -183,12 +192,12 @@ msgid "New Chapter"
 msgstr "Nuovo capitolo"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr "Sposta in su"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr "Sposta in giù"
 
@@ -405,6 +414,10 @@ msgid "Export stopped because the book was closed"
 msgstr "Esportazione interrotta perché il libro è stato chiuso"
 
 #: src/ui/book_export.rs
+msgid "Export Screenplay"
+msgstr "Esporta sceneggiatura"
+
+#: src/ui/book_export.rs
 msgid "Export Book"
 msgstr "Esporta libro"
 
@@ -485,6 +498,10 @@ msgid "New Book"
 msgstr "Nuovo libro"
 
 #: src/ui/bookshelf.rs
+msgid "New Screenplay"
+msgstr "Nuova sceneggiatura"
+
+#: src/ui/bookshelf.rs
 msgid "New Shelf…"
 msgstr "Nuovo scaffale…"
 
@@ -522,7 +539,8 @@ msgstr "In scrittura"
 msgid "Create your first book."
 msgstr "Crea il tuo primo libro."
 
-#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
+#: src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr "Senza titolo"
@@ -619,8 +637,8 @@ msgstr "Elimina"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 msgstr ""
 "Completare il salvataggio registrato? Il recupero si interrompe se rileva "
 "modifiche in conflitto. Puoi annullare senza modificare il libro."
@@ -644,6 +662,11 @@ msgstr ""
 #: src/ui/bookshelf/recovery.rs src/ui/smoke/failure.rs
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recupero interrotto. Il registro di recupero è conservato: {reason}"
+
+#: src/ui/bookshelf/screenplays.rs src/ui/cover/script.rs
+msgctxt "title page of a screenplay"
+msgid "Written by"
+msgstr "Scritto da"
 
 #: src/ui/bookshelf/section.rs
 msgid "Shelf {name}"
@@ -681,6 +704,11 @@ msgid "New book"
 msgstr "Nuovo libro"
 
 #: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New screenplay"
+msgstr "Nuova sceneggiatura"
+
+#: src/ui/bookshelf/tile.rs
 msgctxt "book"
 msgid "Open"
 msgstr "Apri"
@@ -696,6 +724,12 @@ msgstr "Nuova copertina"
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr "Sposta sullo scaffale"
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} page, {count} min"
+msgid_plural "{count} pages, {count} min"
+msgstr[0] "{count} pagina, {count} min"
+msgstr[1] "{count} pagine, {count} min"
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} / {goal} word"
@@ -779,6 +813,11 @@ msgctxt "button"
 msgid "_New Section"
 msgstr "_Nuova sezione"
 
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Scene"
+msgstr "_Nuova scena"
+
 #: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
@@ -815,6 +854,10 @@ msgstr "Sposta nei Cartoncini sciolti, o di nuovo nel manoscritto"
 msgctxt "a loose card"
 msgid "Idea"
 msgstr "Idea"
+
+#: src/ui/cards/loose.rs
+msgid "Scene · {words} · out of the manuscript"
+msgstr "Scena · {words} · fuori dal manoscritto"
 
 #: src/ui/cards/loose.rs
 msgid "Section · {words} · out of the manuscript"
@@ -971,6 +1014,10 @@ msgid "Section {section} of {chapter}"
 msgstr "Sezione {section} di {chapter}"
 
 #: src/ui/chapter_label.rs
+msgid "Scene {number}"
+msgstr "Scena {number}"
+
+#: src/ui/chapter_label.rs
 msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr "Traccia: {place}"
@@ -990,8 +1037,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1007,11 +1054,11 @@ msgstr ""
 "cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
 "cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
 "sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
-"settantuno settantadue settantatré settantaquattro settantacinque settantasei"
-" settantasette settantotto settantanove ottanta ottantuno ottantadue "
-"ottantatré ottantaquattro ottantacinque ottantasei ottantasette ottantotto "
-"ottantanove novanta novantuno novantadue novantatré novantaquattro "
-"novantacinque novantasei novantasette novantotto novantanove"
+"settantuno settantadue settantatré settantaquattro settantacinque "
+"settantasei settantasette settantotto settantanove ottanta ottantuno "
+"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
+"ottantotto ottantanove novanta novantuno novantadue novantatré "
+"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -1064,6 +1111,27 @@ msgstr "{words} · {state}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "Title page"
+msgstr "Frontespizio"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Scene {scene} of {scenes}"
+msgstr "Scena {scene} di {scenes}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} scene"
+msgid_plural "{count} scenes"
+msgstr[0] "{count} scena"
+msgstr[1] "{count} scene"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Page {page} of {pages}"
+msgstr "Pagina {page} di {pages}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{progress} · {rest}"
 msgstr "{progress} · {rest}"
 
@@ -1071,6 +1139,17 @@ msgstr "{progress} · {rest}"
 msgctxt "corner status"
 msgid "{chapter} · {right}"
 msgstr "{chapter} · {right}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} pagina"
+msgstr[1] "{count} pagine"
+
+#: src/ui/corner_status.rs
+msgctxt "how long a screenplay plays"
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #: src/ui/corner_status.rs
 msgctxt "thousands separator"
@@ -1140,8 +1219,8 @@ msgid ""
 "This book has an interrupted save. Recover it from the library before "
 "editing."
 msgstr ""
-"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima di"
-" modificarlo."
+"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima "
+"di modificarlo."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1268,8 +1347,8 @@ msgstr "Questa istantanea è incompleta o danneggiata."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
 "Questa cartella non è una libreria di NEO. Scegli la cartella «NEO Library». "
 "Non è stato modificato nulla."
@@ -1297,7 +1376,7 @@ msgstr "Altri formati"
 msgid "Notes, placeholders and Darlings stay in Stesura."
 msgstr "Note, segnaposto e Darlings restano in Stesura."
 
-#: src/ui/export_format.rs
+#: src/ui/export_format.rs src/ui/script_export.rs
 msgid "PDF"
 msgstr "PDF"
 
@@ -1323,8 +1402,8 @@ msgstr "Da modificare o da mandare a un editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 msgstr ""
 "Un file di questo libro è stato modificato fuori da Stesura. Nessuna parte "
 "del tuo testo vi è stata scritta."
@@ -1351,8 +1430,8 @@ msgstr ""
 msgid ""
 "Saving was interrupted before anything was written. The book was recovered."
 msgstr ""
-"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro è"
-" stato recuperato."
+"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro "
+"è stato recuperato."
 
 #: src/ui/failure_text.rs
 msgid "Saving was interrupted before anything was written."
@@ -1385,12 +1464,12 @@ msgstr "Libro non leggibile"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 msgstr ""
-"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo è"
-" ancora qui. Scegli se conservare la tua versione come copia separata oppure "
-"ricaricare il libro e riapplicare le tue modifiche."
+"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo "
+"è ancora qui. Scegli se conservare la tua versione come copia separata "
+"oppure ricaricare il libro e riapplicare le tue modifiche."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1419,11 +1498,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il tuo"
-" testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
+"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il "
+"tuo testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1466,8 +1545,8 @@ msgid_plural ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
 msgstr[0] ""
-"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi i"
-" posti; il testo del libro è stato conservato e il tuo è stato salvato come "
+"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi "
+"i posti; il testo del libro è stato conservato e il tuo è stato salvato come "
 "copia separata."
 msgstr[1] ""
 "Le tue modifiche sono state riapplicate. %d capitoli sono cambiati in "
@@ -1720,8 +1799,8 @@ msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
-"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
+"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO]"
 
 #: src/ui/library_dir.rs
@@ -1730,8 +1809,8 @@ msgid ""
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT | --measure-editor "
 "FIXTURE REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
-"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
+"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO | --measure-editor FILE-DI-PROVA FILE-RAPPORTO]"
 
 #: src/ui/library_folder.rs
@@ -1790,12 +1869,12 @@ msgid_plural ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 msgstr[0] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
-" è stato applicato. La tua versione di {count} file è stata conservata "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. La tua versione di {count} file è stata conservata "
 "accanto al libro."
 msgstr[1] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
-" è stato applicato. Le tue versioni di {count} file sono state conservate "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
 #: src/ui/litrpg.rs
@@ -1805,6 +1884,10 @@ msgstr "Riquadro LitRPG"
 #: src/ui/manuscript_import.rs
 msgid "Word, Text and Markdown Files"
 msgstr "File Word, di testo e Markdown"
+
+#: src/ui/manuscript_import.rs
+msgid "Word, Text, Markdown and Screenplay Files"
+msgstr "File Word, di testo, Markdown e di sceneggiatura"
 
 #: src/ui/manuscript_import.rs
 msgctxt "button"
@@ -1818,6 +1901,14 @@ msgstr "Importa manoscritto"
 #: src/ui/manuscript_import.rs
 msgid "The Manuscript Was Not Imported"
 msgstr "Il manoscritto non è stato importato"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Scenes Found"
+msgstr "Scene trovate"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Screenplay"
+msgstr "Importa sceneggiatura"
 
 #: src/ui/manuscript_import/preview_dialog.rs
 msgid "Place After"
@@ -1842,8 +1933,8 @@ msgstr "Nessun capitolo trovato"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 msgstr ""
 "Il file non ha titoli né righe come «Capitolo 1». Tutto il testo diventa un "
 "solo capitolo, che puoi dividere mentre lo leggi."
@@ -1902,14 +1993,6 @@ msgid "The file you chose stays as it is"
 msgstr "Il file che hai scelto resta com'è"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "The accented letters need a check"
-msgstr "Le lettere accentate sono da controllare"
-
-#: src/ui/manuscript_import/preview_text.rs
-msgid "The file does not say which letters it uses"
-msgstr "Il file non dice quale codifica usa"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{count} table became plain paragraphs"
 msgid_plural "{count} tables became plain paragraphs"
 msgstr[0] "{count} tabella è diventata testo semplice"
@@ -1954,12 +2037,6 @@ msgstr[0] "{count} immagine è stata esclusa"
 msgstr[1] "{count} immagini sono state escluse"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "{count} comment was left out"
-msgid_plural "{count} comments were left out"
-msgstr[0] "{count} commento è stato escluso"
-msgstr[1] "{count} commenti sono stati esclusi"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{pictures} and {comments} were left out"
 msgstr "{pictures} e {comments} sono stati esclusi"
 
@@ -1974,6 +2051,20 @@ msgid "{count} comment"
 msgid_plural "{count} comments"
 msgstr[0] "{count} commento"
 msgstr[1] "{count} commenti"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr "Le lettere accentate sono da controllare"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr "Il file non dice quale codifica usa"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] "{count} commento è stato escluso"
+msgstr[1] "{count} commenti sono stati esclusi"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "{count} smaller heading became a bold line"
@@ -2058,6 +2149,22 @@ msgstr[0] "{count} tag di pagina web è stato escluso"
 msgstr[1] "{count} tag di pagina web sono stati esclusi"
 
 #: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+msgstr ""
+"Questo file è danneggiato o non è un documento Final Draft. Aprilo con Final "
+"Draft, salvalo come file FDX e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+msgstr ""
+"Questo file è una sceneggiatura. Attiva Sceneggiatura nelle funzioni delle "
+"Preferenze e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
 msgstr "Impossibile importare «{file}»"
 
@@ -2071,29 +2178,29 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 msgstr ""
 "Stesura importa documenti Word (.docx), testo semplice (.txt) e Markdown "
-"(.md). Apri questo file con un programma di scrittura, salvalo come documento"
-" Word e importa quello."
+"(.md). Apri questo file con un programma di scrittura, salvalo come "
+"documento Word e importa quello."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "This file comes from an old version of Word. Open it in a word processor, "
 "save it as a Word document (.docx) and import it again."
 msgstr ""
-"Questo file viene da una vecchia versione di Word. Aprilo con un programma di"
-" scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
+"Questo file viene da una vecchia versione di Word. Aprilo con un programma "
+"di scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "A password protects this file. Open it in a word processor, save it without "
 "the password and import it again."
 msgstr ""
-"Questo file è protetto da una password. Aprilo con un programma di scrittura,"
-" salvalo senza password e importalo di nuovo."
+"Questo file è protetto da una password. Aprilo con un programma di "
+"scrittura, salvalo senza password e importalo di nuovo."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
@@ -2112,12 +2219,22 @@ msgid ""
 "This file is too large for one book. Divide it into smaller files and import "
 "them one at a time."
 msgstr ""
-"Questo file è troppo grande per un solo libro. Dividilo in file più piccoli e"
-" importali uno alla volta."
+"Questo file è troppo grande per un solo libro. Dividilo in file più piccoli "
+"e importali uno alla volta."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid "There is no text in this file."
 msgstr "In questo file non c'è testo."
+
+#: src/ui/manuscript_import/script.rs src/ui/outline_list.rs
+#: src/ui/screenplay.rs
+msgctxt "a scene without a heading"
+msgid "New scene"
+msgstr "Nuova scena"
+
+#: src/ui/manuscript_import/script.rs
+msgid "The Screenplay Was Not Imported"
+msgstr "La sceneggiatura non è stata importata"
 
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
@@ -2202,8 +2319,8 @@ msgstr[1] "{count} libri sono già qui e restano come sono."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 msgstr ""
 "La libreria di NEO viene solo letta. Prima chiudi NEO, così le ultime "
 "modifiche sono salvate."
@@ -2249,8 +2366,8 @@ msgstr[1] "{count} libri importati"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 msgstr ""
 "La libreria di NEO è stata solo letta. Ciò per cui Stesura non ha un posto è "
 "conservato com’era, nella cartella «imported» di ogni libro."
@@ -2323,8 +2440,8 @@ msgstr[0] ""
 "{count} testo ha qualcosa che Stesura non può mostrare. L’originale è "
 "conservato."
 msgstr[1] ""
-"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali sono"
-" conservati."
+"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali "
+"sono conservati."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Pages Outside the Book"
@@ -2439,11 +2556,11 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 msgstr ""
-"Stesura non apre ancora le sceneggiature. È conservata nella cartella "
-"«imported» della libreria."
+"È conservata nella cartella “imported” della libreria. Per scriverci qui, "
+"esportala da NEO come Fountain e importa quel file."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
@@ -2513,10 +2630,24 @@ msgid "Outline"
 msgstr "Scaletta"
 
 #: src/ui/outline_face.rs
+msgid "Enter: new scene"
+msgstr "Invio: nuova scena"
+
+#: src/ui/outline_face.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
 "Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
+
+#: src/ui/outline_list.rs
+msgid "What happens in this scene?"
+msgstr "Che cosa succede in questa scena?"
+
+#: src/ui/outline_list.rs
+msgid "{length} page"
+msgid_plural "{length} pages"
+msgstr[0] "{length} pagina"
+msgstr[1] "{length} pagine"
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"
@@ -2567,8 +2698,8 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 msgstr ""
 "Non è stato possibile scrivere il file in quella posizione. Verifica che la "
 "cartella esista ancora, che tu possa scriverci e che il disco non sia pieno."
@@ -3121,6 +3252,110 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr "Altre azioni"
 
+#: src/ui/screenplay.rs
+msgid "Underline Scene Headings"
+msgstr "Sottolinea le intestazioni di scena"
+
+#: src/ui/screenplay.rs
+msgid "Mark Continued Speeches"
+msgstr "Segna le battute che continuano"
+
+#: src/ui/screenplay.rs src/ui/screenplay/elements.rs
+msgid "Page Break"
+msgstr "Interruzione di pagina"
+
+#: src/ui/screenplay.rs
+msgid "The elements, from Scene Heading to Shot"
+msgstr "Gli elementi, da Intestazione di scena a Inquadratura"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Scene Heading"
+msgstr "Intestazione di scena"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Action"
+msgstr "Azione"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Character"
+msgstr "Personaggio"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Parenthetical"
+msgstr "Parentetica"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Dialogue"
+msgstr "Dialogo"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Transition"
+msgstr "Transizione"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Shot"
+msgstr "Inquadratura"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Centered Text"
+msgstr "Testo centrato"
+
+#: src/ui/screenplay/elements.rs src/ui/screenplay/scenes.rs
+msgid "Title Page"
+msgstr "Frontespizio"
+
+#: src/ui/screenplay/elements.rs
+msgid "Choose the Element of the Line"
+msgstr "Scegli l’elemento della riga"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "pane heading"
+msgid "Element"
+msgstr "Elemento"
+
+#: src/ui/screenplay/scenes.rs
+msgid "Scenes"
+msgstr "Scene"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "pane"
+msgid "New Scene"
+msgstr "Nuova scena"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "a scene, spoken"
+msgid "Scene {number}, {heading}, {length} pages"
+msgstr "Scena {number}, {heading}, {length} pagine"
+
+#: src/ui/script_export.rs
+msgid "US Letter pages in the format of the industry"
+msgstr "Pagine US Letter nel formato del settore"
+
+#: src/ui/script_export.rs
+msgid "Fountain"
+msgstr "Fountain"
+
+#: src/ui/script_export.rs
+msgid "Plain text that most screenwriting applications open"
+msgstr ""
+"Testo semplice che si apre con quasi tutti i programmi di sceneggiatura"
+
+#: src/ui/script_export.rs
+msgid "Final Draft"
+msgstr "Final Draft"
+
+#: src/ui/script_export.rs
+msgid "An FDX file for Final Draft"
+msgstr "Un file FDX per Final Draft"
+
 #: src/ui/section_pane.rs src/ui/structure_view.rs
 msgctxt "command"
 msgid "New Section"
@@ -3336,8 +3571,8 @@ msgid ""
 "The books you have now stay in their folder in any case. Without a copy the "
 "new folder does not have them."
 msgstr ""
-"I libri che hai ora restano comunque nella loro cartella. Senza una copia, la"
-" nuova cartella non li contiene."
+"I libri che hai ora restano comunque nella loro cartella. Senza una copia, "
+"la nuova cartella non li contiene."
 
 #: src/ui/start/change.rs
 msgctxt "button"
@@ -3419,6 +3654,16 @@ msgstr "Sposta giù"
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
 msgstr "Vai al testo"
+
+#: src/ui/structure_keys.rs
+msgctxt "shortcut"
+msgid "New scene"
+msgstr "Nuova scena"
+
+#: src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Scene"
+msgstr "Nuova scena"
 
 #: src/ui/structure_view.rs
 msgid "Make It a Section"
@@ -3630,8 +3875,8 @@ msgid ""
 "Each book is a folder of plain text files that you can open, copy and back "
 "up. In Documents, Stesura makes a folder of its own."
 msgstr ""
-"Ogni libro è una cartella di semplici file di testo, che puoi aprire, copiare"
-" e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
+"Ogni libro è una cartella di semplici file di testo, che puoi aprire, "
+"copiare e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
 
 #: src/ui/welcome.rs
 msgid "Step {number} of {count}"
@@ -3683,6 +3928,21 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgctxt "kind of page"
+#~ msgid "Screenplay"
+#~ msgstr "Sceneggiatura"
+
+#~ msgctxt "shortcuts"
+#~ msgid "Screenplay"
+#~ msgstr "Sceneggiatura"
+
+#~ msgid ""
+#~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
+#~ "of the library."
+#~ msgstr ""
+#~ "Stesura non apre ancora le sceneggiature. È conservata nella cartella "
+#~ "«imported» della libreria."
 
 #~ msgctxt "button"
 #~ msgid "_Export…"

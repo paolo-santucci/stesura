@@ -22,6 +22,7 @@ use stesura_core::storage::Library;
 /// The widget names a `focus` line may carry.
 const FOCUS_NAMES: &[&str] = &[
     "new-book",
+    "new-screenplay",
     "book-tile",
     "recovery-tile",
     "library-search",

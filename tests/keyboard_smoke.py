@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|screenplay|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,screenplay,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -1101,6 +1101,32 @@ def litrpg_steps(keys, library):
     wait_for_text(keys.report, library, "``` litrpg\nHP 10\n```")
 
 
+def screenplay_steps(keys, library):
+    """A scene and a speech written with Enter and the element keys (SCR-02, SCR-04)."""
+    keys.activate("new-screenplay", "page manuscript", "focus pages")
+    keys.type("a scene heading by its first letters", "int. office - day")
+    keys.press("Return starts the action", "Return", visible=False)
+    keys.type("the action", "Elio waits.")
+    keys.press("Return after the action", "Return", visible=False)
+    keys.press("Ctrl+3 makes the line a character", "ctrl+3", visible=False)
+    keys.type("the character", "elio")
+    keys.press("Return starts the dialogue", "Return", visible=False)
+    keys.type("the dialogue", "Not tonight.")
+    scene = "INT. OFFICE - DAY\n\nElio waits.\n\nELIO\nNot tonight."
+    wait_for_book(keys, "the scene", lambda: script_holds(library, scene))
+    keys.press("Ctrl+2 makes the line action", "ctrl+2", visible=False)
+    wait_for_book(keys, "Ctrl+2", lambda: script_holds(library, "Not tonight.")
+                  and not script_holds(library, scene))
+    keys.act("win.undo", "ctrl+z")
+    wait_for_book(keys, "Undo of the element", lambda: script_holds(library, scene))
+
+
+def script_holds(library, text):
+    """Whether the text of a screenplay has `text`."""
+    files = library.glob("books/*/manuscript/*.fountain")
+    return any(text in path.read_text(encoding="utf-8") for path in files)
+
+
 def vim_steps(keys, library, features):
     """Vim keys turned on for this computer, commands and writing, then off (EDT-09)."""
     switch_vim_keys(keys, library, features, True)
@@ -1386,6 +1412,12 @@ def litrpg_part(keys, library, _features):
     leave_book(keys)
 
 
+def screenplay_part(keys, library, _features):
+    """A screenplay begun on the shelf and written with keys alone."""
+    screenplay_steps(keys, library)
+    leave_book(keys)
+
+
 def vim_part(keys, library, features):
     """Commands with plain letters, on and off."""
     open_two_chapters(keys)
@@ -1416,6 +1448,7 @@ PARTS = (
     ("footnotes", footnotes_part, "footnotes"),
     ("poetry", poetry_part, "poetry"),
     ("litrpg", litrpg_part, "litrpg"),
+    ("screenplay", screenplay_part, "screenplay"),
     ("vim-keys", vim_part, "vim-keys"),
     ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),

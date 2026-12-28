@@ -31,7 +31,7 @@ The MPL-2.0 crates are used without changes. `crates.txt` and `typst-crates.txt`
 `typst-fonts.txt` is `NOTICE` of the crate `typst-assets` of the same version as Typst, unchanged. `musl.txt` is `COPYRIGHT` of musl, unchanged. `collect.py` writes the other two:
 
 ```sh
-python3 data/licenses/collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys data/licenses/crates.txt
+python3 data/licenses/collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,screenplay,vim-keys data/licenses/crates.txt
 # In a checkout of Typst at the tag of the release:
 python3 data/licenses/collect.py --manifest <typst>/Cargo.toml -p typst-cli --features self-update,vendor-openssl --target x86_64-unknown-linux-musl --bundled openssl-src data/licenses/typst-crates.txt
 ```

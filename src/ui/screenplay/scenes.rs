@@ -75,7 +75,7 @@ impl ScenesPane {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .vexpand(true)
             .build();
-        let new_scene = style::add_row(&gettext("New Scene"));
+        let new_scene = style::add_row(&pgettext("pane", "New Scene"));
         new_scene.set_widget_name("new-scene");
         let root = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)

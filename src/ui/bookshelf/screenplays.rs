@@ -44,8 +44,21 @@ impl Workspace {
             language: &i18n::book_language(),
         });
         match made {
-            Ok(id) => self.enter_new_book(id),
+            Ok(id) => {
+                self.enter_new_book(id);
+                self.start_after_title_page();
+            }
             Err(error) => self.shelf.say(&message(&error)),
+        }
+    }
+
+    /// Puts the caret on the first line of the new screenplay that is open, which is its
+    /// last one: the lines before it are the title page.
+    fn start_after_title_page(&self) {
+        if let Some(editor) = self.current.borrow().as_ref() {
+            let buffer = editor.view().buffer();
+            buffer.place_cursor(&buffer.end_iter());
+            editor.surface().reveal_caret();
         }
     }
 }

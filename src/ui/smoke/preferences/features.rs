@@ -96,6 +96,7 @@ fn rig(text: &str) -> Rig {
     feature = "more-exports",
     feature = "page-views",
     feature = "poetry",
+    feature = "screenplay",
     feature = "vim-keys"
 )))]
 fn no_module_no_page() {
@@ -119,6 +120,7 @@ pub(super) fn run() {
         feature = "more-exports",
         feature = "page-views",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     )))]
     no_module_no_page();

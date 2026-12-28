@@ -15,6 +15,7 @@ use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::{gdk, gio, glib};
 use stesura_core::features::FeatureRegistry;
+use stesura_core::manuscript::Position;
 use stesura_core::page_kind::PageRole;
 use uuid::Uuid;
 
@@ -28,6 +29,7 @@ use super::go_to::{Choice, GoToPopover};
 use super::go_to_place::GoToPlace;
 use super::key_caps::KeyGroup;
 use super::look;
+use super::page_place;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
@@ -115,6 +117,18 @@ pub(super) fn chapter_jump(order: &[Uuid], current: Uuid, direction: Direction) 
     match direction {
         Direction::Previous => position.checked_sub(1).map(|index| order[index]),
         Direction::Next => order.get(position + 1).copied(),
+    }
+}
+
+/// The start of the scene a jump from the character `at` lands on. `starts` are those of
+/// the scenes, in reading order. From the title page the next one is the first.
+fn scene_jump(starts: &[usize], at: usize, direction: Direction) -> Option<usize> {
+    match direction {
+        Direction::Next => starts.iter().copied().find(|start| *start > at),
+        Direction::Previous => {
+            let own = starts.iter().rposition(|start| *start <= at)?;
+            own.checked_sub(1).map(|index| starts[index])
+        }
     }
 }
 
@@ -878,17 +892,42 @@ impl NavigationActions {
         Some((order, current))
     }
 
-    /// Ctrl+Page Up and Down (FR-51).
+    /// Ctrl+Page Up and Down (FR-51). A screenplay is one chapter: there they go from
+    /// scene to scene.
     fn jump(&self, direction: Direction) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
+        if editor.session().borrow().manuscript().is_screenplay() {
+            self.jump_to_scene(&editor, direction);
+            return;
+        }
         let Some((order, current)) = Self::order_and_current(&editor) else {
             return;
         };
         if let Some(target) = chapter_jump(&order, current, direction) {
             self.jump_to_chapter(target);
         }
+    }
+
+    fn jump_to_scene(&self, editor: &Rc<BookEditor>, direction: Direction) {
+        let Some(caret) = page_place::caret(editor) else {
+            return;
+        };
+        let starts: Vec<usize> = {
+            let session = editor.session().borrow();
+            let outline = session.manuscript().outline_of(caret.chapter);
+            let sections = outline.map(|own| own.sections).unwrap_or_default();
+            sections.iter().map(|scene| scene.start).collect()
+        };
+        let Some(offset) = scene_jump(&starts, caret.offset, direction) else {
+            return;
+        };
+        if page_place::put_caret(editor, Position { offset, ..caret }) {
+            editor.surface().reveal_page();
+            editor.page().hosts.views.follow_jump();
+        }
+        self.restore_chrome();
     }
 
     /// Goes to `chapter`: in the Manuscript, or in a view that follows the caret.
@@ -1017,7 +1056,11 @@ impl NavigationActions {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        if let Some((order, current)) = Self::order_and_current(&editor) {
+        if editor.session().borrow().manuscript().is_screenplay() {
+            // The scenes are not counted at each key: at an end the jump does nothing.
+            self.actions.previous_chapter.set_enabled(true);
+            self.actions.next_chapter.set_enabled(true);
+        } else if let Some((order, current)) = Self::order_and_current(&editor) {
             self.actions
                 .previous_chapter
                 .set_enabled(chapter_jump(&order, current, Direction::Previous).is_some());
@@ -1166,6 +1209,17 @@ mod tests {
         let order = ids(1);
         assert_eq!(chapter_jump(&order, order[0], Direction::Next), None);
         assert_eq!(chapter_jump(&order, order[0], Direction::Previous), None);
+    }
+
+    #[test]
+    fn a_scene_jump_goes_to_a_heading_and_stops_at_the_ends() {
+        let starts = [20, 50, 90];
+        assert_eq!(scene_jump(&starts, 0, Direction::Next), Some(20));
+        assert_eq!(scene_jump(&starts, 0, Direction::Previous), None);
+        assert_eq!(scene_jump(&starts, 60, Direction::Next), Some(90));
+        assert_eq!(scene_jump(&starts, 60, Direction::Previous), Some(20));
+        assert_eq!(scene_jump(&starts, 95, Direction::Next), None);
+        assert_eq!(scene_jump(&[], 5, Direction::Next), None);
     }
 
     #[test]

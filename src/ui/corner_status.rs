@@ -514,7 +514,9 @@ mod tests {
         let corner = CornerText::of_script(status, SaveState::Saved);
         assert_eq!(corner.left, "Title page");
         assert_eq!(corner.right, "8 pages \u{b7} 8 min \u{b7} Saved");
-        assert_eq!(corner.strong_figures(&corner.right), [0..1]);
+        let figures = corner.strong_figures(&corner.right);
+        assert_eq!(figures.len(), 1);
+        assert_eq!(figures[0], 0..1);
     }
 
     #[test]

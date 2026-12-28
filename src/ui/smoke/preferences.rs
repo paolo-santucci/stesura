@@ -21,6 +21,7 @@ use crate::ui::look_store::LookStore;
         feature = "more-exports",
         feature = "page-views",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     ))
 ))]
@@ -41,6 +42,7 @@ mod state;
         feature = "more-exports",
         feature = "page-views",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     ))
 ))]
@@ -70,6 +72,7 @@ pub(super) fn run_all() {
             feature = "more-exports",
             feature = "page-views",
             feature = "poetry",
+            feature = "screenplay",
             feature = "vim-keys"
         ))
     ))]
@@ -91,6 +94,7 @@ pub(super) fn run_all() {
             feature = "more-exports",
             feature = "page-views",
             feature = "poetry",
+            feature = "screenplay",
             feature = "vim-keys"
         ))
     ))]

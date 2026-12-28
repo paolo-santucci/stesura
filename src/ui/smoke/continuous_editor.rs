@@ -19,6 +19,7 @@
 //! engine and no screen reader, and the accessibility readback reads GTK's own
 //! accessible tree, which is the source the AT-SPI bridge exports.
 
+use std::backtrace::Backtrace;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -105,7 +106,6 @@ pub(super) fn assert_no_toolkit_warnings() {
     );
 }
 
-/// Counts every warning and critical of the toolkit domains and still prints it.
 /// The role of a chapter with this number, among others.
 fn numbered(number: usize) -> PageRole {
     PageRole {
@@ -115,12 +115,15 @@ fn numbered(number: usize) -> PageRole {
     }
 }
 
+/// Counts every warning and critical of the toolkit domains and still prints it, with
+/// the calls that led to it: one that comes once in many runs leaves nothing else.
 fn count_toolkit_warnings() {
     let levels = glib::LogLevels::LEVEL_WARNING | glib::LogLevels::LEVEL_CRITICAL;
     for domain in ["Gtk", "Gdk", "Adwaita", "GLib-GObject", "Pango", "Gio"] {
         glib::log_set_handler(Some(domain), levels, false, false, |domain, _, message| {
             WARNINGS.fetch_add(1, Ordering::SeqCst);
             eprintln!("toolkit warning [{}]: {message}", domain.unwrap_or("?"));
+            eprintln!("{}", Backtrace::force_capture());
         });
     }
 }

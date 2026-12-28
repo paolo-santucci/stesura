@@ -3451,6 +3451,8 @@ Requirement IDs: IMP-02, IMP-01 (Word), part of FR-34. **Implemented and reachab
 
 **Evidence.** Development container, debug build, synthetic data. 489 application tests and 1,477 of the core pass without the optional modules, 567 and 1,517 with all of them; Clippy passes both ways. The smoke of the build with More Exports gives its golden output: it checks the numbers for two places, that nothing is written before Import, and that one Undo takes all the pages back.
 
+**Open: a warning of GTK in the CI.** The smoke of the Corkboard on `19dc398` ([job](https://github.com/paolo-santucci/stesura/actions/runs/52290767578/job/161713598026)) stopped because GTK logged `g_signal_handler_disconnect: assertion 'handler_id > 0'` and `gdk_frame_clock_idle_end_updating: assertion 'priv->updating_count > 0'`. That build has no Import Chapters…, and the time of the message, compared with another run, points at the scenarios between fast typing and Placeholders. It did not come back in 4 whole runs and about 90 runs of those scenarios alone, all with the cairo renderer, which the CI does not use. The cause is not known. The smoke now prints the calls that led to a warning, so the next one says where it is.
+
 **Next step.** Lanes 15-D and 15-E.
 
 ## Milestone 15 mockup check: Import Chapters (2026-12-28)

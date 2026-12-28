@@ -10,9 +10,11 @@ use std::path::Path;
 use uuid::Uuid;
 
 /// The settings at the root of a library that go with its books.
-const SETTINGS: [&str; 6] = [
+const SETTINGS: [&str; 8] = [
     "library.toml",
     "shelves.toml",
+    super::pen_names::FILE_NAME,
+    super::volumes::FILE_NAME,
     "custom-words.toml",
     "page.toml",
     "goals.toml",
@@ -40,6 +42,32 @@ impl Library {
     /// # Errors
     /// The first failure to read or write. The books copied before it stay.
     pub fn copy_books_from(&self, source: &Library) -> Result<CopiedBooks> {
+        let result = self.copy_missing_books(source)?;
+        for name in SETTINGS {
+            let from = source.root.join(name);
+            let is_file = fs::symlink_metadata(&from).is_ok_and(|entry| entry.is_file());
+            if is_file {
+                match durable_create(&self.root.join(name), &fs::read(from)?) {
+                    Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
+                        return Err(error.into());
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // The pages of a bound shelf are folders of the same shape as a book.
+        if source.has_volume_folder()? {
+            self.make_volume_folder()?;
+            self.volume_pages()
+                .copy_missing_books(&source.volume_pages())?;
+        }
+        self.copy_kept_originals(&source.root.join(IMPORTED))?;
+        sync_directory(&self.root)?;
+        Ok(result)
+    }
+
+    /// Copies the books of `source` that are not here, each whole or not at all.
+    fn copy_missing_books(&self, source: &Library) -> Result<CopiedBooks> {
         directory(&self.books)?;
         let listing = source.list()?;
         let mut result = CopiedBooks::default();
@@ -60,20 +88,6 @@ impl Library {
             sync_directory(&self.books)?;
             result.copied.push(id);
         }
-        for name in SETTINGS {
-            let from = source.root.join(name);
-            let is_file = fs::symlink_metadata(&from).is_ok_and(|entry| entry.is_file());
-            if is_file {
-                match durable_create(&self.root.join(name), &fs::read(from)?) {
-                    Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
-                        return Err(error.into());
-                    }
-                    _ => {}
-                }
-            }
-        }
-        self.copy_kept_originals(&source.root.join(IMPORTED))?;
-        sync_directory(&self.root)?;
         Ok(result)
     }
 

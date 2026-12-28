@@ -126,6 +126,16 @@ impl Shelves {
         Ok(id)
     }
 
+    /// Adds an empty shelf called `id` below the others, which the interface names, as
+    /// it does with the first one of a library.
+    pub(super) fn add_unnamed_shelf(&mut self, id: Uuid) {
+        self.shelves.push(Shelf {
+            id,
+            name: None,
+            books: Vec::new(),
+        });
+    }
+
     /// # Errors
     /// [`Error::InvalidTitle`] as in [`Shelves::add_shelf`], and
     /// [`Error::InvalidLocation`] for an unknown shelf.
@@ -149,23 +159,34 @@ impl Shelves {
         Ok(())
     }
 
-    /// Takes a shelf away. Its books go to the end of the shelf above it, or to
-    /// the front of the one below when it was the first: no book is ever removed.
+    /// Puts a shelf in the place of `neighbour`, which moves over by one: what Move Up
+    /// and Move Down do among the shelves on screen, whatever stands between the two.
     ///
     /// # Errors
-    /// [`Error::InvalidLocation`] for an unknown shelf and for the only one.
-    pub fn remove_shelf(&mut self, id: Uuid) -> Result<()> {
-        let index = self.index_of(id)?;
-        if self.shelves.len() == 1 {
+    /// [`Error::InvalidLocation`] for an unknown shelf.
+    pub fn move_shelf_to(&mut self, id: Uuid, neighbour: Uuid) -> Result<()> {
+        let to = self.index_of(neighbour)?;
+        self.move_shelf(id, to)
+    }
+
+    /// Takes a shelf away. Its books go to the end of the shelf `heir` when that is
+    /// above it, or to the front when it is below: no book is ever removed.
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] for an unknown shelf, or when both are the same.
+    pub fn remove_shelf(&mut self, id: Uuid, heir: Uuid) -> Result<()> {
+        let (index, to) = (self.index_of(id)?, self.index_of(heir)?);
+        if index == to {
             return Err(Error::InvalidLocation);
         }
-        let removed = self.shelves.remove(index);
-        match index.checked_sub(1) {
-            Some(above) => self.shelves[above].books.extend(removed.books),
-            None => {
-                self.shelves[0].books.splice(0..0, removed.books);
-            }
-        }
+        let books = std::mem::take(&mut self.shelves[index].books);
+        let at = if to < index {
+            self.shelves[to].books.len()
+        } else {
+            0
+        };
+        self.shelves[to].books.splice(at..at, books);
+        self.shelves.remove(index);
         Ok(())
     }
 
@@ -352,7 +373,7 @@ mod tests {
         let mut shelves = Shelves::default();
         let top = first(&shelves);
         assert!(matches!(
-            shelves.remove_shelf(top),
+            shelves.remove_shelf(top, top),
             Err(Error::InvalidLocation)
         ));
         let done = shelves.add_shelf("Finiti").unwrap();
@@ -361,9 +382,9 @@ mod tests {
         }
 
         let mut lower = shelves.clone();
-        lower.remove_shelf(done).unwrap();
+        lower.remove_shelf(done, top).unwrap();
         assert_eq!(books(lower.all()), [vec![A, B, C]]);
-        shelves.remove_shelf(top).unwrap();
+        shelves.remove_shelf(top, done).unwrap();
         assert_eq!(books(shelves.all()), [vec![A, B, C]]);
     }
 
@@ -386,6 +407,10 @@ mod tests {
         let mut shelves = Shelves::default();
         let top = first(&shelves);
         let other = shelves.add_shelf("Finiti").unwrap();
+        shelves.move_shelf_to(top, other).unwrap();
+        assert_eq!(shelves.all()[0].id, other);
+        shelves.move_shelf_to(top, other).unwrap();
+        assert_eq!(shelves.all()[0].id, top);
         shelves.move_shelf(other, 0).unwrap();
         shelves.rename_shelf(top, "In corso").unwrap();
 

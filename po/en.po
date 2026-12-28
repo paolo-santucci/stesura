@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:59+0000\n"
+"POT-Creation-Date: 2026-12-28 16:37+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -74,6 +74,18 @@ msgstr "Page Views"
 msgid "Write on single or facing pages, with page numbers"
 msgstr "Write on single or facing pages, with page numbers"
 
+#: crates/stesura-core/src/features/pen_names.rs
+msgid "Pen Names and Bound Shelves"
+msgstr "Pen Names and Bound Shelves"
+
+#: crates/stesura-core/src/features/pen_names.rs
+msgid ""
+"Shelves for each name you write under, copies of a book, and a shelf as one "
+"book"
+msgstr ""
+"Shelves for each name you write under, copies of a book, and a shelf as one "
+"book"
+
 #: crates/stesura-core/src/features/poetry.rs src/ui/accelerators.rs
 msgid "Poetry"
 msgstr "Poetry"
@@ -128,8 +140,9 @@ msgstr "Write and organize books"
 msgid "Fonts"
 msgstr "Fonts"
 
-#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/paged/input.rs
-#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/binding.rs
+#: src/ui/bookshelf/deletion.rs src/ui/paged/input.rs src/ui/spelling_tools.rs
+#: src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Undo"
 
@@ -303,7 +316,9 @@ msgstr "Fullscreen"
 msgid "Preview"
 msgstr "Preview"
 
-#: src/ui/accelerators.rs src/ui/export_dialog.rs src/ui/preview_dialog.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+#: src/ui/bookshelf/volume_dialog.rs src/ui/export_dialog.rs
+#: src/ui/preview_dialog.rs
 msgid "Export…"
 msgstr "Export…"
 
@@ -353,7 +368,7 @@ msgstr "The page was refreshed to match your text."
 msgid "The snapshot of the day could not be taken."
 msgstr "The snapshot of the day could not be taken."
 
-#: src/ui/book_export.rs src/ui/save_banner.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "Show Details"
 msgstr "Show Details"
@@ -362,39 +377,9 @@ msgstr "Show Details"
 msgid "This chapter is no longer in the book."
 msgstr "This chapter is no longer in the book."
 
-#: src/ui/book_export.rs
-msgid "Export"
-msgstr "Export"
-
-#: src/ui/book_export.rs
-msgid "Choose a folder on this computer."
-msgstr "Choose a folder on this computer."
-
-#: src/ui/book_export.rs
-msgid "The file chooser could not open."
-msgstr "The file chooser could not open."
-
-#: src/ui/book_export.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs
 msgid "Exporting…"
 msgstr "Exporting…"
-
-#: src/ui/book_export.rs
-msgid "Export cancelled. No file was written"
-msgstr "Export cancelled. No file was written"
-
-#: src/ui/book_export.rs
-msgid "“{file}” exported"
-msgstr "“{file}” exported"
-
-#: src/ui/book_export.rs
-msgctxt "export result"
-msgid "Open"
-msgstr "Open"
-
-#: src/ui/book_export.rs
-msgctxt "export result"
-msgid "Show in Folder"
-msgstr "Show in Folder"
 
 #: src/ui/book_export.rs
 msgid "The book was not exported"
@@ -430,7 +415,7 @@ msgstr "Export Book"
 msgid "Export Chapter"
 msgstr "Export Chapter"
 
-#: src/ui/book_export.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs
 msgctxt "export progress"
 msgid "Cancel"
 msgstr "Cancel"
@@ -448,7 +433,8 @@ msgid_plural "{count} open placeholders"
 msgstr[0] "{count} open placeholder"
 msgstr[1] "{count} open placeholders"
 
-#: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
+#: src/ui/book_pane.rs src/ui/bookshelf/volume_dialog.rs
+#: src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr "Chapters"
 
@@ -522,11 +508,6 @@ msgstr "Import From NEO…"
 msgid "New"
 msgstr "New"
 
-#: src/ui/bookshelf.rs src/ui/neo_import/report_dialog.rs
-msgctxt "window title"
-msgid "Library"
-msgstr "Library"
-
 #: src/ui/bookshelf.rs src/ui/project_window/main_menu.rs
 msgid "Main menu"
 msgstr "Main menu"
@@ -543,6 +524,33 @@ msgstr "Writing now"
 #: src/ui/bookshelf.rs src/ui/smoke/failure.rs
 msgid "Create your first book."
 msgstr "Create your first book."
+
+#: src/ui/bookshelf/binding.rs
+msgctxt "bound shelf"
+msgid "{books}, {words}"
+msgstr "{books}, {words}"
+
+#: src/ui/bookshelf/binding.rs
+msgid "{title}, bound shelf"
+msgstr "{title}, bound shelf"
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Open"
+msgstr "Open"
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+msgid "New Cover"
+msgstr "New Cover"
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/volume_dialog.rs
+msgid "Unbind"
+msgstr "Unbind"
+
+#: src/ui/bookshelf/binding.rs
+msgctxt "toast"
+msgid "“{title}” unbound"
+msgstr "“{title}” unbound"
 
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
 #: src/ui/neo_import.rs
@@ -565,6 +573,19 @@ msgstr "Shelf name"
 msgid "New Shelf"
 msgstr "New Shelf"
 
+#: src/ui/bookshelf/commands.rs
+msgctxt "book"
+msgid "{title} (copy)"
+msgstr "{title} (copy)"
+
+#: src/ui/bookshelf/commands.rs
+msgid "The book was not duplicated"
+msgstr "The book was not duplicated"
+
+#: src/ui/bookshelf/commands.rs
+msgid "“{title}” is on the shelf"
+msgstr "“{title}” is on the shelf"
+
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
 #: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
@@ -584,7 +605,7 @@ msgstr "“{title}” deleted"
 msgid "“{title}” was not deleted: this folder has no system trash"
 msgstr "“{title}” was not deleted: this folder has no system trash"
 
-#: src/ui/bookshelf/details_dialog.rs
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/volume_dialog.rs
 #: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Author"
@@ -594,8 +615,8 @@ msgstr "Author"
 msgid "Language"
 msgstr "Language"
 
-#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/email_draft.rs src/ui/export_dialog.rs
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/pen_names.rs
+#: src/ui/bookshelf/recovery.rs src/ui/email_draft.rs src/ui/export_dialog.rs
 #: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
 #: src/ui/start/change.rs
 msgctxt "button"
@@ -640,6 +661,96 @@ msgstr "Move to the shelf below"
 msgid "Delete"
 msgstr "Delete"
 
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "No Name"
+msgstr "No Name"
+
+#: src/ui/bookshelf/pen_names.rs src/ui/neo_import/report_dialog.rs
+msgctxt "window title"
+msgid "Library"
+msgstr "Library"
+
+#: src/ui/bookshelf/pen_names.rs src/ui/neo_import/report_text.rs
+msgid "Pen Names"
+msgstr "Pen Names"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Library, pen name {name}"
+msgstr "Library, pen name {name}"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New Pen Name…"
+msgstr "New Pen Name…"
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Rename “{name}”…"
+msgstr "Rename “{name}”…"
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Remove “{name}”…"
+msgstr "Remove “{name}”…"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "{count} book"
+msgid_plural "{count} books"
+msgstr[0] "{count} book"
+msgstr[1] "{count} books"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New Pen Name"
+msgstr "New Pen Name"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Rename Pen Name"
+msgstr "Rename Pen Name"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Pen name"
+msgstr "Pen name"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "There is already a pen name “{name}”"
+msgstr "There is already a pen name “{name}”"
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Remove “{name}”?"
+msgstr "Remove “{name}”?"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid ""
+"Its books and shelves go to the pen name you choose, which then signs them. "
+"No book is deleted."
+msgstr ""
+"Its books and shelves go to the pen name you choose, which then signs them. "
+"No book is deleted."
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New owner of the books"
+msgstr "New owner of the books"
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "button"
+msgid "_Remove"
+msgstr "_Remove"
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "toast"
+msgid "“{title}” moved to {name}"
+msgstr "“{title}” moved to {name}"
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "{count} book could not be signed again. Change its author in Details"
+msgid_plural ""
+"{count} books could not be signed again. Change their author in Details"
+msgstr[0] ""
+"{count} book could not be signed again. Change its author in Details"
+msgstr[1] ""
+"{count} books could not be signed again. Change their author in Details"
+
 #: src/ui/bookshelf/recovery.rs
 msgid ""
 "Finish the recorded save? Recovery stops if conflicting changes are "
@@ -675,6 +786,10 @@ msgid "Shelf {name}"
 msgstr "Shelf {name}"
 
 #: src/ui/bookshelf/section.rs
+msgid "Bound into one book"
+msgstr "Bound into one book"
+
+#: src/ui/bookshelf/section.rs
 msgid "No books on this shelf"
 msgstr "No books on this shelf"
 
@@ -683,22 +798,43 @@ msgid "Rename…"
 msgstr "Rename…"
 
 #: src/ui/bookshelf/section.rs
+msgid "Bind Into One Book"
+msgstr "Bind Into One Book"
+
+#: src/ui/bookshelf/section.rs
 msgid "Remove Shelf"
 msgstr "Remove Shelf"
+
+#: src/ui/bookshelf/section.rs
+msgid "The pages of the bound book are now a book"
+msgstr "The pages of the bound book are now a book"
 
 #: src/ui/bookshelf/section.rs
 msgid "Rename Shelf"
 msgstr "Rename Shelf"
 
-#: src/ui/bookshelf/tile.rs
-msgctxt "book"
-msgid "Recovery required"
-msgstr "Recovery required"
+#: src/ui/bookshelf/shelf_export.rs
+msgid "Another export is still running"
+msgstr "Another export is still running"
+
+#: src/ui/bookshelf/shelf_export.rs
+msgctxt "toast"
+msgid "“{title}” was not exported"
+msgstr "“{title}” was not exported"
+
+#: src/ui/bookshelf/shelf_export.rs
+msgid "“{title}” could not be read. {reason}"
+msgstr "“{title}” could not be read. {reason}"
 
 #: src/ui/bookshelf/tile.rs
 msgctxt "book"
 msgid "{title}, by {author}"
 msgstr "{title}, by {author}"
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Recovery required"
+msgstr "Recovery required"
 
 #: src/ui/bookshelf/tile.rs
 msgctxt "bookshelf"
@@ -711,21 +847,53 @@ msgid "New screenplay"
 msgstr "New screenplay"
 
 #: src/ui/bookshelf/tile.rs
-msgctxt "book"
-msgid "Open"
-msgstr "Open"
-
-#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr "Details…"
 
 #: src/ui/bookshelf/tile.rs
-msgid "New Cover"
-msgstr "New Cover"
+msgid "Duplicate"
+msgstr "Duplicate"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr "Move to Shelf"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Move to Pen Name"
+msgstr "Move to Pen Name"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgctxt "book"
+msgid "Title"
+msgstr "Title"
+
+#: src/ui/bookshelf/volume_dialog.rs src/ui/neo_import/report_text.rs
+msgid "Pages"
+msgstr "Pages"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Add Page"
+msgstr "Add Page"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Each Book Is a Part"
+msgstr "Each Book Is a Part"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Its title has a page of its own"
+msgstr "Its title has a page of its own"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Number Chapters Through the Whole Book"
+msgstr "Number Chapters Through the Whole Book"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Otherwise each book starts again from 1"
+msgstr "Otherwise each book starts again from 1"
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Shift+Ctrl+Up and Shift+Ctrl+Down move it"
+msgstr "Shift+Ctrl+Up and Shift+Ctrl+Down move it"
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} page, {count} min"
@@ -802,6 +970,7 @@ msgid "Delete Card"
 msgstr "Delete Card"
 
 #: src/ui/cards/card.rs
+msgctxt "card"
 msgid "Title"
 msgstr "Title"
 
@@ -1428,6 +1597,36 @@ msgstr "More Formats"
 #: src/ui/export_dialog.rs
 msgid "Agents and Printers"
 msgstr "Agents and Printers"
+
+#: src/ui/export_file.rs
+msgid "Export"
+msgstr "Export"
+
+#: src/ui/export_file.rs
+msgid "Choose a folder on this computer."
+msgstr "Choose a folder on this computer."
+
+#: src/ui/export_file.rs
+msgid "The file chooser could not open."
+msgstr "The file chooser could not open."
+
+#: src/ui/export_file.rs
+msgid "“{file}” exported"
+msgstr "“{file}” exported"
+
+#: src/ui/export_file.rs
+msgctxt "export result"
+msgid "Open"
+msgstr "Open"
+
+#: src/ui/export_file.rs
+msgctxt "export result"
+msgid "Show in Folder"
+msgstr "Show in Folder"
+
+#: src/ui/export_file.rs
+msgid "Export cancelled. No file was written"
+msgstr "Export cancelled. No file was written"
 
 #: src/ui/export_format.rs
 msgid "Pages as in the preview, to print or to read"
@@ -2487,10 +2686,6 @@ msgid "You stopped the import. Import again to bring the other books."
 msgstr "You stopped the import. Import again to bring the other books."
 
 #: src/ui/neo_import/report_text.rs
-msgid "Pages"
-msgstr "Pages"
-
-#: src/ui/neo_import/report_text.rs
 msgid "Sketches"
 msgstr "Sketches"
 
@@ -2682,10 +2877,6 @@ msgstr "Words Added to the Spelling"
 #: src/ui/neo_import/report_text.rs
 msgid "Kept in the folder “imported” of the library."
 msgstr "Kept in the folder “imported” of the library."
-
-#: src/ui/neo_import/report_text.rs
-msgid "Pen Names"
-msgstr "Pen Names"
 
 #: src/ui/neo_import/report_text.rs
 msgctxt "import"

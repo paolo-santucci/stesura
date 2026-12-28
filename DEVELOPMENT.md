@@ -3465,6 +3465,60 @@ Requirement IDs: IMP-02, IMP-01 (Word), part of FR-34. **Implemented and reachab
 | 53 | matches | Header, Place After, the picture left out, three pages with numbers, sections and words |
 | 54 | matches | The first chapter imported is open with the caret at its start; toast "3 chapters imported" with Undo |
 
+## Milestone 14, wave 14-3: Pen Names and Bound Shelves (2026-12-28)
+
+Requirement IDs: LIB-05, the duplicate and the export of LIB-04, BND-01 to BND-04, part of EXP-01 to EXP-03. **Implemented and reachable** with the module Pen Names and Bound Shelves on (Preferences, Features; off in a new library). **Not implemented here:** the submenu Cover of mockup 65, which comes with the module Covers.
+
+**What the author sees.**
+- The title of the library is a menu with the pen names, how many books each has, and New, Rename and Remove. One name is in use at a time: its shelves are on screen and it signs new books. Remove asks which name takes the books and the shelves.
+- The menu of a book has Duplicate, Move to Pen Name and Export….
+- The menu of a shelf has Bind Into One Book. The volume then stands before its books. Its dialog has the title, the author, the pages and the books in their order, two choices about Parts and numbers, Export… and Unbind.
+
+**How the data is kept.** No book and no file that existed changes its format, so there is nothing to convert. `pen-names.toml` and `volumes.toml` are new and optional, and `volumes/<id>/` has the format of a book ([FILE-FORMAT.md](docs/FILE-FORMAT.md)). An older version shows every shelf and every book. Binding, ordering and unbinding write nothing in the books; the smoke compares them byte by byte. A shelf that is removed while its volume has written pages leaves them as a book. The daily backup holds the new files.
+
+**How it is built.** In the domain library: `storage/pen_names`, `storage/volumes`, `storage/book_duplicate`, and `volume`, which makes one text of the pages and the books for every format of export. In the application: `bookshelf/pen_names`, `bookshelf/binding`, `bookshelf/volume_dialog` and `bookshelf/shelf_export`; `export_file` has the steps that the export of an open book and that from the shelf share. The pages of a volume open in the editor as any book does.
+
+**Decisions assumed** (reversible).
+- A command signs a book again only where its author is the old name; another signature is the author's own.
+- A copy has the text, the notes, the cards, the Darlings and the goal, not the snapshots or the words of each day.
+- A page of a volume that is still empty is left out of the export, and the volume gets a Contents when it has none.
+- The shelves of a library that had no pen names, and those of an import from NEO, belong to the first name.
+- The choices of the interface are `CANON GAP`s in the bible, 6.6 and 6.10.
+
+**A fault found by the keyboard smoke.** A command of the menu of a book could take the tile away before the menu had let go of it, and GTK then used a widget that was gone. It was there before for every command that rebuilds the shelf, and came up in 2 of 8 runs with Duplicate. The menu now goes with its tile; 24 runs passed.
+
+**Evidence.** Development container, debug builds, synthetic data. Core tests 1,504 (default) and 1,544 (all features), application tests 570 (all features); Clippy with `-D warnings` for the default build and for all features; rustfmt; the Python contract tests. The new window smoke `smoke/pen_names.rs` and the new part `pen-names` of the keyboard smoke, with real key presses, pass, and so do both smokes of the default build. The new smoke makes a PDF and an EPUB of a volume and checks that the PDF has its seven pages. A shelf is exported without opening its books. The tests were written with the code, not before it.
+
+**The warning of GTK left open under lane 15-B is explained and fixed.** It stopped `smoke-cards` on the first push of this branch ([job](https://github.com/paolo-santucci/stesura/actions/runs/52310084582/job/161778896608)), and the calls that the smoke now prints led to it. The page went off the screen while GTK still scrolled it. `gtk_adjustment_enable_animation` of GTK 4.22.4 then sets the last value, and when a listener of that change sets the scroll again, as the text view does, it disconnects from the frame clock twice. `ManuscriptView` now ends the scroll before it leaves the screen. A scenario of `smoke/new_page.rs` gave both messages before the fix and none after it. A scroll that is cut short stays where it was. The fault in GTK itself has not been reported.
+
+**Limits.** Not tried on real GNOME, on Wayland or with Orca. Dragging a page in the dialog was not tried with a pointer; its keys are in the keyboard smoke. See also [known-limitations.md](docs/testing/known-limitations.md).
+
+**After joining lane 15-D.** The export of the shelf and that of an open book share the file chooser, the memory of the last export, the writing and the toasts (`export_file.rs`), now for one file and for a folder. The group Agents and Printers needs the open book, so Export… from the shelf does not have it.
+
+**Next step.** The submenu Cover, with the module Covers, in its own pull request.
+
+### Execution report
+
+| Denominator | Before | After |
+|---|---|---|
+| Requirements LIB-04 and LIB-05 complete | 0 of 2 | 2 of 2 |
+| Requirements BND-01 to BND-04 reachable | 0 of 4 | 4 of 4 |
+| Mockups 64 to 68 compared | 0 of 5 | 5 of 5 |
+
+**Diagnostica GitHub.** Trigger: a request of the owner in the project. Read and write with git and the REST API of GitHub; the branch started from `2fff75a`. The CI runs are on the pull request; none is claimed here. Merging waits for the owner.
+
+## Milestone 14 mockup check: pen names and bound shelves (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 64,65,66,67,68,bound-book-end` on a debug build with all the modules in the development container: Xvfb, 1440 x 900, light style, compared by eye. The covers are drawn from other seeds, and the accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 64 | matches | Heading, the two names with the dot and their books, the line, the three commands |
+| 65 | not delivered yet | All but the submenu Cover (M14, wave 14-3, the module Covers): the menu still has New Cover. The keys that exist are shown, an older `CANON GAP` |
+| 66 | deviation fixed | Rename… stood in a section of its own; it is now with Move Up and Move Down. Move Down is absent on the last shelf. The title is the menu button, a `CANON GAP` of the bible 6.10 |
+| 67 | deviation fixed | The edges behind the volume were one grey shape, because GTK draws the first shadow at the bottom; they are now two pages with their lines. The title as for 66 |
+| 68 | CANON GAP | Header, rows, Parts, words, switches and Unbind as drawn. The standard rows are higher, so Unbind is reached by scrolling; it was captured too. The title as for 66 |
+
 ## Milestone 15, lane 15-D: agents and printers (2026-12-28)
 
 Requirement IDs: EXP-03 to EXP-07, part of FR-34. **Implemented and reachable:** Export… has the group "Agents and Printers" with Manuscript Format, which belongs to More Exports, and Paperback for KDP; the main menu and Ctrl+E have Email Draft to Myself. **Not implemented:** nothing of the lane; the proof on a printed copy that EXP-06 asks for is not made.
@@ -3518,10 +3572,13 @@ Requirement IDs: SCR-01 to SCR-07, GOA-04, ROW-06, the Fountain and Final Draft 
 - The type has its true measures, 10 characters and 6 lines to the inch, smaller than the mockups draw it. Page and PDF break at the same lines.
 - The views have no key of their own in a screenplay (bible 6.10).
 - The fingerprint of an Email Draft is that of the Fountain file, because a screenplay has no Plain Text export.
+- A screenplay on a bound shelf stays beside the volume and is not in its export: the layout of a book of prose does not fit it (SCR-07). A shelf that holds nothing else is not offered Bind Into One Book.
 
 **A fault of the LitRPG boxes, corrected here.** The window could stand still for ever when it drew a box that reached the empty last line of the book between two steps of an edit. It is in `main` since LitRPG Boxes came. The smoke of all the modules stopped on it once in this work; ten copies of its scenario at a time hung in about 6 runs of 40. `a_frame_ends_with_the_text` hung on every run before the correction in `box_frame.rs`; after it 41 runs of 41 under the same load pass.
 
 **Evidence.** Development container, debug builds, synthetic data. On the merge with the editor and KDP exports, 1,632 tests of the core and 602 of the application pass with every feature, and Clippy passes with none, with Screenplay alone and with all. The smoke passes with Screenplay alone and with all the modules, three copies at a time. The keyboard smoke passes in both builds, with a part that writes a scene with keys alone. A scene of the keyboard smoke was read in the file it left.
+
+**After the merge with Pen Names and Bound Shelves.** Export… and Duplicate of the shelf know a screenplay: it has its own three formats there, and a copy has a Fountain file of its own (`book_duplicate.rs`, which knew only `.md`). `a_copy_of_a_screenplay_is_a_screenplay_with_a_file_of_its_own` and the smoke `a_screenplay_stays_beside_the_volume` check it. With every feature 1,660 tests of the core and 605 of the application pass, and so do the smoke with all the modules and with Screenplay alone.
 
 **Limits.** Final Draft was not tried: its files were written and read back by Stesura. No other screenwriting application was tried. Dual dialogue, scene numbers in the text, revision marks and locked pages are not made. A screenplay of a NEO library stays in `imported`, and the report says how to bring it here. The title of the book and that of the title page are independent. Nothing was checked on real GNOME, with Orca or an input method.
 

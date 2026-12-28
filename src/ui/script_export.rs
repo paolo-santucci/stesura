@@ -4,8 +4,9 @@
 //! screenplay (SCR-07). They need no module, so a screenplay can always leave Stesura.
 
 use gettextrs::gettext;
-use stesura_core::editing_session::EditingSession;
 use stesura_core::export::{ScriptFormat, ScriptPublication};
+use stesura_core::manuscript::Manuscript;
+use stesura_core::storage::Manifest;
 
 use super::export_format::{ExportFormat, FormatItem};
 use super::hosts::Owner;
@@ -44,12 +45,14 @@ pub(super) fn formats(has_pages: bool) -> Vec<FormatItem> {
     has_pages.then_some(PDF).into_iter().chain(FILES).collect()
 }
 
-/// The screenplay of `session` as it is now; `None` for a book of prose.
-pub(super) fn publication(session: &EditingSession) -> Option<ScriptPublication> {
-    let manuscript = session.manuscript();
+/// The screenplay `manuscript` of the book of `manifest`; `None` for a book of prose.
+pub(super) fn publication(
+    manuscript: &Manuscript,
+    manifest: &Manifest,
+) -> Option<ScriptPublication> {
     let page = manuscript.chapters().first();
     let page = page.filter(|_| manuscript.is_screenplay())?;
-    let book = &session.manifest().book;
+    let book = &manifest.book;
     Some(ScriptPublication {
         title: book.title.clone(),
         author: book.author.clone(),

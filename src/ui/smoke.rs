@@ -36,6 +36,8 @@ mod page_kinds;
 mod page_look;
 #[cfg(feature = "page-views")]
 mod page_views;
+#[cfg(feature = "pen-names")]
+mod pen_names;
 #[cfg(feature = "poetry")]
 mod poetry;
 mod preferences;
@@ -194,6 +196,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     goals::run_all();
     #[cfg(feature = "more-exports")]
     more_exports::run_all();
+    #[cfg(feature = "pen-names")]
+    pen_names::run_all();
     preferences::run_all();
     page_look::run_all();
     window.close();

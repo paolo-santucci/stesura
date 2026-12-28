@@ -87,7 +87,11 @@ pub(super) enum Printable {
 impl Printable {
     /// What of `editor` is printed now; `None` when the book no longer holds the chapter.
     pub(super) fn of(editor: &BookEditor, scope: Scope) -> Option<Self> {
-        if let Some(script) = script_export::publication(&editor.session().borrow()) {
+        let script = {
+            let session = editor.session().borrow();
+            script_export::publication(session.manuscript(), session.manifest())
+        };
+        if let Some(script) = script {
             return Some(Self::Script(script));
         }
         publication(editor, scope).map(Self::Book)

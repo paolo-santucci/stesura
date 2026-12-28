@@ -17,10 +17,10 @@ use super::hosts::menu_host::MenuEntry;
 use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of what it registers.
-const FEATURE_ID: &str = "more-exports";
+pub(super) const FEATURE_ID: &str = "more-exports";
 const OWNER: Owner = Owner::Feature(FEATURE_ID);
 
-const FORMATS: [FormatItem; 3] = [
+pub(super) const FORMATS: [FormatItem; 3] = [
     FormatItem {
         id: "markdown",
         owner: OWNER,

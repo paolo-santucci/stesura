@@ -95,6 +95,7 @@ fn rig(text: &str) -> Rig {
     feature = "litrpg",
     feature = "more-exports",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
     feature = "screenplay",
     feature = "vim-keys"
@@ -119,6 +120,7 @@ pub(super) fn run() {
         feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
         feature = "screenplay",
         feature = "vim-keys"

@@ -33,6 +33,9 @@ litrpg = []
 screenplay = ["dep:hypher"]
 # More Exports (EXP-01): Markdown, a web page and plain text.
 more-exports = []
+# Pen Names and Bound Shelves (LIB-05, BND): only the entry of the Features page; the
+# library always understands both.
+pen-names = []
 # Vim keys (EDT-09): what each key means in each mode.
 vim-keys = []
 

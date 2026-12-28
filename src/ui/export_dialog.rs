@@ -32,8 +32,15 @@ pub(super) struct Offers<'a> {
     /// The id of the format that is chosen at first; without it, or when it is not
     /// offered, the first is.
     pub(super) last: Option<&'a str>,
-    /// The pages for agents and printers, in order; without one their group is absent.
-    pub(super) pages: &'a [ExportPage],
+    /// The pages for agents and printers; without one their group is absent.
+    pub(super) pages: Option<Pages>,
+}
+
+/// The pages for agents and printers, which need the open book.
+pub(super) struct Pages {
+    /// In the order they are shown.
+    pub(super) items: Vec<ExportPage>,
+    pub(super) context: PageContext,
 }
 
 /// Builds the dialog called `title` for the text called `subject`. `chosen` runs with the
@@ -43,8 +50,7 @@ pub(super) struct Offers<'a> {
 pub(super) fn build(
     title: &str,
     subject: &str,
-    offers: &Offers<'_>,
-    context: PageContext,
+    offers: Offers<'_>,
     chosen: impl Fn(Choice) + 'static,
 ) -> Option<adw::Dialog> {
     let formats = offers.formats;
@@ -67,14 +73,8 @@ pub(super) fn build(
         page.add(&group);
     }
     let chosen: Rc<dyn Fn(Choice)> = Rc::new(chosen);
-    if !offers.pages.is_empty() {
-        page.add(&page_rows(
-            offers.pages,
-            Rc::new(context),
-            &navigation,
-            &dialog,
-            &chosen,
-        ));
+    if let Some(pages) = offers.pages.filter(|pages| !pages.items.is_empty()) {
+        page.add(&page_rows(pages, &navigation, &dialog, &chosen));
     }
     page.add(
         &adw::PreferencesGroup::builder()
@@ -160,8 +160,7 @@ fn format_groups(
 
 /// The rows that open a page of `navigation`.
 fn page_rows(
-    pages: &[ExportPage],
-    context: Rc<PageContext>,
+    pages: Pages,
     navigation: &adw::NavigationView,
     dialog: &adw::Dialog,
     chosen: &Rc<dyn Fn(Choice)>,
@@ -169,7 +168,8 @@ fn page_rows(
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Agents and Printers"))
         .build();
-    for page in pages.iter().copied() {
+    let context = Rc::new(pages.context);
+    for page in pages.items {
         let row = adw::ActionRow::builder()
             .title((page.title)())
             .subtitle((page.subtitle)())

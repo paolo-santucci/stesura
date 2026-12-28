@@ -5,6 +5,7 @@
 //! shell never knows a module's widgets. `MODULES` is the one list the window
 //! composition reads; a build without optional features has an empty one.
 
+use super::export_format::FormatItem;
 #[cfg(feature = "screenplay")]
 use super::hosts::Owner;
 use super::hosts::{BookHosts, HostError};
@@ -62,3 +63,17 @@ const SCREENPLAY: ModuleUi = ModuleUi {
         super::screenplay::install(hosts)
     },
 };
+
+/// The formats that the modules switched on add to Export… of a book on the shelf, which
+/// has no hosts. `is_on` says whether a feature is.
+pub(super) fn export_formats(is_on: impl Fn(&str) -> bool) -> Vec<FormatItem> {
+    let modules: &[(&str, &[FormatItem])] = &[
+        #[cfg(feature = "more-exports")]
+        (
+            super::more_exports::FEATURE_ID,
+            &super::more_exports::FORMATS,
+        ),
+    ];
+    let on = modules.iter().filter(|(id, _)| is_on(id));
+    on.flat_map(|(_, formats)| *formats).copied().collect()
+}

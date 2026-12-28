@@ -50,15 +50,52 @@ impl WordsLine {
     }
 }
 
+/// What shows the words of some books together, once all of them are counted.
+struct Follower {
+    books: Vec<Uuid>,
+    /// Shows the sum; false once the widget is gone.
+    show: Box<dyn Fn(u64) -> bool>,
+}
+
 /// The counts of the shelf. Cloning shares them.
 #[derive(Clone, Default)]
 pub(super) struct WordCounts {
     known: Rc<RefCell<HashMap<Uuid, Counted>>>,
     /// Grows with every request, so that an older one stops.
     request: Rc<Cell<u64>>,
+    followers: Rc<RefCell<Vec<Follower>>>,
 }
 
 impl WordCounts {
+    /// Calls `show` with the words of `books` together, now when they are known and again
+    /// after each count, for as long as `widget` lives.
+    pub(super) fn follow<W: IsA<glib::Object>>(
+        &self,
+        widget: &W,
+        books: &[Uuid],
+        show: impl Fn(&W, u64) + 'static,
+    ) {
+        let weak = widget.downgrade();
+        let follower = Follower {
+            books: books.to_vec(),
+            show: Box::new(move |words| {
+                let widget = weak.upgrade();
+                widget.map(|widget| show(&widget, words)).is_some()
+            }),
+        };
+        if self.tell(&follower) {
+            self.followers.borrow_mut().push(follower);
+        }
+    }
+
+    /// Gives `follower` its sum when every book is counted. False when its widget is gone.
+    fn tell(&self, follower: &Follower) -> bool {
+        let known = self.known.borrow();
+        let words = follower.books.iter().map(|id| Some(known.get(id)?.words));
+        let words: Option<usize> = words.sum();
+        words.is_none_or(|words| (follower.show)(u64::try_from(words).unwrap_or(u64::MAX)))
+    }
+
     /// Fills the line of each book: at once with the last count, then with the count
     /// of the files as they are, and with the goal of the book when `with_goals`. A
     /// book that cannot be read keeps its line.
@@ -92,6 +129,7 @@ impl WordCounts {
                 if let Ok(Some(counted)) = counted {
                     line.show(&counted);
                     this.known.borrow_mut().insert(id, counted);
+                    this.followers.borrow_mut().retain(|own| this.tell(own));
                 }
             }
         });

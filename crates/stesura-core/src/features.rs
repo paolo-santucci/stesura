@@ -24,6 +24,8 @@ mod litrpg;
 mod more_exports;
 #[cfg(feature = "page-views")]
 mod page_views;
+#[cfg(feature = "pen-names")]
+mod pen_names;
 #[cfg(feature = "poetry")]
 mod poetry;
 #[cfg(feature = "screenplay")]
@@ -52,6 +54,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     screenplay::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
     litrpg::DESCRIPTOR,
+    #[cfg(feature = "pen-names")]
+    pen_names::DESCRIPTOR,
     #[cfg(feature = "vim-keys")]
     vim_keys::DESCRIPTOR,
     #[cfg(feature = "fixture")]
@@ -68,6 +72,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "more-exports",
     feature = "litrpg",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
     feature = "screenplay",
     feature = "vim-keys"
@@ -354,6 +359,7 @@ mod tests {
         feature = "more-exports",
         feature = "litrpg",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
         feature = "screenplay",
         feature = "vim-keys"
@@ -385,6 +391,7 @@ mod tests {
             ("more-exports", cfg!(feature = "more-exports")),
             ("screenplay", cfg!(feature = "screenplay")),
             ("litrpg", cfg!(feature = "litrpg")),
+            ("pen-names", cfg!(feature = "pen-names")),
             ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),
         ];

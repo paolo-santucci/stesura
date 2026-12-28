@@ -80,6 +80,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "litrpg",
     feature = "more-exports",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
     feature = "screenplay",
     feature = "vim-keys"
@@ -283,6 +284,7 @@ pub(super) fn run() {
         feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
         feature = "screenplay",
         feature = "vim-keys"

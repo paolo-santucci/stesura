@@ -11,7 +11,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gettextrs::{gettext, ngettext, pgettext};
+use gettextrs::{ngettext, pgettext};
 use gtk::prelude::*;
 use gtk::{graphene, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
@@ -199,7 +199,7 @@ impl Card {
                     words.add_css_class(class);
                 }
                 let title = TitleField::new(composing);
-                title.set_prompt(&gettext("Title"));
+                title.set_prompt(&pgettext("card", "Title"));
                 title.text().set_extra_menu(Some(&menus.chapter));
                 let heading = wrapped(title.text(), Rc::default());
                 heading.add_css_class("card-heading");

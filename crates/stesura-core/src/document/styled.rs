@@ -6,6 +6,7 @@
 //! so an imported paragraph has the shape it would have if it had been typed.
 
 use super::edit::{build_inlines, Atom, Enclosing, Item, Wrapper};
+use super::footnote::FootnoteWords;
 use super::format::renested;
 use super::model::{
     Inline, Mark, Paragraph, ParagraphStyle, PlaceholderId, SpanAttributes, UnknownInline, Verse,
@@ -23,6 +24,7 @@ pub(crate) enum Glyph {
     },
     /// Source the format defines and the model has no node for yet.
     Source(String),
+    Footnote(FootnoteWords),
 }
 
 /// A place of a line and the marks it has.
@@ -45,6 +47,7 @@ impl Styled {
                 Glyph::Char(c) => Atom::Char(c),
                 Glyph::Placeholder { id, reminder } => Atom::Placeholder { id, reminder },
                 Glyph::Source(raw) => Atom::Unknown(UnknownInline::new(raw)),
+                Glyph::Footnote(words) => Atom::Footnote(words.content()),
             },
         }
     }

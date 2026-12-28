@@ -1036,6 +1036,8 @@ def spelling_steps(keys, library):
     word_menu(keys, "win.remove-personal-word")
     wait_for_words(keys, library, [])
     keys.type("type a misspelled word", " sbagliatta", "status saved")
+    # The line can be that of the save of "Xqzwk", which nothing waited for.
+    wait_for_text(keys.report, library, "sbagliatta")
     chapter_holding(library, "sbagliatta")
     word_menu(keys, "win.replace-misspelling")
     keys.act("win.undo", "ctrl+z")

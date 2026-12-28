@@ -502,3 +502,64 @@ fn an_unknown_card_or_place_changes_nothing() {
     ));
     assert_eq!(book.shape(), start);
 }
+
+/// Pages as an import finds them: two chapters, the first with two sections.
+fn imported() -> Manuscript {
+    let page = |title: &str, text: &str| {
+        ChapterDocument::new(Uuid::new_v4(), Some(title.to_owned()), parse_body(text))
+    };
+    let first = page("Arrivo", "Era ^[Una nota.] notte.\n\n***\n\n[Il ponte]{#p-1c8e4b5f-7d2e-4b63-8e8f-4a9b2d3c5e6f .placeholder} poi.");
+    Manuscript::new(vec![
+        first,
+        page("Partenza", "Ultima.").of_kind(ChapterKind::Epilogue),
+    ])
+    .unwrap()
+}
+
+#[test]
+fn the_pages_of_a_manuscript_join_the_book_as_one_step() {
+    let mut book = fixture(&[(Some("Uno"), "a b"), (Some("Due"), "c")]);
+    let pages = imported();
+    let shape = book.one_step(|book| {
+        let arranged = book.session.insert_pages(&pages, 1).unwrap().unwrap();
+        let live = book.session.manuscript().chapters()[1].id();
+        assert_eq!(arranged.first, Some(Card::Chapter(live)));
+        assert_eq!(arranged.step.caret.chapter, live);
+    });
+    let titles: Vec<_> = shape.iter().filter(|line| !line.starts_with(' ')).collect();
+    assert_eq!(titles, ["Uno [] ", "Arrivo [] ", "Partenza [] ", "Due [] "]);
+    let kinds: Vec<_> = book
+        .session
+        .manuscript()
+        .chapters()
+        .iter()
+        .map(|c| c.kind())
+        .collect();
+    assert_eq!(kinds[2], ChapterKind::Epilogue);
+    // The same pages again: the book holds nothing twice, as `shape` checks on disk.
+    book.one_step(|book| {
+        book.session.insert_pages(&pages, 4).unwrap().unwrap();
+    });
+}
+
+#[test]
+fn pages_that_cannot_join_the_book_change_nothing() {
+    let mut book = fixture(&[(Some("Uno"), "a")]);
+    let before = book.shape();
+    let refused = book.session.insert_pages(&imported(), 2);
+    assert!(matches!(
+        refused,
+        Err(SessionError::Rejected(Error::InvalidLocation))
+    ));
+    let contents =
+        |id| ChapterDocument::new(id, None, parse_body("")).of_kind(ChapterKind::Contents);
+    let one = Manuscript::new(vec![contents(Uuid::new_v4())]).unwrap();
+    book.session.insert_pages(&one, 0).unwrap().unwrap();
+    let refused = book.session.insert_pages(&one, 0);
+    assert!(matches!(
+        refused,
+        Err(SessionError::Rejected(Error::InvalidStructuralEdit))
+    ));
+    book.session.undo().unwrap().unwrap();
+    assert_eq!(book.shape(), before);
+}

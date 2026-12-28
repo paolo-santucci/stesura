@@ -4,19 +4,22 @@
 //! (docs/FILE-FORMAT.md). The book is written in a staging folder and appears under
 //! its own name with one rename, so an interruption leaves no half of it.
 
+use super::book_details::{author_name, book_title};
 use super::item_headers::{render_darling, render_loose, render_note, render_section};
 use super::progress::{imported_files, ImportedProgress};
 use super::snapshots::{write_imported, ImportedSnapshot};
+use super::{chapter_file, Book, BookFormat, Chapter, Library, Manifest, SCHEMA_VERSION};
 use super::{directory, durable_create, item_file, sync_directory};
-use super::{Library, Manifest};
-use crate::document::model::Body;
+use crate::document::model::{Body, ChapterDocument};
 use crate::document::{Darling, LooseCard, Note, SectionNote};
+use crate::manuscript::Manuscript;
 use crate::markdown::serialise_body;
 use crate::{Error, Result};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use uuid::Uuid;
 
 /// Where a library and a book keep what an importer could not translate.
@@ -50,6 +53,60 @@ impl Library {
     #[must_use]
     pub(crate) fn has_book(&self, id: Uuid) -> bool {
         fs::symlink_metadata(self.book_folder(id)).is_ok()
+    }
+
+    /// Creates a book with a copy of `pages`, complete or not at all, and returns its
+    /// identifier. Their notes and other items are not taken. The book is on no shelf
+    /// yet, as after [`Library::create`].
+    ///
+    /// Writes every file of the book: call it off the main thread.
+    ///
+    /// # Errors
+    /// [`Error::InvalidTitle`] for a `title` or an `author` a book cannot have, and
+    /// [`Error::Io`] when a write failed.
+    pub fn create_with_pages(
+        &self,
+        pages: &Manuscript,
+        title: &str,
+        author: Option<&str>,
+        language: &str,
+    ) -> Result<Uuid> {
+        let pages = pages.chapters();
+        // New identifiers for the pages too, so that the same pages can make two books.
+        let entry = |page: &Arc<ChapterDocument>| {
+            let id = Uuid::new_v4();
+            Chapter {
+                id,
+                kind: page.kind(),
+                title: page.title().map(str::to_owned),
+                file: chapter_file(id),
+            }
+        };
+        let id = Uuid::new_v4();
+        self.add_imported_book(&ImportedBook {
+            manifest: Manifest {
+                schema_version: SCHEMA_VERSION,
+                book: Book {
+                    id,
+                    title: book_title(title)?,
+                    language: language.to_owned(),
+                    format: BookFormat::Novel,
+                    restart_numbering_by_part: false,
+                    author: author_name(author)?,
+                    cover_seed: None,
+                },
+                chapters: pages.iter().map(entry).collect(),
+            },
+            chapters: pages.iter().map(|page| page.body().clone()).collect(),
+            sections: Vec::new(),
+            notes: Vec::new(),
+            darlings: Vec::new(),
+            loose: Vec::new(),
+            snapshots: Vec::new(),
+            originals: Vec::new(),
+            progress: ImportedProgress::default(),
+        })?;
+        Ok(id)
     }
 
     /// Adds `book`, complete or not at all.

@@ -28,6 +28,7 @@ use super::page_look::{choice_rows, open_preferences};
 use super::spelling::tagged;
 use crate::ui::book_editor::BookEditor;
 use crate::ui::format_tags::READING;
+use crate::ui::language_name::language_name;
 
 const FEATURE: &str = "read-aloud";
 const SOCKET: &str = "speech.sock";
@@ -248,8 +249,10 @@ fn the_menu_offers_the_word_and_the_place(app: &adw::Application) {
     let found = entries(&editor, 9);
     assert_eq!(found[0].1.str(), Some("acqua"));
     assert_eq!(found[1].1.get(), Some(9));
-    assert_eq!(labels(found), ["Look Up “acqua”", "Read Aloud From Here"]);
-    assert_eq!(labels(entries(&editor, 31)), ["Read Aloud From Here"]);
+    let look_up = gettext("Look Up “{word}”").replace("{word}", "acqua");
+    let read = gettext("Read Aloud From Here");
+    assert_eq!(labels(found), [look_up.as_str(), &read]);
+    assert_eq!(labels(entries(&editor, 31)), [read.as_str()]);
     select(&editor, 17, 29);
     assert_eq!(open_menu(&editor)[0].1.str(), Some("porto franco"));
 
@@ -266,12 +269,14 @@ fn the_menu_offers_the_word_and_the_place(app: &adw::Application) {
 fn without_a_voice_the_author_is_told(app: &adw::Application) {
     let (rig, editor) = open(app, &["Uno. Due."]);
     read_from(&rig, 0);
+    let message = gettext("No voice for {language} on this computer");
+    let message = message.replace("{language}", &language_name("it"));
     let is_told = || {
         let widgets = descendants(rig.state.toasts.upcast_ref());
         let mut labels = widgets
             .iter()
             .filter_map(|it| it.downcast_ref::<gtk::Label>());
-        labels.any(|label| label.text() == "No voice for Italian on this computer")
+        labels.any(|label| label.text() == message)
     };
     wait_until("the toast", is_told);
     assert!(stop_button(&editor).is_none());

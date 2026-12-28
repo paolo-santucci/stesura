@@ -3492,7 +3492,7 @@ Requirement IDs: EDT-03, EDT-04, EDT-05, LNG-01 (the choice), LNG-07, PKG-06, OP
 
 **Evidence.** Development container, debug builds, synthetic data.
 - 493 application and 1,492 core unit tests with the default features, 564 and 1,536 with all twelve modules; Clippy with `-D warnings` for the default, all modules and, one at a time, Poetry, Alignment and Other Fonts, Read Aloud, Page Views and LitRPG; rustfmt; the licence inventory; the Python contract tests.
-- The application smoke in five builds: no module, all of them, Poetry, Alignment and Other Fonts, Read Aloud. The keyboard smoke with no module, with all of them and with Read Aloud. The last two features have CI jobs of their own.
+- The application smoke in five builds: no module, all of them, Poetry, Alignment and Other Fonts, Read Aloud. The keyboard smoke with no module, with all of them and with Read Aloud. The last two features have CI jobs of their own. The Flatpak of the pull request stopped in the Italian smoke, because the new scenario looked for English labels; it now asks the catalog, and the whole smoke in Italian passes with every module.
 - `tests/check_pdf.py` has a fourth book, in Liberation Serif, which Stesura does not carry: the font is embedded and the preview is the same.
 - The real Speech Dispatcher 0.12 was spoken to with the example `read_aloud` of the core: 131 voices, and the beginning and the end of each sentence. No sound was heard. The smokes use `tests/speech_service.py`, a service that answers in its place.
 - CI is on the pull request.

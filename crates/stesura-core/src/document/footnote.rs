@@ -76,7 +76,7 @@ impl FootnoteWords {
     /// The words as the content of a footnote: one line, without white space at its
     /// ends. Any white space or control character is a space, and U+FFFC is left out,
     /// because the words are typed or pasted by the author.
-    fn content(&self) -> Vec<Inline> {
+    pub(super) fn content(&self) -> Vec<Inline> {
         let mut items: Vec<Item> = Vec::new();
         for run in &self.0 {
             let enclosing = |mark: &Mark| Enclosing {

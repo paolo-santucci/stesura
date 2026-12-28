@@ -1,6 +1,7 @@
 //! The optional module More Exports: Markdown, a web page and plain text (EXP-01).
 //!
-//! It adds its formats to the ones that Export… and Export Chapter… offer. The files
+//! It adds Import Chapters… to the main menu (IMP-02), whose work is that of the shell,
+//! and its formats to the ones that Export… and Export Chapter… offer. The files
 //! are written by the core; a format chosen while the module was on is not offered
 //! once it is off.
 
@@ -9,6 +10,7 @@ use stesura_core::export::DocumentFormat;
 
 use super::export_format::{ExportFormat, FormatItem};
 use super::feature_modules::ModuleUi;
+use super::hosts::menu_host::MenuEntry;
 use super::hosts::{BookHosts, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of what it registers.
@@ -52,5 +54,18 @@ fn register(hosts: &BookHosts) -> Result<(), HostError> {
     for format in FORMATS {
         hosts.register("export", HostItem::Format(format))?;
     }
-    Ok(())
+    hosts.register(
+        "main-menu.output",
+        HostItem::Menu(MenuEntry {
+            id: "import-chapters",
+            owner: OWNER,
+            // After Snapshots…, Preview and Export… (mockup 52).
+            order: 3,
+            label: || gettext("Import Chapters…"),
+            action: "win.import-chapters",
+            target: None,
+            accelerator: None,
+            hide_when_disabled: false,
+        }),
+    )
 }

@@ -4,9 +4,9 @@
 //! The author sees the pages found and what needs a look before anything is written.
 //! The file is read, and the book written, away from the main thread.
 
-mod preview_dialog;
+pub(super) mod preview_dialog;
 mod preview_text;
-mod refusal;
+pub(super) mod refusal;
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -35,7 +35,7 @@ fn stopped_working() -> std::io::Error {
 
 /// Opens the file chooser of the desktop on the files that can be imported and hands
 /// the chosen one to `chosen`. A dismissed chooser does nothing.
-fn choose_file(
+pub(super) fn choose_file(
     parent: &impl IsA<gtk::Window>,
     title: &str,
     chosen: impl FnOnce(PathBuf) + 'static,
@@ -59,6 +59,14 @@ fn choose_file(
             chosen(path);
         }
     });
+}
+
+/// Reads the file at `path` away from the main thread, and gives its name too.
+pub(super) async fn read(path: PathBuf) -> (String, Result<FoundManuscript, ImportError>) {
+    let file = file_name(&path);
+    let read = gio::spawn_blocking(move || FoundManuscript::read(&path)).await;
+    let found = read.unwrap_or_else(|_| Err(ImportError::Io(stopped_working())));
+    (file, found)
 }
 
 /// The name of the file at `path`, as the author knows it.
@@ -86,11 +94,12 @@ impl Workspace {
     pub(super) fn look_at_manuscript(self: &Rc<Self>, path: PathBuf, shelf: Option<Uuid>) {
         let state = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let file = file_name(&path);
-            let read = gio::spawn_blocking(move || FoundManuscript::read(&path)).await;
-            match read.unwrap_or_else(|_| Err(ImportError::Io(stopped_working()))) {
+            let (file, found) = read(path).await;
+            match found {
                 Ok(found) => state.ask_about_manuscript(&file, &found, shelf),
-                Err(error) => state.explain(&refusal::heading(&file), &refusal::body(&error)),
+                Err(error) => {
+                    refusal::dialog(&file, &error).present(state.window.upgrade().as_ref())
+                }
             }
         });
     }

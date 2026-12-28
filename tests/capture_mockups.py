@@ -91,7 +91,7 @@ GLib.MainLoop().run()
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
-PARTED = ("06", "07", "08")
+PARTED = ("06", "07", "08", "52", "53", "54")
 PARTS = {"The Harbour Office": "The Mainland", "Fog Signals": "The Island"}
 # The chapter the mockups show, counted from 1.
 CURRENT = 3
@@ -746,23 +746,57 @@ def new_menu(_book):
     rest_pointer()
 
 
+def choose_manuscript(book, name, write):
+    """Writes the file `name` and chooses it in the file chooser of GTK, which is open."""
+    # The first folder of the home folder by its name, with only this file in it.
+    path = book.parents[3] / "Books" / name
+    path.parent.mkdir()
+    write(path)
+    time.sleep(SETTLE)
+    click(CHOOSER_HOME, "1")
+    # The folder, and then the file in its place.
+    for _ in range(2):
+        xdotool("mousemove", *map(str, CHOOSER_FIRST_ROW), "click", "--repeat", "2", "1")
+        time.sleep(2 * SETTLE)
+    rest_pointer()
+
+
 def import_of(name, write):
-    """The answer to the file `name`, chosen with the file chooser of GTK."""
+    """The answer to the file `name`, chosen from the New menu."""
     def reach(book):
-        # The first folder of the home folder by its name, with only this file in it.
-        path = book.parents[3] / "Books" / name
-        path.parent.mkdir()
-        write(path)
         new_menu(book)
         press("Down", "Down", "Return")
-        time.sleep(SETTLE)
-        click(CHOOSER_HOME, "1")
-        # The folder, and then the file in its place.
-        for _ in range(2):
-            xdotool("mousemove", *map(str, CHOOSER_FIRST_ROW), "click", "--repeat", "2", "1")
-            time.sleep(2 * SETTLE)
-        rest_pointer()
+        choose_manuscript(book, name, write)
     return reach
+
+
+def more_chapters(path):
+    """The document of mockup 53: three chapters under lines such as "Chapter 1", and a picture."""
+    def chapter(title, words, sections=1):
+        scene = ("lamp " * (words // sections)).strip()
+        return f"{title}\n\n" + "\n\n***\n\n".join([scene] * sections)
+
+    path.write_text("\n\n".join((
+        chapter("Chapter 1: The Lamp Room", 3340, 2), chapter("Chapter 2: Stairs", 1905),
+        "![](stairs.png)", chapter("Chapter 3: The Second Logbook", 4120, 3),
+    )) + "\n", encoding="utf-8")
+
+
+def import_chapters_menu(_book):
+    manuscript(True, False)
+    press("F10")
+
+
+def import_chapters(book):
+    import_chapters_menu(book)
+    # From the end of the menu: About, Keyboard Shortcuts, Preferences, and the entry.
+    press(*["Up"] * 4, "Return")
+    choose_manuscript(book, "island-chapters.md", more_chapters)
+
+
+def chapters_imported(book):
+    import_chapters(book)
+    press("Return")
 
 
 def in_the_box(_book):
@@ -864,12 +898,15 @@ STATES = {
     "43": cards_moved_out,
     "44": loose_card_menu,
     "45": pasted_list,
+    "46": vim_shortcuts,
+    "47": narrow_vim,
     "48": new_menu,
     "49": import_of("low-water-final.docx", word_manuscript),
     "50": import_of("winter-notebook.txt", text_manuscript),
     "51": import_of("Old Draft.doc", lambda path: path.write_bytes(b"old")),
-    "46": vim_shortcuts,
-    "47": narrow_vim,
+    "52": import_chapters_menu,
+    "53": import_chapters,
+    "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
 }
@@ -920,12 +957,14 @@ LITRPG = ("36", "37")
 VIM = ("38", "39", "46", "47")
 # The mockup with More Exports, and the format of the last export.
 MORE_EXPORTS = "56"
+# The mockups of Import Chapters….
+IMPORT_CHAPTERS = ("52", "53", "54")
 LAST_EXPORT = "docx"
 MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
-    MORE_EXPORTS: ("more-exports",),
+    **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,), ("more-exports",)),
     "14": ("chapter-notes",),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.

@@ -3,8 +3,8 @@
 //!
 //! The headings decide when there are some. A document without headings is divided at
 //! the lines that read "Chapter 3", at numbers that stand alone and count up, or at its
-//! page breaks, in this order. Whatever is not taken for the title of a page stays in
-//! its text.
+//! page breaks, in this order. Whatever is not taken for the title of a page, or for the
+//! title and the author of the book, stays in its text.
 
 use super::labels::{bare_number, is_break, leading_number, read, Label, Trust};
 use super::notices::{Notice, Notices};
@@ -65,7 +65,7 @@ pub(super) fn divide(source: &mut Source) -> Divided {
         }
     }
     let mut replaced = std::mem::take(&mut source.replaced);
-    let title = take_title(&mut pieces, &mut replaced);
+    let title = take_title(&mut pieces, &mut replaced, source.author.as_deref());
     let (book, headings) = heading_openings(&mut pieces, &mut replaced);
     let lines = line_openings(&pieces);
     let (found_by, openings) = if headings.len() > 1 || (headings.len() == 1 && lines.len() < 2) {
@@ -122,15 +122,27 @@ fn remove(pieces: &mut Vec<Piece>, at: usize, places: &mut [usize]) -> Piece {
     pieces.remove(at)
 }
 
-/// Takes out the title of the document. The style is the one of the chapters when a
-/// document uses it more than once.
-fn take_title(pieces: &mut Vec<Piece>, replaced: &mut [usize]) -> Option<String> {
+/// Takes out the title of the document, and the line below it when that is the name of
+/// `author`: the book has a place of its own for each. The style is the one of the
+/// chapters when a document uses it more than once.
+fn take_title(
+    pieces: &mut Vec<Piece>,
+    replaced: &mut [usize],
+    author: Option<&str>,
+) -> Option<String> {
     let titles = pieces.iter().filter(|p| matches!(p, Piece::Title(_)));
     if titles.count() == 1 {
         let at = pieces.iter().position(|p| matches!(p, Piece::Title(_)))?;
         let Piece::Title(lines) = remove(pieces, at, replaced) else {
             return None;
         };
+        let is_author = |piece: &Piece| match piece {
+            Piece::Text(text) => author.is_some() && text.single_line().as_deref() == author,
+            _ => false,
+        };
+        if pieces.get(at).is_some_and(is_author) {
+            remove(pieces, at, replaced);
+        }
         return Some(joined(&lines)).filter(|title| !title.is_empty());
     }
     for piece in pieces {

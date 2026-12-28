@@ -1,4 +1,4 @@
-//! Smoke scenario of the module More Exports (EXP-01), in builds that have it.
+//! Smoke scenario of the module More Exports (EXP-01, IMP-02), in builds that have it.
 //!
 //! Nothing is printed, so the golden output of the build stays that of the shell; a
 //! failed check panics.
@@ -27,6 +27,7 @@ pub(super) fn run_all() {
     app.register(None::<&gio::Cancellable>)
         .expect("the smoke application registers");
     formats_follow_the_switch(&app);
+    chapters_come_from_a_file(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -89,6 +90,60 @@ fn formats_follow_the_switch(app: &adw::Application) {
     let (shown, has_heading) = choice();
     assert!(shown.len() == 3 && !has_heading);
     assert!(shown[0].1, "a format that is gone is not chosen");
+    drop(editor);
+    rig.finish();
+}
+
+/// The preview numbers the pages for their place, writes nothing before Import, and the
+/// import is one step that the Undo of its toast takes back.
+fn chapters_come_from_a_file(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["Elisa arrivò sul ponte.", "«Sono qui», disse."]);
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("isola.md");
+    let text = "# La lanterna\n\nBuio.\n\n# Le scale\n\n- uno\n";
+    fs::write(&path, text).expect("the file");
+    let titles = || -> Vec<Option<String>> {
+        let session = editor.session().borrow();
+        let pages = session.manuscript().chapters().iter();
+        pages.map(|page| page.title().map(str::to_owned)).collect()
+    };
+    let before = titles();
+    {
+        let shell = rig.state.shell.borrow();
+        let shell = shell.as_ref().expect("the shell");
+        shell.chapter_import().look_at(path);
+    }
+    let preview = || {
+        let dialog = rig.window.visible_dialog();
+        dialog.filter(|dialog| dialog.widget_name() == "import-preview")
+    };
+    wait_until("the preview", || preview().is_some());
+    let dialog = preview().expect("the preview");
+    let place = found::<adw::ComboRow>(&dialog).remove(0);
+    let numbers = || -> Vec<String> {
+        let rows = found::<adw::ActionRow>(&dialog);
+        let pages = rows.iter().filter(|row| row.title().starts_with("L"));
+        let labels = pages.map(|row| found::<gtk::Label>(row).remove(0).text());
+        labels.map(String::from).collect()
+    };
+    place.set_selected(1);
+    settle();
+    assert_eq!(numbers(), ["3", "4"]);
+    place.set_selected(0);
+    settle();
+    assert_eq!(numbers(), ["2", "3"]);
+    assert_eq!(titles(), before, "nothing before Import");
+    let import = dialog.default_widget().and_downcast::<gtk::Button>();
+    import.expect("Import").emit_clicked();
+    settle();
+    let after = titles();
+    let new = [Some("La lanterna".to_owned()), Some("Le scale".to_owned())];
+    assert_eq!(after.len(), before.len() + 2);
+    assert_eq!(after[1..3], new);
+    act(&rig.window, "undo");
+    settle();
+    assert_eq!(titles(), before, "one step of Undo");
     drop(editor);
     rig.finish();
 }

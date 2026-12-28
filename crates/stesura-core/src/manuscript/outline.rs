@@ -110,6 +110,23 @@ impl Manuscript {
             .collect()
     }
 
+    /// The outline that `pages` would have in this book, before the chapter `index` or
+    /// at the end: with the numbers they get there. The book stays as it is.
+    ///
+    /// The identifiers of `pages` have to be new to the book.
+    #[must_use]
+    pub fn outline_of_added(&self, pages: &Self, index: usize) -> Vec<OutlineChapter> {
+        let index = index.min(self.chapters().len());
+        let mut chapters = self.chapters().to_vec();
+        chapters.splice(index..index, pages.chapters().iter().cloned());
+        let book = self.with_chapters(chapters);
+        let roles = book.page_roles().into_iter().skip(index);
+        let added = pages.chapters().iter().zip(roles);
+        added
+            .map(|(chapter, role)| book.outline_entry(chapter, role))
+            .collect()
+    }
+
     /// The outline of one chapter, or `None` when the book does not hold it.
     ///
     /// The text before the first break belongs to the chapter, as in NEO, so a

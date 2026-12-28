@@ -30,6 +30,7 @@ pub use notices::{Notice, Notices};
 
 use crate::document::model::ChapterDocument;
 use crate::manuscript::Manuscript;
+use crate::page_kind::ChapterKind;
 use crate::storage::chapter_title;
 use division::{divide, Draft, Spacing};
 use source::Source;
@@ -134,6 +135,30 @@ impl FoundManuscript {
         };
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         Self::found(source, &name)
+    }
+
+    /// This manuscript without its list of contents, for a book that has one already.
+    ///
+    /// # Errors
+    /// [`ImportError::Empty`] when there is no other page.
+    pub fn without_contents(mut self) -> Result<Self, ImportError> {
+        let is_contents = |page: &ChapterDocument| page.kind() == ChapterKind::Contents;
+        let pages = self.pages.chapters();
+        let Some(at) = pages.iter().position(|page| is_contents(page)) else {
+            return Ok(self);
+        };
+        let left = pages.iter().filter(|page| !is_contents(page)).cloned();
+        let left: Vec<_> = left.collect();
+        if left.is_empty() {
+            return Err(ImportError::Empty);
+        }
+        self.pages = self.pages.with_chapters(left);
+        // A document has one page of contents at most, and no table or list in it.
+        self.replaced.retain(|page| *page != at);
+        for page in self.replaced.iter_mut().filter(|page| **page > at) {
+            *page -= 1;
+        }
+        Ok(self)
     }
 
     /// Makes the pages of `source`, a file called `name`.

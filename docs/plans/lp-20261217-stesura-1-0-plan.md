@@ -805,7 +805,7 @@ mockups: [77, 78, 79, 80, 81, 83]
 
 **Lanes** (outline):
 - **15-A — NEO library** (first, as soon as M13 closes): built, see the checkpoint of 2026-12-27.
-- **15-B — Manuscripts in**: DOCX, TXT and Markdown. The reading and the writing are built, see the checkpoint of 2026-12-27; Import Manuscript… is built, see that of 2026-12-28. Import Chapters… waits for the module More Exports of 15-C.
+- **15-B — Manuscripts in**: DOCX, TXT and Markdown. The reading and the writing are built, see the checkpoint of 2026-12-27; Import Manuscript… is built, see that of 2026-12-28. Import Chapters…, with the module More Exports of 15-C, and the round trip with Word are built, see the last checkpoint of 2026-12-28.
 - **15-C — Books out**: EPUB, DOCX, Export Chapter… (G-28), and the module More Exports.
 - **15-D — Agents and printers** (after 15-C): Manuscript Format, Paperback for KDP, Email Draft to Myself.
 - **15-E — Languages and dictionaries** (closes last): 17 interface languages, Italian and English reviewed, the others declared as machine-assisted.

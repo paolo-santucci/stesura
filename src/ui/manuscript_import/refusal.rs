@@ -1,13 +1,21 @@
 //! Why a file cannot be imported, and what the author can do about it (mockup 51).
 
-use gettextrs::gettext;
+use adw::prelude::*;
+use gettextrs::{gettext, pgettext};
 use stesura_core::import::ImportError;
 
-pub(super) fn heading(file: &str) -> String {
+/// The alert that `file` was not read.
+pub(in crate::ui) fn dialog(file: &str, error: &ImportError) -> adw::AlertDialog {
+    let dialog = adw::AlertDialog::new(Some(&heading(file)), Some(&body(error)));
+    dialog.add_response("close", &pgettext("button", "_Close"));
+    dialog
+}
+
+fn heading(file: &str) -> String {
     gettext("“{file}” Cannot Be Imported").replace("{file}", file)
 }
 
-pub(super) fn body(error: &ImportError) -> String {
+fn body(error: &ImportError) -> String {
     match error {
         ImportError::Io(_) => {
             gettext("The file could not be read. Check that it is still there and that you can open it.")

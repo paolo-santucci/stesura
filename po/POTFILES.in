@@ -40,6 +40,7 @@ src/ui/cards/loose.rs
 src/ui/cards/side.rs
 src/ui/chapter_actions.rs
 src/ui/chapter_heads.rs
+src/ui/chapter_import.rs
 src/ui/chapter_label.rs
 src/ui/close_guard.rs
 src/ui/corner_status.rs

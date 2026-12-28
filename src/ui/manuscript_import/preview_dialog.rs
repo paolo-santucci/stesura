@@ -1,12 +1,21 @@
-//! The preview of an import on screen (mockups 49 and 50).
+//! The preview of an import on screen (mockups 49, 50 and 53).
+
+#[cfg(feature = "more-exports")]
+use std::cell::RefCell;
+#[cfg(feature = "more-exports")]
+use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::pango;
 use stesura_core::import::FoundManuscript;
+#[cfg(feature = "more-exports")]
+use stesura_core::manuscript::Manuscript;
 use stesura_core::manuscript::OutlineChapter;
 
 use super::preview_text::{list_heading, looks, page_lines, Look, PageLine};
+#[cfg(feature = "more-exports")]
+use crate::ui::chapter_label::{list_number, list_title};
 use crate::ui::rename_popover::validate_title;
 
 /// Width of the dialog and of the column of the numbers, in letters.
@@ -43,12 +52,9 @@ pub(super) fn present_book(
     names.add(&author);
     let page = adw::PreferencesPage::new();
     page.add(&names);
-    let outline = found.pages.outline();
-    let needs_a_look = looks(found, &outline);
-    if !needs_a_look.is_empty() {
-        page.add(&looks_group(&needs_a_look));
+    for group in groups_of(found, &found.pages.outline()) {
+        page.add(&group);
     }
-    page.add(&pages_group(found, &outline));
 
     let (dialog, accept) = frame(&gettext("Import Manuscript"), file, &page);
     dialog.set_focus(Some(&title));
@@ -88,6 +94,84 @@ pub(super) fn present_book(
         import(signature);
     });
     dialog.present(window);
+}
+
+/// Shows over `window` the preview of the pages of `found` in the open book `book`,
+/// after its page `after` at first. `import` gets the page the author chose.
+#[cfg(feature = "more-exports")]
+pub(in crate::ui) fn present_chapters(
+    file: &str,
+    found: FoundManuscript,
+    book: Manuscript,
+    after: usize,
+    window: &adw::ApplicationWindow,
+    import: impl Fn(usize) + 'static,
+) {
+    let name = |page: &OutlineChapter| {
+        let title = list_title(page.role, page.title.as_deref());
+        match list_number(page.role) {
+            Some(number) => format!("{number} · {title}"),
+            None => title,
+        }
+    };
+    let names: Vec<String> = book.outline().iter().map(name).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let place = adw::ComboRow::builder()
+        .title(gettext("Place After"))
+        .model(&gtk::StringList::new(&names))
+        .selected(u32::try_from(after).unwrap_or(0))
+        .build();
+    place.set_widget_name("import-place");
+    let places = adw::PreferencesGroup::new();
+    places.add(&place);
+    let page = adw::PreferencesPage::new();
+    page.add(&places);
+    // The numbers of the pages, and of those that need a look, follow the place.
+    let shown: Rc<RefCell<Vec<adw::PreferencesGroup>>> = Rc::default();
+    let show = {
+        let page = page.clone();
+        move |after: usize| {
+            for group in shown.take() {
+                page.remove(&group);
+            }
+            let outline = book.outline_of_added(&found.pages, after + 1);
+            let groups = groups_of(&found, &outline);
+            for group in &groups {
+                page.add(group);
+            }
+            shown.replace(groups);
+        }
+    };
+    show(after);
+    place.connect_selected_notify(move |place| show(chosen(place)));
+
+    let (dialog, accept) = frame(&gettext("Import Chapters"), file, &page);
+    dialog.set_focus(Some(&accept));
+    let weak = dialog.downgrade();
+    accept.connect_clicked(move |_| {
+        let after = chosen(&place);
+        if let Some(dialog) = weak.upgrade() {
+            dialog.close();
+        }
+        import(after);
+    });
+    dialog.present(Some(window));
+}
+
+#[cfg(feature = "more-exports")]
+fn chosen(place: &adw::ComboRow) -> usize {
+    usize::try_from(place.selected()).unwrap_or(0)
+}
+
+/// What needs a look, when something does, and the pages.
+fn groups_of(found: &FoundManuscript, outline: &[OutlineChapter]) -> Vec<adw::PreferencesGroup> {
+    let needs_a_look = looks(found, outline);
+    let mut groups = Vec::new();
+    if !needs_a_look.is_empty() {
+        groups.push(looks_group(&needs_a_look));
+    }
+    groups.push(pages_group(found, outline));
+    groups
 }
 
 /// A dialog called `title` about `file`, with Cancel, and Import, which it returns.
@@ -146,7 +230,7 @@ fn pages_group(found: &FoundManuscript, outline: &[OutlineChapter]) -> adw::Pref
         .title(&heading.title)
         .description(&heading.about)
         .build();
-    for line in page_lines(outline, true) {
+    for line in page_lines(outline) {
         match line {
             PageLine::Part { name, title } => group.add(&part_row(&name, title.as_deref())),
             PageLine::Page {

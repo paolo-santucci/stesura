@@ -289,7 +289,7 @@ Le card di continuazione sono rientrate: le righe successive iniziano sotto la p
 | LNG-04 | Dizionari offline per en-US, en-GB, en-CA, en-AU, fr, es, de, nl, pl, pt-BR, ro, hu, ru, uk, sv, da, el e **it**. | Ogni dizionario selezionabile compare nell'elenco e funziona nel Flatpak senza dipendenze host. |
 | LNG-05 | Supporto accenti, apostrofi tipografici, Unicode composto/decomposto, normalizzazione rumena storica, trattini, flessioni e maiuscole contestuali. | Fixture linguistiche e suggerimenti; nessuna normalizzazione distruttiva del manoscritto. |
 | LNG-06 | Controllo ortografico tramite Libspelling/Enchant/Hunspell o equivalente Rust validato; elenco lingue basato sui dizionari realmente disponibili, errori espliciti; licenze dei dizionari rispettate. | Test di pacchetto con rete disattivata e audit licenze. |
-| LNG-07 | Read aloud dalla posizione del cursore, voce di sistema o servizio locale accessibile dalla sandbox, arresto con Esc/azione, Look Up parola selezionata, aperto nel browser dell’autore tramite portale. | Nessun blocco dell'editor; lookup con fallback/errore esplicito se provider assente. |
+| LNG-07 | Read aloud dalla posizione del cursore, voce di sistema o servizio locale accessibile dalla sandbox, arresto con Esc/azione, Look Up parola selezionata, aperto su Wiktionary nel browser dell’autore tramite portale (decisione 28/12). | Nessun blocco dell'editor; lookup con fallback/errore esplicito se provider assente. |
 | FIND-01 | Find & Replace nel libro, navigazione occorrenze, sostituzione singola/tutte e opzioni equivalenti a NEO; evidenziazioni temporanee. | Match fra capitoli, Unicode, sostituzione annullabile; non alterare markup strutturale. |
 
 **Nota:** spellcheck italiano è aggiunta rispetto a NEO; NLP avanzato e Revision Lens non sono funzionalità NEO Desktop confermate e non vengono introdotte automaticamente. I dizionari e le traduzioni sono deliverable di parità, non esclusi perché il primo prototipo parte da IT/EN.
@@ -709,7 +709,7 @@ Rischi maggiori: editor WYSIWYG con round-trip, impaginazione tipografica nativa
 | Q-05 | Risolta nel lane 13-G, salvo l’ultimo punto. Backup nella libreria, cartella modificabile (26/12). Il nome dello ZIP porta un identificativo del dispositivo e ogni dispositivo ruota solo i propri; la cartella di uno snapshot porta l’ora UTC e un codice casuale. Resta aperta la protezione degli snapshot, che per STO-06 sono esclusi dal backup: una copia della cartella della libreria li comprende. | STO-06…08, STO-11 |
 | Q-06 | Rilevamento dei file di conflitto degli strumenti di sincronizzazione (es. `*.sync-conflict-*` di Syncthing). | STO-05, STO-11 |
 | Q-07 | Risolta il 26/12: nessuna stampa diretta; si esporta il PDF e si stampa dal visualizzatore. | §12, KEY-07 |
-| Q-08 | In parte risolta il 26/12: Look Up apre la parola nel browser tramite portale. Resta da scegliere il sito. | LNG-07, PKG-06 |
+| Q-08 | Risolta il 28/12: Look Up apre la parola su Wiktionary, nella lingua del libro dove quell’edizione esiste, nel browser tramite portale. | LNG-07, PKG-06 |
 | Q-09 | Log e diagnostica: posizione, condivisione per segnalazioni, esclusione del testo del manoscritto oltre ai segreti. | SEC-01 |
 | Q-10 | Formato della guida utente (Mallard/Yelp con F1 o altro). | UX-10, §19.3 |
 | Q-11 | In parte risolta il 26/12: sei font del corpo (EDT-04). Restano capilettera, monospazio, sceneggiatura e la verifica delle licenze. | EDT-04, SCR-01, SEC-02 |

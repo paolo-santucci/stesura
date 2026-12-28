@@ -7,7 +7,7 @@
 
 use super::Manuscript;
 use crate::document::model::{Block, Inline, PlaceholderId};
-pub use crate::document::model::{Mark, ParagraphStyle};
+pub use crate::document::model::{Mark, ParagraphStyle, ScriptElement, TitleField};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::ops::Range;

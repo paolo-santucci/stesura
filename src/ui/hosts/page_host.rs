@@ -35,6 +35,8 @@ pub(in crate::ui) struct PageText {
     pub(in crate::ui) book: Rc<dyn Fn() -> Option<Manuscript>>,
     /// The tag of the book's language, such as `it-IT`.
     pub(in crate::ui) language: String,
+    /// The book is a screenplay.
+    pub(in crate::ui) is_script: bool,
     /// Copies the selection, and cuts it for `true`; `false` when the text has to
     /// be copied in the plain way.
     pub(in crate::ui) copy: Rc<dyn Fn(bool) -> bool>,

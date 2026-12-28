@@ -308,7 +308,7 @@ impl PagedView {
         let theme = PageTheme::current();
         imp.theme.set(theme);
         imp.spread.set(spread);
-        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
+        let page = page_size(theme, text.is_script);
         let context = view.create_pango_context();
         let typesetter = Typesetter::new(context, theme, page, &text.language);
         let pages = RefCell::new(BookPages::new(typesetter));
@@ -376,7 +376,7 @@ impl PagedView {
     fn take_look(&self) {
         let theme = PageTheme::current();
         self.imp().theme.set(theme);
-        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
+        let page = page_size(theme, self.text().is_script);
         self.pages().borrow_mut().set_look(theme, page);
         self.forget_heads();
         self.mark_stale();
@@ -1115,6 +1115,18 @@ impl PagedView {
             glib::ControlFlow::Continue
         });
         imp.blink.replace(Some(source));
+    }
+}
+
+/// The page of the text in the look of the moment: of the shape the author chose, or of
+/// US Letter paper for a screenplay.
+fn page_size(theme: PageTheme, is_script: bool) -> PageSize {
+    let settings = look::current().library;
+    let width = f64::from(theme.page_width);
+    if is_script {
+        PageSize::typed(width, settings.script)
+    } else {
+        PageSize::new(width, settings.format)
     }
 }
 

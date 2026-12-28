@@ -97,7 +97,7 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
     for (index, block) in layout.blocks.iter().enumerate() {
         let name = match block.kind {
             BlockKind::Paragraph(_) if layout.kind.is_centred() => CENTRED,
-            BlockKind::Paragraph(ParagraphStyle::Flush) => FLUSH,
+            BlockKind::Paragraph(ParagraphStyle::Flush | ParagraphStyle::Script(_)) => FLUSH,
             BlockKind::Paragraph(ParagraphStyle::Body) if block.opens_section => INDENT_NONE,
             BlockKind::Paragraph(ParagraphStyle::Body) => INDENT,
             BlockKind::StanzaLine { .. } => POETRY,

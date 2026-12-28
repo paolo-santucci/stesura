@@ -16,7 +16,7 @@ use crate::ui::box_frame;
 use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
-use crate::ui::page_theme::{self, Color, PageTheme, BODY_LINE_HEIGHT, BOX_EDGE, BOX_PAD_Y};
+use crate::ui::page_theme::{self, Color, PageTheme, BOX_EDGE, BOX_PAD_Y};
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::unit_focus::UnitRow;
 
@@ -136,6 +136,16 @@ impl PagedView {
                     piece,
                     start,
                     &selection,
+                );
+            }
+            for remark in pages.remarks(page) {
+                let place = pages.typesetter().place_of(remark);
+                paint_typed(
+                    snapshot,
+                    number_ink,
+                    pages.typesetter(),
+                    &remark.text,
+                    place,
                 );
             }
             if let Some((own, endnotes)) = pages.endnotes(page) {
@@ -287,8 +297,8 @@ impl PagedView {
         if cut {
             let (top, _) = piece.line_box(piece.lines.start);
             let (last, height) = piece.line_box(piece.lines.end - 1);
-            let margin = typesetter.page().margin;
-            let area = rect(-margin, top, right + 2.0 * margin, last + height - top);
+            let (before, after) = typesetter.page().sides;
+            let area = rect(-before, top, before + right + after, last + height - top);
             snapshot.push_clip(&area);
         }
         snapshot.save();
@@ -406,8 +416,11 @@ impl PagedView {
         };
         // The line is higher than its letters: the caret is as high as these. Lower
         // lines, as in a box, have smaller letters.
-        let letters = self.pages().borrow().typesetter().letter_height() / BODY_LINE_HEIGHT;
-        let letters = letters / theme.body_px * area.height;
+        let letters = {
+            let pages = self.pages().borrow();
+            let typesetter = pages.typesetter();
+            typesetter.letter_height() / typesetter.line_height() * area.height
+        };
         let height = letters.min(area.height);
         let width = (CARET_WIDTH * desk.scale()).max(1.0);
         let top = area.y + (area.height - height) / 2.0;
@@ -522,11 +535,23 @@ fn paint_chip(
     }
 }
 
-/// Paints the number of a page in the middle of its bottom margin.
+/// Paints `text` at `(x, y)` of the page of a screenplay, in its type.
+fn paint_typed(
+    snapshot: &gtk::Snapshot,
+    ink: Color,
+    typesetter: &Typesetter,
+    text: &str,
+    (x, y): (f64, f64),
+) {
+    snapshot.save();
+    snapshot.translate(&graphene::Point::new(x as f32, y as f32));
+    snapshot.append_layout(&typesetter.typed(text), &gdk_colour(ink));
+    snapshot.restore();
+}
+
+/// Paints the number of a page in its margin.
 fn paint_number(snapshot: &gtk::Snapshot, ink: Color, typesetter: &Typesetter, number: usize) {
-    let layout = typesetter.page_number(number);
-    let page = typesetter.page();
-    let y = page.body_height() + (page.margin - pixels(layout.size().1)) / 2.0;
+    let (layout, y) = typesetter.page_number(number);
     snapshot.save();
     snapshot.translate(&graphene::Point::new(0.0, y as f32));
     snapshot.append_layout(&layout, &gdk_colour(ink));

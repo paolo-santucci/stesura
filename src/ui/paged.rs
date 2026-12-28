@@ -14,6 +14,7 @@
 //! | `typeset` | the lines of a paragraph, set with Pango |
 //! | `footnotes` | the footnotes after the last line of a chapter |
 //! | `chapter`, `book` | the pages of a chapter and of the book |
+//! | `script` | the lines and the pages of a screenplay |
 //! | `view` | the widget: its state, layout, scroll and headings |
 //! | `sketches` | the sketches of the sections, over the text |
 //! | `draw`, `input`, `pointer`, `compose`, `accessible` | what the widget does |
@@ -28,6 +29,7 @@ mod footnotes;
 mod geometry;
 mod input;
 mod pointer;
+mod script;
 mod sketches;
 mod typeset;
 mod view;

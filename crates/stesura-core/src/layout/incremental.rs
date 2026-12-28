@@ -106,6 +106,18 @@ impl Pagination {
         })
     }
 
+    /// The layout of `lines` that another engine placed on pages `body` high: the lines
+    /// of a screenplay. They are in text order, and no line is on an earlier page than
+    /// the one before it.
+    #[must_use]
+    pub fn placed(lines: Vec<PlacedLine>, body: i32) -> Self {
+        let reuse = Reuse {
+            placed: lines.len(),
+            ..Reuse::default()
+        };
+        Self { body, lines, reuse }
+    }
+
     /// The lines in text order.
     #[must_use]
     pub fn lines(&self) -> &[PlacedLine] {

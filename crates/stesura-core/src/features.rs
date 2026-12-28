@@ -26,6 +26,8 @@ mod more_exports;
 mod page_views;
 #[cfg(feature = "poetry")]
 mod poetry;
+#[cfg(feature = "screenplay")]
+mod screenplay;
 #[cfg(feature = "vim-keys")]
 mod vim_keys;
 
@@ -46,6 +48,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     focus_mode::DESCRIPTOR,
     #[cfg(feature = "more-exports")]
     more_exports::DESCRIPTOR,
+    #[cfg(feature = "screenplay")]
+    screenplay::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
     litrpg::DESCRIPTOR,
     #[cfg(feature = "vim-keys")]
@@ -65,6 +69,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "litrpg",
     feature = "page-views",
     feature = "poetry",
+    feature = "screenplay",
     feature = "vim-keys"
 ))]
 const fn translatable(msgid: &'static str) -> &'static str {
@@ -350,6 +355,7 @@ mod tests {
         feature = "litrpg",
         feature = "page-views",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     )))]
     #[test]
@@ -377,6 +383,7 @@ mod tests {
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
             ("more-exports", cfg!(feature = "more-exports")),
+            ("screenplay", cfg!(feature = "screenplay")),
             ("litrpg", cfg!(feature = "litrpg")),
             ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),

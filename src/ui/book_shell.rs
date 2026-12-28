@@ -17,7 +17,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
-use stesura_core::storage::{DeviceSettings, Library};
+use stesura_core::storage::{BookFormat, DeviceSettings, Library};
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
 use super::book_commands::BookCommands;
@@ -393,6 +393,7 @@ fn page_text(
     PageText {
         buffer: editor.view().buffer(),
         language: editor.session().borrow().manifest().book.language.clone(),
+        is_script: editor.session().borrow().manifest().book.format == BookFormat::Screenplay,
         // The session is borrowed while it changes the text; a layout that asks
         // then has to ask again later.
         book: Rc::new(move || {

@@ -37,6 +37,7 @@ pub use crate::document::{
 pub use footnotes::{Footnote, FootnoteIndex};
 pub use layout::{
     BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
+    ScriptElement, TitleField,
 };
 pub use loose::LooseOutline;
 pub use outline::{OutlineChapter, OutlineSection, PageSketch, SceneHead, SectionPlace};

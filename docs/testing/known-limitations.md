@@ -5,7 +5,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 ## Before you start
 
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
-- **ARM computers have no Preview and no PDF.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
+- **ARM computers have no Preview and no PDF, and so no Paperback for KDP and no Email Draft to Myself.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
 - **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints, Footnotes and More Exports are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
 - **Seven pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode, Goals and Sprints, Footnotes, and the loose cards and pasted outlines of the Corkboard (M14), and Import From NEO… in the New menu of the library (M15), with the goals and the daily words, tried on invented libraries only; Import Manuscript… in the same menu; and More Exports, with Import Chapters… in the main menu of a book. No document saved by Word itself was tried. The import from NEO does not write in the NEO library. A book already imported is not changed by a second import.
@@ -38,7 +38,10 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
-| Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. Manuscript Format, Paperback for KDP and Email Draft are not there yet. |
+| Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. |
+| Paperback for KDP | The sizes and the margins are those that Amazon publishes, read in December 2026 through a web search and not on its pages. No file was uploaded to KDP and no book was printed. A book of fewer than 24 pages is refused, as KDP does. |
+| Paperback and Manuscript Format | The words that Stesura adds, such as "by", END and the fiction notice, are in the language of the interface, not in that of the book. |
+| Email Draft to Myself | The message was opened through a portal made for the test, not in a real mail application. Where the desktop cannot attach a file, the author saves the PDF and attaches it. The fingerprint shows that a text is the same; it is no legal proof of a date. |
 | Interface | Its language is that of the system; the choice comes with M15. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 

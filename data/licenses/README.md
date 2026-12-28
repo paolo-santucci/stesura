@@ -9,6 +9,7 @@ What the Flatpak of Stesura contains besides its own code, and under which licen
 | Rust standard library, in both programs | the pinned toolchain; for Typst the one of its release | MIT or Apache-2.0, copyright the Rust Project contributors | the two licences are in `crates.txt`; source at <https://github.com/rust-lang/rust> |
 | Spelling dictionaries, inside `stesura` | see `dictionaries/README.md` | GPL-3.0, MIT and BSD style, LGPL 2.1 | folder `dictionaries` |
 | Page fonts: Gelasio, Libre Baskerville, Source Serif 4, Jost, Stesura Quattro (from iA Writer Quattro), Libre Bodoni, IBM Plex Mono | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
+| Manuscript fonts: Liberation Serif, Courier Prime | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
 | Cover fonts: Abril Fatface, Anton, Bebas Neue, Cinzel, Josefin Sans, Oswald, Playfair Display | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
 | The generated covers, a port of `covers.js` of NEO | `paolo-santucci/neo` at `f559fd1` | MIT, copyright 2026 Hugh Howey | `neo.txt` |
 | Page fonts: TeX Gyre Pagella and Chorus | see `fonts/README.md` | GUST Font License | folder `fonts` |

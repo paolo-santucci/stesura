@@ -365,7 +365,7 @@ mod tests {
         let plain = as_plain_text(&text);
         assert!(plain.contains("You stopped the import."));
         assert!(plain.contains("\nLa notte (1,240 words)\n- Words: 1,240\n"));
-        assert!(plain.contains("- Il film: Stesura cannot open screenplays yet."));
+        assert!(plain.contains("- Il film: It is kept in the folder “imported” of the library."));
         assert!(plain.contains("- Words Added to the Spelling: 2\n"));
     }
 }

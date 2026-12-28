@@ -278,10 +278,6 @@ pub(super) fn words_label(words: u64) -> String {
 }
 
 /// "8 pages", of a screenplay.
-#[cfg_attr(
-    not(feature = "screenplay"),
-    allow(dead_code, reason = "only a screenplay counts its pages")
-)]
 pub(super) fn pages_label(pages: usize) -> String {
     let plural_count = u32::try_from(pages).unwrap_or(u32::MAX);
     ngettext("{count} page", "{count} pages", plural_count).replace("{count}", &pages.to_string())

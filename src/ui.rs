@@ -138,6 +138,7 @@ mod save_banner;
 mod scene_lengths;
 #[cfg(feature = "screenplay")]
 mod screenplay;
+mod script_export;
 mod section_pane;
 mod sections_face;
 mod selection_rows;

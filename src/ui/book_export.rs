@@ -14,17 +14,16 @@ use std::rc::{Rc, Weak};
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
-use stesura_core::export::{
-    CancelFlag, Composition, Destination, DocumentFormat, ExportError, Typst,
-};
+use stesura_core::export::{CancelFlag, Destination, DocumentFormat, ExportError, Typst};
+use stesura_core::page_kind::ChapterKind;
 use stesura_core::storage::{DeviceSettings, LastExport};
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
 use super::cover::{Cover, CoverText};
 use super::export_format::{ExportFormat, FormatItem};
-use super::output_tools::{publication, Scope};
-use super::{chapter_label, error_text, export_dialog, output_text};
+use super::output_tools::{Printable, Scope};
+use super::{chapter_label, error_text, export_dialog, output_text, script_export};
 
 /// Distance of the progress from the bottom of the desk, over the corner status.
 const PROGRESS_BOTTOM: i32 = 3 * DESK_LABEL_MARGIN;
@@ -146,7 +145,10 @@ impl BookExport {
         };
         let manuscript = session.manuscript();
         let mut chapters = manuscript.chapters().iter();
-        let is_story = chapters.any(|own| own.id() == chapter && own.kind().tells_story());
+        let is_story = chapters.any(|own| {
+            let kind = own.kind();
+            own.id() == chapter && kind.tells_story() && kind != ChapterKind::Screenplay
+        });
         let has_text = manuscript.chapter_len(chapter).is_ok_and(|len| len > 0);
         self.actions
             .chapter
@@ -183,11 +185,17 @@ impl BookExport {
             return;
         };
         let last = self.remembered();
+        let is_script = editor.session().borrow().manuscript().is_screenplay();
+        let formats = if is_script {
+            script_export::formats(self.typst.is_some())
+        } else {
+            editor.page().hosts.formats.items()
+        };
         let weak = Rc::downgrade(self);
         let dialog = export_dialog::build(
-            &action_title(scope),
+            &action_title(scope, is_script),
             &subject,
-            &editor.page().hosts.formats.items(),
+            &formats,
             last.format.as_deref(),
             move |format| {
                 if let Some(this) = weak.upgrade() {
@@ -243,7 +251,10 @@ impl BookExport {
         filter.add_mime_type(format.format.media_type());
         filter.add_suffix(format.format.extension());
         let chooser = gtk::FileDialog::builder()
-            .title(action_title(scope))
+            .title(action_title(
+                scope,
+                editor.session().borrow().manuscript().is_screenplay(),
+            ))
             .accept_label(gettext("Export"))
             .initial_name(Self::suggested_name(
                 &editor,
@@ -288,7 +299,7 @@ impl BookExport {
         if self.running.borrow().is_some() {
             return;
         }
-        let Some(text) = publication(&editor, scope) else {
+        let Some(text) = Printable::of(&editor, scope) else {
             self.fail(
                 (scope, format),
                 gettext("This chapter is no longer in the book."),
@@ -309,19 +320,24 @@ impl BookExport {
         );
 
         let typst = self.typst.clone();
-        let run = gio::spawn_blocking(move || match (format.format, typst) {
-            (ExportFormat::Pdf, Some(typst)) => typst
-                .export_pdf(&Composition::new(&text), &destination, &cancel)
+        let run = gio::spawn_blocking(move || match (format.format, typst, &text) {
+            (ExportFormat::Pdf, Some(typst), _) => typst
+                .export_pdf(&text.composition(), &destination, &cancel)
                 .map(|_| ()),
-            // Only offered where there is a compiler.
-            (ExportFormat::Pdf, None) => {
-                Err(ExportError::Start(std::io::ErrorKind::NotFound.into()))
-            }
-            (ExportFormat::Document(document), _) => {
+            (ExportFormat::Document(document), _, Printable::Book(book)) => {
                 let cover = cover.map(|cover| cover.save_to_png_bytes());
                 document
-                    .export(&text, cover.as_deref(), &destination, &cancel)
+                    .export(book, cover.as_deref(), &destination, &cancel)
                     .map(|_| ())
+            }
+            (ExportFormat::Script(own), _, Printable::Script(script)) => {
+                own.export(script, &destination, &cancel).map(|_| ())
+            }
+            // The PDF is only offered where there is a compiler, and a format only for
+            // the kind of text that it is for.
+            (ExportFormat::Pdf, None, _)
+            | (ExportFormat::Document(_) | ExportFormat::Script(_), ..) => {
+                Err(ExportError::Start(std::io::ErrorKind::NotFound.into()))
             }
         });
         // Keeps the process until the file is written, or the compiler is gone and its files with it.
@@ -483,8 +499,9 @@ impl BookExport {
 }
 
 /// The title of the dialog and of the file chooser.
-fn action_title(scope: Scope) -> String {
+fn action_title(scope: Scope, is_script: bool) -> String {
     match scope {
+        Scope::Book if is_script => gettext("Export Screenplay"),
         Scope::Book => gettext("Export Book"),
         Scope::Chapter(_) => gettext("Export Chapter"),
     }

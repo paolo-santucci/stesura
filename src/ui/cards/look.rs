@@ -36,7 +36,7 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .scene .card-head {{\n  margin: 0;\n  padding: 8px 12px;\n  background-color: {sheet};\n}}\n\
          .page-surface .scene .card-title, .page-surface .scene .outline-title {{\n  \
          font-family: \"{typed}\";\n  font-size: 0.78em;\n}}\n\
-         .page-surface .card-cast {{\n  padding: 6px 12px 0;\n  font-size: 0.78em;\n  color: {secondary};\n}}\n\
+         .page-surface .card-cast {{\n  padding: 6px 12px 0;\n  font-size: 0.82em;\n  color: {secondary};\n}}\n\
          .page-surface .book-card .sketch, .page-surface .book-card .sketch text, .page-surface .book-card .sketch-prompt {{\n  \
          color: {secondary};\n}}\n\
          .page-surface .book-card:focus-within {{\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}}\n\

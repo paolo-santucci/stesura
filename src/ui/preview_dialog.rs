@@ -16,11 +16,10 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
-use stesura_core::export::{
-    CancelFlag, Composition, ExportError, Publication, RenderedPages, Typst,
-};
+use stesura_core::export::{CancelFlag, Composition, ExportError, RenderedPages, Typst};
 
 use super::output_text;
+use super::output_tools::Printable;
 
 /// Pages drawn in one run.
 const WINDOW: usize = 24;
@@ -49,7 +48,7 @@ pub(super) struct PreviewDialog {
     kept: adw::Banner,
     app: gio::Application,
     typst: Typst,
-    book: Arc<Publication>,
+    book: Arc<Printable>,
     /// Built by the first run and used again by the others.
     composition: RefCell<Option<Arc<Composition>>>,
     /// The page on screen, from 1.
@@ -85,7 +84,7 @@ impl PreviewDialog {
     /// Builds the preview of `book`. `export` runs after the Export… button has
     /// closed it.
     pub(super) fn new(
-        book: Publication,
+        book: Printable,
         typst: Typst,
         app: &gio::Application,
         export: impl Fn() + 'static,
@@ -97,7 +96,7 @@ impl PreviewDialog {
         picture.add_css_class("page-sheet");
         // Gives the picture the shape of a page, so that its edge is the page's.
         let sheet = gtk::AspectFrame::builder()
-            .ratio((1.0 / book.settings.format.height_ratio()) as f32)
+            .ratio((1.0 / book.height_ratio()) as f32)
             .obey_child(false)
             .child(&picture)
             .margin_top(PAGE_MARGIN)
@@ -348,7 +347,7 @@ impl PreviewDialog {
         let (typst, book) = (self.typst.clone(), self.book.clone());
         let ready = self.composition.borrow().clone();
         let run = gio::spawn_blocking(move || {
-            let composition = ready.unwrap_or_else(|| Arc::new(Composition::new(&book)));
+            let composition = ready.unwrap_or_else(|| Arc::new(book.composition()));
             let pages = typst.render_pages(&composition, window * WINDOW + 1, WINDOW, &cancel);
             (composition, pages)
         });

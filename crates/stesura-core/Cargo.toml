@@ -39,10 +39,6 @@ more-exports = []
 # Vim keys (EDT-09): what each key means in each mode.
 vim-keys = []
 
-[[example]]
-name = "read_aloud"
-required-features = ["read-aloud"]
-
 [dependencies]
 serde.workspace = true
 toml.workspace = true

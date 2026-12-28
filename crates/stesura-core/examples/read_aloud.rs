@@ -1,6 +1,6 @@
 //! Says a few sentences with a voice of this computer, to try the speech service:
 //!
-//!     cargo run -p stesura-core --features read-aloud --example read_aloud -- it "Ciao." "Due."
+//!     cargo run -p stesura-core --example read_aloud -- it "Ciao." "Due."
 
 use std::time::Duration;
 use stesura_core::speech::{voice_for, Speaker, SpeechError, Speed, Spoken};

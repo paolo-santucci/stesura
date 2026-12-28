@@ -37,6 +37,11 @@ impl LibraryState {
     pub fn features_mut(&mut self) -> &mut FeatureStates {
         &mut self.features
     }
+
+    /// Whether the state was read from a file, or written to one.
+    pub(super) fn is_stored(&self) -> bool {
+        self.baseline.is_some()
+    }
 }
 
 /// The accepted and written shape of the file. An unknown top-level key is refused.

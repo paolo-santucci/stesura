@@ -3225,3 +3225,32 @@ Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, L
 **Evidence.** HTML renders, checked by eye on contact sheets before the owner saw them. They are not screens of the application: each lane still records its own mockup check.
 
 **Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.
+
+## Milestone 14: switches for Poetry and Chapter Notes Pages (2026-12-27)
+
+Requirement IDs: OPT-01, OPT-03, MOD-01 to MOD-06, NOT-01, EDT-03 (the command, not its key). First part of wave 14-2. The owner decided on 26 December that both, which every book had, become features to turn on, as in NEO: on in a library that exists, off in a new one.
+
+**What the author sees.**
+- Preferences, Features has two more rows, Chapter Notes Pages and Poetry, with the texts of mockup 21.
+- Poetry off: the Format menu has no Poetry entry. Verse already written stays verse on the page, in the file and in the PDF, and Body Paragraph still turns it into prose.
+- Chapter Notes Pages off: the Notes view shows the notes of the book. A chapter that has notes keeps its page, and Go To still lists every note, so nothing written is out of reach. An author who deletes the last letter stays on the page until they leave it. The short sketch of a chapter row is not part of the feature.
+
+**Which library is new.** The first time a build with the switch opens a library, `Library::settle_features` gives each of the two a flag when `library.toml` has none: on when the library has a `library.toml` or anything in `books/`, off otherwise. The flag is stored at once, because after its first book a new library looks like an old one. A choice of the author is never changed, and a damaged file is not written. The list of these features is closed (`ONCE_ALWAYS_ON`): a feature that is new to the author stays off everywhere.
+
+**Structure.** Cargo features `poetry` and `chapter-notes` in both crates. Each module only makes an offer to a host of its own (`look`, `note-pages`); the command and the view stay in the shell, because they write the book. A build without the modules has neither the command nor the page of a chapter without notes. The test bundle has both.
+
+**Mockups.** Captured with `tests/capture_mockups.py` under Xvfb at 1440 x 900, dark, debug build with the modules of the bundle.
+- 21: the two rows match in name, description and control. `CANON GAP` in bible 6.9: the groups (Planning, Writing), All Features and the line under the title are still absent, as decided for the first module (OQ-09).
+- 14: unchanged with the module on; the gaps of Milestone 7 stay (headings and lists, the button to the notes of the book). `CANON GAP` in bible 6.7: no mockup shows the view with the module off.
+- 12: the main menu is unchanged. The open Format submenu was not captured; the smoke checks its entries and their order.
+
+**Tests.** New unit tests in `storage/settled_features.rs`, two of which failed before the rule existed. New window smokes `src/ui/smoke/poetry.rs` and `src/ui/smoke/chapter_notes.rs`, written together with the code and so not seen to fail first; leaving the Poetry action always on, or not looking at the notes already written, makes the smoke fail. New parts `poetry` and `chapter-notes` of the keyboard smoke, two CI jobs, two golden files.
+
+**Evidence.** Development container, debug builds, synthetic data: core tests 1,355 (default) and 1,369 (all features), application tests 474 and 548; Clippy with `-D warnings` for the default build, each new feature and all features; rustfmt; the Python contract tests; the application smoke of the default build, `poetry`, `chapter-notes`, `fixture` and the seven modules of the bundle; the keyboard smoke of the first three and of the last. After joining `main` (the goals from NEO) the smoke of the bundle and the contract tests were repeated. CI is on the pull request.
+
+**Limits.**
+- The smoke of a build with `--all-features` stops at a check of the fixture that counts its own two actions and finds the one of Footnotes too. No CI job makes that run, and it is older than this change.
+- Ctrl+Shift+Enter for a poetry paragraph (EDT-03) is still not bound.
+- Not tried on real GNOME or with Orca.
+
+**Next step.** The rest of wave 14-2: Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.

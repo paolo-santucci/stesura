@@ -12,6 +12,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "Chapter Notes Pages"
+msgstr "Pagine di note dei capitoli"
+
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "A notes page for each chapter"
+msgstr "Una pagina di note per ogni capitolo"
+
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
 msgstr "Note a piè di pagina"
@@ -48,6 +56,14 @@ msgstr "Viste a pagine"
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Write on single or facing pages, with page numbers"
 msgstr "Scrivi su pagine singole o affiancate, con i numeri di pagina"
+
+#: crates/stesura-core/src/features/poetry.rs src/ui/accelerators.rs
+msgid "Poetry"
+msgstr "Poesia"
+
+#: crates/stesura-core/src/features/poetry.rs
+msgid "Verse paragraphs that keep their line breaks"
+msgstr "Paragrafi in versi che mantengono gli a capo"
 
 #: src/ui/about_dialog.rs
 msgid ""
@@ -114,10 +130,6 @@ msgstr "Barrato"
 #: src/ui/accelerators.rs
 msgid "Flush Paragraph"
 msgstr "Paragrafo senza rientro"
-
-#: src/ui/accelerators.rs
-msgid "Poetry"
-msgstr "Poesia"
 
 #: src/ui/accelerators.rs
 msgid "Body Paragraph"

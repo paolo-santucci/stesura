@@ -29,6 +29,8 @@ focus-mode = []
 # LitRPG boxes (EDT-10): only the entry of the Features page; the boxes are always part
 # of the document.
 litrpg = []
+# More Exports (EXP-01): Markdown, a web page and plain text.
+more-exports = []
 # Vim keys (EDT-09): what each key means in each mode.
 vim-keys = []
 

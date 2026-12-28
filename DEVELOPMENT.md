@@ -3283,6 +3283,82 @@ Requirement IDs: OPT-01, OPT-03, MOD-01 to MOD-06, NOT-01, EDT-03 (the command, 
 
 **Next step.** The rest of wave 14-2: Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
 
+## Milestone 15-C, first part: the formats and Export Chapter… (2026-12-27)
+
+Requirement IDs: EXP-01 and TIT-04 in the core, EXP-02 in the window as PDF, EXP-08 for the module More Exports in the core. Closes G-28. What an author can do now is export one chapter as PDF. **EPUB, Word, Markdown, HTML and TXT cannot be reached from the window yet**: no approved mockup shows where the format is chosen.
+
+**One input for every format.** `export/publication.rs` has `Publication`: a book or one chapter, with the words of its headings. `Composition::new` takes it instead of five arguments. `DocumentFormat` in `export/document.rs` writes the other formats, through the same guarded write as the PDF: whole or not at all, never over a file nobody agreed to replace, nothing after Cancel.
+
+**What leaves the book is decided in one place.** `export/printed.rs` turns the pages into pieces that have no room for a placeholder, an anchor, the mark of a section or the attributes of a span, so no writer can let one out. It also numbers the footnotes, drops pages with nothing on them and makes the Contents. Notes and Darlings are not in a chapter and never get there.
+
+| Format | What it is |
+|---|---|
+| EPUB 3 | One file for each page, a navigation document that is also the Contents page, landmarks, accessibility metadata, footnotes as pop-ups, the cover given by the caller. The reader chooses the font; no initials |
+| DOCX | Named styles (Title, Heading 1 and 2, Body Text, First Paragraph, Verse, Scene Break), real footnotes, a Contents field with its entries, page numbers, the body font of the book at 12 pt with 1.5 lines, A4 or Letter by the language |
+| Markdown | The spelling of the files of the book, so that Stesura and Pandoc read it again |
+| HTML | One page that needs no other file |
+| TXT | The words, with the footnotes under each chapter |
+
+The last three are behind the feature `more-exports` of the core. No switch in Preferences names it yet, because it would do nothing. No dependency was added.
+
+**Export Chapter….** The row menu has it after Move Down, on a page of the story with text (mockup 08). It opens the file chooser for a PDF named after the book and the chapter. The PDF has no title page, does not start with a blank page, and the chapter keeps its number. `book.typ` has two new parameters for this, `title-page` and `breaks`.
+
+**Evidence.** Development container, debug build, synthetic data.
+- `tests/check_exports.py`, new, runs in CI in the job `tests-all-features`: Pandoc 3.15 reads the EPUB, the DOCX, the HTML and the Markdown and finds the words in order, the emphasis and the footnotes; every link in the EPUB and the DOCX leads somewhere; no placeholder, anchor or section mark is in any file. Here EPUBCheck 5.2.1 ran apart on the same kind of book: 0 errors, 0 warnings.
+- LibreOffice 24.2 opened the DOCX and Chromium the HTML; both were looked at. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
+- `tests/check_pdf.py` in its three formats, after the change of the template.
+- After joining `main`: 550 application and 1404 core unit tests with all features. Before it: 1379 core tests without features; Clippy with `-D warnings` for the default and for all features; rustfmt; the application smoke against its golden file, with a new scenario for one chapter; the keyboard smoke, which opens Export Chapter… by keys alone; the Python contract tests of packaging and catalogs.
+- The unit tests of the writers were written together with the code, not seen to fail first. Two failed at their first run because they expected a lone `<` to be escaped; the expectation was wrong, as the codec keeps it.
+
+| Mockup | Result | Notes |
+|---|---|---|
+| 08 | matches | Capture under Xvfb with `tests/capture_mockups.py --only 08`: Export Chapter… stands alone between Move Down and Move to Darlings |
+
+**Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. A test that exports a DOCX and imports it again waits for the import (15-B).
+
+**Next step.** The choice of the format, in the next section.
+
+## Milestone 15-C, second part: the choice of the format (2026-12-28)
+
+Requirement IDs: EXP-01, EXP-02, EXP-08, FR-38. An author can now export the book or one chapter as PDF, EPUB or Word, and with the module More Exports also as Markdown, a web page or plain text. The owner approved mockups 55 and 56 on 2026-12-28.
+
+**One dialog.** `src/ui/export_dialog.rs` asks for the format, then the file chooser opens. The formats are offers of the window: the slot `export` of `BookHosts` takes a `FormatItem` (`src/ui/export_format.rs`), so the dialog names no format and no module. Those of the shell come first, those of modules under "More Formats". `src/ui/pdf_export.rs` is now `src/ui/book_export.rs` and writes any of them, with the same progress, Cancel, toast and banner. Export… in the preview goes straight to the PDF.
+
+**Without Typst** there is no Preview and no PDF row; the other formats stay. Before, both export commands were absent.
+
+**More Exports** is a module with a switch in Preferences, off at first: descriptor in the core, `src/ui/more_exports.rs` in the application, the CI job `smoke-more-exports`, and the bundle. It has no command of its own.
+
+**What is remembered.** The format and the folder of the last export, on this computer, in `export.toml` beside `window.toml` (`storage/export_file.rs`). A damaged file is left alone.
+
+**The cover.** The EPUB of a whole book has the generated cover of the shelf, 1600 by 2400 pixels. It is drawn on the main thread and packed as PNG on the thread of the export. The EPUB of a chapter has none.
+
+**LitRPG boxes.** Joined with their core (pull request 101), the exports read `Block::Litrpg` instead of looking for the fence of a block that is not understood. After joining, 552 application and 1511 core tests passed with every feature; the smoke runs below are from before joining and are repeated by the CI.
+
+**Evidence.** Development container, debug build, synthetic data.
+- The application smoke against its golden file in the plain, fixture and More Exports builds, with new scenarios: the choice of the format and what it remembers, EPUB with the cover and Word, and the three formats of the module with its switch on and off. The keyboard smoke in the same three builds.
+- `tests/reference_tasks.py`: BEN-17, the PDF by keys alone, takes 3 steps of 4.
+- EPUBCheck 5.2.1 on the EPUB that the application wrote, with its cover: 0 errors, 0 warnings. The cover was looked at.
+- The first run of the smoke and of the keyboard smoke failed: a key pressed while the dialog was fading away did nothing. The dialog now counts as closed as soon as it starts to close.
+- After joining `main` with the import: 550 application and 1465 core unit tests with all features, the core tests without features, Clippy with `-D warnings` for the default, for More Exports and for all features, rustfmt, the licence inventory and the Python contract tests.
+
+The mockups are in the next section.
+
+**Seen in the CI.** On `c627c86` the keyboard smoke of Chapter Notes Pages stopped with an X error: `xdotool` was going through the windows while the file chooser closed. The step now looks again until its time limit. The same runs log `gtk_box_remove: assertion 'GTK_IS_BOX (box)' failed`. By its source, the path bar of the GTK 4.22.4 file chooser does this when it is closed while its folder is still being read; no code of Stesura is involved, and the development container did not reproduce it in 19 runs. One of those runs, before the correction, failed and its log was not kept, so its cause is not known; after it, eight whole runs passed. The job `release-keys` failed on the same commit because the window was not ready within 10 seconds of the start; three runs of the same release build passed in the development container.
+
+**Limits.** Under Xvfb the file chooser is that of GTK, not that of the desktop: the folder it proposes inside the Flatpak was not tried. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
+
+**Next step.** 15-D: Manuscript Format, Paperback for KDP and Email Draft to Myself (mockups 73 to 76).
+
+## Milestone 15 mockup check: exporting (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py` in the development container: Xvfb, 1440 x 900, compared by eye. 55 is a build without modules, 56 one with the modules of the bundle. The accent is that of the system, and the book is the synthetic one of the script.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 08 | matches | Judged for Export Chapter… only, which stands alone between Move Down and Move to Darlings. Captured on 2026-12-27, before the dialog, which does not change the menu |
+| 55 | matches | Rows, texts, buttons and order. The note under the list stands a little lower, at the spacing of `AdwPreferencesPage` |
+| 56 | matches | As 55, with More Formats and its three rows; Word, the last format used, is chosen |
+
 ## Milestone 14: LitRPG boxes and Vim keys, the screens (2026-12-28)
 
 Requirement IDs: EDT-10, EDT-09, NAT-02, KEY-01, KEY-06, MOD-01 to MOD-07, OPT-01, OPT-03. Second half of these two parts of wave 14-2, after the core (PR 101). Both modules are off until the author turns them on.
@@ -3304,7 +3380,7 @@ Requirement IDs: EDT-10, EDT-09, NAT-02, KEY-01, KEY-06, MOD-01 to MOD-07, OPT-0
 
 **Tests.** New window smokes `smoke/litrpg.rs` and `smoke/vim_keys.rs`, new parts `litrpg` and `vim-keys` of the keyboard smoke with real key presses, two CI jobs, two golden files, unit tests beside the new modules. The smokes were written with the code; that of the Vim keys failed first on the Undo of a paste, on a hit of Find taken for a selection and on the list of keys, and each was a real defect.
 
-**Evidence.** Development container, debug builds, synthetic data: core tests 1,443 (default) and 1,477 (all features), application tests 481 and 559; Clippy with `-D warnings` for the default build, each module and all features; rustfmt; the Python contract tests; the application smoke and the keyboard smoke of `litrpg`, of `vim-keys` and of the nine modules of the bundle. CI is on the pull request.
+**Evidence.** Development container, debug builds, synthetic data: core tests 1,443 (default) and 1,477 (all features), application tests 481 and 559; Clippy with `-D warnings` for the default build, each module and all features; rustfmt; the Python contract tests; the application smoke and the keyboard smoke of `litrpg`, of `vim-keys` and of the nine modules of the bundle, in English and in Italian. After joining `main` (the export of books) the runs were repeated with ten modules: 1,514 core and 560 application tests with all features. CI is on the pull request.
 
 **Limits.**
 - Text that an input method or an on-screen keyboard commits without a key is not stopped in Normal mode.

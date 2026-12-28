@@ -65,6 +65,8 @@ goals = ["stesura-core/goals"]
 litrpg = ["stesura-core/litrpg"]
 # Vim keys on the page (EDT-09). Shipped, off until enabled.
 vim-keys = ["stesura-core/vim-keys"]
+# More Exports (EXP-01): Markdown, web page and plain text. Shipped, off until enabled.
+more-exports = ["stesura-core/more-exports"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

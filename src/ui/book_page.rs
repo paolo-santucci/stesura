@@ -66,6 +66,7 @@ pub(super) fn build(
         faces: OfferHost::new(),
         sections: OfferHost::new(),
         footnotes: OfferHost::new(),
+        formats: OfferHost::new(),
         looks: OfferHost::new(),
         note_pages: OfferHost::new(),
         aids: AidHost::default(),

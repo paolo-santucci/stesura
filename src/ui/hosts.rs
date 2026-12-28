@@ -21,6 +21,7 @@ pub(super) mod slots;
 pub(super) mod status_host;
 pub(super) mod view_host;
 
+use super::export_format::FormatItem;
 use super::footnote_face::FootnoteItem;
 use super::look_face::LookItem;
 use super::note_pages_face::NotePagesItem;
@@ -32,8 +33,8 @@ use menu_host::{MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    AID_HOST, FOOTNOTE_HOST, LOOK_HOST, MAIN_MENU_HOST, MARGIN_HOST, NOTE_PAGES_HOST, PAGE_HOST,
-    ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
+    AID_HOST, EXPORT_HOST, FOOTNOTE_HOST, LOOK_HOST, MAIN_MENU_HOST, MARGIN_HOST, NOTE_PAGES_HOST,
+    PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
 };
 use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
@@ -79,6 +80,8 @@ pub(super) enum HostItem {
     Sections(SectionsItem),
     /// A way to write a footnote; slot `footnote`.
     Footnote(FootnoteItem),
+    /// A format a book is exported in; slot `export`.
+    Format(FormatItem),
     /// A look of the paragraphs with a command; slot `look`.
     Look(LookItem),
     /// A page of notes for each chapter; slot `note-pages`.
@@ -109,6 +112,8 @@ pub(super) struct HostsReport {
     pub(super) sections: Vec<&'static str>,
     /// The ids of the ways to write a footnote.
     pub(super) footnotes: Vec<&'static str>,
+    /// The ids of the formats a book is exported in.
+    pub(super) formats: Vec<&'static str>,
     /// The ids of the looks whose command a module offers.
     pub(super) looks: Vec<&'static str>,
     /// The ids of the offers of a notes page for each chapter.
@@ -142,6 +147,8 @@ pub(super) struct BookHosts {
     pub(super) sections: OfferHost<SectionsItem>,
     /// The ways to write a footnote; the first one is used.
     pub(super) footnotes: OfferHost<FootnoteItem>,
+    /// The formats a book is exported in: those of the shell, then those of the modules.
+    pub(super) formats: OfferHost<FormatItem>,
     /// The looks whose command a module offers.
     pub(super) looks: OfferHost<LookItem>,
     /// The offers of a notes page for each chapter.
@@ -154,7 +161,7 @@ pub(super) struct BookHosts {
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `footnote`, `look`, `note-pages`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `footnote`, `export`, `look`, `note-pages`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -182,6 +189,7 @@ impl BookHosts {
             (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
             (FOOTNOTE_HOST, None, HostItem::Footnote(item)) => self.footnotes.add(item),
+            (EXPORT_HOST, None, HostItem::Format(item)) => self.formats.add(item),
             (LOOK_HOST, None, HostItem::Look(item)) => self.looks.add(item),
             (NOTE_PAGES_HOST, None, HostItem::NotePages(item)) => self.note_pages.add(item),
             (AID_HOST, None, HostItem::Aid(aid)) => self.aids.add(aid),
@@ -196,7 +204,7 @@ impl BookHosts {
                 .map_err(|error| Self::full_slot(error, slot)),
             (
                 VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | STATUS_HOST
-                | FOOTNOTE_HOST | LOOK_HOST | NOTE_PAGES_HOST | AID_HOST,
+                | FOOTNOTE_HOST | EXPORT_HOST | LOOK_HOST | NOTE_PAGES_HOST | AID_HOST,
                 None,
                 _,
             ) => Err(wrong_kind()),
@@ -216,6 +224,7 @@ impl BookHosts {
             + self.faces.remove_owner(owner)
             + self.sections.remove_owner(owner)
             + self.footnotes.remove_owner(owner)
+            + self.formats.remove_owner(owner)
             + self.looks.remove_owner(owner)
             + self.note_pages.remove_owner(owner)
             + self.aids.remove_owner(owner)
@@ -233,6 +242,7 @@ impl BookHosts {
             faces: self.faces.ids(),
             sections: self.sections.ids(),
             footnotes: self.footnotes.ids(),
+            formats: self.formats.ids(),
             looks: self.looks.ids(),
             note_pages: self.note_pages.ids(),
             aids: self.aids.ids(),

@@ -478,6 +478,7 @@ When the system trash does not take a deleted book, the book is back on the shel
 | Release notes, donation | Only in `AdwAboutDialog` (UX-10). No "What's new" pop-up. |
 
 <!-- CANON GAP (FR-29, FR-30, Milestone 11): the bible has no preview and does not say where the progress sits beside the save state. Decision: 2026-12-26, assumed. The preview is an `AdwDialog` titled "Preview": one page on the desk with the sheet shadow, a page number field between Previous page and Next page at the bottom, Export… at the start of the header. The progress is an `.osd.toolbar` box right above the corner status, with a spinner, "Exporting…" and Cancel. An export failure is an `AdwBanner` with "Show Details", gone once the details are read or another export starts. A finished export is a toast with Open. -->
+<!-- CANON GAP (EXP-01, EXP-02, EXP-08, Milestone 15-C): mockups 55 and 56 show the choice of the format and not what is around it. Decision: 2026-12-28, assumed: the focus starts on Export…, so Enter alone goes on with the last format; the file chooser has the title of the dialog, proposes "Book – Chapter 3 – Title" for a chapter and opens in the folder of the last export; both are kept on this computer (`export.toml`). The file of one chapter has no title page and the chapter keeps the number it has in the book. Export Chapter… is absent on a page without text, on a page that is not of the story, and while an export runs. The banner says "The book was not exported" or "The chapter was not exported". -->
 <!-- CANON GAP (FR-29, Milestone 11): the bible had no colour for a message on the desk, such as the wait for the preview; the chrome's colour is dark on dark in the light scheme. Decision: 2026-12-26, assumed. `page.desk-ink` (4.1) takes the value of a token that the profile already has. -->
 <!-- Closed on 2026-12-26 (Milestone 13): the PDF and the preview use the body font and the drop cap of 4.3. -->
 <!-- CANON GAP (OQ-M6-14, FR-35, FR-82): 6.8 has no pattern for a refused action. Decision: 2026-12-23, short AdwToast without Undo, announced politely, wording per refusal. -->
@@ -499,7 +500,7 @@ The Page page has these groups, in this order. Every choice takes effect at once
 - Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more.
 - Brighter Interface: Writing and Library; Structure, Notes and Darlings.
 - Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
-- Preview and Export (until lane 15-C: "Preview and PDF"): Chapter Titles Only, which leaves the number out where a chapter has a title.
+- Preview and Export: Chapter Titles Only, which leaves the number out where a chapter has a title.
 
 Body font, drop cap, page size and headings belong to the library (`page.toml`), because the PDF uses them. The others belong to the computer (`page-look.toml`), like the panes, the page layout and the zoom of each layout and view (`window.toml`), which the next book opens with.
 
@@ -507,7 +508,7 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 
 <!-- CANON GAP (OPT-02): no mockup shows the General page or a size of the interface. Decision: 2026-12-26, assumed: five sizes, kept on the computer; the page grows with the interface, as it does with the text size of the system. -->
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
-<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. -->
+<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and Export or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. -->
 <!-- CANON GAP (EDT-08): no mockup shows where the author chooses between paragraph and sentence. Decision: 2026-12-27, assumed: a row Focus Mode above Typewriter Scrolling. The menu turns Focus Mode on with the last choice. -->
 <!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->
 

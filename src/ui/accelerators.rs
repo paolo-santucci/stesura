@@ -206,6 +206,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.export-chapter",
+        accelerators: &[],
+        scope: Scope::Window,
+        label: || gettext("Export Chapter…"),
+        section: Section::Chapters,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.number-by-part",
         accelerators: &[],
         scope: Scope::Window,
@@ -658,6 +666,7 @@ mod tests {
         for (action, label) in [
             ("win.rename-chapter", "Rename"),
             ("win.page-kind", "Page Kind…"),
+            ("win.export-chapter", "Export Chapter…"),
             ("win.new-chapter", "New Chapter"),
             ("win.move-chapter-up", "Move Up"),
             ("win.move-chapter-down", "Move Down"),
@@ -776,6 +785,7 @@ mod tests {
             "win.body-paragraph",
             "win.rename-chapter",
             "win.page-kind",
+            "win.export-chapter",
             "win.number-by-part",
             "win.new-chapter",
             "win.move-chapter-up",
@@ -898,6 +908,7 @@ mod tests {
             "win.poetry",
             "win.body-paragraph",
             "win.page-kind",
+            "win.export-chapter",
             "win.number-by-part",
             "win.split-chapter",
             "win.merge-previous",

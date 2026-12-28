@@ -73,7 +73,7 @@ pub(super) struct BookShell {
     find: Rc<FindTools>,
     navigation: Rc<NavigationActions>,
     /// Absent where Stesura has no compiler for the pages.
-    output: Option<Rc<OutputTools>>,
+    output: Rc<OutputTools>,
     /// The hosts of the page, kept to take the view actions away again.
     hosts: BookHosts,
     // The bridge is kept alive by the buffer's handlers and the controller by the
@@ -237,6 +237,7 @@ impl BookShell {
             let editor = chosen.upgrade();
             editor.is_some_and(|editor| editor.page().hosts.status.open())
         });
+        let device = looks.device().clone();
         hosts.aids.open(AidContext {
             text,
             commands: BookCommands::new(editor),
@@ -247,7 +248,7 @@ impl BookShell {
         });
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
-        let output = OutputTools::install(editor, window, app, show_toast);
+        let output = OutputTools::install(editor, window, app, device, show_toast);
 
         Self {
             edit_actions,
@@ -284,9 +285,7 @@ impl BookShell {
         self.spelling.uninstall(window);
         self.find.uninstall(window);
         self.navigation.uninstall(window, app);
-        if let Some(output) = &self.output {
-            output.uninstall(window);
-        }
+        self.output.uninstall(window);
         self.hosts.views.uninstall_actions(window, app);
         self.hosts.pages.uninstall_action();
         self.hosts.aids.close();
@@ -350,8 +349,8 @@ impl BookShell {
     }
 
     /// Preview and Export…, for the smoke.
-    pub(super) fn output(&self) -> Option<&Rc<OutputTools>> {
-        self.output.as_ref()
+    pub(super) fn output(&self) -> &Rc<OutputTools> {
+        &self.output
     }
 
     /// The navigation actions: pane jumps and the caret memory of the library return.

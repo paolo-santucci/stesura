@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 09:37+0000\n"
+"POT-Creation-Date: 2026-12-28 10:36+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -56,6 +56,14 @@ msgstr "Riquadri LitRPG"
 #: crates/stesura-core/src/features/litrpg.rs
 msgid "Framed system messages and stat boxes in game fiction"
 msgstr "Messaggi di sistema e schede con le statistiche in un riquadro, nella narrativa di gioco"
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "More Exports"
+msgstr "Altre esportazioni"
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "Markdown, web page and plain text beside PDF, EPUB and Word"
+msgstr "Markdown, pagina web e testo semplice oltre a PDF, EPUB e Word"
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -158,6 +166,10 @@ msgstr "Rinomina"
 #: src/ui/accelerators.rs
 msgid "Page Kind…"
 msgstr "Tipo di pagina…"
+
+#: src/ui/accelerators.rs
+msgid "Export Chapter…"
+msgstr "Esporta capitolo…"
 
 #: src/ui/accelerators.rs
 msgid "Restart Chapter Numbers in Each Part"
@@ -281,7 +293,7 @@ msgstr "Schermo intero"
 msgid "Preview"
 msgstr "Anteprima"
 
-#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+#: src/ui/accelerators.rs src/ui/export_dialog.rs src/ui/preview_dialog.rs
 msgid "Export…"
 msgstr "Esporta…"
 
@@ -328,6 +340,79 @@ msgstr "La pagina è stata aggiornata per corrispondere al tuo testo."
 #: src/ui/book_editor.rs
 msgid "The snapshot of the day could not be taken."
 msgstr "Non è stato possibile scattare l’istantanea del giorno."
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show Details"
+msgstr "Mostra dettagli"
+
+#: src/ui/book_export.rs
+msgid "Export"
+msgstr "Esporta"
+
+#: src/ui/book_export.rs
+msgid "Choose a folder on this computer."
+msgstr "Scegli una cartella di questo computer."
+
+#: src/ui/book_export.rs
+msgid "The file chooser could not open."
+msgstr "Non è stato possibile aprire il selettore dei file."
+
+#: src/ui/book_export.rs
+msgid "This chapter is no longer in the book."
+msgstr "Questo capitolo non è più nel libro."
+
+#: src/ui/book_export.rs
+msgid "Exporting…"
+msgstr "Esportazione…"
+
+#: src/ui/book_export.rs
+msgid "Export cancelled. No file was written"
+msgstr "Esportazione annullata. Nessun file è stato scritto"
+
+#: src/ui/book_export.rs
+msgid "“{file}” exported"
+msgstr "“{file}” esportato"
+
+#: src/ui/book_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr "Apri"
+
+#: src/ui/book_export.rs
+msgid "The book was not exported"
+msgstr "Il libro non è stato esportato"
+
+#: src/ui/book_export.rs
+msgid "The chapter was not exported"
+msgstr "Il capitolo non è stato esportato"
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr "Chiudi"
+
+#: src/ui/book_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Try Again"
+msgstr "Riprova"
+
+#: src/ui/book_export.rs
+msgid "Export stopped because the book was closed"
+msgstr "Esportazione interrotta perché il libro è stato chiuso"
+
+#: src/ui/book_export.rs
+msgid "Export Book"
+msgstr "Esporta libro"
+
+#: src/ui/book_export.rs
+msgid "Export Chapter"
+msgstr "Esporta capitolo"
+
+#: src/ui/book_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr "Annulla"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
 #: src/ui/outline_list.rs
@@ -473,7 +558,7 @@ msgid "Language"
 msgstr "Lingua"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/export_dialog.rs src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Annulla"
@@ -1168,6 +1253,38 @@ msgstr ""
 "Questa funzionalità non fa parte di questa versione di Stesura. Non è stato "
 "modificato nulla."
 
+#: src/ui/export_dialog.rs
+msgid "More Formats"
+msgstr "Altri formati"
+
+#: src/ui/export_dialog.rs
+msgid "Notes, placeholders and Darlings stay in Stesura."
+msgstr "Note, segnaposto e Darlings restano in Stesura."
+
+#: src/ui/export_format.rs
+msgid "PDF"
+msgstr "PDF"
+
+#: src/ui/export_format.rs
+msgid "Pages as in the preview, to print or to read"
+msgstr "Pagine come nell’anteprima, da stampare o da leggere"
+
+#: src/ui/export_format.rs
+msgid "EPUB"
+msgstr "EPUB"
+
+#: src/ui/export_format.rs
+msgid "For e-readers and online bookstores"
+msgstr "Per gli e-reader e le librerie online"
+
+#: src/ui/export_format.rs
+msgid "Word Document"
+msgstr "Documento Word"
+
+#: src/ui/export_format.rs
+msgid "To edit, or to send to an editor"
+msgstr "Da modificare o da mandare a un editor"
+
 #: src/ui/failure_text.rs
 msgid ""
 "A file of this book changed outside Stesura. Nothing of your text was "
@@ -1653,6 +1770,30 @@ msgstr "Riquadro LitRPG"
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margine · {chapter}"
+
+#: src/ui/more_exports.rs
+msgid "Markdown"
+msgstr "Markdown"
+
+#: src/ui/more_exports.rs
+msgid "Plain text with marks for italics and headings"
+msgstr "Testo semplice con segni per corsivi e titoli"
+
+#: src/ui/more_exports.rs
+msgid "Web Page"
+msgstr "Pagina web"
+
+#: src/ui/more_exports.rs
+msgid "One HTML file for a browser"
+msgstr "Un solo file HTML per il browser"
+
+#: src/ui/more_exports.rs
+msgid "Plain Text"
+msgstr "Testo semplice"
+
+#: src/ui/more_exports.rs
+msgid "The words only, without formatting"
+msgstr "Solo le parole, senza formattazione"
 
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
@@ -2223,71 +2364,6 @@ msgstr "Inserisci emoji"
 msgid "Dismiss"
 msgstr "Nascondi"
 
-#: src/ui/pdf_export.rs
-msgid "The PDF was not exported"
-msgstr "Il PDF non è stato esportato"
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Show Details"
-msgstr "Mostra dettagli"
-
-#: src/ui/pdf_export.rs
-msgid "PDF documents"
-msgstr "Documenti PDF"
-
-#: src/ui/pdf_export.rs
-msgid "Export to PDF"
-msgstr "Esporta in PDF"
-
-#: src/ui/pdf_export.rs
-msgid "Export"
-msgstr "Esporta"
-
-#: src/ui/pdf_export.rs
-msgid "Choose a folder on this computer."
-msgstr "Scegli una cartella di questo computer."
-
-#: src/ui/pdf_export.rs
-msgid "The file chooser could not open."
-msgstr "Non è stato possibile aprire il selettore dei file."
-
-#: src/ui/pdf_export.rs
-msgid "Exporting…"
-msgstr "Esportazione…"
-
-#: src/ui/pdf_export.rs
-msgid "Export cancelled. No file was written"
-msgstr "Esportazione annullata. Nessun file è stato scritto"
-
-#: src/ui/pdf_export.rs
-msgid "“{file}” exported"
-msgstr "“{file}” esportato"
-
-#: src/ui/pdf_export.rs
-msgctxt "export result"
-msgid "Open"
-msgstr "Apri"
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Close"
-msgstr "Chiudi"
-
-#: src/ui/pdf_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr "Riprova"
-
-#: src/ui/pdf_export.rs
-msgid "Export stopped because the book was closed"
-msgstr "Esportazione interrotta perché il libro è stato chiuso"
-
-#: src/ui/pdf_export.rs
-msgctxt "export progress"
-msgid "Cancel"
-msgstr "Annulla"
-
 #: src/ui/placeholder_tools.rs
 msgid "Resolve"
 msgstr "Risolvi"
@@ -2602,8 +2678,8 @@ msgid "Mark non-breaking spaces and soft hyphens"
 msgstr "Segnala gli spazi non separabili e i trattini facoltativi"
 
 #: src/ui/preferences/page_page.rs
-msgid "Preview and PDF"
-msgstr "Anteprima e PDF"
+msgid "Preview and Export"
+msgstr "Anteprima ed esportazione"
 
 #: src/ui/preferences/page_page.rs
 msgid "Chapter Titles Only"
@@ -3258,6 +3334,13 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgctxt "button"
+#~ msgid "_Export…"
+#~ msgstr "_Esporta…"
+
+#~ msgid "Export to PDF"
+#~ msgstr "Esporta in PDF"
 
 #~ msgctxt "sprint"
 #~ msgid "Words"

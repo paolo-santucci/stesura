@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 09:37+0000\n"
+"POT-Creation-Date: 2026-12-28 10:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -61,6 +61,14 @@ msgstr ""
 
 #: crates/stesura-core/src/features/litrpg.rs
 msgid "Framed system messages and stat boxes in game fiction"
+msgstr ""
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "More Exports"
+msgstr ""
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "Markdown, web page and plain text beside PDF, EPUB and Word"
 msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs
@@ -159,6 +167,10 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Page Kind…"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "Export Chapter…"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -283,7 +295,7 @@ msgstr ""
 msgid "Preview"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+#: src/ui/accelerators.rs src/ui/export_dialog.rs src/ui/preview_dialog.rs
 msgid "Export…"
 msgstr ""
 
@@ -326,6 +338,79 @@ msgstr ""
 
 #: src/ui/book_editor.rs
 msgid "The snapshot of the day could not be taken."
+msgstr ""
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show Details"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Export"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Choose a folder on this computer."
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "The file chooser could not open."
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "This chapter is no longer in the book."
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Exporting…"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Export cancelled. No file was written"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "“{file}” exported"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "The book was not exported"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "The chapter was not exported"
+msgstr ""
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr ""
+
+#: src/ui/book_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Try Again"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Export stopped because the book was closed"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Export Book"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgid "Export Chapter"
+msgstr ""
+
+#: src/ui/book_export.rs
+msgctxt "export progress"
+msgid "Cancel"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
@@ -470,7 +555,7 @@ msgid "Language"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/export_dialog.rs src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -1101,6 +1186,38 @@ msgid ""
 "This feature is not part of this version of Stesura. Nothing was changed."
 msgstr ""
 
+#: src/ui/export_dialog.rs
+msgid "More Formats"
+msgstr ""
+
+#: src/ui/export_dialog.rs
+msgid "Notes, placeholders and Darlings stay in Stesura."
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "PDF"
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "Pages as in the preview, to print or to read"
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "EPUB"
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "For e-readers and online bookstores"
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "Word Document"
+msgstr ""
+
+#: src/ui/export_format.rs
+msgid "To edit, or to send to an editor"
+msgstr ""
+
 #: src/ui/failure_text.rs
 msgid ""
 "A file of this book changed outside Stesura. Nothing of your text was "
@@ -1525,6 +1642,30 @@ msgstr ""
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "Markdown"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "Plain text with marks for italics and headings"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "Web Page"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "One HTML file for a browser"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "Plain Text"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "The words only, without formatting"
 msgstr ""
 
 #: src/ui/neo_import.rs
@@ -2066,71 +2207,6 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: src/ui/pdf_export.rs
-msgid "The PDF was not exported"
-msgstr ""
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Show Details"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "PDF documents"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export to PDF"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Choose a folder on this computer."
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "The file chooser could not open."
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Exporting…"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export cancelled. No file was written"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "“{file}” exported"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgctxt "export result"
-msgid "Open"
-msgstr ""
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Close"
-msgstr ""
-
-#: src/ui/pdf_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgid "Export stopped because the book was closed"
-msgstr ""
-
-#: src/ui/pdf_export.rs
-msgctxt "export progress"
-msgid "Cancel"
-msgstr ""
-
 #: src/ui/placeholder_tools.rs
 msgid "Resolve"
 msgstr ""
@@ -2442,7 +2518,7 @@ msgid "Mark non-breaking spaces and soft hyphens"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
-msgid "Preview and PDF"
+msgid "Preview and Export"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs

@@ -12,6 +12,7 @@ mod before_input;
 mod block_caret;
 mod book_commands;
 mod book_editor;
+mod book_export;
 mod book_lifecycle;
 mod book_page;
 mod book_pane;
@@ -45,6 +46,8 @@ mod embedded_widgets;
 mod enter_controller;
 mod enter_gesture;
 mod error_text;
+mod export_dialog;
+mod export_format;
 mod failure_text;
 mod feature_actions;
 mod feature_modules;
@@ -90,6 +93,8 @@ mod margin_pane;
 mod measure;
 #[cfg(feature = "fixture")]
 mod measure_whole;
+#[cfg(feature = "more-exports")]
+mod more_exports;
 mod navigation_actions;
 mod neo_import;
 mod note_pages_face;
@@ -114,7 +119,6 @@ mod page_theme;
 mod paged;
 mod paragraph_space;
 mod passage_clipboard;
-mod pdf_export;
 mod placeholder_tools;
 #[cfg(feature = "poetry")]
 mod poetry;

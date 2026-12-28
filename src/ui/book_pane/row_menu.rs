@@ -206,7 +206,6 @@ mod tests {
         host.add("export", fixture_entry()).unwrap();
         let ids: Vec<_> = host.sections().iter().map(|(id, _)| *id).collect();
         assert_eq!(ids, ["edit", "order", "export"]);
-        // Export Chapter and Move to Darlings stay absent until their milestone.
         let actions: Vec<_> = items(host.model()).concat();
         assert_eq!(actions.len(), 6);
         assert_eq!(host.remove_owner(Owner::Feature("fixture")), 1);

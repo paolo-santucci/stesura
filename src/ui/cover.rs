@@ -15,6 +15,7 @@ use gtk::{gdk, glib, graphene, gsk, pango};
 use stesura_core::cover::{
     Anchor, Face, Ink, Lettering, Line, Seed, TypeLayout, PADDING, TILE_HEIGHT, TILE_WIDTH,
 };
+use stesura_core::storage::Manifest;
 
 use art::Art;
 
@@ -32,6 +33,18 @@ pub(super) struct CoverText {
     pub(super) seed: Seed,
     pub(super) title: String,
     pub(super) author: String,
+}
+
+impl CoverText {
+    /// What is on the cover of the book of `manifest`.
+    pub(super) fn of_book(manifest: &Manifest) -> Self {
+        let book = &manifest.book;
+        Self {
+            seed: Seed::of_book(book.id, book.cover_seed),
+            title: book.title.clone(),
+            author: book.author.clone().unwrap_or_default(),
+        }
+    }
 }
 
 /// What a cover is drawn from, once it was needed.
@@ -94,6 +107,34 @@ impl Cover {
         let set = cover.imp().text.set(text);
         set.expect("a new cover has no text");
         cover
+    }
+
+    /// The cover as pixels, `width` by `height`, for a file. `renderer` is the one of
+    /// a window on screen. `None` when there is nothing to draw.
+    ///
+    /// The pixels are in memory, so they can be packed on another thread.
+    pub(super) fn picture(
+        &self,
+        renderer: &gsk::Renderer,
+        width: i32,
+        height: i32,
+    ) -> Option<gdk::MemoryTexture> {
+        let snapshot = gtk::Snapshot::new();
+        gdk::prelude::PaintableExt::snapshot(self, &snapshot, width.into(), height.into());
+        let node = snapshot.to_node()?;
+        #[allow(clippy::cast_precision_loss)]
+        let bounds = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
+        let drawn = renderer.render_texture(node, Some(&bounds));
+        let mut download = gdk::TextureDownloader::new(&drawn);
+        download.set_format(gdk::MemoryFormat::R8g8b8a8Premultiplied);
+        let (pixels, stride) = download.download_bytes();
+        Some(gdk::MemoryTexture::new(
+            width,
+            height,
+            gdk::MemoryFormat::R8g8b8a8Premultiplied,
+            &pixels,
+            stride,
+        ))
     }
 }
 

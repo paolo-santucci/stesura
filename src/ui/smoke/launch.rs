@@ -175,7 +175,7 @@ fn wait_until(what: &str, condition: impl Fn() -> bool) {
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.Launch")
+        .application_id("io.github.paolo_santucci.Stesura.Launch")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)?;

@@ -12,6 +12,7 @@ use stesura_core::page_look::PageProfile;
 use super::about_dialog;
 use super::accelerators::SHORTCUTS;
 use super::bookshelf;
+use super::closing;
 use super::error_text;
 use super::hosts::menu_host::{table_entry, MenuEntry};
 use super::hosts::{BookHosts, Books, HostItem, Owner};
@@ -128,6 +129,8 @@ pub(super) fn is_offered(window: &adw::ApplicationWindow, name: &str) -> bool {
         Some(("app", own)) => window
             .application()
             .is_some_and(|app| app.lookup_action(own).is_some()),
+        // GTK gives it to every window and lists it nowhere.
+        _ if name == closing::CLOSE_WINDOW => true,
         _ => false,
     }
 }

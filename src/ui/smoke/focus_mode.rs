@@ -39,7 +39,7 @@ const PARAGRAPH: &str = "Elisa attraversò il ponte prima dell'alba, contando le
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeFocusMode")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeFocusMode")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

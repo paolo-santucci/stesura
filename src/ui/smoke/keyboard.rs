@@ -7,6 +7,7 @@
 
 use super::failure::write_text_intent;
 use crate::ui::accelerators::SHORTCUTS;
+use crate::ui::closing;
 use crate::ui::window::{build_window, Workspace};
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -164,9 +165,10 @@ pub fn run(library_dir: &Path, report_file: &Path) -> Result<(), Box<dyn std::er
         .open(report_file)?;
     SINK.set(Some(file));
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.KeyboardSmoke")
+        .application_id("io.github.paolo_santucci.Stesura.KeyboardSmoke")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
+    closing::install(&app);
     app.connect_activate(move |app| {
         let (window, state) = build_window(app, library.clone());
         observe(&window, &state);

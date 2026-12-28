@@ -34,9 +34,11 @@ use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
 
 use crate::ui::accelerators::{Scope, SHORTCUTS};
+use crate::ui::app_actions::is_offered;
 use crate::ui::book_editor::BookEditor;
 use crate::ui::chapter_actions::ChapterCommand;
 use crate::ui::chapter_label;
+use crate::ui::closing;
 use crate::ui::format_tags::BOLD;
 use crate::ui::selection_rows::text_rows;
 use crate::ui::sheet_geometry::SheetRect;
@@ -68,7 +70,7 @@ pub(super) fn run_all() {
     count_toolkit_warnings();
     runtime_widgets_are_available();
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeContinuous")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeContinuous")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)
@@ -1736,21 +1738,22 @@ fn library_create_and_reentrancy(app: &adw::Application) {
 // S12
 // ---------------------------------------------------------------------------
 
-/// S12: every action of the shortcut table is in the window's action map with
+/// S12: every action of the shortcut table is offered by the window or the application with
 /// the accelerator of the table, nothing outside the milestone is offered, and
 /// the shortcuts dialog opens.
 fn shortcuts_and_actions(app: &adw::Application) {
+    closing::install(app);
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&["uno", "due"]);
     let mut seen: Vec<&str> = Vec::new();
     for entry in SHORTCUTS.iter() {
-        let name = entry.action.strip_prefix("win.").expect("a window action");
+        let (_, name) = entry.action.split_once('.').expect("a scoped action");
         // An optional module adds its actions when it is turned on, and here it is off.
         let is_of_a_module = ["focus-mode", "poetry", "typewriter-scrolling"].contains(&name);
         assert_eq!(
-            rig.window.lookup_action(name).is_some(),
+            is_offered(&rig.window, entry.action),
             !is_of_a_module,
-            "{name} is in the map"
+            "{name} is offered"
         );
         if entry.scope != Scope::BookPane {
             // GTK reports <Primary> as <Control>: compare the parsed forms.

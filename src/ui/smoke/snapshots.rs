@@ -23,7 +23,7 @@ const LINE_BACKUPS: &str = "Backups: a folder of the author, the last one in Pre
 /// On the first failed assertion or toolkit warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeSnapshots")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeSnapshots")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

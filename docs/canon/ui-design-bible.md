@@ -203,6 +203,7 @@ The third view is the Outline of the specification; its name in the interface is
 - F6 / Shift+F6 cycle regions: page → corner status → BOOK → MARGIN → header bar (KEY-02).
 - Esc from any pane or popover returns the caret to where it was (NAT-04).
   <!-- CANON GAP (M12, BEN-18): "any pane" also covers the header, the corner status and the other views of the switcher. A popover, a field, an input method or a drag that uses Esc keeps it. Closing the main menu gives the keyboard back to the text too. The shortcuts window does not list Esc. Decision: 2026-12-26, assumed. -->
+- Ctrl+W closes the window and Ctrl+Q ends the application, both through the close guard (FR-68). Under a dialog neither acts, as in every libadwaita application: Esc closes the dialog.
 - Ctrl+? opens the standard shortcuts window (`AdwShortcutsDialog`), filtered by active features (OPT-05).
 - Panes mirror the caret: BOOK highlights the caret's chapter, MARGIN shows the caret's chapter and marks the caret's section among its cards. They have no selection of their own; navigation commands move the caret and the panes follow, open or closed (UX-17).
 - Ctrl+Page Up/Down: previous/next chapter. Ctrl+J / Shift+Ctrl+J: next/previous open placeholder. Ctrl+L: the Go to popover (below).

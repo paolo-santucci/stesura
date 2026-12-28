@@ -1,6 +1,6 @@
 # Licence inventory
 
-What the Flatpak of Stesura contains besides its own code, and under which licence (NFR-08). Stesura itself is GPL-3.0-only, in `LICENSE`. `data/install.sh` installs `LICENSE`, this folder, the font texts and the dictionary texts under `share/licenses/io.github.paolosantucci.Stesura/`.
+What the Flatpak of Stesura contains besides its own code, and under which licence (NFR-08). Stesura itself is GPL-3.0-only, in `LICENSE`. `data/install.sh` installs `LICENSE`, this folder, the font texts and the dictionary texts under `share/licenses/io.github.paolo_santucci.Stesura/`.
 
 | Part | Version | Licence | Texts |
 |---|---|---|---|

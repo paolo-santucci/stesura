@@ -22,7 +22,7 @@ use crate::ui::output_tools::Scope;
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeMoreExports")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeMoreExports")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:foaf="http://xmlns.com/foaf/0.1/"
+         xmlns="http://usefulinc.com/ns/doap#">
+  <name xml:lang="en">Stesura</name>
+  <shortdesc xml:lang="en">Write and organize books</shortdesc>
+  <description xml:lang="en">Stesura is a native word processor for authors, designed to make writing a book feel as natural as writing on paper.</description>
+  <homepage rdf:resource="https://github.com/paolo-santucci/stesura" />
+  <bug-database rdf:resource="https://github.com/paolo-santucci/stesura/issues" />
+  <license rdf:resource="https://spdx.org/licenses/GPL-3.0-only" />
+  <programming-language>Rust</programming-language>
+  <platform>GTK 4</platform>
+  <platform>Libadwaita</platform>
+  <maintainer>
+    <foaf:Person>
+      <foaf:name>Paolo Santucci</foaf:name>
+      <foaf:account>
+        <foaf:OnlineAccount>
+          <foaf:accountServiceHomepage rdf:resource="https://github.com" />
+          <foaf:accountName>paolo-santucci</foaf:accountName>
+        </foaf:OnlineAccount>
+      </foaf:account>
+    </foaf:Person>
+  </maintainer>
+</Project>

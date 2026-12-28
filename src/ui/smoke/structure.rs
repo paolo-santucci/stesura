@@ -40,7 +40,7 @@ const LINE_ON_THE_PAGE: &str =
 /// On the first failed assertion or toolkit warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeStructure")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeStructure")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

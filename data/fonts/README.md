@@ -1,6 +1,6 @@
 # Fonts of Stesura
 
-The body fonts and the initials of design bible 4.3. `data/install.sh` installs the font files under `share/stesura/fonts` and the licences under `share/licenses/io.github.paolosantucci.Stesura/fonts`. GTK and the Typst compiler read the same files, so the page on the screen, the preview and the PDF show the same letters (EDT-04, EDT-06).
+The body fonts and the initials of design bible 4.3. `data/install.sh` installs the font files under `share/stesura/fonts` and the licences under `share/licenses/io.github.paolo_santucci.Stesura/fonts`. GTK and the Typst compiler read the same files, so the page on the screen, the preview and the PDF show the same letters (EDT-04, EDT-06).
 
 Each folder of a body font has the four styles that a book needs, as static files, because Typst 0.13 does not read variable fonts. `SHA256SUMS` names every file; `tests/test_packaging.py` checks it.
 

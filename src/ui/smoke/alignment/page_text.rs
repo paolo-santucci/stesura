@@ -29,7 +29,7 @@ const LONG_LINE: &str = "The ferry left at nine, though nobody on the quay belie
 /// Runs the scenario.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokePageText")
+        .application_id("io.github.paolo_santucci.Stesura.SmokePageText")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

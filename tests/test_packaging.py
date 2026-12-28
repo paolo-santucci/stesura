@@ -12,7 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP_ID = "io.github.paolosantucci.Stesura"
+APP_ID = "io.github.paolo_santucci.Stesura"
 INSTALL = ROOT / "data/install.sh"
 LICENCES = ROOT / "data/licenses"
 FONTS = ROOT / "data/fonts"
@@ -135,6 +135,35 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(meta.findtext("id"), APP_ID)
         self.assertEqual(meta.findtext("launchable"), f"{APP_ID}.desktop")
         self.assertEqual(meta.findtext("project_license"), "GPL-3.0-only")
+
+    def test_metainfo_names_the_developer_and_the_controls(self):
+        meta = ET.parse(ROOT / "data" / f"{APP_ID}.metainfo.xml").getroot()
+        self.assertEqual(meta.find("developer").get("id"), APP_ID.rpartition(".")[0])
+        self.assertEqual(meta.findtext("developer/name"), "Paolo Santucci")
+        controls = [control.text for control in meta.findall("supports/control")]
+        self.assertEqual(controls, ["keyboard", "pointing"])
+
+    def test_the_id_is_that_of_the_repository(self):
+        # Flathub reads the owner of the repository from the ID, "_" standing for "-".
+        owner = APP_ID.split(".")[2].replace("_", "-")
+        meta = ET.parse(ROOT / "data" / f"{APP_ID}.metainfo.xml").getroot()
+        self.assertEqual(meta.findtext("url[@type='homepage']"), f"https://github.com/{owner}/stesura")
+
+    def test_doap_agrees_with_the_metainfo(self):
+        doap = "{http://usefulinc.com/ns/doap#}"
+        resource = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"
+        project = ET.parse(ROOT / "stesura.doap").getroot()
+        meta = ET.parse(ROOT / "data" / f"{APP_ID}.metainfo.xml").getroot()
+        self.assertEqual(project.findtext(f"{doap}name"), meta.findtext("name"))
+        self.assertEqual(project.findtext(f"{doap}shortdesc"), meta.findtext("summary"))
+        for tag, kind in (("homepage", "homepage"), ("bug-database", "bugtracker")):
+            url = project.find(f"{doap}{tag}").get(resource)
+            self.assertEqual(url, meta.findtext(f"url[@type='{kind}']"))
+        platforms = [platform.text for platform in project.findall(f"{doap}platform")]
+        self.assertEqual(platforms, ["GTK 4", "Libadwaita"])
+
+    def test_readme_names_the_code_of_conduct(self):
+        self.assertIn("https://conduct.gnome.org/", (ROOT / "README.md").read_text())
 
     def test_data_templates_are_english_only(self):
         desktop = (ROOT / "data" / f"{APP_ID}.desktop").read_text()

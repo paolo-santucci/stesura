@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 16:37+0000\n"
+"POT-Creation-Date: 2026-12-28 23:47+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -131,8 +131,8 @@ msgstr ""
 msgid "The page fills the whole screen with F11."
 msgstr "The page fills the whole screen with F11."
 
-#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: src/ui/about_dialog.rs data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Write and organize books"
 msgstr "Write and organize books"
 
@@ -341,6 +341,14 @@ msgstr "About Stesura"
 #: src/ui/accelerators.rs src/ui/window.rs
 msgid "Back to the library"
 msgstr "Back to the library"
+
+#: src/ui/accelerators.rs
+msgid "Close Window"
+msgstr "Close Window"
+
+#: src/ui/accelerators.rs
+msgid "Quit"
+msgstr "Quit"
 
 #: src/ui/app_actions.rs
 msgid "Leave Fullscreen"
@@ -2385,13 +2393,17 @@ msgstr[1] "{count} web page tags were left out"
 msgid ""
 "This file is damaged or is not a Final Draft document. Open it in Final "
 "Draft, save it as an FDX file and import it again."
-msgstr "This file is damaged or is not a Final Draft document. Open it in Final Draft, save it as an FDX file and import it again."
+msgstr ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "This file is a screenplay. Turn on Screenplay in the features of the "
 "Preferences and import it again."
-msgstr "This file is a screenplay. Turn on Screenplay in the features of the Preferences and import it again."
+msgstr ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
@@ -2860,7 +2872,9 @@ msgstr ""
 msgid ""
 "It is kept in the folder “imported” of the library. To write on it here, "
 "export it from NEO as Fountain and import that file."
-msgstr "It is kept in the folder “imported” of the library. To write on it here, export it from NEO as Fountain and import that file."
+msgstr ""
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
@@ -4347,16 +4361,16 @@ msgstr ""
 msgid "Cannot open library: {reason}"
 msgstr "Cannot open library: {reason}"
 
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
 
-#: data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"
 msgstr "Writing;Book;Novel;Manuscript;"
 
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "

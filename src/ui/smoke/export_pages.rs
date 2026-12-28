@@ -21,7 +21,7 @@ use crate::ui::export_page::BuiltPage;
 /// On the first failed check, when GTK logged a warning, and without a compiler.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeExportPages")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeExportPages")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

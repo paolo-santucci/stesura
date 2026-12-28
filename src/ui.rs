@@ -38,6 +38,7 @@ mod chapter_registry;
 mod choice_row;
 mod chrome_dimming;
 mod close_guard;
+mod closing;
 mod corner_status;
 mod cover;
 mod cut_date;
@@ -200,4 +201,4 @@ pub fn measure_editor(
     measure::run(fixture, report)
 }
 
-const APP_ID: &str = "io.github.paolosantucci.Stesura";
+const APP_ID: &str = "io.github.paolo_santucci.Stesura";

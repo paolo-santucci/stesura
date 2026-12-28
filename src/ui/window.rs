@@ -13,6 +13,7 @@ use super::book_watch;
 use super::bookshelf::{self, Bookshelf};
 use super::brighter;
 use super::caret_memory::CaretMemory;
+use super::closing;
 use super::error_text::message;
 use super::feature_state::FeatureState;
 use super::fonts;
@@ -463,6 +464,7 @@ pub fn run(library_root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Erro
 /// the workspace after start-up would leave every button of the window doing
 /// nothing, without a message.
 pub(super) fn install_activation(app: &adw::Application, root: PathBuf) {
+    closing::install(app);
     let kept: RefCell<Option<Rc<Workspace>>> = RefCell::new(None);
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {

@@ -30,7 +30,7 @@ const ACTION: &str = "litrpg-box";
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeLitrpg")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeLitrpg")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

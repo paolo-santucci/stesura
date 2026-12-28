@@ -10,8 +10,8 @@ crates/stesura-core/src/features/pen_names.rs
 crates/stesura-core/src/features/poetry.rs
 crates/stesura-core/src/features/screenplay.rs
 crates/stesura-core/src/features/vim_keys.rs
-data/io.github.paolosantucci.Stesura.desktop
-data/io.github.paolosantucci.Stesura.metainfo.xml
+data/io.github.paolo_santucci.Stesura.desktop
+data/io.github.paolo_santucci.Stesura.metainfo.xml
 src/main.rs
 src/ui/about_dialog.rs
 src/ui/accelerators.rs

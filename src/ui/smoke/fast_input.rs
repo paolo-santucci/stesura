@@ -25,7 +25,7 @@ const LINE: &str = "Fast typing: the next key finds the command done";
 /// warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeFastInput")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeFastInput")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

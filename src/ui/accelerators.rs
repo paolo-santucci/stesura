@@ -511,6 +511,22 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         section: Section::General,
         overrides_text_view: false,
     },
+    ShortcutEntry {
+        action: super::closing::CLOSE_WINDOW,
+        accelerators: &["<Primary>w"],
+        scope: Scope::Window,
+        label: || gettext("Close Window"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
+        action: super::closing::QUIT,
+        accelerators: &["<Primary>q"],
+        scope: Scope::Window,
+        label: || gettext("Quit"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
 ];
 
 /// The translated label of the table entry of `action`, the one source of
@@ -588,6 +604,7 @@ pub(super) fn validate(table: &[ShortcutEntry]) -> Result<(), ShortcutFault> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::closing::{CLOSE_WINDOW, QUIT};
     use super::*;
 
     fn entry(
@@ -833,6 +850,8 @@ mod tests {
             "win.typewriter-scrolling",
             "win.fullscreen",
             "win.library",
+            "window.close",
+            "app.quit",
         ];
 
         for name in NAMES {
@@ -885,6 +904,12 @@ mod tests {
     }
 
     #[test]
+    fn closing_and_quitting_have_the_standard_keys() {
+        assert_eq!(entry_of(CLOSE_WINDOW).accelerators, ["<Primary>w"]);
+        assert_eq!(entry_of(QUIT).accelerators, ["<Primary>q"]);
+    }
+
+    #[test]
     fn the_library_action_keeps_alt_left() {
         assert_eq!(entry_of("win.library").accelerators, ["<Alt>Left"]);
     }
@@ -910,7 +935,9 @@ mod tests {
     fn every_action_has_a_label_and_an_accelerator_or_a_menu_entry() {
         for entry in SHORTCUTS {
             assert!(!(entry.label)().is_empty(), "{}", entry.action);
-            assert!(entry.action.starts_with("win."), "{}", entry.action);
+            let of_the_window = entry.action.starts_with("win.");
+            let closes = [CLOSE_WINDOW, QUIT].contains(&entry.action);
+            assert!(of_the_window || closes, "{}", entry.action);
         }
         let menu_only = [
             "win.strike",

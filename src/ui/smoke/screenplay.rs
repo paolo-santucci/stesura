@@ -38,7 +38,7 @@ const SOURCE: &str = "Title: Low Tide\nCredit: Written by\nAuthor: E. Marini\n\n
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeScreenplay")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeScreenplay")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

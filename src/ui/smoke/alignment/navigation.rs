@@ -28,7 +28,7 @@ const CENTRE_TOLERANCE: i32 = 8;
 /// Runs the scenario.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeNavigation")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeNavigation")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

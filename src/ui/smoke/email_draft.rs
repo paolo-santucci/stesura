@@ -32,7 +32,7 @@ const INTERFACE: &str = r#"<node><interface name="org.freedesktop.portal.Email">
 /// On the first failed check, when GTK logged a warning, and without a compiler.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeEmailDraft")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeEmailDraft")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

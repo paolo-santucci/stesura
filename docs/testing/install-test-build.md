@@ -2,7 +2,7 @@
 
 This is a development, not release build. It exists so the owner can run the one checklist, [owner-check-2.md](owner-check-2.md), on real GNOME. The user-test candidate is commit 65b0a0e, which has the whole of Milestone 13 and replaces d5304a8, its bundle is in [this Flatpak run](https://github.com/paolo-santucci/stesura/actions/runs/52161144928) (run id 52161144928), and its evidence is under "Milestone 13: the third candidate for the user test" in [DEVELOPMENT.md](../../DEVELOPMENT.md); what the candidate cannot do is in [known-limitations.md](known-limitations.md). It is not a product release and it carries no stability promise. Since Milestone 13 the data format is frozen: a later change converts the books after a backup ([FILE-FORMAT.md](../FILE-FORMAT.md)). Use synthetic books until the checklist is done, and then keep a copy of a real manuscript outside the library as well.
 
-The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,focus-mode,footnotes,goals,more-exports,page-views`, see `flatpak/io.github.paolosantucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
+The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,focus-mode,footnotes,goals,more-exports,page-views`, see `flatpak/io.github.paolo_santucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
 
 ## What you need
 
@@ -30,18 +30,33 @@ The checksum command must print `OK`. Stop if it does not.
 flatpak install --user --bundle stesura-development.flatpak
 ```
 
-Do not use `--system`. The application id is `io.github.paolosantucci.Stesura`.
+Do not use `--system`. The application id is `io.github.paolo_santucci.Stesura`.
+
+### If you have a build with the old id
+
+The builds from 24 to 28 December 2026, the user-test candidate 65b0a0e among them, have the id `io.github.paolosantucci.Stesura`. Use that id in the commands of this page when you test one of them. For the system a build with the new id is another application, installed beside the old one:
+
+- The books in your documents are not touched. The new application asks for the folder again at its first start: choose the same one.
+- The settings start again. To keep them, close both applications and, before the first start of the new one, copy them:
+
+  ```sh
+  mkdir -p ~/.var/app/io.github.paolo_santucci.Stesura
+  cp -a ~/.var/app/io.github.paolosantucci.Stesura/{config,data} ~/.var/app/io.github.paolo_santucci.Stesura/
+  ```
+
+  Permission for a folder outside your documents is not copied: choose that folder again.
+- Remove the old application with `flatpak uninstall --user io.github.paolosantucci.Stesura`. Add `--delete-data` only when nothing you need is in `~/.var/app/io.github.paolosantucci.Stesura/`: an early build kept its library there.
 
 ## 3. Know where the library lives
 
 The first start proposes `Stesura` in your documents (`~/Documents/Stesura`, `~/Documenti/Stesura` on an Italian system). It is the only folder the application may use without asking; you can choose another. If that folder exists already and holds something you care about, move it away before the test.
 
-An earlier test build kept its library in `~/.var/app/io.github.paolosantucci.Stesura/data/stesura-development/library`. If you have one there, this build opens it and offers to choose a visible folder. The settings of this computer are below `~/.var/app/io.github.paolosantucci.Stesura/`.
+An earlier test build kept its library in `~/.var/app/io.github.paolo_santucci.Stesura/data/stesura-development/library`. If you have one there, this build opens it and offers to choose a visible folder. The settings of this computer are below `~/.var/app/io.github.paolo_santucci.Stesura/`.
 
 ## 4. Run it once
 
 ```sh
-flatpak run io.github.paolosantucci.Stesura
+flatpak run io.github.paolo_santucci.Stesura
 ```
 
 Go through the first start and close the window. This creates the folder of the library.
@@ -66,7 +81,7 @@ Follow [owner-check-2.md](owner-check-2.md), which includes the rows of owner ch
 ## 7. Uninstall
 
 ```sh
-flatpak uninstall --user --delete-data io.github.paolosantucci.Stesura
+flatpak uninstall --user --delete-data io.github.paolo_santucci.Stesura
 ```
 
 `--delete-data` removes the settings, and the library of an earlier build if there is one. The library in your documents stays: delete the synthetic books there yourself, and only those. Delete the fixture directory and the downloaded bundle directory yourself.
@@ -74,5 +89,5 @@ flatpak uninstall --user --delete-data io.github.paolosantucci.Stesura
 ## Limits of this build
 
 - Development, not release: no signing, no update channel, no support promise.
-- The licences of everything in the bundle are below `/app/share/licenses/`, first `io.github.paolosantucci.Stesura/README.md`.
+- The licences of everything in the bundle are below `/app/share/licenses/`, first `io.github.paolo_santucci.Stesura/README.md`.
 - Typing and scrolling feel on your hardware, IBus, Orca and the Wayland session are observed by you in the checklist. Automated runs under Xvfb and the Flatpak sandbox smoke do not stand in for them.

@@ -3596,3 +3596,29 @@ Requirement IDs: SCR-01 to SCR-07, GOA-04, ROW-06, the Fountain and Final Draft 
 | 80 | matches | Title page with its six parts, no element and no page number, corner without a page |
 | 81 | matches | Title, three formats with their words, PDF chosen, note. On the dialog that came with the editor and KDP exports |
 | 83 | CANON GAP | Empty cover, typed cover, pages and minutes. The colours of the cover are fixed (bible 6.10) |
+
+## The application id and the small gaps for GNOME Circle (2026-12-29)
+
+Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a comparison of the repository with the criteria of GNOME Circle and Flathub.
+
+**The id is `io.github.paolo_santucci.Stesura` again.** On 24 December it became `io.github.paolosantucci.Stesura`, because a name without hyphen or underscore was thought necessary for D-Bus. That reason does not hold: D-Bus allows the underscore, and only the hyphen is discouraged. Flathub reads the account of the repository from the id, with `_` for `-`: the old id named the account `paolosantucci`, the new one names `paolo-santucci`, which owns the repository. The records above keep the id of their day. `test_the_id_is_that_of_the_repository` checks the rule.
+
+**What it means for a test build.** For the system it is another application. The books in the documents are not touched; settings start again unless they are copied, and the folder of the library is chosen again. `docs/testing/install-test-build.md` has the steps. Nothing is moved by the application, which cannot read the data of another Flatpak. The candidate 65b0a0e keeps the old id.
+
+**Ctrl+W and Ctrl+Q** (`src/ui/closing.rs`) close the window and end the application. Both ask the window to close, so the guard of an open book runs. They are in the shortcuts dialog. Under a dialog neither acts, and Esc closes it: `AdwDialog` keeps the keys of the application to itself, seen also in a bare libadwaita window.
+
+**Metadata.** The metainfo names the developer, the source and the controls (keyboard and pointing). `stesura.doap` describes the project for GNOME. The README applies the GNOME Code of Conduct.
+
+**Evidence.** Development container, debug build, synthetic data. The keyboard smoke has the parts `close-key` and `quit-key`: with the two keys blanked both failed with "the window is still open"; with them both pass, and the last word is in the file. The gates of this change are in its pull request.
+
+**Mockup check.** Mockup 23 (shortcuts): a capture under Xvfb, 1000 x 760, light style, shows the two new rows at the end of General. It was not compared with the mockup at the size and in the style of the mockup.
+
+**Limits.**
+
+- No screenshots in the metainfo. GNOME asks for the window with its shadow on a real desktop, and Xvfb has no window manager; the address must also name a tag or a commit.
+- No `releases`: nothing has been released.
+- No minimum width: under Xvfb the window did not go below 370 pixels, over the 360 of a phone. Touch is not declared, because it was never tried.
+- The manifest in `flatpak/` is that of the development build. The one for Flathub must be written without AI, by the owner.
+- The new id was not tried in a Flatpak on real GNOME.
+
+**Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.

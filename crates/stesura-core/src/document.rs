@@ -35,7 +35,7 @@ mod offsets;
 mod placeholder;
 pub(crate) mod plain_text;
 mod records;
-mod scene;
+pub(crate) mod scene;
 pub(crate) mod script;
 pub(crate) mod section_blocks;
 pub(crate) mod section_identity;

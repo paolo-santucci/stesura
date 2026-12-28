@@ -131,6 +131,14 @@ impl ScriptElement {
     }
 }
 
+/// The name that a character line gives: without what follows in parentheses, such as
+/// `(CONT'D)`, and without the caret of a speech beside another.
+#[must_use]
+pub fn speaker(line: &str) -> &str {
+    let name = line.split('(').next().unwrap_or(line);
+    name.trim_end_matches('^').trim()
+}
+
 impl Paragraph {
     /// The element of a paragraph of a screenplay.
     #[must_use]

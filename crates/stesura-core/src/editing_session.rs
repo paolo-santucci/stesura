@@ -738,6 +738,8 @@ fn classify_failure(library: &Library, book: Uuid, error: Error) -> StorageFailu
 #[cfg(test)]
 mod outline_tests;
 #[cfg(test)]
+mod scene_tests;
+#[cfg(test)]
 mod section_identity_tests;
 #[cfg(test)]
 mod tests;

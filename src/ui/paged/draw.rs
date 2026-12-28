@@ -113,7 +113,9 @@ impl PagedView {
         let selection = self.painted_selection().unwrap_or(0..0);
         // Over the number goes the wash, which would leave too little of it.
         let is_dimmed = self.imp().focus.is_on();
-        let number_ink = if is_dimmed {
+        // A typed page has one ink (mockup 77).
+        let is_typed = pages.typesetter().script().is_some();
+        let number_ink = if is_dimmed || is_typed {
             theme.ink
         } else {
             theme.ink_muted

@@ -39,10 +39,16 @@ pub const NUMBER_LINE: usize = 3;
 /// The words at the foot of a page in the middle of a speech.
 pub const MORE: &str = "(MORE)";
 /// The words after the name of who goes on speaking.
-pub const CONTINUED: &str = "(CONT'D)";
+pub const CONTINUED: &str = "(CONT’D)";
 
 /// The line of the title on the title page.
 const TITLE_LINE: usize = 16;
+/// The lines of the title page over the margin at its foot, which is wider than that of
+/// the other pages.
+const TITLE_PAGE_LINES: usize = PAGE_LINES - 6;
+/// Characters that have the middle of the sheet in their middle: the left margin is half an
+/// inch wider than the right one.
+const SHEET_COLUMNS: usize = PAGE_COLUMNS - 5;
 /// Characters between the two corners at the foot of the title page.
 const CORNER_COLUMNS: usize = 29;
 
@@ -92,9 +98,8 @@ impl Measure {
                 CORNER_COLUMNS,
                 Alignment::Right,
             ),
-            ScriptElement::Centered | ScriptElement::Title(_) => {
-                Self::new(0, PAGE_COLUMNS, Alignment::Center)
-            }
+            ScriptElement::Title(_) => Self::new(0, SHEET_COLUMNS, Alignment::Center),
+            ScriptElement::Centered => Self::new(0, PAGE_COLUMNS, Alignment::Center),
         }
     }
 
@@ -325,7 +330,7 @@ impl ScriptPages {
         };
         let mut row = TITLE_LINE;
         let mut feet = [TitleField::Contact, TitleField::Draft]
-            .map(|field| PAGE_LINES.saturating_sub(lines_of(field)));
+            .map(|field| TITLE_PAGE_LINES.saturating_sub(lines_of(field)));
         let mut before = None;
         for (index, broken) in title.iter().enumerate() {
             let ScriptElement::Title(field) = broken.element else {

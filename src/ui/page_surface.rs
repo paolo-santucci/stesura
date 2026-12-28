@@ -52,6 +52,12 @@ pub(super) trait PageSurface {
     /// Scrolls the caret into view, away from the edges when it was out of it.
     fn reveal_caret(&self);
 
+    /// Scrolls to the head of the page the caret is in, or to the caret where that page
+    /// does not show it. A surface without pages brings the caret into view.
+    fn reveal_page(&self) {
+        self.reveal_caret();
+    }
+
     /// Brings the first page of chapter `index` to the middle of the window, or
     /// its top into view when the page is taller. The chapter can be a new one.
     fn show_chapter(&self, index: usize, travel: Travel);
@@ -105,6 +111,12 @@ pub(super) trait PageSurface {
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
+
+    /// The desk that is free at the right of the pages, in pixels. `None` for a surface
+    /// that tells it when its layout changes.
+    fn free_desk(&self) -> Option<f64> {
+        None
+    }
 
     /// Shows `words` after the caret in the ink of a hint, or none. They are no part of
     /// the text. The continuous view shows none.

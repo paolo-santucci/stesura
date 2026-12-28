@@ -65,6 +65,13 @@ impl BookCommands {
         }
     }
 
+    /// Scrolls to the head of the page the caret is in.
+    pub(in crate::ui) fn show_page(&self) {
+        if let Some(editor) = self.editor.upgrade() {
+            editor.surface().reveal_page();
+        }
+    }
+
     /// Shows `widget` in the BOOK pane in place of the chapters, or these again.
     pub(in crate::ui) fn show_in_book_pane(&self, widget: Option<&gtk::Widget>) {
         if let Some(editor) = self.editor.upgrade() {

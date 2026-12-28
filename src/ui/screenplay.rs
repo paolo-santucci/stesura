@@ -317,10 +317,12 @@ impl Script {
                 self.commands
                     .edit(|session, _| session.open_title_page(chapter));
                 self.commands.go_to(start(0));
+                self.commands.show_page();
             }
             Asked::Scene(index) => {
                 if let Some(scene) = counted.scenes.get(index) {
                     self.commands.jump(start(scene.start));
+                    self.commands.show_page();
                 }
             }
             Asked::Move { from, to } => {

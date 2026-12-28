@@ -739,6 +739,9 @@ impl BookEditor {
         if let Some(lead) = lead {
             text = text.led_by(&lead);
         }
+        if let Some(free) = self.surface().free_desk() {
+            self.page.project.set_desk_margin(free.floor() as i32);
+        }
         self.page.project.set_book_title(&book_title);
         self.page.project.set_status(&text);
         self.page.banner.show_state(&flush);

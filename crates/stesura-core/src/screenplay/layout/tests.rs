@@ -131,7 +131,7 @@ fn a_speech_that_goes_on_says_so_on_both_pages() {
         .collect();
     assert_eq!(
         remarks,
-        [(0, 53, "(MORE)"), (1, 0, "MARTA (V.O.) (CONT'D)")]
+        [(0, 53, "(MORE)"), (1, 0, "MARTA (V.O.) (CONT’D)")]
     );
 }
 
@@ -206,7 +206,7 @@ fn the_title_page_is_a_sheet_without_a_number() {
     ]);
     assert_eq!(
         places(&pages, 7),
-        [(0, 16), (0, 19), (0, 21), (0, 52), (0, 53), (0, 53), (1, 0)]
+        [(0, 16), (0, 19), (0, 21), (0, 46), (0, 47), (0, 47), (1, 0)]
     );
     assert_eq!((pages.sheet_count(), pages.page_count()), (2, 1));
     assert_eq!((pages.number_of(0), pages.number_of(1)), (None, Some(1)));

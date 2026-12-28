@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keyboard_smoke  # noqa: E402
 from keyboard_smoke import send_key, xdotool  # noqa: E402
 import mockup_capture  # noqa: E402
+import mockup_script  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 XWD_HEADER_WORDS = 25
@@ -853,6 +854,43 @@ def export_chapter(book):
     press("Up", "Up", "Return")
 
 
+# The row of the third scene in the BOOK pane while the caret is on the title page, where
+# a screenplay opens.
+THIRD_SCENE = (100, 233)
+
+
+def next_speaker(_book):
+    """The empty line after the last action of the third scene, with ELIO in grey."""
+    open_book()
+    click(THIRD_SCENE, "1")
+    # Past the nine paragraphs of the scene, to the end of the last one.
+    press(*["ctrl+Down"] * 10, "Return", "Return")
+    rest_pointer()
+
+
+def elements_menu(book):
+    next_speaker(book)
+    click((130, 104), "1")
+
+
+def scene_cards(book):
+    next_speaker(book)
+    click((775, 23), "1")
+    rest_pointer()
+
+
+def title_page(_book):
+    open_book()
+    # From the title to the end of the author.
+    press("Tab", "Tab", "End")
+    rest_pointer()
+
+
+def export_script(book):
+    next_speaker(book)
+    press("ctrl+shift+e")
+
+
 STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
@@ -909,6 +947,11 @@ STATES = {
     "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
+    "77": next_speaker,
+    "78": elements_menu,
+    "79": scene_cards,
+    "80": title_page,
+    "81": export_script,
 }
 
 
@@ -960,12 +1003,15 @@ MORE_EXPORTS = "56"
 # The mockups of Import Chapters….
 IMPORT_CHAPTERS = ("52", "53", "54")
 LAST_EXPORT = "docx"
+# The mockups of the screenplay.
+SCREENPLAY = ("77", "78", "79", "80", "81")
 MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
     **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,), ("more-exports",)),
     "14": ("chapter-notes",),
+    **dict.fromkeys(SCREENPLAY, ("cards", "screenplay")),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
@@ -998,7 +1044,10 @@ def capture(number, binary, output, display, framebuffer):
         documents = Path(home) / "Documents"
         footnotes = number == FOOTNOTES or number.startswith("footnotes")
         chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
-        book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
+        if number in SCREENPLAY:
+            book = mockup_script.seed(documents / "Stesura")
+        else:
+            book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
         library = book.parent.parent
@@ -1062,7 +1111,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,screenplay,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

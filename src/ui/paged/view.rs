@@ -72,6 +72,8 @@ enum Reveal {
     Caret,
     /// The caret, with no more scrolling than it takes to see it.
     CaretInView,
+    /// The head of the page of the caret, as far as the caret is seen with it.
+    Page,
     Chapter(usize),
 }
 
@@ -586,6 +588,14 @@ impl PagedView {
         Desk::new(self.imp().spread.get(), page, zoom, width)
     }
 
+    /// The desk at the right of the pages, once they are laid out. Every page of a
+    /// column has the same place, so the first one tells it.
+    pub(super) fn free_desk(&self) -> Option<f64> {
+        let desk = self.imp().desk.get()?;
+        let sheet = desk.sheet(0);
+        Some(f64::from(self.width()) - (sheet.x + sheet.width))
+    }
+
     /// Sets the chapters in the window, and moves the scroll to where it belongs.
     fn lay_out(&self, width: f64, height: f64) {
         let imp = self.imp();
@@ -697,17 +707,24 @@ impl PagedView {
                     moved |= pages.set(index);
                     self.top_of_chapter(desk, &mut pages, index, height)
                 }
-                Some(shows @ (Reveal::Caret | Reveal::CaretInView)) => match pages.place(caret) {
-                    Some(place) => {
-                        let area = self.area_of(desk, place);
-                        if shows == Reveal::Caret && self.imp().holds_line.get() {
-                            top_holding(&area, height)
-                        } else {
-                            reveal(kept, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                Some(shows @ (Reveal::Caret | Reveal::CaretInView | Reveal::Page)) => {
+                    match pages.place(caret) {
+                        Some(place) => {
+                            let area = self.area_of(desk, place);
+                            let from = if shows == Reveal::Page {
+                                desk.sheet(place.page).y - SHEET_GAP * desk.scale()
+                            } else {
+                                kept
+                            };
+                            if shows != Reveal::CaretInView && self.imp().holds_line.get() {
+                                top_holding(&area, height)
+                            } else {
+                                reveal(from, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                            }
                         }
+                        None => kept,
                     }
-                    None => kept,
-                },
+                }
             };
             let last = self.desk_height(desk, pages.page_count(), height) - height;
             let last = last.max(0.0);
@@ -739,7 +756,12 @@ impl PagedView {
     fn place_across(&self, desk: &Desk, width: f64, wanted: Option<Reveal>, caret: Spot) -> f64 {
         let last = (desk.width() - width).max(0.0);
         let kept = (self.imp().middle.get() * desk.width() - width / 2.0).clamp(0.0, last);
-        if last == 0.0 || !matches!(wanted, Some(Reveal::Caret | Reveal::CaretInView)) {
+        if last == 0.0
+            || !matches!(
+                wanted,
+                Some(Reveal::Caret | Reveal::CaretInView | Reveal::Page)
+            )
+        {
             return kept;
         }
         let Some(place) = self.pages().borrow_mut().place(caret) else {
@@ -850,6 +872,11 @@ impl PagedView {
     /// Brings the caret into view.
     pub(super) fn show_caret(&self) {
         self.reveal(Reveal::Caret);
+    }
+
+    /// Brings the head of the page of the caret to the top of the window.
+    pub(super) fn show_page(&self) {
+        self.reveal(Reveal::Page);
     }
 
     /// Brings the caret into view when it is out of it, and holds no line.

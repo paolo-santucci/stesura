@@ -163,6 +163,14 @@ impl PageSurface for PagedSurface {
         self.view.show_caret();
     }
 
+    fn reveal_page(&self) {
+        self.view.show_page();
+    }
+
+    fn free_desk(&self) -> Option<f64> {
+        self.view.free_desk()
+    }
+
     fn focus_on(&self, unit: Option<Range<i32>>, fades: bool) {
         self.view.focus_on(unit, fades);
     }

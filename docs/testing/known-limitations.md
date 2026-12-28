@@ -39,6 +39,10 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
 | Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. |
+| Screenplay | The type on the page has the true measures of the trade, ten characters and six lines to the inch, so it is smaller than in the mockups. No key changes the view: Ctrl+1 to Ctrl+7 choose the element, and the buttons at the top choose the view. |
+| Screenplay | The title of the book and the title on the title page are two texts: changing one leaves the other. |
+| Screenplay | Files of Final Draft were written and read back by Stesura only; Final Draft itself was not tried. Dual dialogue, revision marks, scene numbers and locked pages are not made by Stesura. |
+| Screenplay | A screenplay of a NEO library is kept in the folder `imported` and does not become a book: export it from NEO as Fountain and import that file. |
 | Paperback for KDP | The sizes and the margins are those that Amazon publishes, read in December 2026 through a web search and not on its pages. No file was uploaded to KDP and no book was printed. A book of fewer than 24 pages is refused, as KDP does. |
 | Paperback and Manuscript Format | The words that Stesura adds, such as "by", END and the fiction notice, are in the language of the interface, not in that of the book. |
 | Email Draft to Myself | The message was opened through a portal made for the test, not in a real mail application. Where the desktop cannot attach a file, the author saves the PDF and attaches it. The fingerprint shows that a text is the same; it is no legal proof of a date. |
@@ -51,14 +55,14 @@ Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
+| 18, 19 | Imported and painted covers | G-23 | M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.
 
 ## Requirements
 
-Built, with automated checks: FR-01 to FR-31 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-32 to FR-35, which are Milestones 14 to 16 (14S included) and stay binding.
+Built, with automated checks: FR-01 to FR-32 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built, or in part: FR-33 to FR-35, which are Milestones 14 to 16 and stay binding.
 
 ## The project
 

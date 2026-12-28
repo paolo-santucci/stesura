@@ -46,6 +46,8 @@ pub(super) fn run_all() {
     written_from_the_shelf(&app);
     imported_pasted_and_exported(&app);
     kept_without_the_module(&app);
+    #[cfg(feature = "cards")]
+    a_card_for_each_scene_whatever_the_switch(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -237,4 +239,44 @@ fn kept_without_the_module(app: &adw::Application) {
     let page = kept.chapters().next().expect("its page");
     assert!(page.body().visible_text().ends_with("Rain. Still."));
     rig.finish();
+}
+
+/// Structure has a card for each scene, whether the module of the cards is on or off:
+/// its switch is for the books of prose (MOD-08, ROW-06).
+#[cfg(feature = "cards")]
+fn a_card_for_each_scene_whatever_the_switch(app: &adw::Application) {
+    let rig = Rig::new(app);
+    switch_feature(&rig, None, FEATURE, true);
+    let body = stesura_core::fountain::parse(SOURCE);
+    let id = rig
+        .state
+        .library
+        .create_screenplay(&body, "Low Tide", None, "en");
+    rig.state.refresh_library();
+    rig.state.open_book(id.expect("a screenplay"));
+    let editor = opened(&rig);
+    show_view(&rig, STRUCTURE);
+    let scenes = || cards_of_scenes(rig.window.upcast_ref());
+    wait_until("the cards with their module off", || scenes() == 2);
+    for is_on in [true, false] {
+        switch_feature(&rig, Some(&editor), "cards", is_on);
+        run_loop_for(Duration::from_millis(150));
+        assert_eq!(scenes(), 2, "the switch says {is_on}");
+    }
+    assert_agree(&editor, "the scenes on cards");
+    drop(editor);
+    rig.finish();
+}
+
+/// How many cards of a scene are on screen under `root`.
+#[cfg(feature = "cards")]
+fn cards_of_scenes(root: &gtk::Widget) -> usize {
+    let mut found = usize::from(root.has_css_class("scene") && root.is_mapped());
+    // Depth-first over the children.
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        found += cards_of_scenes(&widget);
+        child = widget.next_sibling();
+    }
+    found
 }

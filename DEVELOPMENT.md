@@ -3500,3 +3500,42 @@ Requirement IDs: EXP-03 to EXP-07, part of FR-34. **Implemented and reachable:**
 | 74 | deviation fixed | Rows, words and choices as drawn. The dialog kept the height of the page before and hid the last row; each page now has its own height. The first entry has the focus, which the mockup does not draw |
 | 75 | CANON GAP | Rows, words and choices as drawn. An empty ISBN shows its title alone, where the mockup has "Not set" (bible 6.10) |
 | 76 | matches | Address, note, both rows. The address is selected; the mockup draws a caret |
+
+## Milestone 14S: screenplays (2026-12-28)
+
+Requirement IDs: SCR-01 to SCR-07, GOA-04, ROW-06, the Fountain and Final Draft part of IMP-03, MOD-08 for the screenplay, FR-32, part of FR-05. **Implemented and reachable**, with the module Screenplay on. **Not implemented:** see Limits.
+
+**What the author sees.** New Screenplay is on the shelf and in the New menu. The screenplay opens on US Letter pages in Courier Prime, with the caret after its title page. The first letters of a line say what it is (INT., a name in capitals, a bracket, TO:), Enter and Tab go to the element that usually follows, Ctrl+1 to Ctrl+7 choose one, and Undo takes back a wrong guess alone. Places, times of day and the next speaker are proposed in grey. BOOK has the element of the caret and the scenes with their length in eighths; Structure has a card for each scene, whatever the switch of Cards says, or a line in the outline in a build without Cards (MOD-08). Export… offers PDF, Fountain and Final Draft. Import Manuscript…, a file dropped on a shelf and pasted text read Fountain, and the first two Final Draft. The shelf shows a typed cover with the pages and the minutes.
+
+**How it is built.** In the core, `fountain` reads and writes the text, `screenplay/typing.rs` holds the rules of the keys, `screenplay/layout.rs` breaks the pages for the screen, the PDF and the counts alike, `export/script.rs` and `export/fdx.rs` write the files, and `storage/screenplays.rs` makes a new one. In the application, `src/ui/screenplay` is the module and `script_export.rs` its formats; the page is the one of the page views. The format is additive: a book of prose is written as before, and `format = "screenplay"` is refused by a build that does not know it (`docs/FILE-FORMAT.md`), so no book had to be converted.
+
+**With the module off** a screenplay opens, is written, exported and counted. Only New Screenplay, the import and the keys of the elements go.
+
+**Decisions assumed** (reversible).
+
+- A Shot, which Fountain does not have, is an action line with the note `[[element: shot]]` (MC-01 of the plan). Other applications hide the note.
+- The identifiers of the scenes are in `script.toml`, so the Fountain file has nothing of Stesura in it.
+- The type has its true measures, 10 characters and 6 lines to the inch, smaller than the mockups draw it. Page and PDF break at the same lines.
+- The views have no key of their own in a screenplay (bible 6.10).
+- The fingerprint of an Email Draft is that of the Fountain file, because a screenplay has no Plain Text export.
+
+**A fault of the LitRPG boxes, corrected here.** The window could stand still for ever when it drew a box that reached the empty last line of the book between two steps of an edit. It is in `main` since LitRPG Boxes came. The smoke of all the modules stopped on it once in this work; ten copies of its scenario at a time hung in about 6 runs of 40. `a_frame_ends_with_the_text` hung on every run before the correction in `box_frame.rs`; after it 41 runs of 41 under the same load pass.
+
+**Evidence.** Development container, debug builds, synthetic data. On the merge with the editor and KDP exports, 1,632 tests of the core and 602 of the application pass with every feature, and Clippy passes with none, with Screenplay alone and with all. The smoke passes with Screenplay alone and with all the modules, three copies at a time. The keyboard smoke passes in both builds, with a part that writes a scene with keys alone. A scene of the keyboard smoke was read in the file it left.
+
+**Limits.** Final Draft was not tried: its files were written and read back by Stesura. No other screenwriting application was tried. Dual dialogue, scene numbers in the text, revision marks and locked pages are not made. A screenplay of a NEO library stays in `imported`, and the report says how to bring it here. The title of the book and that of the title page are independent. Nothing was checked on real GNOME, with Orca or an input method.
+
+**Next step.** Lane 15-E, whose strings can now be final for this module; the owner check of the screenplay on real GNOME.
+
+## Milestone 14S mockup check (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 77,78,79,80,81,83` on a debug build with the modules in the development container: Xvfb, 1440 x 900, dark style for 77 to 81 and light for 83 as drawn, compared by eye. The screenplay is written by the script, so its words differ in part. The accent, the interface font and the icons are those of the container and of the build.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 77 | CANON GAP | Regions, element, scenes, page and corner as drawn. The type has its true measures, so it is smaller and the third scene is 3/8 and not 4/8 (bible 6.10). A trace of one pixel beside the name of the element, of the drawing under Xvfb, was not seen in the other captures |
+| 78 | matches | Seven elements with their keys, Character marked. The marks are the radio buttons of the toolkit, and the first row is lit in place of the fifth |
+| 79 | CANON GAP | Heading, people, note and length of each scene, the scene of the caret framed. The scene without a note shows its first words (bible 6.10) |
+| 80 | matches | Title page with its six parts, no element and no page number, corner without a page |
+| 81 | matches | Title, three formats with their words, PDF chosen, note. On the dialog that came with the editor and KDP exports |
+| 83 | CANON GAP | Empty cover, typed cover, pages and minutes. The colours of the cover are fixed (bible 6.10) |

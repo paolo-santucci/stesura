@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 09:04+0000\n"
+"POT-Creation-Date: 2026-12-28 09:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "Chapter Notes Pages"
+msgstr ""
+
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "A notes page for each chapter"
+msgstr ""
 
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
@@ -53,6 +61,14 @@ msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Write on single or facing pages, with page numbers"
+msgstr ""
+
+#: crates/stesura-core/src/features/poetry.rs src/ui/accelerators.rs
+msgid "Poetry"
+msgstr ""
+
+#: crates/stesura-core/src/features/poetry.rs
+msgid "Verse paragraphs that keep their line breaks"
 msgstr ""
 
 #: src/ui/about_dialog.rs
@@ -115,10 +131,6 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Flush Paragraph"
-msgstr ""
-
-#: src/ui/accelerators.rs
-msgid "Poetry"
 msgstr ""
 
 #: src/ui/accelerators.rs

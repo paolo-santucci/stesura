@@ -1,8 +1,10 @@
 # Sources holding author-visible strings; po/update-pot.sh extracts from these.
+crates/stesura-core/src/features/chapter_notes.rs
 crates/stesura-core/src/features/footnotes.rs
 crates/stesura-core/src/features/focus_mode.rs
 crates/stesura-core/src/features/goals.rs
 crates/stesura-core/src/features/page_views.rs
+crates/stesura-core/src/features/poetry.rs
 data/io.github.paolosantucci.Stesura.desktop
 data/io.github.paolosantucci.Stesura.metainfo.xml
 src/main.rs

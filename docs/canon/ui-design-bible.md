@@ -442,7 +442,7 @@ When the system trash does not take a deleted book, the book is back on the shel
 
 - Placeholder on the page: see 4.2. Clicking or Enter on it opens an inline popover anchored to the mark (not a dialog); Esc returns to the caret (BEN-05).
 - Footnote (NOT-03): the same popover with "Move to Darlings" in the place of Resolve. Shift+Ctrl+N, or New Footnote in the context menu of the text, puts a number at the caret and opens it; beside a number it opens that footnote. The words take bold, italic, underline and strikethrough by the usual keys, and Undo inside the popover is that of the words. A new footnote left empty is not kept; one that loses its words, or whose number is deleted alone, goes to the Darlings with a toast and Undo.
-- MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer.
+- MARGIN pane: see 6.3. The Notes view is different: free-form notes pages for the book and for each chapter (NOT-01), set in the page layer. While the module Chapter Notes Pages is off, only a chapter that has notes keeps its page; elsewhere the view shows the notes of the book, without the button that goes to the chapter.
 - Darlings view: a single page in the page layer, entries separated by a thin rule and their origin in `page.ink-muted`; "Restore" is a flat button per entry, in the light accent, because the paper does not follow the dark scheme of the chrome. When the place of a passage cannot be told any more, an alert offers the cursor or the end of its chapter.
 - A chapter with open placeholders has a flag in its BOOK row, with the count in its tooltip and in the name of the row.
 - The short note of a chapter (BOOK row) is edited in the same popover as a placeholder, without Resolve.
@@ -456,6 +456,8 @@ When the system trash does not take a deleted book, the book is back on the shel
 <!-- CANON GAP (M7, mockup 14): headings and lists on a notes page are not in the format; notes are plain prose. Decision: 2026-12-25, assumed. -->
 
 <!-- CANON GAP (M7, NOT-01): no mockup shows how to reach the notes of the book. Decision: 2026-12-25, assumed: a flat button under the title goes from chapter notes to book notes and back. -->
+
+<!-- CANON GAP (M14, mockup 14, OPT-03): no mockup shows the Notes view while Chapter Notes Pages is off. Decision: 2026-12-27, assumed: the sentence on the Notes view above. The short sketch of a chapter row is not part of the module. -->
 
 <!-- CANON GAP (M7, mockup 11): resolved placeholders stay in the mockup's list; the format keeps none, so Resolve removes the mark and offers Undo. Decision: 2026-12-25, assumed. -->
 
@@ -480,6 +482,10 @@ When the system trash does not take a deleted book, the book is back on the shel
 ### 6.9 Preferences and onboarding
 
 `AdwPreferencesDialog` with pages General, Page, Features, Shortcuts. Features lists the 15 optional features (OPT-01) as `AdwSwitchRow`s in NEO's groups, each with a one-line subtitle. Onboarding (LIB-01) is an `AdwNavigationView` of at most four pages; the font and drop-cap page shows a live page preview using the page tokens.
+
+Poetry and Chapter Notes Pages were in every book before they had a switch: they start on in a library that was in use before, and off in a new one (OPT-01). While Poetry is off, the Format menu has no Poetry entry; verse already written stays verse.
+
+<!-- CANON GAP (M14, mockup 21): the mockup has the rows in groups (Planning, Writing, …) and All Features above them. The page has one group until every feature exists, as decided for the first module (OQ-09). -->
 
 The General page has Books (Library Folder, Begin New Books in the Outline), Spelling (Language), Backups and Interface (Interface Size, an `AdwComboRow`: 90, 100, 110, 125 and 150 % of the text size of the system).
 

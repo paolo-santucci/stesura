@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, HashSet};
 
 #[cfg(feature = "cards")]
 mod cards;
+#[cfg(feature = "chapter-notes")]
+mod chapter_notes;
 #[cfg(feature = "fixture")]
 mod fixture;
 #[cfg(feature = "focus-mode")]
@@ -18,12 +20,18 @@ mod footnotes;
 mod goals;
 #[cfg(feature = "page-views")]
 mod page_views;
+#[cfg(feature = "poetry")]
+mod poetry;
 
 const COMPILED: &[FeatureDescriptor] = &[
     #[cfg(feature = "cards")]
     cards::DESCRIPTOR,
+    #[cfg(feature = "chapter-notes")]
+    chapter_notes::DESCRIPTOR,
     #[cfg(feature = "footnotes")]
     footnotes::DESCRIPTOR,
+    #[cfg(feature = "poetry")]
+    poetry::DESCRIPTOR,
     #[cfg(feature = "goals")]
     goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
@@ -37,14 +45,21 @@ const COMPILED: &[FeatureDescriptor] = &[
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
 #[cfg(any(
+    feature = "chapter-notes",
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
-    feature = "page-views"
+    feature = "page-views",
+    feature = "poetry"
 ))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
 }
+
+/// The features every book had before they got a switch (OPT-01). A library that
+/// was there before the switch keeps them on; a new one starts without them. The list
+/// is closed: a feature that is new to the author is off everywhere.
+pub(crate) const ONCE_ALWAYS_ON: &[&str] = &["chapter-notes", "poetry"];
 
 const MAX_NAME_BYTES: usize = 64;
 
@@ -152,6 +167,11 @@ impl FeatureStates {
     /// The stored flag; false when the ID is absent.
     pub fn enabled(&self, id: &str) -> bool {
         self.values.get(id).copied().unwrap_or(false)
+    }
+
+    /// Whether a flag is stored for `id`, on or off.
+    pub(crate) fn has(&self, id: &str) -> bool {
+        self.values.contains_key(id)
     }
 
     /// Stores the flag of a compiled-in feature.
@@ -306,11 +326,13 @@ mod tests {
 
     #[cfg(not(any(
         feature = "cards",
+        feature = "chapter-notes",
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
-        feature = "page-views"
+        feature = "page-views",
+        feature = "poetry"
     )))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
@@ -330,7 +352,9 @@ mod tests {
         let ids: Vec<_> = descriptors.iter().map(|feature| feature.id).collect();
         let built = [
             ("cards", cfg!(feature = "cards")),
+            ("chapter-notes", cfg!(feature = "chapter-notes")),
             ("footnotes", cfg!(feature = "footnotes")),
+            ("poetry", cfg!(feature = "poetry")),
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),

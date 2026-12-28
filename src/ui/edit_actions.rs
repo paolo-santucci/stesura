@@ -1,13 +1,14 @@
 //! Window actions for undo, redo and formatting (FR-02, FR-11, FR-42 to FR-44).
 //!
-//! [EditActions::install] registers nine actions on an action map (the
+//! [EditActions::install] registers the actions on an action map (the
 //! window): `undo` and `redo`, the four marks `bold`, `italic`, `underline` and
-//! `strike`, and the three block looks `flush`, `poetry` and `body-paragraph`.
+//! `strike`, and the block looks `flush` and `body-paragraph`. `poetry` is there only
+//! while a module offers that look, and comes and goes with the offer.
 //! Undo and Redo are also bound in the capture phase of the page, from the
 //! rows of the shortcut table that name them, so they run before the text
 //! view sees the key. The text view's own undo is off (see
 //! [ManuscriptView]), so the capture binding only has to be first, not to
-//! hide a second history. The accelerators of the other seven actions are
+//! hide a second history. The accelerators of the other actions are
 //! application accelerators and belong to the window composition.
 //!
 //! # Decisions and effects
@@ -56,8 +57,8 @@
 use std::ops::Range;
 use std::rc::{Rc, Weak};
 
-use gtk::gio;
 use gtk::prelude::*;
+use gtk::{gio, glib};
 use stesura_core::editing_session::{
     BlockLook, ChangeReport, EditOutcome, FormatRequest, HistoryStep, SessionError, SpanMap,
 };
@@ -115,6 +116,11 @@ impl EditAction {
             Self::Poetry => "poetry",
             Self::BodyParagraph => "body-paragraph",
         }
+    }
+
+    /// Whether the action is there only while a module offers its look.
+    pub(super) const fn is_of_a_module(self) -> bool {
+        matches!(self, Self::Poetry)
     }
 
     /// The action whose full name (`win.undo`) is `full`, if it is one of ours.
@@ -213,13 +219,16 @@ pub(super) fn retag_range(change: &stesura_core::editing_session::ChapterChange)
 /// The installed actions of one book.
 pub(super) struct EditActions {
     editor: Weak<BookEditor>,
+    /// The map the actions are on, which the offers of the modules change.
+    map: glib::WeakRef<gio::ActionMap>,
+    /// Every action, also one that no module offers now.
     actions: Vec<(EditAction, gio::SimpleAction)>,
     /// How many capture-phase shortcuts were added to the page.
     shortcuts: usize,
 }
 
 impl EditActions {
-    /// Registers the nine actions on `map`, binds Undo and Redo in the capture
+    /// Registers the actions on `map`, binds Undo and Redo in the capture
     /// phase of the page and keeps their sensitivity current.
     ///
     /// Installing again for another book replaces the actions of the first.
@@ -265,11 +274,11 @@ impl EditActions {
                     }
                     set.refresh_sensitivity();
                 });
-                map.add_action(&action);
                 actions.push((kind, action));
             }
             Self {
                 editor: Rc::downgrade(editor),
+                map: map.upcast_ref::<gio::ActionMap>().downgrade(),
                 actions,
                 shortcuts,
             }
@@ -297,8 +306,31 @@ impl EditActions {
                 installed.refresh_sensitivity();
             }
         });
+        let weak = Rc::downgrade(&installed);
+        editor.page().hosts.looks.connect_offers(move || {
+            if let Some(installed) = weak.upgrade() {
+                installed.sync_offers();
+            }
+        });
+        installed.sync_offers();
         installed.refresh_sensitivity();
         installed
+    }
+
+    /// Puts on the map the actions of the shell and those a module offers, and takes
+    /// off it the ones no module offers any more.
+    fn sync_offers(&self) {
+        let (Some(editor), Some(map)) = (self.editor.upgrade(), self.map.upgrade()) else {
+            return;
+        };
+        let offers = editor.page().hosts.looks.items();
+        for (kind, action) in &self.actions {
+            if !kind.is_of_a_module() || offers.iter().any(|offer| offer.action == *kind) {
+                map.add_action(action);
+            } else {
+                map.remove_action(kind.name());
+            }
+        }
     }
 
     /// Removes the actions from `map`; the capture shortcuts go with the page.

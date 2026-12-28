@@ -289,7 +289,7 @@ fn darlings(app: &adw::Application) {
     rig.finish();
 }
 
-/// The short note of a row, the page of a chapter and that of the book, with one
+/// The short note of a row and the page of the book, which every build has, with one
 /// history for all of them and the text.
 fn notes(app: &adw::Application) {
     let rig = Rig::new(app);
@@ -308,9 +308,9 @@ fn notes(app: &adw::Application) {
         let note = session.manuscript().outline_note(id);
         note.map(|note| note.text()).unwrap_or_default()
     };
-    let page = |editor: &BookEditor, id: Option<Uuid>| -> Vec<String> {
+    let page = |editor: &BookEditor| -> Vec<String> {
         let session = editor.session().borrow();
-        let notes = session.manuscript().page_notes(id);
+        let notes = session.manuscript().page_notes(None);
         notes.iter().map(|note| note.text()).collect()
     };
 
@@ -322,19 +322,11 @@ fn notes(app: &adw::Application) {
     answer(tools.outline_popover(), "Arriva la lettera.");
     assert_eq!(outline(&editor, ids[1]), "Arriva la lettera.");
 
-    // The page of the caret's chapter, then that of the book.
+    // The notes of the book.
     show_view(&rig, "notes");
     assert_eq!(shown_view(&editor), "notes");
-    write("La luce tre volte.");
-    assert_eq!(page(&editor, Some(ids[0])), ["La luce tre volte."]);
-    button(
-        editor.page().hosts.views.stack(),
-        &gettext("Show Book Notes"),
-    )
-    .emit_clicked();
-    settle();
     write("Tutto di notte.");
-    assert_eq!(page(&editor, None), ["Tutto di notte."]);
+    assert_eq!(page(&editor), ["Tutto di notte."]);
 
     // One history: text and notes are undone in the order they were written, and
     // each Undo shows where it acted.
@@ -346,13 +338,13 @@ fn notes(app: &adw::Application) {
     assert_eq!(buffer_text(&editor), "uno\ndue");
     assert_eq!(shown_view(&editor), "manuscript");
     act(&rig.window, "undo");
-    assert_eq!(page(&editor, None), [""; 0]);
+    assert_eq!(page(&editor), [""; 0]);
     assert_eq!(shown_view(&editor), "notes");
     act(&rig.window, "redo");
-    assert_eq!(page(&editor, None), ["Tutto di notte."]);
+    assert_eq!(page(&editor), ["Tutto di notte."]);
     assert_agree(&editor, "Undo across views");
 
-    // A chapter that moves keeps its notes.
+    // A chapter that moves keeps its short note.
     show_view(&rig, "manuscript");
     place_caret(&editor, 0);
     act(&rig.window, "move-chapter-down");
@@ -360,9 +352,7 @@ fn notes(app: &adw::Application) {
     let book = editor.id;
     drop(editor);
     reopened(&rig, book, |book| {
-        let text = |id| book.page_notes(id)[0].text();
-        assert_eq!(text(Some(ids[0])), "La luce tre volte.");
-        assert_eq!(text(None), "Tutto di notte.");
+        assert_eq!(book.page_notes(None)[0].text(), "Tutto di notte.");
         let short = book.outline_note(ids[1]).expect("the outline note");
         assert_eq!(short.text(), "Arriva la lettera.");
     });

@@ -1013,6 +1013,8 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke-goals": "Application smoke, goals",
         "smoke-page-views": "Application smoke, page views",
         "smoke-footnotes": "Application smoke, footnotes",
+        "smoke-poetry": "Application smoke, Poetry",
+        "smoke-chapter-notes": "Application smoke, Chapter Notes Pages",
         "smoke-focus-mode": "Application smoke, Focus Mode",
         "release": "Application smoke, release profile",
         "release-keys": "Keyboard smoke, release profile",

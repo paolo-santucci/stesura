@@ -13,6 +13,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "Chapter Notes Pages"
+msgstr "Chapter Notes Pages"
+
+#: crates/stesura-core/src/features/chapter_notes.rs
+msgid "A notes page for each chapter"
+msgstr "A notes page for each chapter"
+
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
 msgstr "Footnotes"
@@ -49,6 +57,14 @@ msgstr "Page Views"
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Write on single or facing pages, with page numbers"
 msgstr "Write on single or facing pages, with page numbers"
+
+#: crates/stesura-core/src/features/poetry.rs src/ui/accelerators.rs
+msgid "Poetry"
+msgstr "Poetry"
+
+#: crates/stesura-core/src/features/poetry.rs
+msgid "Verse paragraphs that keep their line breaks"
+msgstr "Verse paragraphs that keep their line breaks"
 
 #: src/ui/about_dialog.rs
 msgid ""
@@ -115,10 +131,6 @@ msgstr "Strikethrough"
 #: src/ui/accelerators.rs
 msgid "Flush Paragraph"
 msgstr "Flush Paragraph"
-
-#: src/ui/accelerators.rs
-msgid "Poetry"
-msgstr "Poetry"
 
 #: src/ui/accelerators.rs
 msgid "Body Paragraph"

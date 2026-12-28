@@ -7,7 +7,7 @@
 //! What only the author should see never gets here (EXP-02, NOT-02): notes and
 //! Darlings are not part of a chapter, and placeholders and anchors are skipped.
 
-use super::printed::stands_in_part;
+use super::printed::{is_held, stands_in_part};
 use super::publication::{ChapterHeading, Publication};
 use crate::document::model::{Block, Body, ChapterDocument, Inline, Mark, ParagraphStyle};
 use crate::page_kind::{ChapterKind, PageGroup};
@@ -77,7 +77,7 @@ impl Composition {
                 _ => "chapter",
             };
             let mut options = String::new();
-            if in_part && kind != ChapterKind::Part {
+            if in_part && is_held(kind) {
                 options.push_str(", level: 2");
             }
             if index == front && front > 0 {

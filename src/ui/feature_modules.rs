@@ -30,6 +30,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::paged::UI,
     #[cfg(feature = "focus-mode")]
     super::focus_mode::UI,
+    #[cfg(feature = "more-exports")]
+    super::more_exports::UI,
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];

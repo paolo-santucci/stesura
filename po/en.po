@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 19:48+0000\n"
+"POT-Creation-Date: 2026-12-28 08:53+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -40,6 +40,14 @@ msgstr "Goals and Sprints"
 #: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
 msgid "Daily and book word goals, timed sprints"
 msgstr "Daily and book word goals, timed sprints"
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "More Exports"
+msgstr "More Exports"
+
+#: crates/stesura-core/src/features/more_exports.rs
+msgid "Markdown, web page and plain text beside PDF, EPUB and Word"
+msgstr "Markdown, web page and plain text beside PDF, EPUB and Word"
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -257,7 +265,7 @@ msgstr "Fullscreen"
 msgid "Preview"
 msgstr "Preview"
 
-#: src/ui/accelerators.rs src/ui/preview_dialog.rs
+#: src/ui/accelerators.rs src/ui/export_dialog.rs src/ui/preview_dialog.rs
 msgid "Export…"
 msgstr "Export…"
 
@@ -302,6 +310,79 @@ msgstr "The page was refreshed to match your text."
 #: src/ui/book_editor.rs
 msgid "The snapshot of the day could not be taken."
 msgstr "The snapshot of the day could not be taken."
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Show Details"
+msgstr "Show Details"
+
+#: src/ui/book_export.rs
+msgid "Export"
+msgstr "Export"
+
+#: src/ui/book_export.rs
+msgid "Choose a folder on this computer."
+msgstr "Choose a folder on this computer."
+
+#: src/ui/book_export.rs
+msgid "The file chooser could not open."
+msgstr "The file chooser could not open."
+
+#: src/ui/book_export.rs
+msgid "This chapter is no longer in the book."
+msgstr "This chapter is no longer in the book."
+
+#: src/ui/book_export.rs
+msgid "Exporting…"
+msgstr "Exporting…"
+
+#: src/ui/book_export.rs
+msgid "Export cancelled. No file was written"
+msgstr "Export cancelled. No file was written"
+
+#: src/ui/book_export.rs
+msgid "“{file}” exported"
+msgstr "“{file}” exported"
+
+#: src/ui/book_export.rs
+msgctxt "export result"
+msgid "Open"
+msgstr "Open"
+
+#: src/ui/book_export.rs
+msgid "The book was not exported"
+msgstr "The book was not exported"
+
+#: src/ui/book_export.rs
+msgid "The chapter was not exported"
+msgstr "The chapter was not exported"
+
+#: src/ui/book_export.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Close"
+msgstr "Close"
+
+#: src/ui/book_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
+msgctxt "save banner action"
+msgid "Try Again"
+msgstr "Try Again"
+
+#: src/ui/book_export.rs
+msgid "Export stopped because the book was closed"
+msgstr "Export stopped because the book was closed"
+
+#: src/ui/book_export.rs
+msgid "Export Book"
+msgstr "Export Book"
+
+#: src/ui/book_export.rs
+msgid "Export Chapter"
+msgstr "Export Chapter"
+
+#: src/ui/book_export.rs
+msgctxt "export progress"
+msgid "Cancel"
+msgstr "Cancel"
 
 #: src/ui/book_pane.rs src/ui/corner_status.rs src/ui/margin_pane.rs
 #: src/ui/outline_list.rs
@@ -445,7 +526,7 @@ msgid "Language"
 msgstr "Language"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/export_dialog.rs src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
@@ -1122,6 +1203,38 @@ msgid ""
 msgstr ""
 "This feature is not part of this version of Stesura. Nothing was changed."
 
+#: src/ui/export_dialog.rs
+msgid "More Formats"
+msgstr "More Formats"
+
+#: src/ui/export_dialog.rs
+msgid "Notes, placeholders and Darlings stay in Stesura."
+msgstr "Notes, placeholders and Darlings stay in Stesura."
+
+#: src/ui/export_format.rs
+msgid "PDF"
+msgstr "PDF"
+
+#: src/ui/export_format.rs
+msgid "Pages as in the preview, to print or to read"
+msgstr "Pages as in the preview, to print or to read"
+
+#: src/ui/export_format.rs
+msgid "EPUB"
+msgstr "EPUB"
+
+#: src/ui/export_format.rs
+msgid "For e-readers and online bookstores"
+msgstr "For e-readers and online bookstores"
+
+#: src/ui/export_format.rs
+msgid "Word Document"
+msgstr "Word Document"
+
+#: src/ui/export_format.rs
+msgid "To edit, or to send to an editor"
+msgstr "To edit, or to send to an editor"
+
 #: src/ui/failure_text.rs
 msgid ""
 "A file of this book changed outside Stesura. Nothing of your text was "
@@ -1584,6 +1697,30 @@ msgctxt "pane heading"
 msgid "Margin · {chapter}"
 msgstr "Margin · {chapter}"
 
+#: src/ui/more_exports.rs
+msgid "Markdown"
+msgstr "Markdown"
+
+#: src/ui/more_exports.rs
+msgid "Plain text with marks for italics and headings"
+msgstr "Plain text with marks for italics and headings"
+
+#: src/ui/more_exports.rs
+msgid "Web Page"
+msgstr "Web Page"
+
+#: src/ui/more_exports.rs
+msgid "One HTML file for a browser"
+msgstr "One HTML file for a browser"
+
+#: src/ui/more_exports.rs
+msgid "Plain Text"
+msgstr "Plain Text"
+
+#: src/ui/more_exports.rs
+msgid "The words only, without formatting"
+msgstr "The words only, without formatting"
+
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
 msgstr "Choose the Folder “NEO Library”"
@@ -1818,7 +1955,8 @@ msgstr "Word Goal and Words of Each Day"
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "They are here too. Turn on Goals and Sprints in Preferences to see them."
-msgstr "They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
 
 #: src/ui/neo_import/report_text.rs
 msgid "NEO counted characters here and Stesura counts words. They are kept."
@@ -2148,75 +2286,6 @@ msgstr "Insert Emoji"
 msgid "Dismiss"
 msgstr "Dismiss"
 
-#: src/ui/pdf_export.rs
-msgid "The PDF was not exported"
-msgstr "The PDF was not exported"
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Show Details"
-msgstr "Show Details"
-
-#: src/ui/pdf_export.rs
-msgid "PDF documents"
-msgstr "PDF documents"
-
-#: src/ui/pdf_export.rs
-msgid "Export to PDF"
-msgstr "Export to PDF"
-
-#: src/ui/pdf_export.rs
-msgid "Export"
-msgstr "Export"
-
-#: src/ui/pdf_export.rs
-msgid "Choose a folder on this computer."
-msgstr "Choose a folder on this computer."
-
-#: src/ui/pdf_export.rs
-msgid "The file chooser could not open."
-msgstr "The file chooser could not open."
-
-#: src/ui/pdf_export.rs
-msgid "This chapter is no longer in the book."
-msgstr "This chapter is no longer in the book."
-
-#: src/ui/pdf_export.rs
-msgid "Exporting…"
-msgstr "Exporting…"
-
-#: src/ui/pdf_export.rs
-msgid "Export cancelled. No file was written"
-msgstr "Export cancelled. No file was written"
-
-#: src/ui/pdf_export.rs
-msgid "“{file}” exported"
-msgstr "“{file}” exported"
-
-#: src/ui/pdf_export.rs
-msgctxt "export result"
-msgid "Open"
-msgstr "Open"
-
-#: src/ui/pdf_export.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Close"
-msgstr "Close"
-
-#: src/ui/pdf_export.rs src/ui/preview_dialog.rs src/ui/save_banner.rs
-msgctxt "save banner action"
-msgid "Try Again"
-msgstr "Try Again"
-
-#: src/ui/pdf_export.rs
-msgid "Export stopped because the book was closed"
-msgstr "Export stopped because the book was closed"
-
-#: src/ui/pdf_export.rs
-msgctxt "export progress"
-msgid "Cancel"
-msgstr "Cancel"
-
 #: src/ui/placeholder_tools.rs
 msgid "Resolve"
 msgstr "Resolve"
@@ -2530,8 +2599,8 @@ msgid "Mark non-breaking spaces and soft hyphens"
 msgstr "Mark non-breaking spaces and soft hyphens"
 
 #: src/ui/preferences/page_page.rs
-msgid "Preview and PDF"
-msgstr "Preview and PDF"
+msgid "Preview and Export"
+msgstr "Preview and Export"
 
 #: src/ui/preferences/page_page.rs
 msgid "Chapter Titles Only"
@@ -3063,6 +3132,13 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
+
+#~ msgctxt "button"
+#~ msgid "_Export…"
+#~ msgstr "_Export…"
+
+#~ msgid "Export to PDF"
+#~ msgstr "Export to PDF"
 
 #~ msgctxt "sprint"
 #~ msgid "Words"

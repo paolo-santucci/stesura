@@ -2,6 +2,7 @@
 crates/stesura-core/src/features/footnotes.rs
 crates/stesura-core/src/features/focus_mode.rs
 crates/stesura-core/src/features/goals.rs
+crates/stesura-core/src/features/more_exports.rs
 crates/stesura-core/src/features/page_views.rs
 data/io.github.paolosantucci.Stesura.desktop
 data/io.github.paolosantucci.Stesura.metainfo.xml
@@ -11,6 +12,7 @@ src/ui/accelerators.rs
 src/ui/app_actions.rs
 src/ui/backups.rs
 src/ui/book_editor.rs
+src/ui/book_export.rs
 src/ui/book_pane.rs
 src/ui/book_shell.rs
 src/ui/book_watch.rs
@@ -38,6 +40,8 @@ src/ui/close_guard.rs
 src/ui/corner_status.rs
 src/ui/darling_tools.rs
 src/ui/error_text.rs
+src/ui/export_dialog.rs
+src/ui/export_format.rs
 src/ui/failure_text.rs
 src/ui/find_bar.rs
 src/ui/find_tools.rs
@@ -57,6 +61,7 @@ src/ui/library_dir.rs
 src/ui/library_folder.rs
 src/ui/library_text.rs
 src/ui/margin_pane.rs
+src/ui/more_exports.rs
 src/ui/neo_import.rs
 src/ui/neo_import/progress_dialog.rs
 src/ui/neo_import/report_dialog.rs
@@ -73,7 +78,6 @@ src/ui/paged/accessible.rs
 src/ui/paged/display.rs
 src/ui/paged/input.rs
 src/ui/paged/sketches.rs
-src/ui/pdf_export.rs
 src/ui/placeholder_tools.rs
 src/ui/preferences/backup_group.rs
 src/ui/preferences/features_page.rs

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|footnotes|goals|page-views|cards,focus-mode,footnotes,goals,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|footnotes|goals|more-exports|page-views|cards,focus-mode,footnotes,goals,more-exports,page-views]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -718,13 +718,23 @@ def preferences_steps(keys):
 
 
 def output_steps(keys):
-    """The preview and the file chooser open by their keys and close with Escape."""
+    """The preview, the choice of the format and the file chooser open by their keys and close with Escape."""
     keys.act("win.preview", "ctrl+shift+p", "focus preview-page", visible=False)
     keys.press("Escape closes the preview", "Escape", "focus editor", visible=False)
-    keys.act("win.export", "ctrl+shift+e")
+    keys.act("win.export", "ctrl+shift+e", "focus other", visible=False)
+    keys.press("Escape closes the choice of the format", "Escape", "focus editor", visible=False)
+    # Enter goes on with the format of the last time, to the file chooser.
+    keys.act("win.export", "ctrl+shift+e", "focus other", visible=False)
+    keys.press("Enter opens the file chooser", "Return")
+    # In place of the desktop's, the file chooser of GTK.
+    focus_window("^Export Book$")
     keys.press("Escape closes the file chooser", "Escape")
-    row_action(keys, "win.export-chapter")
-    keys.press("Escape closes the file chooser of the chapter", "Escape")
+    focus_window()
+    row_action(keys, "win.export-chapter", "focus other")
+    keys.press(
+        "Escape closes the choice of the format of a chapter", "Escape",
+        "focus book-pane", visible=False,
+    )
     keys.press("Escape goes back to the page", "Escape", "focus editor", visible=False)
 
 
@@ -1353,15 +1363,17 @@ def retry_steps(keys, library):
         raise SmokeFailure(f"Keep My Text: {len(kept)} retained copies hold {MARKER!r}")
 
 
-def focus_window():
-    """Gives the keyboard to the window and moves the pointer out of the way.
+def focus_window(name="^Stesura$"):
+    """Gives the keyboard to the window called `name` and moves the pointer out of the way.
+
+    Xvfb has no window manager to give a new window the focus, or give it back.
 
     A menu that opens under a pointer at rest takes the entry below it as the
     focused one, so Return would run that entry and not the one a key chose.
     """
     xdotool("mousemove", "0", "0")
     found = xdotool(
-        "search", "--sync", "--onlyvisible", "--name", "^Stesura$",
+        "search", "--sync", "--onlyvisible", "--name", name,
         timeout=STARTUP_TIMEOUT,
     )
     xdotool("windowfocus", "--sync", found.splitlines()[-1])

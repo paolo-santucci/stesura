@@ -21,6 +21,7 @@ pub(super) mod slots;
 pub(super) mod status_host;
 pub(super) mod view_host;
 
+use super::export_format::FormatItem;
 use super::footnote_face::FootnoteItem;
 use super::sections_face::SectionsItem;
 use super::structure_face::FaceItem;
@@ -30,8 +31,8 @@ use menu_host::{MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    AID_HOST, FOOTNOTE_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST,
-    STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
+    AID_HOST, EXPORT_HOST, FOOTNOTE_HOST, MAIN_MENU_HOST, MARGIN_HOST, PAGE_HOST, ROW_MENU_HOST,
+    SECTIONS_HOST, STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
 };
 use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
@@ -77,6 +78,8 @@ pub(super) enum HostItem {
     Sections(SectionsItem),
     /// A way to write a footnote; slot `footnote`.
     Footnote(FootnoteItem),
+    /// A format a book is exported in; slot `export`.
+    Format(FormatItem),
     /// What accompanies the writing for as long as the book is open; slot `aid`.
     Aid(WritingAid),
     /// What comes before the words in the corner status; slot `status`.
@@ -103,6 +106,8 @@ pub(super) struct HostsReport {
     pub(super) sections: Vec<&'static str>,
     /// The ids of the ways to write a footnote.
     pub(super) footnotes: Vec<&'static str>,
+    /// The ids of the formats a book is exported in.
+    pub(super) formats: Vec<&'static str>,
     /// The ids of the writing aids.
     pub(super) aids: Vec<&'static str>,
     /// The ids of the tools of the corner status.
@@ -132,6 +137,8 @@ pub(super) struct BookHosts {
     pub(super) sections: OfferHost<SectionsItem>,
     /// The ways to write a footnote; the first one is used.
     pub(super) footnotes: OfferHost<FootnoteItem>,
+    /// The formats a book is exported in: those of the shell, then those of the modules.
+    pub(super) formats: OfferHost<FormatItem>,
     /// What accompanies the writing.
     pub(super) aids: AidHost,
     /// The corner status.
@@ -140,7 +147,7 @@ pub(super) struct BookHosts {
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `footnote`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `footnote`, `export`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -168,6 +175,7 @@ impl BookHosts {
             (STRUCTURE_HOST, None, HostItem::Face(face)) => self.faces.add(face),
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
             (FOOTNOTE_HOST, None, HostItem::Footnote(item)) => self.footnotes.add(item),
+            (EXPORT_HOST, None, HostItem::Format(item)) => self.formats.add(item),
             (AID_HOST, None, HostItem::Aid(aid)) => self.aids.add(aid),
             (STATUS_HOST, None, HostItem::Status(item)) => self.status.add(item),
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
@@ -180,7 +188,7 @@ impl BookHosts {
                 .map_err(|error| Self::full_slot(error, slot)),
             (
                 VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | STATUS_HOST
-                | FOOTNOTE_HOST | AID_HOST,
+                | FOOTNOTE_HOST | EXPORT_HOST | AID_HOST,
                 None,
                 _,
             ) => Err(wrong_kind()),
@@ -200,6 +208,7 @@ impl BookHosts {
             + self.faces.remove_owner(owner)
             + self.sections.remove_owner(owner)
             + self.footnotes.remove_owner(owner)
+            + self.formats.remove_owner(owner)
             + self.aids.remove_owner(owner)
             + self.status.remove_owner(owner)
     }
@@ -215,6 +224,7 @@ impl BookHosts {
             faces: self.faces.ids(),
             sections: self.sections.ids(),
             footnotes: self.footnotes.ids(),
+            formats: self.formats.ids(),
             aids: self.aids.ids(),
             status: self.status.ids(),
         }

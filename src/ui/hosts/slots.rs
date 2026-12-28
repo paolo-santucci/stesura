@@ -37,6 +37,8 @@ pub(in crate::ui) const STRUCTURE_HOST: &str = "structure";
 pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
 /// The host id of the ways to write a footnote; slot id of its items.
 pub(in crate::ui) const FOOTNOTE_HOST: &str = "footnote";
+/// The host id of the formats a book is exported in; slot id of its items.
+pub(in crate::ui) const EXPORT_HOST: &str = "export";
 /// The host id of the corner status; slot id of its items.
 pub(in crate::ui) const STATUS_HOST: &str = "status";
 

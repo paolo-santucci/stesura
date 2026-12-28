@@ -90,6 +90,7 @@ fn rig(text: &str) -> Rig {
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
+    feature = "more-exports",
     feature = "page-views"
 )))]
 fn no_module_no_page() {
@@ -108,6 +109,7 @@ pub(super) fn run() {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views"
     )))]
     no_module_no_page();

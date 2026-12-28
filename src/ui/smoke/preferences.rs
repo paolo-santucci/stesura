@@ -12,6 +12,7 @@
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views"
     ))
 ))]
@@ -27,6 +28,7 @@ mod state;
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views"
     ))
 ))]
@@ -45,6 +47,7 @@ pub(super) fn run_all() {
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
+            feature = "more-exports",
             feature = "page-views"
         ))
     ))]
@@ -61,6 +64,7 @@ pub(super) fn run_all() {
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
+            feature = "more-exports",
             feature = "page-views"
         ))
     ))]

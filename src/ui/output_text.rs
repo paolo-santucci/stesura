@@ -1,4 +1,4 @@
-//! What the PDF, the preview and their messages say (FR-29, TIT-04).
+//! What the exported files, the preview and their messages say (FR-29, TIT-04).
 //!
 //! The words are chosen from the kind of an error alone: the messages of the
 //! compiler and of the system can hold paths and pieces of the book, so they are
@@ -40,9 +40,9 @@ pub(super) fn chapter_file_title(book: &str, role: PageRole, title: Option<&str>
     format!("{book} – {page}")
 }
 
-/// The name suggested for the PDF of the text called `title`: the title without what
-/// a file name cannot hold.
-pub(super) fn file_name(title: &str) -> String {
+/// The name suggested for the file of the text called `title`: the title without what
+/// a file name cannot hold, and the `extension` of its format.
+pub(super) fn file_name(title: &str, extension: &str) -> String {
     let mut name = String::new();
     // Copies the title until the name is full.
     for character in title.chars() {
@@ -59,12 +59,12 @@ pub(super) fn file_name(title: &str) -> String {
     // A leading dot would hide the file.
     let name = name.trim().trim_start_matches('.').trim_start();
     if name.is_empty() {
-        return format!("{}.pdf", gettext("Untitled book"));
+        return format!("{}.{extension}", gettext("Untitled book"));
     }
-    format!("{name}.pdf")
+    format!("{name}.{extension}")
 }
 
-/// Why there is no PDF or no preview, in one or two sentences.
+/// Why there is no file or no preview, in one or two sentences.
 pub(super) fn failure(error: &ExportError) -> String {
     match error {
         ExportError::Cancelled => gettext("The work was stopped."),
@@ -118,11 +118,11 @@ mod tests {
 
     #[test]
     fn the_file_name_is_the_title_without_what_a_name_cannot_hold() {
-        assert_eq!(file_name("Il ponte"), "Il ponte.pdf");
-        assert_eq!(file_name("Uno/due\ntre"), "Uno due tre.pdf");
-        assert_eq!(file_name("..."), "Untitled book.pdf");
-        assert_eq!(file_name(" .hidden"), "hidden.pdf");
-        assert_eq!(file_name("Perché? 🌉"), "Perché? 🌉.pdf");
+        assert_eq!(file_name("Il ponte", "pdf"), "Il ponte.pdf");
+        assert_eq!(file_name("Uno/due\ntre", "epub"), "Uno due tre.epub");
+        assert_eq!(file_name("...", "pdf"), "Untitled book.pdf");
+        assert_eq!(file_name(" .hidden", "pdf"), "hidden.pdf");
+        assert_eq!(file_name("Perché? 🌉", "pdf"), "Perché? 🌉.pdf");
     }
 
     #[test]
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn a_long_title_gives_a_name_the_file_system_takes() {
-        let name = file_name(&"è".repeat(300));
+        let name = file_name(&"è".repeat(300), "pdf");
 
         assert!(
             name.len() <= FILE_NAME_BYTES + ".pdf".len(),

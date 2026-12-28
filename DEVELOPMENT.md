@@ -3232,4 +3232,34 @@ The last three are behind the feature `more-exports` of the core. No switch in P
 
 **Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. A test that exports a DOCX and imports it again waits for the import (15-B).
 
-**Next step.** The window with the choice of the format and the switch of More Exports, once the owner approves the mockup; there the cover of the shelf goes into the EPUB.
+**Next step.** The choice of the format, in the next section.
+
+## Milestone 15-C, second part: the choice of the format (2026-12-28)
+
+Requirement IDs: EXP-01, EXP-02, EXP-08, FR-38. An author can now export the book or one chapter as PDF, EPUB or Word, and with the module More Exports also as Markdown, a web page or plain text. The owner approved mockups 55 and 56 on 2026-12-28.
+
+**One dialog.** `src/ui/export_dialog.rs` asks for the format, then the file chooser opens. The formats are offers of the window: the slot `export` of `BookHosts` takes a `FormatItem` (`src/ui/export_format.rs`), so the dialog names no format and no module. Those of the shell come first, those of modules under "More Formats". `src/ui/pdf_export.rs` is now `src/ui/book_export.rs` and writes any of them, with the same progress, Cancel, toast and banner. Export… in the preview goes straight to the PDF.
+
+**Without Typst** there is no Preview and no PDF row; the other formats stay. Before, both export commands were absent.
+
+**More Exports** is a module with a switch in Preferences, off at first: descriptor in the core, `src/ui/more_exports.rs` in the application, the CI job `smoke-more-exports`, and the bundle. It has no command of its own.
+
+**What is remembered.** The format and the folder of the last export, on this computer, in `export.toml` beside `window.toml` (`storage/export_file.rs`). A damaged file is left alone.
+
+**The cover.** The EPUB of a whole book has the generated cover of the shelf, 1600 by 2400 pixels. It is drawn on the main thread and packed as PNG on the thread of the export. The EPUB of a chapter has none.
+
+**Evidence.** Development container, debug build, synthetic data.
+- The application smoke against its golden file in the plain, fixture and More Exports builds, with new scenarios: the choice of the format and what it remembers, EPUB with the cover and Word, and the three formats of the module with its switch on and off. The keyboard smoke in the same three builds.
+- `tests/reference_tasks.py`: BEN-17, the PDF by keys alone, takes 3 steps of 4.
+- EPUBCheck 5.2.1 on the EPUB that the application wrote, with its cover: 0 errors, 0 warnings. The cover was looked at.
+- The first run of the smoke and of the keyboard smoke failed: a key pressed while the dialog was fading away did nothing. The dialog now counts as closed as soon as it starts to close.
+- @TESTS@
+
+| Mockup | Result | Notes |
+|---|---|---|
+| 55 | matches | Capture at 1440×900 under Xvfb with `tests/capture_mockups.py --only 55,56`, module off. Same rows, texts, buttons and order; the note under the list stands a little lower, at the spacing of `AdwPreferencesPage`. The accent is that of the system |
+| 56 | matches | The same run, module on, last format Word |
+
+**Limits.** Under Xvfb the file chooser is that of GTK, not that of the desktop: the folder it proposes inside the Flatpak was not tried. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
+
+**Next step.** 15-D: Manuscript Format, Paperback for KDP and Email Draft to Myself (mockups 73 to 76).

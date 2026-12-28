@@ -11,7 +11,7 @@ moves its tasks from there to a function here.
 
     xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/debug/stesura
 
-The binary must have the modules of the Flatpak bundle (`cards,focus-mode,footnotes,goals,page-views`).
+The binary must have the modules of the Flatpak bundle (`cards,focus-mode,footnotes,goals,more-exports,page-views`).
 """
 import argparse
 import os
@@ -269,18 +269,15 @@ def sprint_task(tasks):
 
 def export_task(tasks):
     """The export, with the file chooser of GTK in place of the desktop's."""
-    def focus(name):
-        # Xvfb has no window manager to give a new window the focus, or give it back.
-        found = smoke.xdotool("search", "--sync", "--onlyvisible", "--name", name)
-        smoke.xdotool("windowfocus", "--sync", found.splitlines()[-1])
-
     def export(task):
-        task.key("ctrl+shift+e", "action win.export")
-        focus("^Export to PDF$")
+        task.key("ctrl+shift+e", "action win.export", "focus other")
+        # The format of the last time, at first PDF.
+        task.key("Return")
+        smoke.focus_window("^Export Book$")
         task.key("Return")
 
     tasks.run("BEN-17", export)
-    focus("^Stesura$")
+    smoke.focus_window()
     deadline = tasks.keys.report.clock() + 20
     while not list(tasks.home.glob("*.pdf")):
         if tasks.keys.report.clock() > deadline:

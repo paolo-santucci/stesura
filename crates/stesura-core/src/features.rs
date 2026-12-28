@@ -16,6 +16,8 @@ mod focus_mode;
 mod footnotes;
 #[cfg(feature = "goals")]
 mod goals;
+#[cfg(feature = "more-exports")]
+mod more_exports;
 #[cfg(feature = "page-views")]
 mod page_views;
 
@@ -30,6 +32,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     page_views::DESCRIPTOR,
     #[cfg(feature = "focus-mode")]
     focus_mode::DESCRIPTOR,
+    #[cfg(feature = "more-exports")]
+    more_exports::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
@@ -40,6 +44,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
+    feature = "more-exports",
     feature = "page-views"
 ))]
 const fn translatable(msgid: &'static str) -> &'static str {

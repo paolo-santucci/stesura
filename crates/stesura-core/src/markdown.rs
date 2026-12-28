@@ -19,6 +19,7 @@ mod parse;
 mod performance;
 #[cfg(test)]
 mod properties;
+mod script;
 pub(crate) mod segments;
 mod serialise;
 

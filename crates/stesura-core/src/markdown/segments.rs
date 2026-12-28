@@ -118,6 +118,17 @@ fn fence(line: &str) -> Option<(Fence, &str)> {
     (width >= 3).then_some((Fence { mark, width }, after))
 }
 
+/// The fewest backticks of a fence.
+const SHORTEST_FENCE: usize = 3;
+
+/// The fence for a block with this text: one backtick longer than the longest run that
+/// starts one of its lines, and three at least.
+pub(super) fn fence_around(text: &str) -> String {
+    let ticks = |line: &str| line.bytes().take_while(|byte| *byte == b'`').count();
+    let longest = text.split('\n').map(ticks).max().unwrap_or(0);
+    "`".repeat(SHORTEST_FENCE.max(longest + 1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

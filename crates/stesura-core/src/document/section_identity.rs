@@ -28,7 +28,7 @@ pub(crate) struct SectionAssignment {
 /// Gives a fresh [`SectionId`] to every section of `body` that needs one.
 ///
 /// - A chapter with at least one break gives every `Unmarked` section an
-///   identifier (FR-09). A chapter that is a single section without a mark stays
+///   identifier (FR-09), and a screenplay every scene. A chapter that is a single section without a mark stays
 ///   as it is.
 /// - A marked section whose identifier already occurs earlier in book order gets
 ///   a new one and `copied_from = Some(old)` (FR-12), unless `defer_duplicates`
@@ -71,11 +71,12 @@ pub(crate) fn assign(
         .blocks()
         .iter()
         .any(|block| matches!(block, Block::SectionBreak(_)));
+    let is_scene = |index: usize| has_breaks || index > 0;
     let mut marks: Vec<SectionMark> = Vec::new();
     let mut assignments: Vec<SectionAssignment> = Vec::new();
-    for mark in body.sections() {
+    for (index, mark) in body.sections().enumerate() {
         match mark {
-            SectionMark::Unmarked if has_breaks => {
+            SectionMark::Unmarked if is_scene(index) => {
                 let new = next_id();
                 assignments.push(SectionAssignment {
                     new,
@@ -104,13 +105,13 @@ pub(crate) fn assign(
     let blocks: Vec<Block> = body
         .blocks()
         .iter()
-        .map(|block| match block {
-            Block::SectionBreak(_) => Block::SectionBreak(
+        .map(|block| match block.opens() {
+            Some(_) => block.opening(
                 *later_marks
                     .next()
-                    .expect("one mark per break, counted by Body::sections"),
+                    .expect("one mark per opening, counted by Body::sections"),
             ),
-            other => other.clone(),
+            None => block.clone(),
         })
         .collect();
     let rebuilt = Body::new(marks[0], blocks, body.ending())

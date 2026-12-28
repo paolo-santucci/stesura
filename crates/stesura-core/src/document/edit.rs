@@ -14,7 +14,8 @@
 
 use super::model::{
     AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph,
-    ParagraphStyle, PlaceholderId, SectionMark, SpanAttributes, UnknownInline, Verse,
+    ParagraphStyle, PlaceholderId, ScriptElement, SectionMark, SpanAttributes, UnknownInline,
+    Verse,
 };
 use crate::markdown::canonical_block;
 use crate::{Error, Result};
@@ -118,6 +119,20 @@ pub(super) enum BlockKind {
 impl BlockKind {
     /// The kind of an empty residue and of a block with no ancestry.
     const BODY: Self = Self::Paragraph(ParagraphStyle::Body);
+
+    /// The kind of the text after a line feed typed or pasted into a block of this kind.
+    fn after_line_feed(self) -> Self {
+        match self {
+            Self::Paragraph(ParagraphStyle::Script(element)) => {
+                Self::Paragraph(ParagraphStyle::Script(element.after_line_feed()))
+            }
+            other => other,
+        }
+    }
+
+    fn is_script(self) -> bool {
+        matches!(self, Self::Paragraph(ParagraphStyle::Script(_)))
+    }
 }
 
 /// The item between two lines of a stanza. It carries no mark, so a mark never
@@ -263,7 +278,7 @@ impl ChapterDocument {
         replaced.reverse();
         let ending = valid_ending(&blocks, self.body().ending());
         let body = Body::new(self.body().first_section(), blocks, ending)?;
-        *self = ChapterDocument::new(self.id(), self.title().map(str::to_owned), body);
+        *self = self.with_body(body)?;
         Ok(replaced)
     }
 
@@ -503,6 +518,10 @@ pub(super) fn split_items(mut items: Vec<Item>, at: usize) -> Result<(Vec<Item>,
 pub(super) fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, Edge)> {
     let mut items = Vec::new();
     let kind = match block {
+        // A page break has a kind and no text: what joins it keeps its own.
+        Block::Paragraph(paragraph) if paragraph.element() == Some(ScriptElement::PageBreak) => {
+            return Ok((Edge::residue(), Edge::residue()));
+        }
         Block::Paragraph(paragraph) => {
             flatten(paragraph.content(), &mut Vec::new(), &mut items);
             BlockKind::Paragraph(paragraph.style())
@@ -604,6 +623,12 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
     if last == 0 {
         let piece = pieces[0];
         return match (left, right) {
+            // Nothing is left of an element of a screenplay: what follows keeps its own.
+            (Edge::Items(Some(own), items), Edge::Items(Some(kind), tail))
+                if own.is_script() && !same_block && items.is_empty() && piece.is_empty() =>
+            {
+                Ok(vec![kind_block(kind, tail)?])
+            }
             (Edge::Items(own_kind, mut items), Edge::Items(right_kind, tail)) => {
                 items.extend(typed(piece, &marks));
                 items.extend(tail);
@@ -625,6 +650,15 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
             _ => Err(Error::ProtectedContent),
         };
     }
+    // A line feed at the start of an element of a screenplay moves it down whole.
+    let moves_down = matches!(&left, Edge::Items(Some(kind), items)
+        if kind.is_script() && items.is_empty() && pieces[0].is_empty() && same_block);
+    let below = left_kind.after_line_feed();
+    let (left_kind, last_kind) = if moves_down {
+        (below, left_kind)
+    } else {
+        (left_kind, below)
+    };
     let mut blocks = Vec::with_capacity(pieces.len());
     match left {
         Edge::Atomic(block) if pieces[0].is_empty() => blocks.push(block),
@@ -635,7 +669,7 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
         }
     }
     for piece in &pieces[1..last] {
-        blocks.push(kind_block(left_kind, typed(piece, &[]))?);
+        blocks.push(kind_block(below, typed(piece, &[]))?);
     }
     match right {
         Edge::Atomic(block) if pieces[last].is_empty() => blocks.push(block),
@@ -643,9 +677,9 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
         Edge::Items(right_kind, tail) => {
             // A tail that survives from another block keeps that block's kind.
             let kind = if same_block {
-                left_kind
+                last_kind
             } else {
-                right_kind.unwrap_or(left_kind)
+                right_kind.unwrap_or(last_kind)
             };
             let mut items = typed(pieces[last], &[]);
             items.extend(tail);

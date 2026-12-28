@@ -7,8 +7,8 @@
 
 use super::demote::{demote_inlines, Seen};
 use super::inline::parse_inline;
-use super::litrpg;
 use super::segments::segments;
+use super::{litrpg, script};
 use crate::document::model::{
     Block, Body, ChapterDocument, LineEnding, LitrpgBox, Paragraph, ParagraphStyle, SectionId,
     SectionMark, UnknownBlock, Verse,
@@ -56,6 +56,10 @@ pub fn parse_body(source: &str) -> Body {
 /// first occurrence included. The bytes are preserved.
 #[allow(dead_code)] // Wired into the item files by a later M4 task.
 pub(crate) fn parse_item_body(source: &str) -> Body {
+    let (text, ending) = split_final_newline(source);
+    if let Some(body) = script::body(text, ending) {
+        return body;
+    }
     parse_with(source, &mut Seen::every(), false)
 }
 

@@ -19,14 +19,14 @@
 
 mod record;
 
+use super::chapter_files::{carried_as_read, from_carried, text_file};
 use super::journal::fault::{self, FaultPoint};
 use super::{directory, OpenedBook};
 use super::{durable_create, prepared_file, sync_directory, BookFile, Chapter, Library, Manifest};
 use crate::calendar::{parse_utc, utc_text, Moment};
 use crate::document::model::ChapterDocument;
 use crate::manuscript::count_words;
-use crate::markdown::parse_chapter;
-use crate::page_kind::{page_roles, PageRole};
+use crate::page_kind::{page_roles, ChapterKind, PageRole};
 use crate::{Error, Result};
 use record::{hash_of, Record};
 use serde::{Deserialize, Serialize};
@@ -140,7 +140,7 @@ impl Snapshot {
     pub fn chapter(&self, id: Uuid) -> Option<ChapterDocument> {
         let entry = self.chapters().iter().find(|chapter| chapter.id == id)?;
         let text = self.texts.get(&id)?;
-        Some(parse_chapter(id, entry.title.clone(), text).of_kind(entry.kind))
+        Some(from_carried(entry, text))
     }
 
     /// The role of every chapter as the book had it, in the order of
@@ -188,8 +188,20 @@ impl Stored {
 
     /// The text of `chapter` if this folder holds a file with that hash.
     fn text(&self, chapter: Uuid, hash: &str) -> Result<Option<String>> {
-        let text = read_regular(&self.dir.join(chapter_name(chapter)))?;
-        Ok(text.filter(|text| hash_of(text) == hash))
+        Ok(self.file(chapter, hash)?.map(|(_, text)| text))
+    }
+
+    /// The name and the text of the file of `chapter`, as [`Stored::text`]. The record does
+    /// not say what the chapter is, so each name it can have is tried.
+    fn file(&self, chapter: Uuid, hash: &str) -> Result<Option<(String, String)>> {
+        for kind in [ChapterKind::Chapter, ChapterKind::Screenplay] {
+            let name = chapter_name(kind, chapter);
+            let text = read_regular(&self.dir.join(&name))?;
+            if let Some(text) = text.filter(|text| hash_of(text) == hash) {
+                return Ok(Some((name, text)));
+            }
+        }
+        Ok(None)
     }
 }
 
@@ -273,7 +285,7 @@ impl History {
     fn hand_over(&self, index: usize) -> Result<()> {
         let leaving = &self.stored[index];
         for (chapter, hash) in &leaving.record.chapters {
-            let Some(text) = leaving.text(*chapter, hash)? else {
+            let Some((name, text)) = leaving.file(*chapter, hash)? else {
                 continue;
             };
             let heirs: Vec<&Stored> = self
@@ -294,7 +306,7 @@ impl History {
                 continue;
             }
             prepared_file(&first.dir, text.as_bytes())?
-                .persist(first.dir.join(chapter_name(*chapter)))
+                .persist(first.dir.join(name))
                 .map_err(|error| error.error)?;
             sync_directory(&first.dir)?;
             fault::reach(FaultPoint::SnapshotTextCopied)?;
@@ -359,17 +371,25 @@ fn read_regular(path: &Path) -> Result<Option<String>> {
         .map_err(|_| Error::InvalidSnapshot)
 }
 
-fn chapter_name(chapter: Uuid) -> String {
-    format!("{chapter}.md")
+/// The name of the text of a chapter in a snapshot: that of its file in the book.
+fn chapter_name(kind: ChapterKind, chapter: Uuid) -> String {
+    let path = text_file(kind, chapter).relative_path();
+    let name = path.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
 }
 
 /// The record of `opened` as it was last read or written.
 fn record_of(opened: &OpenedBook, kind: SnapshotKind, moment: Moment) -> Result<Record> {
     let manifest = opened.baseline.text(BookFile::Manifest);
     let mut chapters = BTreeMap::new();
-    for chapter in &opened.manifest.chapters {
-        let text = opened.baseline.text(BookFile::Chapter(chapter.id));
-        chapters.insert(chapter.id, hash_of(text.ok_or(Error::InvalidBook)?));
+    for (entry, chapter) in opened
+        .manifest
+        .chapters
+        .iter()
+        .zip(opened.document.chapters())
+    {
+        let text = carried_as_read(entry, &opened.baseline, chapter)?;
+        chapters.insert(entry.id, hash_of(&text));
     }
     let words = opened
         .document
@@ -396,13 +416,19 @@ fn write_snapshot(
     dir: &Path,
 ) -> Result<()> {
     fs::create_dir(dir)?;
-    for (chapter, hash) in &record.chapters {
-        if history.text(*chapter, hash)?.is_some() {
+    for (entry, chapter) in opened
+        .manifest
+        .chapters
+        .iter()
+        .zip(opened.document.chapters())
+    {
+        let hash = record.chapters.get(&entry.id).ok_or(Error::InvalidBook)?;
+        if history.text(entry.id, hash)?.is_some() {
             continue;
         }
-        let text = opened.baseline.text(BookFile::Chapter(*chapter));
-        let text = text.ok_or(Error::InvalidBook)?;
-        durable_create(&dir.join(chapter_name(*chapter)), text.as_bytes())?;
+        let text = carried_as_read(entry, &opened.baseline, chapter)?;
+        let name = chapter_name(entry.kind, entry.id);
+        durable_create(&dir.join(name), text.as_bytes())?;
         fault::reach(FaultPoint::SnapshotTextWritten)?;
     }
     let manifest = opened.baseline.text(BookFile::Manifest);
@@ -466,7 +492,10 @@ pub(super) fn write_imported(book_dir: &Path, snapshots: &[ImportedSnapshot]) ->
             };
             let hash = hash_of(text);
             if held.insert((chapter.id, hash.clone())) {
-                durable_create(&dir.join(chapter_name(chapter.id)), text.as_bytes())?;
+                durable_create(
+                    &dir.join(chapter_name(chapter.kind, chapter.id)),
+                    text.as_bytes(),
+                )?;
             }
             chapters.insert(chapter.id, hash);
         }

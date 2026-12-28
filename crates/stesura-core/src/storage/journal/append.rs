@@ -25,6 +25,9 @@ pub(in crate::storage) fn build_append_intent(
     opened: &OpenedBook,
     chapter: &ChapterDocument,
 ) -> Result<Record> {
+    if opened.manifest.book.format == BookFormat::Screenplay {
+        return Err(Error::InvalidStructuralEdit);
+    }
     let id = chapter.id();
     if opened.manifest.chapters.iter().any(|old| old.id == id) {
         return Err(Error::DuplicateIdentifier);
@@ -46,7 +49,7 @@ pub(in crate::storage) fn build_append_intent(
         id,
         kind: ChapterKind::Chapter,
         title: chapter.title().map(str::to_owned),
-        file: chapter_file(id),
+        file: chapter_file(ChapterKind::Chapter, id),
     });
     let manifest_after = manifest.render(manifest_before, &[])?;
     let writes = vec![
@@ -286,7 +289,7 @@ mod typed_append_tests {
         let mut manifest = Manifest::parse(good.writes[1].after.as_deref().unwrap()).unwrap();
         let mut extra = manifest.chapters[3].clone();
         extra.id = Uuid::new_v4();
-        extra.file = chapter_file(extra.id);
+        extra.file = chapter_file(ChapterKind::Chapter, extra.id);
         manifest.chapters.push(extra);
         second_added.writes[1].after = Some(toml::to_string_pretty(&manifest).unwrap());
         let mut moved = good.clone();

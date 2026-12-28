@@ -331,13 +331,16 @@ jobs:
           EPUBCHECK_VERSION: '5.2.1'
           EPUBCHECK_SHA256: 0532f6291faa2bb729dd253f958868a2a57dbd2c32f881a97c7c980c5940309e
         run: |
+          sudo apt-get install -y poppler-utils
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/epubcheck.zip" \
             "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip"
           echo "${EPUBCHECK_SHA256}  $RUNNER_TEMP/epubcheck.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
-          cargo build --locked -p stesura-core --features more-exports --example export_book
+          cargo build --locked -p stesura-core --features more-exports \
+            --example export_book --example export_agents
           python3 tests/check_exports.py target/debug/examples/export_book \
             "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar"
+          python3 tests/check_agents.py target/debug/examples/export_agents
   smoke:
     needs: changes
     if: needs.changes.outputs.application == 'true'

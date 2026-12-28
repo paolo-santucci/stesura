@@ -238,7 +238,7 @@ impl BookShell {
         let status = status_book(
             editor,
             &navigation,
-            library,
+            library.clone(),
             looks.device().clone(),
             show_toast.clone(),
         );
@@ -259,7 +259,7 @@ impl BookShell {
         });
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
-        let output = OutputTools::install(editor, window, app, device, show_toast);
+        let output = OutputTools::install(editor, window, app, (library, device), show_toast);
 
         Self {
             edit_actions,

@@ -74,6 +74,7 @@ ACTIONS = (
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
     "win.take-snapshot", "win.snapshots", "win.preview", "win.export", "win.export-chapter",
+    "win.email-draft",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -732,6 +733,8 @@ def output_steps(keys):
     focus_window("^Export Book$")
     keys.press("Escape closes the file chooser", "Escape")
     focus_window()
+    keys.act("win.email-draft", "ctrl+e", "focus other", visible=False)
+    keys.press("Escape closes the email draft", "Escape", "focus editor", visible=False)
     row_action(keys, "win.export-chapter", "focus other")
     keys.press(
         "Escape closes the choice of the format of a chapter", "Escape",

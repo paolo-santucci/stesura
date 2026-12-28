@@ -45,9 +45,11 @@ src/ui/chapter_label.rs
 src/ui/close_guard.rs
 src/ui/corner_status.rs
 src/ui/darling_tools.rs
+src/ui/email_draft.rs
 src/ui/error_text.rs
 src/ui/export_dialog.rs
 src/ui/export_format.rs
+src/ui/export_page.rs
 src/ui/failure_text.rs
 src/ui/find_bar.rs
 src/ui/find_tools.rs
@@ -73,6 +75,7 @@ src/ui/manuscript_import/preview_text.rs
 src/ui/manuscript_import/refusal.rs
 src/ui/margin_pane.rs
 src/ui/more_exports.rs
+src/ui/more_exports/manuscript_format.rs
 src/ui/neo_import.rs
 src/ui/neo_import/progress_dialog.rs
 src/ui/neo_import/report_dialog.rs
@@ -84,6 +87,8 @@ src/ui/outline_list.rs
 src/ui/output_text.rs
 src/ui/page_menu.rs
 src/ui/page_stand_in.rs
+src/ui/paperback_page.rs
+src/ui/paperback_words.rs
 src/ui/paged.rs
 src/ui/paged/accessible.rs
 src/ui/paged/display.rs

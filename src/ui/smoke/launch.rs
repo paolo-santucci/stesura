@@ -51,7 +51,12 @@ pub(super) fn contains<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> bool {
 /// The entries of the application section of every book.
 pub(super) const APP: [&str; 3] = ["win.preferences", "win.show-shortcuts", "win.about"];
 /// The output entries of the main menu, in order.
-pub(super) const OUTPUT: [&str; 3] = ["win.snapshots", "win.preview", "win.export"];
+pub(super) const OUTPUT: [&str; 4] = [
+    "win.snapshots",
+    "win.preview",
+    "win.export",
+    "win.email-draft",
+];
 
 /// The views the shell registers for every book.
 pub(super) const SHELL_VIEWS: [&str; 4] = ["manuscript", "notes", "outline", "darlings"];

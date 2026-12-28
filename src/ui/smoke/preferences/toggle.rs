@@ -171,7 +171,7 @@ mod with_fixture {
         );
         assert_eq!(
             report.main_menu[4].1,
-            [OUTPUT[0], OUTPUT[1], OUTPUT[2], "fixture-output"]
+            [OUTPUT[0], OUTPUT[1], OUTPUT[2], OUTPUT[3], "fixture-output"]
         );
         assert_eq!(report.main_menu[5].1, APP);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");

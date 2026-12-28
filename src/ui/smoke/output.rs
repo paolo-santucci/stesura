@@ -201,13 +201,14 @@ pub(super) fn found<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Vec<T>
         .collect()
 }
 
-/// The rows of the choice of format on screen, each with whether it is chosen.
+/// The rows of the choice of format on screen, each with whether it is chosen. The rows
+/// that open a page have no choice.
 pub(super) fn rows(dialog: &adw::Dialog) -> Vec<(String, bool)> {
     found::<adw::ActionRow>(dialog)
         .iter()
-        .map(|row| {
+        .filter_map(|row| {
             let radio = found::<gtk::CheckButton>(row);
-            (row.title().to_string(), radio[0].is_active())
+            Some((row.title().to_string(), radio.first()?.is_active()))
         })
         .collect()
 }
@@ -301,7 +302,7 @@ fn closing_the_book(app: &adw::Application) {
         .write_to(Scope::Book, PDF, folder.path().join("a.pdf"));
     super::return_to_library(&rig.state);
     assert!(!tools.export().is_running() && !preview.is_open());
-    for name in ["preview", "export", "export-chapter"] {
+    for name in ["preview", "export", "export-chapter", "email-draft"] {
         assert!(rig.window.lookup_action(name).is_none(), "{name} is gone");
     }
     rig.finish();

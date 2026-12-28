@@ -81,4 +81,20 @@ impl Publication {
             "und".to_owned()
         }
     }
+
+    /// Whether a printer in an office takes Letter for this text, as in the United
+    /// States and Canada, and not A4.
+    pub(super) fn is_for_letter_paper(&self) -> bool {
+        let tag = self.language_tag();
+        tag.ends_with("-US") || tag.ends_with("-CA")
+    }
+
+    /// The width and the height of that sheet, in twentieths of a point.
+    pub(super) fn office_sheet(&self) -> (u32, u32) {
+        if self.is_for_letter_paper() {
+            (12240, 15840)
+        } else {
+            (11906, 16838)
+        }
+    }
 }

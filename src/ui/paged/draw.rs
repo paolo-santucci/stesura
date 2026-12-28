@@ -6,14 +6,17 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{graphene, gsk};
 
-use super::chapter::Piece;
+use super::chapter::{Piece, Spot};
+use super::display::Setting;
 use super::geometry::{Area, Desk};
 use super::typeset::{pixels, Initial, Typesetter};
 use super::view::PagedView;
+use crate::ui::block_caret;
+use crate::ui::box_frame;
 use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
-use crate::ui::page_theme::{self, Color, PageTheme};
+use crate::ui::page_theme::{self, Color, PageTheme, BODY_LINE_HEIGHT, BOX_EDGE, BOX_PAD_Y};
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::unit_focus::UnitRow;
 
@@ -36,9 +39,56 @@ fn rect(x: f64, y: f64, width: f64, height: f64) -> graphene::Rect {
 }
 
 impl PagedView {
+    /// Paints the pages in the window and the caret.
+    pub(super) fn paint_with_caret(&self, snapshot: &gtk::Snapshot) {
+        let theme = self.imp().theme.get();
+        let Some(cell) = self.block_area(&theme) else {
+            self.paint(snapshot);
+            self.paint_caret(snapshot, &theme);
+            return;
+        };
+        let page = gtk::Snapshot::new();
+        self.paint(&page);
+        if let Some(page) = page.to_node() {
+            snapshot.append_node(&page);
+            block_caret::paint(snapshot, &page, &cell, &theme);
+        }
+    }
+
+    /// The character under the block of the caret, when that is what is shown.
+    fn block_cell(&self) -> Option<Range<i32>> {
+        if !self.imp().block_caret.get() || !self.has_focus() {
+            return None;
+        }
+        let (start, end) = block_caret::cell(self.buffer());
+        Some(start.offset()..end.offset())
+    }
+
+    /// The place of the block, in the coordinates of the widget.
+    fn block_area(&self, theme: &PageTheme) -> Option<graphene::Rect> {
+        let cell = self.block_cell()?;
+        let spot = |offset: i32, upstream| {
+            Some(Spot {
+                offset: usize::try_from(offset).ok()?,
+                upstream,
+            })
+        };
+        let start = self.area(spot(cell.start, false)?)?;
+        let end = self.area(spot(cell.end, cell.end > cell.start)?)?;
+        let scale = self.imp().desk.get()?.scale();
+        let is_on_the_line = (end.y - start.y).abs() < 1.0;
+        let across = if is_on_the_line { end.x - start.x } else { 0.0 };
+        Some(rect(
+            start.x.min(start.x + across),
+            start.y,
+            block_caret::width(across.abs(), theme, scale),
+            start.height,
+        ))
+    }
+
     /// Paints what the window shows of the desk. The desk itself is the background
     /// of the page style.
-    pub(super) fn paint(&self, snapshot: &gtk::Snapshot) {
+    fn paint(&self, snapshot: &gtk::Snapshot) {
         let Some(desk) = self.imp().desk.get() else {
             return;
         };
@@ -59,7 +109,7 @@ impl PagedView {
             } = desk.sheet(page);
             paint_sheet(snapshot, &theme, &rect(x, y, width, height));
         }
-        let selection = self.selection().unwrap_or(0..0);
+        let selection = self.painted_selection().unwrap_or(0..0);
         // Over the number goes the wash, which would leave too little of it.
         let is_dimmed = self.imp().focus.is_on();
         let number_ink = if is_dimmed {
@@ -73,6 +123,11 @@ impl PagedView {
             snapshot.translate(&graphene::Point::new(x as f32, y as f32));
             snapshot.scale(desk.scale() as f32, desk.scale() as f32);
             let (start, pieces) = pages.pieces(page);
+            let width = pages.typesetter().page().body_width();
+            for (top, bottom) in box_frames(&pieces) {
+                let area = rect(0.0, top, width, bottom - top);
+                box_frame::paint(snapshot, &theme, area, 1.0);
+            }
             for piece in &pieces {
                 self.paint_piece(
                     snapshot,
@@ -94,7 +149,6 @@ impl PagedView {
         drop(pages);
         self.paint_focus(snapshot, &theme, &desk, &visible);
         snapshot.restore();
-        self.paint_caret(snapshot, &theme, &desk);
     }
 
     /// Paints the wash around the unit of Focus Mode over the pages `shown`, in the
@@ -190,7 +244,7 @@ impl PagedView {
                 }
             }
             if let Some(colour) = theme.break_mark_colour() {
-                let letters = typesetter.letter_height();
+                let letters = piece.set.letter_height(typesetter.letter_height());
                 let top = y + (height - letters) / 2.0;
                 let source = piece.set.lines[line].source.clone();
                 let characters = piece.set.paragraph.text.chars().enumerate();
@@ -210,7 +264,7 @@ impl PagedView {
         let initial = piece.set.initial.as_ref();
         let initial = initial.filter(|_| piece.lines.start == 0);
         let after = initial.map_or(0, |initial| initial.shown);
-        let letters = typesetter.letter_height();
+        let letters = piece.set.letter_height(typesetter.letter_height());
         let hits =
             [SEARCH_HIT, SEARCH_CURRENT].map(|tag| self.tagged_spans(tag, piece, start, after));
         let mark = initial.map(|initial| initial_mark(piece, initial, letters));
@@ -275,7 +329,7 @@ impl PagedView {
         piece: &Piece<'_>,
         start: usize,
     ) {
-        let letters = typesetter.letter_height();
+        let letters = piece.set.letter_height(typesetter.letter_height());
         // The line does not go across the large initial.
         let initial = piece.set.initial.as_ref();
         let after = initial.map_or(0, |initial| initial.shown);
@@ -332,21 +386,57 @@ impl PagedView {
         found
     }
 
-    fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme, desk: &Desk) {
+    /// The selection without the part under the block of the caret.
+    fn painted_selection(&self) -> Option<Range<usize>> {
+        let Some(cell) = self.block_cell() else {
+            return self.selection();
+        };
+        let (start, end) = self.buffer().selection_bounds()?;
+        let left = block_caret::beside(start.offset()..end.offset(), cell);
+        Some(usize::try_from(left.start).ok()?..usize::try_from(left.end).ok()?)
+    }
+
+    fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme) {
         let hidden = !self.has_focus() || !self.imp().caret_on.get();
         if hidden || self.selection().is_some() {
             return;
         }
-        let Some(area) = self.area(self.caret_spot()) else {
+        let (Some(area), Some(desk)) = (self.area(self.caret_spot()), self.imp().desk.get()) else {
             return;
         };
-        // The line is higher than its letters: the caret is as high as these.
-        let letters = self.pages().borrow().typesetter().letter_height() * desk.scale();
+        // The line is higher than its letters: the caret is as high as these. Lower
+        // lines, as in a box, have smaller letters.
+        let letters = self.pages().borrow().typesetter().letter_height() / BODY_LINE_HEIGHT;
+        let letters = letters / theme.body_px * area.height;
         let height = letters.min(area.height);
         let width = (CARET_WIDTH * desk.scale()).max(1.0);
         let top = area.y + (area.height - height) / 2.0;
         snapshot.append_color(&gdk_colour(theme.ink), &rect(area.x, top, width, height));
     }
+}
+
+/// The top and the bottom of the frames of the LitRPG boxes among `pieces`, the parts of
+/// paragraphs on one page. A box that goes on over the page has a frame on each.
+fn box_frames(pieces: &[Piece<'_>]) -> Vec<(f64, f64)> {
+    let pad = BOX_PAD_Y + BOX_EDGE;
+    let mut frames: Vec<(f64, f64)> = Vec::new();
+    let mut goes_on = false;
+    // Each line of a box starts a frame or makes the one before it longer.
+    for piece in pieces {
+        let Setting::Litrpg { last, .. } = piece.set.paragraph.setting else {
+            goes_on = false;
+            continue;
+        };
+        let (top, _) = piece.line_box(piece.lines.start);
+        let (line, height) = piece.line_box(piece.lines.end - 1);
+        let bottom = line + height + pad;
+        match frames.last_mut().filter(|_| goes_on) {
+            Some(frame) => frame.1 = bottom,
+            None => frames.push((top - pad, bottom)),
+        }
+        goes_on = !last;
+    }
+    frames
 }
 
 /// The selected parts of `line`. When the selection goes on after the line, the

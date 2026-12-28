@@ -59,6 +59,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             id: FEATURE_ID,
             owner: OWNER,
             start,
+            keys: Vec::new,
         }),
     )?;
     let entries = [("win.focus-mode", 100), ("win.typewriter-scrolling", 110)];

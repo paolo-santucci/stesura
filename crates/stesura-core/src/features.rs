@@ -18,10 +18,14 @@ mod focus_mode;
 mod footnotes;
 #[cfg(feature = "goals")]
 mod goals;
+#[cfg(feature = "litrpg")]
+mod litrpg;
 #[cfg(feature = "page-views")]
 mod page_views;
 #[cfg(feature = "poetry")]
 mod poetry;
+#[cfg(feature = "vim-keys")]
+mod vim_keys;
 
 const COMPILED: &[FeatureDescriptor] = &[
     #[cfg(feature = "cards")]
@@ -38,6 +42,10 @@ const COMPILED: &[FeatureDescriptor] = &[
     page_views::DESCRIPTOR,
     #[cfg(feature = "focus-mode")]
     focus_mode::DESCRIPTOR,
+    #[cfg(feature = "litrpg")]
+    litrpg::DESCRIPTOR,
+    #[cfg(feature = "vim-keys")]
+    vim_keys::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
@@ -49,8 +57,10 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
+    feature = "litrpg",
     feature = "page-views",
-    feature = "poetry"
+    feature = "poetry",
+    feature = "vim-keys"
 ))]
 const fn translatable(msgid: &'static str) -> &'static str {
     msgid
@@ -331,8 +341,10 @@ mod tests {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "litrpg",
         feature = "page-views",
-        feature = "poetry"
+        feature = "poetry",
+        feature = "vim-keys"
     )))]
     #[test]
     fn a_build_without_optional_features_registers_nothing() {
@@ -358,6 +370,8 @@ mod tests {
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
+            ("litrpg", cfg!(feature = "litrpg")),
+            ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),
         ];
         let expected: Vec<_> = built.iter().filter(|(_, is)| *is).map(|b| b.0).collect();

@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gtk::prelude::*;
-use stesura_core::editing_session::Passage;
+use stesura_core::editing_session::{Passage, Pasting};
 use stesura_core::manuscript::Position;
 use stesura_core::Error;
 
@@ -37,7 +37,10 @@ struct State {
     cutting: Rc<Cell<bool>>,
 }
 
-/// Takes over copy, cut and paste of the text of `editor`, and returns the two
+/// Pastes the text of the clipboard at the caret in a way of its own.
+pub(super) type PasteAsHandler = Rc<dyn Fn(&str, Pasting)>;
+
+/// Takes over copy, cut and paste of the text of `editor`, and returns the three
 /// handlers for the other widgets that show it. The handlers keep the state;
 /// `bridge` pastes the texts that are not a kept passage. `cutting` is true while the
 /// text of a cut leaves the buffer: that text is not lost.
@@ -45,7 +48,7 @@ pub(super) fn connect(
     editor: &Rc<BookEditor>,
     bridge: Rc<EditBridge>,
     cutting: Rc<Cell<bool>>,
-) -> (CopyHandler, PasteHandler) {
+) -> (CopyHandler, PasteHandler, PasteAsHandler) {
     let state = Rc::new(State {
         editor: Rc::downgrade(editor),
         bridge,
@@ -54,15 +57,17 @@ pub(super) fn connect(
     });
     let copying = state.clone();
     let copy: CopyHandler = Rc::new(move |cut| copying.copy(cut));
+    let pasting = state.clone();
+    let paste_as: PasteAsHandler = Rc::new(move |text, how| pasting.paste(text, how));
     let paste: PasteHandler = Rc::new(move |clipboard| match clipboard {
-        Ok(text) => state.paste(&text),
+        Ok(text) => state.paste(&text, Pasting::PLAIN),
         Err(error) => {
             gtk::glib::g_warning!("stesura", "the clipboard text could not be read: {error}");
         }
     });
     editor.view().set_copy_handler(copy.clone());
     editor.view().set_paste_handler(paste.clone());
-    (copy, paste)
+    (copy, paste, paste_as)
 }
 
 impl State {
@@ -98,7 +103,7 @@ impl State {
         true
     }
 
-    fn paste(&self, text: &str) {
+    fn paste(&self, text: &str, pasting: Pasting) {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
@@ -111,7 +116,7 @@ impl State {
         let place = page_place::selection(&editor)
             .or_else(|| page_place::caret(&editor).map(|caret| (caret, caret)));
         let (Some((passage, moved)), Some((start, end))) = (kept, place) else {
-            self.bridge.paste_selection(text);
+            self.bridge.paste_selection(&pasting.of_text(text));
             if let Some((start, _)) = place {
                 emphasise(&editor, start);
             }
@@ -119,7 +124,7 @@ impl State {
         };
         let result = {
             let mut session = editor.session().borrow_mut();
-            session.insert_passage(start, end, &passage, moved)
+            session.paste_passage(start, end, &passage, moved, pasting)
         };
         match result {
             Ok(outcome) => {

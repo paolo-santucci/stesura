@@ -9,6 +9,8 @@
 
 use gtk::prelude::*;
 
+use super::format_tags::line_space;
+
 /// One row of a range of the text, in buffer coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct TextRow {
@@ -34,7 +36,7 @@ fn row_span(from: f64, to: f64, column: (f64, f64), runs_on: bool) -> (f64, f64)
 
 /// Space the line height adds above every line of the paragraph at `iter`; the
 /// same space is below it.
-fn leading(view: &gtk::TextView, iter: &gtk::TextIter) -> i32 {
+pub(super) fn leading(view: &gtk::TextView, iter: &gtk::TextIter) -> i32 {
     let mut start = *iter;
     start.set_line_offset(0);
     let above = start
@@ -42,16 +44,9 @@ fn leading(view: &gtk::TextView, iter: &gtk::TextIter) -> i32 {
         .into_iter()
         .rev()
         .find(|tag| tag.is_pixels_above_lines_set())
-        .map_or(0, |tag| tag.pixels_above_lines());
+        .map_or(0, |tag| tag.pixels_above_lines())
+        - line_space(&start);
     (view.iter_location(&start).y() - view.line_yrange(&start).0 - above).max(0)
-}
-
-/// The rows of the selection of `view` that can be on screen, top to bottom.
-pub(super) fn selection_rows(view: &gtk::TextView) -> Vec<TextRow> {
-    let Some((from, to)) = view.buffer().selection_bounds() else {
-        return Vec::new();
-    };
-    text_rows(view, from, to)
 }
 
 /// The rows from `range_start` to `range_end` that can be on screen, top to bottom.

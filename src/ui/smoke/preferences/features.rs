@@ -15,6 +15,7 @@ use adw::prelude::*;
 use gtk::gio;
 use stesura_core::storage::Library;
 
+use super::looks;
 use crate::ui::feature_state::FeatureState;
 use crate::ui::preferences::features_page::{features_page, FeaturesContext};
 
@@ -54,7 +55,7 @@ fn rig(text: &str) -> Rig {
     let library = Library::open(root.path()).expect("the library opens");
     let app = application();
     let window = adw::ApplicationWindow::new(&app);
-    let (state, error) = FeatureState::new(&library, &window, &app);
+    let (state, error) = FeatureState::new(&library, &looks(&library), &window, &app);
     assert!(error.is_none(), "a healthy file: {error:?}");
     let toasts = Rc::new(RefCell::new(Vec::new()));
     let shown = Rc::clone(&toasts);
@@ -91,8 +92,10 @@ fn rig(text: &str) -> Rig {
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
+    feature = "litrpg",
     feature = "page-views",
-    feature = "poetry"
+    feature = "poetry",
+    feature = "vim-keys"
 )))]
 fn no_module_no_page() {
     let rig = rig(WITH_UNKNOWN);
@@ -111,8 +114,10 @@ pub(super) fn run() {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "litrpg",
         feature = "page-views",
-        feature = "poetry"
+        feature = "poetry",
+        feature = "vim-keys"
     )))]
     no_module_no_page();
     #[cfg(feature = "fixture")]

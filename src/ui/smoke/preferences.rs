@@ -2,8 +2,12 @@
 //!
 //! Only the toggle scenario prints (its golden line); the others panic on a
 //! failed check. The Features page and its switch are driven with the fixture, or
-//! checked to be absent; `smoke/cards.rs`, `smoke/goals.rs` and `smoke/page_views.rs`
-//! switch the modules of the other builds.
+//! checked to be absent; the smokes of the modules, such as `smoke/cards.rs`,
+//! switch those of the other builds.
+
+use stesura_core::storage::{DeviceSettings, Library};
+
+use crate::ui::look_store::LookStore;
 
 #[cfg(any(
     feature = "fixture",
@@ -13,8 +17,10 @@
         feature = "footnotes",
         feature = "goals",
         feature = "chapter-notes",
+        feature = "litrpg",
         feature = "page-views",
-        feature = "poetry"
+        feature = "poetry",
+        feature = "vim-keys"
     ))
 ))]
 mod features;
@@ -30,14 +36,22 @@ mod state;
         feature = "footnotes",
         feature = "goals",
         feature = "chapter-notes",
+        feature = "litrpg",
         feature = "page-views",
-        feature = "poetry"
+        feature = "poetry",
+        feature = "vim-keys"
     ))
 ))]
 mod toggle;
 #[cfg(feature = "fixture")]
 mod unregister;
 mod wired;
+
+/// Settings of a computer in a folder of the temporary `library`.
+fn looks(library: &Library) -> LookStore {
+    let device = DeviceSettings::at(library.folder().join("device"));
+    LookStore::load(library.clone(), device)
+}
 
 /// Runs the scenarios of this module in the order of the golden output.
 pub(super) fn run_all() {
@@ -50,8 +64,10 @@ pub(super) fn run_all() {
             feature = "footnotes",
             feature = "goals",
             feature = "chapter-notes",
+            feature = "litrpg",
             feature = "page-views",
-            feature = "poetry"
+            feature = "poetry",
+            feature = "vim-keys"
         ))
     ))]
     features::run();
@@ -68,8 +84,10 @@ pub(super) fn run_all() {
             feature = "footnotes",
             feature = "goals",
             feature = "chapter-notes",
+            feature = "litrpg",
             feature = "page-views",
-            feature = "poetry"
+            feature = "poetry",
+            feature = "vim-keys"
         ))
     ))]
     toggle::run();

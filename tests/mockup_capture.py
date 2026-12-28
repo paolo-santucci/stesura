@@ -1,7 +1,7 @@
 """Capture-size contract for the mockup check (AGENTS.md section 1, spec 5.4).
 
 The mockup check compares a capture of a real run with each owner-approved mockup
-at the mockup's own window size: 1440 x 900, except 27 and 28 at 400 x 860. This
+at the mockup's own window size: 1440 x 900, except 27, 28 and 47 at 400 x 860. This
 module holds that contract as pure functions, and reports the state of a directory
 of captures named NN.png. It takes no screenshot itself: a missing capture is
 "not made", never a pass.
@@ -35,9 +35,10 @@ CHECKS = {
         "01", "13", "18", "19", "21", "27", "30", "31", "32", "33", "34",
     ),
     "Milestone 14 mockup check: the Corkboard": ("15", "40", "41", "42", "43", "44", "45"),
+    "Milestone 14 mockup check: LitRPG boxes and Vim keys": ("36", "37", "38", "39", "46", "47"),
 }
 MOCKUPS = tuple(sorted({number for numbers in CHECKS.values() for number in numbers}))
-NARROW_MOCKUPS = ("27", "28")
+NARROW_MOCKUPS = ("27", "28", "47")
 
 
 def expected_size(number):

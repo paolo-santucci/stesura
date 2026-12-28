@@ -26,6 +26,9 @@ page-views = ["dep:hypher"]
 footnotes = []
 # Focus Mode and typewriter scrolling (EDT-08): the sentence of the caret.
 focus-mode = []
+# LitRPG boxes (EDT-10): only the entry of the Features page; the boxes are always part
+# of the document.
+litrpg = []
 # Vim keys (EDT-09): what each key means in each mode.
 vim-keys = []
 

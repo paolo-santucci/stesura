@@ -34,7 +34,7 @@ use gettextrs::gettext;
 use gtk::glib;
 use gtk::prelude::*;
 use stesura_core::editing_session::{ChangeReport, EditingSession, StorageFailure};
-use stesura_core::manuscript::{ChapterLayout, Note};
+use stesura_core::manuscript::{BlockKind, ChapterLayout, Note};
 use stesura_core::storage::Library;
 use stesura_core::Result;
 use uuid::Uuid;
@@ -796,6 +796,7 @@ impl BookEditor {
         self.shown_chapter.set(caret);
         self.heads.borrow_mut().set_titles(&headings);
         self.page.view.set_chapter_starts(marks);
+        self.page.view.set_ends_in_open_box(self.ends_in_open_box());
         self.place_heads();
         self.page.book_pane.refresh(&Snapshot {
             chapters: rows,
@@ -811,6 +812,20 @@ impl BookEditor {
         for listener in listeners {
             listener();
         }
+    }
+
+    /// Whether the last line of the book is an empty line of a LitRPG box.
+    fn ends_in_open_box(&self) -> bool {
+        let end = self.page.view.buffer().end_iter();
+        if !end.starts_line() {
+            return false;
+        }
+        let session = self.session.borrow();
+        let manuscript = session.manuscript();
+        let last = manuscript.chapters().last().map(|chapter| chapter.id());
+        let layout = last.and_then(|last| manuscript.chapter_layout(last).ok());
+        let block = layout.and_then(|layout| layout.blocks.last().map(|block| block.kind));
+        matches!(block, Some(BlockKind::BoxLine { .. }))
     }
 
     /// Calls `listener` with the chapter and the area, in the text view, of a

@@ -60,7 +60,7 @@ pub use find_replace::Replaced;
 pub use formatting::{BlockLook, FormatRequest};
 pub use notes::{NoteOutcome, NoteSlot};
 pub use outline::SketchOf;
-pub use passages::Passage;
+pub use passages::{Passage, PastePlace, Pasting};
 pub use projected_group::{ProjectedEdit, ProjectedGroup};
 pub use reconcile::{ChapterConflict, Reconcile, Reconciled};
 pub use snapshots::RestoreScope;

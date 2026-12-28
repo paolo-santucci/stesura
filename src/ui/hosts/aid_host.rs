@@ -12,19 +12,29 @@ use std::rc::Rc;
 use super::ordered::{Keyed, Ordered};
 use super::page_host::PageText;
 use super::{HostError, Owner};
+use crate::ui::book_commands::BookCommands;
+use crate::ui::key_caps::KeyGroup;
 use crate::ui::look_store::LookStore;
+
+/// Shows the name of the mode the keys have now, or none.
+pub(in crate::ui) type ShowMode = Rc<dyn Fn(Option<&str>)>;
 
 /// What an aid can reach.
 #[derive(Clone)]
 pub(in crate::ui) struct AidContext {
     /// The text of the open book and the place where it is shown.
     pub(in crate::ui) text: PageText,
+    /// What the aid may do to the book.
+    pub(in crate::ui) commands: BookCommands,
     /// The window, for the actions of the aid.
     pub(in crate::ui) window: adw::ApplicationWindow,
     /// Where the settings of the aid are kept.
     pub(in crate::ui) looks: LookStore,
     /// Presents a toast in the window.
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// Shows the name of the mode of the keys in the corner, for `None` no more, and
+    /// tells it to the screen reader.
+    pub(in crate::ui) show_mode: ShowMode,
 }
 
 /// An aid a module offers to the open book.
@@ -35,6 +45,8 @@ pub(in crate::ui) struct WritingAid {
     pub(in crate::ui) owner: Owner,
     /// Starts the aid. What it returns is dropped to end it.
     pub(in crate::ui) start: fn(&AidContext) -> Box<dyn Any>,
+    /// The keys it gives a meaning to that are no shortcuts, for the lists of keys.
+    pub(in crate::ui) keys: fn() -> Vec<KeyGroup>,
 }
 
 struct Entry {
@@ -90,6 +102,15 @@ impl AidHost {
     /// The ids of the aids.
     pub(in crate::ui) fn ids(&self) -> Vec<&'static str> {
         self.inner.entries.borrow().iter().map(Keyed::id).collect()
+    }
+
+    /// The keys of the aids, for the lists of keys.
+    pub(in crate::ui) fn key_groups(&self) -> Vec<KeyGroup> {
+        let entries = self.inner.entries.borrow();
+        entries
+            .iter()
+            .flat_map(|entry| (entry.aid.keys)())
+            .collect()
     }
 
     /// Starts every aid on the book that was just connected.

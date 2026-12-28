@@ -149,6 +149,20 @@ impl PageSurface for PagedSurface {
         self.view.hold_line(holds);
     }
 
+    fn set_block_caret(&self, is_block: bool) {
+        self.view.set_block_caret(is_block);
+    }
+
+    fn step_lines(&self, from: i32, by: i32, column: Option<f64>) -> (i32, f64) {
+        self.view.step_lines(from, by, column)
+    }
+
+    fn window_lines(&self) -> i32 {
+        let line = self.view.area(self.view.caret_spot());
+        let height = self.scroll().page_size();
+        line.map_or(1, |line| ((height / line.height) as i32).max(1))
+    }
+
     fn show_chapter(&self, index: usize, travel: Travel) {
         self.view.show_chapter(index, travel);
     }

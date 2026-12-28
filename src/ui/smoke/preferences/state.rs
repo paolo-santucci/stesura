@@ -14,6 +14,7 @@ use gtk::gio;
 use stesura_core::storage::Library;
 use stesura_core::Error;
 
+use super::looks;
 use crate::ui::feature_state::FeatureState;
 
 /// A `library.toml` that no build accepts.
@@ -39,7 +40,7 @@ fn damaged_file() {
     let app = application();
     let window = adw::ApplicationWindow::new(&app);
 
-    let (state, error) = FeatureState::new(&library, &window, &app);
+    let (state, error) = FeatureState::new(&library, &looks(&library), &window, &app);
 
     assert!(
         matches!(error, Some(Error::InvalidRegistry)),
@@ -181,7 +182,7 @@ mod toggling {
         let library = library_with(root.path(), WITH_UNKNOWN);
         let app = application();
         let window = adw::ApplicationWindow::new(&app);
-        let (state, error) = FeatureState::new(&library, &window, &app);
+        let (state, error) = FeatureState::new(&library, &looks(&library), &window, &app);
         assert!(error.is_none(), "a healthy file: {error:?}");
         assert_actions(&window, 0, "disabled at the start");
         let context = ToggleContext {
@@ -222,7 +223,7 @@ mod toggling {
         let library = library_with(root.path(), WITH_UNKNOWN);
         let app = application();
         let window = adw::ApplicationWindow::new(&app);
-        let (state, _) = FeatureState::new(&library, &window, &app);
+        let (state, _) = FeatureState::new(&library, &looks(&library), &window, &app);
         let context = ToggleContext {
             library: &library,
             window: &window,
@@ -268,8 +269,13 @@ mod toggling {
         );
         let app = application();
         let window = adw::ApplicationWindow::new(&app);
-        let (state, error) =
-            FeatureState::new_with_modules(&library, &window, &app, FAULTY_THEN_GOOD);
+        let (state, error) = FeatureState::new_with_modules(
+            &library,
+            &looks(&library),
+            &window,
+            &app,
+            FAULTY_THEN_GOOD,
+        );
         assert!(error.is_none(), "a healthy file: {error:?}");
         let hosts = hosts();
         let before = hosts.describe();

@@ -18,7 +18,7 @@ const OWNER: Owner = Owner::Feature(FEATURE_ID);
 
 /// The place of the entry among those of the shell, which keep their number in the
 /// table: after Flush Paragraph and before Body Paragraph.
-const MENU_ORDER: u32 = 5;
+const MENU_ORDER: u32 = 50;
 
 /// The entry of this module in `MODULES`.
 pub(super) const UI: ModuleUi = ModuleUi {

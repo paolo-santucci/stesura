@@ -9,10 +9,14 @@
 use adw::prelude::*;
 use gettextrs::gettext;
 
+use crate::ui::key_caps::{self, KeyGroup};
 use crate::ui::shortcuts_dialog::{section_title, ShortcutGroup};
 
-/// Builds the page from `groups`.
-pub(in crate::ui) fn shortcuts_page(groups: &[ShortcutGroup]) -> adw::PreferencesPage {
+/// Builds the page from `groups`, and after them the `keys` that are no shortcuts.
+pub(in crate::ui) fn shortcuts_page(
+    groups: &[ShortcutGroup],
+    keys: &[KeyGroup],
+) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .name("shortcuts")
         .title(gettext("Shortcuts"))
@@ -41,6 +45,20 @@ pub(in crate::ui) fn shortcuts_page(groups: &[ShortcutGroup]) -> adw::Preference
         if !is_empty {
             page.add(&list);
         }
+    }
+    for group in keys {
+        let list = adw::PreferencesGroup::builder().title(&group.title).build();
+        for row in &group.rows {
+            let caps = key_caps::label(row);
+            caps.set_valign(gtk::Align::Center);
+            let row = adw::ActionRow::builder()
+                .title(&row.label)
+                .use_markup(false)
+                .build();
+            row.add_suffix(&caps);
+            list.add(&row);
+        }
+        page.add(&list);
     }
     page
 }

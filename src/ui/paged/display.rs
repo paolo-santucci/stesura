@@ -41,7 +41,7 @@ pub(super) enum Setting {
     /// A line of verse.
     Verse,
     /// A line of a LitRPG box.
-    Litrpg,
+    Litrpg { first: bool, last: bool },
     /// The ornament between two scenes.
     SceneBreak,
     /// A block kept as it is in the file.
@@ -168,7 +168,7 @@ pub(super) fn paragraphs(
             BlockKind::Paragraph(ParagraphStyle::Body) if !block.opens_section => Setting::Indented,
             BlockKind::Paragraph(_) => Setting::Flush,
             BlockKind::StanzaLine { .. } => Setting::Verse,
-            BlockKind::BoxLine { .. } => Setting::Litrpg,
+            BlockKind::BoxLine { first, last } => Setting::Litrpg { first, last },
             BlockKind::SceneBreak => Setting::SceneBreak,
             BlockKind::Kept => Setting::Kept,
         };

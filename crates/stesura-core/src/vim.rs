@@ -11,6 +11,7 @@
 
 mod text;
 
+pub use crate::editing_session::PastePlace;
 pub use text::Text;
 
 use std::ops::Range;
@@ -44,17 +45,6 @@ pub enum Key {
     Right,
     Up,
     Down,
-}
-
-/// Where the text of a paste goes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PastePlace {
-    /// Among the characters of the line.
-    Inline,
-    /// As lines of its own, after the line that ends at the place.
-    Below,
-    /// As lines of its own, before the line that starts at the place.
-    Above,
 }
 
 /// One thing for the page to do. Places are characters of the book, and those of a

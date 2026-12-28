@@ -160,8 +160,10 @@ jobs:
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/footnotes -- -D warnings
       - name: Strict Clippy, Focus Mode
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/focus-mode -- -D warnings
-      - name: Strict Clippy, Vim keys of the core
-        run: cargo clippy --locked -p stesura-core --all-targets --features vim-keys -- -D warnings
+      - name: Strict Clippy, Vim keys
+        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/vim-keys -- -D warnings
+      - name: Strict Clippy, LitRPG boxes
+        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/litrpg -- -D warnings
       - name: Strict Clippy, Poetry
         run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/poetry -- -D warnings
       - name: Strict Clippy, Chapter Notes Pages
@@ -171,7 +173,7 @@ jobs:
           rustup target add aarch64-linux-android
           cargo build --locked -p stesura-core --target aarch64-linux-android
       - name: Licence inventory
-        run: python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry data/licenses/crates.txt
+        run: python3 data/licenses/collect.py --check --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,page-views,poetry,vim-keys data/licenses/crates.txt
       # The two temporary policies prove that a violation turns the audit red.
       - name: Dependency audit
         shell: bash
@@ -512,6 +514,52 @@ jobs:
           cargo build --locked -p stesura --features poetry
           xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features poetry
       - *show-crashes
+  smoke-litrpg:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - *keep-crashes
+      - name: Application smoke, LitRPG boxes
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features litrpg -- --smoke > "$RUNNER_TEMP/smoke-en-litrpg.txt"'
+          diff -u tests/golden/smoke-en-litrpg.txt "$RUNNER_TEMP/smoke-en-litrpg.txt"
+      - name: Keyboard smoke, LitRPG boxes
+        run: |
+          cargo build --locked -p stesura --features litrpg
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features litrpg
+      - *show-crashes
+  smoke-vim-keys:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - *keep-crashes
+      - name: Application smoke, Vim keys
+        shell: bash
+        run: |
+          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features vim-keys -- --smoke > "$RUNNER_TEMP/smoke-en-vim-keys.txt"'
+          diff -u tests/golden/smoke-en-vim-keys.txt "$RUNNER_TEMP/smoke-en-vim-keys.txt"
+      - name: Keyboard smoke, Vim keys
+        run: |
+          cargo build --locked -p stesura --features vim-keys
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features vim-keys
+      - *show-crashes
   smoke-chapter-notes:
     needs: changes
     if: needs.changes.outputs.application == 'true'
@@ -549,7 +597,7 @@ jobs:
       - *typst
       # The profile and the modules of the test bundle: what the author will run.
       - name: Application smoke, release profile
-        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry -- --smoke
+        run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,page-views,poetry,vim-keys -- --smoke
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic
@@ -586,9 +634,9 @@ jobs:
       - *cargo-cache
       - *typst
       - name: Release build, as shipped
-        run: cargo build --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry
+        run: cargo build --locked --release -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,page-views,poetry,vim-keys
       - name: Keyboard smoke, release profile
-        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry
+        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,page-views,poetry,vim-keys
       # The steps of each reference task against the limits of the specification (NAT-09).
       - name: Reference tasks by keys alone
         run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
@@ -596,7 +644,7 @@ jobs:
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-focus-mode, smoke-footnotes, smoke-goals, smoke-page-views, smoke-poetry, smoke-chapter-notes, release, release-keys]
+    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-focus-mode, smoke-footnotes, smoke-goals, smoke-page-views, smoke-poetry, smoke-litrpg, smoke-vim-keys, smoke-chapter-notes, release, release-keys]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -608,7 +656,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success success success success success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success success success success success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

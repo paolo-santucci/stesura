@@ -3490,6 +3490,7 @@ Requirement IDs: COV-02, COV-03, COV-04, OPT-03, PKG-05, SEC-01, the cover part 
 
 - The menu of a book was destroyed together with its tile when a command drew the shelf again. GTK logged errors about a widget already gone, with a real key press only. It was so for the older commands too. The menu now leaves the tile first; the new part `covers` of the keyboard smoke shows it.
 - A picture made larger had a pale line at its edges; the unit test of the cut found it.
+- The publishing probe of the spike must work without the network, so its contract test now compares its permissions with those of the application less that one.
 - `data/licenses/collect.py` left out optional dependencies without a word. It now reads them, and stops when a linked crate has no entry.
 
 **Evidence.** Development container with libsoup 3 and libsecret added, debug build, synthetic data. All of these passed:

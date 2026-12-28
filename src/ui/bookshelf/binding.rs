@@ -31,7 +31,7 @@ pub(super) struct Bound {
 type VolumeCommand = fn(&Rc<Workspace>, Uuid);
 
 /// The line under the title: `3 books, 131,592 words`.
-pub(super) fn summary(books: usize, words: Option<u64>) -> String {
+pub(in crate::ui) fn summary(books: usize, words: Option<u64>) -> String {
     let books = books_label(books);
     let Some(words) = words else {
         return books;

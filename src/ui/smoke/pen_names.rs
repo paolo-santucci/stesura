@@ -20,6 +20,7 @@ use super::continuous_editor::{
 };
 use super::launch::find_named;
 use super::output::found;
+use crate::ui::bookshelf::binding::summary;
 use crate::ui::bookshelf::shelf_export::Source;
 use crate::ui::cover::CoverText;
 use crate::ui::export_format::{DOCUMENTS, PDF};
@@ -188,7 +189,7 @@ fn a_shelf_is_one_book(app: &adw::Application) {
         let labels = found::<gtk::Label>(tile).into_iter();
         labels
             .map(|label| label.text())
-            .any(|text| text == "2 books, 2 words")
+            .any(|text| text == summary(2, Some(2)))
     };
     wait_until("the words of the volume", counted);
 

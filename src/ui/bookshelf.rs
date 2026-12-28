@@ -6,7 +6,7 @@
 //! [`commands`]; a deleted book is in [`deletion`]; opening a book is in
 //! [`book_lifecycle`](super::book_lifecycle).
 
-mod binding;
+pub(super) mod binding;
 mod commands;
 mod deletion;
 mod details_dialog;

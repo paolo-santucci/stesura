@@ -36,7 +36,9 @@ a book folder that you copy in by hand appears by itself.
 each optional feature you have switched. Poetry and Chapter Notes Pages were part of every
 book before they had a switch: the first time a version with the switch opens a library, it
 writes `true` for them if the library was in use before, and `false` if it is new. A feature
-that is off changes nothing in the books: verse stays verse, and written notes stay.
+that is off changes nothing in the books: verse stays verse, and written notes stay. Vim
+Keys is the one feature that is not here: it is a habit of the keyboard, so each computer
+keeps it with its own settings.
 
 `goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
 daily goal.

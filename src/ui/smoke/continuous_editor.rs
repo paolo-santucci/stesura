@@ -37,7 +37,7 @@ use crate::ui::book_editor::BookEditor;
 use crate::ui::chapter_actions::ChapterCommand;
 use crate::ui::chapter_label;
 use crate::ui::format_tags::BOLD;
-use crate::ui::selection_rows::selection_rows;
+use crate::ui::selection_rows::text_rows;
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::window::{build_window_with, Workspace};
 
@@ -370,8 +370,10 @@ pub(super) fn end_group(editor: &BookEditor) {
     feature = "cards",
     feature = "chapter-notes",
     feature = "footnotes",
+    feature = "litrpg",
     feature = "page-views",
-    feature = "poetry"
+    feature = "poetry",
+    feature = "vim-keys"
 ))]
 pub(super) fn switch_feature(rig: &Rig, editor: Option<&BookEditor>, feature: &str, on: bool) {
     let hosts = editor.map(|editor| editor.page().hosts.clone());
@@ -478,7 +480,7 @@ fn capture_key_controllers(editor: &BookEditor) -> Vec<gtk::EventControllerKey> 
 
 /// One key press: the capture controllers see it first, in order, until one
 /// stops it; unless one does, the text view's own binding inserts `text`.
-fn press(editor: &BookEditor, key: gtk::gdk::Key, text: &str) -> bool {
+pub(super) fn press(editor: &BookEditor, key: gtk::gdk::Key, text: &str) -> bool {
     use gtk::glib::translate::IntoGlib;
     let mut handled = false;
     for controller in capture_key_controllers(editor) {
@@ -1380,7 +1382,7 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
         view.scroll_to_mark(&buffer.create_mark(None, &start, true), 0.0, true, 0.0, 0.5);
         run_loop_for(Duration::from_millis(100));
         buffer.select_range(&start, &end);
-        let rows = selection_rows(view.upcast_ref());
+        let rows = text_rows(view.upcast_ref(), start, end);
         let line = view.iter_location(&start);
         assert_eq!(rows.len(), 1, "one line is selected");
         assert!(
@@ -1390,13 +1392,12 @@ fn sheets_heads_zoom_theme(app: &adw::Application) {
         );
         // From the first chapter into the second: a row each, none between.
         buffer.select_range(&buffer.start_iter(), &end);
-        let rows = selection_rows(view.upcast_ref());
+        let rows = text_rows(view.upcast_ref(), buffer.start_iter(), end);
         assert!(
             (1..=2).contains(&rows.len()),
             "a row per line, none between: {rows:?}"
         );
         buffer.place_cursor(&buffer.start_iter());
-        assert!(selection_rows(view.upcast_ref()).is_empty());
     }
 
     act(&rig.window, "previous-chapter");

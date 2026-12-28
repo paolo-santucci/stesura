@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:31+0000\n"
+"POT-Creation-Date: 2026-12-28 11:32+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -50,6 +50,16 @@ msgstr "Obiettivi e sprint"
 msgid "Daily and book word goals, timed sprints"
 msgstr "Obiettivi di parole per giorno e per libro, sprint a tempo"
 
+#: crates/stesura-core/src/features/litrpg.rs
+msgid "LitRPG Boxes"
+msgstr "Riquadri LitRPG"
+
+#: crates/stesura-core/src/features/litrpg.rs
+msgid "Framed system messages and stat boxes in game fiction"
+msgstr ""
+"Messaggi di sistema e schede con le statistiche in un riquadro, nella "
+"narrativa di gioco"
+
 #: crates/stesura-core/src/features/more_exports.rs
 msgid "More Exports"
 msgstr "Altre esportazioni"
@@ -73,6 +83,14 @@ msgstr "Poesia"
 #: crates/stesura-core/src/features/poetry.rs
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
+
+#: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys"
+msgstr "Tasti di Vim"
+
+#: crates/stesura-core/src/features/vim_keys.rs
+msgid "Move and edit on the page with the keys of Vim"
+msgstr "Spostarsi e scrivere nella pagina con i tasti di Vim"
 
 #: src/ui/about_dialog.rs
 msgid ""
@@ -214,7 +232,7 @@ msgstr "Area successiva"
 msgid "Previous region"
 msgstr "Area precedente"
 
-#: src/ui/accelerators.rs src/ui/find_bar.rs
+#: src/ui/accelerators.rs src/ui/find_bar.rs src/ui/vim_keys/shortcuts.rs
 msgid "Find"
 msgstr "Trova"
 
@@ -1763,6 +1781,10 @@ msgstr[1] ""
 " è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
+#: src/ui/litrpg.rs
+msgid "LitRPG Box"
+msgstr "Riquadro LitRPG"
+
 #: src/ui/manuscript_import.rs
 msgid "Word, Text and Markdown Files"
 msgstr "File Word, di testo e Markdown"
@@ -3044,6 +3066,11 @@ msgstr "Composizione delle pagine…"
 msgid "Manuscript"
 msgstr "Manoscritto"
 
+#: src/ui/project_window/mode_mark.rs
+msgctxt "corner status"
+msgid "{mode} · {status}"
+msgstr "{mode} · {status}"
+
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "Keep My Text"
@@ -3396,6 +3423,121 @@ msgstr "Zoom"
 msgctxt "zoom"
 msgid "{percent} %"
 msgstr "{percent} %"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Normal"
+msgstr "Normale"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Insert"
+msgstr "Inserimento"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Visual"
+msgstr "Visuale"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Modes"
+msgstr "Tasti di Vim: modalità"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Insert before or after the letter"
+msgstr "Scrivi prima o dopo la lettera"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Insert at the start or end of the line"
+msgstr "Scrivi all’inizio o alla fine della riga"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "New line below or above"
+msgstr "Nuova riga sotto o sopra"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Select letters or lines"
+msgstr "Seleziona lettere o righe"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Back to Normal"
+msgstr "Torna a Normale"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Moving"
+msgstr "Tasti di Vim: spostarsi"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Left, down, up, right"
+msgstr "Sinistra, giù, su, destra"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Word, word back, end of word"
+msgstr "Parola, parola indietro, fine della parola"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Start and end of the line"
+msgstr "Inizio e fine della riga"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Sentence back and forward"
+msgstr "Frase indietro e avanti"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Paragraph back and forward"
+msgstr "Paragrafo indietro e avanti"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Chapter back and forward"
+msgstr "Capitolo indietro e avanti"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Start and end of the book"
+msgstr "Inizio e fine del libro"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Scrolling and Finding"
+msgstr "Tasti di Vim: scorrere e trovare"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Half a page down and up"
+msgstr "Mezza pagina giù e su"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Next and previous match"
+msgstr "Risultato successivo e precedente"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Editing"
+msgstr "Tasti di Vim: modificare"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete, copy or change up to a move"
+msgstr "Elimina, copia o cambia fino a uno spostamento"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete, copy or change the line"
+msgstr "Elimina, copia o cambia la riga"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete or change up to the end of the line"
+msgstr "Elimina o cambia fino alla fine della riga"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete the letter"
+msgstr "Elimina la lettera"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Paste after or before"
+msgstr "Incolla dopo o prima"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Undo and redo"
+msgstr "Annulla e ripeti"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Repeat a key, such as three words"
+msgstr "Ripeti un tasto, per esempio tre parole"
 
 #: src/ui/welcome.rs
 msgid "Welcome to Stesura"

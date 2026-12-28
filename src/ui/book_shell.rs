@@ -20,6 +20,7 @@ use gtk::{gio, glib};
 use stesura_core::storage::{DeviceSettings, Library};
 
 use super::accelerators::{validate, Scope, Section, SHORTCUTS};
+use super::book_commands::BookCommands;
 use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
 use super::chapter_actions::ChapterActions;
@@ -31,7 +32,7 @@ use super::enter_controller::{self, EnterController};
 use super::find_tools::FindTools;
 use super::footnote_marks::FootnoteMarks;
 use super::footnote_tools::FootnoteTools;
-use super::hosts::aid_host::AidContext;
+use super::hosts::aid_host::{AidContext, ShowMode};
 use super::hosts::menu_host::{table_entry, MenuHost};
 use super::hosts::page_host::PageText;
 use super::hosts::status_host::StatusBook;
@@ -41,14 +42,16 @@ use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::navigation_actions::{Chrome, NavigationActions};
 use super::note_tools::NoteTools;
 use super::output_tools::OutputTools;
+use super::passage_clipboard::{self, PasteAsHandler};
 use super::placeholder_tools::PlaceholderTools;
 use super::section_pane::SectionTools;
 use super::sketch_page::SketchPage;
 use super::snapshot_tools::SnapshotTools;
 use super::spelling_tools::SpellingTools;
 use super::structure_view::StructureTools;
+use super::typed_character::TypedCharacter;
 use super::undo_toast::UndoToast;
-use super::{passage_clipboard, return_to_text, step_render, typing_correction};
+use super::{return_to_text, step_render, typing_correction};
 
 /// The installed actions and controllers of one open book.
 ///
@@ -76,6 +79,7 @@ pub(super) struct BookShell {
     // The bridge is kept alive by the buffer's handlers and the controller by the
     // view; the handles are kept so that the owner of the shell is visible.
     _enter: EnterController,
+    _typing: TypedCharacter,
 }
 
 impl BookShell {
@@ -114,10 +118,10 @@ impl BookShell {
             cutting.clone(),
         );
         let bridge = edit_bridge::connect(editor, &editor.view().buffer());
-        typing_correction::connect(editor);
+        let typing = typing_correction::connect(editor);
         // After the bridge, which refuses deletions.
         embedded_widgets::leave_before_deletion(editor.view());
-        let (copy, paste) = passage_clipboard::connect(editor, bridge, cutting);
+        let (copy, paste, paste_as) = passage_clipboard::connect(editor, bridge, cutting);
         let enter = enter_controller::connect(editor, render.clone());
         let placeholders = PlaceholderTools::install(editor, window, undo_toast.clone());
         let notes = NoteTools::install(editor, undo_toast.clone());
@@ -217,7 +221,7 @@ impl BookShell {
         return_to_text::install(editor);
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
-        let text = page_text(editor, &sketches, copy, paste, context_menu);
+        let text = page_text(editor, &sketches, (copy, paste, paste_as), context_menu);
         hosts.pages.set_text(text.clone());
         hosts.pages.install_action(window);
         let status = status_book(
@@ -236,9 +240,11 @@ impl BookShell {
         let device = looks.device().clone();
         hosts.aids.open(AidContext {
             text,
+            commands: BookCommands::new(editor),
             window: window.clone(),
             looks,
             show_toast: Rc::clone(&show_toast),
+            show_mode: show_mode(editor),
         });
         register_menu_section(&hosts.main_menu, "format", Section::Format);
         register_menu_section(&hosts.main_menu, "chapter", Section::Chapters);
@@ -262,6 +268,7 @@ impl BookShell {
             output,
             hosts,
             _enter: enter,
+            _typing: typing,
         }
     }
 
@@ -357,8 +364,7 @@ impl BookShell {
 fn page_text(
     editor: &Rc<BookEditor>,
     sketches: &Rc<SketchPage>,
-    copy: CopyHandler,
-    paste: PasteHandler,
+    (copy, paste, paste_as): (CopyHandler, PasteHandler, PasteAsHandler),
     menu: gio::Menu,
 ) -> PageText {
     let (book, rename) = (Rc::downgrade(editor), Rc::downgrade(editor));
@@ -375,6 +381,7 @@ fn page_text(
         }),
         copy,
         paste,
+        paste_as,
         rename: Rc::new(move |chapter, area| {
             if let Some(editor) = rename.upgrade() {
                 editor.head_clicked(chapter, area);
@@ -483,6 +490,21 @@ pub(super) fn install_accelerators(app: &adw::Application) {
     }
 }
 
+/// What shows the mode of the keys in the window of `editor` and announces it.
+fn show_mode(editor: &Rc<BookEditor>) -> ShowMode {
+    let weak = Rc::downgrade(editor);
+    Rc::new(move |name| {
+        let Some(editor) = weak.upgrade() else {
+            return;
+        };
+        let project = &editor.page().project;
+        project.set_mode(name);
+        if let Some(name) = name {
+            project.announce(name);
+        }
+    })
+}
+
 /// Registers the entries of `section` into the main-menu section `slot`,
 /// labelled from the shortcut table and in table order.
 ///
@@ -492,14 +514,18 @@ pub(super) fn install_accelerators(app: &adw::Application) {
 /// table and the actions of the shortcut table are unique, so a refusal is a
 /// programmer error found by every run.
 fn register_menu_section(host: &MenuHost, slot: &str, section: Section) {
-    // Walks the table once; the running order keeps the table order.
+    // Walks the table once; the running order keeps the table order, with room between
+    // two entries for those of a module.
     let entries = SHORTCUTS.iter().filter(|entry| entry.section == section);
     for (order, entry) in (0..).zip(entries) {
         // The module of the look adds this one, at the number it has here.
         if EditAction::from_full_name(entry.action).is_some_and(EditAction::is_of_a_module) {
             continue;
         }
-        host.add(slot, table_entry(SHORTCUTS, entry.action, order, false))
-            .expect("the main-menu slot exists and the table actions are unique");
+        host.add(
+            slot,
+            table_entry(SHORTCUTS, entry.action, 10 * order, false),
+        )
+        .expect("the main-menu slot exists and the table actions are unique");
     }
 }

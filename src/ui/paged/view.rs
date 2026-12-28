@@ -110,6 +110,8 @@ pub(super) mod imp {
         pub(in crate::ui::paged) preedit: RefCell<Option<Preedit>>,
         pub(in crate::ui::paged) input_method: OnceCell<gtk::IMContext>,
         pub(in crate::ui::paged) caret_on: Cell<bool>,
+        /// The caret is a block over a character. It does not blink.
+        pub(in crate::ui::paged) block_caret: Cell<bool>,
         pub(super) blink: RefCell<Option<glib::SourceId>>,
         /// Half periods left before the caret stops blinking.
         pub(super) blinks_left: Cell<u32>,
@@ -157,6 +159,7 @@ pub(super) mod imp {
                 preedit: RefCell::default(),
                 input_method: OnceCell::new(),
                 caret_on: Cell::new(false),
+                block_caret: Cell::new(false),
                 blink: RefCell::default(),
                 blinks_left: Cell::new(0),
                 stale: Cell::new(true),
@@ -247,7 +250,7 @@ pub(super) mod imp {
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
-            self.obj().paint(snapshot);
+            self.obj().paint_with_caret(snapshot);
             for head in self.heads.borrow().iter() {
                 self.obj().snapshot_child(&head.label, snapshot);
             }
@@ -396,6 +399,12 @@ impl PagedView {
             self.forget_heads();
             self.sync_heads();
         }
+    }
+
+    /// Shows the caret as a block over a character, or as a line between two.
+    pub(super) fn set_block_caret(&self, is_block: bool) {
+        self.imp().block_caret.set(is_block);
+        self.queue_draw();
     }
 
     /// Turns typewriter scrolling on or off. Turning it on brings the line of the

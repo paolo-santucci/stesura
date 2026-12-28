@@ -28,9 +28,11 @@ use gettextrs::gettext;
 
 mod corner;
 mod main_menu;
+mod mode_mark;
 
 use self::corner::{Corner, StatusState};
 use self::main_menu::MainMenu;
+use self::mode_mark::ModeMark;
 use super::accelerators::label_of;
 use super::app_actions;
 use super::book_pane::BookPane;
@@ -128,6 +130,8 @@ pub(super) struct ProjectPage {
     search_toggle: gtk::ToggleButton,
     left: Corner,
     right: Corner,
+    /// The name of the mode of the keys, before the left corner.
+    mode: ModeMark,
     /// The full corner text and what the short form of the right label needs.
     status: Rc<StatusState>,
     /// True while `breakpoint.compact` applies.
@@ -167,7 +171,8 @@ impl ProjectPage {
             .add(manuscript_view(page))
             .expect("the view host starts empty, so the Manuscript id is free");
 
-        let desk = desk_around(views.stack(), &left, &right);
+        let mode = ModeMark::before(&left);
+        let desk = desk_around(views.stack(), mode.row(), &right);
         let (book_split, margin_split) = pane_splits(book, margin, &desk, &left, &right);
         let main_menu = MainMenu::new();
         let (header_start, search_toggle) =
@@ -200,6 +205,7 @@ impl ProjectPage {
             search_toggle,
             left,
             right,
+            mode,
             status: Rc::new(StatusState::new()),
             compact: Rc::new(Cell::new(false)),
             hosts: hosts.clone(),
@@ -285,11 +291,16 @@ impl ProjectPage {
             self.margin_split.shows_sidebar(),
         );
         self.left.show_at(decided.left);
+        self.mode.show_at(decided.left);
         self.right.show_at(decided.right);
         if self.compact.get() {
             // Always the full text: the short form is only for the desk label.
             let both = self.status.text.borrow().subtitle();
-            self.title.set_subtitle(&both);
+            self.mode.lead_subtitle(&self.title, &both);
+            if self.mode.is_on() {
+                // It must be read now, also when the header was dimmed.
+                self.header.set_opacity(1.0);
+            }
         } else {
             self.title.set_subtitle("");
         }
@@ -327,10 +338,11 @@ impl ProjectPage {
         &self.header_start
     }
 
-    /// The footers of the two panes, which hold the corner status while the
-    /// pane on its side is open.
-    pub(super) fn pane_footers(&self) -> [&gtk::Box; 2] {
-        [&self.left.footer, &self.right.footer]
+    /// The labels in the footers of the two panes, which hold the corner status while
+    /// the pane on its side is open. The mode of the keys, beside the left one, is not
+    /// part of it: the labels dim and the mode does not.
+    pub(super) fn pane_footers(&self) -> [&gtk::Label; 2] {
+        [&self.left.footer_label, &self.right.footer_label]
     }
 
     /// The header bar, for the window composition: it hands the bar to the
@@ -412,6 +424,23 @@ impl ProjectPage {
         self.place_status();
     }
 
+    /// Shows the name of the mode of the keys before the status, or takes it away.
+    pub(super) fn set_mode(&self, name: Option<&str>) {
+        self.mode.set(name);
+        self.place_status();
+    }
+
+    /// The name of the mode beside the corner label; `None` where the header has it.
+    #[cfg(feature = "vim-keys")]
+    pub(super) fn shown_mode(&self) -> Option<String> {
+        self.mode.shown()
+    }
+
+    /// Whether the header shows the mode of the keys, and so must not dim (NAT-02).
+    pub(super) fn has_mode_in_header(&self) -> bool {
+        self.compact.get() && self.mode.is_on()
+    }
+
     /// Tells the free desk width at the right of the visible sheet, in px,
     /// and shows the form of the right desk label that fits it (FR-28, FR-29).
     pub(super) fn set_desk_margin(&self, px: i32) {
@@ -486,12 +515,12 @@ impl ProjectPage {
 }
 
 /// The desk under every view, with the two corner status labels over it.
-fn desk_around(views: &adw::ViewStack, left: &Corner, right: &Corner) -> gtk::Overlay {
+fn desk_around(views: &adw::ViewStack, left: &gtk::Box, right: &Corner) -> gtk::Overlay {
     let desk = gtk::Overlay::new();
     // The token scope the corner labels and the sheets of the views read.
     desk.add_css_class("page-surface");
     desk.set_child(Some(views));
-    desk.add_overlay(&left.desk);
+    desk.add_overlay(left);
     desk.add_overlay(&right.desk);
     desk
 }

@@ -33,17 +33,21 @@ use super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::footnote_marks;
 use super::format_tags::{
     tag_spans, TagSpan, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
-    POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
+    LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
 };
 
 /// Every tag name [`retag`] owns: it clears these over its region and applies
 /// them again from the layout.
-const OWNED_TAGS: [&str; 12] = [
+const OWNED_TAGS: [&str; 16] = [
     INDENT_NONE,
     INDENT,
     FLUSH,
     POETRY,
     LITRPG,
+    LITRPG_FIRST,
+    LITRPG_TOP,
+    LITRPG_LAST,
+    LITRPG_END,
     SCENE_BREAK,
     KEPT_INLINE,
     CHAPTER_GAP,
@@ -414,6 +418,22 @@ pub(super) fn fill(target: &RenderTarget<'_>, layouts: &[ChapterLayout]) {
     target.applying.set(false);
 }
 
+/// `range` with the lines of a LitRPG box right before and after it: a line of a box
+/// also has a tag that says whether it is the first or the last one.
+fn with_box_neighbours(layout: &ChapterLayout, range: Range<usize>) -> Range<usize> {
+    let blocks = &layout.blocks;
+    let first = blocks.partition_point(|block| block.range.end < range.start);
+    let after = blocks.partition_point(|block| block.range.start <= range.end);
+    let is_box = |index: &usize| {
+        let block = blocks.get(*index);
+        block.is_some_and(|block| matches!(block.kind, BlockKind::BoxLine { .. }))
+    };
+    let start = first.checked_sub(1).filter(is_box);
+    let end = Some(after).filter(is_box);
+    start.map_or(range.start, |index| blocks[index].range.start)
+        ..end.map_or(range.end, |index| blocks[index].range.end)
+}
+
 /// Applies the tags of `layout` again over `range` (scalar offsets in the
 /// chapter), never touching the text: the owned tags are cleared over the
 /// region, then every tag span that meets it is applied, clipped to it. The
@@ -438,6 +458,7 @@ pub(super) fn retag(
     };
     let start = usize::try_from(buffer.iter_at_mark(&start_mark).offset()).unwrap_or(0);
     let total = usize::try_from(buffer.char_count()).unwrap_or(0);
+    let range = with_box_neighbours(layout, range);
     let region = (start + range.start).min(total)..(start + range.end + 1).min(total);
     let tags = chapter_tags(layout, start, total);
 
@@ -683,6 +704,34 @@ mod tests {
             .tags
             .iter()
             .any(|t| t.name == INDENT_NONE && t.range == (4..6)));
+    }
+
+    #[test]
+    fn the_lines_of_a_box_beside_a_change_are_tagged_again() {
+        let line = |range, first, last| block(range, BlockKind::BoxLine { first, last }, false);
+        let body = |range| block(range, BlockKind::Paragraph(ParagraphStyle::Body), false);
+        // The second line of a box of three became a paragraph.
+        let layout = hand_layout(
+            "aa\nbb\ncc",
+            vec![line(0..2, true, true), body(3..5), line(6..8, true, true)],
+        );
+        assert_eq!(with_box_neighbours(&layout, 3..5), 0..8);
+        let prose = hand_layout("aa\nbb\ncc", vec![body(0..2), body(3..5), body(6..8)]);
+        assert_eq!(with_box_neighbours(&prose, 3..5), 3..5);
+        // The box at the top of a chapter and at its end has no space of its own there.
+        let names: Vec<&str> = tag_spans(&layout).iter().map(|span| span.name).collect();
+        assert_eq!(
+            names,
+            [
+                LITRPG,
+                LITRPG_TOP,
+                LITRPG_LAST,
+                INDENT,
+                LITRPG,
+                LITRPG_FIRST,
+                LITRPG_END
+            ]
+        );
     }
 
     #[test]

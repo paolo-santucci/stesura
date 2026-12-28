@@ -155,6 +155,22 @@ MORNING = (
     "carried a long way by not deciding, and that this was perhaps what the sea was for.\n\n"
     "Then the light went out, and it was morning.\n"
 )
+# The end of the chapter of mockups 36 and 37, with the box of the harbour clerk.
+QUEST_BOX = (
+    "ELIO MARINI                       Harbour clerk, level 3\n\n"
+    "Counting       17     Nerve            4  (+1)\n"
+    "Patience       12     Seamanship       1\n\n"
+    "New quest: decide whether you are on board.\n"
+)
+QUEST = (
+    FERRY.split(BREAK)[0]
+    + f"\n\n``` litrpg\n{QUEST_BOX}\n```\n\n"
+    + "He read it twice. The letters hung over the water, patient and a little green, and nobody "
+    "else on the quay so much as turned a head.\n\n“You’ve gone quiet,” said Marta.\n\n"
+    "“I have been given a quest,” he said, and picked up his bag before he could count anything "
+    "else.\n"
+)
+WITH_BOX = tuple((title, QUEST if title == "The Night Ferry" else prose) for title, prose in CHAPTERS)
 HARBOUR = "The harbour^[Rebuilt in 1931.] slept.^[Not for long.]\n\n"
 WITH_FOOTNOTES = (
     ("The Harbour Office", HARBOUR + FILLER * 12),
@@ -749,6 +765,48 @@ def import_of(name, write):
     return reach
 
 
+def in_the_box(_book):
+    """The caret on the empty last line of the box, from the keyboard."""
+    manuscript(False, False)
+    press(*["ctrl+Down"] * 4, *["Down"] * 6, "Home")
+
+
+def format_menu(book):
+    """The Format menu with the focus on LitRPG Box."""
+    in_the_box(book)
+    press("F10", *["Down"] * 6, "Return", *["Down"] * 7)
+
+
+def write(text):
+    """Types `text` at the caret."""
+    xdotool("type", "--clearmodifiers", "--delay", "30", text)
+    time.sleep(SETTLE)
+
+
+def on_a_word(_book):
+    """Normal mode, on the first letter of a word of the fourth paragraph."""
+    manuscript(False, False)
+    write("}}}24w")
+
+
+def whole_line(_book):
+    """The third paragraph selected as a line, with the caret on its last letter."""
+    manuscript(False, False)
+    write("}}$V")
+
+
+def vim_shortcuts(book):
+    on_a_word(book)
+    press("ctrl+question")
+    write("vim")
+
+
+def narrow_vim(book):
+    """The last word of the fourth paragraph in a window of a phone."""
+    narrow(book)
+    write("}}}$b")
+
+
 def export_book(_book):
     manuscript(False, False)
     press("ctrl+shift+e")
@@ -796,6 +854,10 @@ STATES = {
     "33": goals_dialog,
     "34": finished_sprint,
     "35": footnote,
+    "36": in_the_box,
+    "37": format_menu,
+    "38": on_a_word,
+    "39": whole_line,
     "40": drawn_rectangle,
     "41": selection_menu,
     "42": dragged_cards,
@@ -806,6 +868,8 @@ STATES = {
     "49": import_of("low-water-final.docx", word_manuscript),
     "50": import_of("winter-notebook.txt", text_manuscript),
     "51": import_of("Old Draft.doc", lambda path: path.write_bytes(b"old")),
+    "46": vim_shortcuts,
+    "47": narrow_vim,
     "55": export_book,
     "56": export_chapter,
 }
@@ -851,6 +915,9 @@ FOCUS_LOOK = {
 }
 # The mockup of the footnotes.
 FOOTNOTES = "35"
+# The mockups of LitRPG boxes and of the Vim keys.
+LITRPG = ("36", "37")
+VIM = ("38", "39", "46", "47")
 # The mockup with More Exports, and the format of the last export.
 MORE_EXPORTS = "56"
 LAST_EXPORT = "docx"
@@ -860,6 +927,9 @@ MODULES = {
     "01": ("cards", "goals"), "pages": ("page-views",),
     MORE_EXPORTS: ("more-exports",),
     "14": ("chapter-notes",),
+    **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
+    # The Vim keys are switched on for the computer, in the file of the look.
+    **dict.fromkeys(VIM, ("goals",)),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
 }
@@ -888,7 +958,7 @@ def capture(number, binary, output, display, framebuffer):
         # The library is in the documents of the author, as after the first start.
         documents = Path(home) / "Documents"
         footnotes = number == FOOTNOTES or number.startswith("footnotes")
-        chapters = WITH_FOOTNOTES if footnotes else CHAPTERS
+        chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
         book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
@@ -911,7 +981,7 @@ def capture(number, binary, output, display, framebuffer):
         profile = PROFILES.get(number, "paper")
         (config / "stesura-development").mkdir(exist_ok=True)
         (config / "stesura-development" / "page-look.toml").write_text(
-            f'schema_version = 1\nprofile = "{profile}"\n' + FOCUS_LOOK.get(number, ""),
+            f'schema_version = 1\nprofile = "{profile}"\n' + FOCUS_LOOK.get(number, "vim_keys = true\n" if number in VIM else ""),
             encoding="utf-8",
         )
         if number == MORE_EXPORTS:
@@ -953,7 +1023,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

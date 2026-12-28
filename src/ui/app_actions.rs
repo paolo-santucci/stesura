@@ -15,6 +15,7 @@ use super::bookshelf;
 use super::error_text;
 use super::hosts::menu_host::{table_entry, MenuEntry};
 use super::hosts::{BookHosts, HostItem, Owner};
+use super::key_caps::KeyGroup;
 use super::look;
 use super::look_store::LookStore;
 use super::preferences::page_page::profile_name;
@@ -131,23 +132,26 @@ pub(super) fn is_offered(window: &adw::ApplicationWindow, name: &str) -> bool {
     }
 }
 
-/// The shortcuts that work now, for the Shortcuts page of Preferences.
+/// The shortcuts that work now and the other keys of the open book, for the Shortcuts page of Preferences.
 pub(super) fn offered_shortcuts(
     workspace: &Workspace,
     window: &adw::ApplicationWindow,
-) -> Vec<ShortcutGroup> {
+) -> (Vec<ShortcutGroup>, Vec<KeyGroup>) {
     let shell = workspace.shell.borrow();
     let extras = shell
         .as_ref()
         .map(|shell| shell.navigation().extra_shortcuts());
+    let keys = shell.as_ref().map(|shell| shell.navigation().key_groups());
     // Without a book open the bookshelf is on screen.
     let extras = extras.unwrap_or_else(bookshelf::keys::shortcuts);
     // The table is checked by its tests; a fault here is a build error.
-    shortcuts_dialog::visible_rows(SHORTCUTS, &extras, &|name| is_offered(window, name))
-        .unwrap_or_else(|fault| {
-            eprintln!("shortcuts page: {fault:?}");
-            Vec::new()
-        })
+    let groups =
+        shortcuts_dialog::visible_rows(SHORTCUTS, &extras, &|name| is_offered(window, name))
+            .unwrap_or_else(|fault| {
+                eprintln!("shortcuts page: {fault:?}");
+                Vec::new()
+            });
+    (groups, keys.unwrap_or_default())
 }
 
 /// The shortcuts of what is on screen: those of the open book, or those the window has
@@ -162,9 +166,12 @@ fn show_shortcuts(workspace: &Workspace, window: &adw::ApplicationWindow) {
         navigation.show_shortcuts();
         return;
     }
-    match shortcuts_dialog::build(SHORTCUTS, &bookshelf::keys::shortcuts(), &|name| {
-        is_offered(window, name)
-    }) {
+    match shortcuts_dialog::build(
+        SHORTCUTS,
+        &bookshelf::keys::shortcuts(),
+        Vec::new(),
+        &|name| is_offered(window, name),
+    ) {
         Ok(dialog) => dialog.present(Some(window)),
         // The table is checked by its tests; a fault here is a build error.
         Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),

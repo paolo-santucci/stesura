@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:31+0000\n"
+"POT-Creation-Date: 2026-12-28 11:32+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -50,6 +50,14 @@ msgstr "Goals and Sprints"
 msgid "Daily and book word goals, timed sprints"
 msgstr "Daily and book word goals, timed sprints"
 
+#: crates/stesura-core/src/features/litrpg.rs
+msgid "LitRPG Boxes"
+msgstr "LitRPG Boxes"
+
+#: crates/stesura-core/src/features/litrpg.rs
+msgid "Framed system messages and stat boxes in game fiction"
+msgstr "Framed system messages and stat boxes in game fiction"
+
 #: crates/stesura-core/src/features/more_exports.rs
 msgid "More Exports"
 msgstr "More Exports"
@@ -73,6 +81,14 @@ msgstr "Poetry"
 #: crates/stesura-core/src/features/poetry.rs
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Verse paragraphs that keep their line breaks"
+
+#: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys"
+msgstr "Vim Keys"
+
+#: crates/stesura-core/src/features/vim_keys.rs
+msgid "Move and edit on the page with the keys of Vim"
+msgstr "Move and edit on the page with the keys of Vim"
 
 #: src/ui/about_dialog.rs
 msgid ""
@@ -214,7 +230,7 @@ msgstr "Next region"
 msgid "Previous region"
 msgstr "Previous region"
 
-#: src/ui/accelerators.rs src/ui/find_bar.rs
+#: src/ui/accelerators.rs src/ui/find_bar.rs src/ui/vim_keys/shortcuts.rs
 msgid "Find"
 msgstr "Find"
 
@@ -1721,6 +1737,10 @@ msgstr[1] ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 
+#: src/ui/litrpg.rs
+msgid "LitRPG Box"
+msgstr "LitRPG Box"
+
 #: src/ui/manuscript_import.rs
 msgid "Word, Text and Markdown Files"
 msgstr "Word, Text and Markdown Files"
@@ -2995,6 +3015,11 @@ msgstr "Composing the pages…"
 msgid "Manuscript"
 msgstr "Manuscript"
 
+#: src/ui/project_window/mode_mark.rs
+msgctxt "corner status"
+msgid "{mode} · {status}"
+msgstr "{mode} · {status}"
+
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "Keep My Text"
@@ -3344,6 +3369,121 @@ msgstr "Zoom"
 msgctxt "zoom"
 msgid "{percent} %"
 msgstr "{percent} %"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Normal"
+msgstr "Normal"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Insert"
+msgstr "Insert"
+
+#: src/ui/vim_keys.rs
+msgctxt "vim mode"
+msgid "Visual"
+msgstr "Visual"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Modes"
+msgstr "Vim Keys: Modes"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Insert before or after the letter"
+msgstr "Insert before or after the letter"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Insert at the start or end of the line"
+msgstr "Insert at the start or end of the line"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "New line below or above"
+msgstr "New line below or above"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Select letters or lines"
+msgstr "Select letters or lines"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Back to Normal"
+msgstr "Back to Normal"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Moving"
+msgstr "Vim Keys: Moving"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Left, down, up, right"
+msgstr "Left, down, up, right"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Word, word back, end of word"
+msgstr "Word, word back, end of word"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Start and end of the line"
+msgstr "Start and end of the line"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Sentence back and forward"
+msgstr "Sentence back and forward"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Paragraph back and forward"
+msgstr "Paragraph back and forward"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Chapter back and forward"
+msgstr "Chapter back and forward"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Start and end of the book"
+msgstr "Start and end of the book"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Scrolling and Finding"
+msgstr "Vim Keys: Scrolling and Finding"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Half a page down and up"
+msgstr "Half a page down and up"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Next and previous match"
+msgstr "Next and previous match"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Vim Keys: Editing"
+msgstr "Vim Keys: Editing"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete, copy or change up to a move"
+msgstr "Delete, copy or change up to a move"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete, copy or change the line"
+msgstr "Delete, copy or change the line"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete or change up to the end of the line"
+msgstr "Delete or change up to the end of the line"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Delete the letter"
+msgstr "Delete the letter"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Paste after or before"
+msgstr "Paste after or before"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Undo and redo"
+msgstr "Undo and redo"
+
+#: src/ui/vim_keys/shortcuts.rs
+msgid "Repeat a key, such as three words"
+msgstr "Repeat a key, such as three words"
 
 #: src/ui/welcome.rs
 msgid "Welcome to Stesura"

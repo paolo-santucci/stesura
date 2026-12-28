@@ -429,6 +429,15 @@ fn run_history(editor: &Rc<BookEditor>, kind: EditAction, render: &StepRenderer)
 
 /// Runs a mark or a look over the selection, or the caret when nothing is selected.
 fn run_format(editor: &Rc<BookEditor>, kind: EditAction) {
+    format_selection(editor, |start, end| format_request(kind, start, end));
+}
+
+/// Runs the request that `request` makes of the two ends of the selection, or of the
+/// caret twice when nothing is selected, and shows what it changed.
+pub(super) fn format_selection(
+    editor: &Rc<BookEditor>,
+    request: impl FnOnce(Position, Position) -> Option<FormatRequest>,
+) {
     let buffer = editor.view().buffer();
     let (from, to) = match buffer.selection_bounds() {
         Some((start, end)) => (start.offset(), end.offset()),
@@ -448,7 +457,7 @@ fn run_format(editor: &Rc<BookEditor>, kind: EditAction) {
             return;
         }
     };
-    let Some(request) = format_request(kind, start, end) else {
+    let Some(request) = request(start, end) else {
         return;
     };
 

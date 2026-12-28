@@ -18,7 +18,7 @@
 use super::super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::super::format_tags::{
     tag_spans, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
-    POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
+    LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
 };
 use super::{chapter_pieces, insert_pieces, Piece};
 use gtk::prelude::*;
@@ -35,13 +35,17 @@ const REVEAL_MARK: &str = "stesura-reveal";
 
 /// Tags that follow the layout of a chapter and are therefore cleared and
 /// applied again when a chapter is retagged.
-const LAYOUT_TAGS: [&str; 13] = [
+const LAYOUT_TAGS: [&str; 17] = [
     CENTRED,
     INDENT_NONE,
     INDENT,
     FLUSH,
     POETRY,
     LITRPG,
+    LITRPG_FIRST,
+    LITRPG_TOP,
+    LITRPG_LAST,
+    LITRPG_END,
     SCENE_BREAK,
     KEPT_INLINE,
     CHAPTER_GAP,
@@ -53,13 +57,17 @@ const LAYOUT_TAGS: [&str; 13] = [
 
 /// Tags of whole paragraphs: their range includes the separator the paragraph
 /// owns.
-const PARAGRAPH_TAGS: [&str; 7] = [
+const PARAGRAPH_TAGS: [&str; 11] = [
     INDENT_NONE,
     INDENT,
     FLUSH,
     CENTRED,
     POETRY,
     LITRPG,
+    LITRPG_FIRST,
+    LITRPG_TOP,
+    LITRPG_LAST,
+    LITRPG_END,
     SCENE_BREAK,
 ];
 
@@ -241,13 +249,13 @@ fn plan(
                 } else {
                     (start..start + len_before, 0..len)
                 };
-                if !range.is_empty() || !source.is_empty() {
-                    ops.push(WriteOp::Replace {
-                        chapter: first.chapter,
-                        range,
-                        source,
-                    });
-                }
+                // Also when both are empty: an empty paragraph has only its look to
+                // change, and the chapters of the operations get their tags again.
+                ops.push(WriteOp::Replace {
+                    chapter: first.chapter,
+                    range,
+                    source,
+                });
                 model[index].1 = len;
                 written.push(first.chapter);
             }

@@ -26,6 +26,7 @@ use super::caret_memory::{self, CaretMemory, Fit, Snapshot};
 use super::chrome_dimming::{ChromeDimming, DimPolicy, Look};
 use super::go_to::{Choice, GoToPopover};
 use super::go_to_place::GoToPlace;
+use super::key_caps::KeyGroup;
 use super::look;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
@@ -698,11 +699,15 @@ impl NavigationActions {
     /// never dimmed (FR-55).
     pub(super) fn chrome_widgets(&self) -> Vec<gtk::Widget> {
         let mut widgets = vec![
-            self.chrome.header.clone(),
             self.chrome.find_bar.clone(),
             self.chrome.corner_status.clone(),
         ];
-        if let Some(editor) = self.editor.upgrade() {
+        let editor = self.editor.upgrade();
+        let tells_mode = |editor: &Rc<BookEditor>| editor.page().project.has_mode_in_header();
+        if !editor.as_ref().is_some_and(tells_mode) {
+            widgets.push(self.chrome.header.clone());
+        }
+        if let Some(editor) = editor {
             widgets.push(editor.page().book_pane.widget().clone());
             widgets.push(editor.page().margin_pane.widget().clone());
             widgets.push(editor.page().project.left_status().clone().upcast());
@@ -950,7 +955,7 @@ impl NavigationActions {
                 .is_some_and(|window| app_actions::is_offered(window, name))
         };
         let extras = self.extra_shortcuts();
-        match shortcuts_dialog::build(SHORTCUTS, &extras, &is_present) {
+        match shortcuts_dialog::build(SHORTCUTS, &extras, self.key_groups(), &is_present) {
             Ok(dialog) => {
                 self.watch_dialog(dialog.upcast_ref());
                 dialog.present(self.window().as_ref());
@@ -958,6 +963,12 @@ impl NavigationActions {
             // The table is checked by its tests; a fault here is a build error.
             Err(fault) => eprintln!("shortcuts dialog: {fault:?}"),
         }
+    }
+
+    /// The keys of the modules of the open book that are no shortcuts.
+    pub(super) fn key_groups(&self) -> Vec<KeyGroup> {
+        let editor = self.editor.upgrade();
+        editor.map_or_else(Vec::new, |editor| editor.page().hosts.aids.key_groups())
     }
 
     /// The rows the dialog adds to the table: one per offered feature action,

@@ -15,6 +15,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 
 use super::manuscript_view::ManuscriptView;
+use super::page_keys::PageKeys;
 use super::page_surface::PageSurface;
 
 /// Told when a composition starts (`true`) and ends.
@@ -31,6 +32,7 @@ mod imp {
         /// The pages shown over the continuous view.
         pub(super) pages: RefCell<Option<Rc<dyn PageSurface>>>,
         pub(super) capture: OnceCell<gtk::ShortcutController>,
+        pub(super) keys: PageKeys,
         pub(super) composing: Cell<bool>,
         pub(super) composing_listener: RefCell<Option<ComposingListener>>,
         pub(super) scrolled: RefCell<Vec<Listener>>,
@@ -39,6 +41,8 @@ mod imp {
         pub(super) focus: RefCell<Option<Range<i32>>>,
         /// Whether they hold the line of the caret.
         pub(super) line_held: Cell<bool>,
+        /// Whether their caret is a block.
+        pub(super) block_caret: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -68,6 +72,13 @@ mod imp {
             self.capture
                 .set(capture)
                 .expect("constructed runs once per instance");
+            // Added after the shortcuts, so it has the keys before them. A key of a
+            // control inside the text, such as a placeholder, is its own.
+            let (open, composing) = (area.downgrade(), area.downgrade());
+            area.add_controller(self.keys.controller(
+                move || open.upgrade().is_some_and(|area| !area.focus_is_inside()),
+                move || composing.upgrade().is_some_and(|area| area.is_composing()),
+            ));
         }
 
         fn dispose(&self) {
@@ -180,6 +191,7 @@ impl PageArea {
         let shown = self.surface();
         shown.focus_on(self.imp().focus.borrow().clone(), false);
         shown.hold_line(self.imp().line_held.get());
+        shown.set_block_caret(self.imp().block_caret.get());
         if had_focus {
             shown.text().grab_focus();
         }
@@ -211,6 +223,16 @@ impl PageArea {
         self.surface().hold_line(holds);
     }
 
+    /// [`PageSurface::set_block_caret`] for the surface on screen and those shown later.
+    #[cfg_attr(
+        not(feature = "vim-keys"),
+        allow(dead_code, reason = "only the Vim keys have a block caret")
+    )]
+    pub(super) fn set_block_caret(&self, is_block: bool) {
+        self.imp().block_caret.set(is_block);
+        self.surface().set_block_caret(is_block);
+    }
+
     /// The shortcuts that come before the keys of the text: Undo, Redo and
     /// Ctrl+PageUp/Down.
     pub(super) fn capture_shortcuts(&self) -> &gtk::ShortcutController {
@@ -218,6 +240,11 @@ impl PageArea {
             .capture
             .get()
             .expect("constructed has run for every instance")
+    }
+
+    /// Who takes the keys of the text before the text does.
+    pub(super) fn keys(&self) -> &PageKeys {
+        &self.imp().keys
     }
 
     /// Whether the focus is on something inside the text or over it, such as a

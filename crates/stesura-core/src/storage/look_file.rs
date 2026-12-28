@@ -42,6 +42,8 @@ struct LookFile {
     focus_unit: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     typewriter_scrolling: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vim_keys: Option<bool>,
 }
 
 impl From<LookFile> for PageLook {
@@ -68,6 +70,7 @@ impl From<LookFile> for PageLook {
             typewriter_scrolling: file
                 .typewriter_scrolling
                 .unwrap_or(plain.typewriter_scrolling),
+            vim_keys: file.vim_keys.unwrap_or(plain.vim_keys),
         }
     }
 }
@@ -88,6 +91,7 @@ impl From<PageLook> for LookFile {
             focus_mode: Some(look.focus_mode),
             focus_unit: Some(look.focus_unit.id().to_owned()),
             typewriter_scrolling: Some(look.typewriter_scrolling),
+            vim_keys: Some(look.vim_keys),
         }
     }
 }
@@ -183,9 +187,17 @@ mod tests {
                 look.focus_mode = true;
                 look.focus_unit = FocusUnit::Sentence;
                 look.typewriter_scrolling = true;
+                look.set_feature("vim-keys", true);
+                look.set_feature("cards", true);
             })
             .unwrap();
         assert_eq!(written.profile, Some(PageProfile::Night));
+        assert_eq!(written.feature("vim-keys"), Some(true));
+        assert_eq!(
+            written.feature("cards"),
+            None,
+            "the library keeps that switch"
+        );
         assert_eq!(device.page_look().unwrap(), written);
 
         let back = device.change_page_look(|look| look.profile = None).unwrap();

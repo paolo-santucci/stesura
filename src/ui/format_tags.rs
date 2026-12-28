@@ -18,7 +18,10 @@ use stesura_core::fonts::MONO_FAMILY;
 use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
 
 use super::chapter_heads::head_reserve;
-use super::page_theme::{clamp_zoom, search_hit_look, PageTheme};
+use super::page_theme::{
+    clamp_zoom, search_hit_look, PageTheme, BOX_EDGE, BOX_EM, BOX_LINE_EM, BOX_MARGIN_EM,
+    BOX_PAD_X, BOX_PAD_Y,
+};
 
 /// Tag of a body paragraph that opens a chapter or a scene: no indent.
 pub(super) const INDENT_NONE: &str = "indent-none";
@@ -31,6 +34,14 @@ pub(super) const FLUSH: &str = "flush";
 pub(super) const POETRY: &str = "poetry";
 /// Tag of a line of a LitRPG box: the letters of `type.mono`, no indent, not justified.
 pub(super) const LITRPG: &str = "litrpg";
+/// Tags of the first line of a box, which has the space over the frame; of a first
+/// line at the top of a chapter, where the paper has room for it already; of the last
+/// line, with the space under the frame; and of a last line at the end of a chapter,
+/// where the view keeps that space (`EndSpace::Box`). Every box has one of each pair.
+pub(super) const LITRPG_FIRST: &str = "litrpg-first";
+pub(super) const LITRPG_TOP: &str = "litrpg-top";
+pub(super) const LITRPG_LAST: &str = "litrpg-last";
+pub(super) const LITRPG_END: &str = "litrpg-end";
 /// Tag of a paragraph of a dedication or an epigraph: in the middle, no indent.
 pub(super) const CENTRED: &str = "centred";
 /// Tag of the scene break paragraph.
@@ -82,7 +93,8 @@ pub(super) struct TagSpan {
 #[must_use]
 pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
     let mut spans = Vec::new();
-    for block in &layout.blocks {
+    let last_index = layout.blocks.len().saturating_sub(1);
+    for (index, block) in layout.blocks.iter().enumerate() {
         let name = match block.kind {
             BlockKind::Paragraph(_) if layout.kind.is_centred() => CENTRED,
             BlockKind::Paragraph(ParagraphStyle::Flush) => FLUSH,
@@ -97,6 +109,23 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
             range: block.range.clone(),
             name,
         });
+        if let BlockKind::BoxLine { first, last } = block.kind {
+            let over = if index == 0 { LITRPG_TOP } else { LITRPG_FIRST };
+            let under = if index == last_index {
+                LITRPG_END
+            } else {
+                LITRPG_LAST
+            };
+            let ends = [(first, over), (last, under)];
+            spans.extend(
+                ends.into_iter()
+                    .filter(|(is_end, _)| *is_end)
+                    .map(|(_, name)| TagSpan {
+                        range: block.range.clone(),
+                        name,
+                    }),
+            );
+        }
     }
     // Fixed order, so that equal layouts give equal output.
     let mark_tags = [
@@ -122,6 +151,18 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
         });
     }
     spans
+}
+
+/// The highest line a tag can ask for, in pixels: GTK takes the number for a multiple of
+/// the font, and as pixels where the style of the view has a length, as that of the page.
+const TAG_LINE_HEIGHT_MAX: f64 = 10.0;
+
+/// The height of a line of a LitRPG box, lower than that of the view: what a tag can ask
+/// for, and the rest as space above and below the line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct BoxLine {
+    height: f64,
+    around: i32,
 }
 
 /// The pixel metrics of the tags: the body size times the zoom is one em.
@@ -157,6 +198,26 @@ impl TagMetrics {
         POETRY_INSET_EM * self.em()
     }
 
+    /// How a line of a LitRPG box gets its height.
+    fn box_line(self) -> BoxLine {
+        let height = BOX_LINE_EM * self.em();
+        let around = ((height - TAG_LINE_HEIGHT_MAX) / 2.0).ceil().max(0.0);
+        BoxLine {
+            height: height - 2.0 * around,
+            around: around as i32,
+        }
+    }
+
+    /// Space between the frame of a LitRPG box and the ends of its text.
+    pub(super) fn box_pad_px(self) -> f64 {
+        (BOX_PAD_Y + BOX_EDGE) * self.zoom
+    }
+
+    /// Space between the text around a box and the ends of its text.
+    pub(super) fn box_space_px(self) -> f64 {
+        BOX_MARGIN_EM * self.em() + self.box_pad_px()
+    }
+
     /// Space above and below a scene break.
     pub(super) fn scene_break_space_px(self) -> f64 {
         SCENE_BREAK_SPACE_EM * self.em()
@@ -177,6 +238,22 @@ impl TagMetrics {
 /// margin replaces the view's margin instead of adding to it.
 pub(super) fn poetry_margins(metrics: TagMetrics, left: i32, right: i32) -> (i32, i32) {
     let inset = metrics.poetry_inset_px().round() as i32;
+    (left + inset, right + inset)
+}
+
+/// The space that belongs to the height of the line at `iter`, above it and below it: a
+/// line of a LitRPG box has some, and it stays when something takes the place of its tag.
+pub(super) fn line_space(iter: &gtk::TextIter) -> i32 {
+    let mut start = *iter;
+    start.set_line_offset(0);
+    let tag = iter.buffer().tag_table().lookup(LITRPG);
+    tag.filter(|tag| start.has_tag(tag))
+        .map_or(0, |tag| tag.pixels_above_lines())
+}
+
+/// Side margins of the lines of a LitRPG box, whose frame is as wide as the column.
+pub(super) fn box_margins(metrics: TagMetrics, left: i32, right: i32) -> (i32, i32) {
+    let inset = (BOX_PAD_X * metrics.zoom).round() as i32;
     (left + inset, right + inset)
 }
 
@@ -202,6 +279,19 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     if let Some(tag) = table.lookup(SCENE_BREAK) {
         tag.set_pixels_above_lines(px(metrics.scene_break_space_px()));
         tag.set_pixels_below_lines(px(metrics.scene_break_space_px()));
+    }
+    let line = metrics.box_line();
+    if let Some(tag) = table.lookup(LITRPG) {
+        tag.set_line_height(line.height as f32);
+        tag.set_pixels_above_lines(line.around);
+        tag.set_pixels_below_lines(line.around);
+        tag.set_pixels_inside_wrap(2 * line.around);
+    }
+    if let Some(tag) = table.lookup(LITRPG_FIRST) {
+        tag.set_pixels_above_lines(px(metrics.box_space_px()) + line.around);
+    }
+    if let Some(tag) = table.lookup(LITRPG_LAST) {
+        tag.set_pixels_below_lines(px(metrics.box_space_px()) + line.around);
     }
     if let Some(tag) = table.lookup(CHAPTER_GAP) {
         tag.set_pixels_above_lines(px(metrics.chapter_gap_px(theme)));
@@ -257,11 +347,15 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
         &gtk::TextTag::builder()
             .name(LITRPG)
             .family(MONO_FAMILY)
+            .scale(BOX_EM)
             .indent(0)
             // Columns of values stay where their spaces set them.
             .justification(gtk::Justification::Left)
             .build(),
     );
+    for name in [LITRPG_FIRST, LITRPG_TOP, LITRPG_LAST, LITRPG_END] {
+        table.add(&gtk::TextTag::builder().name(name).build());
+    }
     table.add(
         &gtk::TextTag::builder()
             .name(SCENE_BREAK)
@@ -388,7 +482,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_of_a_box_has_one_tag_even_where_a_section_opens() {
+    fn a_line_of_a_box_has_only_the_tags_of_a_box_even_where_a_section_opens() {
         let line = |first, last| BlockKind::BoxLine { first, last };
         let blocks = vec![
             block(0..4, line(true, false), true),
@@ -396,7 +490,12 @@ mod tests {
         ];
         assert_eq!(
             tag_spans(&layout(blocks, Vec::new())),
-            vec![span(0..4, LITRPG), span(5..5, LITRPG)]
+            vec![
+                span(0..4, LITRPG),
+                span(0..4, LITRPG_TOP),
+                span(5..5, LITRPG),
+                span(5..5, LITRPG_END),
+            ]
         );
     }
 

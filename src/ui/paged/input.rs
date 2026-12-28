@@ -359,6 +359,32 @@ impl PagedView {
         }
     }
 
+    /// The offset `by` lines away from `from`: see `PageSurface::step_lines`.
+    pub(super) fn step_lines(&self, from: i32, by: i32, column: Option<f64>) -> (i32, f64) {
+        self.sync();
+        let mut spot = Spot {
+            offset: usize::try_from(from).unwrap_or(0),
+            upstream: false,
+        };
+        let mut pages = self.pages().borrow_mut();
+        let column = column.or_else(|| Some(pages.place(spot)?.x)).unwrap_or(0.0);
+        // One line at a time, up to the edge of the book: a longer step would go to its
+        // very start or end.
+        for _ in 0..by.unsigned_abs() {
+            let line = pages.line_of(spot).map(|(line, _)| line);
+            let Some(next) = pages.step(spot, LineStep::Lines(by.signum()), column) else {
+                break;
+            };
+            if pages.line_of(next).map(|(line, _)| line) == line {
+                break;
+            }
+            spot = next;
+        }
+        // The end of a line broken in a word is the start of the next one.
+        let at = spot.offset - usize::from(spot.upstream && spot.offset > 0);
+        (i32::try_from(at).unwrap_or(i32::MAX), column)
+    }
+
     /// Puts the caret at `spot` and shows it. The other end of the selection stays
     /// where it is with `extend`.
     pub(super) fn place_caret(&self, spot: Spot, extend: bool) {

@@ -3359,6 +3359,51 @@ The mockups are in the next section.
 | 55 | matches | Rows, texts, buttons and order. The note under the list stands a little lower, at the spacing of `AdwPreferencesPage` |
 | 56 | matches | As 55, with More Formats and its three rows; Word, the last format used, is chosen |
 
+## Milestone 14: LitRPG boxes and Vim keys, the screens (2026-12-28)
+
+Requirement IDs: EDT-10, EDT-09, NAT-02, KEY-01, KEY-06, MOD-01 to MOD-07, OPT-01, OPT-03. Second half of these two parts of wave 14-2, after the core (PR 101). Both modules are off until the author turns them on.
+
+**LitRPG boxes.** Cargo feature `litrpg`.
+- A box has its frame in the continuous view and on the pages, with the module on or off.
+- With the module on, `[[` at the start of a line opens a box, Enter on its blank last line leaves it and Backspace at its start gives the first line back to the prose. "LitRPG Box" is a check item of Format, after Poetry.
+
+**Vim keys.** Cargo feature `vim-keys`.
+- Normal, Insert and Visual, with a block caret and the name of the mode in the corner or, in a narrow window, at the start of the subtitle. The part of the periphery that shows the mode does not dim.
+- Every key of the core works on the page, in both views. A command is one step of Undo; copies go through the clipboard of the system and keep formatting. `/`, `n` and `N` are Find and its two steps.
+- The keys are listed in Keyboard Shortcuts and in Preferences while the module is on.
+- Ctrl+D, Ctrl+U and Ctrl+R come before the shortcuts of the application, except in Insert mode, where Ctrl+U is Underline.
+- The switch belongs to the computer (`vim_keys` in `page-look.toml`), not to the library: a habit of the hands does not follow the book to another keyboard. This is a decision assumed, and reversible.
+
+**Structure.** `page_keys` offers a key to the stages of `key_order`; `typed_character` is the one place where a character typed on the page is seen; `book_commands` is what a writing aid may ask of the book. `litrpg` and `vim_keys` know those and not each other. `block_caret`, `box_frame`, `display_lines` and `key_caps` draw and measure. In the core, `EditingSession::paste_passage` pastes as lines and more than once in one step.
+
+**Mockup check.** In the section below.
+
+**Tests.** New window smokes `smoke/litrpg.rs` and `smoke/vim_keys.rs`, new parts `litrpg` and `vim-keys` of the keyboard smoke with real key presses, two CI jobs, two golden files, unit tests beside the new modules. The smokes were written with the code; that of the Vim keys failed first on the Undo of a paste, on a hit of Find taken for a selection and on the list of keys, and each was a real defect.
+
+**Evidence.** Development container, debug builds, synthetic data: core tests 1,443 (default) and 1,477 (all features), application tests 481 and 559; Clippy with `-D warnings` for the default build, each module and all features; rustfmt; the Python contract tests; the application smoke and the keyboard smoke of `litrpg`, of `vim-keys` and of the nine modules of the bundle, in English and in Italian. After joining `main` (the export of books) the runs were repeated with ten modules: 1,514 core and 560 application tests with all features. CI is on the pull request.
+
+**Limits.**
+- Text that an input method or an on-screen keyboard commits without a key is not stopped in Normal mode.
+- The spell check underlines words in a box as in prose.
+- An empty last line of the book inside a box has the height of the prose until a letter is typed.
+- On the pages, the block over a large initial covers part of the letter.
+- Not tried on real GNOME, on Wayland or with Orca.
+
+**Next step.** The rest of wave 14-2: Alignment and Other Fonts, Read Aloud and Look Up.
+
+## Milestone 14 mockup check: LitRPG boxes and Vim keys (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 36,37,38,39,46,47` on a debug build with the modules of the bundle in the development container: Xvfb, 1440 x 900 and, for 47, 400 x 860, dark scheme, Paper, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 36 | matches | Frame, letters, caret on the empty last line, the space around the box. The book of the check also has the title of the chapter and a placeholder in view |
+| 37 | matches | The item, its place after Poetry and its check. Older than this change: no line between Strikethrough and Flush Paragraph, and GTK puts the check before the label |
+| 38 | matches | The block and the outlined mode before the chapter. The block is as high as the line, like the selection of the page, and not only as the letters |
+| 39 | matches | The whole paragraph, with the block on its last letter. The colour of the selection is that of the system |
+| 46 | CANON GAP | Rows, words and keys as drawn. The search of `AdwShortcutsDialog` shows one list without the headings, and its field takes the place of the title. Decision: 2026-12-28, assumed, the standard dialog stays; without a search the groups have their headings (bible 6.10) |
+| 47 | CANON GAP | The mode leads the subtitle and the block is on the page. `AdwWindowTitle` dims its whole subtitle. Decision: 2026-12-28, assumed, the mode is bold and not brighter (bible 6.10). The subtitle is cut sooner, because the header also has Back and Close |
+
 ## Milestone 15, lane 15-B: Import Manuscript… (2026-12-28)
 
 Requirement IDs: IMP-01, STO-12, part of FR-34. **Implemented and reachable:** New › Import Manuscript… in the library, and a file dropped on a shelf. **Not implemented:** Import Chapters… in an open book (IMP-02, mockups 52 to 54), which waits for the module More Exports.

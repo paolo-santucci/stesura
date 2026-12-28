@@ -1,13 +1,4 @@
-//! Exports one book of a library for agents and printers, for `tests/check_agents.py`.
-//!
-//! Usage: `cargo run -p stesura-core --features more-exports --example export_agents --
-//! LIBRARY DIR`
-//!
-//! Writes the first listed book of `LIBRARY` into the existing directory `DIR`: the
-//! paperback as `inside.pdf` and `cover.pdf`, and Manuscript Format as
-//! `manuscript.docx` and `manuscript.pdf`, all through the public API that the
-//! application uses. The front of the cover is the first page of the book. This is an
-//! example, never part of the shipped application binary.
+//! The export itself, for a build with the module More Exports.
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -18,6 +9,7 @@ use stesura_core::export::{
     Paper, Paperback, Trim, Typst,
 };
 
+#[path = "../support/mod.rs"]
 mod support;
 
 const USAGE: &str = "usage: export_agents LIBRARY DIR";
@@ -76,7 +68,8 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
     Ok(pages)
 }
 
-fn main() -> ExitCode {
+/// Runs the example with the arguments of the command line.
+pub fn run() -> ExitCode {
     let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     let [library, directory] = paths.as_slice() else {
         eprintln!("{USAGE}");

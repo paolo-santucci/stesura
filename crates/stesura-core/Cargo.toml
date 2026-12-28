@@ -48,7 +48,3 @@ zip.workspace = true
 serde_json.workspace = true
 quick-xml.workspace = true
 pulldown-cmark.workspace = true
-
-[[example]]
-name = "export_agents"
-required-features = ["more-exports"]

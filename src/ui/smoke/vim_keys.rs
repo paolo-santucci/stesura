@@ -114,11 +114,15 @@ fn selected(editor: &BookEditor) -> Option<(i32, i32)> {
 /// The mode on screen by its English name, whatever language the smoke runs in.
 fn mode(editor: &BookEditor) -> Option<String> {
     let shown = editor.page().project.shown_mode()?;
-    let names = ["Normal", "Insert", "Visual"];
+    let names = [
+        ("Normal", pgettext("vim mode", "Normal")),
+        ("Insert", pgettext("vim mode", "Insert")),
+        ("Visual", pgettext("vim mode", "Visual")),
+    ];
     let name = names
         .into_iter()
-        .find(|name| pgettext("vim mode", *name) == shown);
-    Some(name.map_or(shown, str::to_owned))
+        .find(|(_, translated)| *translated == shown);
+    Some(name.map_or(shown, |(name, _)| name.to_owned()))
 }
 
 /// The switch goes to the settings of the computer and leaves the library as it was

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:32+0000\n"
+"POT-Creation-Date: 2026-12-28 11:37+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -65,8 +65,8 @@ msgid "More Exports"
 msgstr "Altre esportazioni"
 
 #: crates/stesura-core/src/features/more_exports.rs
-msgid "Markdown, web page and plain text beside PDF, EPUB and Word"
-msgstr "Markdown, pagina web e testo semplice oltre a PDF, EPUB e Word"
+msgid "Export as Markdown, web page and plain text, and import chapters"
+msgstr "Esporta in Markdown, pagina web e testo semplice, e importa capitoli"
 
 #: crates/stesura-core/src/features/page_views.rs
 msgid "Page Views"
@@ -527,7 +527,8 @@ msgctxt "book"
 msgid "Untitled"
 msgstr "Senza titolo"
 
-#: src/ui/bookshelf/commands.rs src/ui/start/change.rs
+#: src/ui/bookshelf/commands.rs src/ui/manuscript_import/refusal.rs
+#: src/ui/start/change.rs
 msgctxt "button"
 msgid "_Close"
 msgstr "_Chiudi"
@@ -876,6 +877,22 @@ msgstr "Pagina eliminata"
 #: src/ui/chapter_actions.rs
 msgid "Page Kind"
 msgstr "Tipo di pagina"
+
+#: src/ui/chapter_import.rs src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Chapters"
+msgstr "Importa capitoli"
+
+#: src/ui/chapter_import.rs
+msgid "{count} chapter imported"
+msgid_plural "{count} chapters imported"
+msgstr[0] "{count} capitolo importato"
+msgstr[1] "{count} capitoli importati"
+
+#: src/ui/chapter_import.rs
+msgid "{count} page imported"
+msgid_plural "{count} pages imported"
+msgstr[0] "{count} pagina importata"
+msgstr[1] "{count} pagine importate"
 
 #: src/ui/chapter_label.rs
 msgctxt "chapter heading, spoken"
@@ -1802,6 +1819,10 @@ msgstr "Importa manoscritto"
 msgid "The Manuscript Was Not Imported"
 msgstr "Il manoscritto non è stato importato"
 
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Place After"
+msgstr "Posiziona dopo"
+
 #: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
 msgctxt "button"
 msgid "_Import"
@@ -2126,6 +2147,10 @@ msgstr "Testo semplice"
 #: src/ui/more_exports.rs
 msgid "The words only, without formatting"
 msgstr "Solo le parole, senza formattazione"
+
+#: src/ui/more_exports.rs
+msgid "Import Chapters…"
+msgstr "Importa capitoli…"
 
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"

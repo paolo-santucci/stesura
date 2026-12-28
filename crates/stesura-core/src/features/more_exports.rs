@@ -7,7 +7,7 @@ use super::{translatable, FeatureDescriptor, Platform};
 pub(super) const DESCRIPTOR: FeatureDescriptor = FeatureDescriptor {
     id: "more-exports",
     label: translatable("More Exports"),
-    description: translatable("Markdown, web page and plain text beside PDF, EPUB and Word"),
+    description: translatable("Export as Markdown, web page and plain text, and import chapters"),
     platforms: &[Platform::GnomeDesktop],
     actions: &[],
 };

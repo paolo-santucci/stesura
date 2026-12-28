@@ -29,6 +29,8 @@ mod cards;
 mod caret_memory;
 mod chapter_actions;
 mod chapter_heads;
+#[cfg(feature = "more-exports")]
+mod chapter_import;
 mod chapter_label;
 #[cfg(feature = "chapter-notes")]
 mod chapter_notes;

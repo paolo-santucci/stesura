@@ -161,9 +161,13 @@ fn purpose(name: &str) -> Option<Purpose> {
 }
 
 /// The level in the name of a heading style. The names are English in every language of
-/// Word.
+/// Word. "Front Heading" is the one an export gives the pages before the story, which
+/// Word is not to list in its contents.
 fn heading_level(name: &str) -> Option<u8> {
     let name = name.to_lowercase();
+    if name == "front heading" {
+        return Some(1);
+    }
     let level = name.strip_prefix("heading")?.trim_start().parse().ok()?;
     (1..=9).contains(&level).then_some(level)
 }
@@ -327,6 +331,7 @@ mod tests {
         assert_eq!(heading_level("Heading 2"), Some(2));
         assert_eq!(heading_level("heading 10"), None);
         assert_eq!(heading_level("Heading"), None);
+        assert_eq!(heading_level("Front Heading"), Some(1));
         assert_eq!(purpose("TOC 3"), Some(Purpose::Contents));
         assert_eq!(purpose("Contents 1"), Some(Purpose::Contents));
         assert_eq!(purpose("Tock"), None);

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:32+0000\n"
+"POT-Creation-Date: 2026-12-28 11:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -68,7 +68,7 @@ msgid "More Exports"
 msgstr ""
 
 #: crates/stesura-core/src/features/more_exports.rs
-msgid "Markdown, web page and plain text beside PDF, EPUB and Word"
+msgid "Export as Markdown, web page and plain text, and import chapters"
 msgstr ""
 
 #: crates/stesura-core/src/features/page_views.rs
@@ -522,7 +522,8 @@ msgctxt "book"
 msgid "Untitled"
 msgstr ""
 
-#: src/ui/bookshelf/commands.rs src/ui/start/change.rs
+#: src/ui/bookshelf/commands.rs src/ui/manuscript_import/refusal.rs
+#: src/ui/start/change.rs
 msgctxt "button"
 msgid "_Close"
 msgstr ""
@@ -864,6 +865,22 @@ msgstr ""
 #: src/ui/chapter_actions.rs
 msgid "Page Kind"
 msgstr ""
+
+#: src/ui/chapter_import.rs src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Chapters"
+msgstr ""
+
+#: src/ui/chapter_import.rs
+msgid "{count} chapter imported"
+msgid_plural "{count} chapters imported"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/chapter_import.rs
+msgid "{count} page imported"
+msgid_plural "{count} pages imported"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/chapter_label.rs
 msgctxt "chapter heading, spoken"
@@ -1672,6 +1689,10 @@ msgstr ""
 msgid "The Manuscript Was Not Imported"
 msgstr ""
 
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Place After"
+msgstr ""
+
 #: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
 msgctxt "button"
 msgid "_Import"
@@ -1980,6 +2001,10 @@ msgstr ""
 
 #: src/ui/more_exports.rs
 msgid "The words only, without formatting"
+msgstr ""
+
+#: src/ui/more_exports.rs
+msgid "Import Chapters…"
 msgstr ""
 
 #: src/ui/neo_import.rs

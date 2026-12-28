@@ -24,6 +24,8 @@ use super::book_commands::BookCommands;
 use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
 use super::chapter_actions::ChapterActions;
+#[cfg(feature = "more-exports")]
+use super::chapter_import::ChapterImport;
 use super::darling_tools::DarlingTools;
 use super::edit_actions::{EditAction, EditActions, StepRenderer};
 use super::edit_bridge;
@@ -69,6 +71,8 @@ pub(super) struct BookShell {
     footnote_marks: Rc<FootnoteMarks>,
     darlings: Rc<DarlingTools>,
     snapshots: Rc<SnapshotTools>,
+    #[cfg(feature = "more-exports")]
+    chapter_import: Rc<ChapterImport>,
     spelling: Rc<SpellingTools>,
     find: Rc<FindTools>,
     navigation: Rc<NavigationActions>,
@@ -184,6 +188,13 @@ impl BookShell {
                 }
             })
         };
+        #[cfg(feature = "more-exports")]
+        let chapter_import = ChapterImport::install(
+            editor,
+            window,
+            undo_toast.clone(),
+            Rc::clone(&commit_fields),
+        );
         let snapshots = SnapshotTools::install(
             editor,
             window,
@@ -262,6 +273,8 @@ impl BookShell {
             footnote_marks,
             darlings,
             snapshots,
+            #[cfg(feature = "more-exports")]
+            chapter_import,
             spelling,
             find,
             navigation,
@@ -282,6 +295,8 @@ impl BookShell {
         self.footnotes.uninstall();
         self.darlings.uninstall(window);
         self.snapshots.uninstall(window);
+        #[cfg(feature = "more-exports")]
+        self.chapter_import.uninstall(window);
         self.spelling.uninstall(window);
         self.find.uninstall(window);
         self.navigation.uninstall(window, app);
@@ -325,6 +340,12 @@ impl BookShell {
     /// The sketches on the page, for the smoke.
     pub(super) fn sketches(&self) -> &Rc<SketchPage> {
         &self.sketches
+    }
+
+    /// Import Chapters…, for the smoke.
+    #[cfg(feature = "more-exports")]
+    pub(super) fn chapter_import(&self) -> &Rc<ChapterImport> {
+        &self.chapter_import
     }
 
     /// The snapshots, for the smoke.

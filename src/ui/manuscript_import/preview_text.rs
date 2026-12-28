@@ -95,9 +95,8 @@ fn sections(count: usize) -> String {
     )
 }
 
-/// One line for each page. `outline` holds the pages found, numbered as they will be;
-/// `at_start` says that they are the start of the book.
-pub(super) fn page_lines(outline: &[OutlineChapter], at_start: bool) -> Vec<PageLine> {
+/// One line for each page. `outline` holds the pages found, numbered as they will be.
+pub(super) fn page_lines(outline: &[OutlineChapter]) -> Vec<PageLine> {
     let mut lines = Vec::with_capacity(outline.len());
     for (index, page) in outline.iter().enumerate() {
         if page.role.kind == ChapterKind::Part {
@@ -110,10 +109,8 @@ pub(super) fn page_lines(outline: &[OutlineChapter], at_start: bool) -> Vec<Page
                 continue;
             }
         }
-        let is_front = at_start
-            && index == 0
-            && outline.len() > 1
-            && page.role.kind == ChapterKind::UnnumberedChapter;
+        let is_front =
+            index == 0 && outline.len() > 1 && page.role.kind == ChapterKind::UnnumberedChapter;
         let mut detail = if page.parts > 1 {
             sections(page.parts)
         } else {
@@ -471,7 +468,7 @@ mod tests {
         let found = found(NOVEL);
         let outline = found.pages.outline();
         assert_eq!(
-            page_lines(&outline, true),
+            page_lines(&outline),
             [
                 page(
                     None,
@@ -508,7 +505,7 @@ mod tests {
         let heading = list_heading(found.found_by, &outline);
         assert_eq!(heading.title, "No Chapters Found");
         assert_eq!(
-            page_lines(&outline, true),
+            page_lines(&outline),
             [page(Some(1), "“The snow.”", "2 sections", "4 words")]
         );
         assert!(looks(&found, &outline).is_empty());

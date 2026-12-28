@@ -3314,7 +3314,7 @@ The last three are behind the feature `more-exports` of the core. No switch in P
 |---|---|---|
 | 08 | matches | Capture under Xvfb with `tests/capture_mockups.py --only 08`: Export Chapter… stands alone between Move Down and Move to Darlings |
 
-**Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. A test that exports a DOCX and imports it again waits for the import (15-B).
+**Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. The test that exports a DOCX and imports it again came with the import (15-B).
 
 **Next step.** The choice of the format, in the next section.
 
@@ -3436,3 +3436,29 @@ Requirement IDs: IMP-01, STO-12, part of FR-34. **Implemented and reachable:** N
 | 49 | matches | Header, names, the three rows of Needs a Look, Pages Found with the Parts as headings. The title has the focus and is selected, as in Book Details; the mockup draws a caret |
 | 50 | matches | Natural height, one page with its first words. The title has one capital, see the decisions above |
 | 51 | matches | Heading, text and Close |
+
+## Milestone 15, lane 15-B: Import Chapters… and the round trip with Word (2026-12-28)
+
+Requirement IDs: IMP-02, IMP-01 (Word), part of FR-34. **Implemented and reachable:** main menu › Import Chapters… in an open book, with the module More Exports on. This completes lane 15-B. **Not implemented:** nothing of the lane.
+
+**What the author sees.** The file chooser, then the preview of Import Manuscript… without the names of the book and with "Place After", which starts at the chapter of the caret. The numbers of the pages found follow the place chosen. Nothing is written before Import. The pages then go in as one Undo step, the caret goes to the first of them and a toast says how many came, with Undo.
+
+**How it is built.** `src/ui/chapter_import.rs` owns the action and its steps, and shares the chooser, the reading, the preview and the refusals with `src/ui/manuscript_import`. The entry belongs to `src/ui/more_exports.rs`, so it leaves the menu with the module. In the domain library, `Manuscript::outline_of_added` numbers pages for a place before they are in the book, and `FoundManuscript::without_contents` leaves out a list of contents that the book makes by itself.
+
+**The round trip.** `import::tests::an_exported_word_document_comes_back_as_the_same_book` exports a book with a Contents, a Part, a prologue, chapters, an epilogue, marks, footnotes, a scene break, a centred paragraph and verse to Word and reads it again. It showed two faults, now corrected: the name of the author on the title page became a page of the book, and the heading of the Contents was read as text. A line below the title of a document is now left out when it is the author that the properties name, and the style "Front Heading" is a heading.
+
+**Limits.** A dedication comes back from Word as an unnumbered page, because nothing in the document says what it is. No document saved by Word itself was read. The import into an open book was not tried in the Flatpak.
+
+**Evidence.** Development container, debug build, synthetic data. 489 application tests and 1,477 of the core pass without the optional modules, 567 and 1,517 with all of them; Clippy passes both ways. The smoke of the build with More Exports gives its golden output: it checks the numbers for two places, that nothing is written before Import, and that one Undo takes all the pages back.
+
+**Next step.** Lanes 15-D and 15-E.
+
+## Milestone 15 mockup check: Import Chapters (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py` on a debug build with the module, in the development container: Xvfb, 1440 x 900, dark style as drawn, compared by eye. The script writes a Markdown file where the mockup names a Word document, and the caret is in the second chapter where the mockup has the third, so the numbers differ by one. The accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 52 | matches | Import Chapters… after Export… |
+| 53 | matches | Header, Place After, the picture left out, three pages with numbers, sections and words |
+| 54 | matches | The first chapter imported is open with the caret at its start; toast "3 chapters imported" with Undo |

@@ -1,8 +1,12 @@
 use super::docx::tests::document;
 use super::*;
 use crate::error::Error;
+use crate::export::{CancelFlag, ChapterHeading, Destination, DocumentFormat, Publication};
+use crate::markdown::parse_body;
+use crate::page_style::PageSettings;
 use crate::storage::Library;
 use std::io;
+use uuid::Uuid;
 
 /// A file called `name` with `bytes`, and the folder it is in.
 fn file(name: &str, bytes: &[u8]) -> (tempfile::TempDir, std::path::PathBuf) {
@@ -154,4 +158,85 @@ fn the_pages_with_a_list_or_a_table_are_named() {
     let path = path.with_extension("docx");
     io::copy(&mut document(&word), &mut fs::File::create(&path).unwrap()).unwrap();
     assert_eq!(FoundManuscript::read(&path).unwrap().replaced, [1]);
+}
+
+#[test]
+fn a_book_with_contents_takes_the_other_pages_with_their_numbers() {
+    let text = "# Uno\n\nx\n\n# Contents\n\nUno\n\n# Due\n\n- a\n";
+    let (_folder, path) = file("a.md", text.as_bytes());
+    let found = FoundManuscript::read(&path).unwrap();
+    assert_eq!((titles(&found).len(), &found.replaced[..]), (3, &[2][..]));
+    let found = found.without_contents().unwrap();
+    assert_eq!((titles(&found).len(), &found.replaced[..]), (2, &[1][..]));
+
+    let (_folder, path) = file("b.md", b"# A\n\nx\n\n# B\n\nx\n");
+    let book = FoundManuscript::read(&path).unwrap().pages;
+    let numbers = |index| -> Vec<Option<usize>> {
+        let added = book.outline_of_added(&found.pages, index);
+        added.iter().map(|page| page.role.number).collect()
+    };
+    assert_eq!(numbers(1), [Some(2), Some(3)]);
+    assert_eq!(numbers(2), [Some(3), Some(4)]);
+}
+
+/// A book exported to Word, sent to an editor and brought back is the same book.
+#[test]
+fn an_exported_word_document_comes_back_as_the_same_book() {
+    use ChapterKind::*;
+    let heading = |number: Option<&str>, title: Option<&str>| ChapterHeading {
+        bookmark: number.or(title).map(str::to_owned),
+        number: number.map(str::to_owned),
+        title: title.map(str::to_owned),
+    };
+    let text = "Uno *due **tre*** e [sotto]{.underline} ~~via~~^[Una *nota*.].\n\n\
+                Due \\< tre & \\*quattro\\*.\n\n***\n\nDopo.\n\n[Al centro]{.center}\n\n\
+                | Un verso\n| e un altro\n";
+    let pages = [
+        (Dedication, heading(None, None), "A *te*.\n"),
+        (Contents, heading(None, Some("Indice")), ""),
+        (Prologue, heading(Some("Prologo"), None), "Prima.\n"),
+        (Part, heading(Some("Parte I"), Some("Il mare")), ""),
+        (Chapter, heading(Some("Capitolo uno"), Some("A & B")), text),
+        (
+            Chapter,
+            heading(Some("Capitolo due"), None),
+            "Fine^[Tre.].\n",
+        ),
+        (Epilogue, heading(Some("Epilogo"), None), "Poi.\n"),
+    ];
+    let documents = pages.iter().map(|(kind, heading, text)| {
+        let title = heading.title.clone().filter(|_| *kind != Contents);
+        ChapterDocument::new(Uuid::new_v4(), title, parse_body(text.trim_end())).of_kind(*kind)
+    });
+    let book = Publication {
+        id: Uuid::nil(),
+        title: "Il ponte".to_owned(),
+        author: Some("Anna Rossi".to_owned()),
+        language: "it-IT".to_owned(),
+        manuscript: Manuscript::new(documents.collect()).unwrap(),
+        headings: pages.iter().map(|page| page.1.clone()).collect(),
+        settings: PageSettings::default(),
+        has_title_page: true,
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("bozza.docx");
+    let to = Destination::chosen(path.clone());
+    DocumentFormat::Docx
+        .export(&book, None, &to, &CancelFlag::default())
+        .unwrap();
+
+    let found = FoundManuscript::read(&path).unwrap();
+    assert_eq!(found.title, "Il ponte");
+    assert_eq!(found.author.as_deref(), Some("Anna Rossi"));
+    assert_eq!(found.found_by, FoundBy::Headings);
+    let (was, is) = (book.manuscript.chapters(), found.pages.chapters());
+    let kinds: Vec<ChapterKind> = is.iter().map(|page| page.kind()).collect();
+    // Nothing in the document says that the lines after the title page are a dedication.
+    let mut expected: Vec<ChapterKind> = pages.iter().map(|page| page.0).collect();
+    expected[0] = UnnumberedChapter;
+    assert_eq!(kinds, expected);
+    assert_eq!(is[0].body().visible_text(), "A te.");
+    for (was, is) in was.iter().zip(is).skip(1) {
+        assert_eq!((is.title(), is.body()), (was.title(), was.body()));
+    }
 }

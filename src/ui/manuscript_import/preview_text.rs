@@ -1,7 +1,7 @@
 //! What the preview of an import says, in words (mockups 49, 50 and 53). No widget.
 
 use gettextrs::{gettext, ngettext, pgettext};
-use stesura_core::import::{FoundBy, FoundManuscript, Notice};
+use stesura_core::import::{FoundBy, FoundManuscript, Notice, Notices};
 use stesura_core::manuscript::OutlineChapter;
 use stesura_core::page_kind::ChapterKind;
 
@@ -242,10 +242,8 @@ pub(super) fn looks(found: &FoundManuscript, outline: &[OutlineChapter]) -> Vec<
     let source_stays = || gettext("The file you chose stays as it is");
 
     if count(Notice::OldEncoding) > 0 {
-        add(
-            gettext("The accented letters need a check"),
-            gettext("The file does not say which letters it uses"),
-        );
+        let Look { title, detail } = letters_look();
+        add(title, detail);
     }
     let (tables, lists) = (count(Notice::Tables), count(Notice::Lists));
     let became = match (tables, lists) {
@@ -312,14 +310,7 @@ pub(super) fn looks(found: &FoundManuscript, outline: &[OutlineChapter]) -> Vec<
             ),
             pictures,
         )),
-        (0, comments) => Some(counted(
-            ngettext(
-                "{count} comment was left out",
-                "{count} comments were left out",
-                plural(comments),
-            ),
-            comments,
-        )),
+        (0, comments) => Some(comments_left_out(comments)),
         (pictures, comments) => Some(
             gettext("{pictures} and {comments} were left out")
                 .replace(
@@ -347,6 +338,39 @@ pub(super) fn looks(found: &FoundManuscript, outline: &[OutlineChapter]) -> Vec<
         }
     }
     looks
+}
+
+/// The letters of a file that does not say what they are.
+fn letters_look() -> Look {
+    Look {
+        title: gettext("The accented letters need a check"),
+        detail: gettext("The file does not say which letters it uses"),
+    }
+}
+
+fn comments_left_out(count: usize) -> String {
+    counted(
+        ngettext(
+            "{count} comment was left out",
+            "{count} comments were left out",
+            plural(count),
+        ),
+        count,
+    )
+}
+
+/// What needs a look in a screenplay, from the `notices` of its import.
+pub(super) fn script_looks(notices: &Notices) -> Vec<Look> {
+    let look = |(notice, count)| match notice {
+        Notice::OldEncoding => Some(letters_look()),
+        Notice::Comments => Some(Look {
+            title: comments_left_out(count),
+            detail: gettext("The file you chose stays as it is"),
+        }),
+        // The files of screenplays have none of the others.
+        _ => None,
+    };
+    notices.iter().filter_map(look).collect()
 }
 
 /// The words for the notices that have a line of their own, without the number; the

@@ -13,10 +13,11 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 use stesura_core::page_kind::PageRole;
+use stesura_core::screenplay::counts::Eighths;
 
 use super::card_edit::{self, CardEdit};
 use super::sketch_field::SketchField;
-use super::structure_edit::Line;
+use super::structure_edit::{is_script, lines_of, Line};
 use super::structure_face::{Callbacks, LineFields, Menus};
 use super::structure_keys::{key_of, StructureKey};
 use super::title_field::TitleField;
@@ -48,6 +49,8 @@ pub(super) struct OutlineList {
     callbacks: Callbacks,
     menus: Menus,
     composing: Rc<Cell<bool>>,
+    /// Whether the lines are the scenes of a screenplay, which have a heading each.
+    of_scenes: Cell<bool>,
 }
 
 impl OutlineList {
@@ -66,6 +69,7 @@ impl OutlineList {
             callbacks,
             menus,
             composing: Rc::new(Cell::new(false)),
+            of_scenes: Cell::new(false),
         });
         let keys = gtk::EventControllerKey::new();
         // Before the fields, which have a meaning of their own for Tab and Enter.
@@ -89,12 +93,13 @@ impl OutlineList {
 
     /// Shows `outline`. The rows stay while the lines are of the same kinds in the
     /// same order, so that the caret and the input method in one are left alone.
-    pub(super) fn show(self: &Rc<Self>, outline: &[OutlineChapter]) {
+    pub(super) fn show(self: &Rc<Self>, outline: &[OutlineChapter], lengths: &[Eighths]) {
         let lines: Vec<Line> = outline.iter().flat_map(lines_of).collect();
+        self.of_scenes.set(outline.iter().any(is_script));
         let same = {
             let rows = self.rows.borrow();
             let kinds = rows.iter().map(|row| row.title.is_some());
-            kinds.eq(lines.iter().map(|line| matches!(line, Line::Chapter(_))))
+            kinds.eq(lines.iter().map(|line| self.has_title(*line)))
         };
         if !same {
             self.build(&lines);
@@ -103,6 +108,13 @@ impl OutlineList {
         let mut rows = rows.into_iter();
         // One row per line, in the order of `lines_of`.
         for chapter in outline {
+            if is_script(chapter) {
+                for (scene, row) in chapter.sections.iter().zip(rows.by_ref()) {
+                    let length = lengths.get(scene.ordinal).copied();
+                    row.show_scene(scene, length.unwrap_or_default());
+                }
+                continue;
+            }
             if let Some(row) = rows.next() {
                 row.show_chapter(chapter);
             }
@@ -122,9 +134,10 @@ impl OutlineList {
             old.into_iter().rev().partition(|row| row.title.is_some());
         let mut rows = Vec::with_capacity(lines.len());
         for line in lines {
-            let kept = match line {
-                Line::Chapter(_) => chapters.pop(),
-                Line::Section(_) => sections.pop(),
+            let kept = if self.has_title(*line) {
+                chapters.pop()
+            } else {
+                sections.pop()
             };
             let row = kept.unwrap_or_else(|| self.row(*line));
             self.root.append(&row.root);
@@ -133,14 +146,22 @@ impl OutlineList {
         self.rows.replace(rows);
     }
 
+    fn has_title(&self, line: Line) -> bool {
+        self.of_scenes.get() || matches!(line, Line::Chapter(_))
+    }
+
     fn row(self: &Rc<Self>, line: Line) -> Rc<Row> {
-        let is_chapter = matches!(line, Line::Chapter(_));
-        let title = is_chapter.then(|| TitleField::new(&self.composing));
+        let title = self.has_title(line).then(|| {
+            let title = TitleField::new(&self.composing);
+            if self.of_scenes.get() {
+                title.set_prompt(&scene_prompt());
+            }
+            title
+        });
         let sketch = SketchField::new(&self.composing);
-        let menu = if is_chapter {
-            &self.menus.chapter
-        } else {
-            &self.menus.section
+        let menu = match line {
+            Line::Chapter(_) => &self.menus.chapter,
+            Line::Section(_) => &self.menus.section,
         };
         sketch.text().set_extra_menu(Some(menu));
         if let Some(title) = &title {
@@ -190,11 +211,8 @@ impl OutlineList {
 
     /// Tells the owner a title that was typed and is not in the book yet.
     fn commit(&self, row: &Row) {
-        let (Line::Chapter(chapter), Some(title)) = (row.line.get(), &row.title) else {
-            return;
-        };
-        if let Some(typed) = title.take_typed() {
-            (self.callbacks.on_title)(chapter, &typed);
+        if let Some(typed) = row.title.as_ref().and_then(TitleField::take_typed) {
+            (self.callbacks.on_title)(row.line.get(), &typed);
         }
     }
 
@@ -340,15 +358,6 @@ impl OutlineList {
     }
 }
 
-/// The lines of a chapter: its own, then one for each section.
-fn lines_of(chapter: &OutlineChapter) -> Vec<Line> {
-    let sections = chapter.sections.iter();
-    let sections = sections.map(|section| Line::Section(section.place));
-    std::iter::once(Line::Chapter(chapter.id))
-        .chain(sections)
-        .collect()
-}
-
 /// The words in place of the sketch of a chapter that has none: the first words
 /// of its text, when no section shows them, or the question it answers.
 pub(super) fn chapter_prompt(chapter: &OutlineChapter) -> String {
@@ -356,6 +365,26 @@ pub(super) fn chapter_prompt(chapter: &OutlineChapter) -> String {
         return quoted(&chapter.opening);
     }
     gettext("What happens here…")
+}
+
+/// The words in place of the heading of a scene that has none.
+pub(super) fn scene_prompt() -> String {
+    pgettext("a scene without a heading", "New scene")
+}
+
+/// The words in place of the note of a scene that has none: its first words.
+pub(super) fn scene_note_prompt(scene: &OutlineSection) -> String {
+    if scene.opening.is_empty() {
+        return gettext("What happens in this scene?");
+    }
+    quoted(&scene.opening)
+}
+
+/// The length of a scene: "1 2/8 pages", "4/8 page".
+pub(super) fn scene_length(length: Eighths) -> String {
+    let count = if length.0 > 8 { 2 } else { 1 };
+    let words = ngettext("{length} page", "{length} pages", count);
+    words.replace("{length}", &length.to_string())
 }
 
 /// The words in place of the sketch of a section that has none.
@@ -461,6 +490,20 @@ impl Row {
         self.words.set_label(&number(section.words));
         self.sketch.load(&section.sketch, &section_prompt(section));
         self.name(&chapter_label::section_name(chapter, section.ordinal));
+    }
+
+    fn show_scene(&self, scene: &OutlineSection, length: Eighths) {
+        self.line.set(Line::Section(scene.place));
+        self.number.set_label(&(scene.ordinal + 1).to_string());
+        self.words.set_label(&scene_length(length));
+        let name = chapter_label::scene_name(scene.ordinal);
+        if let Some(title) = &self.title {
+            title.load(scene.scene.as_ref().map_or("", |head| &head.heading));
+            let label = gtk::accessible::Property::Label(&name);
+            title.text().update_property(&[label]);
+        }
+        self.sketch.load(&scene.sketch, &scene_note_prompt(scene));
+        self.name(&name);
     }
 
     fn name(&self, name: &str) {

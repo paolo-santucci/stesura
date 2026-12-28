@@ -622,6 +622,8 @@ impl ChapterActions {
         };
         for (name, action) in &self.actions {
             let enabled = match *name {
+                // A screenplay is one page, and no other can stand beside it.
+                _ if kind == ChapterKind::Screenplay => false,
                 "move-chapter-up" => can.move_up,
                 "move-chapter-down" => can.move_down,
                 "merge-previous" => can.merge_previous,

@@ -22,6 +22,7 @@ use stesura_core::storage::Library;
 /// The widget names a `focus` line may carry.
 const FOCUS_NAMES: &[&str] = &[
     "new-book",
+    "new-screenplay",
     "book-tile",
     "recovery-tile",
     "library-search",
@@ -49,6 +50,10 @@ const FOCUS_NAMES: &[&str] = &[
     "note-popover",
     "footnote-popover",
     "preview-page",
+    // A bound shelf: its tile, the pages in its dialog, and the rest of the dialog.
+    "volume-tile",
+    "volume-pages",
+    "volume-dialog",
     // The F6 regions of the project window (spec 5.1.11, bible 6.1). Their
     // widgets have no name of their own: `name_regions` gives them one.
     "corner-status",

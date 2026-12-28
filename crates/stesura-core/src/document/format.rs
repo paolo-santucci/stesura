@@ -424,6 +424,15 @@ pub(super) fn renested(items: Vec<Item>) -> Vec<Item> {
     nested(items, sets)
 }
 
+/// The items with canonical nesting, and no mark on the spaces at the edges of its runs.
+pub(super) fn trimmed_and_nested(items: Vec<Item>) -> Vec<Item> {
+    let mut sets = mark_sets(&items);
+    for segment in span_segments(&items) {
+        trim_blank_edges(&items[segment.clone()], &mut sets[segment]);
+    }
+    nested(items, sets)
+}
+
 /// The set of marks each item carries, whatever their nesting.
 fn mark_sets(items: &[Item]) -> Vec<u8> {
     items

@@ -18,6 +18,7 @@ use stesura_core::editing_session::{
     Card, EditingSession, HistoryStep, SketchOf, StructuralRequest,
 };
 use stesura_core::manuscript::{LooseOutline, NoteRole, NoteTarget, OutlineChapter, SectionId};
+use stesura_core::screenplay::counts::Eighths;
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
@@ -25,8 +26,9 @@ use super::card_edit::{line_of, CardEdit};
 use super::hosts::slots::{order_of, STRUCTURE_HOST, VIEW_ORDER};
 use super::hosts::view_host::ViewItem;
 use super::hosts::{HostItem, Owner};
-use super::structure_edit::{line_at, Command, Edit, Line};
-use super::structure_face::{Callbacks, Menus, StructureFace};
+use super::scene_lengths::SceneLengths;
+use super::structure_edit::{self, line_at, Command, Edit, Line};
+use super::structure_face::{self, Callbacks, Menus, StructureFace};
 use super::structure_keys::StructureKey;
 use super::undo_toast::UndoToast;
 use super::{before_input, outline_face, page_place, structure_writes};
@@ -70,6 +72,9 @@ pub(super) struct StructureTools {
     faces: RefCell<Vec<Built>>,
     /// The outline the visible face shows, or `None` when it is out of date.
     shown: RefCell<Option<Vec<OutlineChapter>>>,
+    lengths: SceneLengths,
+    /// The lengths of the scenes the visible face shows.
+    shown_lengths: RefCell<Vec<Eighths>>,
     /// The loose cards on the MARGIN pane, or `None` when they are out of date.
     shown_loose: RefCell<Option<Vec<LooseOutline>>>,
     /// The line that last had the focus since the view was shown.
@@ -80,13 +85,16 @@ pub(super) struct StructureTools {
     arriving: Cell<bool>,
 }
 
+fn is_script(editor: &BookEditor) -> bool {
+    editor.session().borrow().manuscript().is_screenplay()
+}
+
 fn view_title() -> String {
     gettext("Structure")
 }
 
-/// The entries the context menu of a line adds, for the kind of line that
-/// `convert` changes into the other.
-fn line_menu(convert: (&str, &str)) -> gio::Menu {
+/// The entries the context menu of a line adds; `own` are those of its kind.
+fn line_menu(own: &[(String, &str)]) -> gio::Menu {
     let menu = gio::Menu::new();
     let section = |entries: &[(String, &str)]| {
         let section = gio::Menu::new();
@@ -96,16 +104,25 @@ fn line_menu(convert: (&str, &str)) -> gio::Menu {
         menu.append_section(None, &section);
     };
     section(&[(pgettext("command", "Go to Text"), "open")]);
-    section(&[
-        (gettext("New Chapter"), "new-chapter"),
-        (pgettext("command", "New Section"), "new-section"),
-        (convert.0.to_owned(), convert.1),
-    ]);
+    section(own);
     section(&[
         (gettext("Move Up"), "move-up"),
         (gettext("Move Down"), "move-down"),
     ]);
     menu
+}
+
+/// The menu of a chapter or a section, which `convert` changes into the other.
+fn book_menu(convert: (String, &str)) -> gio::Menu {
+    line_menu(&[
+        (gettext("New Chapter"), "new-chapter"),
+        (pgettext("command", "New Section"), "new-section"),
+        convert,
+    ])
+}
+
+fn scene_menu() -> gio::Menu {
+    line_menu(&[(pgettext("command", "New Scene"), "new-section")])
 }
 
 /// Whether two outlines have the same chapters, titles and sections: they then
@@ -120,10 +137,17 @@ fn same_structure(one: &[OutlineChapter], other: &[OutlineChapter]) -> bool {
     one.len() == other.len() && one.iter().zip(other).all(same)
 }
 
-fn menus() -> Menus {
+/// The menus of the lines, those of the scenes for a screenplay.
+fn menus(is_script: bool) -> Menus {
+    if is_script {
+        return Menus {
+            chapter: scene_menu(),
+            section: scene_menu(),
+        };
+    }
     Menus {
-        chapter: line_menu((&gettext("Make It a Section"), "to-section")),
-        section: line_menu((&gettext("Make It a Chapter"), "to-chapter")),
+        chapter: book_menu((gettext("Make It a Section"), "to-section")),
+        section: book_menu((gettext("Make It a Chapter"), "to-chapter")),
     }
 }
 
@@ -179,6 +203,8 @@ impl StructureTools {
             zoom,
             faces: RefCell::new(Vec::new()),
             shown: RefCell::new(None),
+            lengths: SceneLengths::default(),
+            shown_lengths: RefCell::new(Vec::new()),
             shown_loose: RefCell::new(None),
             current: Cell::new(None),
             arriving: Cell::new(true),
@@ -219,7 +245,8 @@ impl StructureTools {
         let Some(editor) = self.editor.upgrade() else {
             return;
         };
-        let offers = editor.page().hosts.faces.items();
+        let is_script = is_script(&editor);
+        let offers = structure_face::for_book(editor.page().hosts.faces.items(), is_script);
         // A title that is typed on a face that goes away is still the author's.
         self.commit_fields();
         let visible = self.switch.active_name();
@@ -228,7 +255,7 @@ impl StructureTools {
         for offer in &offers {
             let kept = old.iter().find(|built| built.id == offer.id).cloned();
             let built = kept.unwrap_or_else(|| {
-                let face = (offer.build)(callbacks(&Rc::downgrade(self)), menus());
+                let face = (offer.build)(callbacks(&Rc::downgrade(self)), menus(is_script));
                 self.stack.add_named(&face.widget(), Some(offer.id));
                 Built { id: offer.id, face }
             });
@@ -412,9 +439,12 @@ impl StructureTools {
         let label = pgettext("zoom", "{percent} %").replace("{percent}", &percent);
         self.zoom.set_label(&label);
         let outline = editor.session().borrow().manuscript().outline();
-        if self.shown.borrow().as_ref() != Some(&outline) {
-            face.show(&outline);
+        let lengths = self.lengths.of(editor.session().borrow().manuscript());
+        let is_new = self.shown.borrow().as_ref() != Some(&outline);
+        if is_new || *self.shown_lengths.borrow() != lengths {
+            face.show(&outline, &lengths);
             self.shown.replace(Some(outline));
+            self.shown_lengths.replace(lengths);
         }
     }
 
@@ -438,9 +468,23 @@ impl StructureTools {
         self.focus_line(line, None);
     }
 
+    /// Puts the caret in `line`. A screenplay has no line for what precedes its scenes: its
+    /// first scene stands for it.
     fn focus_line(&self, line: Line, offset: Option<usize>) {
-        if let Some(face) = self.face() {
-            face.focus_line(line, offset);
+        let Some(face) = self.face() else {
+            return;
+        };
+        if face.focus_line(line, offset) {
+            return;
+        }
+        let first = {
+            let shown = self.shown.borrow();
+            let script = shown.as_deref().and_then(<[_]>::first);
+            let script = script.filter(|chapter| structure_edit::is_script(chapter));
+            script.and_then(|script| structure_edit::lines_of(script).first().copied())
+        };
+        if let Some(first) = first.filter(|_| matches!(line, Line::Chapter(_))) {
+            face.focus_line(first, None);
         }
     }
 
@@ -530,10 +574,16 @@ impl StructureTools {
         faces.iter().any(|face| face.focus_loose(card, offset))
     }
 
-    /// Gives a chapter the title typed in its line.
-    fn rename(&self, chapter: Uuid, title: &str) {
+    /// Gives a chapter the title, or a scene the heading, typed in its line.
+    fn rename(&self, line: Line, title: &str) {
         let Some(editor) = self.editor.upgrade() else {
             return;
+        };
+        let chapter = match line {
+            Line::Chapter(chapter) => chapter,
+            Line::Section(scene) => {
+                return structure_writes::write_heading(&editor, &self.undo_toast, scene, title);
+            }
         };
         self.undo_toast.dismiss();
         let request = StructuralRequest::Rename {
@@ -643,9 +693,9 @@ fn callbacks(weak: &Weak<StructureTools>) -> Callbacks {
     let (title, sketch, key, line) = (weak.clone(), weak.clone(), weak.clone(), weak.clone());
     let (edit, cards, loose) = (weak.clone(), weak.clone(), weak.clone());
     Callbacks {
-        on_title: Box::new(move |chapter, text| {
+        on_title: Box::new(move |line, text| {
             if let Some(this) = title.upgrade() {
-                this.rename(chapter, text);
+                this.rename(line, text);
             }
         }),
         on_sketch: Box::new(move |line, text| {

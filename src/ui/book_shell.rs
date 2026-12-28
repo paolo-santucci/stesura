@@ -17,9 +17,9 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
-use stesura_core::storage::{DeviceSettings, Library};
+use stesura_core::storage::{BookFormat, DeviceSettings, Library};
 
-use super::accelerators::{validate, Scope, Section, SHORTCUTS};
+use super::accelerators::{validate, Scope, Section, ShortcutEntry, SHORTCUTS};
 use super::book_commands::BookCommands;
 use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
@@ -35,10 +35,10 @@ use super::find_tools::FindTools;
 use super::footnote_marks::FootnoteMarks;
 use super::footnote_tools::FootnoteTools;
 use super::hosts::aid_host::{AidContext, ShowMode};
-use super::hosts::menu_host::{table_entry, MenuHost};
+use super::hosts::menu_host::{table_entry, MenuEntry, MenuHost};
 use super::hosts::page_host::PageText;
 use super::hosts::status_host::StatusBook;
-use super::hosts::BookHosts;
+use super::hosts::{BookHosts, Books};
 use super::look_store::LookStore;
 use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::navigation_actions::{Chrome, NavigationActions};
@@ -233,6 +233,7 @@ impl BookShell {
         let hosts = editor.page().hosts.clone();
         hosts.views.install_actions(window, app);
         let text = page_text(editor, &sketches, (copy, paste, paste_as), context_menu);
+        hosts.main_menu.set_script(text.is_script);
         hosts.pages.set_text(text.clone());
         hosts.pages.install_action(window);
         let status = status_book(
@@ -393,6 +394,7 @@ fn page_text(
     PageText {
         buffer: editor.view().buffer(),
         language: editor.session().borrow().manifest().book.language.clone(),
+        is_script: editor.session().borrow().manifest().book.format == BookFormat::Screenplay,
         // The session is borrowed while it changes the text; a layout that asks
         // then has to ask again later.
         book: Rc::new(move || {
@@ -526,6 +528,16 @@ fn show_mode(editor: &Rc<BookEditor>) -> ShowMode {
     })
 }
 
+/// The books whose main menu has `entry` of the Format or the Chapter menu: a
+/// screenplay has no chapters, and of the looks only what a typed page can show.
+fn books_of(entry: &ShortcutEntry) -> Books {
+    use EditAction::{Bold, Italic, Underline};
+    match EditAction::from_full_name(entry.action) {
+        Some(Bold | Italic | Underline) => Books::Any,
+        _ => Books::Prose,
+    }
+}
+
 /// Registers the entries of `section` into the main-menu section `slot`,
 /// labelled from the shortcut table and in table order.
 ///
@@ -545,7 +557,10 @@ fn register_menu_section(host: &MenuHost, slot: &str, section: Section) {
         }
         host.add(
             slot,
-            table_entry(SHORTCUTS, entry.action, 10 * order, false),
+            MenuEntry {
+                books: books_of(entry),
+                ..table_entry(SHORTCUTS, entry.action, 10 * order, false)
+            },
         )
         .expect("the main-menu slot exists and the table actions are unique");
     }

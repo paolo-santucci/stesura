@@ -80,6 +80,18 @@ pub(super) struct Workspace {
 }
 
 impl Workspace {
+    /// The library that holds `id`: that of the books, or that of the pages of the bound
+    /// shelves (BND-02). What opens, saves or recovers a book asks it.
+    pub(super) fn library_of(&self, id: Uuid) -> Library {
+        let pages = self.library.volume_pages();
+        let is_volume = !self.library.book_folder(id).is_dir() && pages.book_folder(id).is_dir();
+        if is_volume {
+            pages
+        } else {
+            self.library.clone()
+        }
+    }
+
     /// Makes the backups of the library with the settings at `settings`, and offers
     /// them in Preferences.
     pub(super) fn make_backups(&self, settings: PathBuf) -> Rc<Backups> {

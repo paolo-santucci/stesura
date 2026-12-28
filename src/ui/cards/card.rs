@@ -8,17 +8,21 @@
 //! At rest a card is one thing: a click opens it to write on, and any part of it
 //! can be dragged. Only an open card gives its fields to the pointer.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gettextrs::{gettext, ngettext, pgettext};
+use gettextrs::{ngettext, pgettext};
 use gtk::prelude::*;
 use gtk::{graphene, pango};
 use stesura_core::manuscript::{OutlineChapter, OutlineSection};
 use stesura_core::page_kind::PageRole;
+use stesura_core::screenplay::counts::Eighths;
 
+use super::geometry::BoardKind;
 use crate::ui::chapter_label;
-use crate::ui::outline_list::{chapter_prompt, section_prompt, word_count};
+use crate::ui::outline_list::{
+    chapter_prompt, scene_length, scene_note_prompt, scene_prompt, section_prompt, word_count,
+};
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::Menus;
@@ -42,6 +46,14 @@ enum Head {
     },
     /// The letter of a section.
     Section(gtk::Label),
+    /// The number and the heading of a scene on a band, and who speaks under it.
+    Scene {
+        /// Stands before the heading while nobody writes in it.
+        number: Rc<RefCell<String>>,
+        title: TitleField,
+        heading: gtk::Overlay,
+        cast: gtk::Label,
+    },
 }
 
 pub(super) struct Card {
@@ -102,8 +114,9 @@ fn tool(label: &str) -> gtk::Button {
 }
 
 /// The field of a title with, until it has the focus, the whole title in its
-/// place on as many lines as it needs: a field of one line cuts a long one.
-fn wrapped(field: &gtk::Text) -> gtk::Overlay {
+/// place on as many lines as it needs: a field of one line cuts a long one. The whole
+/// title comes after `before`, which is read when the title is shown.
+fn wrapped(field: &gtk::Text, before: Rc<RefCell<String>>) -> gtk::Overlay {
     let whole = gtk::Label::builder()
         .xalign(0.0)
         .wrap(true)
@@ -119,7 +132,8 @@ fn wrapped(field: &gtk::Text) -> gtk::Overlay {
                 return;
             };
             let title = field.text();
-            whole.set_label(if title.is_empty() { " " } else { &title });
+            let shown = format!("{}{title}", before.borrow());
+            whole.set_label(if title.is_empty() { " " } else { &shown });
             let is_field = field.has_focus() || title.is_empty();
             field.set_opacity(f64::from(u8::from(is_field)));
             whole.set_opacity(f64::from(u8::from(!is_field)));
@@ -133,8 +147,34 @@ fn wrapped(field: &gtk::Text) -> gtk::Overlay {
     overlay
 }
 
+/// The head of a scene: the heading on `band`, and who speaks under it in `root`.
+fn scene_head(root: &gtk::Box, band: &gtk::Box, menus: &Menus, composing: &Rc<Cell<bool>>) -> Head {
+    let title = TitleField::new(composing);
+    title.text().set_extra_menu(Some(&menus.section));
+    let number = Rc::new(RefCell::new(String::new()));
+    let heading = wrapped(title.text(), number.clone());
+    let cast = gtk::Label::builder()
+        .xalign(0.0)
+        .ellipsize(pango::EllipsizeMode::End)
+        .build();
+    cast.add_css_class("card-cast");
+    band.append(&heading);
+    root.append(&cast);
+    Head::Scene {
+        number,
+        title,
+        heading,
+        cast,
+    }
+}
+
 impl Card {
-    pub(super) fn new(line: Line, menus: &Menus, composing: &Rc<Cell<bool>>) -> Self {
+    pub(super) fn new(
+        line: Line,
+        kind: BoardKind,
+        menus: &Menus,
+        composing: &Rc<Cell<bool>>,
+    ) -> Self {
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, HEAD_GAP);
         bar.add_css_class("card-head");
         let root = gtk::Box::builder()
@@ -159,9 +199,9 @@ impl Card {
                     words.add_css_class(class);
                 }
                 let title = TitleField::new(composing);
-                title.set_prompt(&gettext("Title"));
+                title.set_prompt(&pgettext("card", "Title"));
                 title.text().set_extra_menu(Some(&menus.chapter));
-                let heading = wrapped(title.text());
+                let heading = wrapped(title.text(), Rc::default());
                 heading.add_css_class("card-heading");
                 bar.append(&number);
                 bar.append(&words);
@@ -174,6 +214,10 @@ impl Card {
                 };
                 (head, &menus.chapter)
             }
+            Line::Section(_) if kind == BoardKind::Scenes => {
+                root.add_css_class("scene");
+                (scene_head(&root, &bar, menus, composing), &menus.section)
+            }
             Line::Section(_) => {
                 let letter = gtk::Label::new(None);
                 letter.add_css_class("section-letter");
@@ -182,8 +226,8 @@ impl Card {
             }
         };
         let check = select_mark();
-        // The words of a chapter keep their end of the head.
-        check.set_hexpand(matches!(line, Line::Section(_)));
+        // The words of a chapter and the heading of a scene keep their part of the head.
+        check.set_hexpand(matches!(head, Head::Section(_)));
         bar.append(&check);
         let sketch = SketchField::new(composing);
         sketch.wrap_prompt();
@@ -200,7 +244,10 @@ impl Card {
             foot.add_css_class(class);
         }
         let text_button = tool(&pgettext("button", "Go to _Text"));
-        let section_button = tool(&pgettext("button", "_New Section"));
+        let section_button = tool(&match kind {
+            BoardKind::Chapters => pgettext("button", "_New Section"),
+            BoardKind::Scenes => pgettext("button", "_New Scene"),
+        });
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, TOOL_GAP);
         // Buttons side by side have one width (HIG), that of the longer label.
         tools.set_homogeneous(true);
@@ -255,7 +302,7 @@ impl Card {
         }
         self.tools.set_visible(open);
         self.sketch.widget().set_can_target(open);
-        if let Head::Chapter { heading, .. } = &self.head {
+        if let Head::Chapter { heading, .. } | Head::Scene { heading, .. } = &self.head {
             heading.set_can_target(open);
         }
         self.show_heading(open);
@@ -273,9 +320,21 @@ impl Card {
         }
     }
 
-    /// Takes the focus to the title of a chapter, also when it has none yet.
+    /// Whether the author who comes to the card writes in its title: in that of a chapter
+    /// when it has one or, `writing`, can have one, and in a heading that is still blank.
+    pub(super) fn starts_in_title(&self, writing: bool) -> bool {
+        match self.head {
+            // A card at rest has no place for a title that is not there.
+            Head::Chapter { .. } => writing || self.has_title(),
+            Head::Scene { .. } => !self.has_title(),
+            Head::Section(_) => false,
+        }
+    }
+
+    /// Takes the focus to the title of a chapter, also when it has none yet, or to the
+    /// heading of a scene.
     pub(super) fn focus_title(&self) {
-        if let Head::Chapter { title, .. } = &self.head {
+        if let Some(title) = self.title() {
             self.show_heading(true);
             title.focus();
         }
@@ -284,7 +343,7 @@ impl Card {
     /// Takes the focus to the field at this point of the card at rest: the title of
     /// a chapter when it is there, the sketch otherwise.
     pub(super) fn focus_at(&self, x: f64, y: f64) {
-        if let Head::Chapter { heading, .. } = &self.head {
+        if let Head::Chapter { heading, .. } | Head::Scene { heading, .. } = &self.head {
             let point = graphene::Point::new(x as f32, y as f32);
             let bounds = heading.compute_bounds(&self.root);
             if heading.is_visible() && bounds.is_some_and(|bounds| bounds.contains_point(&point)) {
@@ -297,7 +356,7 @@ impl Card {
 
     pub(super) fn title(&self) -> Option<&TitleField> {
         match &self.head {
-            Head::Chapter { title, .. } => Some(title),
+            Head::Chapter { title, .. } | Head::Scene { title, .. } => Some(title),
             Head::Section(_) => None,
         }
     }
@@ -356,6 +415,36 @@ impl Card {
         self.sketch.load(&section.sketch, &section_prompt(section));
         let name = chapter_label::section_name(chapter, section.ordinal);
         self.name(&name, &counts);
+    }
+
+    /// Shows `scene`, which is as long as `length`, on the card of a scene.
+    pub(super) fn show_scene(&self, scene: &OutlineSection, length: Eighths) {
+        self.line.set(Line::Section(scene.place));
+        let length = scene_length(length);
+        self.foot.set_label(&length);
+        let name = chapter_label::scene_name(scene.ordinal);
+        let head = scene.scene.clone().unwrap_or_default();
+        if let Head::Scene {
+            number,
+            title,
+            cast,
+            ..
+        } = &self.head
+        {
+            let before = format!("{}. ", scene.ordinal + 1);
+            title.set_prompt(&format!("{before}{}", scene_prompt()));
+            number.replace(before);
+            title.load(&head.heading);
+            // The number can be another one while the heading is the same.
+            title.text().notify("text");
+            title
+                .text()
+                .update_property(&[gtk::accessible::Property::Label(&name)]);
+            cast.set_label(&head.cast.join(", "));
+            cast.set_visible(!head.cast.is_empty());
+        }
+        self.sketch.load(&scene.sketch, &scene_note_prompt(scene));
+        self.name(&name, &length);
     }
 
     fn name(&self, name: &str, counts: &str) {

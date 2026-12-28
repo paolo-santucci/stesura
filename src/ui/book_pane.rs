@@ -341,6 +341,8 @@ fn bring_into_view(state: &Rc<State>) {
 #[derive(Clone)]
 pub(crate) struct BookPane {
     root: gtk::Box,
+    /// The chapters, there while nothing takes their place.
+    own: gtk::Box,
     state: Rc<State>,
     row_menu: RowMenu,
     /// Adds a chapter; its menu has the other kinds of page.
@@ -397,14 +399,17 @@ impl BookPane {
         new_chapter.set_widget_name("new-chapter");
         offer_pages(&new_chapter, true);
 
+        let own = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        own.append(&heading);
+        own.append(&scrolled);
+        own.append(&new_chapter);
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        root.append(&heading);
-        root.append(&scrolled);
-        root.append(&new_chapter);
+        root.append(&own);
 
         let row_menu = RowMenu::new(list.upcast_ref());
         let pane = Self {
             root,
+            own,
             state,
             row_menu,
             add: new_chapter.clone(),
@@ -437,6 +442,22 @@ impl BookPane {
     /// The widget to place in the sidebar.
     pub(crate) fn widget(&self) -> &gtk::Widget {
         self.root.upcast_ref()
+    }
+
+    /// Shows `widget` in place of the chapters, or the chapters again: a screenplay is
+    /// one text, and the pane has its scenes.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay has something else to list")
+    )]
+    pub(crate) fn show_instead(&self, widget: Option<&gtk::Widget>) {
+        if let Some(shown) = self.own.next_sibling() {
+            self.root.remove(&shown);
+        }
+        if let Some(widget) = widget {
+            self.root.append(widget);
+        }
+        self.own.set_visible(widget.is_none());
     }
 
     /// Shows `snapshot`: edits only the rows that changed and selects the

@@ -22,7 +22,11 @@ use uuid::Uuid;
 use super::continuous_editor::{assert_no_toolkit_warnings, settle, wait_until, Rig};
 use super::launch::find_named;
 use super::output::{format, found, output};
+use crate::ui::bookshelf::shelf_export::Source;
+use crate::ui::cover::CoverText;
 use crate::ui::covers::{replace_outside, Keyring, Outside, Service, SHELF};
+use crate::ui::export_format::DOCUMENTS;
+use crate::ui::exported_cover::ExportedCover;
 use crate::ui::feature_state::ToggleContext;
 use crate::ui::output_tools::Scope;
 
@@ -451,7 +455,8 @@ fn says_what_went_wrong(rig: &Rig, service: &FakeService, id: Uuid) {
     settle();
 }
 
-/// A picture dropped on the book is its cover, as it is, also in the EPUB (COV-02).
+/// A picture dropped on the book is its cover, as it is, also in the EPUB and, cut to the
+/// size of the paper, in the paperback (COV-02).
 fn takes_a_picture(rig: &Rig, id: Uuid) {
     let folder = tempfile::tempdir().expect("a folder");
     let path = folder.path().join("harbour.png");
@@ -476,6 +481,29 @@ fn takes_a_picture(rig: &Rig, id: Uuid) {
     assert!(epub.windows(bytes.len()).any(|part| part == bytes));
     drop((editor, export));
     super::return_to_library(&rig.state);
+
+    // The same from the shelf, where the book is not open.
+    let manifest = rig.state.library.load(id).expect("the book").manifest;
+    let text = CoverText::of_book(&manifest, &BookCovers::default());
+    let from_shelf = folder.path().join("shelf.epub");
+    let source = Source::Book(id);
+    rig.state
+        .write_from_shelf(source, text.clone(), DOCUMENTS[0], from_shelf.clone());
+    wait_until("the EPUB from the shelf", || {
+        !rig.state.is_exporting_from_shelf()
+    });
+    let epub = fs::read(from_shelf).expect("the EPUB");
+    assert!(epub.windows(bytes.len()).any(|part| part == bytes));
+
+    let renderer = rig.window.renderer().expect("a renderer");
+    let from = (&rig.state.library, id);
+    let front = ExportedCover::draw(text, from, &renderer, (50, 80)).expect("the cover");
+    let front = front.into_front();
+    assert_eq!((front.width(), front.height()), (50, 80));
+    let mut download = gdk::TextureDownloader::new(&front);
+    download.set_format(gdk::MemoryFormat::R8g8b8);
+    let (pixels, _) = download.download_bytes();
+    assert_eq!(pixels[..3], [200, 40, 20], "the picture fills the front");
 
     let page = (SHELF.preferences)(&rig.state);
     settle();

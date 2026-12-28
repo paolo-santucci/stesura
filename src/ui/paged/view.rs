@@ -45,6 +45,7 @@ use crate::ui::hosts::page_host::PageText;
 use crate::ui::look;
 use crate::ui::page_glide::{PageGlide, Travel};
 use crate::ui::page_place::REVEAL_MARGIN;
+use crate::ui::page_surface::ScriptPlace;
 use crate::ui::page_theme::{clamp_zoom, text_scale, PageTheme, ZOOM_DEFAULT};
 use crate::ui::title_marks::{self, TitleMarks};
 use crate::ui::typewriter;
@@ -71,6 +72,8 @@ enum Reveal {
     Caret,
     /// The caret, with no more scrolling than it takes to see it.
     CaretInView,
+    /// The head of the page of the caret, as far as the caret is seen with it.
+    Page,
     Chapter(usize),
 }
 
@@ -112,6 +115,8 @@ pub(super) mod imp {
         pub(in crate::ui::paged) caret_on: Cell<bool>,
         /// The caret is a block over a character. It does not blink.
         pub(in crate::ui::paged) block_caret: Cell<bool>,
+        /// The words that are suggested after the caret and are not in the text.
+        pub(in crate::ui::paged) ghost: RefCell<Option<String>>,
         pub(super) blink: RefCell<Option<glib::SourceId>>,
         /// Half periods left before the caret stops blinking.
         pub(super) blinks_left: Cell<u32>,
@@ -160,6 +165,7 @@ pub(super) mod imp {
                 input_method: OnceCell::new(),
                 caret_on: Cell::new(false),
                 block_caret: Cell::new(false),
+                ghost: RefCell::default(),
                 blink: RefCell::default(),
                 blinks_left: Cell::new(0),
                 stale: Cell::new(true),
@@ -308,7 +314,7 @@ impl PagedView {
         let theme = PageTheme::current();
         imp.theme.set(theme);
         imp.spread.set(spread);
-        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
+        let page = page_size(theme, text.is_script);
         let context = view.create_pango_context();
         let typesetter = Typesetter::new(context, theme, page, &text.language);
         let pages = RefCell::new(BookPages::new(typesetter));
@@ -376,7 +382,7 @@ impl PagedView {
     fn take_look(&self) {
         let theme = PageTheme::current();
         self.imp().theme.set(theme);
-        let page = PageSize::new(f64::from(theme.page_width), look::current().library.format);
+        let page = page_size(theme, self.text().is_script);
         self.pages().borrow_mut().set_look(theme, page);
         self.forget_heads();
         self.mark_stale();
@@ -405,6 +411,22 @@ impl PagedView {
     pub(super) fn set_block_caret(&self, is_block: bool) {
         self.imp().block_caret.set(is_block);
         self.queue_draw();
+    }
+
+    /// Shows `words` after the caret as a suggestion, or none.
+    pub(super) fn show_ghost(&self, words: Option<&str>) {
+        if self.imp().ghost.borrow().as_deref() != words {
+            self.imp().ghost.replace(words.map(str::to_owned));
+            self.queue_draw();
+        }
+    }
+
+    /// Where the caret is in the pages of a screenplay, once they are laid out.
+    pub(super) fn script_place(&self) -> Option<ScriptPlace> {
+        self.sync();
+        let spot = self.caret_spot();
+        let (page, pages) = self.pages().borrow_mut().script_place(spot)?;
+        Some(ScriptPlace { page, pages })
     }
 
     /// Turns typewriter scrolling on or off. Turning it on brings the line of the
@@ -487,6 +509,8 @@ impl PagedView {
     pub(super) fn mark_stale(&self) {
         let imp = self.imp();
         imp.stale.set(true);
+        // It was for the text as it was.
+        imp.ghost.replace(None);
         if imp.sync_queued.borrow().is_some() {
             return;
         }
@@ -562,6 +586,14 @@ impl PagedView {
         let page = self.pages().borrow().typesetter().page();
         let zoom = self.imp().zoom.get() * text_scale;
         Desk::new(self.imp().spread.get(), page, zoom, width)
+    }
+
+    /// The desk at the right of the pages, once they are laid out. Every page of a
+    /// column has the same place, so the first one tells it.
+    pub(super) fn free_desk(&self) -> Option<f64> {
+        let desk = self.imp().desk.get()?;
+        let sheet = desk.sheet(0);
+        Some(f64::from(self.width()) - (sheet.x + sheet.width))
     }
 
     /// Sets the chapters in the window, and moves the scroll to where it belongs.
@@ -675,17 +707,24 @@ impl PagedView {
                     moved |= pages.set(index);
                     self.top_of_chapter(desk, &mut pages, index, height)
                 }
-                Some(shows @ (Reveal::Caret | Reveal::CaretInView)) => match pages.place(caret) {
-                    Some(place) => {
-                        let area = self.area_of(desk, place);
-                        if shows == Reveal::Caret && self.imp().holds_line.get() {
-                            top_holding(&area, height)
-                        } else {
-                            reveal(kept, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                Some(shows @ (Reveal::Caret | Reveal::CaretInView | Reveal::Page)) => {
+                    match pages.place(caret) {
+                        Some(place) => {
+                            let area = self.area_of(desk, place);
+                            let from = if shows == Reveal::Page {
+                                desk.sheet(place.page).y - SHEET_GAP * desk.scale()
+                            } else {
+                                kept
+                            };
+                            if shows != Reveal::CaretInView && self.imp().holds_line.get() {
+                                top_holding(&area, height)
+                            } else {
+                                reveal(from, height, area.y, area.y + area.height, REVEAL_MARGIN)
+                            }
                         }
+                        None => kept,
                     }
-                    None => kept,
-                },
+                }
             };
             let last = self.desk_height(desk, pages.page_count(), height) - height;
             let last = last.max(0.0);
@@ -717,7 +756,12 @@ impl PagedView {
     fn place_across(&self, desk: &Desk, width: f64, wanted: Option<Reveal>, caret: Spot) -> f64 {
         let last = (desk.width() - width).max(0.0);
         let kept = (self.imp().middle.get() * desk.width() - width / 2.0).clamp(0.0, last);
-        if last == 0.0 || !matches!(wanted, Some(Reveal::Caret | Reveal::CaretInView)) {
+        if last == 0.0
+            || !matches!(
+                wanted,
+                Some(Reveal::Caret | Reveal::CaretInView | Reveal::Page)
+            )
+        {
             return kept;
         }
         let Some(place) = self.pages().borrow_mut().place(caret) else {
@@ -828,6 +872,11 @@ impl PagedView {
     /// Brings the caret into view.
     pub(super) fn show_caret(&self) {
         self.reveal(Reveal::Caret);
+    }
+
+    /// Brings the head of the page of the caret to the top of the window.
+    pub(super) fn show_page(&self) {
+        self.reveal(Reveal::Page);
     }
 
     /// Brings the caret into view when it is out of it, and holds no line.
@@ -1115,6 +1164,18 @@ impl PagedView {
             glib::ControlFlow::Continue
         });
         imp.blink.replace(Some(source));
+    }
+}
+
+/// The page of the text in the look of the moment: of the shape the author chose, or of
+/// US Letter paper for a screenplay.
+fn page_size(theme: PageTheme, is_script: bool) -> PageSize {
+    let settings = look::current().library;
+    let width = f64::from(theme.page_width);
+    if is_script {
+        PageSize::typed(width, settings.script)
+    } else {
+        PageSize::new(width, settings.format)
     }
 }
 

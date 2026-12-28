@@ -4,7 +4,7 @@
 //! text has no formatting and no placeholders. So a copy also keeps the
 //! [`Passage`] it was made from, and a paste of that same text puts the passage
 //! back: formatting survives, and a placeholder that was cut keeps its identity
-//! where it lands. A text from anywhere else is pasted as text,
+//! where it lands. A text from anywhere else is pasted as text, in a screenplay as Fountain,
 //! and its Markdown emphasis becomes formatting when that help is on (EDT-01).
 
 use std::cell::{Cell, RefCell};
@@ -16,7 +16,7 @@ use stesura_core::manuscript::Position;
 use stesura_core::Error;
 
 use super::book_editor::BookEditor;
-use super::edit_bridge::EditBridge;
+use super::edit_bridge::{sanitize_paste, EditBridge};
 use super::manuscript_view::{CopyHandler, PasteHandler};
 use super::{error_text, page_place, step_render, typing_correction};
 
@@ -115,6 +115,9 @@ impl State {
         };
         let place = page_place::selection(&editor)
             .or_else(|| page_place::caret(&editor).map(|caret| (caret, caret)));
+        if kept.is_none() && self.paste_script(&editor, place, text, pasting) {
+            return;
+        }
         let (Some((passage, moved)), Some((start, end))) = (kept, place) else {
             self.bridge.paste_selection(&pasting.of_text(text));
             if let Some((start, _)) = place {
@@ -132,6 +135,34 @@ impl State {
             }
             Err(error) => (editor.page().toast)(&error_text::message(&error)),
         }
+    }
+}
+
+impl State {
+    /// Pastes `text` from elsewhere in a screenplay, line by line as its elements
+    /// (SCR-06). `false` when it is to be pasted as any text.
+    fn paste_script(
+        &self,
+        editor: &Rc<BookEditor>,
+        place: Option<(Position, Position)>,
+        text: &str,
+        pasting: Pasting,
+    ) -> bool {
+        let Some((start, end)) = place else {
+            return false;
+        };
+        let result = {
+            let mut session = editor.session().borrow_mut();
+            session.paste_script(start, end, &sanitize_paste(text), pasting)
+        };
+        match result {
+            Ok(None) => return false,
+            Ok(Some(outcome)) => {
+                step_render::present_edit(editor, outcome);
+            }
+            Err(error) => (editor.page().toast)(&error_text::message(&error)),
+        }
+        true
     }
 }
 

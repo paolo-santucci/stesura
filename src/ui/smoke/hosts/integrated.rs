@@ -19,7 +19,7 @@ use crate::ui::hosts::margin_host::MarginSection;
 use crate::ui::hosts::menu_host::MenuEntry;
 use crate::ui::hosts::slots::{order_of, MARGIN_ORDER};
 use crate::ui::hosts::view_host::ViewItem;
-use crate::ui::hosts::{HostItem, Owner};
+use crate::ui::hosts::{Books, HostItem, Owner};
 use crate::ui::smoke::launch::{self, SHELL_MARGIN, SHELL_VIEWS};
 use crate::ui::smoke::scenario_window;
 use crate::ui::window::Workspace;
@@ -131,6 +131,7 @@ fn menu_entry(id: &'static str, owner: Owner) -> HostItem {
         target: None,
         accelerator: None,
         hide_when_disabled: false,
+        books: Books::Any,
     })
 }
 

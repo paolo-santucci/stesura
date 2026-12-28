@@ -104,6 +104,8 @@ impl FootnoteTools {
             return;
         };
         let offer = editor.page().hosts.footnotes.items().into_iter().next();
+        // A screenplay has no footnotes.
+        let offer = offer.filter(|_| !editor.session().borrow().manuscript().is_screenplay());
         let had = self.face.borrow().is_some();
         if had {
             self.actions.take().remove_from(&self.window);

@@ -14,10 +14,12 @@ use stesura_core::manuscript::BlockKind;
 
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, backspace, buffer_text, commit, end_group,
-    enter, place_caret, press, select, settle, switch_feature, Rig,
+    enter, place_caret, press, select, settle, switch_feature, wait_until, Rig,
 };
 use crate::ui::book_editor::BookEditor;
-use crate::ui::edit_actions;
+use crate::ui::format_tags::{self, build_tag_table, TagMetrics};
+use crate::ui::page_theme::PageTheme;
+use crate::ui::{box_frame, edit_actions};
 
 const FEATURE: &str = "litrpg";
 const ACTION: &str = "litrpg-box";
@@ -33,6 +35,7 @@ pub(super) fn run_all() {
         .build();
     app.register(None::<&gio::Cancellable>)
         .expect("the smoke application registers");
+    a_frame_ends_with_the_text();
     offered_only_while_on(&app);
     written_with_the_keyboard(&app);
     the_first_line_goes_back_to_the_prose(&app);
@@ -87,6 +90,28 @@ fn type_out(editor: &BookEditor, text: &str) {
     for character in text.chars() {
         commit(editor, character.encode_utf8(&mut [0; 4]));
     }
+}
+
+/// Between two steps of an edit the last line of the book can be an empty line after a
+/// line of a box that is not marked as the last. A frame drawn at that moment ends with
+/// the text: once this never returned, and the window stood still.
+fn a_frame_ends_with_the_text() {
+    let theme = PageTheme::paper();
+    let metrics = TagMetrics::new(theme.body_px, 1.0);
+    let buffer = gtk::TextBuffer::new(Some(&build_tag_table(&theme, metrics)));
+    buffer.set_text("HP 10\n");
+    let (start, end) = buffer.bounds();
+    for tag in [format_tags::LITRPG, format_tags::LITRPG_FIRST] {
+        buffer.apply_tag_by_name(tag, &start, &end);
+    }
+    let view = gtk::TextView::with_buffer(&buffer);
+    let window = gtk::Window::builder().child(&view).build();
+    window.set_default_size(400, 300);
+    window.present();
+    wait_until("the text on screen", || view.visible_rect().height() > 0);
+    assert!(box_frame::frames(&view, metrics, false).is_empty());
+    assert_eq!(box_frame::frames(&view, metrics, true).len(), 1);
+    window.destroy();
 }
 
 /// The menu item is there only while the module is on, after Poetry. A box stays a box

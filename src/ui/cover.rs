@@ -11,6 +11,7 @@
 //! lettering: it is a cover already.
 
 mod art;
+mod script;
 
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
@@ -21,7 +22,7 @@ use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use stesura_core::cover::{
     Anchor, Face, Ink, Lettering, Line, Seed, TypeLayout, PADDING, TILE_HEIGHT, TILE_WIDTH,
 };
-use stesura_core::storage::{BookCovers, CoverChoice, CoverFile, Library, Manifest};
+use stesura_core::storage::{BookCovers, BookFormat, CoverChoice, CoverFile, Library, Manifest};
 
 pub(super) use art::Art;
 use uuid::Uuid;
@@ -42,6 +43,8 @@ pub(super) struct CoverText {
     pub(super) author: String,
     /// The picture in place of the abstract one.
     pub(super) picture: Option<(CoverChoice, CoverFile)>,
+    /// It is the typed cover of a screenplay.
+    pub(super) is_script: bool,
 }
 
 impl CoverText {
@@ -53,6 +56,7 @@ impl CoverText {
             title: book.title.clone(),
             author: book.author.clone().unwrap_or_default(),
             picture: covers.shown().map(|(choice, file)| (choice, file.clone())),
+            is_script: book.format == BookFormat::Screenplay,
         }
     }
 }
@@ -74,6 +78,8 @@ mod imp {
         pub(super) text: OnceCell<CoverText>,
         /// `None` until the cover is first on screen, and while a picture is read.
         pub(super) painted: RefCell<Option<Rc<Painted>>>,
+        /// The words of the cover of a screenplay, which has no picture.
+        pub(super) typed: OnceCell<script::Lettering>,
     }
 
     #[glib::object_subclass]
@@ -108,6 +114,11 @@ mod imp {
                 return;
             };
             let text = self.text.get().expect("new() sets the text");
+            if text.is_script {
+                let typed = self.typed.get_or_init(|| script::Lettering::set(text));
+                script::draw(snapshot, typed, width, height);
+                return;
+            }
             if text.picture.is_none() && self.painted.borrow().is_none() {
                 self.painted.replace(Some(Rc::new(generated(text))));
             }

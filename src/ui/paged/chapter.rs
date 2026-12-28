@@ -5,11 +5,13 @@ use std::ops::Range;
 use gtk::glib;
 use stesura_core::layout::{Line, Pagination};
 use stesura_core::manuscript::Footnote;
-use stesura_core::page_style::DropCap;
+use stesura_core::page_style::{DropCap, ScriptStyle};
+use stesura_core::screenplay::layout::{Remark, ScriptPages};
 
 use super::display::{Paragraph, Sketch};
 use super::footnotes::Endnotes;
-use super::typeset::{pixels, SetParagraph, Typesetter};
+use super::script;
+use super::typeset::{pixels, units, SetParagraph, Typesetter};
 
 /// A place in a chapter: the line, and the page and height it has.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +65,8 @@ pub(super) struct ChapterPages {
     pagination: Pagination,
     /// The footnotes after the last line, which can take pages of their own.
     endnotes: Endnotes,
+    /// The pages of a screenplay, which the core gives.
+    script: Option<ScriptPages>,
 }
 
 impl ChapterPages {
@@ -140,11 +144,75 @@ impl ChapterPages {
             first_lines,
             pagination,
             endnotes,
+            script: None,
         })
+    }
+
+    /// Sets the screenplay `paragraphs` in `style`. The paragraphs that `old` has too are
+    /// taken from it.
+    pub(super) fn typed(
+        typesetter: &Typesetter,
+        paragraphs: Vec<Paragraph>,
+        style: ScriptStyle,
+        old: Option<Self>,
+    ) -> Self {
+        let script = script::lay_out(&paragraphs, style);
+        let height = units(typesetter.line_height());
+        let mut kept = old.map(|old| old.sets).unwrap_or_default();
+        let same = |(set, paragraph): &(&SetParagraph, &Paragraph)| set.paragraph == **paragraph;
+        let before = kept.iter().zip(&paragraphs).take_while(same).count();
+        let after = kept[before..]
+            .iter()
+            .rev()
+            .zip(paragraphs[before..].iter().rev())
+            .take_while(same)
+            .count();
+        // The lines of a paragraph depend on nothing around it: only its page moves.
+        let mut tail = kept.split_off(kept.len() - after).into_iter();
+        kept.truncate(before);
+        let changed = before..paragraphs.len() - after;
+        let (mut starts, mut first_lines) = (Vec::new(), Vec::new());
+        let (mut lines, mut at) = (Vec::new(), 0);
+        for (index, paragraph) in paragraphs.into_iter().enumerate() {
+            let rows = script::rows_of(script.rows(), index);
+            if changed.contains(&index) {
+                kept.push(typesetter.set_typed(paragraph, rows));
+            } else if index >= changed.end {
+                kept.extend(tail.next());
+            }
+            starts.push(at);
+            first_lines.push(lines.len());
+            let len = kept[index].display.len();
+            let own = rows.iter().map(|row| script::placed(row, at, len, height));
+            lines.extend(own);
+            at += len + 1;
+        }
+        Self {
+            sets: kept,
+            starts,
+            first_lines,
+            pagination: Pagination::placed(lines, typesetter.body()),
+            endnotes: Endnotes::new(typesetter, &[], 0, 0),
+            script: Some(script),
+        }
+    }
+
+    /// The pages of the screenplay, as the core gives them.
+    pub(super) fn script(&self) -> Option<&ScriptPages> {
+        self.script.as_ref()
+    }
+
+    /// The words on `page` that are not in the text of the screenplay.
+    pub(super) fn remarks(&self, page: usize) -> impl Iterator<Item = &Remark> {
+        let all = self.script.iter().flat_map(ScriptPages::remarks);
+        all.filter(move |remark| remark.page == page)
     }
 
     /// Pages of the chapter, one at least.
     pub(super) fn page_count(&self) -> usize {
+        if let Some(script) = &self.script {
+            return script.sheet_count();
+        }
         self.endnotes
             .end_page()
             .map_or(0, |page| page + 1)
@@ -223,15 +291,36 @@ impl ChapterPages {
         }
     }
 
-    /// The line of `page` at height `y`, or the nearest one.
-    pub(super) fn line_near(&self, page: usize, y: f64) -> usize {
+    /// The line of `page` at a point, or the nearest one.
+    pub(super) fn line_near(&self, page: usize, x: f64, y: f64) -> usize {
         let lines = self.pagination.page_lines(page);
+        if self.script.is_some() {
+            // On the title page two lines can be one beside the other.
+            let nearest = lines.clone().min_by(|a, b| {
+                let (a, b) = (self.away(*a, x, y), self.away(*b, x, y));
+                a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
+            });
+            return nearest.unwrap_or_else(|| lines.end.max(1) - 1);
+        }
         // The first line that ends under the point.
         let found = lines
             .clone()
             .find(|line| pixels(self.bottom(*line)) > y)
             .unwrap_or(lines.end.max(1) - 1);
         found.min(self.line_count() - 1)
+    }
+
+    /// How far line `line` is from a point of its page, down and across.
+    fn away(&self, line: usize, x: f64, y: f64) -> (f64, f64) {
+        let placed = &self.pagination.lines()[line];
+        let (paragraph, own) = self.paragraph_of(line);
+        let set = &self.sets[paragraph];
+        let left = pixels(set.lines[own].left);
+        let outside = |at: f64, from: f64, to: f64| (from - at).max(at - to).max(0.0);
+        (
+            outside(y, pixels(placed.y), pixels(placed.y + placed.height)),
+            outside(x, left, set.right_edge(own)),
+        )
     }
 
     fn bottom(&self, line: usize) -> i32 {

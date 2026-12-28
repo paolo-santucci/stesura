@@ -9,24 +9,41 @@ use stesura_core::storage::{Shelf, ShelfPlace};
 use uuid::Uuid;
 
 use super::{drag, shelf_name};
+use crate::ui::error_text::message;
 use crate::ui::rename_popover::{RenamePopover, RenameWords};
 use crate::ui::window::Workspace;
 
-/// Builds shelf number `index` of `count` and the line its books stand on.
+/// Where a shelf is among those on screen, and what its menu offers.
+#[derive(Clone, Copy)]
+pub(super) struct Position {
+    pub(super) above: Option<Uuid>,
+    pub(super) below: Option<Uuid>,
+    pub(super) binding: Binding,
+}
+
+/// Whether the shelf is one book.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Binding {
+    /// The module is off, or there is no book to bind.
+    None,
+    Offered,
+    Bound,
+}
+
+/// Builds `shelf` at `position` and the line its books stand on.
 ///
 /// The widget name of the shelf is its identifier, which is how the search and a new
 /// name find it.
 pub(super) fn build(
     state: &Rc<Workspace>,
     shelf: &Shelf,
-    index: usize,
-    count: usize,
+    position: Position,
 ) -> (gtk::Box, adw::WrapBox) {
     let name = shelf_name(shelf);
     let heading = gtk::MenuButton::builder()
         .label(&name)
         .halign(gtk::Align::Start)
-        .menu_model(&menu(index, count))
+        .menu_model(&menu(position))
         .build();
     for class in ["flat", "title-4", "shelf-heading"] {
         heading.add_css_class(class);
@@ -41,10 +58,19 @@ pub(super) fn build(
     let section = gtk::Box::new(gtk::Orientation::Vertical, 5);
     section.set_widget_name(&shelf.id.to_string());
     // Before the content, as for the page.
-    section.insert_action_group("shelf", Some(&actions(state, shelf.id, index, count)));
-    section.append(&heading);
+    section.insert_action_group("shelf", Some(&actions(state, shelf.id, position)));
+    if position.binding == Binding::Bound {
+        let bound = gtk::Label::new(Some(&gettext("Bound into one book")));
+        bound.add_css_class("dim-label");
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        row.append(&heading);
+        row.append(&bound);
+        section.append(&row);
+    } else {
+        section.append(&heading);
+    }
     section.append(&line);
-    if shelf.books.is_empty() && index > 0 {
+    if shelf.books.is_empty() && position.above.is_some() {
         let hint = gtk::Label::builder()
             .label(gettext("No books on this shelf"))
             .xalign(0.0)
@@ -65,53 +91,104 @@ pub(super) fn take_from_line(tile: &gtk::Button) {
     }
 }
 
-fn menu(index: usize, count: usize) -> gio::Menu {
+fn menu(position: Position) -> gio::Menu {
     let menu = gio::Menu::new();
-    menu.append(Some(&gettext("Rename…")), Some("shelf.rename"));
-    if count == 1 {
+    let own = gio::Menu::new();
+    own.append(Some(&gettext("Rename…")), Some("shelf.rename"));
+    if position.above.is_some() {
+        own.append(Some(&gettext("Move Up")), Some("shelf.up"));
+    }
+    if position.below.is_some() {
+        own.append(Some(&gettext("Move Down")), Some("shelf.down"));
+    }
+    menu.append_section(None, &own);
+    if position.binding == Binding::Offered {
+        let bind = gio::Menu::new();
+        bind.append(Some(&gettext("Bind Into One Book")), Some("shelf.bind"));
+        menu.append_section(None, &bind);
+    }
+    if position.above.or(position.below).is_none() {
         return menu;
     }
-    let order = gio::Menu::new();
-    if index > 0 {
-        order.append(Some(&gettext("Move Up")), Some("shelf.up"));
-    }
-    if index + 1 < count {
-        order.append(Some(&gettext("Move Down")), Some("shelf.down"));
-    }
-    menu.append_section(None, &order);
     let remove = gio::Menu::new();
     remove.append(Some(&gettext("Remove Shelf")), Some("shelf.remove"));
     menu.append_section(None, &remove);
     menu
 }
 
-fn actions(state: &Rc<Workspace>, id: Uuid, index: usize, count: usize) -> gio::SimpleActionGroup {
+/// What a command of the shelf does.
+type Run = Box<dyn Fn(&Rc<Workspace>)>;
+
+fn actions(state: &Rc<Workspace>, id: Uuid, position: Position) -> gio::SimpleActionGroup {
     let group = gio::SimpleActionGroup::new();
-    let add = |name: &str, enabled: bool, run: fn(&Rc<Workspace>, Uuid, usize)| {
+    let add = |name: &str, enabled: bool, run: Run| {
         let action = gio::SimpleAction::new(name, None);
         action.set_enabled(enabled);
         let weak = Rc::downgrade(state);
         action.connect_activate(move |_, _| {
             if let Some(state) = weak.upgrade() {
-                run(&state, id, index);
+                run(&state);
             }
         });
         group.add_action(&action);
     };
-    add("rename", true, |state, id, _| state.rename_shelf(id));
-    add("up", index > 0, |state, id, index| {
-        state.change_shelves(|shelves| shelves.move_shelf(id, index - 1));
-    });
-    add("down", index + 1 < count, |state, id, index| {
-        state.change_shelves(|shelves| shelves.move_shelf(id, index + 1));
-    });
-    add("remove", count > 1, |state, id, _| {
-        state.change_shelves(|shelves| shelves.remove_shelf(id));
-    });
+    let Position {
+        above,
+        below,
+        binding,
+    } = position;
+    add(
+        "rename",
+        true,
+        Box::new(move |state| state.rename_shelf(id)),
+    );
+    // Past the neighbour on screen: the shelves of another pen name can stand between.
+    for (name, neighbour) in [("up", above), ("down", below)] {
+        let run = move |state: &Rc<Workspace>| {
+            if let Some(neighbour) = neighbour {
+                state.change_shelves(|shelves| shelves.move_shelf_to(id, neighbour));
+            }
+        };
+        add(name, neighbour.is_some(), Box::new(run));
+    }
+    add(
+        "bind",
+        binding == Binding::Offered,
+        Box::new(move |state| state.bind_shelf(id)),
+    );
+    let heir = above.or(below);
+    let remove = move |state: &Rc<Workspace>| {
+        if let Some(heir) = heir {
+            state.remove_shelf(id, heir);
+        }
+    };
+    add("remove", heir.is_some(), Box::new(remove));
     group
 }
 
 impl Workspace {
+    /// Takes shelf `id` away; its books go to `heir`. Words written in the pages of its
+    /// volume become a book there: nothing is deleted.
+    fn remove_shelf(self: &Rc<Self>, id: Uuid, heir: Uuid) {
+        let released = match self.library.release_volume(id) {
+            Ok(released) => released,
+            Err(error) => {
+                self.tell(&message(&error));
+                return;
+            }
+        };
+        self.change_shelves(|shelves| {
+            shelves.remove_shelf(id, heir)?;
+            match released {
+                Some(book) => shelves.place(book, heir, ShelfPlace::End),
+                None => Ok(()),
+            }
+        });
+        if released.is_some() {
+            self.tell(&gettext("The pages of the bound book are now a book"));
+        }
+    }
+
     /// Asks for a new name of shelf `id` in a popover on its label.
     pub(super) fn rename_shelf(self: &Rc<Self>, id: Uuid) {
         let mut child = self.shelf.sections.first_child();
@@ -120,7 +197,13 @@ impl Workspace {
             if section.widget_name() != id.to_string() {
                 continue;
             }
-            let Some(heading) = section.first_child().and_downcast::<gtk::MenuButton>() else {
+            // The heading of a bound shelf has a word beside it.
+            let first = section.first_child();
+            let heading = match first.and_downcast::<gtk::Box>() {
+                Some(row) => row.first_child(),
+                None => section.first_child(),
+            };
+            let Some(heading) = heading.and_downcast::<gtk::MenuButton>() else {
                 return;
             };
             let words = RenameWords {

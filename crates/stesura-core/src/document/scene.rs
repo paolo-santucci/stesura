@@ -14,6 +14,23 @@ use super::model::{
 use crate::{Error, Result};
 use std::ops::Range;
 
+/// Where a section starts in the visible text of its chapter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SectionStart {
+    /// The offset of what opens it: a scene break, or the heading of a scene.
+    pub(crate) opens: usize,
+    /// The offset of its first letter. The heading of a scene is part of its text.
+    pub(crate) text: usize,
+    pub(crate) mark: SectionMark,
+}
+
+impl SectionStart {
+    /// The first offset where the caret is in the section and not in the one before.
+    pub(crate) fn first_offset(self) -> usize {
+        self.text.min(self.opens + 1)
+    }
+}
+
 impl ChapterDocument {
     /// The document with the empty paragraph at `offset` replaced by a scene break
     /// followed by an empty body paragraph.
@@ -103,17 +120,30 @@ impl ChapterDocument {
         })
     }
 
-    /// The sections of the chapter with the offset each starts at: the first at
-    /// the start of the text, every other just after the scene break that opens it.
-    pub(crate) fn section_starts(&self) -> Vec<(usize, SectionMark)> {
-        let mut starts = vec![(0, self.body().first_section())];
+    /// Where the sections of the chapter start, in reading order. The first starts with
+    /// the text, whatever its first block is.
+    pub(crate) fn section_starts(&self) -> Vec<SectionStart> {
+        let len = self.body().offsets().len();
+        let mut starts = vec![SectionStart {
+            opens: 0,
+            text: 0,
+            mark: self.body().first_section(),
+        }];
         let mut offset = 0;
         for block in self.body().blocks() {
-            offset += block_len(block);
-            if let Block::SectionBreak(mark) = block {
-                starts.push((offset, *mark));
+            if let Some(mark) = block.opens() {
+                let text = match block {
+                    // Past the break and the separator, except at the end of a chapter.
+                    Block::SectionBreak(_) => (offset + 2).min(len),
+                    _ => offset,
+                };
+                starts.push(SectionStart {
+                    opens: offset,
+                    text,
+                    mark,
+                });
             }
-            offset += 1;
+            offset += block_len(block) + 1;
         }
         starts
     }

@@ -46,6 +46,14 @@ pub(super) fn hit(
     let in_group = || cards().filter(move |(_, (slot, _))| slot.group == group);
     let (chapter, (_, head)) = in_group().next()?;
     let bottom = in_group().map(|(_, (_, rect))| rect.bottom()).max()?;
+    // A screenplay has nothing above its first scene or below its last one: a drop there
+    // goes beside the nearest card.
+    let is_script = slots[chapter].section.is_some();
+    let y = if is_script {
+        y.clamp(f64::from(head.y), f64::from(bottom - 1))
+    } else {
+        y
+    };
     if y < f64::from(head.y) {
         return Some(Hit {
             card: chapter,
@@ -64,7 +72,7 @@ pub(super) fn hit(
             }),
         };
     }
-    if head.holds(x, y) {
+    if !is_script && head.holds(x, y) {
         return Some(Hit {
             card: chapter,
             edge: Edge::Into,
@@ -233,7 +241,7 @@ fn move_section(from: SectionPlace, to: SectionPlace) -> Option<Edit> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::geometry::{arrange, slots, Measures};
+    use super::super::geometry::{arrange, slots, BoardKind, Measures};
     use super::*;
     use stesura_core::manuscript::OutlineSection;
     use stesura_core::page_kind::{ChapterKind, PageRole};
@@ -252,6 +260,7 @@ mod tests {
             place: SectionPlace { chapter: id, index },
             ordinal: index,
             id: None,
+            scene: None,
             start: 0,
             words: 1,
             sketch: String::new(),
@@ -276,8 +285,8 @@ mod tests {
 
     fn board() -> Board {
         let outline = vec![chapter(3), chapter(0), chapter(2)];
-        let measures = Measures::new(Measures::width_of(3, 1.0), 1.0);
-        let slots = slots(&[3, 0, 2], measures.columns);
+        let measures = Measures::new(Measures::width_of(3, 1.0), 1.0, BoardKind::Chapters);
+        let slots = slots(&[3, 0, 2], measures.columns, BoardKind::Chapters);
         let (rects, _) = arrange(&slots, &[0; 8], measures);
         Board {
             outline,
@@ -440,8 +449,8 @@ mod tests {
     #[test]
     fn the_line_touches_no_card_and_one_space_has_one_line() {
         for zoom in [0.5, 1.0, 1.5] {
-            let measures = Measures::new(Measures::width_of(4, zoom), zoom);
-            let slots = slots(&[3, 1], measures.columns);
+            let measures = Measures::new(Measures::width_of(4, zoom), zoom, BoardKind::Chapters);
+            let slots = slots(&[3, 1], measures.columns, BoardKind::Chapters);
             let (rects, _) = arrange(&slots, &[0; 6], measures);
             let at = |card, edge| line(&rects, Hit { card, edge }, measures);
             for card in 0..rects.len() {
@@ -469,5 +478,19 @@ mod tests {
     #[test]
     fn an_empty_board_has_no_place() {
         assert_eq!(hit(&[], &[], true, (5.0, 5.0)), None);
+    }
+
+    #[test]
+    fn a_scene_goes_beside_the_nearest_scene_wherever_it_is_dropped() {
+        let measures = Measures::new(Measures::width_of(4, 1.0), 1.0, BoardKind::Scenes);
+        let slots = slots(&[6], measures.columns, BoardKind::Scenes);
+        let (rects, height) = arrange(&slots, &[0; 6], measures);
+        let at = |x: f64, y: f64| hit(&slots, &rects, true, (x, y)).unwrap();
+        let place = |card, edge| Hit { card, edge };
+        assert_eq!(at(1.0, 1.0), place(0, Edge::Before));
+        assert_eq!(at(1.0, -20.0), place(0, Edge::Before));
+        let end = f64::from(rects[3].x + rects[3].width) - 1.0;
+        assert_eq!(at(end, 90.0), place(3, Edge::After));
+        assert_eq!(at(end, f64::from(height) + 200.0), place(5, Edge::After));
     }
 }

@@ -7,6 +7,10 @@ use std::ops::Range;
 
 use stesura_core::layout::{facing_position, Side};
 use stesura_core::page_format::PageFormat;
+use stesura_core::page_style::ScriptStyle;
+use stesura_core::screenplay::layout::{
+    COLUMNS_PER_INCH, LEFT_COLUMNS, LINES_PER_INCH, PAGE_COLUMNS, PAGE_LINES, TOP_LINES,
+};
 
 /// Desk between two sheets, and around them, at zoom 1.
 pub(super) const SHEET_GAP: f64 = 28.0;
@@ -17,6 +21,12 @@ const SIDE_GAP: f64 = 24.0;
 const SMALLEST_FIT: f64 = 0.5;
 /// Margin of a page, on every side, as a part of the sheet's width.
 const MARGIN_RATIO: f64 = 0.12;
+
+/// Characters across the paper of a screenplay, which is US Letter: eight inches and a
+/// half.
+const PAPER_COLUMNS: f64 = 8.5 * COLUMNS_PER_INCH as f64;
+/// Lines down that paper: eleven inches.
+const PAPER_LINES: f64 = 11.0 * LINES_PER_INCH as f64;
 
 /// How many pages are side by side.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,28 +43,54 @@ pub(super) enum Spread {
 pub(super) struct PageSize {
     pub(super) width: f64,
     pub(super) height: f64,
-    /// The same on the four sides.
-    pub(super) margin: f64,
+    /// Space beside the text, on the left and on the right.
+    pub(super) sides: (f64, f64),
+    /// Space over the text and under it.
+    pub(super) ends: (f64, f64),
+    /// The style of the screenplay that is typed on it; `None` for a page of a book.
+    pub(super) script: Option<ScriptStyle>,
 }
 
 impl PageSize {
     /// A page `width` wide, of the shape of `format`.
     pub(super) fn new(width: f64, format: PageFormat) -> Self {
+        let margin = width * MARGIN_RATIO;
         Self {
             width,
             height: width * format.height_ratio(),
-            margin: width * MARGIN_RATIO,
+            sides: (margin, margin),
+            ends: (margin, margin),
+            script: None,
         }
+    }
+
+    /// The page of a screenplay, `width` wide.
+    pub(super) fn typed(width: f64, style: ScriptStyle) -> Self {
+        let cell = width / PAPER_COLUMNS;
+        let line = cell * COLUMNS_PER_INCH as f64 / LINES_PER_INCH as f64;
+        let (left, top) = (LEFT_COLUMNS as f64 * cell, TOP_LINES as f64 * line);
+        Self {
+            width,
+            height: PAPER_LINES * line,
+            sides: (left, width - left - PAGE_COLUMNS as f64 * cell),
+            ends: (top, (PAPER_LINES - (TOP_LINES + PAGE_LINES) as f64) * line),
+            script: Some(style),
+        }
+    }
+
+    /// The width of a character and the height of a line of a screenplay.
+    pub(super) fn cell(&self) -> (f64, f64) {
+        (self.width / PAPER_COLUMNS, self.height / PAPER_LINES)
     }
 
     /// Width of the text.
     pub(super) fn body_width(&self) -> f64 {
-        self.width - 2.0 * self.margin
+        self.width - self.sides.0 - self.sides.1
     }
 
     /// Height of the text.
     pub(super) fn body_height(&self) -> f64 {
-        self.height - 2.0 * self.margin
+        self.height - self.ends.0 - self.ends.1
     }
 }
 
@@ -191,16 +227,18 @@ impl Desk {
     pub(super) fn body_point(&self, page: usize, x: f64, y: f64) -> (f64, f64) {
         let sheet = self.sheet(page);
         (
-            (x - sheet.x) / self.scale - self.page.margin,
-            (y - sheet.y) / self.scale - self.page.margin,
+            (x - sheet.x) / self.scale - self.page.sides.0,
+            (y - sheet.y) / self.scale - self.page.ends.0,
         )
     }
 
     /// The top left of the text of `page` on the desk.
     pub(super) fn body_origin(&self, page: usize) -> (f64, f64) {
         let sheet = self.sheet(page);
-        let margin = self.page.margin * self.scale;
-        (sheet.x + margin, sheet.y + margin)
+        (
+            sheet.x + self.page.sides.0 * self.scale,
+            sheet.y + self.page.ends.0 * self.scale,
+        )
     }
 }
 
@@ -227,7 +265,9 @@ mod tests {
     const PAGE: PageSize = PageSize {
         width: 100.0,
         height: 150.0,
-        margin: 10.0,
+        sides: (10.0, 10.0),
+        ends: (10.0, 10.0),
+        script: None,
     };
 
     #[test]
@@ -236,7 +276,7 @@ mod tests {
         assert!((page.height - 1080.0).abs() < 1e-9);
         let page = PageSize::new(720.0, PageFormat::Cm135x215);
         assert!((page.height - 1146.7).abs() < 0.1);
-        assert!((page.margin - 86.4).abs() < 1e-9);
+        assert!((page.sides.0 - 86.4).abs() < 1e-9);
         assert!((page.body_width() - 547.2).abs() < 1e-9);
         assert!((page.body_height() - 973.9).abs() < 0.1);
     }

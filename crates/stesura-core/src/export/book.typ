@@ -4,6 +4,12 @@
 // The body font is one of those Stesura carries. "Libertinus Serif" is part of the
 // Typst binary, so every computer gives the same pages; it has the characters that
 // the body font does not, and other fonts have the rest.
+//
+// Before this text the composition sets `paperback`: none for the preview and the PDF,
+// or a dictionary for the inside of a printed paperback, with `inside`, the margin
+// at the spine, and `author`, the name over the left pages. A paperback has mirrored
+// margins, each chapter on a right-hand page, a line over the text and the numbers at
+// the outer corners.
 
 #let margin = 0.75in
 // From the baseline of a line to the top of its letters, whatever the font: every
@@ -11,20 +17,66 @@
 #let line-top = 0.645em
 #let leading = 0.72em
 
+// The margins of a paperback but for the one at the spine.
+#let paperback-outside = 0.5in
+// The width of the text on a page of `width`.
+#let text-width(width) = {
+  if paperback == none { width - 2 * margin } else { width - paperback.inside - paperback-outside }
+}
+
 // True on the pages before the story, which have no number.
 #let in-front = state("in-front", false)
 
 #let ornament = [\* #h(0.6em) \* #h(0.6em) \*]
+
+// The sheets of a paperback. `<sheet>` stands where a page of the book begins and
+// `<sheet-end>` where its text ends, so a sheet between an end and the next begin is
+// the blank one before a right-hand page.
+#let sheets-until(mark, sheet) = query(mark).filter(it => it.location().page() <= sheet).len()
+#let is-blank(sheet) = sheets-until(<sheet>, sheet) == sheets-until(<sheet-end>, sheet - 1)
+#let opens-here(sheet) = query(<sheet>).any(it => it.location().page() == sheet)
+
+#let running-head(title) = context {
+  let sheet = here().page()
+  if in-front.get() or is-blank(sheet) or opens-here(sheet) { return }
+  set text(size: 8.5pt, hyphenate: false)
+  align(center, if calc.even(sheet) and paperback.author != none { paperback.author } else { title })
+}
+
+#let outer-number = context {
+  let sheet = here().page()
+  let number = counter(page).get().first()
+  if number == 0 or in-front.get() or is-blank(sheet) { return }
+  align(if calc.even(sheet) { left } else { right }, text(size: 9pt, str(number)))
+}
+
+// Ends a page of the book and goes to the next sheet, in a paperback to the next
+// right-hand one unless `anywhere`.
+#let next-sheet(anywhere: false) = {
+  if paperback == none { pagebreak() } else {
+    [#metadata(none)<sheet-end>]
+    if anywhere { pagebreak() } else { pagebreak(to: "odd") }
+    [#metadata(none)<sheet>]
+  }
+}
 
 #let book(title: "", width: 0mm, height: 0mm, font: "Libertinus Serif", lang: none, region: none, title-page: true, body) = {
   set document(title: title, date: none)
   set page(
     width: width,
     height: height,
-    margin: (x: margin, top: 0.8in, bottom: 0.9in),
-    footer: context {
-      let number = counter(page).get().first()
-      if number > 0 and not in-front.get() { align(center, text(size: 9pt, str(number))) }
+    ..if paperback == none {
+      (margin: (x: margin, top: 0.8in, bottom: 0.9in), footer: context {
+        let number = counter(page).get().first()
+        if number > 0 and not in-front.get() { align(center, text(size: 9pt, str(number))) }
+      })
+    } else {
+      (
+        margin: (inside: paperback.inside, outside: paperback-outside, top: 0.85in, bottom: 0.8in),
+        binding: left,
+        header: running-head(title),
+        footer: outer-number,
+      )
     },
   )
   set text(
@@ -41,22 +93,39 @@
   show footnote.entry: set text(size: 9pt)
   show footnote.entry: set par(leading: 0.55em)
 
+  // On paper a divided word is looked at longer: fewer of them, and no last line of one
+  // short word.
+  set text(costs: (hyphenation: 200%, runt: 500%)) if paperback != none
+  if paperback != none {
+    in-front.update(true)
+    [#metadata(none)<sheet>]
+  }
   // The title page has no number, and the story starts on page 1. A chapter alone has
   // no title page.
   if title-page {
     counter(page).update(0)
     v(1fr)
     align(center, par(justify: false, text(size: 24pt, hyphenate: false, title)))
+    if paperback != none and paperback.author != none {
+      v(2em, weak: true)
+      align(center, text(size: 13pt, hyphenate: false, paperback.author))
+    }
     v(2fr)
   }
   body
+  if paperback != none {
+    [#metadata(none)<sheet-end>]
+    // A sheet of paper has two sides: this adds a blank page after an odd count, and
+    // nothing after an even one.
+    pagebreak(weak: true, to: "odd")
+  }
 }
 
 // Starts a new page. `starts` is true for the first page after those at the
 // front of the book: the numbers begin there. `breaks` is false for the first page of a
 // text without a title page, which is on a new sheet already.
 #let turn(starts, breaks) = {
-  if breaks { pagebreak() }
+  if breaks { next-sheet() }
   if starts {
     in-front.update(false)
     counter(page).update(1)
@@ -99,7 +168,7 @@
 
 // A page before the story, which the Contents does not list.
 #let front(bookmark, number, title) = {
-  pagebreak()
+  next-sheet()
   in-front.update(true)
   head(bookmark, number, title, outlined: false, bookmarked: true)
 }
@@ -115,6 +184,8 @@
 #let centred(body) = align(center, body)
 
 #let prose(body) = par(first-line-indent: (amount: 1.5em, all: true), body)
+// A word with a capital letter in a paperback: it is never divided.
+#let name(body) = text(hyphenate: false, body)
 #let flush(body) = par(first-line-indent: 0em, body)
 
 // The first paragraph of a chapter, with a large initial of the font `family` as
@@ -128,7 +199,7 @@
 // the word it begins.
 #let opening(family, overhang, initial, ..words) = context {
   let words = words.pos()
-  let width = page.width - 2 * margin
+  let width = text-width(page.width)
   let pitch = (line-top + leading).to-absolute()
   let letter(size) = text(
     font: family, size: size, top-edge: "cap-height", bottom-edge: "baseline", hyphenate: false, initial,
@@ -145,8 +216,9 @@
     if count < words.len() { linebreak(justify: true) }
   })
   let fits(count) = measure(beside(count), width: width).height < lines-height + 1pt
-  // The most words that fit: those up to `least` do, those up to `most` do not.
-  let (least, most) = (0, words.len() + 1)
+  // The most words that fit: those up to `least` do, those up to `most` do not. Three
+  // lines never hold 200 words, and a paragraph of thousands is slow to measure.
+  let (least, most) = (0, calc.min(words.len(), 200) + 1)
   while most - least > 1 {
     let middle = calc.quo(least + most, 2)
     if fits(middle) { least = middle } else { most = middle }
@@ -188,3 +260,23 @@
   below: 1.4em,
   par(justify: false, first-line-indent: 0em, lines.pos().join(linebreak())),
 )
+
+// The back of the title page of a paperback: `lines`, then what the author wrote on
+// the copyright page of the book.
+#let copyright-page(..lines, body) = {
+  next-sheet(anywhere: true)
+  v(1fr)
+  set text(size: 9pt)
+  set par(justify: false, first-line-indent: 0em, spacing: 1em)
+  body
+  for line in lines.pos() { par(line) }
+}
+
+// A page at the back of a paperback: a heading, or none, and short paragraphs.
+#let back-page(title, ..lines) = {
+  next-sheet()
+  if title != none { head(none, none, title) } else { v(2.4in) }
+  set align(center)
+  set par(justify: false, spacing: 1em)
+  for line in lines.pos() { par(first-line-indent: 0em, line) }
+}

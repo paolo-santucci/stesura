@@ -52,10 +52,15 @@ impl Art {
     /// sides, and on white where it is transparent. `None` when it cannot be read.
     ///
     /// Decodes the whole picture: call it off the main thread.
-    #[allow(clippy::cast_precision_loss)]
     pub(in crate::ui) fn of_picture(bytes: Vec<u8>) -> Option<Self> {
+        Self::filling(bytes, (WIDTH * FILE_SCALE, HEIGHT * FILE_SCALE))
+    }
+
+    /// As [`Art::of_picture`], for other proportions: the picture fills `width` by
+    /// `height` pixels.
+    #[allow(clippy::cast_precision_loss)]
+    pub(in crate::ui) fn filling(bytes: Vec<u8>, (width, height): (usize, usize)) -> Option<Self> {
         let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).ok()?;
-        let (width, height) = (WIDTH * FILE_SCALE, HEIGHT * FILE_SCALE);
         let pixels = painted(width, height, |context| {
             context.set_source_color(&gdk::RGBA::WHITE);
             context.paint()?;
@@ -111,7 +116,7 @@ impl Art {
     }
 
     #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-    pub(super) fn into_texture(self) -> gdk::Texture {
+    pub(in crate::ui) fn into_texture(self) -> gdk::Texture {
         gdk::MemoryTexture::new(
             self.width as i32,
             self.height as i32,

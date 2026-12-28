@@ -7,11 +7,12 @@ use std::rc::Rc;
 
 use gtk::prelude::TextViewExt;
 use stesura_core::editing_session::{Card, SessionError, SketchOf};
-use stesura_core::manuscript::Position;
+use stesura_core::manuscript::{Position, SectionPlace};
 
 use super::book_editor::BookEditor;
 use super::card_edit::{self, CardEdit};
 use super::edit_bridge::sanitize_paste;
+use super::step_render::step_of;
 use super::structure_edit::{apply, line_at, plan, Command, Edit, Line, Plan};
 use super::undo_toast::UndoToast;
 use super::{error_text, failure_text, page_place, step_render};
@@ -63,6 +64,48 @@ pub(super) fn run_edit(
             None
         }
     }
+}
+
+/// Writes `heading` in the scene at `scene`. The caret stays with its words.
+pub(super) fn write_heading(
+    editor: &Rc<BookEditor>,
+    undo_toast: &UndoToast,
+    scene: SectionPlace,
+    heading: &str,
+) {
+    let line = Line::Section(scene);
+    let letters_before = letters_before_caret(editor, line);
+    let length_before = heading_length(editor, scene).unwrap_or(0);
+    undo_toast.dismiss();
+    let result = {
+        let mut session = editor.session().borrow_mut();
+        let result = session.write_scene_heading(scene, heading);
+        result.map(step_of).map_err(SessionError::Rejected)
+    };
+    match result {
+        Ok(None) => {}
+        Ok(Some(step)) => {
+            step_render::present_behind(editor, &step);
+            if let (Some(letters), Some(start)) = (letters_before, start_of(editor, line)) {
+                let length = heading_length(editor, scene).unwrap_or(0);
+                let letters = match letters.checked_sub(length_before) {
+                    Some(after_heading) => length + after_heading,
+                    None => letters.min(length),
+                };
+                let offset = start.offset + letters;
+                page_place::put_caret(editor, Position { offset, ..start });
+            }
+        }
+        Err(error) => show_failure(editor, &error),
+    }
+}
+
+/// The characters of the heading of `scene`.
+fn heading_length(editor: &BookEditor, scene: SectionPlace) -> Option<usize> {
+    let session = editor.session().borrow();
+    let script = session.manuscript().outline_of(scene.chapter)?;
+    let head = script.section(scene)?.scene.as_ref()?;
+    Some(head.heading.chars().count())
 }
 
 /// Makes `edit` of cards and returns the first card it moved or added, `Some(None)`

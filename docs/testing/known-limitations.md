@@ -5,7 +5,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 ## Before you start
 
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
-- **ARM computers have no Preview and no PDF.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
+- **ARM computers have no Preview and no PDF, and so no Paperback for KDP and no Email Draft to Myself.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
 - **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints, Footnotes, More Exports and Painted Covers are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
 - **Seven pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode, Goals and Sprints, Footnotes, and the loose cards and pasted outlines of the Corkboard (M14), and Import From NEO… in the New menu of the library (M15), with the goals and the daily words, tried on invented libraries only; Import Manuscript… in the same menu; and More Exports, with Import Chapters… in the main menu of a book. No document saved by Word itself was tried. The import from NEO does not write in the NEO library. A book already imported is not changed by a second import.
@@ -35,11 +35,18 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Find and Replace | Notes and Darlings are not searched. Text inside content this version does not edit is found but not replaced; the toast says how many. Below 600 sp the header has no search button, so without a keyboard the bar cannot be opened there. |
 | Goals and Sprints | "Today" counts the words of the open book on every computer, not those of the other books. The chart and the goals are of the last 30 days and of one book. A sprint ends when its book closes, and no list of past sprints is kept. |
 | Library | The trash of the system takes a deleted book only from `Stesura` in your documents. In a folder given through the file chooser the book stays on the shelf, and a message says why. |
-| Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
-| Painted Covers | Tried with a service that imitates OpenAI only: never with a real key, a real picture or a real bill. The models asked first are in `crates/stesura-core/src/cover_painting.rs`. A painted cover stays on the shelf: the exports have your picture or the generated cover. The Flatpak has the permission to use the network from now on, and uses it only after Paint is pressed. |
+| Painted Covers | Tried with a service that imitates OpenAI only: never with a real key, a real picture or a real bill. The models asked first are in `crates/stesura-core/src/cover_painting.rs`. A painted cover stays on the shelf: the EPUB and the paperback have your picture or the generated cover. A screenplay has its typed cover only, and a bound shelf the generated one. The Flatpak has the permission to use the network from now on, and uses it only after Paint is pressed. |
+| Pen Names and Bound Shelves | A copy of a book has its text, notes, cards and Darlings, not its snapshots or the words of each day. A bound shelf cannot be exported while one of its books waits for recovery or is damaged: the message says which. The export of a volume reads the books from disk each time, so a long shelf takes a moment before the file starts. Export… from the shelf has the formats only: Manuscript Format and Paperback for KDP take their text from the open book, and are not offered for a bound shelf. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
-| Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. Manuscript Format, Paperback for KDP and Email Draft are not there yet. |
+| Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. |
+| Screenplay | The type on the page has the true measures of the trade, ten characters and six lines to the inch, so it is smaller than in the mockups. No key changes the view: Ctrl+1 to Ctrl+7 choose the element, and the buttons at the top choose the view. |
+| Screenplay | The title of the book and the title on the title page are two texts: changing one leaves the other. |
+| Screenplay | Files of Final Draft were written and read back by Stesura only; Final Draft itself was not tried. Dual dialogue, revision marks, scene numbers and locked pages are not made by Stesura. |
+| Screenplay | A screenplay of a NEO library is kept in the folder `imported` and does not become a book: export it from NEO as Fountain and import that file. |
+| Paperback for KDP | The sizes and the margins are those that Amazon publishes, read in December 2026 through a web search and not on its pages. No file was uploaded to KDP and no book was printed. A book of fewer than 24 pages is refused, as KDP does. |
+| Paperback and Manuscript Format | The words that Stesura adds, such as "by", END and the fiction notice, are in the language of the interface, not in that of the book. |
+| Email Draft to Myself | The message was opened through a portal made for the test, not in a real mail application. Where the desktop cannot attach a file, the author saves the PDF and attaches it. The fingerprint shows that a text is the same; it is no legal proof of a date. |
 | Interface | Its language is that of the system; the choice comes with M15. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
@@ -49,14 +56,13 @@ Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 18, 19 | New screenplay | G-23 | M14S |
 | 21 | The other optional features | G-21 | M14 to M15 |
 
 The keyboard shortcuts window exists and opens with Ctrl+?.
 
 ## Requirements
 
-Built, with automated checks: FR-01 to FR-31 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built: FR-32 to FR-35, which are Milestones 14 to 16 (14S included) and stay binding.
+Built, with automated checks: FR-01 to FR-32 and FR-36 to FR-38, within the limits above. FR-28 is built but its result with Orca and a real input method is unknown. Not built, or in part: FR-33 to FR-35, which are Milestones 14 to 16 and stay binding.
 
 ## The project
 

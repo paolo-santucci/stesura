@@ -4,12 +4,20 @@
 //! as the mark of the break that opens it. Moving a section is moving both
 //! together, so this module cuts a body into `(mark, blocks)` pairs and joins
 //! such pairs into a body. What is moved where is the caller's decision.
+//!
+//! In a screenplay a heading opens each scene. It is the first block of its section and
+//! goes with it; its mark is only in the pair. A section without a heading, such as a
+//! new one, gets an empty heading to be written.
 
 use super::edit::valid_ending;
-use super::model::{Block, Body, ChapterDocument, Paragraph, ParagraphStyle, SectionMark};
+use super::model::{
+    Block, Body, ChapterDocument, LineEnding, Paragraph, ParagraphStyle, ScriptElement, SectionMark,
+};
+use crate::page_kind::ChapterKind;
 use crate::Result;
 
-/// One section of a chapter: its identity and its text, without the break.
+/// One section of a chapter: its identity and its text, without the break, or with
+/// the heading of a scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SectionBlocks {
     pub(crate) mark: SectionMark,
@@ -45,13 +53,16 @@ impl ChapterDocument {
             blocks: Vec::new(),
         }];
         for block in self.body().blocks() {
-            match (block, sections.last_mut()) {
-                (Block::SectionBreak(mark), _) => sections.push(SectionBlocks {
-                    mark: *mark,
-                    blocks: Vec::new(),
-                }),
-                (block, Some(section)) => section.blocks.push(block.clone()),
-                (_, None) => {}
+            if let Some(mark) = block.opens() {
+                let heading = block
+                    .element()
+                    .map(|_| block.opening(SectionMark::Unmarked));
+                sections.push(SectionBlocks {
+                    mark,
+                    blocks: heading.into_iter().collect(),
+                });
+            } else if let Some(section) = sections.last_mut() {
+                section.blocks.push(block.clone());
             }
         }
         sections
@@ -64,6 +75,9 @@ impl ChapterDocument {
     /// [`crate::Error::DuplicateIdentifier`] when two sections hold the same
     /// anchor or placeholder.
     pub(crate) fn with_section_blocks(&self, sections: Vec<SectionBlocks>) -> Result<Self> {
+        if self.kind() == ChapterKind::Screenplay {
+            return self.with_scenes(sections);
+        }
         let mut sections = sections.into_iter();
         let first = match sections.next() {
             Some(first) if !first.blocks.is_empty() => first,
@@ -83,6 +97,34 @@ impl ChapterDocument {
         let ending = valid_ending(&blocks, self.body().ending());
         let body = Body::new(mark, blocks, ending)?;
         self.with_body(body)
+    }
+
+    /// [`ChapterDocument::with_section_blocks`] for a screenplay: the first of `sections`
+    /// is what comes before the first scene, and can be empty.
+    fn with_scenes(&self, sections: Vec<SectionBlocks>) -> Result<Self> {
+        let mut blocks = Vec::new();
+        for (index, section) in sections.into_iter().enumerate() {
+            let has_heading = section
+                .blocks
+                .first()
+                .is_some_and(|own| own.opens().is_some());
+            if index == 0 {
+                blocks.extend(section.blocks);
+            } else if has_heading {
+                blocks.push(section.blocks[0].opening(section.mark));
+                blocks.extend(section.blocks.into_iter().skip(1));
+            } else {
+                let heading = ParagraphStyle::Script(ScriptElement::SceneHeading(section.mark));
+                blocks.push(Block::Paragraph(Paragraph::new(heading, Vec::new())?));
+                if !section.is_blank() {
+                    blocks.extend(section.blocks);
+                }
+            }
+        }
+        if blocks.is_empty() {
+            blocks = SectionBlocks::blank(SectionMark::Unmarked)?.blocks;
+        }
+        self.with_body(Body::new(SectionMark::Unmarked, blocks, LineEnding::None)?)
     }
 }
 

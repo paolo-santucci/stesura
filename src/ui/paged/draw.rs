@@ -16,7 +16,7 @@ use crate::ui::box_frame;
 use crate::ui::break_marks;
 use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
-use crate::ui::page_theme::{self, Color, PageTheme, BODY_LINE_HEIGHT, BOX_EDGE, BOX_PAD_Y};
+use crate::ui::page_theme::{self, Color, PageTheme, BOX_EDGE, BOX_PAD_Y};
 use crate::ui::sheet_geometry::SheetRect;
 use crate::ui::unit_focus::UnitRow;
 
@@ -44,6 +44,7 @@ impl PagedView {
         let theme = self.imp().theme.get();
         let Some(cell) = self.block_area(&theme) else {
             self.paint(snapshot);
+            self.paint_ghost(snapshot, &theme);
             self.paint_caret(snapshot, &theme);
             return;
         };
@@ -112,7 +113,9 @@ impl PagedView {
         let selection = self.painted_selection().unwrap_or(0..0);
         // Over the number goes the wash, which would leave too little of it.
         let is_dimmed = self.imp().focus.is_on();
-        let number_ink = if is_dimmed {
+        // A typed page has one ink (mockup 77).
+        let is_typed = pages.typesetter().script().is_some();
+        let number_ink = if is_dimmed || is_typed {
             theme.ink
         } else {
             theme.ink_muted
@@ -137,6 +140,11 @@ impl PagedView {
                     start,
                     &selection,
                 );
+            }
+            // Of the page, not of the text, but in its ink (mockup 77).
+            for remark in pages.remarks(page) {
+                let place = pages.typesetter().place_of(remark);
+                paint_typed(snapshot, theme.ink, pages.typesetter(), &remark.text, place);
             }
             if let Some((own, endnotes)) = pages.endnotes(page) {
                 endnotes.paint(snapshot, &theme, pages.typesetter(), own);
@@ -287,8 +295,8 @@ impl PagedView {
         if cut {
             let (top, _) = piece.line_box(piece.lines.start);
             let (last, height) = piece.line_box(piece.lines.end - 1);
-            let margin = typesetter.page().margin;
-            let area = rect(-margin, top, right + 2.0 * margin, last + height - top);
+            let (before, after) = typesetter.page().sides;
+            let area = rect(-before, top, before + right + after, last + height - top);
             snapshot.push_clip(&area);
         }
         snapshot.save();
@@ -396,6 +404,24 @@ impl PagedView {
         Some(usize::try_from(left.start).ok()?..usize::try_from(left.end).ok()?)
     }
 
+    /// Paints the words that are only suggested, after the caret.
+    fn paint_ghost(&self, snapshot: &gtk::Snapshot, theme: &PageTheme) {
+        let words = self.imp().ghost.borrow();
+        let Some(words) = words.as_deref().filter(|_| self.selection().is_none()) else {
+            return;
+        };
+        let (Some(area), Some(desk)) = (self.area(self.caret_spot()), self.imp().desk.get()) else {
+            return;
+        };
+        let pages = self.pages().borrow();
+        snapshot.save();
+        snapshot.translate(&graphene::Point::new(area.x as f32, area.y as f32));
+        snapshot.scale(desk.scale() as f32, desk.scale() as f32);
+        let typesetter = pages.typesetter();
+        paint_typed(snapshot, theme.ink_muted, typesetter, words, (0.0, 0.0));
+        snapshot.restore();
+    }
+
     fn paint_caret(&self, snapshot: &gtk::Snapshot, theme: &PageTheme) {
         let hidden = !self.has_focus() || !self.imp().caret_on.get();
         if hidden || self.selection().is_some() {
@@ -406,8 +432,11 @@ impl PagedView {
         };
         // The line is higher than its letters: the caret is as high as these. Lower
         // lines, as in a box, have smaller letters.
-        let letters = self.pages().borrow().typesetter().letter_height() / BODY_LINE_HEIGHT;
-        let letters = letters / theme.body_px * area.height;
+        let letters = {
+            let pages = self.pages().borrow();
+            let typesetter = pages.typesetter();
+            typesetter.letter_height() / typesetter.line_height() * area.height
+        };
         let height = letters.min(area.height);
         let width = (CARET_WIDTH * desk.scale()).max(1.0);
         let top = area.y + (area.height - height) / 2.0;
@@ -522,11 +551,23 @@ fn paint_chip(
     }
 }
 
-/// Paints the number of a page in the middle of its bottom margin.
+/// Paints `text` at `(x, y)` of the page of a screenplay, in its type.
+fn paint_typed(
+    snapshot: &gtk::Snapshot,
+    ink: Color,
+    typesetter: &Typesetter,
+    text: &str,
+    (x, y): (f64, f64),
+) {
+    snapshot.save();
+    snapshot.translate(&graphene::Point::new(x as f32, y as f32));
+    snapshot.append_layout(&typesetter.typed(text), &gdk_colour(ink));
+    snapshot.restore();
+}
+
+/// Paints the number of a page in its margin.
 fn paint_number(snapshot: &gtk::Snapshot, ink: Color, typesetter: &Typesetter, number: usize) {
-    let layout = typesetter.page_number(number);
-    let page = typesetter.page();
-    let y = page.body_height() + (page.margin - pixels(layout.size().1)) / 2.0;
+    let (layout, y) = typesetter.page_number(number);
     snapshot.save();
     snapshot.translate(&graphene::Point::new(0.0, y as f32));
     snapshot.append_layout(&layout, &gdk_colour(ink));

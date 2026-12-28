@@ -51,6 +51,7 @@ pub(super) fn install(state: &Rc<Workspace>) {
     state.shelf.zoom.set(zoom);
     state.shelf.offer_zoom_steps();
     resize(&state.shelf.new_book, zoom);
+    resize(&state.shelf.new_screenplay, zoom);
 }
 
 /// Gives the cover of `tile` the size of `zoom`.
@@ -85,6 +86,7 @@ impl Workspace {
         shelf.zoom.set(zoom);
         shelf.offer_zoom_steps();
         resize(&shelf.new_book, zoom);
+        resize(&shelf.new_screenplay, zoom);
         for tile in shelf.tiles.borrow().iter() {
             resize(&tile.button, zoom);
         }

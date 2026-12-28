@@ -115,7 +115,7 @@ fn restored_manifest(
 ) -> Result<Manifest> {
     let chapter = &archive.chapter;
     if chapter.id != removed
-        || chapter.file != chapter_file(chapter.id)
+        || chapter.file != chapter_file(chapter.kind, chapter.id)
         || !recorded_title_is_valid(chapter)
         || before.chapters.iter().any(|listed| listed.id == chapter.id)
     {

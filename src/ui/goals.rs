@@ -28,7 +28,7 @@ use super::feature_modules::ModuleUi;
 use super::hosts::menu_host::MenuEntry;
 use super::hosts::slots::STATUS_HOST;
 use super::hosts::status_host::StatusItem;
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 use tool::GoalsTool;
 
 /// The registry id of the feature and the owner of what it registers.
@@ -67,6 +67,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
         target: None,
         accelerator: Some(ACCELERATOR),
         hide_when_disabled: false,
+        books: Books::Any,
     };
     hosts.register("main-menu.output", HostItem::Menu(entry))
 }

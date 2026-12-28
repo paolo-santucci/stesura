@@ -9,7 +9,7 @@ mod styles;
 #[cfg(test)]
 pub(super) mod tests;
 mod text;
-mod xml;
+pub(super) mod xml;
 
 use super::source::{note_words, Source};
 use super::ImportError;

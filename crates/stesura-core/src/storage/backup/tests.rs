@@ -1,6 +1,6 @@
 use super::*;
 use crate::storage::journal::fault::fail_at;
-use crate::storage::BookState;
+use crate::storage::{BookState, VolumeName};
 use std::os::unix::fs::symlink;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -88,6 +88,12 @@ fn an_unpacked_backup_is_the_library_it_came_from() {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, "x").unwrap();
     }
+    let name = VolumeName {
+        title: "Fari",
+        author: None,
+        language: "it-IT",
+    };
+    let volume = library.bind_shelf(id, name).unwrap();
     let archive = back_up(&library, 26);
     assert_eq!(
         archive.file_name().unwrap(),
@@ -104,6 +110,8 @@ fn an_unpacked_backup_is_the_library_it_came_from() {
         assert!(after.document().chapters().eq(before.document().chapters()));
         assert!(after.load_report() == before.load_report());
     }
+    assert_eq!(restored.volumes().unwrap(), [volume]);
+    restored.volume_pages().load(volume.id).unwrap();
     assert!(restored_root.path().join("library.toml").is_file());
     // It can be written to, like any library.
     let mut book = restored.load(id).unwrap();

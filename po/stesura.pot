@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:53+0000\n"
+"POT-Creation-Date: 2026-12-28 23:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -87,12 +87,31 @@ msgstr ""
 msgid "Write on single or facing pages, with page numbers"
 msgstr ""
 
+#: crates/stesura-core/src/features/pen_names.rs
+msgid "Pen Names and Bound Shelves"
+msgstr ""
+
+#: crates/stesura-core/src/features/pen_names.rs
+msgid ""
+"Shelves for each name you write under, copies of a book, and a shelf as one "
+"book"
+msgstr ""
+
 #: crates/stesura-core/src/features/poetry.rs src/ui/accelerators.rs
 msgid "Poetry"
 msgstr ""
 
 #: crates/stesura-core/src/features/poetry.rs
 msgid "Verse paragraphs that keep their line breaks"
+msgstr ""
+
+#: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
+#: src/ui/screenplay.rs
+msgid "Screenplay"
+msgstr ""
+
+#: crates/stesura-core/src/features/screenplay.rs
+msgid "Scripts on typed pages, with scenes and a title page"
 msgstr ""
 
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
@@ -128,8 +147,9 @@ msgstr ""
 msgid "Fonts"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/bookshelf/deletion.rs src/ui/covers/added.rs
-#: src/ui/paged/input.rs src/ui/spelling_tools.rs src/ui/undo_toast.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/binding.rs
+#: src/ui/bookshelf/deletion.rs src/ui/covers/added.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr ""
 
@@ -190,12 +210,12 @@ msgid "New Chapter"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr ""
 
@@ -303,8 +323,14 @@ msgstr ""
 msgid "Preview"
 msgstr ""
 
-#: src/ui/accelerators.rs src/ui/export_dialog.rs src/ui/preview_dialog.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+#: src/ui/bookshelf/volume_dialog.rs src/ui/export_dialog.rs
+#: src/ui/preview_dialog.rs
 msgid "Export…"
+msgstr ""
+
+#: src/ui/accelerators.rs src/ui/email_draft.rs
+msgid "Email Draft to Myself"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -348,42 +374,17 @@ msgstr ""
 msgid "The snapshot of the day could not be taken."
 msgstr ""
 
-#: src/ui/book_export.rs src/ui/save_banner.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "Show Details"
-msgstr ""
-
-#: src/ui/book_export.rs
-msgid "Export"
-msgstr ""
-
-#: src/ui/book_export.rs
-msgid "Choose a folder on this computer."
-msgstr ""
-
-#: src/ui/book_export.rs
-msgid "The file chooser could not open."
 msgstr ""
 
 #: src/ui/book_export.rs
 msgid "This chapter is no longer in the book."
 msgstr ""
 
-#: src/ui/book_export.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs
 msgid "Exporting…"
-msgstr ""
-
-#: src/ui/book_export.rs
-msgid "Export cancelled. No file was written"
-msgstr ""
-
-#: src/ui/book_export.rs
-msgid "“{file}” exported"
-msgstr ""
-
-#: src/ui/book_export.rs
-msgctxt "export result"
-msgid "Open"
 msgstr ""
 
 #: src/ui/book_export.rs
@@ -409,6 +410,10 @@ msgid "Export stopped because the book was closed"
 msgstr ""
 
 #: src/ui/book_export.rs
+msgid "Export Screenplay"
+msgstr ""
+
+#: src/ui/book_export.rs
 msgid "Export Book"
 msgstr ""
 
@@ -416,7 +421,7 @@ msgstr ""
 msgid "Export Chapter"
 msgstr ""
 
-#: src/ui/book_export.rs
+#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs
 msgctxt "export progress"
 msgid "Cancel"
 msgstr ""
@@ -434,11 +439,13 @@ msgid_plural "{count} open placeholders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/book_pane.rs src/ui/shortcuts_dialog.rs
+#: src/ui/book_pane.rs src/ui/bookshelf/volume_dialog.rs
+#: src/ui/shortcuts_dialog.rs
 msgid "Chapters"
 msgstr ""
 
 #: src/ui/book_pane.rs src/ui/goals/popover.rs src/ui/note_tools.rs
+#: src/ui/paperback_page.rs
 msgid "Book"
 msgstr ""
 
@@ -488,6 +495,10 @@ msgid "New Book"
 msgstr ""
 
 #: src/ui/bookshelf.rs
+msgid "New Screenplay"
+msgstr ""
+
+#: src/ui/bookshelf.rs
 msgid "New Shelf…"
 msgstr ""
 
@@ -501,11 +512,6 @@ msgstr ""
 
 #: src/ui/bookshelf.rs
 msgid "New"
-msgstr ""
-
-#: src/ui/bookshelf.rs src/ui/neo_import/report_dialog.rs
-msgctxt "window title"
-msgid "Library"
 msgstr ""
 
 #: src/ui/bookshelf.rs src/ui/project_window/main_menu.rs
@@ -525,7 +531,35 @@ msgstr ""
 msgid "Create your first book."
 msgstr ""
 
-#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
+#: src/ui/bookshelf/binding.rs
+msgctxt "bound shelf"
+msgid "{books}, {words}"
+msgstr ""
+
+#: src/ui/bookshelf/binding.rs
+msgid "{title}, bound shelf"
+msgstr ""
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Open"
+msgstr ""
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/tile.rs
+msgid "New Cover"
+msgstr ""
+
+#: src/ui/bookshelf/binding.rs src/ui/bookshelf/volume_dialog.rs
+msgid "Unbind"
+msgstr ""
+
+#: src/ui/bookshelf/binding.rs
+msgctxt "toast"
+msgid "“{title}” unbound"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
+#: src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr ""
@@ -543,6 +577,19 @@ msgstr ""
 
 #: src/ui/bookshelf/commands.rs
 msgid "New Shelf"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgctxt "book"
+msgid "{title} (copy)"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgid "The book was not duplicated"
+msgstr ""
+
+#: src/ui/bookshelf/commands.rs
+msgid "“{title}” is on the shelf"
 msgstr ""
 
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
@@ -564,7 +611,7 @@ msgstr ""
 msgid "“{title}” was not deleted: this folder has no system trash"
 msgstr ""
 
-#: src/ui/bookshelf/details_dialog.rs
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/volume_dialog.rs
 #: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Author"
@@ -574,10 +621,10 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/covers/dialog.rs src/ui/export_dialog.rs
-#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
-#: src/ui/start/change.rs
+#: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/pen_names.rs
+#: src/ui/bookshelf/recovery.rs src/ui/covers/dialog.rs src/ui/email_draft.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -620,6 +667,92 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "No Name"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs src/ui/neo_import/report_dialog.rs
+msgctxt "window title"
+msgid "Library"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs src/ui/neo_import/report_text.rs
+msgid "Pen Names"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Library, pen name {name}"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New Pen Name…"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Rename “{name}”…"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Remove “{name}”…"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "{count} book"
+msgid_plural "{count} books"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New Pen Name"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Rename Pen Name"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "Pen name"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "There is already a pen name “{name}”"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "pen name"
+msgid "Remove “{name}”?"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid ""
+"Its books and shelves go to the pen name you choose, which then signs them. "
+"No book is deleted."
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "New owner of the books"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "button"
+msgid "_Remove"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgctxt "toast"
+msgid "“{title}” moved to {name}"
+msgstr ""
+
+#: src/ui/bookshelf/pen_names.rs
+msgid "{count} book could not be signed again. Change its author in Details"
+msgid_plural ""
+"{count} books could not be signed again. Change their author in Details"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/bookshelf/recovery.rs
 msgid ""
 "Finish the recorded save? Recovery stops if conflicting changes are "
@@ -642,8 +775,17 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr ""
 
+#: src/ui/bookshelf/screenplays.rs src/ui/cover/script.rs
+msgctxt "title page of a screenplay"
+msgid "Written by"
+msgstr ""
+
 #: src/ui/bookshelf/section.rs
 msgid "Shelf {name}"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "Bound into one book"
 msgstr ""
 
 #: src/ui/bookshelf/section.rs
@@ -655,16 +797,32 @@ msgid "Rename…"
 msgstr ""
 
 #: src/ui/bookshelf/section.rs
+msgid "Bind Into One Book"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
 msgid "Remove Shelf"
+msgstr ""
+
+#: src/ui/bookshelf/section.rs
+msgid "The pages of the bound book are now a book"
 msgstr ""
 
 #: src/ui/bookshelf/section.rs
 msgid "Rename Shelf"
 msgstr ""
 
-#: src/ui/bookshelf/tile.rs
-msgctxt "book"
-msgid "Recovery required"
+#: src/ui/bookshelf/shelf_export.rs
+msgid "Another export is still running"
+msgstr ""
+
+#: src/ui/bookshelf/shelf_export.rs
+msgctxt "toast"
+msgid "“{title}” was not exported"
+msgstr ""
+
+#: src/ui/bookshelf/shelf_export.rs
+msgid "“{title}” could not be read. {reason}"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
@@ -673,8 +831,18 @@ msgid "{title}, by {author}"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
+msgctxt "book"
+msgid "Recovery required"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
 msgctxt "bookshelf"
 msgid "New book"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New screenplay"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
@@ -690,25 +858,63 @@ msgid "Painted Cover"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
-msgid "New Cover"
-msgstr ""
-
-#: src/ui/bookshelf/tile.rs
-msgctxt "book"
-msgid "Open"
-msgstr ""
-
-#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
+msgid "Duplicate"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs src/ui/paperback_words.rs
 msgid "Cover"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
 msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "Move to Pen Name"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgctxt "book"
+msgid "Title"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs src/ui/neo_import/report_text.rs
+msgid "Pages"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Add Page"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Each Book Is a Part"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Its title has a page of its own"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Number Chapters Through the Whole Book"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Otherwise each book starts again from 1"
+msgstr ""
+
+#: src/ui/bookshelf/volume_dialog.rs
+msgid "Shift+Ctrl+Up and Shift+Ctrl+Down move it"
+msgstr ""
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} page, {count} min"
+msgid_plural "{count} pages, {count} min"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} / {goal} word"
@@ -779,6 +985,7 @@ msgid "Delete Card"
 msgstr ""
 
 #: src/ui/cards/card.rs
+msgctxt "card"
 msgid "Title"
 msgstr ""
 
@@ -790,6 +997,11 @@ msgstr ""
 #: src/ui/cards/card.rs
 msgctxt "button"
 msgid "_New Section"
+msgstr ""
+
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Scene"
 msgstr ""
 
 #: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
@@ -827,6 +1039,10 @@ msgstr ""
 #: src/ui/cards/loose.rs
 msgctxt "a loose card"
 msgid "Idea"
+msgstr ""
+
+#: src/ui/cards/loose.rs
+msgid "Scene · {words} · out of the manuscript"
 msgstr ""
 
 #: src/ui/cards/loose.rs
@@ -984,6 +1200,10 @@ msgid "Section {section} of {chapter}"
 msgstr ""
 
 #: src/ui/chapter_label.rs
+msgid "Scene {number}"
+msgstr ""
+
+#: src/ui/chapter_label.rs
 msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr ""
@@ -1061,12 +1281,44 @@ msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "Title page"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Scene {scene} of {scenes}"
+msgstr ""
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} scene"
+msgid_plural "{count} scenes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Page {page} of {pages}"
+msgstr ""
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{progress} · {rest}"
 msgstr ""
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
 msgid "{chapter} · {right}"
+msgstr ""
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/corner_status.rs
+msgctxt "how long a screenplay plays"
+msgid "{minutes} min"
 msgstr ""
 
 #: src/ui/corner_status.rs
@@ -1258,6 +1510,64 @@ msgstr ""
 msgid "Text you move to Darlings and chapters you delete wait here."
 msgstr ""
 
+#: src/ui/email_draft.rs
+msgid "The whole book, {words}"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "The whole screenplay, {pages}"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgctxt "name of an email draft"
+msgid "{title}, {moment}"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "Fingerprint of the text (SHA-256)"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "The fingerprint is that of the Plain Text export of this text."
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "The fingerprint is that of the Fountain export of this text."
+msgstr ""
+
+#: src/ui/email_draft.rs src/ui/export_format.rs
+#: src/ui/more_exports/manuscript_format.rs src/ui/script_export.rs
+msgid "PDF"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "Attach the File Yourself"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid ""
+"Your mail application cannot take the file from Stesura. The message opens "
+"without it: attach “{file}” before you send it."
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "Open Message"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "Send To"
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid ""
+"Your mail application opens with the message ready. Nothing leaves until you "
+"send it there."
+msgstr ""
+
+#: src/ui/email_draft.rs
+msgid "In the Message"
+msgstr ""
+
 #: src/ui/error_text.rs src/ui/smoke/failure.rs
 msgid ""
 "The library files could not be read or written. Check that the disk is "
@@ -1387,15 +1697,45 @@ msgid ""
 msgstr ""
 
 #: src/ui/export_dialog.rs
+msgid "Notes, placeholders and Darlings stay in Stesura."
+msgstr ""
+
+#: src/ui/export_dialog.rs
 msgid "More Formats"
 msgstr ""
 
 #: src/ui/export_dialog.rs
-msgid "Notes, placeholders and Darlings stay in Stesura."
+msgid "Agents and Printers"
 msgstr ""
 
-#: src/ui/export_format.rs
-msgid "PDF"
+#: src/ui/export_file.rs
+msgid "Export"
+msgstr ""
+
+#: src/ui/export_file.rs
+msgid "Choose a folder on this computer."
+msgstr ""
+
+#: src/ui/export_file.rs
+msgid "The file chooser could not open."
+msgstr ""
+
+#: src/ui/export_file.rs
+msgid "“{file}” exported"
+msgstr ""
+
+#: src/ui/export_file.rs
+msgctxt "export result"
+msgid "Open"
+msgstr ""
+
+#: src/ui/export_file.rs
+msgctxt "export result"
+msgid "Show in Folder"
+msgstr ""
+
+#: src/ui/export_file.rs
+msgid "Export cancelled. No file was written"
 msgstr ""
 
 #: src/ui/export_format.rs
@@ -1410,12 +1750,17 @@ msgstr ""
 msgid "For e-readers and online bookstores"
 msgstr ""
 
-#: src/ui/export_format.rs
+#: src/ui/export_format.rs src/ui/more_exports/manuscript_format.rs
 msgid "Word Document"
 msgstr ""
 
 #: src/ui/export_format.rs
 msgid "To edit, or to send to an editor"
+msgstr ""
+
+#: src/ui/export_page.rs
+msgctxt "name of a file"
+msgid "{title} – {part}"
 msgstr ""
 
 #: src/ui/failure_text.rs
@@ -1763,7 +2108,7 @@ msgstr ""
 msgid "Page"
 msgstr ""
 
-#: src/ui/hosts/slots.rs
+#: src/ui/hosts/slots.rs src/ui/more_exports/manuscript_format.rs
 msgid "Layout"
 msgstr ""
 
@@ -1844,6 +2189,10 @@ msgid "Word, Text and Markdown Files"
 msgstr ""
 
 #: src/ui/manuscript_import.rs
+msgid "Word, Text, Markdown and Screenplay Files"
+msgstr ""
+
+#: src/ui/manuscript_import.rs
 msgctxt "button"
 msgid "_Open"
 msgstr ""
@@ -1854,6 +2203,14 @@ msgstr ""
 
 #: src/ui/manuscript_import.rs
 msgid "The Manuscript Was Not Imported"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Scenes Found"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Screenplay"
 msgstr ""
 
 #: src/ui/manuscript_import/preview_dialog.rs
@@ -1937,14 +2294,6 @@ msgid "The file you chose stays as it is"
 msgstr ""
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "The accented letters need a check"
-msgstr ""
-
-#: src/ui/manuscript_import/preview_text.rs
-msgid "The file does not say which letters it uses"
-msgstr ""
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{count} table became plain paragraphs"
 msgid_plural "{count} tables became plain paragraphs"
 msgstr[0] ""
@@ -1989,12 +2338,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "{count} comment was left out"
-msgid_plural "{count} comments were left out"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{pictures} and {comments} were left out"
 msgstr ""
 
@@ -2007,6 +2350,20 @@ msgstr[1] ""
 #: src/ui/manuscript_import/preview_text.rs
 msgid "{count} comment"
 msgid_plural "{count} comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2093,6 +2450,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
 msgstr ""
 
@@ -2141,6 +2510,16 @@ msgstr ""
 msgid "There is no text in this file."
 msgstr ""
 
+#: src/ui/manuscript_import/script.rs src/ui/outline_list.rs
+#: src/ui/screenplay.rs
+msgctxt "a scene without a heading"
+msgid "New scene"
+msgstr ""
+
+#: src/ui/manuscript_import/script.rs
+msgid "The Screenplay Was Not Imported"
+msgstr ""
+
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
@@ -2173,6 +2552,88 @@ msgstr ""
 #: src/ui/more_exports.rs
 msgid "Import Chapters…"
 msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Manuscript Format"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "The layout that agents and editors ask for"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Name"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Address"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Phone"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Email"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Your Details"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Printed on the title page. The same for all your books"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Author on the Title Page"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Name in the Header"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "This Book"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "File"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Font"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Write END After the Last Line"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "{title}, {words}"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs src/ui/project_window.rs
+msgid "Manuscript"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "The book is no longer open."
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "by {author}"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "END"
+msgstr ""
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "about {count} word"
+msgid_plural "about {count} words"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
@@ -2267,10 +2728,6 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
-msgstr ""
-
-#: src/ui/neo_import/report_text.rs
-msgid "Pages"
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs
@@ -2435,8 +2892,8 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs
@@ -2451,10 +2908,6 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid "Kept in the folder “imported” of the library."
-msgstr ""
-
-#: src/ui/neo_import/report_text.rs
-msgid "Pen Names"
 msgstr ""
 
 #: src/ui/neo_import/report_text.rs
@@ -2505,9 +2958,23 @@ msgid "Outline"
 msgstr ""
 
 #: src/ui/outline_face.rs
+msgid "Enter: new scene"
+msgstr ""
+
+#: src/ui/outline_face.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "What happens in this scene?"
+msgstr ""
+
+#: src/ui/outline_list.rs
+msgid "{length} page"
+msgid_plural "{length} pages"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"
@@ -2555,6 +3022,18 @@ msgstr ""
 msgid ""
 "The file could not be written there. Check that the folder still exists, "
 "that you can write in it and that the disk is not full."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The printer takes a paperback of at least {least} pages, and this book has "
+"{pages}."
+msgstr ""
+
+#: src/ui/output_text.rs
+msgid ""
+"The printer takes at most {most} pages on this paper, and this book has "
+"{pages}. Choose a larger size or the other paper."
 msgstr ""
 
 #: src/ui/page_menu.rs
@@ -2659,6 +3138,132 @@ msgstr ""
 
 #: src/ui/page_stand_in.rs
 msgid "The titles of the chapters appear here."
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Paperback for KDP"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Inside pages and cover, ready for Amazon"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Trim Size"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgctxt "of a printed book"
+msgid "Paper"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Decides the width of the spine"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "ISBN"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Two PDF files: the inside pages and the cover"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Also by the Author"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Links"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Ask for a Review"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "A short text after the last chapter"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Links and titles are the same for all the books of {author}"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Links and titles are the same for all the books without an author"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Pages at the Back"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Fiction Notice"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "“This is a work of fiction…”"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Copyright Page"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Amazon checks both files when you upload them."
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "The cover of this book could not be drawn."
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Inside pages and cover exported to “{folder}”"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "ISBN: check the digits"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "{width} × {height} inches"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "Cream"
+msgstr ""
+
+#: src/ui/paperback_page.rs
+msgid "White"
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid ""
+"This is a work of fiction. Names, characters, places and events are imagined "
+"or used fictitiously. Any resemblance to real people, living or dead, or to "
+"real events is a coincidence."
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid "Thank you for reading “{title}”."
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid ""
+"If you liked it, write a few lines about it where you bought it: a review "
+"helps other readers to find it."
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid "Also by {author}"
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid "Other Books"
+msgstr ""
+
+#: src/ui/paperback_words.rs
+msgid "Inside Pages"
 msgstr ""
 
 #: src/ui/paged.rs
@@ -3066,10 +3671,6 @@ msgstr ""
 msgid "Composing the pages…"
 msgstr ""
 
-#: src/ui/project_window.rs
-msgid "Manuscript"
-msgstr ""
-
 #: src/ui/project_window/mode_mark.rs
 msgctxt "corner status"
 msgid "{mode} · {status}"
@@ -3098,6 +3699,109 @@ msgstr ""
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
 msgid "More actions"
+msgstr ""
+
+#: src/ui/screenplay.rs
+msgid "Underline Scene Headings"
+msgstr ""
+
+#: src/ui/screenplay.rs
+msgid "Mark Continued Speeches"
+msgstr ""
+
+#: src/ui/screenplay.rs src/ui/screenplay/elements.rs
+msgid "Page Break"
+msgstr ""
+
+#: src/ui/screenplay.rs
+msgid "The elements, from Scene Heading to Shot"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Scene Heading"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Action"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Character"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Parenthetical"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Dialogue"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Transition"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Shot"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Centered Text"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs src/ui/screenplay/scenes.rs
+msgid "Title Page"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgid "Choose the Element of the Line"
+msgstr ""
+
+#: src/ui/screenplay/elements.rs
+msgctxt "pane heading"
+msgid "Element"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgid "Scenes"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "pane"
+msgid "New Scene"
+msgstr ""
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "a scene, spoken"
+msgid "Scene {number}, {heading}, {length} pages"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "US Letter pages in the format of the industry"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Fountain"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Plain text that most screenwriting applications open"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "Final Draft"
+msgstr ""
+
+#: src/ui/script_export.rs
+msgid "An FDX file for Final Draft"
 msgstr ""
 
 #: src/ui/section_pane.rs src/ui/structure_view.rs
@@ -3387,6 +4091,16 @@ msgstr ""
 
 #: src/ui/structure_keys.rs
 msgid "Go to the text"
+msgstr ""
+
+#: src/ui/structure_keys.rs
+msgctxt "shortcut"
+msgid "New scene"
+msgstr ""
+
+#: src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Scene"
 msgstr ""
 
 #: src/ui/structure_view.rs

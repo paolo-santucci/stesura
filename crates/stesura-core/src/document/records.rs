@@ -13,8 +13,8 @@
 use super::fragment::collect_identifiers;
 use super::model::{AnchorId, Body, DarlingId, NoteId, SectionId};
 use super::plain_text::{plain_text, Reminders};
+use crate::markdown::body_as_text;
 use crate::markdown::demote::InTextId;
-use crate::markdown::{parse_body, serialise_body};
 use crate::page_kind::ChapterKind;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -162,7 +162,7 @@ impl Darling {
     #[must_use]
     pub fn reading_text(&self) -> String {
         // The stored body keeps identifiers as source; reading types them again.
-        plain_text(&parse_body(&serialise_body(&self.body)), Reminders::Shown)
+        plain_text(&body_as_text(&self.body), Reminders::Shown)
     }
 }
 
@@ -217,7 +217,7 @@ impl LooseCard {
     /// The prose with its identifiers typed, as a chapter holds it.
     #[must_use]
     pub fn text_body(&self) -> Body {
-        parse_body(&serialise_body(&self.body))
+        body_as_text(&self.body)
     }
 
     /// The prose for its author to read: a scene break is three asterisks and a

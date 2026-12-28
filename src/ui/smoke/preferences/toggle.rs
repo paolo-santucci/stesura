@@ -81,7 +81,9 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "litrpg",
     feature = "more-exports",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
+    feature = "screenplay",
     feature = "vim-keys"
 )))]
 fn without_modules(app: &adw::Application) {
@@ -172,7 +174,7 @@ mod with_fixture {
         );
         assert_eq!(
             report.main_menu[4].1,
-            [OUTPUT[0], OUTPUT[1], OUTPUT[2], "fixture-output"]
+            [OUTPUT[0], OUTPUT[1], OUTPUT[2], OUTPUT[3], "fixture-output"]
         );
         assert_eq!(report.main_menu[5].1, APP);
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
@@ -284,7 +286,9 @@ pub(super) fn run() {
         feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     )))]
     without_modules(&app);

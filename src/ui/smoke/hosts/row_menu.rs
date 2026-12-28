@@ -19,7 +19,7 @@ use gtk::{gdk, glib};
 
 use crate::ui::accelerators::SHORTCUTS;
 use crate::ui::hosts::menu_host::MenuEntry;
-use crate::ui::hosts::{HostItem, Owner};
+use crate::ui::hosts::{Books, HostItem, Owner};
 use crate::ui::window::Workspace;
 
 use super::integrated::{open_chapters, run_loop_for};
@@ -390,6 +390,7 @@ pub(super) fn run(window: &adw::ApplicationWindow, state: &Rc<Workspace>) {
                 target: None,
                 accelerator: None,
                 hide_when_disabled: false,
+                books: Books::Any,
             }),
         )
         .expect("the test entry registers");

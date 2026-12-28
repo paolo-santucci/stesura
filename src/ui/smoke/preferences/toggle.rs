@@ -72,12 +72,14 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
 /// main menu holds what the shell puts there and nothing else (FR-18, FR-32).
 #[cfg(not(any(
     feature = "cards",
+    feature = "chapter-notes",
     feature = "fixture",
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
     feature = "more-exports",
-    feature = "page-views"
+    feature = "page-views",
+    feature = "poetry"
 )))]
 fn without_modules(app: &adw::Application) {
     let rig = rig(app);
@@ -270,12 +272,14 @@ pub(super) fn run() {
         .expect("the preferences toggle smoke application registers");
     #[cfg(not(any(
         feature = "cards",
+        feature = "chapter-notes",
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
         feature = "more-exports",
-        feature = "page-views"
+        feature = "page-views",
+        feature = "poetry"
     )))]
     without_modules(&app);
     #[cfg(feature = "fixture")]

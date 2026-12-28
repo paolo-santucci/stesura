@@ -5,6 +5,8 @@ mod author_tools;
 mod bookshelf;
 #[cfg(feature = "cards")]
 mod cards;
+#[cfg(feature = "chapter-notes")]
+mod chapter_notes;
 mod closed_book;
 mod continuous_editor;
 mod editor_modules;
@@ -29,6 +31,8 @@ mod page_kinds;
 mod page_look;
 #[cfg(feature = "page-views")]
 mod page_views;
+#[cfg(feature = "poetry")]
+mod poetry;
 mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
@@ -152,6 +156,10 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     page_kinds::run_all();
     author_tools::run_all();
     footnotes::run_all();
+    #[cfg(feature = "poetry")]
+    poetry::run_all();
+    #[cfg(feature = "chapter-notes")]
+    chapter_notes::run_all();
     snapshots::run_all();
     structure::run_all();
     #[cfg(feature = "cards")]

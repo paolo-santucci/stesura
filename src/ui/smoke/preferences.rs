@@ -12,8 +12,10 @@
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
+        feature = "chapter-notes",
         feature = "more-exports",
-        feature = "page-views"
+        feature = "page-views",
+        feature = "poetry"
     ))
 ))]
 mod features;
@@ -28,8 +30,10 @@ mod state;
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
+        feature = "chapter-notes",
         feature = "more-exports",
-        feature = "page-views"
+        feature = "page-views",
+        feature = "poetry"
     ))
 ))]
 mod toggle;
@@ -47,8 +51,10 @@ pub(super) fn run_all() {
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
+            feature = "chapter-notes",
             feature = "more-exports",
-            feature = "page-views"
+            feature = "page-views",
+            feature = "poetry"
         ))
     ))]
     features::run();
@@ -64,8 +70,10 @@ pub(super) fn run_all() {
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
+            feature = "chapter-notes",
             feature = "more-exports",
-            feature = "page-views"
+            feature = "page-views",
+            feature = "poetry"
         ))
     ))]
     toggle::run();

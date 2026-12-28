@@ -3226,6 +3226,35 @@ Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, L
 
 **Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.
 
+## Milestone 14: switches for Poetry and Chapter Notes Pages (2026-12-27)
+
+Requirement IDs: OPT-01, OPT-03, MOD-01 to MOD-06, NOT-01, EDT-03 (the command, not its key). First part of wave 14-2. The owner decided on 26 December that both, which every book had, become features to turn on, as in NEO: on in a library that exists, off in a new one.
+
+**What the author sees.**
+- Preferences, Features has two more rows, Chapter Notes Pages and Poetry, with the texts of mockup 21.
+- Poetry off: the Format menu has no Poetry entry. Verse already written stays verse on the page, in the file and in the PDF, and Body Paragraph still turns it into prose.
+- Chapter Notes Pages off: the Notes view shows the notes of the book. A chapter that has notes keeps its page, and Go To still lists every note, so nothing written is out of reach. An author who deletes the last letter stays on the page until they leave it. The short sketch of a chapter row is not part of the feature.
+
+**Which library is new.** The first time a build with the switch opens a library, `Library::settle_features` gives each of the two a flag when `library.toml` has none: on when the library has a `library.toml` or anything in `books/`, off otherwise. The flag is stored at once, because after its first book a new library looks like an old one. A choice of the author is never changed, and a damaged file is not written. The list of these features is closed (`ONCE_ALWAYS_ON`): a feature that is new to the author stays off everywhere.
+
+**Structure.** Cargo features `poetry` and `chapter-notes` in both crates. Each module only makes an offer to a host of its own (`look`, `note-pages`); the command and the view stay in the shell, because they write the book. A build without the modules has neither the command nor the page of a chapter without notes. The test bundle has both.
+
+**Mockups.** Captured with `tests/capture_mockups.py` under Xvfb at 1440 x 900, dark, debug build with the modules of the bundle.
+- 21: the two rows match in name, description and control. `CANON GAP` in bible 6.9: the groups (Planning, Writing), All Features and the line under the title are still absent, as decided for the first module (OQ-09).
+- 14: unchanged with the module on; the gaps of Milestone 7 stay (headings and lists, the button to the notes of the book). `CANON GAP` in bible 6.7: no mockup shows the view with the module off.
+- 12: the main menu is unchanged. The open Format submenu was not captured; the smoke checks its entries and their order.
+
+**Tests.** New unit tests in `storage/settled_features.rs`, two of which failed before the rule existed. New window smokes `src/ui/smoke/poetry.rs` and `src/ui/smoke/chapter_notes.rs`, written together with the code and so not seen to fail first; leaving the Poetry action always on, or not looking at the notes already written, makes the smoke fail. New parts `poetry` and `chapter-notes` of the keyboard smoke, two CI jobs, two golden files.
+
+**Evidence.** Development container, debug builds, synthetic data: core tests 1,355 (default) and 1,369 (all features), application tests 474 and 548; Clippy with `-D warnings` for the default build, each new feature and all features; rustfmt; the Python contract tests; the application smoke of the default build, `poetry`, `chapter-notes`, `fixture` and the seven modules of the bundle; the keyboard smoke of the first three and of the last. After joining `main` (the goals from NEO) the smoke of the bundle and the contract tests were repeated. CI is on the pull request.
+
+**Limits.**
+- The smoke of a build with `--all-features` stops at a check of the fixture that counts its own two actions and finds the one of Footnotes too. No CI job makes that run, and it is older than this change.
+- Ctrl+Shift+Enter for a poetry paragraph (EDT-03) is still not bound.
+- Not tried on real GNOME or with Orca.
+
+**Next step.** The rest of wave 14-2: Alignment and Other Fonts, LitRPG, Vim Keys, Read Aloud and Look Up.
+
 ## Milestone 15-C, first part: the formats and Export Chapter… (2026-12-27)
 
 Requirement IDs: EXP-01 and TIT-04 in the core, EXP-02 in the window as PDF, EXP-08 for the module More Exports in the core. Closes G-28. What an author can do now is export one chapter as PDF. **EPUB, Word, Markdown, HTML and TXT cannot be reached from the window yet**: no approved mockup shows where the format is chosen.
@@ -3255,7 +3284,7 @@ The last three are behind the feature `more-exports` of the core. No switch in P
 
 | Mockup | Result | Notes |
 |---|---|---|
-| 08 | matches | Capture under Xvfb with `tests/capture_mockups.py --only 08`: Export Chapter… stands alone between Move Down and Move to Darlings. `CANON GAP` in bible 6.8 for what follows the click |
+| 08 | matches | Capture under Xvfb with `tests/capture_mockups.py --only 08`: Export Chapter… stands alone between Move Down and Move to Darlings |
 
 **Limits.** The title page of the PDF does not show the author, as before; those of the other formats do. A test that exports a DOCX and imports it again waits for the import (15-B).
 
@@ -3282,11 +3311,18 @@ Requirement IDs: EXP-01, EXP-02, EXP-08, FR-38. An author can now export the boo
 - The first run of the smoke and of the keyboard smoke failed: a key pressed while the dialog was fading away did nothing. The dialog now counts as closed as soon as it starts to close.
 - After joining `main` with the import: 550 application and 1465 core unit tests with all features, the core tests without features, Clippy with `-D warnings` for the default, for More Exports and for all features, rustfmt, the licence inventory and the Python contract tests.
 
-| Mockup | Result | Notes |
-|---|---|---|
-| 55 | matches | Capture at 1440×900 under Xvfb with `tests/capture_mockups.py --only 55,56`, module off. Same rows, texts, buttons and order; the note under the list stands a little lower, at the spacing of `AdwPreferencesPage`. The accent is that of the system |
-| 56 | matches | The same run, module on, last format Word |
+The mockups are in the next section.
 
 **Limits.** Under Xvfb the file chooser is that of GTK, not that of the desktop: the folder it proposes inside the Flatpak was not tried. Microsoft Word, Apple Books, Kindle and Thorium were not tried.
 
 **Next step.** 15-D: Manuscript Format, Paperback for KDP and Email Draft to Myself (mockups 73 to 76).
+
+## Milestone 15 mockup check: exporting (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py` in the development container: Xvfb, 1440 x 900, compared by eye. 55 is a build without modules, 56 one with the modules of the bundle. The accent is that of the system, and the book is the synthetic one of the script.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 08 | matches | Judged for Export Chapter… only, which stands alone between Move Down and Move to Darlings. Captured on 2026-12-27, before the dialog, which does not change the menu |
+| 55 | matches | Rows, texts, buttons and order. The note under the list stands a little lower, at the spacing of `AdwPreferencesPage` |
+| 56 | matches | As 55, with More Formats and its three rows; Word, the last format used, is chosen |

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|focus-mode|footnotes|goals|more-exports|page-views|cards,focus-mode,footnotes,goals,more-exports,page-views]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|more-exports|page-views|poetry|cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -60,7 +60,7 @@ EXTERNAL = b"external\n"
 ACTIONS = (
     "win.undo", "win.redo", "win.check-spelling",
     "win.bold", "win.italic", "win.underline",
-    "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+    "win.strike", "win.flush", "win.body-paragraph",
     "win.rename-chapter", "win.page-kind", "win.number-by-part", "win.new-chapter",
     "win.move-chapter-up", "win.move-chapter-down",
     "win.split-chapter", "win.merge-previous", "win.delete-chapter",
@@ -83,6 +83,8 @@ PAGE_LAYOUT = "win.page-layout"
 FOOTNOTE = "win.footnote"
 # In the shortcut table, but the window has them only while Focus Mode is on.
 FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
+# In the shortcut table, but the window has it only while Poetry is on.
+POETRY = "win.poetry"
 # The popover of Goals and Sprints, only in a build with that module.
 GOALS = "win.goals"
 # Actions the keys drive that the shortcut table does not list. A name here
@@ -113,7 +115,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE, GOALS):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE, GOALS, POETRY):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -517,7 +519,7 @@ def view_steps(keys):
 
 # The menu-only actions, reached from the first item of the primary menu.
 MENU_ONLY_ACTIONS = (
-    "win.strike", "win.flush", "win.poetry", "win.body-paragraph",
+    "win.strike", "win.flush", "win.body-paragraph",
     "win.split-chapter", "win.merge-previous", "win.delete-chapter",
 )
 # The entries of the menu that open a dialog, which Escape closes.
@@ -862,9 +864,9 @@ def wait_for_items(report, library, folder, text, action):
     )
 
 
-def author_steps(keys, library, fixture):
+def author_steps(keys, library, features):
     """Placeholders, Darlings and notes with keys alone (NOT-01, NOT-02, NOT-04)."""
-    notes, _, darlings = view_keys(fixture)
+    notes, _, darlings = view_keys("fixture" in features)
     # In a chapter just made, still empty: its popover stays open for the words.
     keys.act("win.new-chapter", "ctrl+shift+t")
     keys.act("win.placeholder", "ctrl+shift+x", "focus note-popover", visible=False)
@@ -891,8 +893,9 @@ def author_steps(keys, library, fixture):
 
     # A note is written in its view, and Undo works there.
     keys.act("win.show-view", notes, "focus notes-page", visible=False)
-    # From the sheet, over the button for the notes of the book, to the note.
-    keys.press("Tab to the page button", "Tab", "focus notes-page")
+    if "chapter-notes" in features:
+        # From the sheet, over the button for the notes of the book, to the note.
+        keys.press("Tab to the page button", "Tab", "focus notes-page")
     keys.press("Tab to the note", "Tab", "focus notes-page", visible=False)
     keys.type("write a note", "Tide")
     wait_for_items(keys.report, library, "notes", "Tide", "a note")
@@ -1070,6 +1073,35 @@ def footnote_steps(keys, library):
     wait_for_items(keys.report, library, "darlings", "Pharos", "a footnote let go")
 
 
+def poetry_steps(keys, library):
+    """A paragraph made verse from the menu, and prose again (EDT-03)."""
+    lines = keys.press(
+        "F10 opens the menu for Poetry", "F10", "focus header-bar", "menu *", visible=False,
+    )
+    for key in menu_keys(last_menu_line(lines, "F10"), POETRY):
+        send_key(key)
+    keys.act(POETRY, "Return", "focus editor", visible=False)
+    wait_for_text(keys.report, library, "| Beta")
+    keys.act("win.undo", "ctrl+z")
+    wait_for_text(keys.report, library, "Beta")
+
+
+def chapter_notes_steps(keys, library, features):
+    """The page of a chapter, then that of the book, and back (NOT-01)."""
+    notes, *_ = view_keys("fixture" in features)
+    keys.act("win.show-view", notes, "focus notes-page", visible=False)
+    keys.press("Tab to the page button", "Tab", "focus notes-page")
+    keys.press("Tab to the note", "Tab", "focus notes-page", visible=False)
+    keys.type("write a note of the chapter", "Tide")
+    wait_for_items(keys.report, library, "notes", "Tide", "a note of the chapter")
+    keys.press("Shift+Tab to the page button", "shift+Tab", "focus notes-page", visible=False)
+    keys.press("Return shows the notes of the book", "Return", visible=False)
+    keys.press("Tab to the note of the book", "Tab", "focus notes-page", visible=False)
+    keys.type("write a note of the book", "Lamp")
+    wait_for_items(keys.report, library, "notes", "Lamp", "a note of the book")
+    keys.act("win.show-view", "ctrl+1", "focus editor", visible=False)
+
+
 def turn_off_module(keys, library, name):
     """Space turns off the module of the first switch in the Features page of Preferences."""
     keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
@@ -1237,7 +1269,7 @@ def writing_part(keys, library, features):
     preferences_steps(keys)
     output_steps(keys)
     view_switch_steps(keys, fixture)
-    author_steps(keys, library, fixture)
+    author_steps(keys, library, features)
     snapshot_steps(keys, library)
     spelling_steps(keys, library)
     find_steps(keys, library)
@@ -1283,6 +1315,20 @@ def footnotes_part(keys, library, _features):
     leave_book(keys)
 
 
+def poetry_part(keys, library, _features):
+    """Verse, from the menu."""
+    open_two_chapters(keys)
+    poetry_steps(keys, library)
+    leave_book(keys)
+
+
+def chapter_notes_part(keys, library, features):
+    """Notes of a chapter and of the book."""
+    open_two_chapters(keys)
+    chapter_notes_steps(keys, library, features)
+    leave_book(keys)
+
+
 def focus_mode_part(keys, library, _features):
     """Writing with the page dimmed and the line held."""
     open_two_chapters(keys)
@@ -1297,6 +1343,8 @@ PARTS = (
     ("structure", structure_part, None),
     ("menus", menus_part, None),
     ("footnotes", footnotes_part, "footnotes"),
+    ("poetry", poetry_part, "poetry"),
+    ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),
     ("page-views", page_views_part, "page-views"),
     ("focus-mode", focus_mode_part, "focus-mode"),
@@ -1568,7 +1616,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS]), sorted([*table, *EXTRA_ACTIONS]))
+        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS, POETRY]), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):

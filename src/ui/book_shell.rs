@@ -24,7 +24,7 @@ use super::book_editor::BookEditor;
 use super::caret_memory::CaretMemory;
 use super::chapter_actions::ChapterActions;
 use super::darling_tools::DarlingTools;
-use super::edit_actions::{EditActions, StepRenderer};
+use super::edit_actions::{EditAction, EditActions, StepRenderer};
 use super::edit_bridge;
 use super::embedded_widgets;
 use super::enter_controller::{self, EnterController};
@@ -495,6 +495,10 @@ fn register_menu_section(host: &MenuHost, slot: &str, section: Section) {
     // Walks the table once; the running order keeps the table order.
     let entries = SHORTCUTS.iter().filter(|entry| entry.section == section);
     for (order, entry) in (0..).zip(entries) {
+        // The module of the look adds this one, at the number it has here.
+        if EditAction::from_full_name(entry.action).is_some_and(EditAction::is_of_a_module) {
+            continue;
+        }
         host.add(slot, table_entry(SHORTCUTS, entry.action, order, false))
             .expect("the main-menu slot exists and the table actions are unique");
     }

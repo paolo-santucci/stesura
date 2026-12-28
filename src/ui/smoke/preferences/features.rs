@@ -86,12 +86,14 @@ fn rig(text: &str) -> Rig {
 /// A build without modules offers no page (FR-17).
 #[cfg(not(any(
     feature = "cards",
+    feature = "chapter-notes",
     feature = "fixture",
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
     feature = "more-exports",
-    feature = "page-views"
+    feature = "page-views",
+    feature = "poetry"
 )))]
 fn no_module_no_page() {
     let rig = rig(WITH_UNKNOWN);
@@ -105,12 +107,14 @@ fn no_module_no_page() {
 pub(super) fn run() {
     #[cfg(not(any(
         feature = "cards",
+        feature = "chapter-notes",
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
         feature = "more-exports",
-        feature = "page-views"
+        feature = "page-views",
+        feature = "poetry"
     )))]
     no_module_no_page();
     #[cfg(feature = "fixture")]
@@ -164,7 +168,9 @@ mod with_module {
             assert_eq!(row.title(), descriptor.label);
             assert_eq!(row.subtitle().as_deref(), Some(descriptor.description));
             assert!(!row.title().is_empty(), "the accessible name is the title");
-            assert!(!row.is_active(), "every feature starts off");
+            // This library is from before the switches of the two that it had (OPT-01).
+            let was_there = ["chapter-notes", "poetry"].contains(&descriptor.id);
+            assert_eq!(row.is_active(), was_there, "{}", descriptor.id);
             assert_ne!(row.title(), "All Features");
             assert!(!row.title().contains("zz-"), "no row for an unknown id");
         }

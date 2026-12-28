@@ -749,6 +749,7 @@ MODULES = {
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
     MORE_EXPORTS: ("more-exports",),
+    "14": ("chapter-notes",),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
 }
@@ -842,7 +843,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,focus-mode,footnotes,goals,more-exports,page-views, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

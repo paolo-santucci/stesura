@@ -12,7 +12,8 @@
     "--socket=wayland",
     "--socket=fallback-x11",
     "--share=ipc",
-    "--filesystem=xdg-documents/Stesura:create"
+    "--filesystem=xdg-documents/Stesura:create",
+    "--filesystem=xdg-run/speech-dispatcher:ro"
   ],
   "build-options": {
     "append-path": "/usr/lib/sdk/rust-stable/bin",

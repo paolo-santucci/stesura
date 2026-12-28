@@ -162,9 +162,11 @@ impl Composition {
                     }
                     let alignment = paragraph.style().alignment_on(chapter.kind(), book);
                     // Lines in the middle or at the right edge have no place for one.
-                    let opening = Some(paragraph.content())
-                        .filter(|_| alignment.takes_indent())
-                        .and_then(|content| opening(content, alignment, drop_cap));
+                    let opening = if alignment.takes_indent() {
+                        opening(paragraph.content(), alignment, drop_cap)
+                    } else {
+                        None
+                    };
                     drop_cap = DropCap::Off;
                     let is_flush = opens || paragraph.style() == ParagraphStyle::Flush;
                     // A centred page says so once, around all its text.

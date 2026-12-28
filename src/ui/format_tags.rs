@@ -21,8 +21,8 @@ use stesura_core::manuscript::{
 
 use super::chapter_heads::head_reserve;
 use super::page_theme::{
-    clamp_zoom, search_hit_look, PageTheme, BOX_EDGE, BOX_EM, BOX_LINE_EM, BOX_MARGIN_EM,
-    BOX_PAD_X, BOX_PAD_Y,
+    clamp_zoom, search_hit_look, selection_colour, PageTheme, BOX_EDGE, BOX_EM, BOX_LINE_EM,
+    BOX_MARGIN_EM, BOX_PAD_X, BOX_PAD_Y,
 };
 
 /// Tag of a body paragraph that opens a chapter or a scene: no indent.
@@ -70,6 +70,10 @@ pub(super) const STRIKE: &str = "strike";
 /// Tag of a misspelled word (`mark.spelling`). It belongs to `page_spelling` and
 /// never comes from a layout.
 pub(super) const SPELLING: &str = "spelling";
+
+/// Tag of the sentence a voice is reading, in the colour of a selection. It belongs to
+/// `read_aloud` and never comes from a layout.
+pub(super) const READING: &str = "reading";
 
 /// Tags of the hits of a search and of the hit the author is at
 /// (`mark.search-hit`). They belong to `find_marks` and never come from a layout.
@@ -345,9 +349,12 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     }
 }
 
-/// Gives the hits of a search in `table` the colours of `theme` and of the system
+/// Gives the sentence being read and the hits of a search in `table` the colours of `theme` and of the system
 /// accent, which can change while the table is in use.
 pub(super) fn apply_search_look(table: &gtk::TextTagTable, theme: &PageTheme) {
+    if let Some(tag) = table.lookup(READING) {
+        tag.set_background_rgba(Some(&selection_colour(theme, true)));
+    }
     for (name, current) in [(SEARCH_HIT, false), (SEARCH_CURRENT, true)] {
         if let Some(tag) = table.lookup(name) {
             let look = search_hit_look(theme, current);
@@ -456,7 +463,7 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .build(),
     );
     // Over every colour of the text, the hit the author is at over the others.
-    for name in [SEARCH_HIT, SEARCH_CURRENT] {
+    for name in [READING, SEARCH_HIT, SEARCH_CURRENT] {
         table.add(&gtk::TextTag::builder().name(name).build());
     }
     apply_search_look(&table, theme);

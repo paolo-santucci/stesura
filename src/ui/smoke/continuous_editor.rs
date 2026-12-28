@@ -1746,7 +1746,13 @@ fn shortcuts_and_actions(app: &adw::Application) {
     for entry in SHORTCUTS.iter() {
         let name = entry.action.strip_prefix("win.").expect("a window action");
         // An optional module adds its actions when it is turned on, and here it is off.
-        let is_of_a_module = ["focus-mode", "poetry", "typewriter-scrolling"].contains(&name);
+        let is_of_a_module = [
+            "focus-mode",
+            "poetry",
+            "poetry-paragraph",
+            "typewriter-scrolling",
+        ]
+        .contains(&name);
         assert_eq!(
             rig.window.lookup_action(name).is_some(),
             !is_of_a_module,

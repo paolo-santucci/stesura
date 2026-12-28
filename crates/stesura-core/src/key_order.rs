@@ -8,6 +8,8 @@
 pub enum Stage {
     /// A composition of the input method takes every key until it ends.
     InputMethod,
+    /// Esc, while a voice reads the text aloud.
+    ReadAloud,
     /// The Vim keys, which take every key but in insert mode.
     Vim,
     /// The block of the caret: a LitRPG box, a line of a screenplay.

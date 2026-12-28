@@ -5,34 +5,14 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Once;
 
 use adw::prelude::*;
-use gtk::gio;
+use gtk::glib;
 
-/// The header of a group is only a line, and the first group has none: the space that
-/// libadwaita keeps there is for a title.
-const STYLE: &str =
-    "popover list header.group-line, popover listview header.group-line { padding: 6px 0; }
-popover list header.group-line.first, popover listview header.group-line.first { padding: 0; }";
+use super::style;
 
-static STYLED: Once = Once::new();
-
-/// Gives the style to the display, once.
-fn install_style() {
-    let Some(display) = gtk::gdk::Display::default() else {
-        return;
-    };
-    STYLED.call_once(|| {
-        let provider = gtk::CssProvider::new();
-        provider.load_from_string(STYLE);
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-    });
-}
+/// The class of an entry that starts a group, and of its row in the list.
+const GROUP_START: &str = "group-start";
 
 /// One entry of a list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,42 +25,37 @@ pub(in crate::ui) struct ListEntry {
 /// The list of one [`adw::ComboRow`]. Cloning shares it.
 #[derive(Clone)]
 pub(in crate::ui) struct ChoiceList {
-    groups: gio::ListStore,
+    row: glib::WeakRef<adw::ComboRow>,
     /// The entries of every group, in the order of the list.
-    entries: Rc<RefCell<Vec<ListEntry>>>,
+    groups: Rc<RefCell<Vec<Vec<ListEntry>>>>,
 }
 
 impl ChoiceList {
     /// Gives `row` an empty list.
     pub(in crate::ui) fn on(row: &adw::ComboRow) -> Self {
-        install_style();
-        let groups = gio::ListStore::new::<gtk::StringList>();
-        let entries = Rc::new(RefCell::new(Vec::new()));
+        style::install();
+        let groups = Rc::new(RefCell::new(Vec::new()));
         row.set_expression(Some(gtk::PropertyExpression::new(
             gtk::StringObject::static_type(),
             gtk::Expression::NONE,
             "string",
         )));
-        row.set_list_factory(Some(&entry_factory(row, &entries)));
-        row.set_header_factory(Some(&line_factory()));
-        // A flattened list has a section for each of its groups.
-        row.set_model(Some(&gtk::FlattenListModel::new(Some(groups.clone()))));
-        Self { groups, entries }
+        row.set_list_factory(Some(&entry_factory(row, &groups)));
+        Self {
+            row: row.downgrade(),
+            groups,
+        }
     }
 
     /// Shows `groups`. The row then has its first entry selected.
     pub(in crate::ui) fn show(&self, groups: &[Vec<ListEntry>]) {
-        // The rows read their notes as soon as the model changes.
-        self.entries.replace(groups.concat());
-        let lists: Vec<gtk::StringList> = groups
-            .iter()
-            .filter(|group| !group.is_empty())
-            .map(|group| {
-                let names: Vec<&str> = group.iter().map(|entry| entry.name.as_str()).collect();
-                gtk::StringList::new(&names)
-            })
-            .collect();
-        self.groups.splice(0, self.groups.n_items(), &lists);
+        // The rows read their entries as soon as the model changes.
+        self.groups.replace(groups.to_vec());
+        let entries = groups.iter().flatten();
+        let names: Vec<&str> = entries.map(|entry| entry.name.as_str()).collect();
+        if let Some(row) = self.row.upgrade() {
+            row.set_model(Some(&gtk::StringList::new(&names)));
+        }
     }
 }
 
@@ -108,10 +83,11 @@ impl EntryFace {
 /// Draws an entry: its name, its note, and a mark on the chosen one.
 fn entry_factory(
     row: &adw::ComboRow,
-    entries: &Rc<RefCell<Vec<ListEntry>>>,
+    groups: &Rc<RefCell<Vec<Vec<ListEntry>>>>,
 ) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
+    let weak = row.downgrade();
+    factory.connect_setup(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
@@ -135,9 +111,22 @@ fn entry_factory(
         let face = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         face.append(&words);
         face.append(&gtk::Image::from_icon_name("object-select-symbolic"));
+        face.connect_map(|face| mark_row(face.upcast_ref()));
         item.set_child(Some(&face));
+        if let Some(row) = weak.upgrade() {
+            // Ends with the item, which the list makes and drops as it likes.
+            row.connect_closure(
+                "notify::selected-item",
+                false,
+                glib::closure_local!(
+                    #[watch]
+                    item,
+                    move |row: &adw::ComboRow, _: &glib::ParamSpec| mark_chosen(row, item)
+                ),
+            );
+        }
     });
-    let (weak, entries) = (row.downgrade(), Rc::clone(entries));
+    let (weak, groups) = (row.downgrade(), Rc::clone(groups));
     factory.connect_bind(move |_, item| {
         let (Some(item), Some(row)) = (item.downcast_ref::<gtk::ListItem>(), weak.upgrade()) else {
             return;
@@ -145,46 +134,54 @@ fn entry_factory(
         let Some(face) = EntryFace::of(item) else {
             return;
         };
-        let entries = entries.borrow();
+        let groups = groups.borrow();
         // A search shows a part of the list, so the entry is found by its name.
         let shown = item.item().and_downcast::<gtk::StringObject>();
         let shown = shown.map(|shown| shown.string());
-        let entry = entries
-            .iter()
-            .find(|entry| Some(entry.name.as_str()) == shown.as_deref());
+        let is_shown = |entry: &ListEntry| Some(entry.name.as_str()) == shown.as_deref();
+        let entry = groups.iter().flatten().find(|entry| is_shown(entry));
+        let starts = |group: &Vec<ListEntry>| group.first().is_some_and(is_shown);
+        let starts_group = item.position() > 0 && groups.iter().any(starts);
+        if let Some(face) = item.child() {
+            if starts_group {
+                face.add_css_class(GROUP_START);
+            } else {
+                face.remove_css_class(GROUP_START);
+            }
+            mark_row(&face);
+        }
         face.name.set_label(entry.map_or("", |entry| &entry.name));
         let note = entry.and_then(|entry| entry.note.as_deref());
         face.note.set_label(note.unwrap_or(""));
         face.note.set_visible(note.is_some());
-        let chosen = row.selected_item().and_downcast::<gtk::StringObject>();
-        let is_chosen = chosen.map(|chosen| chosen.string()) == shown;
-        face.check.set_opacity(if is_chosen { 1.0 } else { 0.0 });
+        mark_chosen(&row, item);
     });
     factory
 }
 
-/// Draws the line between two groups; the first group has none.
-fn line_factory() -> gtk::SignalListItemFactory {
-    let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, header| {
-        if let Some(header) = header.downcast_ref::<gtk::ListHeader>() {
-            header.set_child(Some(&gtk::Separator::new(gtk::Orientation::Horizontal)));
-        }
-    });
-    factory.connect_bind(|_, header| {
-        let header: Option<&gtk::ListHeader> = header.downcast_ref();
-        if let Some((header, line)) = header.and_then(|it| Some((it, it.child()?))) {
-            let is_first = header.start() == 0;
-            line.set_visible(!is_first);
-            if let Some(space) = line.parent() {
-                space.add_css_class("group-line");
-                if is_first {
-                    space.add_css_class("first");
-                } else {
-                    space.remove_css_class("first");
-                }
-            }
-        }
-    });
-    factory
+/// Gives the row around `face` the line over a group, or takes it away.
+///
+/// GTK binds an entry before its row has an owner. The Rust binding takes ownership of
+/// such a widget when it is asked for, and frees it afterwards, which crashes GTK. So the
+/// row is only touched while it is on screen.
+fn mark_row(face: &gtk::Widget) {
+    if !face.is_mapped() {
+        return;
+    }
+    let Some(row) = face.parent() else {
+        return;
+    };
+    if face.has_css_class(GROUP_START) {
+        row.add_css_class(GROUP_START);
+    } else {
+        row.remove_css_class(GROUP_START);
+    }
+}
+
+/// Shows the mark of the entry in `item` when `row` has it chosen.
+fn mark_chosen(row: &adw::ComboRow, item: &gtk::ListItem) {
+    if let Some(face) = EntryFace::of(item) {
+        let is_chosen = item.item().is_some() && item.item() == row.selected_item();
+        face.check.set_opacity(if is_chosen { 1.0 } else { 0.0 });
+    }
 }

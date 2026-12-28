@@ -14,7 +14,7 @@ use super::view::PagedView;
 use crate::ui::block_caret;
 use crate::ui::box_frame;
 use crate::ui::break_marks;
-use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
+use crate::ui::format_tags::{READING, SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::manuscript_view::{gdk_colour, paint_sheet};
 use crate::ui::page_theme::{self, Color, PageTheme, BODY_LINE_HEIGHT, BOX_EDGE, BOX_PAD_Y};
 use crate::ui::sheet_geometry::SheetRect;
@@ -259,6 +259,11 @@ impl PagedView {
             for (from, to) in selected_spans(piece, line, &selected, right) {
                 snapshot.append_color(&colour, &rect(from, y, to - from, height));
             }
+        }
+        // The sentence being read looks selected, wherever the focus is.
+        let read = page_theme::selection_colour(theme, true);
+        for ((from, to), (y, height)) in self.tagged_spans(READING, piece, start, 0) {
+            snapshot.append_color(&read, &rect(from, y, to - from, height));
         }
         // The large initial has a mark of its own size, not that of its first line.
         let initial = piece.set.initial.as_ref();

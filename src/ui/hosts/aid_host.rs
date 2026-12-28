@@ -32,6 +32,8 @@ pub(in crate::ui) struct AidContext {
     pub(in crate::ui) looks: LookStore,
     /// Presents a toast in the window.
     pub(in crate::ui) show_toast: Rc<dyn Fn(&adw::Toast)>,
+    /// What lies over the desk, for a control of the aid at its edge.
+    pub(in crate::ui) desk: gtk::Overlay,
     /// Shows the name of the mode of the keys in the corner, for `None` no more, and
     /// tells it to the screen reader.
     pub(in crate::ui) show_mode: ShowMode,

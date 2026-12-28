@@ -8,6 +8,8 @@
 pub mod calendar;
 pub mod comparison;
 pub mod cover;
+#[cfg(feature = "read-aloud")]
+pub mod dictionary;
 mod document;
 pub mod editing_session;
 mod error;
@@ -26,8 +28,10 @@ pub mod page_look;
 pub mod page_style;
 pub mod pasted_outline;
 pub mod progress;
-#[cfg(any(feature = "focus-mode", feature = "vim-keys"))]
+#[cfg(any(feature = "focus-mode", feature = "read-aloud", feature = "vim-keys"))]
 pub mod sentence;
+#[cfg(feature = "read-aloud")]
+pub mod speech;
 pub mod spelling;
 pub mod storage;
 #[cfg(test)]

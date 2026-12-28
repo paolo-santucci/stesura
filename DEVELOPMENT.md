@@ -3464,3 +3464,56 @@ Requirement IDs: IMP-02, IMP-01 (Word), part of FR-34. **Implemented and reachab
 | 52 | matches | Import Chapters… after Export… |
 | 53 | matches | Header, Place After, the picture left out, three pages with numbers, sections and words |
 | 54 | matches | The first chapter imported is open with the caret at its start; toast "3 chapters imported" with Undo |
+
+## Milestone 14, wave 14-2: alignment, other fonts, Look Up, reading aloud and their preferences (2026-12-28)
+
+Requirement IDs: EDT-03, EDT-04, EDT-05, LNG-01 (the choice), LNG-07, PKG-06, OPT-02, MOD-01 to MOD-07. This closes wave 14-2 and builds the choice of the interface language of 15-E. **Implemented and reachable:** all that follows. **Not implemented:** the other fifteen languages of 15-E.
+
+**Alignment and Other Fonts.** Cargo feature `alignment-fonts`, off at first.
+- Format has two rows of four icons, Align Paragraph and Align All Prose; the second is one Undo step for the whole book, with a toast. The file keeps `[Beta]{.right}`, as `docs/FILE-FORMAT.md` says, and is drawn with the module on or off.
+- Body Font ends with "Other Font…", which opens the font list of GTK. The library keeps `installed:<Family>` in `page.toml`, and the PDF embeds that font. A family that is missing says "Not installed on this computer".
+
+**Read Aloud and Look Up.** Cargo feature `read-aloud`, off at first.
+- The menu of the text has Look Up "word", which opens Wiktionary in the language of the book in the browser, and Read Aloud From Here. A bar with Stop stays while the voice reads, the sentence is marked, and the page follows it when the author was looking at it. Without a voice for the language a toast says so.
+- The voice is Speech Dispatcher, spoken to over its socket (`speech` in the core); no dependency was added. The settings are of the computer: `speech.toml`.
+
+**Preferences.** General begins with Language and Interface Size, then Spelling, Reading Aloud and Look Up; the last two are there only with the module. The language is kept in `interface.toml` and appears at the next start.
+
+**Poetry.** Ctrl+Shift+Enter starts a paragraph inside the poem, which PR 100 had left out.
+
+**Decisions assumed** (reversible).
+- Look Up opens the search address of Wiktionary, which goes to the word when it has a page.
+- The voice does not say the titles of the chapters. Escape stops it from the page, Stop from anywhere.
+- A new book takes the language of the interface.
+- A paragraph of verse without letters cannot be kept in the file, so it looks like prose until its first letter.
+- The Flatpak may now reach the socket of Speech Dispatcher (`--filesystem=xdg-run/speech-dispatcher:ro`), without which LNG-07 cannot work there. It is the only new permission.
+
+**Two crashes found and corrected before publishing.** The list of the voices and of the fonts could stop the application: one because a row was asked for its owner before it had one, the other because the list was replaced while the author was choosing from it. The debugger showed the second in `g_object_notify_by_pspec`. It does not happen every time, so the new step of the keyboard smoke that chooses another font can also pass on the code with the fault.
+
+**Evidence.** Development container, debug builds, synthetic data.
+- 493 application and 1,492 core unit tests with the default features, 564 and 1,536 with all twelve modules; Clippy with `-D warnings` for the default, all modules, each module touched and the fixture; rustfmt; the licence inventory; the Python contract tests.
+- The application smoke in five builds: no module, all of them, Poetry, Alignment and Other Fonts, Read Aloud. The keyboard smoke with no module, with all of them and with Read Aloud. The last two features have CI jobs of their own.
+- `tests/check_pdf.py` has a fourth book, in Liberation Serif, which Stesura does not carry: the font is embedded and the preview is the same.
+- The real Speech Dispatcher 0.12 was spoken to with the example `read_aloud` of the core: 131 voices, and the beginning and the end of each sentence. No sound was heard. The smokes use `tests/speech_service.py`, a service that answers in its place.
+- CI is on the pull request.
+
+**Limits.** Not tried on real GNOME, on Wayland, with Orca, in the Flatpak or with audible sound.
+
+**Next step.** 15-E: the fifteen other languages and their dictionaries, when the strings of the screenplay are final.
+
+**Diagnostica GitHub.** 2026-12-28, started by the owner's request. Reading of branches, pull requests and job logs worked with `gh api`. Base verified: `2fff75a`. Publishing: branch `claude/project-thread-g0rkk3` and a draft pull request; the merge waits for the owner.
+
+## Milestone 15 mockup check: alignment, fonts and reading aloud (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 57,58,59,60,61,62,63,84` on a debug build with every module, in the development container: Xvfb, 1440 x 900, dark style, Paper, compared by eye. The voices are those of `tests/speech_service.py`. The accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 57 | CANON GAP | The two rows, their places and the icons. The icons are joined toggles under an indented heading. Decision: 2026-12-28, assumed (bible 6.10) |
+| 58 | matches | The prose aligned left, the toast with Undo |
+| 59 | matches | Names, the line, the font of the computer with its note, Other Font…. The names of the fonts are written in full |
+| 60 | CANON GAP | The two entries and their words. The entries that GTK puts in every text menu stay above them. Decision: 2026-12-28, assumed (bible 6.10) |
+| 61 | matches | The bar, Stop and the marked sentence, which has the selection colour of the system |
+| 62 | CANON GAP | Groups, rows and words. Below them General also has Books and Backups, which the mockup leaves out, and Dictionary has no arrow because it has one entry. Decision: 2026-12-28, assumed (bible 6.10) |
+| 63 | CANON GAP | Follow System, the line, the languages and the note. Two languages and not seventeen, until 15-E; the search says "Search". Decision: 2026-12-28, assumed (bible 6.10) |
+| 84 | matches | The toast "No voice for English on this computer" |

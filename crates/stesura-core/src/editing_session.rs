@@ -50,6 +50,7 @@ mod span_map;
 mod structure;
 mod typing_help;
 mod user_action;
+mod verse;
 pub use arrange::{Arranged, Card, CardPlace};
 pub use boundary::{BoundaryKey, BoundaryOutcome, BoundaryRefusal};
 pub use change_report::{ChangeReport, ChapterChange, HistoryStep, NotePlace, NoteSubject, Place};

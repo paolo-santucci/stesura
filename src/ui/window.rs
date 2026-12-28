@@ -128,7 +128,13 @@ pub(super) fn build_window_with(
         preferences: build_preferences(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
-            general_context(&library, (&looks, &device), &toasts, weak.clone()),
+            general_context(
+                &library,
+                (&looks, &device),
+                &toasts,
+                &features,
+                weak.clone(),
+            ),
             page_context(&looks, &toasts, &features),
             shortcuts_source(&window, weak.clone()),
         ),
@@ -209,6 +215,11 @@ fn general_context(
     library: &Library,
     (looks, device): (&LookStore, &DeviceSettings),
     toasts: &adw::ToastOverlay,
+    #[cfg_attr(
+        not(feature = "read-aloud"),
+        allow(unused_variables, reason = "only a module has groups on this page")
+    )]
+    features: &Rc<FeatureState>,
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
@@ -228,6 +239,11 @@ fn general_context(
             }
         }),
         backups: Rc::new(move || owner.upgrade()?.backups.borrow().clone()),
+        #[cfg(feature = "read-aloud")]
+        reads_aloud: {
+            let features = Rc::clone(features);
+            Rc::new(move || features.enabled("read-aloud"))
+        },
     }
 }
 

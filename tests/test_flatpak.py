@@ -67,6 +67,8 @@ class FlatpakTests(unittest.TestCase):
         self.assertEqual(set(self.manifest["finish-args"]), {
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
             "--filesystem=xdg-documents/Stesura:create",
+            # The socket of the speech service of the computer (LNG-07).
+            "--filesystem=xdg-run/speech-dispatcher:ro",
         })
 
     def test_runtime_version(self):
@@ -87,6 +89,8 @@ class FlatpakTests(unittest.TestCase):
         self.assertEqual(self.manifest["finish-args"], [
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
             "--filesystem=xdg-documents/Stesura:create",
+            # The socket of the speech service of the computer (LNG-07).
+            "--filesystem=xdg-run/speech-dispatcher:ro",
         ])
 
     def test_build_commands_are_pinned(self):

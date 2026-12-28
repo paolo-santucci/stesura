@@ -39,6 +39,7 @@ mod chapter_notes;
 mod chapter_registry;
 mod chrome_dimming;
 mod close_guard;
+mod context_word;
 mod corner_status;
 mod cover;
 mod cut_date;
@@ -80,8 +81,11 @@ mod go_to_place;
 mod goals;
 mod hosts;
 mod i18n;
+mod interface_language;
 mod interface_size;
 mod key_caps;
+#[cfg(feature = "read-aloud")]
+mod language_name;
 mod layout_memory;
 mod library_dir;
 mod library_folder;
@@ -130,6 +134,8 @@ mod poetry;
 mod preferences;
 mod preview_dialog;
 mod project_window;
+#[cfg(feature = "read-aloud")]
+mod read_aloud;
 mod rename_popover;
 mod return_to_text;
 mod save_banner;

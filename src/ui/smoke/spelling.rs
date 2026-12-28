@@ -8,8 +8,9 @@ use gtk::gio;
 
 use super::continuous_editor::{
     act, action_enabled, assert_agree, assert_no_toolkit_warnings, buffer_text, commit,
-    descendants, place_caret, select, settle, wait_until, Rig,
+    place_caret, select, settle, wait_until, Rig,
 };
+use super::page_look::choice_rows;
 use crate::ui::book_editor::BookEditor;
 use crate::ui::format_tags::{BOLD, SPELLING};
 use crate::ui::spelling_tools::SpellingTools;
@@ -236,10 +237,8 @@ fn language(app: &adw::Application) {
     act(&rig.window, "preferences");
     let row = || {
         let dialog = rig.window.visible_dialog().expect("Preferences");
-        descendants(dialog.upcast_ref())
-            .into_iter()
-            .find_map(|widget| widget.downcast::<adw::ComboRow>().ok())
-            .expect("the language row")
+        // The first is the language of the interface.
+        choice_rows(&dialog, &gettext("Language")).remove(1)
     };
     wait_until("Preferences", || rig.window.visible_dialog().is_some());
     assert_eq!(row().selected(), 0, "the language of the book at first");

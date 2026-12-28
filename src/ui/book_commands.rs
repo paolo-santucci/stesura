@@ -11,6 +11,8 @@ use gtk::prelude::*;
 use stesura_core::editing_session::{
     BlockLook, EditOutcome, EditingSession, FormatRequest, StructuralRequest,
 };
+#[cfg(feature = "poetry")]
+use stesura_core::manuscript::BlockLayout;
 use stesura_core::manuscript::{Alignment, Position};
 use stesura_core::Result;
 
@@ -39,8 +41,8 @@ impl BookCommands {
     /// Runs `edit` at the caret and shows its outcome; `false` when it changed nothing.
     /// A refusal is told as a toast.
     #[cfg_attr(
-        not(feature = "litrpg"),
-        allow(dead_code, reason = "only the LitRPG boxes ask for it")
+        not(any(feature = "litrpg", feature = "poetry")),
+        allow(dead_code, reason = "only modules ask for it")
     )]
     pub(super) fn edit(
         &self,
@@ -161,6 +163,20 @@ impl BookCommands {
         Some(session.manuscript().alignment())
     }
 
+    /// The line of the caret and its place in its chapter; `None` while a call holds the
+    /// book.
+    #[cfg(feature = "poetry")]
+    pub(super) fn caret_line(&self) -> Option<(BlockLayout, usize)> {
+        let editor = self.editor.upgrade()?;
+        let place = page_place::caret(&editor)?;
+        let session = editor.session().try_borrow().ok()?;
+        let layout = session.manuscript().chapter_layout(place.chapter).ok()?;
+        // The lines are in order and one separator apart.
+        let mut lines = layout.blocks.into_iter();
+        let line = lines.find(|line| place.offset <= line.range.end)?;
+        Some((line, place.offset))
+    }
+
     /// Whether the caret is in a line of a LitRPG box, as the page shows it now.
     #[cfg_attr(
         not(feature = "litrpg"),
@@ -191,7 +207,7 @@ impl BookCommands {
 
     /// Whether the Manuscript is the view on screen.
     #[cfg_attr(
-        not(any(feature = "alignment-fonts", feature = "litrpg")),
+        not(any(feature = "alignment-fonts", feature = "litrpg", feature = "poetry")),
         allow(dead_code, reason = "only modules ask for it")
     )]
     pub(super) fn shows_manuscript(&self) -> bool {
@@ -202,7 +218,7 @@ impl BookCommands {
     /// Calls `listener` when what the page shows of the book may have changed, for as
     /// long as `owner` lives.
     #[cfg_attr(
-        not(any(feature = "alignment-fonts", feature = "litrpg")),
+        not(any(feature = "alignment-fonts", feature = "litrpg", feature = "poetry")),
         allow(dead_code, reason = "only modules ask for it")
     )]
     pub(super) fn connect_refreshed<T: 'static>(

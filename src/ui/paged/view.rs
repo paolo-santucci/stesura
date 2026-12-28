@@ -40,7 +40,7 @@ use super::geometry::{reveal, Area, Desk, PageSize, Spread, SHEET_GAP};
 use super::sketches::SketchWidgets;
 use super::typeset::Typesetter;
 use crate::ui::chapter_label::Heading;
-use crate::ui::format_tags::{SEARCH_CURRENT, SEARCH_HIT, SPELLING};
+use crate::ui::format_tags::{READING, SEARCH_CURRENT, SEARCH_HIT, SPELLING};
 use crate::ui::hosts::page_host::PageText;
 use crate::ui::look;
 use crate::ui::page_glide::{PageGlide, Travel};
@@ -1136,7 +1136,7 @@ fn configure(slot: &RefCell<Option<gtk::Adjustment>>, value: f64, upper: f64, pa
 /// Whether `tag` is one that the pages paint from the buffer: a misspelled word or
 /// a hit of a search.
 fn is_painted(tag: &gtk::TextTag) -> bool {
-    let painted = [SPELLING, SEARCH_HIT, SEARCH_CURRENT];
+    let painted = [READING, SPELLING, SEARCH_HIT, SEARCH_CURRENT];
     tag.name()
         .is_some_and(|name| painted.contains(&name.as_str()))
 }

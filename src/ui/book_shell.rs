@@ -255,6 +255,7 @@ impl BookShell {
             window: window.clone(),
             looks,
             show_toast: Rc::clone(&show_toast),
+            desk: editor.page().project.desk().clone(),
             show_mode: show_mode(editor),
         });
         register_menu_section(&hosts.main_menu, "format", Section::Format);

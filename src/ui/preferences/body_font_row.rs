@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::{gio, pango};
+use gtk::{gio, glib, pango};
 use stesura_core::page_style::{BodyFont, InstalledFont};
 
 use super::choice_list::{ChoiceList, ListEntry};
@@ -108,6 +108,18 @@ impl BodyFontRow {
         self.is_showing.set(false);
     }
 
+    /// Shows the list again once the choice is done, and then runs `after`. The list that
+    /// the author chose from is still at work until then, and must keep its entries.
+    fn show_later(self: &Rc<Self>, after: impl Fn(&Rc<Self>) + 'static) {
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            if let Some(fonts) = weak.upgrade() {
+                fonts.show();
+                after(&fonts);
+            }
+        });
+    }
+
     fn note(&self, font: InstalledFont) -> String {
         if is_installed(&self.row, font.family()) {
             gettext("Installed on this computer")
@@ -125,13 +137,12 @@ impl BodyFontRow {
         match self.fonts().get(place) {
             Some(font) => {
                 if self.setting.choose(*font, &self.show_toast) != *font {
-                    self.show();
+                    self.show_later(|_| ());
                 }
             }
             None => {
                 // The row names the font in use while the author looks for another.
-                self.show();
-                self.ask();
+                self.show_later(Self::ask);
             }
         }
     }

@@ -111,7 +111,7 @@ impl EditingSession {
         self.record_page(edited, caret, caret, change)
     }
 
-    fn page_at(&self, at: Position) -> Result<&Arc<ChapterDocument>> {
+    pub(super) fn page_at(&self, at: Position) -> Result<&Arc<ChapterDocument>> {
         let mut chapters = self.live.chapters().iter();
         chapters
             .find(|chapter| chapter.id() == at.chapter)
@@ -119,7 +119,7 @@ impl EditingSession {
     }
 
     /// Puts `edited` in the place of its chapter as one closed history entry.
-    fn record_page(
+    pub(super) fn record_page(
         &mut self,
         edited: ChapterDocument,
         before: Position,
@@ -134,7 +134,7 @@ impl EditingSession {
 }
 
 /// The line of the chapter that holds `at`.
-fn line_at(blocks: &[BlockLayout], at: Position) -> Result<&BlockLayout> {
+pub(super) fn line_at(blocks: &[BlockLayout], at: Position) -> Result<&BlockLayout> {
     // The blocks are in order and one separator apart, so the first one that ends at
     // or after the offset holds it.
     blocks

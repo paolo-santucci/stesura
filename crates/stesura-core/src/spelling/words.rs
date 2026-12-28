@@ -46,6 +46,15 @@ pub(super) fn words(text: &[char]) -> Vec<Range<usize>> {
     found
 }
 
+/// The word of `text` at `offset`, in characters. A place at the end of a word belongs
+/// to it.
+#[cfg(feature = "read-aloud")]
+pub(crate) fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
+    let text: Vec<char> = text.chars().collect();
+    let mut words = words(&text).into_iter();
+    words.find(|word| word.start <= offset && offset <= word.end)
+}
+
 /// `word` as the dictionaries spell it: composed accents, the apostrophe and
 /// the hyphen of the keyboard, no soft hyphens. The text itself is not changed.
 pub(super) fn lookup_form(word: &[char]) -> String {

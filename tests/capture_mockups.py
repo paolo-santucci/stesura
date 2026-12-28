@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keyboard_smoke  # noqa: E402
 from keyboard_smoke import send_key, xdotool  # noqa: E402
 import mockup_capture  # noqa: E402
+import speech_service  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 XWD_HEADER_WORDS = 25
@@ -510,6 +511,13 @@ def drawn_rectangle(book):
     hold_drag(*RECTANGLE)
 
 
+# In the window of mockups 60 to 63 and 84: words of the page, and a row of Preferences.
+BREAKWATER = (780, 636)
+FAULT = (570, 606)
+NAME = (1001, 666)
+INTERFACE_LANGUAGE = (900, 185)
+
+
 def click(point, button):
     xdotool("mousemove", *map(str, point), "click", button)
     time.sleep(SETTLE)
@@ -846,6 +854,30 @@ def body_fonts(_book):
     click(BODY_FONT, "1")
 
 
+def word_menu(_book):
+    """The context menu of a selected word."""
+    manuscript(False, False)
+    xdotool("mousemove", *map(str, BREAKWATER), "click", "--repeat", "2", "--delay", "80", "1")
+    time.sleep(SETTLE)
+    click(BREAKWATER, "3")
+    press("Up", "Up")
+
+
+def read_aloud_from(point):
+    """Read Aloud From Here, on the word at `point`."""
+    manuscript(False, False)
+    click(point, "1")
+    # The menu opens on its first entry, and this one is the last.
+    press("shift+F10", "Up", "Return")
+    rest_pointer()
+
+
+def interface_languages(_book):
+    """The list of the languages of the interface."""
+    preferences_page(0)
+    click(INTERFACE_LANGUAGE, "1")
+
+
 def write(text):
     """Types `text` at the caret."""
     xdotool("type", "--clearmodifiers", "--delay", "30", text)
@@ -947,6 +979,11 @@ STATES = {
     "57": in_format_menu,
     "58": all_prose_left,
     "59": body_fonts,
+    "60": word_menu,
+    "61": lambda _book: read_aloud_from(FAULT),
+    "62": lambda _book: preferences_page(0),
+    "63": interface_languages,
+    "84": lambda _book: read_aloud_from(NAME),
 }
 
 
@@ -995,6 +1032,17 @@ LITRPG = ("36", "37")
 VIM = ("38", "39", "46", "47")
 # The mockups of the alignment and of the other fonts.
 ALIGNMENT = ("57", "58", "59")
+# The mockups of Look Up, reading aloud and the General page; those with a voice.
+READ_ALOUD = ("60", "61", "62", "63", "84")
+VOICES = ("61", "62", "63")
+# The voice of mockup 62.
+CHOSEN_VOICE = """schema_version = 1
+
+[voice]
+module = "check"
+name = "Giulia"
+language = "it"
+"""
 # The mockup with More Exports, and the format of the last export.
 MORE_EXPORTS = "56"
 # The mockups of Import Chapters….
@@ -1010,6 +1058,7 @@ MODULES = {
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
     **dict.fromkeys(ALIGNMENT, ("goals", "poetry", "alignment-fonts")),
+    **dict.fromkeys(READ_ALOUD, ("goals", "read-aloud")),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
 }
@@ -1073,15 +1122,22 @@ def capture(number, binary, output, display, framebuffer):
             (config / "stesura-development" / "export.toml").write_text(
                 f'schema_version = 1\nformat = "{LAST_EXPORT}"\n', encoding="utf-8"
             )
+        if number in ("62", "63"):
+            (config / "stesura-development" / "speech.toml").write_text(CHOSEN_VOICE, encoding="utf-8")
+        socket = Path(home) / "speech.sock"
+        voice = contextlib.nullcontext()
+        if number in VOICES:
+            voice = speech_service.speech_service(socket)
         env = {
-            **os.environ, "HOME": home, "XDG_CONFIG_HOME": str(config),
+            **os.environ, "HOME": home, "SPEECHD_ADDRESS": speech_service.address(socket),
+            "XDG_CONFIG_HOME": str(config),
             "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
             "GSK_RENDERER": "cairo", "LC_ALL": "C.UTF-8", "XDG_DATA_HOME": home,
             "ADW_DEBUG_COLOR_SCHEME": "prefer-light" if number in LIGHT else "prefer-dark",
         }
         env.pop("WAYLAND_DISPLAY", None)
         os.environ["DISPLAY"] = display
-        with keyboard_smoke.running_app([str(binary)], env):
+        with voice, keyboard_smoke.running_app([str(binary)], env):
             width, height = mockup_capture.expected_size(number)
             title = "^Welcome to Stesura$" if number == FIRST_START else "^Stesura$"
             window = xdotool("search", "--sync", "--onlyvisible", "--name", title,

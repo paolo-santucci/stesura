@@ -16,3 +16,5 @@ mod words;
 
 pub use language::Language;
 pub use speller::Speller;
+#[cfg(feature = "read-aloud")]
+pub(crate) use words::word_at;

@@ -28,6 +28,8 @@ mod more_exports;
 mod page_views;
 #[cfg(feature = "poetry")]
 mod poetry;
+#[cfg(feature = "read-aloud")]
+mod read_aloud;
 #[cfg(feature = "vim-keys")]
 mod vim_keys;
 
@@ -52,6 +54,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     more_exports::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
     litrpg::DESCRIPTOR,
+    #[cfg(feature = "read-aloud")]
+    read_aloud::DESCRIPTOR,
     #[cfg(feature = "vim-keys")]
     vim_keys::DESCRIPTOR,
     #[cfg(feature = "fixture")]
@@ -70,6 +74,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "litrpg",
     feature = "page-views",
     feature = "poetry",
+    feature = "read-aloud",
     feature = "vim-keys"
 ))]
 const fn translatable(msgid: &'static str) -> &'static str {
@@ -345,6 +350,7 @@ mod tests {
     }
 
     #[cfg(not(any(
+        feature = "alignment-fonts",
         feature = "cards",
         feature = "chapter-notes",
         feature = "fixture",
@@ -355,6 +361,7 @@ mod tests {
         feature = "litrpg",
         feature = "page-views",
         feature = "poetry",
+        feature = "read-aloud",
         feature = "vim-keys"
     )))]
     #[test]
@@ -378,11 +385,13 @@ mod tests {
             ("chapter-notes", cfg!(feature = "chapter-notes")),
             ("footnotes", cfg!(feature = "footnotes")),
             ("poetry", cfg!(feature = "poetry")),
+            ("alignment-fonts", cfg!(feature = "alignment-fonts")),
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
             ("more-exports", cfg!(feature = "more-exports")),
             ("litrpg", cfg!(feature = "litrpg")),
+            ("read-aloud", cfg!(feature = "read-aloud")),
             ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),
         ];

@@ -316,6 +316,11 @@ impl ProjectPage {
         self.desk.add_overlay(widget);
     }
 
+    /// The desk under every view, with what lies over it.
+    pub(super) fn desk(&self) -> &gtk::Overlay {
+        &self.desk
+    }
+
     /// Adds `banner` under the header, below the save banner.
     pub(super) fn add_banner(&self, banner: &adw::Banner) {
         self.toolbar.add_top_bar(banner);

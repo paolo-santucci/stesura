@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:37+0000\n"
+"POT-Creation-Date: 2026-12-28 14:30+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -12,6 +12,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Alignment and Other Fonts"
+msgstr "Allineamento e altri caratteri"
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Text to the left, centered or to the right, and any installed font"
+msgstr "Testo a sinistra, al centro o a destra, e ogni carattere installato"
 
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "Chapter Notes Pages"
@@ -84,6 +92,14 @@ msgstr "Poesia"
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
 
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Read Aloud and Look Up"
+msgstr "Lettura ad alta voce e dizionario"
+
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Listen to your text, and look up a word in a dictionary"
+msgstr "Ascolta il tuo testo e cerca una parola in un dizionario"
+
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
 msgid "Vim Keys"
 msgstr "Tasti di Vim"
@@ -97,13 +113,13 @@ msgid ""
 "The page follows the light or dark style of the system, or the profile you "
 "choose: Paper, Night or Light."
 msgstr ""
-"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che scegli:"
-" Carta, Notte o Chiaro."
+"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che "
+"scegli: Carta, Notte o Chiaro."
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
 "Sei caratteri per il testo e tre stili di capolettera, sulle pagine, "
 "nell’anteprima e nel PDF."
@@ -133,6 +149,10 @@ msgstr "Ripeti"
 #: src/ui/accelerators.rs
 msgid "Find and Replace"
 msgstr "Trova e sostituisci"
+
+#: src/ui/accelerators.rs
+msgid "New Poetry Paragraph"
+msgstr "Nuovo paragrafo di poesia"
 
 #: src/ui/accelerators.rs
 msgid "Check Spelling"
@@ -315,6 +335,46 @@ msgstr "Informazioni su Stesura"
 #: src/ui/accelerators.rs src/ui/window.rs
 msgid "Back to the library"
 msgstr "Torna alla libreria"
+
+#: src/ui/alignment.rs
+msgid "Left"
+msgstr "A sinistra"
+
+#: src/ui/alignment.rs
+msgid "Center"
+msgstr "Al centro"
+
+#: src/ui/alignment.rs
+msgid "Right"
+msgstr "A destra"
+
+#: src/ui/alignment.rs
+msgid "Justify"
+msgstr "Giustificato"
+
+#: src/ui/alignment.rs
+msgid "Align Paragraph"
+msgstr "Allinea il paragrafo"
+
+#: src/ui/alignment.rs
+msgid "Align All Prose"
+msgstr "Allinea tutta la prosa"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned left"
+msgstr "Tutta la prosa è allineata a sinistra"
+
+#: src/ui/alignment.rs
+msgid "All prose centered"
+msgstr "Tutta la prosa è centrata"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned right"
+msgstr "Tutta la prosa è allineata a destra"
+
+#: src/ui/alignment.rs
+msgid "All prose justified"
+msgstr "Tutta la prosa è giustificata"
 
 #: src/ui/app_actions.rs
 msgid "Leave Fullscreen"
@@ -569,6 +629,7 @@ msgid "Author"
 msgstr "Autore"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+#: src/ui/preferences/interface_group.rs src/ui/smoke/spelling.rs
 msgid "Language"
 msgstr "Lingua"
 
@@ -619,8 +680,8 @@ msgstr "Elimina"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 msgstr ""
 "Completare il salvataggio registrato? Il recupero si interrompe se rileva "
 "modifiche in conflitto. Puoi annullare senza modificare il libro."
@@ -990,8 +1051,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1007,11 +1068,11 @@ msgstr ""
 "cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
 "cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
 "sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
-"settantuno settantadue settantatré settantaquattro settantacinque settantasei"
-" settantasette settantotto settantanove ottanta ottantuno ottantadue "
-"ottantatré ottantaquattro ottantacinque ottantasei ottantasette ottantotto "
-"ottantanove novanta novantuno novantadue novantatré novantaquattro "
-"novantacinque novantasei novantasette novantotto novantanove"
+"settantuno settantadue settantatré settantaquattro settantacinque "
+"settantasei settantasette settantotto settantanove ottanta ottantuno "
+"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
+"ottantotto ottantanove novanta novantuno novantadue novantatré "
+"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -1140,8 +1201,8 @@ msgid ""
 "This book has an interrupted save. Recover it from the library before "
 "editing."
 msgstr ""
-"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima di"
-" modificarlo."
+"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima "
+"di modificarlo."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1268,8 +1329,8 @@ msgstr "Questa istantanea è incompleta o danneggiata."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
 "Questa cartella non è una libreria di NEO. Scegli la cartella «NEO Library». "
 "Non è stato modificato nulla."
@@ -1323,8 +1384,8 @@ msgstr "Da modificare o da mandare a un editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 msgstr ""
 "Un file di questo libro è stato modificato fuori da Stesura. Nessuna parte "
 "del tuo testo vi è stata scritta."
@@ -1351,8 +1412,8 @@ msgstr ""
 msgid ""
 "Saving was interrupted before anything was written. The book was recovered."
 msgstr ""
-"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro è"
-" stato recuperato."
+"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro "
+"è stato recuperato."
 
 #: src/ui/failure_text.rs
 msgid "Saving was interrupted before anything was written."
@@ -1385,12 +1446,12 @@ msgstr "Libro non leggibile"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 msgstr ""
-"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo è"
-" ancora qui. Scegli se conservare la tua versione come copia separata oppure "
-"ricaricare il libro e riapplicare le tue modifiche."
+"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo "
+"è ancora qui. Scegli se conservare la tua versione come copia separata "
+"oppure ricaricare il libro e riapplicare le tue modifiche."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1419,11 +1480,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il tuo"
-" testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
+"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il "
+"tuo testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1466,8 +1527,8 @@ msgid_plural ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
 msgstr[0] ""
-"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi i"
-" posti; il testo del libro è stato conservato e il tuo è stato salvato come "
+"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi "
+"i posti; il testo del libro è stato conservato e il tuo è stato salvato come "
 "copia separata."
 msgstr[1] ""
 "Le tue modifiche sono state riapplicate. %d capitoli sono cambiati in "
@@ -1715,13 +1776,161 @@ msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Capitolo"
 
+#: src/ui/language_name.rs
+msgid "Arabic"
+msgstr "Arabo"
+
+#: src/ui/language_name.rs
+msgid "Bulgarian"
+msgstr "Bulgaro"
+
+#: src/ui/language_name.rs
+msgid "Catalan"
+msgstr "Catalano"
+
+#: src/ui/language_name.rs
+msgid "Czech"
+msgstr "Ceco"
+
+#: src/ui/language_name.rs
+msgid "Danish"
+msgstr "Danese"
+
+#: src/ui/language_name.rs
+msgid "German"
+msgstr "Tedesco"
+
+#: src/ui/language_name.rs
+msgid "Greek"
+msgstr "Greco"
+
+#: src/ui/language_name.rs
+msgid "English"
+msgstr "Inglese"
+
+#: src/ui/language_name.rs
+msgid "Spanish"
+msgstr "Spagnolo"
+
+#: src/ui/language_name.rs
+msgid "Estonian"
+msgstr "Estone"
+
+#: src/ui/language_name.rs
+msgid "Basque"
+msgstr "Basco"
+
+#: src/ui/language_name.rs
+msgid "Finnish"
+msgstr "Finlandese"
+
+#: src/ui/language_name.rs
+msgid "French"
+msgstr "Francese"
+
+#: src/ui/language_name.rs
+msgid "Galician"
+msgstr "Galiziano"
+
+#: src/ui/language_name.rs
+msgid "Hebrew"
+msgstr "Ebraico"
+
+#: src/ui/language_name.rs
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/ui/language_name.rs
+msgid "Croatian"
+msgstr "Croato"
+
+#: src/ui/language_name.rs
+msgid "Hungarian"
+msgstr "Ungherese"
+
+#: src/ui/language_name.rs src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: src/ui/language_name.rs
+msgid "Japanese"
+msgstr "Giapponese"
+
+#: src/ui/language_name.rs
+msgid "Korean"
+msgstr "Coreano"
+
+#: src/ui/language_name.rs
+msgid "Lithuanian"
+msgstr "Lituano"
+
+#: src/ui/language_name.rs
+msgid "Latvian"
+msgstr "Lettone"
+
+#: src/ui/language_name.rs
+msgid "Norwegian"
+msgstr "Norvegese"
+
+#: src/ui/language_name.rs
+msgid "Dutch"
+msgstr "Olandese"
+
+#: src/ui/language_name.rs
+msgid "Polish"
+msgstr "Polacco"
+
+#: src/ui/language_name.rs
+msgid "Portuguese"
+msgstr "Portoghese"
+
+#: src/ui/language_name.rs
+msgid "Romanian"
+msgstr "Rumeno"
+
+#: src/ui/language_name.rs
+msgid "Russian"
+msgstr "Russo"
+
+#: src/ui/language_name.rs
+msgid "Slovak"
+msgstr "Slovacco"
+
+#: src/ui/language_name.rs
+msgid "Slovenian"
+msgstr "Sloveno"
+
+#: src/ui/language_name.rs
+msgid "Serbian"
+msgstr "Serbo"
+
+#: src/ui/language_name.rs
+msgid "Swedish"
+msgstr "Svedese"
+
+#: src/ui/language_name.rs
+msgid "Turkish"
+msgstr "Turco"
+
+#: src/ui/language_name.rs
+msgid "Ukrainian"
+msgstr "Ucraino"
+
+#: src/ui/language_name.rs
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+#: src/ui/language_name.rs
+msgid "Chinese"
+msgstr "Cinese"
+
 #: src/ui/library_dir.rs
 msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
-"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
+"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO]"
 
 #: src/ui/library_dir.rs
@@ -1730,8 +1939,8 @@ msgid ""
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT | --measure-editor "
 "FIXTURE REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
-"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
+"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO | --measure-editor FILE-DI-PROVA FILE-RAPPORTO]"
 
 #: src/ui/library_folder.rs
@@ -1790,12 +1999,12 @@ msgid_plural ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 msgstr[0] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
-" è stato applicato. La tua versione di {count} file è stata conservata "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. La tua versione di {count} file è stata conservata "
 "accanto al libro."
 msgstr[1] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
-" è stato applicato. Le tue versioni di {count} file sono state conservate "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
+"non è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
 #: src/ui/litrpg.rs
@@ -1842,8 +2051,8 @@ msgstr "Nessun capitolo trovato"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 msgstr ""
 "Il file non ha titoli né righe come «Capitolo 1». Tutto il testo diventa un "
 "solo capitolo, che puoi dividere mentre lo leggi."
@@ -2071,29 +2280,29 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 msgstr ""
 "Stesura importa documenti Word (.docx), testo semplice (.txt) e Markdown "
-"(.md). Apri questo file con un programma di scrittura, salvalo come documento"
-" Word e importa quello."
+"(.md). Apri questo file con un programma di scrittura, salvalo come "
+"documento Word e importa quello."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "This file comes from an old version of Word. Open it in a word processor, "
 "save it as a Word document (.docx) and import it again."
 msgstr ""
-"Questo file viene da una vecchia versione di Word. Aprilo con un programma di"
-" scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
+"Questo file viene da una vecchia versione di Word. Aprilo con un programma "
+"di scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "A password protects this file. Open it in a word processor, save it without "
 "the password and import it again."
 msgstr ""
-"Questo file è protetto da una password. Aprilo con un programma di scrittura,"
-" salvalo senza password e importalo di nuovo."
+"Questo file è protetto da una password. Aprilo con un programma di "
+"scrittura, salvalo senza password e importalo di nuovo."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
@@ -2112,8 +2321,8 @@ msgid ""
 "This file is too large for one book. Divide it into smaller files and import "
 "them one at a time."
 msgstr ""
-"Questo file è troppo grande per un solo libro. Dividilo in file più piccoli e"
-" importali uno alla volta."
+"Questo file è troppo grande per un solo libro. Dividilo in file più piccoli "
+"e importali uno alla volta."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid "There is no text in this file."
@@ -2202,8 +2411,8 @@ msgstr[1] "{count} libri sono già qui e restano come sono."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 msgstr ""
 "La libreria di NEO viene solo letta. Prima chiudi NEO, così le ultime "
 "modifiche sono salvate."
@@ -2249,8 +2458,8 @@ msgstr[1] "{count} libri importati"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 msgstr ""
 "La libreria di NEO è stata solo letta. Ciò per cui Stesura non ha un posto è "
 "conservato com’era, nella cartella «imported» di ogni libro."
@@ -2323,8 +2532,8 @@ msgstr[0] ""
 "{count} testo ha qualcosa che Stesura non può mostrare. L’originale è "
 "conservato."
 msgstr[1] ""
-"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali sono"
-" conservati."
+"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali "
+"sono conservati."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Pages Outside the Book"
@@ -2567,8 +2776,8 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 msgstr ""
 "Non è stato possibile scrivere il file in quella posizione. Verifica che la "
 "cartella esista ancora, che tu possa scriverci e che il disco non sia pieno."
@@ -2784,6 +2993,22 @@ msgstr "Ancora nessuno"
 msgid "Choose the Backup Folder"
 msgstr "Scegli la cartella dei backup"
 
+#: src/ui/preferences/body_font_row.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr "Carattere del testo"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Other Font…"
+msgstr "Altro carattere…"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Installed on this computer"
+msgstr "Installato su questo computer"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Not installed on this computer"
+msgstr "Non installato su questo computer"
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr "Funzionalità opzionali"
@@ -2791,10 +3016,6 @@ msgstr "Funzionalità opzionali"
 #: src/ui/preferences/features_page.rs
 msgid "Features"
 msgstr "Funzionalità"
-
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
-msgstr "Italiano"
 
 #: src/ui/preferences/general_page.rs
 msgid "English (US)"
@@ -2812,9 +3033,9 @@ msgstr "Inglese (Canada)"
 msgid "English (Australia)"
 msgstr "Inglese (Australia)"
 
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
-msgstr "Quella del libro"
+#: src/ui/preferences/general_page.rs src/ui/preferences/reading_groups.rs
+msgid "As in the Book"
+msgstr "Come nel libro"
 
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
@@ -2823,23 +3044,6 @@ msgstr "Ortografia"
 #: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
 msgid "General"
 msgstr "Generale"
-
-#: src/ui/preferences/general_page.rs
-msgctxt "interface size"
-msgid "{percent} %"
-msgstr "{percent} %"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface Size"
-msgstr "Dimensione dell’interfaccia"
-
-#: src/ui/preferences/general_page.rs
-msgid "On top of the text size of the system"
-msgstr "In aggiunta alla dimensione del testo del sistema"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface"
-msgstr "Interfaccia"
 
 #: src/ui/preferences/general_page.rs
 msgid "Change…"
@@ -2857,9 +3061,26 @@ msgstr "Comincia i nuovi libri dalla scaletta"
 msgid "Otherwise a new book opens on its first page"
 msgstr "Altrimenti un nuovo libro si apre sulla prima pagina"
 
-#: src/ui/preferences/page_page.rs
+#: src/ui/preferences/interface_group.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface Size"
+msgstr "Dimensione dell’interfaccia"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface"
+msgstr "Interfaccia"
+
+#: src/ui/preferences/interface_group.rs src/ui/preferences/page_page.rs
 msgid "Follow System"
 msgstr "Segui il sistema"
+
+#: src/ui/preferences/interface_group.rs
+msgid "A new language appears when you start Stesura again"
+msgstr "Una nuova lingua appare al prossimo avvio di Stesura"
 
 #: src/ui/preferences/page_page.rs
 msgctxt "page profile"
@@ -2949,10 +3170,6 @@ msgstr "Profilo"
 #: src/ui/preferences/page_page.rs
 msgid "Follows the system style unless you choose one"
 msgstr "Segue lo stile del sistema finché non ne scegli uno"
-
-#: src/ui/preferences/page_page.rs src/ui/welcome.rs
-msgid "Body Font"
-msgstr "Carattere del testo"
 
 #: src/ui/preferences/page_page.rs src/ui/welcome.rs
 msgid "Drop Cap"
@@ -3046,6 +3263,55 @@ msgstr "Formato della pagina"
 msgid "For single and facing pages, the preview and the PDF"
 msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
 
+#: src/ui/preferences/reading_groups.rs src/ui/read_aloud.rs
+msgid "Reading Aloud"
+msgstr "Lettura ad alta voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Look Up"
+msgstr "Cerca nel dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Slower"
+msgstr "Più lenta"
+
+#: src/ui/preferences/reading_groups.rs
+msgctxt "reading speed"
+msgid "Normal"
+msgstr "Normale"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Faster"
+msgstr "Più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Fastest"
+msgstr "La più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Speed"
+msgstr "Velocità"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Dictionary"
+msgstr "Dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Opens in your browser, in the language of the book"
+msgstr "Si apre nel browser, nella lingua del libro"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Voice"
+msgstr "Voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "The voices installed on this computer"
+msgstr "Le voci installate su questo computer"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "No voices on this computer"
+msgstr "Nessuna voce su questo computer"
+
 #: src/ui/preferences/shortcuts_page.rs
 msgid "Shortcuts"
 msgstr "Scorciatoie"
@@ -3095,6 +3361,35 @@ msgstr "Manoscritto"
 msgctxt "corner status"
 msgid "{mode} · {status}"
 msgstr "{mode} · {status}"
+
+#: src/ui/read_aloud.rs src/ui/read_aloud/stop_bar.rs
+msgctxt "reading aloud"
+msgid "Stop"
+msgstr "Interrompi"
+
+#: src/ui/read_aloud.rs
+msgid "Look Up “{word}”"
+msgstr "Cerca «{word}» nel dizionario"
+
+#: src/ui/read_aloud.rs
+msgid "Read Aloud From Here"
+msgstr "Leggi ad alta voce da qui"
+
+#: src/ui/read_aloud.rs
+msgid "No voice for {language} on this computer"
+msgstr "{language}: nessuna voce su questo computer"
+
+#: src/ui/read_aloud.rs
+msgid "The voice stopped answering"
+msgstr "La voce non risponde più"
+
+#: src/ui/read_aloud/look_up.rs
+msgid "The dictionary could not be opened in a browser"
+msgstr "Impossibile aprire il dizionario in un browser"
+
+#: src/ui/read_aloud/stop_bar.rs
+msgid "Reading aloud"
+msgstr "Lettura in corso"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
@@ -3336,8 +3631,8 @@ msgid ""
 "The books you have now stay in their folder in any case. Without a copy the "
 "new folder does not have them."
 msgstr ""
-"I libri che hai ora restano comunque nella loro cartella. Senza una copia, la"
-" nuova cartella non li contiene."
+"I libri che hai ora restano comunque nella loro cartella. Senza una copia, "
+"la nuova cartella non li contiene."
 
 #: src/ui/start/change.rs
 msgctxt "button"
@@ -3630,8 +3925,8 @@ msgid ""
 "Each book is a folder of plain text files that you can open, copy and back "
 "up. In Documents, Stesura makes a folder of its own."
 msgstr ""
-"Ogni libro è una cartella di semplici file di testo, che puoi aprire, copiare"
-" e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
+"Ogni libro è una cartella di semplici file di testo, che puoi aprire, "
+"copiare e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
 
 #: src/ui/welcome.rs
 msgid "Step {number} of {count}"
@@ -3683,6 +3978,12 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgid "Same as the Book"
+#~ msgstr "Quella del libro"
+
+#~ msgid "On top of the text size of the system"
+#~ msgstr "In aggiunta alla dimensione del testo del sistema"
 
 #~ msgctxt "button"
 #~ msgid "_Export…"

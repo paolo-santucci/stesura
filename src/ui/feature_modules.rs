@@ -49,12 +49,16 @@ pub(super) const MODULES: &[ModuleUi] = &[
 ];
 
 /// The screenplay: what writes one, and the typed page. The page belongs to the module of
-/// the pages, which does not know this one, so they are put together here.
+/// the pages, and the cards of the scenes to that of the Corkboard. Neither knows this
+/// one, so they are put together here.
 #[cfg(feature = "screenplay")]
 const SCREENPLAY: ModuleUi = ModuleUi {
     feature_id: super::screenplay::FEATURE_ID,
     install: |hosts| {
-        super::paged::install_typed(hosts, Owner::Feature(super::screenplay::FEATURE_ID))?;
+        let owner = Owner::Feature(super::screenplay::FEATURE_ID);
+        super::paged::install_typed(hosts, owner)?;
+        #[cfg(feature = "cards")]
+        super::cards::install_scenes(hosts, owner)?;
         super::screenplay::install(hosts)
     },
 };

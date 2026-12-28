@@ -238,3 +238,39 @@ fn a_scene_never_becomes_a_chapter() {
     assert!(matches!(title, Err(Error::InvalidStructuralEdit)));
     assert!(!rig.session.requires_reopen());
 }
+
+#[test]
+fn a_card_writes_the_heading_of_its_scene() {
+    let mut rig = rig();
+    let (before, known) = (rig.source(), rig.outline().sections[1].id);
+    let place = rig.outline().sections[1].place;
+    let _ = rig
+        .session
+        .write_scene_heading(place, " int.  ferry, deck\n- night ")
+        .unwrap();
+    assert_eq!(rig.headings()[1], "INT. FERRY, DECK - NIGHT");
+    assert_eq!(rig.outline().sections[1].id, known);
+    rig.session.undo().unwrap();
+    assert_eq!(rig.source(), before);
+    let same = rig
+        .session
+        .write_scene_heading(place, "INT. FERRY - NIGHT")
+        .unwrap();
+    assert!(matches!(same, EditOutcome::Unchanged));
+    let title = rig
+        .session
+        .write_scene_heading(rig.place(0), "INT. A - DAY");
+    assert!(matches!(title, Err(Error::InvalidLocation)));
+}
+
+#[test]
+fn a_scene_without_the_usual_words_stays_a_scene() {
+    let mut rig = rig();
+    let place = rig.outline().sections[0].place;
+    for heading in ["", "THE HARBOUR"] {
+        let _ = rig.session.write_scene_heading(place, heading).unwrap();
+        assert_eq!(rig.headings()[0], heading);
+        assert_eq!(rig.headings().len(), 3);
+    }
+    assert!(rig.source().contains("\n.THE HARBOUR\n"));
+}

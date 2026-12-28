@@ -166,6 +166,11 @@ pub(super) fn section_name(chapter: PageRole, index: usize) -> String {
         .replace("{chapter}", &name(chapter))
 }
 
+/// The name of the scene at `index`, which starts at 0.
+pub(super) fn scene_name(index: usize) -> String {
+    gettext("Scene {number}").replace("{number}", &(index + 1).to_string())
+}
+
 /// The name of the sketch of `place`, such as "Chapter 3".
 pub(super) fn sketch_name(place: &str) -> String {
     pgettext("the note on a chapter or a section", "Sketch: {place}").replace("{place}", place)

@@ -135,6 +135,7 @@ mod project_window;
 mod rename_popover;
 mod return_to_text;
 mod save_banner;
+mod scene_lengths;
 #[cfg(feature = "screenplay")]
 mod screenplay;
 mod section_pane;

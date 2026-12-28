@@ -1,6 +1,8 @@
 //! The look of the cards (bible 6.5). Like the page, the cards are paper and do
 //! not follow the chrome; their sizes are in em of the board, which is zoomed.
 
+use stesura_core::fonts::SCRIPT_FAMILY;
+
 use super::geometry::card_zoom;
 use crate::ui::page_theme::{PageTheme, POINTS_PER_PX};
 
@@ -31,6 +33,10 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .page-surface .card-number {{\n  font-size: 1.6em;\n  font-weight: bold;\n  color: {number};\n}}\n\
          .page-surface .book-card .section-letter {{\n  font-size: 0.82em;\n  font-weight: 600;\n  color: {number};\n}}\n\
          .page-surface .book-card .outline-title, .page-surface .card-title {{\n  font-size: 1.05em;\n  font-weight: bold;\n}}\n\
+         .page-surface .scene .card-head {{\n  margin: 0;\n  padding: 8px 12px;\n  background-color: {sheet};\n}}\n\
+         .page-surface .scene .card-title, .page-surface .scene .outline-title {{\n  \
+         font-family: \"{typed}\";\n  font-size: 0.78em;\n}}\n\
+         .page-surface .card-cast {{\n  padding: 6px 12px 0;\n  font-size: 0.78em;\n  color: {secondary};\n}}\n\
          .page-surface .book-card .sketch, .page-surface .book-card .sketch text, .page-surface .book-card .sketch-prompt {{\n  \
          color: {secondary};\n}}\n\
          .page-surface .book-card:focus-within {{\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}}\n\
@@ -40,6 +46,7 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
          .drop-line {{\n  border-radius: 999px;\n  background-color: @accent_bg_color;\n}}\n",
         size = theme.body_px * POINTS_PER_PX * card_zoom(zoom),
         fonts = theme.css_fonts(),
+        typed = SCRIPT_FAMILY,
         surface = tokens.surface.css(),
         ink = theme.ink.css(),
         sheet = theme.sheet.css(),
@@ -122,6 +129,14 @@ mod tests {
         let css = rules(&PageTheme::paper(), 1.0);
         assert!(css.contains(".drop-line {") && css.contains(".page-cards:drop(active)"));
         assert!(css.contains("border-bottom: 1px solid #e3b4ae"));
+    }
+
+    #[test]
+    fn a_scene_has_its_heading_typed_on_a_band() {
+        let css = rules(&PageTheme::paper(), 1.0);
+        let general = css.find(".page-surface .card-title {").unwrap();
+        let own = css.find(".page-surface .scene .card-title").unwrap();
+        assert!(own > general && css[own..].contains("\"Courier Prime\""));
     }
 
     #[test]

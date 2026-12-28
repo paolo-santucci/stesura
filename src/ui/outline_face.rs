@@ -6,12 +6,13 @@ use std::rc::Rc;
 use gettextrs::gettext;
 use gtk::prelude::*;
 use stesura_core::manuscript::OutlineChapter;
+use stesura_core::screenplay::counts::Eighths;
 
 use super::hosts::slots::{order_of, FACE_ORDER};
-use super::hosts::Owner;
+use super::hosts::{Books, Owner};
 use super::outline_list::OutlineList;
 use super::page_layer::PageLayer;
-use super::structure_edit::Line;
+use super::structure_edit::{is_script, Line};
 use super::structure_face::{Callbacks, FaceItem, LineFields, Menus, StructureFace};
 
 /// The id of the face.
@@ -20,6 +21,7 @@ const LIST: &str = "list";
 struct OutlineFace {
     layer: PageLayer,
     list: Rc<OutlineList>,
+    hint: gtk::Label,
 }
 
 /// The offer of the face; it belongs to the shell, so it is always there.
@@ -29,6 +31,7 @@ pub(super) fn item() -> FaceItem {
         owner: Owner::Shell,
         order: order_of(FACE_ORDER, LIST),
         title: || gettext("Outline"),
+        books: Books::Any,
         build: |callbacks, menus| Rc::new(OutlineFace::new(callbacks, menus)),
         shortcuts: Vec::new,
     }
@@ -42,9 +45,6 @@ impl OutlineFace {
         layer.sheet().set_focusable(false);
         let list = OutlineList::new(callbacks, menus);
         let hint = gtk::Label::builder()
-            .label(gettext(
-                "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter",
-            ))
             .wrap(true)
             .justify(gtk::Justification::Center)
             .build();
@@ -54,7 +54,7 @@ impl OutlineFace {
         let content = layer.content();
         content.append(list.widget());
         content.append(&hint);
-        Self { layer, list }
+        Self { layer, list, hint }
     }
 }
 
@@ -63,8 +63,13 @@ impl StructureFace for OutlineFace {
         self.layer.widget().clone().upcast()
     }
 
-    fn show(&self, outline: &[OutlineChapter]) {
-        self.list.show(outline);
+    fn show(&self, outline: &[OutlineChapter], lengths: &[Eighths]) {
+        self.hint.set_label(&if outline.iter().any(is_script) {
+            gettext("Enter: new scene")
+        } else {
+            gettext("Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter")
+        });
+        self.list.show(outline, lengths);
     }
 
     fn set_zoom(&self, zoom: f64) {

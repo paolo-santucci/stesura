@@ -9,6 +9,8 @@
 const CARD_WIDTH: f64 = 220.0;
 /// Height of a card that needs no more, at zoom 100 %.
 const CARD_HEIGHT: f64 = 150.0;
+/// The same for the card of a scene, which has a heading and a cast (mockup 79).
+const SCENE_HEIGHT: f64 = 178.0;
 /// Space between the cards of a group, at zoom 100 %.
 const GAP: f64 = 12.0;
 /// Space between two groups, at zoom 100 %.
@@ -25,6 +27,16 @@ pub(super) fn card_zoom(zoom: f64) -> f64 {
     zoom.clamp(*ZOOM.start(), *ZOOM.end())
 }
 
+/// What the cards of a board are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum BoardKind {
+    /// The chapters of a book, each with its sections.
+    #[default]
+    Chapters,
+    /// The scenes of a screenplay, which has no card of its own (ROW-06).
+    Scenes,
+}
+
 /// The measures of the cards in a board of one width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Measures {
@@ -33,6 +45,7 @@ pub(super) struct Measures {
     pub(super) min_height: i32,
     pub(super) gap: i32,
     pub(super) group_gap: i32,
+    kind: BoardKind,
 }
 
 /// Where a card is among the others.
@@ -73,28 +86,32 @@ impl Rect {
 impl Measures {
     /// As many cards in a row as fit in `available` pixels, one at least. A board
     /// narrower than a card has narrower cards, so nothing scrolls sideways.
-    pub(super) fn new(available: i32, zoom: f64) -> Self {
+    pub(super) fn new(available: i32, zoom: f64, kind: BoardKind) -> Self {
         let scaled = |length: f64| (length * card_zoom(zoom)).round() as i32;
         let (width, gap) = (scaled(CARD_WIDTH), scaled(GAP));
         let columns = usize::try_from((available + gap) / (width + gap)).unwrap_or(0);
         Self {
             columns: columns.max(1),
             width: width.min(available.max(1)),
-            min_height: scaled(CARD_HEIGHT),
+            min_height: scaled(match kind {
+                BoardKind::Chapters => CARD_HEIGHT,
+                BoardKind::Scenes => SCENE_HEIGHT,
+            }),
             gap,
             group_gap: scaled(GROUP_GAP),
+            kind,
         }
     }
 
     /// The width that `columns` cards need.
     pub(super) fn width_of(columns: i32, zoom: f64) -> i32 {
-        let one = Self::new(i32::MAX / 2, zoom);
+        let one = Self::new(i32::MAX / 2, zoom, BoardKind::Chapters);
         columns * (one.width + one.gap) - one.gap
     }
 
     fn left(self, slot: Slot) -> i32 {
         if self.columns == 1 {
-            return if slot.section.is_some() {
+            return if slot.section.is_some() && self.kind == BoardKind::Chapters {
                 INDENT.min(self.width / 4)
             } else {
                 0
@@ -113,9 +130,25 @@ impl Measures {
     }
 }
 
+/// The place of the cards of `count` scenes, which fill the rows from the start edge.
+fn scene_slots(count: usize, columns: usize) -> Vec<Slot> {
+    let slot = |scene| Slot {
+        group: 0,
+        section: Some(scene),
+        row: scene / columns,
+        column: scene % columns,
+    };
+    (0..count).map(slot).collect()
+}
+
 /// The place of every card, for chapters with these numbers of sections: the
 /// card of a chapter, then those of its sections.
-pub(super) fn slots(sections: &[usize], columns: usize) -> Vec<Slot> {
+///
+/// A screenplay is one group without a card of its own.
+pub(super) fn slots(sections: &[usize], columns: usize, kind: BoardKind) -> Vec<Slot> {
+    if kind == BoardKind::Scenes {
+        return scene_slots(sections.iter().sum(), columns);
+    }
     let beside = columns.saturating_sub(1);
     let mut slots = Vec::with_capacity(sections.len() + sections.iter().sum::<usize>());
     let mut row = 0;
@@ -233,7 +266,7 @@ mod tests {
     #[test]
     fn a_chapter_starts_its_own_row_at_the_start_edge_for_every_width() {
         for columns in [1, 2, 4, 8] {
-            let slots = slots(&BOOK, columns);
+            let slots = slots(&BOOK, columns, BoardKind::Chapters);
             assert_eq!(slots.len(), 24);
             for slot in &slots {
                 let first = slots.iter().find(|other| other.row == slot.row).unwrap();
@@ -255,7 +288,7 @@ mod tests {
     #[test]
     fn a_long_group_wraps_and_the_next_one_starts_after_its_last_row() {
         let rows = |columns| {
-            let all = slots(&[20, 0], columns);
+            let all = slots(&[20, 0], columns, BoardKind::Chapters);
             all.last().unwrap().row
         };
         // Twenty sections in rows of columns - 1, or under the chapter.
@@ -264,7 +297,7 @@ mod tests {
 
     #[test]
     fn as_many_cards_fit_as_the_width_and_the_zoom_allow() {
-        let columns = |width, zoom| Measures::new(width, zoom).columns;
+        let columns = |width, zoom| Measures::new(width, zoom, BoardKind::Chapters).columns;
         assert_eq!(columns(Measures::width_of(4, 1.0), 1.0), 4);
         assert_eq!(columns(Measures::width_of(4, 1.0) - 1, 1.0), 3);
         assert_eq!(columns(920, 1.0), 4);
@@ -276,8 +309,8 @@ mod tests {
 
     #[test]
     fn no_card_is_wider_than_a_narrow_board() {
-        let measures = Measures::new(150, 1.0);
-        let slots = slots(&[1], measures.columns);
+        let measures = Measures::new(150, 1.0, BoardKind::Chapters);
+        let slots = slots(&[1], measures.columns, BoardKind::Chapters);
         let (rects, _) = arrange(&slots, &[0, 0], measures);
         assert!(rects.iter().all(|rect| rect.x + rect.width <= 150));
         assert!(rects[1].x > rects[0].x, "a section is set in");
@@ -286,8 +319,9 @@ mod tests {
     #[test]
     fn cards_never_overlap_and_a_row_is_as_high_as_its_highest_card() {
         for columns in [1, 2, 4, 8] {
-            let measures = Measures::new(Measures::width_of(columns, 1.0), 1.0);
-            let slots = slots(&BOOK, measures.columns);
+            let measures =
+                Measures::new(Measures::width_of(columns, 1.0), 1.0, BoardKind::Chapters);
+            let slots = slots(&BOOK, measures.columns, BoardKind::Chapters);
             let mut heights = vec![100; slots.len()];
             heights[2] = 400;
             let (rects, height) = arrange(&slots, &heights, measures);
@@ -308,8 +342,8 @@ mod tests {
     #[test]
     fn a_card_that_is_written_on_is_two_wide_and_stays_on_the_board() {
         let available = Measures::width_of(3, 1.0);
-        let measures = Measures::new(available, 1.0);
-        let slots = slots(&[2], measures.columns);
+        let measures = Measures::new(available, 1.0, BoardKind::Chapters);
+        let slots = slots(&[2], measures.columns, BoardKind::Chapters);
         let (rects, _) = arrange(&slots, &[0; 3], measures);
         let open = |index: usize| enlarged(rects[index], measures, available, |_| 0);
         let first = open(0);
@@ -322,7 +356,7 @@ mod tests {
         let long = enlarged(rects[0], measures, available, |width| 2 * width);
         assert_eq!(long.height, 2 * long.width, "as high as its text");
         // A board of one card gives it all its width.
-        let narrow = Measures::new(200, 1.0);
+        let narrow = Measures::new(200, 1.0, BoardKind::Chapters);
         let alone = Rect {
             x: 24,
             width: 176,
@@ -335,12 +369,22 @@ mod tests {
     #[test]
     fn up_and_down_go_to_the_nearest_card_of_the_next_row() {
         // 0 | 1 2 3 / . | 4 / 5 | 6
-        let slots = slots(&[4, 1], 4);
+        let slots = slots(&[4, 1], 4, BoardKind::Chapters);
         assert_eq!(neighbour(&slots, 3, false), Some(4));
         assert_eq!(neighbour(&slots, 0, false), Some(4));
         assert_eq!(neighbour(&slots, 4, false), Some(6));
         assert_eq!(neighbour(&slots, 5, true), Some(4));
         assert_eq!(neighbour(&slots, 0, true), None);
         assert_eq!(neighbour(&slots, 6, false), None);
+    }
+
+    #[test]
+    fn scenes_fill_the_rows_from_the_start_edge() {
+        let slots = slots(&[6], 4, BoardKind::Scenes);
+        let places: Vec<_> = slots.iter().map(|slot| (slot.row, slot.column)).collect();
+        assert_eq!(places, [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1)]);
+        let narrow = Measures::new(200, 1.0, BoardKind::Scenes);
+        let (rects, _) = arrange(&slots[..1], &[0], narrow);
+        assert_eq!((rects[0].x, rects[0].height), (0, 178));
     }
 }

@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use super::card::{select_mark, show_dragged, show_selected};
 use super::desk::{extend_menu, Desk};
+use super::geometry::BoardKind;
 use super::picture::picture;
 use crate::ui::card_edit::CardEdit;
 use crate::ui::chapter_label;
@@ -41,10 +42,13 @@ struct LooseCard {
 }
 
 /// What a card says of itself: an idea has nothing written yet.
-fn caption(card: &LooseOutline) -> String {
+fn caption(card: &LooseOutline, of: BoardKind) -> String {
     let words = || word_count(card.words);
     match &card.kind {
         LooseKind::Section if card.words == 0 => pgettext("a loose card", "Idea"),
+        LooseKind::Section if of == BoardKind::Scenes => {
+            gettext("Scene · {words} · out of the manuscript").replace("{words}", &words())
+        }
         LooseKind::Section => {
             gettext("Section · {words} · out of the manuscript").replace("{words}", &words())
         }
@@ -99,7 +103,7 @@ impl LooseCard {
         Card::Loose(self.id)
     }
 
-    fn show(&self, card: &LooseOutline) {
+    fn show(&self, card: &LooseOutline, of: BoardKind) {
         self.words.set(card.words);
         let prompt = if card.opening.is_empty() {
             gettext("What happens here…")
@@ -107,7 +111,7 @@ impl LooseCard {
             quoted(&card.opening)
         };
         self.sketch.load(&card.sketch, &prompt);
-        let caption = caption(card);
+        let caption = caption(card, of);
         self.caption.set_label(&caption);
         let name = gettext("Loose card");
         self.sketch.set_name(&chapter_label::sketch_name(&name));
@@ -134,6 +138,8 @@ impl LooseCard {
 
 /// The pane of the loose cards.
 pub(super) struct LoosePane {
+    /// What the cards of the board beside it are.
+    of: BoardKind,
     root: gtk::Box,
     list: gtk::Box,
     /// Shows where dragged cards go.
@@ -163,7 +169,7 @@ fn menu() -> gio::Menu {
 }
 
 impl LoosePane {
-    pub(super) fn new(desk: Rc<Desk>) -> Rc<Self> {
+    pub(super) fn new(of: BoardKind, desk: Rc<Desk>) -> Rc<Self> {
         let list = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(CARD_GAP)
@@ -199,6 +205,7 @@ impl LoosePane {
         root.append(&scroller);
         root.append(&add);
         let this = Rc::new(Self {
+            of,
             root,
             list,
             line,
@@ -250,7 +257,7 @@ impl LoosePane {
             });
             let before = cards.last().map(|before| &before.root);
             self.list.reorder_child_after(&card.root, before);
-            card.show(shown);
+            card.show(shown, self.of);
             cards.push(card);
         }
         self.cards.replace(cards);
@@ -560,9 +567,12 @@ mod tests {
             sketch: String::new(),
             opening: String::new(),
         };
-        assert_eq!(caption(&card(LooseKind::Section, 0)), "Idea");
         assert_eq!(
-            caption(&card(LooseKind::Section, 310)),
+            caption(&card(LooseKind::Section, 0), BoardKind::Chapters),
+            "Idea"
+        );
+        assert_eq!(
+            caption(&card(LooseKind::Section, 310), BoardKind::Chapters),
             "Section · 310 words · out of the manuscript"
         );
         let chapter = |title: &str| LooseKind::Chapter {
@@ -570,9 +580,9 @@ mod tests {
             page: ChapterKind::Chapter,
         };
         assert_eq!(
-            caption(&card(chapter("The {words} lamp"), 1)),
+            caption(&card(chapter("The {words} lamp"), 1), BoardKind::Chapters),
             "The {words} lamp · 1 word · out of the manuscript"
         );
-        assert!(caption(&card(chapter(" "), 0)).starts_with("Chapter · "));
+        assert!(caption(&card(chapter(" "), 0), BoardKind::Chapters).starts_with("Chapter · "));
     }
 }

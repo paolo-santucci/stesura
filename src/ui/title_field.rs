@@ -37,7 +37,6 @@ impl TitleField {
     }
 
     /// The words that stand in place of an empty title.
-    #[cfg(feature = "cards")]
     pub(super) fn set_prompt(&self, prompt: &str) {
         self.text.set_placeholder_text(Some(prompt));
     }

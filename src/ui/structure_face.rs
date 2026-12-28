@@ -8,17 +8,18 @@ use std::rc::Rc;
 
 use gtk::gio;
 use stesura_core::manuscript::{LooseOutline, OutlineChapter};
+use stesura_core::screenplay::counts::Eighths;
 use uuid::Uuid;
 
 use super::card_edit::CardEdit;
 use super::hosts::ordered::Keyed;
-use super::hosts::Owner;
+use super::hosts::{Books, Owner};
 use super::shortcuts_dialog::ExtraShortcut;
 use super::structure_edit::{Edit, Line};
 use super::structure_keys::StructureKey;
 
-/// Takes the title typed for a chapter.
-type WriteTitle = Box<dyn Fn(Uuid, &str)>;
+/// Takes the title typed for a chapter, or the heading typed for a scene.
+type WriteTitle = Box<dyn Fn(Line, &str)>;
 /// Takes the text a sketch now has.
 type WriteSketch = Box<dyn Fn(Line, &str)>;
 
@@ -31,7 +32,7 @@ type WriteLoose = Box<dyn Fn(Uuid, &str)>;
 
 /// What a face asks of its owner. Each call may return before the change is made.
 pub(super) struct Callbacks {
-    /// The author gave this chapter another title.
+    /// The author gave this chapter another title, or this scene another heading.
     pub(super) on_title: WriteTitle,
     /// The author typed in the sketch of this line, which now has this text.
     pub(super) on_sketch: WriteSketch,
@@ -67,8 +68,9 @@ pub(super) type LineFields = (Line, Option<gtk::Text>, gtk::TextView);
 pub(super) trait StructureFace {
     fn widget(&self) -> gtk::Widget;
 
-    /// Shows `outline`. A field that has the caret keeps it.
-    fn show(&self, outline: &[OutlineChapter]);
+    /// Shows `outline`. A field that has the caret keeps it. `lengths` are those of the
+    /// scenes of a screenplay, in order, and none for a book of prose.
+    fn show(&self, outline: &[OutlineChapter], lengths: &[Eighths]);
 
     /// Follows the zoom of the page.
     fn set_zoom(&self, zoom: f64);
@@ -113,9 +115,22 @@ pub(super) struct FaceItem {
     pub(super) order: u32,
     /// The label of the switch, translated when called.
     pub(super) title: fn() -> String,
+    /// The books that have the face: see [`for_book`].
+    pub(super) books: Books,
     pub(super) build: fn(Callbacks, Menus) -> Rc<dyn StructureFace>,
     /// The keys of the face that the view does not have, for the shortcuts window.
     pub(super) shortcuts: fn() -> Vec<ExtraShortcut>,
+}
+
+/// The faces of `offers` that a screenplay, or another book, has. A face that is made for
+/// screenplays stands there in place of all the others (MOD-08).
+pub(super) fn for_book(mut offers: Vec<FaceItem>, is_script: bool) -> Vec<FaceItem> {
+    let is_own = |offer: &FaceItem| offer.books == Books::Screenplays;
+    if is_script && offers.iter().any(is_own) {
+        offers.retain(is_own);
+    }
+    offers.retain(|offer| offer.books.include(is_script));
+    offers
 }
 
 impl Keyed for FaceItem {

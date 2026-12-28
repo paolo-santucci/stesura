@@ -11,6 +11,7 @@ use std::ops::Range;
 use super::*;
 use crate::document::model::{Block, ParagraphStyle, ScriptElement, SectionMark, TitleField};
 use crate::fountain::is_parenthetical;
+use crate::manuscript::SectionPlace;
 use crate::page_kind::ChapterKind;
 use crate::screenplay::suggest::{suggestion, ScriptLine, Suggestion};
 use crate::screenplay::typing::{
@@ -138,6 +139,46 @@ impl EditingSession {
                     draft.become_element(line, element)?;
                 }
             }
+            Ok(())
+        })
+    }
+
+    /// Writes `heading` as the heading of the scene at `place`, in capitals, on one line.
+    /// What of the heading stays keeps its marks. Memory only.
+    ///
+    /// # Errors
+    /// [`Error::InvalidLocation`] for a place that is no scene, and those of
+    /// [`EditingSession::set_script_element`].
+    pub fn write_scene_heading(
+        &mut self,
+        place: SectionPlace,
+        heading: &str,
+    ) -> Result<EditOutcome> {
+        let top = Position {
+            chapter: place.chapter,
+            offset: 0,
+        };
+        let page = self.page_at(top)?;
+        let starts = page.section_starts();
+        let start = starts.get(place.index).ok_or(Error::InvalidLocation)?.text;
+        let caret = Position {
+            offset: start,
+            ..top
+        };
+        let line = self.script_line(caret);
+        let line = line.filter(|line| line.element.is_heading() && line.range.start == start);
+        let line = line.ok_or(Error::InvalidLocation)?;
+        let words: Vec<&str> = heading.split_whitespace().collect();
+        let new: Vec<char> = words.join(" ").to_uppercase().chars().collect();
+        let old: Vec<char> = line.text.chars().collect();
+        let same = |pair: &(&char, &char)| pair.0 == pair.1;
+        let first = old.iter().zip(&new).take_while(same).count();
+        let ends = old[first..].iter().rev().zip(new[first..].iter().rev());
+        let last = ends.take_while(same).count();
+        self.edit_script(caret, |draft| {
+            let changed: String = new[first..new.len() - last].iter().collect();
+            draft.replace(start + first..start + old.len() - last, &changed)?;
+            draft.caret = start;
             Ok(())
         })
     }

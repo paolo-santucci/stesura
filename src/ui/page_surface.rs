@@ -54,6 +54,13 @@ pub(super) trait PageSurface {
 
     /// Scrolls to the head of the page the caret is in, or to the caret where that page
     /// does not show it. A surface without pages brings the caret into view.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(
+            dead_code,
+            reason = "only the scenes of a screenplay are gone to by page"
+        )
+    )]
     fn reveal_page(&self) {
         self.reveal_caret();
     }

@@ -31,6 +31,7 @@ use super::look;
 use super::page_theme::{clamp_zoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN};
 use super::shortcuts_dialog::{self, ExtraShortcut};
 use super::smoke::keyboard::{report, Line};
+use super::structure_face;
 use super::structure_keys;
 
 /// Reads the places Go to lists after the chapters.
@@ -1002,8 +1003,9 @@ impl NavigationActions {
         if let Some(editor) = self.editor.upgrade() {
             let hosts = &editor.page().hosts;
             extras.extend(hosts.views.shortcuts());
-            extras.extend(structure_keys::shortcuts());
-            let faces = hosts.faces.items();
+            let is_script = editor.session().borrow().manuscript().is_screenplay();
+            extras.extend(structure_keys::shortcuts(is_script));
+            let faces = structure_face::for_book(hosts.faces.items(), is_script);
             extras.extend(faces.iter().flat_map(|face| (face.shortcuts)()));
             extras.extend(hosts.status.shortcut());
         }

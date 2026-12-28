@@ -504,7 +504,7 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 
 <!-- CANON GAP (OPT-02): no mockup shows the General page or a size of the interface. Decision: 2026-12-26, assumed: five sizes, kept on the computer; the page grows with the interface, as it does with the text size of the system. -->
 <!-- CANON GAP (EDT-06, PAG-04): mockup 22 has no page size. Decision: 2026-12-26: the owner asked for the choice between the two sizes in Preferences; its place and look are assumed. -->
-<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and PDF or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. -->
+<!-- CANON GAP (mockup 22): it writes "Libre Bodoni" for the drop cap and has no Page Width, Brighter Interface, Preview and Export or Smart Typography. Decision: 2026-12-26, assumed: the drop cap has the names of EDT-04 (Literary, Fantasy, Sci-Fi, Off), the others are rows and groups of the same kind. -->
 <!-- CANON GAP (EDT-08): no mockup shows where the author chooses between paragraph and sentence. Decision: 2026-12-27, assumed: a row Focus Mode above Typewriter Scrolling. The menu turns Focus Mode on with the last choice. -->
 <!-- CANON GAP (mockups 21, 22): they show the page Shortcuts in the switcher and not what it holds. Decision: 2026-12-26, assumed: the list of the keys that work now, to read. -->
 

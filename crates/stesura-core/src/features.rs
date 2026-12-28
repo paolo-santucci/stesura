@@ -18,6 +18,8 @@ mod focus_mode;
 mod footnotes;
 #[cfg(feature = "goals")]
 mod goals;
+#[cfg(feature = "more-exports")]
+mod more_exports;
 #[cfg(feature = "page-views")]
 mod page_views;
 #[cfg(feature = "poetry")]
@@ -38,6 +40,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     page_views::DESCRIPTOR,
     #[cfg(feature = "focus-mode")]
     focus_mode::DESCRIPTOR,
+    #[cfg(feature = "more-exports")]
+    more_exports::DESCRIPTOR,
     #[cfg(feature = "fixture")]
     fixture::DESCRIPTOR,
 ];
@@ -49,6 +53,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
+    feature = "more-exports",
     feature = "page-views",
     feature = "poetry"
 ))]
@@ -331,6 +336,7 @@ mod tests {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views",
         feature = "poetry"
     )))]
@@ -358,6 +364,7 @@ mod tests {
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
+            ("more-exports", cfg!(feature = "more-exports")),
             ("fixture", cfg!(feature = "fixture")),
         ];
         let expected: Vec<_> = built.iter().filter(|(_, is)| *is).map(|b| b.0).collect();

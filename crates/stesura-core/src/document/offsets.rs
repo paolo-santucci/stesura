@@ -17,7 +17,8 @@ pub struct Locus {
     pub block: usize,
     /// Inline indices from the paragraph root down to the leaf; in a stanza the
     /// first index is the line, then the inline indices inside that line. Empty
-    /// for an atomic block (section break, unknown block) and for an empty paragraph.
+    /// for an atomic block (section break, unknown block), for a LitRPG box, whose text
+    /// is one leaf, and for an empty paragraph.
     pub path: Vec<usize>,
     /// Scalar offset inside the leaf, from 0 up to and including its length.
     /// An atomic leaf has length 1, so its end is 1.
@@ -52,7 +53,7 @@ pub struct OffsetIndex {
 
 impl Body {
     /// The text a reader sees: blocks joined by one `\n`, and the lines of a stanza
-    /// joined by one `\n` too. `Marked` adds
+    /// or a LitRPG box joined by one `\n` too. `Marked` adds
     /// nothing; placeholders, anchors, section breaks and unknown blocks add one
     /// U+FFFC each; an unknown inline adds its raw text. A section marker, the first
     /// section's or a break's, adds no character, and neither does the line ending.
@@ -73,6 +74,7 @@ impl Body {
                         push_inlines(line, &mut text);
                     }
                 }
+                Block::Litrpg(boxed) => text.push_str(boxed.text()),
                 Block::SectionBreak(_) | Block::Unknown(_) => text.push('\u{FFFC}'),
             }
         }
@@ -99,6 +101,14 @@ impl Body {
                         }
                         collect_leaves(line, &mut vec![line_index], &mut len, &mut leaves);
                     }
+                }
+                Block::Litrpg(boxed) => {
+                    len = boxed.text().chars().count();
+                    leaves.push(Leaf {
+                        path: Vec::new(),
+                        start: 0,
+                        len,
+                    });
                 }
                 Block::SectionBreak(_) | Block::Unknown(_) => {
                     leaves.push(Leaf {
@@ -134,7 +144,9 @@ impl Body {
                         .iter()
                         .all(|inline| matches!(inline, Inline::Text(_)))
             }
-            Block::Verse(_) | Block::SectionBreak(_) | Block::Unknown(_) => false,
+            Block::Verse(_) | Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => {
+                false
+            }
         })
     }
 }

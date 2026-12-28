@@ -1011,6 +1011,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke-fixture": "Application smoke, fixture feature",
         "smoke-cards": "Application smoke, cards feature",
         "smoke-goals": "Application smoke, goals",
+        "smoke-more-exports": "Application smoke, More Exports",
         "smoke-page-views": "Application smoke, page views",
         "smoke-footnotes": "Application smoke, footnotes",
         "smoke-poetry": "Application smoke, Poetry",
@@ -1045,6 +1046,12 @@ class TypstWorkflowTests(unittest.TestCase):
 
     def test_the_pdf_is_read_by_other_tools(self):
         self.index("tests", lambda step: "python3 tests/check_pdf.py" in step)
+
+    def test_the_other_formats_are_read_by_other_tools(self):
+        step = self.jobs["tests-all-features"][
+            self.index("tests-all-features", lambda step: "python3 tests/check_exports.py" in step)]
+        self.assertIn("epubcheck.jar", step)
+        self.assertIn("sha256sum -c", step)
 
 
 if __name__ == "__main__":

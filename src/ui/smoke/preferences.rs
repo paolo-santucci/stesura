@@ -13,6 +13,7 @@
         feature = "footnotes",
         feature = "goals",
         feature = "chapter-notes",
+        feature = "more-exports",
         feature = "page-views",
         feature = "poetry"
     ))
@@ -30,6 +31,7 @@ mod state;
         feature = "footnotes",
         feature = "goals",
         feature = "chapter-notes",
+        feature = "more-exports",
         feature = "page-views",
         feature = "poetry"
     ))
@@ -50,6 +52,7 @@ pub(super) fn run_all() {
             feature = "footnotes",
             feature = "goals",
             feature = "chapter-notes",
+            feature = "more-exports",
             feature = "page-views",
             feature = "poetry"
         ))
@@ -68,6 +71,7 @@ pub(super) fn run_all() {
             feature = "footnotes",
             feature = "goals",
             feature = "chapter-notes",
+            feature = "more-exports",
             feature = "page-views",
             feature = "poetry"
         ))

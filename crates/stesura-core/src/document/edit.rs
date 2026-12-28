@@ -13,8 +13,8 @@
 //! the old value, so a refused edit leaves the document equal to its previous value.
 
 use super::model::{
-    AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
-    PlaceholderId, SectionMark, SpanAttributes, UnknownInline, Verse,
+    AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph,
+    ParagraphStyle, PlaceholderId, SectionMark, SpanAttributes, UnknownInline, Verse,
 };
 use crate::markdown::canonical_block;
 use crate::{Error, Result};
@@ -111,6 +111,8 @@ pub(super) enum BlockKind {
     Paragraph(ParagraphStyle),
     /// A stanza: its items hold one `Atom::Char('\n')` between two lines.
     Verse,
+    /// A LitRPG box: typed scalars only, the line feeds among them.
+    Litrpg,
 }
 
 impl BlockKind {
@@ -150,7 +152,8 @@ impl ChapterDocument {
     /// the style of the one that was split. Inside a stanza it splits the line
     /// instead, and removing the line feed between two lines joins them; the
     /// first block of the range decides the kind of the result, so a range that
-    /// starts in a stanza keeps one stanza. Inserted text takes the marks of the
+    /// starts in a stanza keeps one stanza. A LitRPG box takes text the same way, blank
+    /// lines included, and the text that joins it loses its marks. Inserted text takes the marks of the
     /// character immediately before the range in the same paragraph, and none when
     /// that is the paragraph start or is not typed text, so insertion at the edge of
     /// an unknown inline never extends it. The result is normalised only in part:
@@ -283,7 +286,7 @@ impl ChapterDocument {
     pub fn split(&self, offset: usize) -> Result<(Body, Body)> {
         let blocks = self.body().blocks();
         let (index, rel) = locate_block(blocks, offset)?;
-        let atomic = !matches!(blocks[index], Block::Paragraph(_) | Block::Verse(_));
+        let atomic = matches!(blocks[index], Block::SectionBreak(_) | Block::Unknown(_));
         if atomic && offset != 0 && offset != self.body().offsets().len() {
             return Err(Error::ProtectedContent);
         }
@@ -380,6 +383,7 @@ pub(super) fn block_len(block: &Block) -> usize {
                 .sum::<usize>()
                 + verse.lines().len().saturating_sub(1)
         }
+        Block::Litrpg(boxed) => boxed.text().chars().count(),
         Block::SectionBreak(_) | Block::Unknown(_) => 1,
     }
 }
@@ -417,7 +421,7 @@ fn contains_unknown(block: &Block) -> bool {
             .iter()
             .any(|line| inlines_contain_unknown(line)),
         Block::Unknown(_) => true,
-        Block::SectionBreak(_) => false,
+        Block::Litrpg(_) | Block::SectionBreak(_) => false,
     }
 }
 
@@ -512,6 +516,10 @@ pub(super) fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, 
             }
             BlockKind::Verse
         }
+        Block::Litrpg(boxed) => {
+            items = typed(boxed.text(), &[]);
+            BlockKind::Litrpg
+        }
         Block::Unknown(_) if from == 0 && to == 1 => return Err(Error::ProtectedContent),
         Block::SectionBreak(_) | Block::Unknown(_) => {
             // An atomic block is one scalar wide: the gap is empty at either end, or
@@ -533,7 +541,7 @@ pub(super) fn cut_block(block: &Block, from: usize, to: usize) -> Result<(Edge, 
 }
 
 /// Typed items for plain text, all carrying the same marks.
-fn typed(text: &str, marks: &[Enclosing]) -> Vec<Item> {
+pub(super) fn typed(text: &str, marks: &[Enclosing]) -> Vec<Item> {
     text.chars()
         .map(|c| Item {
             marks: marks.to_vec(),
@@ -550,6 +558,26 @@ fn typed(text: &str, marks: &[Enclosing]) -> Vec<Item> {
 /// [`Error::ProtectedContent`]: text would have to join an atomic block, or a block
 /// separator next to an atomic block would be removed without covering the block.
 fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Result<Vec<Block>> {
+    let (left, right) = match (left, right) {
+        // Nothing is left of the block the range starts in: what follows keeps its look.
+        (Edge::Items(Some(BlockKind::Litrpg), items), right) if items.is_empty() && !same_block => {
+            (Edge::residue(), right)
+        }
+        (Edge::Items(Some(BlockKind::Litrpg), items), right) => {
+            return assemble_in_box(items, replacement, right);
+        }
+        (Edge::Items(Some(_), items), right @ Edge::Items(Some(BlockKind::Litrpg), _))
+            if items.is_empty() && replacement.is_empty() =>
+        {
+            (Edge::residue(), right)
+        }
+        (left @ Edge::Items(Some(kind), _), Edge::Items(Some(BlockKind::Litrpg), tail))
+            if kind == BlockKind::Verse || !replacement.contains('\n') =>
+        {
+            return assemble_before_box(left, replacement, tail);
+        }
+        other => other,
+    };
     // The first block decides the kind of the result: a stanza on the left keeps
     // everything that follows in one stanza, and the line feeds of the replacement
     // become line breaks of that stanza instead of block separators.
@@ -627,6 +655,49 @@ fn assemble(left: Edge, replacement: &str, right: Edge, same_block: bool) -> Res
     Ok(blocks)
 }
 
+/// Joins what remains of a LitRPG box, the replacement and the right side. What
+/// follows continues the box as literal text, so it loses its marks.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: the right side is an atomic block that no line feed
+/// parts from the text, or it holds something that is not text.
+fn assemble_in_box(mut items: Vec<Item>, replacement: &str, right: Edge) -> Result<Vec<Block>> {
+    let (replacement, after) = match (right, replacement.strip_suffix('\n')) {
+        (Edge::Items(_, tail), _) => {
+            items.extend(typed(replacement, &[]));
+            items.extend(tail);
+            return Ok(vec![box_block(items)?]);
+        }
+        (Edge::Atomic(block), Some(replacement)) => (replacement, block),
+        (Edge::Atomic(_), None) => return Err(Error::ProtectedContent),
+    };
+    items.extend(typed(replacement, &[]));
+    Ok(vec![box_block(items)?, after])
+}
+
+/// Joins `left`, which is no box, the replacement and the rest of a box on one line.
+/// The first line of the rest continues the text before it; the lines after it stay a
+/// box.
+///
+/// # Errors
+///
+/// As [`assemble`].
+fn assemble_before_box(left: Edge, replacement: &str, mut tail: Vec<Item>) -> Result<Vec<Block>> {
+    let line_feed = tail
+        .iter()
+        .position(|item| matches!(item.atom, Atom::Char('\n')));
+    let rest = line_feed.map(|at| tail.split_off(at));
+    let joined = Edge::Items(Some(BlockKind::BODY), tail);
+    let mut blocks = assemble(left, replacement, joined, false)?;
+    if let Some(mut rest) = rest {
+        // The line feed is now the separator between the two blocks.
+        rest.remove(0);
+        blocks.push(box_block(rest)?);
+    }
+    Ok(blocks)
+}
+
 /// Joins what remains of a stanza, the replacement and the right side into one
 /// stanza block. A line feed of the replacement starts a new line; only the first
 /// piece takes the marks of the character before the range.
@@ -661,9 +732,9 @@ fn assemble_in_stanza(mut items: Vec<Item>, replacement: &str, right: Edge) -> R
 fn edge_into_block(edge: Edge) -> Result<Block> {
     match edge {
         Edge::Atomic(block) => Ok(block),
-        // A stanza has no empty form: what is left of one when nothing remains is
-        // an empty body paragraph.
-        Edge::Items(Some(BlockKind::Verse), items) if items.is_empty() => {
+        // A stanza has no empty form, and an empty box would be one nobody opened: what
+        // is left when nothing remains is an empty body paragraph.
+        Edge::Items(Some(BlockKind::Verse | BlockKind::Litrpg), items) if items.is_empty() => {
             paragraph_block(ParagraphStyle::Body, items)
         }
         Edge::Items(kind, items) => kind_block(kind.unwrap_or(BlockKind::BODY), items),
@@ -674,12 +745,31 @@ fn edge_into_block(edge: Edge) -> Result<Block> {
 ///
 /// # Errors
 ///
-/// See [paragraph_block] and [verse_block].
+/// See [paragraph_block], [verse_block] and [box_block].
 pub(super) fn kind_block(kind: BlockKind, items: Vec<Item>) -> Result<Block> {
     match kind {
         BlockKind::Paragraph(style) => paragraph_block(style, items),
         BlockKind::Verse => verse_block(items),
+        BlockKind::Litrpg => box_block(items),
     }
+}
+
+/// Builds a LitRPG box from items. Marks have no place in its literal text and are
+/// left out.
+///
+/// # Errors
+///
+/// [`Error::ProtectedContent`]: an item is not a typed scalar.
+fn box_block(items: Vec<Item>) -> Result<Block> {
+    let text: Option<String> = items
+        .iter()
+        .map(|item| match item.atom {
+            Atom::Char(c) => Some(c),
+            _ => None,
+        })
+        .collect();
+    let text = text.ok_or(Error::ProtectedContent)?;
+    LitrpgBox::new(&text).map(Block::Litrpg)
 }
 
 /// Builds a paragraph block from items. The block is passed through the codec

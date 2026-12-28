@@ -194,8 +194,8 @@ bold, is refused rather than rewritten.
 
 ### Footnotes, alignment and LitRPG boxes
 
-These three have their final spelling. Stesura writes and lays out footnotes; alignment
-and boxes come with later features of Milestone 14.
+These three have their final spelling. Stesura writes and lays out footnotes and boxes;
+alignment comes with a later feature of Milestone 14.
 
 | Element | Written as |
 |---|---|
@@ -216,10 +216,13 @@ and boxes come with later features of Milestone 14.
   words; when it is missing the prose is justified.
 - **LitRPG box.** The text between the backticks is literal: spaces, columns and blank
   lines stay, and nothing is escaped. If a line of the box starts with three or more
-  backticks, the fence is one backtick longer than that line.
+  backticks, the fence is one backtick longer than that line. Each line of the box is a
+  line of the chapter text. A box spelled in another way, such as with tildes, more
+  attributes or a longer fence than it needs, is kept as text Stesura does not
+  understand.
 
-Until their features come Stesura keeps the marks of the other two byte for byte. The text
-of an aligned paragraph can be edited. A box, like every fenced code block
+Until its feature comes Stesura keeps the marks of an aligned paragraph byte for byte, and
+its text can be edited. Every other fenced code block
 (three or more backticks or tildes, closed by a line of at least as many), is one piece
 that Stesura shows read-only: its blank lines do not divide it, and nothing in it is read
 as prose, a break or a marker. A fence that is never closed is text, as in Pandoc. An edit

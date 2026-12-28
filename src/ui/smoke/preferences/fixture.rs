@@ -68,7 +68,7 @@ fn find_type(root: &gtk::Widget, type_name: &str) -> Option<gtk::Widget> {
 }
 
 /// What the shell holds before any module installs: its views, the Format and
-/// Chapter menu sections, and the row menu's Move Up and Move Down group.
+/// Chapter menu sections, and Export Chapter… in the row menu.
 fn assert_shell_only(report: &HostsReport) {
     assert_eq!(report.views, SHELL_VIEWS);
     assert_eq!(report.margin, SHELL_MARGIN);
@@ -77,9 +77,10 @@ fn assert_shell_only(report: &HostsReport) {
         ["page", "view", "format", "chapter", "output", "app"]
     );
     assert_eq!(report.main_menu[4].1, OUTPUT);
-    assert!(
-        !names(&report.row_menu).contains(&"export"),
-        "no export group without the module"
+    let export = report.row_menu.iter().find(|(name, _)| *name == "export");
+    assert_eq!(
+        export.map(|(_, ids)| ids.as_slice()),
+        Some(&["win.export-chapter"][..])
     );
 }
 
@@ -102,7 +103,7 @@ fn assert_with_fixture(report: &HostsReport) {
     let export = report.row_menu.iter().find(|(name, _)| *name == "export");
     assert_eq!(
         export.map(|(_, ids)| ids.as_slice()),
-        Some(&["fixture-export"][..])
+        Some(&["win.export-chapter", "fixture-export"][..])
     );
 }
 

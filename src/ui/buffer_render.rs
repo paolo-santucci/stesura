@@ -32,17 +32,18 @@ use uuid::Uuid;
 use super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::footnote_marks;
 use super::format_tags::{
-    tag_spans, TagSpan, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, POETRY,
-    SCENE_BREAK, STRIKE, UNDERLINE,
+    tag_spans, TagSpan, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
+    POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
 };
 
 /// Every tag name [`retag`] owns: it clears these over its region and applies
 /// them again from the layout.
-const OWNED_TAGS: [&str; 11] = [
+const OWNED_TAGS: [&str; 12] = [
     INDENT_NONE,
     INDENT,
     FLUSH,
     POETRY,
+    LITRPG,
     SCENE_BREAK,
     KEPT_INLINE,
     CHAPTER_GAP,
@@ -138,7 +139,7 @@ fn chapter_pieces(layout: &ChapterLayout, source: Range<usize>) -> Vec<Piece> {
             BlockKind::Kept => {
                 kinds.insert(block.range.start, AnchorKind::KeptBlock);
             }
-            BlockKind::Paragraph(_) | BlockKind::StanzaLine { .. } => {}
+            BlockKind::Paragraph(_) | BlockKind::StanzaLine { .. } | BlockKind::BoxLine { .. } => {}
         }
     }
     for atom in &layout.atoms {

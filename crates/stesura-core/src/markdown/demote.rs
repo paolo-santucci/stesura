@@ -134,7 +134,7 @@ fn demote_block(block: &Block, seen: &mut Seen) -> Result<Option<Block>> {
                 .collect();
             Ok(Some(Block::Verse(Verse::new(lines)?)))
         }
-        Block::Unknown(_) => Ok(None),
+        Block::Litrpg(_) | Block::Unknown(_) => Ok(None),
     }
 }
 

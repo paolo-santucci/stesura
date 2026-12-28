@@ -12,6 +12,10 @@ const INSTALLED: &str = "../share/stesura/fonts";
 /// The folder in the source tree, for a program that is not installed.
 const SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/fonts");
 
+/// The family of a LitRPG box (`type.mono` of the design bible), on the screen and in
+/// the template of the exported book.
+pub const MONO_FAMILY: &str = "IBM Plex Mono";
+
 /// The folder of the font files: that of the installation the running program
 /// belongs to, or else that of the source it was built from. `None` when neither
 /// exists, and then the fonts of the system stand in.
@@ -63,6 +67,7 @@ mod tests {
         let found = files(&directory().expect("the folder of the source")).unwrap();
         let named = |name: &str| found.iter().any(|file| file.ends_with(name));
         assert!(named("gelasio/Gelasio-BoldItalic.ttf"));
+        assert!(named("ibm-plex-mono/IBMPlexMono-Regular.ttf"));
         assert!(named("tex-gyre-chorus/texgyrechorus-mediumitalic.otf"));
         assert!(found.len() >= 26, "{}", found.len());
     }

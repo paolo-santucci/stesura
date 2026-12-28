@@ -27,6 +27,7 @@ mod book_details;
 mod book_file;
 mod device_file;
 mod disk_check;
+mod export_file;
 #[cfg(feature = "fixture")]
 mod fixture;
 mod goals_file;
@@ -60,6 +61,7 @@ pub use backup::{BackupOutcome, DeviceId};
 pub use book_copy::CopiedBooks;
 pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
+pub use export_file::LastExport;
 #[cfg(feature = "fixture")]
 pub use fixture::stage_pending_text_save;
 pub(crate) use imported_book::{ImportedBook, OriginalFile};

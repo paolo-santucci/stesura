@@ -128,9 +128,15 @@ impl<'a> Reader<'a> {
     fn own_block(&self, tag: &Tag, range: &Range<usize>) -> Option<Option<Piece>> {
         let source = self.text[range.clone()].trim_end();
         if let Tag::CodeBlock(CodeBlockKind::Fenced(name)) = tag {
-            // The box is the one block of the format that is kept as it is written.
-            let raw = || UnknownBlock::new(source.to_owned());
-            return (name.trim() == "litrpg").then(|| Some(Piece::Block(Block::Unknown(raw()))));
+            if name.trim() != "litrpg" {
+                return None;
+            }
+            // A box the codec does not read as one stays as it is written.
+            let block = match parse_body(source).blocks() {
+                [block] => block.clone(),
+                _ => Block::Unknown(UnknownBlock::new(source.to_owned())),
+            };
+            return Some(Some(Piece::Block(block)));
         }
         if *tag != Tag::Paragraph {
             return None;
@@ -385,7 +391,7 @@ fn is_ours(block: &Block) -> bool {
                 .iter()
                 .all(|line| understood(line, &mut special))
         }
-        Block::SectionBreak(_) | Block::Unknown(_) => false,
+        Block::SectionBreak(_) | Block::Litrpg(_) | Block::Unknown(_) => false,
     }
 }
 

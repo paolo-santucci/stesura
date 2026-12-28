@@ -283,7 +283,7 @@ fn typing_group(context: &PageContext) -> adw::PreferencesGroup {
 
 fn heading_group(context: &PageContext) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
-        .title(gettext("Preview and PDF"))
+        .title(gettext("Preview and Export"))
         .build();
     group.add(&switch_row(
         &gettext("Chapter Titles Only"),

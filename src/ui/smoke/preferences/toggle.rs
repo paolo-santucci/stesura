@@ -77,6 +77,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
+    feature = "more-exports",
     feature = "page-views",
     feature = "poetry"
 )))]
@@ -147,9 +148,10 @@ mod with_fixture {
         );
         assert_eq!(report.main_menu[4].1, OUTPUT);
         assert_eq!(report.main_menu[5].1, APP);
-        assert!(
-            !names(&report.row_menu).contains(&"export"),
-            "no export group without the module"
+        let export = report.row_menu.iter().find(|(name, _)| *name == "export");
+        assert_eq!(
+            export.map(|(_, ids)| ids.as_slice()),
+            Some(&["win.export-chapter"][..])
         );
     }
 
@@ -173,7 +175,7 @@ mod with_fixture {
         let export = report.row_menu.iter().find(|(name, _)| *name == "export");
         assert_eq!(
             export.map(|(_, ids)| ids.as_slice()),
-            Some(&["fixture-export"][..])
+            Some(&["win.export-chapter", "fixture-export"][..])
         );
     }
 
@@ -275,6 +277,7 @@ pub(super) fn run() {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views",
         feature = "poetry"
     )))]

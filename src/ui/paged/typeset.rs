@@ -7,6 +7,7 @@
 use std::ops::Range;
 
 use gtk::pango;
+use stesura_core::fonts::MONO_FAMILY;
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
 use stesura_core::manuscript::{Footnote, Mark};
 use stesura_core::page_style::DropCap;
@@ -511,6 +512,7 @@ impl Typesetter {
         match paragraph.setting {
             Setting::SceneBreak => list.insert(ink(self.theme.ornament)),
             Setting::Kept => list.insert(ink(self.theme.ink_muted)),
+            Setting::Litrpg => list.insert(pango::AttrString::new_family(MONO_FAMILY)),
             _ => {}
         }
         for run in &paragraph.marks {

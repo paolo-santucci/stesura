@@ -10,7 +10,7 @@ const ISSUES: &str = "https://github.com/paolo-santucci/stesura/issues";
 /// The fonts that come with the application. Their licence texts are installed beside
 /// that of Stesura.
 const FONTS: &str = "Gelasio, Libre Baskerville, Source Serif 4, Jost*, Libre Bodoni, \
-    Stesura Quattro (from iA Writer Quattro)";
+    Stesura Quattro (from iA Writer Quattro), IBM Plex Mono";
 const TEX_GYRE: &str = "TeX Gyre Pagella, TeX Gyre Chorus";
 
 /// The notes of this version, in the markup `AdwAboutDialog` reads.

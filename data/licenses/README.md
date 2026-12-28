@@ -8,7 +8,7 @@ What the Flatpak of Stesura contains besides its own code, and under which licen
 | Rust crates linked into `stesura` | those of `Cargo.lock` | mostly MIT or Apache-2.0; `spellbook` MPL-2.0; Zlib and Unicode-3.0 for some | `crates.txt`, one line for each crate, then the texts |
 | Rust standard library, in both programs | the pinned toolchain; for Typst the one of its release | MIT or Apache-2.0, copyright the Rust Project contributors | the two licences are in `crates.txt`; source at <https://github.com/rust-lang/rust> |
 | Spelling dictionaries, inside `stesura` | see `dictionaries/README.md` | GPL-3.0, MIT and BSD style, LGPL 2.1 | folder `dictionaries` |
-| Page fonts: Gelasio, Libre Baskerville, Source Serif 4, Jost, Stesura Quattro (from iA Writer Quattro), Libre Bodoni | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
+| Page fonts: Gelasio, Libre Baskerville, Source Serif 4, Jost, Stesura Quattro (from iA Writer Quattro), Libre Bodoni, IBM Plex Mono | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
 | Cover fonts: Abril Fatface, Anton, Bebas Neue, Cinzel, Josefin Sans, Oswald, Playfair Display | see `fonts/README.md` | SIL Open Font License 1.1 | folder `fonts` |
 | The generated covers, a port of `covers.js` of NEO | `paolo-santucci/neo` at `f559fd1` | MIT, copyright 2026 Hugh Howey | `neo.txt` |
 | Page fonts: TeX Gyre Pagella and Chorus | see `fonts/README.md` | GUST Font License | folder `fonts` |
@@ -31,7 +31,7 @@ The MPL-2.0 crates are used without changes. `crates.txt` and `typst-crates.txt`
 `typst-fonts.txt` is `NOTICE` of the crate `typst-assets` of the same version as Typst, unchanged. `musl.txt` is `COPYRIGHT` of musl, unchanged. `collect.py` writes the other two:
 
 ```sh
-python3 data/licenses/collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry data/licenses/crates.txt
+python3 data/licenses/collect.py --manifest Cargo.toml -p stesura --features cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry data/licenses/crates.txt
 # In a checkout of Typst at the tag of the release:
 python3 data/licenses/collect.py --manifest <typst>/Cargo.toml -p typst-cli --features self-update,vendor-openssl --target x86_64-unknown-linux-musl --bundled openssl-src data/licenses/typst-crates.txt
 ```

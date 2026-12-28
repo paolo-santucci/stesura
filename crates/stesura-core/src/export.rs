@@ -1,4 +1,9 @@
-//! The book as pages: one composition for the preview and for the PDF.
+//! The book as files for a reader (EXP-01, EXP-02).
+//!
+//! A [`Publication`] is what leaves the book: all of it or one chapter. From it
+//! [`DocumentFormat`] makes the formats whose text flows, which Stesura writes
+//! itself; [`Composition`] and [`Typst`] make the pages of the preview and the PDF.
+//! What only the author sees is dropped in one place for each of the two ways.
 //!
 //! [`Composition`] turns the text of a book into Typst source, a derived
 //! intermediate that is written nowhere but in a private temporary directory.
@@ -10,10 +15,26 @@
 //! thread and stops it with a [`CancelFlag`] (EXP-08). It is never run while the
 //! author types (ADR-05).
 
+mod archive;
 mod composition;
 mod destination;
+mod document;
+mod docx;
+mod epub;
+#[cfg(feature = "more-exports")]
+mod html;
+#[cfg(feature = "more-exports")]
+mod markdown;
+mod markup;
+mod printed;
 mod process;
+mod publication;
+#[cfg(feature = "more-exports")]
+mod text;
+mod xml;
 
-pub use composition::{ChapterHeading, Composition};
+pub use composition::Composition;
 pub use destination::Destination;
+pub use document::DocumentFormat;
 pub use process::{CancelFlag, ExportError, RenderedPages, Typst};
+pub use publication::{ChapterHeading, Publication};

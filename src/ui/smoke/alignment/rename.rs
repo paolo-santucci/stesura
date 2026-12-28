@@ -201,7 +201,7 @@ fn bytes(path: &PathBuf) -> Vec<u8> {
 }
 
 /// The row menu of the middle row lists Rename and Page Kind…, then Move Up and Move Down, then
-/// Move to Darlings, with a separator between the groups.
+/// Export Chapter…, then Move to Darlings, with a separator between the groups.
 fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu) {
     select_row(list, 0);
     open_menu_on_row(list, 1);
@@ -210,6 +210,7 @@ fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu
         "win.page-kind",
         "win.move-chapter-up",
         "win.move-chapter-down",
+        "win.export-chapter",
     ]
     .iter()
     .map(|action| label_of(action))
@@ -218,7 +219,7 @@ fn menu_holds_rename_then_the_moves(list: &gtk::ListBox, menu: &gtk::PopoverMenu
     assert_eq!(visible_items(menu), labels, "the middle row's menu");
     assert_eq!(
         visible_separators(menu),
-        2,
+        3,
         "a separator between the groups"
     );
     menu.popdown();

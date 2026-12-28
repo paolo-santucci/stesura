@@ -155,6 +155,7 @@ fn chapter_size(chapter: &ChapterDocument) -> usize {
                     .flat_map(|line| line.iter().map(inline_size))
                     .sum::<usize>();
             }
+            Block::Litrpg(boxed) => size += boxed.text().len(),
             Block::Unknown(unknown) => size += unknown.raw().len(),
             Block::SectionBreak(_) => {}
         }
@@ -244,7 +245,7 @@ fn count_unknown_nodes(chapter: &ChapterDocument) -> usize {
             Block::Unknown(_) => 1,
             Block::Paragraph(paragraph) => in_inlines(paragraph.content()),
             Block::Verse(verse) => verse.lines().iter().map(|line| in_inlines(line)).sum(),
-            Block::SectionBreak(_) => 0,
+            Block::Litrpg(_) | Block::SectionBreak(_) => 0,
         })
         .sum()
 }

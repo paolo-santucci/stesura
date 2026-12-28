@@ -7,29 +7,17 @@
 //! What only the author should see never gets here (EXP-02, NOT-02): notes and
 //! Darlings are not part of a chapter, and placeholders and anchors are skipped.
 
+use super::printed::stands_in_part;
+use super::publication::{ChapterHeading, Publication};
 use crate::document::model::{Block, Body, ChapterDocument, Inline, Mark, ParagraphStyle};
-use crate::manuscript::Manuscript;
 use crate::page_kind::{ChapterKind, PageGroup};
-use crate::page_style::{initial, DropCap, HeadingStyle, PageSettings};
+use crate::page_style::{initial, DropCap};
 use std::sync::Arc;
 
 mod pieces;
 
 /// The functions the generated source calls.
 const TEMPLATE: &str = include_str!("book.typ");
-
-/// How a page is announced, in the words of the caller: the core translates
-/// nothing.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChapterHeading {
-    /// The entry in the outline of the PDF and in the Contents, such as
-    /// "Chapter 3 – The Ferry". `None` for a page that has none.
-    pub bookmark: Option<String>,
-    /// The line above the title, such as "Chapter Three", when the page has one.
-    pub number: Option<String>,
-    /// The title, when the page has one.
-    pub title: Option<String>,
-}
 
 /// A whole book, ready for Typst.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,24 +27,19 @@ pub struct Composition {
 }
 
 impl Composition {
-    /// Composes the chapters of `manuscript` in book order.
-    ///
-    /// * `title`: the title of the book, for the title page and the metadata.
-    /// * `language`: a language tag such as `it-IT`, which decides hyphenation;
-    ///   one that Typst could not read is left out.
-    /// * `settings`: the size of the pages, the body font, the initial of each
-    ///   chapter and what its heading says.
-    /// * `headings`: one per chapter, in the same order. A chapter past the end
-    ///   of the list is a programming error of the caller, seen in debug builds;
-    ///   its text is never left out.
+    /// Composes the pages of `publication` in book order. A language that Typst
+    /// could not read is left out, and one it knows decides hyphenation.
     #[must_use]
-    pub fn new(
-        manuscript: &Manuscript,
-        title: &str,
-        language: &str,
-        settings: &PageSettings,
-        headings: &[ChapterHeading],
-    ) -> Self {
+    pub fn new(publication: &Publication) -> Self {
+        let Publication {
+            title,
+            language,
+            manuscript,
+            headings,
+            settings,
+            has_title_page,
+            ..
+        } = publication;
         debug_assert_eq!(manuscript.chapters().len(), headings.len());
         let (width, height) = settings.format.size_mm();
         let mut composition = Self {
@@ -74,6 +57,9 @@ impl Composition {
                 region.map_or_else(|| "none".to_owned(), |region| literal(&region)),
             ));
         }
+        if !has_title_page {
+            composition.source.push_str(", title-page: false");
+        }
         composition.source.push_str(")\n");
         let headings = headings.iter().map(Some).chain(std::iter::repeat(None));
         // The pages at the front of the book have no number; the first one after
@@ -84,11 +70,7 @@ impl Composition {
         let mut in_part = false;
         for ((index, chapter), heading) in pages.enumerate().zip(headings) {
             let kind = chapter.kind();
-            in_part = match kind {
-                ChapterKind::Part => true,
-                ChapterKind::Chapter | ChapterKind::UnnumberedChapter => in_part,
-                _ => false,
-            };
+            in_part = stands_in_part(kind, in_part);
             let function = match kind {
                 _ if index < front => "front",
                 ChapterKind::Part => "part",
@@ -101,7 +83,12 @@ impl Composition {
             if index == front && front > 0 {
                 options.push_str(", starts: true");
             }
-            composition.open_page(function, heading, settings.headings, &options);
+            // Without a title page there is no sheet to leave.
+            if index == 0 && !has_title_page && function != "front" {
+                options.push_str(", breaks: false");
+            }
+            let heading = heading.map(|heading| heading.styled(settings.headings));
+            composition.open_page(function, heading.as_ref(), &options);
             if kind == ChapterKind::Contents {
                 composition.source.push_str("#contents()\n");
             }
@@ -136,26 +123,13 @@ impl Composition {
         self.kept
     }
 
-    /// Calls the `function` of the template that starts a page. A page with a title is
-    /// announced by it alone when `style` says so.
-    fn open_page(
-        &mut self,
-        function: &str,
-        heading: Option<&ChapterHeading>,
-        style: HeadingStyle,
-        options: &str,
-    ) {
+    /// Calls the `function` of the template that starts a page.
+    fn open_page(&mut self, function: &str, heading: Option<&ChapterHeading>, options: &str) {
         let Some(heading) = heading else {
             self.source.push_str("\n#pagebreak()\n");
             return;
         };
-        let title = &heading.title;
-        let (bookmark, number) = if style == HeadingStyle::TitleOnly && title.is_some() {
-            (title, &None)
-        } else {
-            (&heading.bookmark, &heading.number)
-        };
-        let [bookmark, number, title] = [bookmark, number, title]
+        let [bookmark, number, title] = [&heading.bookmark, &heading.number, &heading.title]
             .map(|text| text.as_deref().map_or_else(|| "none".to_owned(), literal));
         self.source.push_str(&format!(
             "\n#{function}({bookmark}, {number}, {title}{options})\n",
@@ -201,6 +175,11 @@ impl Composition {
                     }
                     self.source
                         .push_str(&format!("#verse({})\n", lines.join(", ")));
+                    opens = false;
+                }
+                Block::Litrpg(boxed) => {
+                    self.source
+                        .push_str(&format!("#litrpg({})\n", literal(boxed.text())));
                     opens = false;
                 }
                 Block::SectionBreak(_) => {
@@ -331,9 +310,10 @@ fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::manuscript::Manuscript;
     use crate::markdown::parse_body;
     use crate::page_format::PageFormat;
-    use crate::page_style::BodyFont;
+    use crate::page_style::{BodyFont, HeadingStyle, PageSettings};
     use uuid::Uuid;
 
     /// The defaults without the initial, which has tests of its own.
@@ -341,6 +321,26 @@ pub(super) mod tests {
         PageSettings {
             drop_cap: DropCap::Off,
             ..PageSettings::default()
+        }
+    }
+
+    /// The pages of a book with these settings, titled `title`.
+    fn publication(
+        chapters: Vec<ChapterDocument>,
+        title: &str,
+        language: &str,
+        settings: PageSettings,
+        headings: Vec<ChapterHeading>,
+    ) -> Publication {
+        Publication {
+            id: Uuid::nil(),
+            title: title.to_owned(),
+            author: None,
+            language: language.to_owned(),
+            manuscript: Manuscript::new(chapters).unwrap(),
+            headings,
+            settings,
+            has_title_page: true,
         }
     }
 
@@ -357,13 +357,7 @@ pub(super) mod tests {
                 title: None,
             })
             .collect();
-        Composition::new(
-            &Manuscript::new(chapters).unwrap(),
-            title,
-            language,
-            &plain(),
-            &headings,
-        )
+        Composition::new(&publication(chapters, title, language, plain(), headings))
     }
 
     /// What was generated after the template.
@@ -393,23 +387,40 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn a_box_is_literal_text_in_the_fixed_width_letters() {
+        let source = "Uno.\n\n``` litrpg\n  HP: *10*\n\n\"MP\\\"\n```\n\nDue.";
+        let composition = compose("Il ponte", "it", &[source]);
+        let calls: Vec<&str> = generated(&composition).lines().rev().take(3).collect();
+        assert_eq!(
+            calls,
+            [
+                "#prose[#\"Due.\"]",
+                r##"#litrpg("  HP: *10*\u{a}\u{a}\"MP\\\"")"##,
+                "#flush[#\"Uno.\"]",
+            ]
+        );
+        assert_eq!(composition.kept_passages(), 0);
+        assert!(TEMPLATE.contains(&format!("font: (\"{}\"", crate::fonts::MONO_FAMILY)));
+    }
+
+    #[test]
     fn a_title_is_shown_under_the_number_and_in_the_bookmark() {
         let chapter = ChapterDocument::new(Uuid::new_v4(), None, parse_body("Testo."));
-        let composition = Composition::new(
-            &Manuscript::new(vec![chapter]).unwrap(),
+        let composition = Composition::new(&publication(
+            vec![chapter],
             "Libro",
             "it",
-            &PageSettings {
+            PageSettings {
                 format: PageFormat::In6x9,
                 body_font: BodyFont::SourceSerif,
                 ..plain()
             },
-            &[ChapterHeading {
+            vec![ChapterHeading {
                 bookmark: Some("Capitolo 1 – Il \"via\"".to_owned()),
                 number: Some("Capitolo uno".to_owned()),
                 title: Some("Il \"via\"".to_owned()),
             }],
-        );
+        ));
         assert!(generated(&composition)
             .contains(r#"width: 152.4mm, height: 228.6mm, font: "Source Serif 4""#));
         assert!(generated(&composition)
@@ -433,8 +444,7 @@ pub(super) mod tests {
                 title: Some(kind.key().to_owned()),
             });
         }
-        let book = Manuscript::new(pages).unwrap();
-        Composition::new(&book, "Libro", "it", settings, &headings)
+        Composition::new(&publication(pages, "Libro", "it", *settings, headings))
     }
 
     #[test]
@@ -484,15 +494,23 @@ pub(super) mod tests {
             number: Some("Capitolo uno".to_owned()),
             title: Some("Il traghetto".to_owned()),
         };
-        let book = Manuscript::new(vec![chapter]).unwrap();
-        generated(&Composition::new(
-            &book,
-            "Libro",
-            "it",
-            &settings,
-            &[heading],
-        ))
-        .to_owned()
+        let book = publication(vec![chapter], "Libro", "it", settings, vec![heading]);
+        generated(&Composition::new(&book)).to_owned()
+    }
+
+    #[test]
+    fn a_chapter_alone_starts_on_the_first_sheet() {
+        let chapter = ChapterDocument::new(Uuid::new_v4(), None, parse_body("Testo."));
+        let heading = ChapterHeading::default();
+        let mut chapter = publication(vec![chapter], "Uno", "it", plain(), vec![heading]);
+        chapter.has_title_page = false;
+        let composition = Composition::new(&chapter);
+        let source = generated(&composition);
+        assert!(source.contains(", title-page: false)"), "{source}");
+        assert!(
+            source.contains("#chapter(none, none, none, breaks: false)"),
+            "{source}"
+        );
     }
 
     #[test]

@@ -749,6 +749,18 @@ def import_of(name, write):
     return reach
 
 
+def export_book(_book):
+    manuscript(False, False)
+    press("ctrl+shift+e")
+
+
+def export_chapter(book):
+    manuscript(True, False)
+    row_menu_on_page(book)
+    # Export Chapter… comes before Move to Darlings, the last entry, which Up wraps to.
+    press("Up", "Up", "Return")
+
+
 STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
@@ -794,6 +806,8 @@ STATES = {
     "49": import_of("low-water-final.docx", word_manuscript),
     "50": import_of("winter-notebook.txt", text_manuscript),
     "51": import_of("Old Draft.doc", lambda path: path.write_bytes(b"old")),
+    "55": export_book,
+    "56": export_chapter,
 }
 
 
@@ -837,10 +851,14 @@ FOCUS_LOOK = {
 }
 # The mockup of the footnotes.
 FOOTNOTES = "35"
+# The mockup with More Exports, and the format of the last export.
+MORE_EXPORTS = "56"
+LAST_EXPORT = "docx"
 MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
+    MORE_EXPORTS: ("more-exports",),
     "14": ("chapter-notes",),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
@@ -896,6 +914,10 @@ def capture(number, binary, output, display, framebuffer):
             f'schema_version = 1\nprofile = "{profile}"\n' + FOCUS_LOOK.get(number, ""),
             encoding="utf-8",
         )
+        if number == MORE_EXPORTS:
+            (config / "stesura-development" / "export.toml").write_text(
+                f'schema_version = 1\nformat = "{LAST_EXPORT}"\n', encoding="utf-8"
+            )
         env = {
             **os.environ, "HOME": home, "XDG_CONFIG_HOME": str(config),
             "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
@@ -931,7 +953,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

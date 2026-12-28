@@ -1,4 +1,4 @@
-//! What the PDF, the preview and their messages say (FR-29, TIT-04).
+//! What the exported files, the preview and their messages say (FR-29, TIT-04).
 //!
 //! The words are chosen from the kind of an error alone: the messages of the
 //! compiler and of the system can hold paths and pieces of the book, so they are
@@ -33,9 +33,16 @@ pub(super) fn headings(roles: &[PageRole], titles: &[Option<String>]) -> Vec<Cha
         .collect()
 }
 
-/// The name suggested for the PDF of the book `title`: the title without what a
-/// file name cannot hold.
-pub(super) fn file_name(title: &str) -> String {
+/// What the file of one chapter is called, extension not counted: the book, then the
+/// chapter by its place in it. `role` and `title` are those of the chapter.
+pub(super) fn chapter_file_title(book: &str, role: PageRole, title: Option<&str>) -> String {
+    let page = chapter_label::entry(role, title).unwrap_or_else(|| chapter_label::name(role));
+    format!("{book} – {page}")
+}
+
+/// The name suggested for the file of the text called `title`: the title without what
+/// a file name cannot hold, and the `extension` of its format.
+pub(super) fn file_name(title: &str, extension: &str) -> String {
     let mut name = String::new();
     // Copies the title until the name is full.
     for character in title.chars() {
@@ -52,12 +59,12 @@ pub(super) fn file_name(title: &str) -> String {
     // A leading dot would hide the file.
     let name = name.trim().trim_start_matches('.').trim_start();
     if name.is_empty() {
-        return format!("{}.pdf", gettext("Untitled book"));
+        return format!("{}.{extension}", gettext("Untitled book"));
     }
-    format!("{name}.pdf")
+    format!("{name}.{extension}")
 }
 
-/// Why there is no PDF or no preview, in one or two sentences.
+/// Why there is no file or no preview, in one or two sentences.
 pub(super) fn failure(error: &ExportError) -> String {
     match error {
         ExportError::Cancelled => gettext("The work was stopped."),
@@ -111,16 +118,40 @@ mod tests {
 
     #[test]
     fn the_file_name_is_the_title_without_what_a_name_cannot_hold() {
-        assert_eq!(file_name("Il ponte"), "Il ponte.pdf");
-        assert_eq!(file_name("Uno/due\ntre"), "Uno due tre.pdf");
-        assert_eq!(file_name("..."), "Untitled book.pdf");
-        assert_eq!(file_name(" .hidden"), "hidden.pdf");
-        assert_eq!(file_name("Perché? 🌉"), "Perché? 🌉.pdf");
+        assert_eq!(file_name("Il ponte", "pdf"), "Il ponte.pdf");
+        assert_eq!(file_name("Uno/due\ntre", "epub"), "Uno due tre.epub");
+        assert_eq!(file_name("...", "pdf"), "Untitled book.pdf");
+        assert_eq!(file_name(" .hidden", "pdf"), "hidden.pdf");
+        assert_eq!(file_name("Perché? 🌉", "pdf"), "Perché? 🌉.pdf");
+    }
+
+    #[test]
+    fn the_file_of_a_chapter_names_the_book_and_the_chapter() {
+        let kinds = [
+            ChapterKind::Prologue,
+            ChapterKind::Chapter,
+            ChapterKind::Chapter,
+        ];
+        let roles = page_roles(kinds, false);
+        let name = |index: usize, title| chapter_file_title("Il ponte", roles[index], title);
+
+        assert_eq!(name(0, None), "Il ponte – Prologue");
+        assert_eq!(name(1, None), "Il ponte – Chapter 1");
+        assert_eq!(
+            name(2, Some("The Ferry")),
+            "Il ponte – Chapter 2 – The Ferry"
+        );
+        // The only chapter of a story has no number on its page.
+        let alone = page_roles([ChapterKind::Chapter], false)[0];
+        assert_eq!(
+            chapter_file_title("Il ponte", alone, None),
+            "Il ponte – Chapter 1"
+        );
     }
 
     #[test]
     fn a_long_title_gives_a_name_the_file_system_takes() {
-        let name = file_name(&"è".repeat(300));
+        let name = file_name(&"è".repeat(300), "pdf");
 
         assert!(
             name.len() <= FILE_NAME_BYTES + ".pdf".len(),

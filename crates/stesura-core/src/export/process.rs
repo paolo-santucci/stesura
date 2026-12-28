@@ -65,6 +65,12 @@ pub enum ExportError {
     DestinationExists,
     /// The file could not be written to the destination.
     Destination(io::Error),
+    /// The printer takes no book of this many `pages`, only of `least` to `most`.
+    PageCount {
+        pages: usize,
+        least: usize,
+        most: usize,
+    },
 }
 
 /// Some pages of a book, drawn.
@@ -122,19 +128,31 @@ impl Typst {
         destination: &Destination,
         cancel: &CancelFlag,
     ) -> Result<usize, ExportError> {
+        let pdf = self.pdf(book, cancel)?;
+        publish(&pdf, destination, cancel)?;
+        Ok(pdf.len())
+    }
+
+    /// The bytes of the PDF of `book`.
+    ///
+    /// # Errors
+    /// [`ExportError`], except the variants about a destination.
+    pub(super) fn pdf(
+        &self,
+        book: &Composition,
+        cancel: &CancelFlag,
+    ) -> Result<Vec<u8>, ExportError> {
         let work = tempfile::tempdir().map_err(ExportError::Working)?;
         let output = work.path().join(PDF_FILE);
         let messages = self.compile(book, work.path(), &[], &output, cancel)?;
-        let pdf = match fs::read(&output) {
-            Ok(pdf) if pdf.starts_with(PDF_HEADER) => pdf,
-            Ok(_) => return Err(ExportError::Compiler(messages)),
+        match fs::read(&output) {
+            Ok(pdf) if pdf.starts_with(PDF_HEADER) => Ok(pdf),
+            Ok(_) => Err(ExportError::Compiler(messages)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Err(ExportError::Compiler(messages))
+                Err(ExportError::Compiler(messages))
             }
-            Err(error) => return Err(ExportError::Working(error)),
-        };
-        publish(&pdf, destination, cancel)?;
-        Ok(pdf.len())
+            Err(error) => Err(ExportError::Working(error)),
+        }
     }
 
     /// Draws up to `count` pages of `book` from page `first` (from 1), exactly
@@ -197,6 +215,9 @@ impl Typst {
         }
         let source = work.join(SOURCE_FILE);
         fs::write(&source, book.source()).map_err(ExportError::Working)?;
+        for (name, picture) in book.pictures() {
+            fs::write(work.join(name), picture).map_err(ExportError::Working)?;
+        }
         // A file and not a pipe: nobody has to empty it while the child runs.
         let messages = work.join(MESSAGES_FILE);
         let stderr = File::create(&messages).map_err(ExportError::Working)?;

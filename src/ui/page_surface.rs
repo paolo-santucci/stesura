@@ -16,6 +16,19 @@ use super::page_glide::Travel;
 use super::page_place::REVEAL_MARGIN;
 use super::title_marks::TitleMarks;
 
+/// Where the caret is in the pages of a screenplay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "screenplay"),
+    allow(dead_code, reason = "only a screenplay has typed pages")
+)]
+pub(super) struct ScriptPlace {
+    /// The number of the page; `None` on the title page.
+    pub(super) page: Option<usize>,
+    /// How many numbered pages there are.
+    pub(super) pages: usize,
+}
+
 /// A widget that shows the shared text and lets the author edit it.
 ///
 /// Every rectangle is in the coordinates of [`PageSurface::widget`], which fills
@@ -38,6 +51,19 @@ pub(super) trait PageSurface {
 
     /// Scrolls the caret into view, away from the edges when it was out of it.
     fn reveal_caret(&self);
+
+    /// Scrolls to the head of the page the caret is in, or to the caret where that page
+    /// does not show it. A surface without pages brings the caret into view.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(
+            dead_code,
+            reason = "only the scenes of a screenplay are gone to by page"
+        )
+    )]
+    fn reveal_page(&self) {
+        self.reveal_caret();
+    }
 
     /// Brings the first page of chapter `index` to the middle of the window, or
     /// its top into view when the page is taller. The chapter can be a new one.
@@ -92,6 +118,29 @@ pub(super) trait PageSurface {
     /// Tells the surface that a title, a note on a mark or the text may have
     /// changed. A surface that already knows does nothing.
     fn book_changed(&self) {}
+
+    /// The desk that is free at the right of the pages, in pixels. `None` for a surface
+    /// that tells it when its layout changes.
+    fn free_desk(&self) -> Option<f64> {
+        None
+    }
+
+    /// Shows `words` after the caret in the ink of a hint, or none. They are no part of
+    /// the text. The continuous view shows none.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay suggests words")
+    )]
+    fn show_ghost(&self, _words: Option<&str>) {}
+
+    /// Where the caret is in the pages of a screenplay, when they are shown.
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only a screenplay has typed pages")
+    )]
+    fn script_place(&self) -> Option<ScriptPlace> {
+        None
+    }
 }
 
 impl PageSurface for ManuscriptView {

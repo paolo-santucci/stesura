@@ -7,7 +7,7 @@
 //! nodes hold source that the parser kept byte for byte, so they are copied as is.
 
 use super::escape::{escape_text, Position};
-use super::litrpg;
+use super::{litrpg, script};
 use crate::document::model::{
     Block, Body, ChapterDocument, Inline, LineEnding, Mark, Paragraph, ParagraphStyle,
     PlaceholderId, SectionId, SectionMark, Verse,
@@ -22,7 +22,16 @@ use crate::document::model::{
 ///
 /// Infallible: the model's constructors already refuse every state that could
 /// not be written back. The spellings are the ones of FILE-FORMAT.md.
+///
+/// A piece of a screenplay, which an item file can hold, is one fenced block of
+/// Fountain: see [`super::script`].
 pub fn serialise_body(body: &Body) -> String {
+    if let Some(mut out) = script::source(body) {
+        if body.ending() == LineEnding::Newline {
+            out.push('\n');
+        }
+        return out;
+    }
     let mut out = String::new();
     // Whether a segment is already written, so the next one needs a separator.
     let mut written = false;
@@ -69,7 +78,8 @@ pub fn serialise_chapter(chapter: &ChapterDocument) -> String {
 fn write_paragraph(out: &mut String, paragraph: &Paragraph) {
     let content = paragraph.content();
     match paragraph.style() {
-        ParagraphStyle::Body => write_content(out, content),
+        // One of a screenplay is written by `script::source`, never here.
+        ParagraphStyle::Body | ParagraphStyle::Script(_) => write_content(out, content),
         ParagraphStyle::Flush => write_spanned(out, content, "flush"),
         ParagraphStyle::Aligned(alignment) => write_spanned(out, content, alignment.word()),
     }

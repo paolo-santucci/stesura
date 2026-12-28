@@ -85,7 +85,7 @@ impl Intent {
     /// Checks the rules every intent must satisfy whatever its operation.
     ///
     /// The rules are: at least one write, at most one write per file, no write
-    /// whose before and after are equal, no write that removes a chapter file,
+    /// whose before and after are equal, no write that removes the file of a chapter,
     /// a manifest write only as the last write, and a manifest after-text that
     /// parses and passes [`Manifest::validate`].
     ///
@@ -104,7 +104,9 @@ impl Intent {
                 return Err(Error::CorruptJournal);
             }
             match (write.file, &write.after) {
-                (BookFile::Chapter(_), None) => return Err(Error::CorruptJournal),
+                (BookFile::Chapter(_) | BookFile::Script(_) | BookFile::ScriptIndex, None) => {
+                    return Err(Error::CorruptJournal)
+                }
                 (BookFile::Manifest, after) => {
                     // The manifest is the commit point: it is written last.
                     let Some(after) = after else {

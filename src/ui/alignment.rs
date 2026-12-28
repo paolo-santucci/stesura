@@ -17,7 +17,7 @@ use super::book_commands::BookCommands;
 use super::feature_modules::ModuleUi;
 use super::hosts::aid_host::{AidContext, WritingAid};
 use super::hosts::menu_host::{Choice, ChoiceRow};
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of what it registers.
 const FEATURE_ID: &str = "alignment-fonts";
@@ -72,6 +72,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             heading: || gettext("Align Paragraph"),
             action: "win.align-paragraph",
             choices: CHOICES,
+            books: Books::Prose,
         },
         ChoiceRow {
             id: "win.align-prose",
@@ -80,6 +81,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
             heading: || gettext("Align All Prose"),
             action: "win.align-prose",
             choices: CHOICES,
+            books: Books::Prose,
         },
     ];
     for row in rows {

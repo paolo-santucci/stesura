@@ -6,7 +6,7 @@
 //! pass, O(chapter), and never edits it.
 
 use super::Manuscript;
-pub use crate::document::model::{Alignment, Mark, ParagraphStyle};
+pub use crate::document::model::{Alignment, Mark, ParagraphStyle, ScriptElement, TitleField};
 use crate::document::model::{Block, Inline, PlaceholderId};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
@@ -166,6 +166,9 @@ impl ChapterLayout {
         let BlockKind::Paragraph(style) = block.kind else {
             return None;
         };
+        if matches!(style, ParagraphStyle::Script(_)) {
+            return None;
+        }
         let alignment = style.alignment_on(self.kind, self.alignment);
         Some(ProseSetting {
             alignment,

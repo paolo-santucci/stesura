@@ -12,7 +12,7 @@ use super::deletion::{archive_source, archived_entry, DeletedChapter};
 use super::record::{self, FileWrite, OperationKind};
 use super::*;
 use crate::document::fragment::{collect_identifiers, with_fresh_identifiers};
-use crate::markdown::serialise_chapter;
+use crate::storage::chapter_files::{carried, carried_as_read, files_of, from_carried, text_file};
 use crate::storage::snapshots::Snapshot;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
@@ -35,8 +35,9 @@ impl ChapterSet {
             text.map(str::to_owned).ok_or(Error::InvalidBook)
         };
         let mut texts = BTreeMap::new();
-        for chapter in &book.manifest.chapters {
-            texts.insert(chapter.id, text(BookFile::Chapter(chapter.id))?);
+        for (entry, chapter) in book.manifest.chapters.iter().zip(book.document.chapters()) {
+            let text = carried_as_read(entry, &book.baseline, chapter)?;
+            texts.insert(entry.id, text);
         }
         Ok(Self {
             chapters: book.manifest.chapters.clone(),
@@ -106,7 +107,7 @@ impl ChapterReplacement {
             snapshot.texts()[&id].clone()
         } else {
             let body = with_fresh_identifiers(document.body(), &taken)?;
-            serialise_chapter(&ChapterDocument::new(id, None, body))
+            carried(&document.with_body(body)?)
         };
 
         let before = ChapterSet::of(book)?;
@@ -157,11 +158,11 @@ impl ChapterReplacement {
             // The text goes back byte for byte unless something in it has changed.
             let text = match own.find(|own| own.id() == id) {
                 Some(own) if own.body() == chapter.body() => before.texts[&id].clone(),
-                Some(_) => serialise_chapter(chapter),
+                Some(_) => carried(chapter),
                 None => {
                     let archive = on_disk(&book_dir, BookFile::DeletedChapter(id))?;
                     restored.extend(archive.as_deref().map(archived_entry).transpose()?);
-                    serialise_chapter(chapter)
+                    carried(chapter)
                 }
             };
             texts.insert(id, text);
@@ -169,7 +170,7 @@ impl ChapterReplacement {
                 id,
                 kind: chapter.kind(),
                 title: chapter.title().map(str::to_owned),
-                file: chapter_file(id),
+                file: chapter_file(chapter.kind(), id),
             });
         }
         let after = ChapterSet {
@@ -271,6 +272,21 @@ impl Library {
         // The chapters of the target: writes those whose text is another, and takes
         // away the archive of one that comes back.
         for chapter in &target.chapters {
+            let after = target.texts.get(&chapter.id).ok_or(Error::InvalidBook)?;
+            if chapter.kind == ChapterKind::Screenplay {
+                // It never leaves its book, so all its files are in the baseline.
+                for (file, after) in files_of(&from_carried(chapter, after))? {
+                    let before = book.baseline.text(file).map(str::to_owned);
+                    if before.as_ref() != Some(&after) {
+                        writes.push(FileWrite {
+                            file,
+                            before,
+                            after: Some(after),
+                        });
+                    }
+                }
+                continue;
+            }
             let file = BookFile::Chapter(chapter.id);
             let listed = book.chapter_index(chapter.id).is_ok();
             let before = if listed {
@@ -286,7 +302,6 @@ impl Library {
                 }
                 on_disk(&book_dir, file)?
             };
-            let after = target.texts.get(&chapter.id).ok_or(Error::InvalidBook)?;
             if before.as_ref() == Some(after) {
                 unwritten.push((file, after.clone()));
                 continue;
@@ -343,13 +358,13 @@ impl Library {
                 // A chapter with the text it has is not read again.
                 let mut own = book.document.chapters();
                 let own = own.find(|own| own.id() == chapter.id);
-                let same = book.baseline.text(BookFile::Chapter(chapter.id)) == Some(text);
+                let same = book.baseline.text(text_file(chapter.kind, chapter.id)) == Some(text);
                 if let Some(own) = own.filter(|_| same) {
                     let title = chapter.title.clone();
                     return ChapterDocument::new(chapter.id, title, own.body().clone())
                         .of_kind(chapter.kind);
                 }
-                parse_chapter(chapter.id, chapter.title.clone(), text).of_kind(chapter.kind)
+                from_carried(chapter, text)
             })
             .collect();
         let document = book.document.with_repeating_chapters(chapters)?;
@@ -386,8 +401,9 @@ pub(super) fn validate(intent: &record::Intent) -> Result<()> {
         let sound = match (write.file, &manifests) {
             (BookFile::Manifest, _) => true,
             // Without a manifest write only texts the book has can change.
-            (BookFile::Chapter(_), None) => write.before.is_some(),
-            (BookFile::Chapter(id), Some((_, after))) => lists(after, id),
+            (BookFile::Chapter(_) | BookFile::Script(_), None) => write.before.is_some(),
+            (BookFile::ScriptIndex, _) => write.after.is_some(),
+            (BookFile::Chapter(id) | BookFile::Script(id), Some((_, after))) => lists(after, id),
             (BookFile::DeletedChapter(id), Some((before, after))) => match &write.after {
                 Some(source) => {
                     let archive = DeletedChapter::parse(source)?;

@@ -20,7 +20,7 @@ use super::enter_controller::is_enter_press;
 use super::feature_modules::ModuleUi;
 use super::hosts::aid_host::{AidContext, WritingAid};
 use super::hosts::menu_host::MenuEntry;
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 use super::page_keys::{KeyPlace, KeyPress};
 use super::typed_character::TypedCharacter;
 
@@ -55,6 +55,7 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
         target: None,
         accelerator: None,
         hide_when_disabled: false,
+        books: Books::Prose,
     };
     hosts.register("main-menu.format", HostItem::Menu(entry))
 }

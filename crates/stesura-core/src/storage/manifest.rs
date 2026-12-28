@@ -13,11 +13,14 @@ use uuid::Uuid;
 
 pub(super) const SCHEMA_VERSION: u32 = 2;
 
-/// Publication format of a book. Only a novel exists in format version 2.
+/// What a book is. It never changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BookFormat {
     #[serde(rename = "novel")]
     Novel,
+    /// A screenplay: one page of kind [`ChapterKind::Screenplay`] and no other (SCR-01).
+    #[serde(rename = "screenplay")]
+    Screenplay,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,7 +303,8 @@ impl Manifest {
     ///
     /// The rules are: the supported schema version, a
     /// non-empty chapter list, an author name that is already normalised, unique chapter IDs, a
-    /// file name derived from the ID (`manuscript/<id>.md`) and a stored title
+    /// file name derived from the ID (`manuscript/<id>.md`, or `.fountain`), a
+    /// screenplay alone in its book and a stored title
     /// that is already normalised. That the book ID matches its directory
     /// depends on the disk and is checked by the caller that read the file.
     ///
@@ -315,10 +319,18 @@ impl Manifest {
         {
             return Err(Error::InvalidBook);
         }
+        let has_script = |chapter: &Chapter| chapter.kind == ChapterKind::Screenplay;
+        let is_sound = match self.book.format {
+            BookFormat::Novel => !self.chapters.iter().any(has_script),
+            BookFormat::Screenplay => matches!(self.chapters.as_slice(), [one] if has_script(one)),
+        };
+        if !is_sound {
+            return Err(Error::InvalidBook);
+        }
         // Each chapter ID must appear once; the set remembers those seen.
         let mut ids = HashSet::new();
         for chapter in &self.chapters {
-            if chapter.file != chapter_file(chapter.id)
+            if chapter.file != chapter_file(chapter.kind, chapter.id)
                 || !ids.insert(chapter.id)
                 // A stored title that is rejected or not normalised makes the
                 // book invalid; it is not a title the caller typed.

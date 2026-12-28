@@ -10,6 +10,8 @@ mod chapter_notes;
 mod closed_book;
 mod continuous_editor;
 mod editor_modules;
+mod email_draft;
+mod export_pages;
 mod failure;
 mod fast_input;
 mod find;
@@ -34,6 +36,8 @@ mod page_kinds;
 mod page_look;
 #[cfg(feature = "page-views")]
 mod page_views;
+#[cfg(feature = "pen-names")]
+mod pen_names;
 #[cfg(feature = "poetry")]
 mod poetry;
 mod preferences;
@@ -44,6 +48,8 @@ mod read_aloud;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
+#[cfg(feature = "screenplay")]
+mod screenplay;
 mod snapshots;
 mod spelling;
 mod start;
@@ -178,6 +184,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "cards")]
     cards::run_all();
     output::run_all();
+    export_pages::run_all();
+    email_draft::run_all();
     spelling::run_all();
     find::run_all();
     save_failure::run_all();
@@ -191,12 +199,16 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     litrpg::run_all();
     #[cfg(feature = "read-aloud")]
     read_aloud::run_all(speech.path());
+    #[cfg(feature = "screenplay")]
+    screenplay::run_all();
     #[cfg(feature = "vim-keys")]
     vim_keys::run_all();
     #[cfg(feature = "goals")]
     goals::run_all();
     #[cfg(feature = "more-exports")]
     more_exports::run_all();
+    #[cfg(feature = "pen-names")]
+    pen_names::run_all();
     preferences::run_all();
     page_look::run_all();
     window.close();

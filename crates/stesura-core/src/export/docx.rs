@@ -14,12 +14,17 @@ use crate::document::model::Alignment;
 use crate::document::model::Mark;
 use crate::page_kind::{ChapterKind, PageGroup};
 
+#[cfg(feature = "more-exports")]
+pub(super) mod manuscript;
+
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The namespace of the text, declared as `w`.
 const TEXT: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PACKAGE: &str = "http://schemas.openxmlformats.org/package/2006";
 const DOCUMENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+/// An inch, in the twentieths of a point that Word counts in.
+const INCH: u32 = 1440;
 
 /// The bytes of the document of `publication`, made at `created` (RFC 3339, in UTC).
 ///
@@ -27,7 +32,7 @@ const DOCUMENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordp
 /// [`ExportError::Working`] when the archive cannot be made.
 pub(super) fn write(publication: &Publication, created: &str) -> Result<Vec<u8>, ExportError> {
     let pages = pages(publication);
-    let mut text = Text::default();
+    let mut text = Text::new(BOOK);
     if publication.has_title_page {
         text.paragraph("Title", "", &words(&publication.title));
         if let Some(author) = &publication.author {
@@ -37,31 +42,87 @@ pub(super) fn write(publication: &Publication, created: &str) -> Result<Vec<u8>,
     for (index, page) in pages.iter().enumerate() {
         text.page(index, page, &pages);
     }
+    package(
+        publication,
+        created,
+        &document(publication, &text.body),
+        &styles(
+            &STYLES,
+            publication.settings.body_font.family(),
+            &publication.language_tag(),
+            360,
+        ),
+        &text.footnotes,
+        ("footer", &footer()),
+    )
+}
+
+/// The archive of a `document` with its `styles`, its `notes` and what stands at the
+/// `edge` of its pages: the name of that part, header or footer, and its text. The
+/// document refers to the edge as `rId4`.
+///
+/// # Errors
+/// [`ExportError::Working`] when the archive cannot be made.
+fn package(
+    publication: &Publication,
+    created: &str,
+    document: &str,
+    styles: &str,
+    notes: &str,
+    (edge, edge_text): (&str, &str),
+) -> Result<Vec<u8>, ExportError> {
+    let parts = ["styles", "settings", "footnotes", edge];
     let mut archive = Archive::new();
     for (name, content) in [
-        ("[Content_Types].xml", content_types()),
-        ("_rels/.rels", package_relations()),
-        ("docProps/core.xml", properties(publication, created)),
-        ("word/_rels/document.xml.rels", document_relations()),
-        ("word/document.xml", document(publication, &text.body)),
-        ("word/styles.xml", styles(publication)),
-        ("word/settings.xml", settings()),
-        ("word/footnotes.xml", footnotes(&text.footnotes)),
-        ("word/footer.xml", footer()),
+        ("[Content_Types].xml", content_types(&parts).as_str()),
+        ("_rels/.rels", &package_relations()),
+        ("docProps/core.xml", &properties(publication, created)),
+        ("word/_rels/document.xml.rels", &document_relations(&parts)),
+        ("word/document.xml", document),
+        ("word/styles.xml", styles),
+        ("word/settings.xml", &settings()),
+        ("word/footnotes.xml", &footnotes(notes)),
+        (&format!("word/{edge}.xml"), edge_text),
     ] {
         archive.add(name, format!("{HEAD}{content}").as_bytes())?;
     }
     archive.finish()
 }
 
+/// What a document draws in its own way.
+struct Look {
+    /// The mark between two scenes.
+    scene_break: &'static str,
+    /// The property that takes the indent of its style away from a paragraph in the
+    /// middle or on the right; empty where the style has none.
+    unindented: &'static str,
+    /// The style of an empty paragraph that keeps the heading of a page lower. The
+    /// space before a paragraph would not do: LibreOffice drops it at the top of a page.
+    above_heading: Option<&'static str>,
+}
+
+const BOOK: Look = Look {
+    scene_break: "* * *",
+    unindented: "",
+    above_heading: None,
+};
+
 /// The text of the document while it is written.
-#[derive(Default)]
 struct Text {
+    look: Look,
     body: String,
     footnotes: String,
 }
 
 impl Text {
+    fn new(look: Look) -> Self {
+        Self {
+            look,
+            body: String::new(),
+            footnotes: String::new(),
+        }
+    }
+
     /// Adds a paragraph of `style`; `properties` are those of its own, `content` its
     /// runs.
     fn paragraph(&mut self, style: &str, properties: &str, content: &str) {
@@ -74,6 +135,10 @@ impl Text {
     fn page(&mut self, index: usize, page: &Page, pages: &[Page]) {
         // The first paragraph starts the sheet, whichever it is.
         let mut opening = "<w:pageBreakBefore/>";
+        if let Some(style) = self.look.above_heading {
+            self.paragraph(style, opening, "");
+            opening = "";
+        }
         let lines = [&page.heading.number, &page.heading.title];
         let lines: Vec<String> = lines
             .into_iter()
@@ -148,6 +213,10 @@ impl Text {
                 } else {
                     "FirstParagraph"
                 };
+                let unindented = match alignment {
+                    Some(Alignment::Center | Alignment::Right) => self.look.unindented,
+                    _ => "",
+                };
                 let alignment = alignment.map_or("", |alignment| match alignment {
                     Alignment::Left => "<w:jc w:val=\"left\"/>",
                     Alignment::Center => "<w:jc w:val=\"center\"/>",
@@ -155,7 +224,11 @@ impl Text {
                     Alignment::Justify => "<w:jc w:val=\"both\"/>",
                 });
                 let content = self.runs(runs, &mut Vec::new());
-                self.paragraph(style, &format!("{opening}{alignment}"), &content);
+                self.paragraph(
+                    style,
+                    &format!("{opening}{unindented}{alignment}"),
+                    &content,
+                );
             }
             Piece::Verse(lines) => {
                 let lines: Vec<String> = lines
@@ -164,7 +237,9 @@ impl Text {
                     .collect();
                 self.paragraph("Verse", opening, &lines.join("<w:r><w:br/></w:r>"));
             }
-            Piece::SceneBreak => self.paragraph("SceneBreak", opening, &words("* * *")),
+            Piece::SceneBreak => {
+                self.paragraph("SceneBreak", opening, &words(self.look.scene_break))
+            }
             Piece::GameBox(lines) => self.paragraph("LitRPG", opening, &broken(lines)),
             Piece::Kept(lines) => self.paragraph("Kept", opening, &broken(lines)),
         }
@@ -248,24 +323,21 @@ fn marked(text: &str, marks: &[Mark]) -> String {
     format!("<w:r>{properties}{}</w:r>", parts.join("<w:tab/>"))
 }
 
-fn content_types() -> String {
+fn content_types(parts: &[&str]) -> String {
     let part = |name: &str, kind: &str| {
         format!(
             "<Override PartName=\"/word/{name}.xml\" ContentType=\"{DOCUMENT_TYPE}.{kind}+xml\"/>"
         )
     };
+    let parts: String = parts.iter().map(|name| part(name, name)).collect();
     format!(
         "<Types xmlns=\"{PACKAGE}/content-types\">\
          <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
          <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
-         {}{}{}{}{}\
+         {}{parts}\
          <Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>\
          </Types>",
         part("document", "document.main"),
-        part("styles", "styles"),
-        part("settings", "settings"),
-        part("footnotes", "footnotes"),
-        part("footer", "footer"),
     )
 }
 
@@ -278,8 +350,7 @@ fn package_relations() -> String {
     )
 }
 
-fn document_relations() -> String {
-    let parts = ["styles", "settings", "footnotes", "footer"];
+fn document_relations(parts: &[&str]) -> String {
     let relations: String = (1..)
         .zip(parts)
         .map(|(number, part)| {
@@ -312,12 +383,7 @@ fn properties(publication: &Publication, created: &str) -> String {
 /// The document around its `body`. The sheet is Letter for the languages of the
 /// United States and Canada, else A4, with the margins of one inch.
 fn document(publication: &Publication, body: &str) -> String {
-    let tag = publication.language_tag();
-    let (width, height) = if tag.ends_with("-US") || tag.ends_with("-CA") {
-        (12240, 15840)
-    } else {
-        (11906, 16838)
-    };
+    let (width, height) = publication.office_sheet();
     // The title page has no number, and the sheet after it is page 1.
     let title_page = if publication.has_title_page {
         "<w:pgNumType w:start=\"0\"/><w:titlePg/>"
@@ -328,7 +394,7 @@ fn document(publication: &Publication, body: &str) -> String {
         "<w:document xmlns:w=\"{TEXT}\" xmlns:r=\"{RELATIONS}\"><w:body>\n{body}\
          <w:sectPr><w:footerReference w:type=\"default\" r:id=\"rId4\"/>\
          <w:pgSz w:w=\"{width}\" w:h=\"{height}\"/>\
-         <w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>\
+         <w:pgMar w:top=\"{INCH}\" w:right=\"{INCH}\" w:bottom=\"{INCH}\" w:left=\"{INCH}\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>\
          {title_page}</w:sectPr></w:body></w:document>"
     )
 }
@@ -373,6 +439,35 @@ struct Style {
     /// Those of its letters.
     letters: &'static str,
 }
+
+/// A LitRPG box.
+const GAME_BOX: Style = Style {
+    id: "LitRPG",
+    name: "LitRPG",
+    paragraph: "<w:keepLines/><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
+         <w:left w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
+         <w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
+         <w:right w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/></w:pBdr>\
+         <w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/>\
+         <w:spacing w:before=\"240\" w:after=\"240\" w:line=\"240\" w:lineRule=\"auto\"/>",
+    letters: "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/><w:noProof/><w:sz w:val=\"20\"/>",
+};
+
+/// Source that Stesura does not understand.
+const KEPT: Style = Style {
+    id: "Kept",
+    name: "Source Text",
+    paragraph: "<w:spacing w:before=\"240\" w:after=\"240\"/>",
+    letters: "",
+};
+
+/// The words of a footnote.
+const FOOTNOTE_TEXT: Style = Style {
+    id: "FootnoteText",
+    name: "footnote text",
+    paragraph: "<w:spacing w:line=\"240\" w:lineRule=\"auto\"/>",
+    letters: "<w:sz w:val=\"20\"/>",
+};
 
 const STYLES: [Style; 16] = [
     Style {
@@ -447,29 +542,9 @@ const STYLES: [Style; 16] = [
         paragraph: "<w:keepNext/><w:spacing w:before=\"240\" w:after=\"240\"/><w:jc w:val=\"center\"/>",
         letters: "",
     },
-    Style {
-        id: "LitRPG",
-        name: "LitRPG",
-        paragraph: "<w:keepLines/><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
-             <w:left w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
-             <w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/>\
-             <w:right w:val=\"single\" w:sz=\"4\" w:space=\"6\" w:color=\"808080\"/></w:pBdr>\
-             <w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/>\
-             <w:spacing w:before=\"240\" w:after=\"240\" w:line=\"240\" w:lineRule=\"auto\"/>",
-        letters: "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/><w:noProof/><w:sz w:val=\"20\"/>",
-    },
-    Style {
-        id: "Kept",
-        name: "Source Text",
-        paragraph: "<w:spacing w:before=\"240\" w:after=\"240\"/>",
-        letters: "",
-    },
-    Style {
-        id: "FootnoteText",
-        name: "footnote text",
-        paragraph: "<w:spacing w:line=\"240\" w:lineRule=\"auto\"/>",
-        letters: "<w:sz w:val=\"20\"/>",
-    },
+    GAME_BOX,
+    KEPT,
+    FOOTNOTE_TEXT,
     Style {
         id: "Footer",
         name: "footer",
@@ -478,10 +553,11 @@ const STYLES: [Style; 16] = [
     },
 ];
 
-fn styles(publication: &Publication) -> String {
-    let font = escape(publication.settings.body_font.family());
-    let language = publication.language_tag();
-    let styles: String = STYLES
+/// The `styles` of a document in `font` and `language`, whose lines are `line` high: 240
+/// is one line, 480 two.
+fn styles(styles: &[Style], font: &str, language: &str, line: u32) -> String {
+    let font = escape(font);
+    let styles: String = styles
         .iter()
         .map(|style| {
             format!(
@@ -505,7 +581,7 @@ fn styles(publication: &Publication) -> String {
          <w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:eastAsia=\"{font}\" w:cs=\"{font}\"/>\
          <w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/><w:lang w:val=\"{language}\"/>\
          </w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>\
-         <w:spacing w:before=\"0\" w:after=\"0\" w:line=\"360\" w:lineRule=\"auto\"/>\
+         <w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{line}\" w:lineRule=\"auto\"/>\
          </w:pPr></w:pPrDefault></w:docDefaults>\n\
          <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>\n\
          {styles}\

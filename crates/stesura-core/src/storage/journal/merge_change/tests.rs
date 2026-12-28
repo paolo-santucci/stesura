@@ -380,7 +380,7 @@ fn split_validator_refuses_tampered_intents() {
             ..manifest.chapters[0].clone()
         },
     );
-    manifest.chapters[0].file = chapter_file(new_id);
+    manifest.chapters[0].file = chapter_file(ChapterKind::Chapter, new_id);
     let last = elsewhere.writes.len() - 1;
     elsewhere.writes[last].after = Some(toml::to_string_pretty(&manifest).unwrap());
     corrupt(validate_split(&elsewhere));

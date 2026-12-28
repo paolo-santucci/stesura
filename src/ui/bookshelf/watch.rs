@@ -39,13 +39,13 @@ fn look_again(state: &Rc<Workspace>) {
     if !state.shelf.page.is_mapped() || state.shelf.is_busy() {
         return;
     }
-    let library = state.library.clone();
+    let (library, has_names) = (state.library.clone(), state.has_pen_names());
     let weak = Rc::downgrade(state);
     glib::spawn_future_local(async move {
         let read = gio::spawn_blocking(move || {
-            let listing = library.list().ok()?;
-            let shelves = library.shelves().ok()?;
-            Some(Shown { listing, shelves })
+            let (shown, fault) = Shown::read(&library, has_names).ok()?;
+            // A file that is being written by the other program: the next round reads it.
+            fault.is_none().then_some(shown)
         });
         let (Ok(Some(found)), Some(state)) = (read.await, weak.upgrade()) else {
             return;

@@ -7,10 +7,11 @@
 use std::ops::Range;
 
 use gtk::pango;
-use stesura_core::fonts::MONO_FAMILY;
+use stesura_core::fonts::{MONO_FAMILY, SCRIPT_FAMILY};
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
-use stesura_core::manuscript::{Alignment, Footnote, Mark};
-use stesura_core::page_style::DropCap;
+use stesura_core::manuscript::{Alignment, Footnote, Mark, ScriptElement};
+use stesura_core::page_style::{DropCap, ScriptStyle};
+use stesura_core::screenplay::layout::{Remark, ScriptRow, NUMBER_LINE, TOP_LINES};
 
 use super::display::{Display, Paragraph, Setting, Sketch};
 use super::geometry::PageSize;
@@ -48,6 +49,8 @@ pub(super) struct SetLine {
     pub(super) top: i32,
     /// Height of the line itself.
     pub(super) box_height: i32,
+    /// Where the text begins, for a line of a screenplay: nothing of it is before.
+    pub(super) left: i32,
 }
 
 /// A paragraph in lines.
@@ -110,7 +113,9 @@ impl SetParagraph {
     /// The right edge of what line `line` shows, in page units.
     pub(super) fn right_edge(&self, line: usize) -> f64 {
         let edges = self.byte_spans(line, &(0..self.display.text.len()));
-        edges.iter().map(|edge| edge.1).fold(self.inset, f64::max)
+        let left = self.lines.get(line).map_or(0, |line| line.left);
+        let left = self.inset + pixels(left);
+        edges.iter().map(|edge| edge.1).fold(left, f64::max)
     }
 
     /// The place between two characters nearest to `x` in line `line`.
@@ -151,12 +156,15 @@ impl SetParagraph {
         if from >= to {
             return Vec::new();
         }
+        let left = self.lines.get(line).map_or(0, |line| line.left);
         // The ranges are from the left edge of the layout, alignment included.
         set.x_ranges(from as i32, to as i32)
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|[from, to]| (self.inset + pixels(*from), self.inset + pixels(*to)))
+            .map(|[from, to]| (*from.max(&left), *to))
+            .filter(|(from, to)| from < to)
+            .map(|(from, to)| (self.inset + pixels(from), self.inset + pixels(to)))
             .collect()
     }
 }
@@ -188,7 +196,11 @@ impl Typesetter {
     /// The font of the text, `size` page units high.
     fn font(&self, size: f64) -> pango::FontDescription {
         let mut font = pango::FontDescription::new();
-        font.set_family(&self.theme.font_families());
+        if self.page.script.is_some() {
+            font.set_family(&format!("{SCRIPT_FAMILY}, {MONO_FAMILY}, monospace"));
+        } else {
+            font.set_family(&self.theme.font_families());
+        }
         font.set_absolute_size(size * f64::from(pango::SCALE));
         font
     }
@@ -225,9 +237,7 @@ impl Typesetter {
     /// Height of the letters of the text, from the top of the highest to the bottom
     /// of the lowest, in page units.
     pub(super) fn letter_height(&self) -> f64 {
-        let metrics = self
-            .context
-            .metrics(Some(&self.font(self.theme.body_px)), None);
+        let metrics = self.context.metrics(Some(&self.font(self.em())), None);
         pixels(metrics.ascent() + metrics.descent())
     }
 
@@ -262,14 +272,24 @@ impl Typesetter {
         (space + layout.size().1).min(self.body() / 2)
     }
 
-    /// The text of a page number, centred on the page.
-    pub(super) fn page_number(&self, number: usize) -> pango::Layout {
+    /// The number of a page and the top of it from that of the text: centred under the
+    /// text, or over it on the right in a screenplay.
+    pub(super) fn page_number(&self, number: usize) -> (pango::Layout, f64) {
+        if self.page.script.is_some() {
+            let layout = self.typed(&format!("{number}."));
+            layout.set_width(units(self.page.body_width()));
+            layout.set_alignment(pango::Alignment::Right);
+            let above = (TOP_LINES - NUMBER_LINE) as f64 * self.line_height();
+            return (layout, -above);
+        }
         let layout = pango::Layout::new(&self.context);
         layout.set_font_description(Some(&self.font(NUMBER_SIZE_EM * self.theme.body_px)));
         layout.set_text(&number.to_string());
         layout.set_width(units(self.page.body_width()));
         layout.set_alignment(pango::Alignment::Center);
-        layout
+        let height = pixels(layout.size().1);
+        let top = self.page.body_height() + (self.page.ends.1 - height) / 2.0;
+        (layout, top)
     }
 
     /// The number and the words of `footnote`, for the list after the last line of its
@@ -301,7 +321,69 @@ impl Typesetter {
 
     /// The size of the text, in page units.
     pub(super) fn em(&self) -> f64 {
-        self.theme.body_px
+        match self.page.script {
+            // Twelve points: as high as a line.
+            Some(_) => self.page.cell().1,
+            None => self.theme.body_px,
+        }
+    }
+
+    /// Height of a line of the text, in page units.
+    pub(super) fn line_height(&self) -> f64 {
+        match self.page.script {
+            Some(_) => self.page.cell().1,
+            None => BODY_LINE_HEIGHT * self.theme.body_px,
+        }
+    }
+
+    /// The style of the screenplay that is set; `None` for a book.
+    pub(super) fn script(&self) -> Option<ScriptStyle> {
+        self.page.script
+    }
+
+    /// Sets a paragraph of a screenplay in the lines `rows`.
+    pub(super) fn set_typed(&self, paragraph: Paragraph, rows: &[ScriptRow]) -> SetParagraph {
+        let starts: Vec<(usize, usize)> = rows
+            .iter()
+            .map(|row| (row.source.start, row.column))
+            .collect();
+        let display = Display::typed(&paragraph, &starts);
+        let layout = pango::Layout::new(&self.context);
+        layout.set_font_description(Some(&self.font(self.em())));
+        layout.set_text(&display.text);
+        layout.set_attributes(Some(&self.attributes(&paragraph, &display, None)));
+        let mut lines = lines_of(&layout, &display, (0, 0));
+        let cell = self.page.cell().0;
+        for (line, row) in lines.iter_mut().zip(rows) {
+            line.left = units(row.column as f64 * cell);
+        }
+        SetParagraph {
+            paragraph,
+            display,
+            layout,
+            lines,
+            inset: 0.0,
+            sketch_gap: 0,
+            initial: None,
+        }
+    }
+
+    /// Words on the page of a screenplay that are not in its text.
+    pub(super) fn typed(&self, text: &str) -> pango::Layout {
+        let layout = pango::Layout::new(&self.context);
+        layout.set_font_description(Some(&self.font(self.em())));
+        layout.set_text(text);
+        let look = pango::AttrList::new();
+        let height = units(self.line_height());
+        look.insert(pango::AttrInt::new_line_height_absolute(height));
+        layout.set_attributes(Some(&look));
+        layout
+    }
+
+    /// The place of `remark` on its page.
+    pub(super) fn place_of(&self, remark: &Remark) -> (f64, f64) {
+        let (cell, line) = self.page.cell();
+        (remark.column as f64 * cell, remark.row as f64 * line)
     }
 
     /// The look of a sketch, set at zoom 1.
@@ -526,16 +608,19 @@ impl Typesetter {
         room: Option<pango::Rectangle>,
     ) -> pango::AttrList {
         let list = pango::AttrList::new();
-        let line_em = match paragraph.setting {
-            Setting::Litrpg { .. } => BOX_LINE_EM,
-            _ => BODY_LINE_HEIGHT,
-        };
-        let line_height = units(line_em * self.theme.body_px);
+        let line_height = units(match paragraph.setting {
+            Setting::Litrpg { .. } => BOX_LINE_EM * self.theme.body_px,
+            _ => self.line_height(),
+        });
         list.insert(pango::AttrInt::new_line_height_absolute(line_height));
-        let over = |mut attribute: pango::Attribute, bytes: Range<usize>| {
-            attribute.set_start_index(u32::try_from(bytes.start).unwrap_or(u32::MAX));
-            attribute.set_end_index(u32::try_from(bytes.end).unwrap_or(u32::MAX));
-            list.insert(attribute);
+        let over = |attribute: pango::Attribute, bytes: Range<usize>| {
+            // A line under the words does not go on under the empty cells.
+            for part in display.inked(bytes) {
+                let mut attribute = attribute.clone();
+                attribute.set_start_index(u32::try_from(part.start).unwrap_or(u32::MAX));
+                attribute.set_end_index(u32::try_from(part.end).unwrap_or(u32::MAX));
+                list.insert(attribute);
+            }
         };
         match paragraph.setting {
             Setting::SceneBreak => list.insert(ink(self.theme.ornament)),
@@ -544,6 +629,15 @@ impl Typesetter {
                 list.insert(pango::AttrString::new_family(MONO_FAMILY));
                 let size = units(BOX_EM * self.theme.body_px);
                 list.insert(pango::AttrSize::new_size_absolute(size));
+            }
+            Setting::Script(ScriptElement::SceneHeading(_)) => {
+                let whole = 0..display.text.len();
+                let bold = pango::AttrInt::new_weight(pango::Weight::Bold);
+                over(bold.into(), whole.clone());
+                if self.page.script.is_some_and(|own| own.underlines_headings) {
+                    let line = pango::AttrInt::new_underline(pango::Underline::Single);
+                    over(line.into(), whole);
+                }
             }
             _ => {}
         }
@@ -579,7 +673,7 @@ impl Typesetter {
         }
         for numeral in &paragraph.numerals {
             let bytes = display.bytes(&(numeral.at..numeral.at + 1));
-            let em = self.theme.body_px;
+            let em = self.em();
             over(ink(self.theme.ornament), bytes.clone());
             let size = pango::AttrSize::new_size_absolute(units(NUMERAL_EM * em));
             over(size.into(), bytes.clone());
@@ -649,6 +743,7 @@ fn lines_of(layout: &pango::Layout, display: &Display, around: (i32, i32)) -> Ve
             above: 0,
             top,
             box_height: bottom - top,
+            left: 0,
         });
         if !iter.next_line() {
             break;

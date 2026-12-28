@@ -21,20 +21,30 @@ mod destination;
 mod document;
 mod docx;
 mod epub;
+mod fdx;
+mod fingerprint;
 #[cfg(feature = "more-exports")]
 mod html;
 #[cfg(feature = "more-exports")]
+mod manuscript_format;
+#[cfg(feature = "more-exports")]
 mod markdown;
 mod markup;
+mod paperback;
 mod printed;
 mod process;
 mod publication;
-#[cfg(feature = "more-exports")]
+mod script;
 mod text;
 mod xml;
 
 pub use composition::Composition;
 pub use destination::Destination;
 pub use document::DocumentFormat;
+pub use fingerprint::{fingerprint, script_fingerprint};
+#[cfg(feature = "more-exports")]
+pub use manuscript_format::{rounded_words, ManuscriptFont, ManuscriptFormat};
+pub use paperback::{isbn_digits, BackPage, CoverFront, Paper, Paperback, Trim};
 pub use process::{CancelFlag, ExportError, RenderedPages, Typst};
 pub use publication::{ChapterHeading, Publication};
+pub use script::{ScriptFormat, ScriptPublication};

@@ -6,7 +6,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 
 use super::drop::Hit;
-use super::geometry::{Rect, Slot};
+use super::geometry::{BoardKind, Rect, Slot};
 use super::surface::CardSurface;
 
 /// How many cards the board asks room for in a row.
@@ -16,7 +16,7 @@ const MIN_WIDTH: i32 = 160;
 
 mod imp {
     use super::super::drop::line;
-    use super::super::geometry::{arrange, enlarged, slots, Measures};
+    use super::super::geometry::{arrange, enlarged, slots, BoardKind, Measures};
     use super::*;
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
@@ -25,6 +25,7 @@ mod imp {
         /// The number of sections of each chapter. The cards of the board are that
         /// of a chapter, then those of its sections.
         pub(super) sections: RefCell<Vec<usize>>,
+        pub(super) kind: Cell<BoardKind>,
         pub(super) zoom: Cell<f64>,
         /// The places as last allocated.
         pub(super) placed: RefCell<(Vec<Slot>, Vec<Rect>)>,
@@ -45,6 +46,7 @@ mod imp {
         fn default() -> Self {
             Self {
                 sections: RefCell::default(),
+                kind: Cell::default(),
                 zoom: Cell::new(1.0),
                 placed: RefCell::default(),
                 open: RefCell::default(),
@@ -135,8 +137,8 @@ mod imp {
 
     impl CardLayout {
         fn place(&self, surface: &CardSurface, width: i32) -> Places {
-            let measures = Measures::new(width, self.zoom.get());
-            let slots = slots(&self.sections.borrow(), measures.columns);
+            let measures = Measures::new(width, self.zoom.get(), self.kind.get());
+            let slots = slots(&self.sections.borrow(), measures.columns, self.kind.get());
             let cards = surface.cards();
             let open = self.open.borrow().clone();
             let mut at_rest = self.at_rest.borrow_mut();
@@ -199,6 +201,12 @@ impl CardLayout {
         at_rest.retain(|card, _| cards.contains(card));
         drop(at_rest);
         self.imp().sections.replace(sections);
+        self.layout_changed();
+    }
+
+    /// Says what the cards are; for a new board.
+    pub(super) fn set_kind(&self, kind: BoardKind) {
+        self.imp().kind.set(kind);
         self.layout_changed();
     }
 

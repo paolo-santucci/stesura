@@ -1,9 +1,12 @@
-//! The optional module More Exports: Markdown, a web page and plain text (EXP-01).
+//! The optional module More Exports: Markdown, a web page and plain text (EXP-01), and
+//! Manuscript Format (EXP-03).
 //!
 //! It adds Import Chapters… to the main menu (IMP-02), whose work is that of the shell,
 //! and its formats to the ones that Export… and Export Chapter… offer. The files
 //! are written by the core; a format chosen while the module was on is not offered
 //! once it is off.
+
+mod manuscript_format;
 
 use gettextrs::gettext;
 use stesura_core::export::DocumentFormat;
@@ -11,13 +14,13 @@ use stesura_core::export::DocumentFormat;
 use super::export_format::{ExportFormat, FormatItem};
 use super::feature_modules::ModuleUi;
 use super::hosts::menu_host::MenuEntry;
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of what it registers.
-const FEATURE_ID: &str = "more-exports";
+pub(super) const FEATURE_ID: &str = "more-exports";
 const OWNER: Owner = Owner::Feature(FEATURE_ID);
 
-const FORMATS: [FormatItem; 3] = [
+pub(super) const FORMATS: [FormatItem; 3] = [
     FormatItem {
         id: "markdown",
         owner: OWNER,
@@ -55,17 +58,22 @@ fn register(hosts: &BookHosts) -> Result<(), HostError> {
         hosts.register("export", HostItem::Format(format))?;
     }
     hosts.register(
+        "export-page",
+        HostItem::ExportPage(manuscript_format::MANUSCRIPT_FORMAT),
+    )?;
+    hosts.register(
         "main-menu.output",
         HostItem::Menu(MenuEntry {
             id: "import-chapters",
             owner: OWNER,
-            // After Snapshots…, Preview and Export… (mockup 52).
-            order: 3,
+            // After Snapshots…, Preview, Export… and the email draft (mockup 52).
+            order: 4,
             label: || gettext("Import Chapters…"),
             action: "win.import-chapters",
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Prose,
         }),
     )
 }

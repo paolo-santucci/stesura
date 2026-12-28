@@ -18,48 +18,48 @@ const MOST_ATTRIBUTES: usize = 256;
 const LARGEST_TREE: usize = 1 << 21;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Node {
+pub(in crate::import) enum Node {
     Element(Element),
     Text(String),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Element {
-    pub(super) name: String,
+pub(in crate::import) struct Element {
+    pub(in crate::import) name: String,
     attributes: Vec<(String, String)>,
-    pub(super) children: Vec<Node>,
+    pub(in crate::import) children: Vec<Node>,
 }
 
 impl Element {
-    pub(super) fn attribute(&self, name: &str) -> Option<&str> {
+    pub(in crate::import) fn attribute(&self, name: &str) -> Option<&str> {
         let found = self.attributes.iter().find(|(key, _)| key == name);
         found.map(|(_, value)| value.as_str())
     }
 
     /// The attribute `val`, which most properties of Word have.
-    pub(super) fn val(&self) -> Option<&str> {
+    pub(in crate::import) fn val(&self) -> Option<&str> {
         self.attribute("val")
     }
 
-    pub(super) fn elements(&self) -> impl Iterator<Item = &Element> {
+    pub(in crate::import) fn elements(&self) -> impl Iterator<Item = &Element> {
         self.children.iter().filter_map(|child| match child {
             Node::Element(element) => Some(element),
             Node::Text(_) => None,
         })
     }
 
-    pub(super) fn child(&self, name: &str) -> Option<&Element> {
+    pub(in crate::import) fn child(&self, name: &str) -> Option<&Element> {
         self.elements().find(|child| child.name == name)
     }
 
     /// Whether an element called `name` is anywhere inside.
-    pub(super) fn holds(&self, name: &str) -> bool {
+    pub(in crate::import) fn holds(&self, name: &str) -> bool {
         self.elements()
             .any(|child| child.name == name || child.holds(name))
     }
 
     /// The text directly in the element.
-    pub(super) fn text(&self) -> String {
+    pub(in crate::import) fn text(&self) -> String {
         let texts = self.children.iter().map(|child| match child {
             Node::Text(text) => text.as_str(),
             Node::Element(_) => "",
@@ -93,7 +93,7 @@ fn element(start: &BytesStart) -> Result<Element, ImportError> {
 /// [`ImportError::Damaged`] for XML that is not well formed or has a document type,
 /// [`ImportError::TooLarge`] for a tree past the limits, [`ImportError::Io`], and the
 /// errors of `each`.
-pub(super) fn for_each_child(
+pub(in crate::import) fn for_each_child(
     input: impl BufRead,
     parent: Option<&str>,
     mut each: impl FnMut(Element) -> Result<(), ImportError>,

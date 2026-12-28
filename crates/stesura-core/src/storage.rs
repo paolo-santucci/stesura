@@ -24,7 +24,9 @@ mod backup;
 mod baseline;
 mod book_copy;
 mod book_details;
+mod book_duplicate;
 mod book_file;
+mod chapter_files;
 mod device_file;
 mod disk_check;
 mod export_file;
@@ -45,8 +47,11 @@ mod look_file;
 mod manifest;
 mod metadata_change;
 mod page_file;
+mod pen_names;
 mod progress;
+mod publishing_file;
 mod root;
+mod screenplays;
 mod settings_file;
 mod settled_features;
 mod shelf_zoom;
@@ -58,6 +63,7 @@ mod spelling_file;
 mod start_file;
 mod structural_command;
 mod toml_doc;
+mod volumes;
 
 pub use crate::page_kind::ChapterKind;
 pub use backup::{BackupOutcome, DeviceId};
@@ -86,7 +92,10 @@ pub use load_report::{
 pub use look_file::DeviceSettings;
 pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub use pen_names::{PenName, PenNames, SignedBooks};
 pub(crate) use progress::ImportedProgress;
+pub use publishing_file::{AuthorPages, BookPublishing, ManuscriptDetails, Publishing};
+pub use screenplays::NewScreenplay;
 pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub(crate) use snapshots::ImportedSnapshot;
@@ -96,6 +105,7 @@ pub use speech_file::SpeechSettings;
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;
+pub use volumes::{Volume, VolumeName};
 
 /// A book as read from disk: its manifest, its parsed document and the exact
 /// text of every file the document came from.
@@ -314,7 +324,7 @@ impl Library {
                 id: chapter_id,
                 kind: ChapterKind::Chapter,
                 title: None,
-                file: chapter_file(chapter_id),
+                file: chapter_file(ChapterKind::Chapter, chapter_id),
             }],
         };
         let stage = tempfile::tempdir_in(&self.books)?;
@@ -585,13 +595,9 @@ fn read_chapters(
 ) -> Result<Vec<ChapterDocument>> {
     let mut chapters = Vec::with_capacity(manifest.chapters.len());
     for chapter in &manifest.chapters {
-        let file = BookFile::Chapter(chapter.id);
         #[cfg(test)]
         CHAPTER_READS.with(|reads| reads.set(reads.get() + 1));
-        let source = file.read_text(book_dir)?.ok_or(Error::InvalidBook)?;
-        chapters
-            .push(parse_chapter(chapter.id, chapter.title.clone(), &source).of_kind(chapter.kind));
-        baseline.record(file, Some(source));
+        chapters.push(chapter_files::read(book_dir, chapter, baseline)?);
     }
     let names = BookDir::Manuscript.read_names(book_dir)?;
     for chapter in &manifest.chapters {
@@ -623,8 +629,10 @@ fn prepared_file(parent: &Path, data: &[u8]) -> io::Result<tempfile::NamedTempFi
     Ok(temp)
 }
 
-pub(crate) fn chapter_file(id: Uuid) -> String {
-    format!("manuscript/{id}.md")
+/// The file of a chapter as the manifest names it.
+pub(crate) fn chapter_file(kind: ChapterKind, id: Uuid) -> String {
+    let file = chapter_files::text_file(kind, id).relative_path();
+    file.to_string_lossy().into_owned()
 }
 
 fn directory(path: &Path) -> Result<()> {

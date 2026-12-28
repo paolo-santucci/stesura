@@ -5,16 +5,15 @@
 //! holds an entry: an empty section leaves no gap and no separator. The host
 //! needs no display, so every rule here is tested without one.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::gio;
-use gtk::gio::prelude::MenuModelExt;
-use gtk::glib::prelude::ToVariant;
+use gtk::prelude::*;
 
 use super::ordered::{Keyed, Ordered};
 use super::slots::Slot;
-use super::{HostError, Owner};
+use super::{Books, HostError, Owner};
 use crate::ui::accelerators::ShortcutEntry;
 
 /// The `hidden-when` value that hides a menu item whose action is disabled.
@@ -39,6 +38,8 @@ pub(in crate::ui) struct MenuEntry {
     pub(in crate::ui) accelerator: Option<&'static str>,
     /// Hide the item while its action is disabled (`hidden-when`).
     pub(in crate::ui) hide_when_disabled: bool,
+    /// The books whose menu has the entry.
+    pub(in crate::ui) books: Books,
 }
 
 impl Keyed for MenuEntry {
@@ -93,6 +94,8 @@ pub(in crate::ui) struct ChoiceRow {
     /// The full name of an action that takes a string and has one as its state.
     pub(in crate::ui) action: &'static str,
     pub(in crate::ui) choices: &'static [Choice],
+    /// The books whose menu has the row.
+    pub(in crate::ui) books: Books,
 }
 
 impl Keyed for ChoiceRow {
@@ -149,6 +152,7 @@ pub(in crate::ui) fn table_entry(
         target: None,
         accelerator: row.accelerators.first().copied(),
         hide_when_disabled,
+        books: Books::Any,
     }
 }
 
@@ -162,15 +166,13 @@ struct Section {
 }
 
 impl Section {
-    fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.rows.is_empty()
-    }
-
-    /// Writes the entries, the second group behind a separator, and then the rows.
-    fn fill(&self) {
+    /// Writes what is there in a screenplay, or in another book: the entries, the second
+    /// group behind a separator, and then the rows.
+    fn fill(&self, is_script: bool) {
         self.menu.remove_all();
         let behind = gio::Menu::new();
-        for entry in self.entries.iter() {
+        let entries = self.entries.iter();
+        for entry in entries.filter(|entry| entry.books.include(is_script)) {
             let is_behind = self
                 .slot
                 .second_group
@@ -181,7 +183,8 @@ impl Section {
         if behind.n_items() > 0 {
             self.menu.append_section(None, &behind);
         }
-        for row in self.rows.iter() {
+        let rows = self.rows.iter();
+        for row in rows.filter(|row| row.books.include(is_script)) {
             self.menu.append_item(&row.to_item());
         }
     }
@@ -192,6 +195,8 @@ impl Section {
 pub(in crate::ui) struct MenuHost {
     root: gio::Menu,
     sections: Rc<RefCell<Vec<Section>>>,
+    /// The open book is a screenplay.
+    is_script: Rc<Cell<bool>>,
 }
 
 impl MenuHost {
@@ -211,6 +216,7 @@ impl MenuHost {
         Self {
             root: gio::Menu::new(),
             sections: Rc::new(RefCell::new(sections)),
+            is_script: Rc::default(),
         }
     }
 
@@ -254,11 +260,22 @@ impl MenuHost {
         Ok(())
     }
 
+    /// Shows the entries and the rows for a screenplay, or those for the other books.
+    pub(in crate::ui) fn set_script(&self, is_script: bool) {
+        if self.is_script.replace(is_script) == is_script {
+            return;
+        }
+        let mut sections = self.sections.borrow_mut();
+        for index in 0..sections.len() {
+            self.show(&mut sections, index);
+        }
+    }
+
     /// Writes the menu of the section `index` again, and links the section into the root
     /// while it holds anything.
     fn show(&self, sections: &mut [Section], index: usize) {
-        sections[index].fill();
-        let is_empty = sections[index].is_empty();
+        sections[index].fill(self.is_script.get());
+        let is_empty = sections[index].menu.n_items() == 0;
         if is_empty && sections[index].linked {
             Self::unlink(&self.root, sections, index);
         } else if !is_empty && !sections[index].linked {
@@ -342,6 +359,7 @@ mod tests {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Any,
         }
     }
 
@@ -439,6 +457,7 @@ mod tests {
             heading: || String::from("Align"),
             action: "win.align",
             choices: ICONS,
+            books: Books::Any,
         };
         host.add_row("format", row).unwrap();
         host.add("format", entry("look", Owner::Shell, 40)).unwrap();
@@ -514,6 +533,26 @@ mod tests {
                 (7, Owner::Shell, true)
             );
         }
+    }
+
+    #[test]
+    fn a_screenplay_has_no_row_of_the_other_books() {
+        let host = MenuHost::new(MAIN_MENU);
+        let row = ChoiceRow {
+            id: "row",
+            owner: Owner::Shell,
+            order: 0,
+            heading: || String::from("Heading"),
+            action: "win.test",
+            choices: &[],
+            books: Books::Prose,
+        };
+        host.add_row("format", row).unwrap();
+        host.add("output", entry("a", Owner::Shell, 0)).unwrap();
+        host.set_script(true);
+        assert_eq!(section_ids(&host), ["output"]);
+        host.set_script(false);
+        assert_eq!(section_ids(&host), ["format", "output"]);
     }
 
     #[test]

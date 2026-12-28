@@ -104,6 +104,9 @@ impl Library {
         offset: usize,
         new_id: Uuid,
     ) -> Result<()> {
+        if opened.manifest.book.format == BookFormat::Screenplay {
+            return Err(Error::InvalidStructuralEdit);
+        }
         let chapter = opened
             .document
             .chapters()
@@ -374,7 +377,11 @@ pub(in crate::storage) fn state_after(
                     .transpose()?;
                 replace_record(&mut loose, slot, record);
             }
-            BookFile::Manifest | BookFile::Chapter(_) | BookFile::DeletedChapter(_) => {}
+            BookFile::Manifest
+            | BookFile::Chapter(_)
+            | BookFile::Script(_)
+            | BookFile::ScriptIndex
+            | BookFile::DeletedChapter(_) => {}
         }
     }
     let mut document = BookDocument::new(chapters, notes, darlings, sections)?;

@@ -10,7 +10,7 @@ use super::record::{Intent, OperationKind};
 use super::retained::{retain, RetainedWrite, RetentionReason};
 use super::*;
 use crate::manuscript::Manuscript;
-use crate::markdown::serialise_chapter;
+use crate::storage::chapter_files::files_of;
 
 impl Library {
     /// Retains the chapters of `manuscript` that differ from `opened`.
@@ -66,28 +66,28 @@ impl Library {
             return Err(Error::InvalidStructuralEdit);
         }
 
-        // One entry per chapter whose text is not the one `opened` recorded.
+        // One entry per file whose text is not the one `opened` recorded.
         let mut unsaved = Vec::new();
         for chapter in manuscript.chapters() {
-            let file = BookFile::Chapter(chapter.id());
-            let text = serialise_chapter(chapter);
-            let recorded = opened.baseline.text(file);
-            if recorded == Some(text.as_str()) {
-                continue;
+            for (file, text) in files_of(chapter)? {
+                let recorded = opened.baseline.text(file);
+                if recorded == Some(text.as_str()) {
+                    continue;
+                }
+                // A chapter file that is gone holds neither the baseline nor the
+                // edit, so it is read as absent and counts as diverged.
+                let on_disk = match file.read_text(&book_dir) {
+                    Ok(on_disk) => on_disk,
+                    Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => None,
+                    Err(error) => return Err(error),
+                };
+                let reason = if on_disk.as_deref() == recorded {
+                    RetentionReason::NotApplied
+                } else {
+                    RetentionReason::Diverged
+                };
+                unsaved.push((file, reason, text));
             }
-            // A chapter file that is gone holds neither the baseline nor the
-            // edit, so it is read as absent and counts as diverged.
-            let on_disk = match file.read_text(&book_dir) {
-                Ok(on_disk) => on_disk,
-                Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => None,
-                Err(error) => return Err(error),
-            };
-            let reason = if on_disk.as_deref() == recorded {
-                RetentionReason::NotApplied
-            } else {
-                RetentionReason::Diverged
-            };
-            unsaved.push((file, reason, text));
         }
         if unsaved.is_empty() {
             return Ok(Vec::new());
@@ -117,6 +117,7 @@ impl Library {
 mod tests {
     use super::*;
     use crate::manuscript::Position;
+    use crate::markdown::serialise_chapter;
     use crate::storage::book_file::BookFile;
     use crate::storage::tests::snapshot;
     use std::os::unix::fs::symlink;

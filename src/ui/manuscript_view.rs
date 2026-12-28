@@ -404,6 +404,18 @@ mod imp {
             self.keep_line();
         }
 
+        /// Stops a scroll of GTK that is under way. The scroller ends it after this with
+        /// a jump to its target. The text view then lays out the lines there and sets the
+        /// scroll again, and GTK 4.22 lets go of the frame clock twice
+        /// (`gtk_adjustment_enable_animation`), which leaves the clock miscounted.
+        fn unmap(&self) {
+            if let Some(scroll) = self.obj().vadjustment() {
+                // Setting a value ends the animation, also when it is the same value.
+                scroll.set_value(scroll.value());
+            }
+            self.parent_unmap();
+        }
+
         /// A system style setting (font, icon theme, DPI) changed: redraw the
         /// sheets and re-read the margins. Theme changes of libadwaita itself
         /// arrive through the style manager handlers of `constructed`.

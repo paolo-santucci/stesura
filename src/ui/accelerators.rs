@@ -481,6 +481,14 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         overrides_text_view: false,
     },
     ShortcutEntry {
+        action: "win.email-draft",
+        accelerators: &["<Primary>e"],
+        scope: Scope::Window,
+        label: || gettext("Email Draft to Myself"),
+        section: Section::General,
+        overrides_text_view: false,
+    },
+    ShortcutEntry {
         action: "win.preferences",
         accelerators: &["<Primary>comma"],
         scope: Scope::Window,
@@ -688,6 +696,7 @@ mod tests {
             ("win.body-paragraph", "Body Paragraph"),
             ("win.snapshots", "Snapshots…"),
             ("win.export", "Export…"),
+            ("win.email-draft", "Email Draft to Myself"),
             ("win.preferences", "Preferences"),
         ] {
             assert_eq!((entry_of(action).label)(), label, "{action}");
@@ -826,6 +835,7 @@ mod tests {
             "win.snapshots",
             "win.preview",
             "win.export",
+            "win.email-draft",
             "win.preferences",
             "win.show-shortcuts",
             "win.about",

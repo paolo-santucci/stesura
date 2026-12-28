@@ -5,6 +5,9 @@
 //! shell never knows a module's widgets. `MODULES` is the one list the window
 //! composition reads; a build without optional features has an empty one.
 
+use super::export_format::FormatItem;
+#[cfg(feature = "screenplay")]
+use super::hosts::Owner;
 use super::hosts::{BookHosts, HostError};
 
 /// The contribution of one optional feature to the hosts of a book.
@@ -36,6 +39,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::litrpg::UI,
     #[cfg(feature = "page-views")]
     super::paged::UI,
+    #[cfg(feature = "screenplay")]
+    SCREENPLAY,
     #[cfg(feature = "focus-mode")]
     super::focus_mode::UI,
     #[cfg(feature = "more-exports")]
@@ -47,3 +52,32 @@ pub(super) const MODULES: &[ModuleUi] = &[
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];
+
+/// The screenplay: what writes one, and the typed page. The page belongs to the module of
+/// the pages, and the cards of the scenes to that of the Corkboard. Neither knows this
+/// one, so they are put together here.
+#[cfg(feature = "screenplay")]
+const SCREENPLAY: ModuleUi = ModuleUi {
+    feature_id: super::screenplay::FEATURE_ID,
+    install: |hosts| {
+        let owner = Owner::Feature(super::screenplay::FEATURE_ID);
+        super::paged::install_typed(hosts, owner)?;
+        #[cfg(feature = "cards")]
+        super::cards::install_scenes(hosts, owner)?;
+        super::screenplay::install(hosts)
+    },
+};
+
+/// The formats that the modules switched on add to Export… of a book on the shelf, which
+/// has no hosts. `is_on` says whether a feature is.
+pub(super) fn export_formats(is_on: impl Fn(&str) -> bool) -> Vec<FormatItem> {
+    let modules: &[(&str, &[FormatItem])] = &[
+        #[cfg(feature = "more-exports")]
+        (
+            super::more_exports::FEATURE_ID,
+            &super::more_exports::FORMATS,
+        ),
+    ];
+    let on = modules.iter().filter(|(id, _)| is_on(id));
+    on.flat_map(|(_, formats)| *formats).copied().collect()
+}

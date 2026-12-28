@@ -64,6 +64,9 @@ impl ChapterMetadataChange {
         kind: ChapterKind,
         destination: usize,
     ) -> Result<Self> {
+        if ChapterKind::Screenplay == kind || book.manifest.book.format == BookFormat::Screenplay {
+            return Err(Error::InvalidStructuralEdit);
+        }
         let mut change = Self::reorder(book, id, destination)?;
         let mut others = book.manifest.chapters.iter().filter(|entry| entry.id != id);
         if kind == ChapterKind::Contents {
@@ -383,7 +386,7 @@ mod tests {
         let stranger = Uuid::new_v4();
         let mut unknown = book.manifest.clone();
         unknown.chapters[1].id = stranger;
-        unknown.chapters[1].file = chapter_file(stranger);
+        unknown.chapters[1].file = chapter_file(ChapterKind::Chapter, stranger);
         assert!(matches!(
             metadata_intent(&book, &unknown),
             Err(Error::InvalidStructuralEdit)

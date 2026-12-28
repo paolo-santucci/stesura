@@ -253,6 +253,27 @@ pub struct PageSettings {
     pub drop_cap: DropCap,
     /// The headings of the preview and of the PDF.
     pub headings: HeadingStyle,
+    /// The pages of the screenplays.
+    pub script: ScriptStyle,
+}
+
+/// How the screenplays of a library are set (SCR-03, SCR-04).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScriptStyle {
+    /// The headings of the scenes are underlined, and bold as always.
+    pub underlines_headings: bool,
+    /// `(CONT'D)` follows the name of who spoke last in the scene. It is on the page
+    /// and in the PDF, never in the text.
+    pub marks_continued: bool,
+}
+
+impl Default for ScriptStyle {
+    fn default() -> Self {
+        Self {
+            underlines_headings: false,
+            marks_continued: true,
+        }
+    }
 }
 
 #[cfg(test)]

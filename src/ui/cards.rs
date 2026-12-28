@@ -30,16 +30,20 @@ use gettextrs::gettext;
 
 use super::feature_modules::ModuleUi;
 use super::hosts::slots::{order_of, FACE_ORDER, MARGIN_ORDER, SECTIONS_HOST, STRUCTURE_HOST};
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 use super::sections_face::SectionsItem;
 use super::structure_face::FaceItem;
 use board::Board;
+use geometry::BoardKind;
 use side::SideCards;
 
 /// The registry id of the feature.
 const FEATURE_ID: &str = "cards";
 /// The id of the face.
 const CORKBOARD: &str = "corkboard";
+/// The id of the face of a screenplay.
+#[cfg(feature = "screenplay")]
+const SCENE_CARDS: &str = "scene-cards";
 
 /// The entry of this module in `MODULES`.
 pub(super) const UI: ModuleUi = ModuleUi {
@@ -53,7 +57,8 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
         owner: Owner::Feature(FEATURE_ID),
         order: order_of(FACE_ORDER, CORKBOARD),
         title: || gettext("Corkboard"),
-        build: |callbacks, menus| Rc::new(Board::new(callbacks, menus)),
+        books: Books::Prose,
+        build: |callbacks, menus| Rc::new(Board::new(BoardKind::Chapters, callbacks, menus)),
         shortcuts: keys::shortcuts,
     };
     hosts.register(STRUCTURE_HOST, HostItem::Face(face))?;
@@ -64,6 +69,25 @@ fn install(hosts: &BookHosts) -> Result<(), HostError> {
         build: |callbacks| Rc::new(SideCards::new(callbacks)),
     };
     hosts.register(SECTIONS_HOST, HostItem::Sections(side))
+}
+
+/// Offers the cards of the scenes for the module `owner`. A screenplay has them whether or
+/// not the Corkboard is on (MOD-08).
+///
+/// # Errors
+/// [`HostError`] when the face is offered already.
+#[cfg(feature = "screenplay")]
+pub(super) fn install_scenes(hosts: &BookHosts, owner: Owner) -> Result<(), HostError> {
+    let face = FaceItem {
+        id: SCENE_CARDS,
+        owner,
+        order: order_of(FACE_ORDER, CORKBOARD),
+        title: || gettext("Corkboard"),
+        books: Books::Screenplays,
+        build: |callbacks, menus| Rc::new(Board::new(BoardKind::Scenes, callbacks, menus)),
+        shortcuts: keys::shortcuts,
+    };
+    hosts.register(STRUCTURE_HOST, HostItem::Face(face))
 }
 
 #[cfg(test)]

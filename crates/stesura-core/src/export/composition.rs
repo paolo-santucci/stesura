@@ -7,17 +7,23 @@
 //! What only the author should see never gets here (EXP-02, NOT-02): notes and
 //! Darlings are not part of a chapter, and placeholders and anchors are skipped.
 
-use super::printed::stands_in_part;
+use super::printed::{is_held, stands_in_part};
 use super::publication::{ChapterHeading, Publication};
 use crate::document::model::{Alignment, Block, ChapterDocument, Inline, Mark, ParagraphStyle};
 use crate::page_kind::{ChapterKind, PageGroup};
 use crate::page_style::{initial, BodyFont, DropCap};
 use std::sync::Arc;
 
+#[cfg(feature = "more-exports")]
+mod manuscript;
+mod names;
+mod paperback;
 mod pieces;
 
 /// The functions the generated source calls.
 const TEMPLATE: &str = include_str!("book.typ");
+/// What stands before [`TEMPLATE`] in every book but a paperback.
+const NO_PAPERBACK: &str = "#let paperback = none\n";
 
 /// A whole book, ready for Typst.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +32,10 @@ pub struct Composition {
     kept: usize,
     /// The body font is one of the computer, not one Stesura carries.
     has_installed_font: bool,
+    /// Whether a word with a capital letter is never divided (EXP-06).
+    keeps_names: bool,
+    /// Pictures the source names, beside it while the compiler runs.
+    pictures: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl Composition {
@@ -33,9 +43,51 @@ impl Composition {
     /// could not read is left out, and one it knows decides hyphenation.
     #[must_use]
     pub fn new(publication: &Publication) -> Self {
+        let (width, height) = publication.settings.format.size_mm();
+        let mut composition = Self::from_source(format!("{NO_PAPERBACK}{TEMPLATE}"));
+        let extra = if publication.has_title_page {
+            ""
+        } else {
+            ", title-page: false"
+        };
+        composition.open_book(publication, (width, height), extra);
+        composition.pages(publication, false, |_, _| true);
+        composition
+    }
+
+    /// A composition that starts with `source` and has no page yet.
+    pub(super) fn from_source(source: String) -> Self {
+        Self {
+            source,
+            kept: 0,
+            has_installed_font: false,
+            keeps_names: false,
+            pictures: Vec::new(),
+        }
+    }
+
+    /// Calls the function of [`TEMPLATE`] that sets the pages, `width` by `height`
+    /// millimetres; `extra` are more arguments, each after a comma.
+    fn open_book(&mut self, publication: &Publication, (width, height): (f64, f64), extra: &str) {
+        self.has_installed_font = matches!(publication.settings.body_font, BodyFont::Installed(_));
+        self.source.push_str(&format!(
+            "\n#show: book.with(title: {}, width: {width}mm, height: {height}mm, font: {}{}{extra})\n",
+            literal(&publication.title),
+            literal(publication.settings.body_font.family()),
+            language_arguments(&publication.language),
+        ));
+    }
+
+    /// Adds the pages of `publication` whose place and kind `is_set` takes. `is_in_front`
+    /// says that a page without a number that is not one of them comes first, so that
+    /// the first page of the story starts the count.
+    fn pages(
+        &mut self,
+        publication: &Publication,
+        is_in_front: bool,
+        is_set: impl Fn(usize, ChapterKind) -> bool,
+    ) {
         let Publication {
-            title,
-            language,
             manuscript,
             headings,
             settings,
@@ -43,27 +95,6 @@ impl Composition {
             ..
         } = publication;
         debug_assert_eq!(manuscript.chapters().len(), headings.len());
-        let (width, height) = settings.format.size_mm();
-        let mut composition = Self {
-            source: format!(
-                "{TEMPLATE}\n#show: book.with(title: {}, width: {width}mm, height: {height}mm, font: {}",
-                literal(title),
-                literal(settings.body_font.family()),
-            ),
-            kept: 0,
-            has_installed_font: matches!(settings.body_font, BodyFont::Installed(_)),
-        };
-        if let Some((lang, region)) = typst_language(language) {
-            composition.source.push_str(&format!(
-                ", lang: {}, region: {}",
-                literal(&lang),
-                region.map_or_else(|| "none".to_owned(), |region| literal(&region)),
-            ));
-        }
-        if !has_title_page {
-            composition.source.push_str(", title-page: false");
-        }
-        composition.source.push_str(")\n");
         let headings = headings.iter().map(Some).chain(std::iter::repeat(None));
         // The pages at the front of the book have no number; the first one after
         // them starts the count, and a Part holds the chapters after it.
@@ -74,16 +105,19 @@ impl Composition {
         for ((index, chapter), heading) in pages.enumerate().zip(headings) {
             let kind = chapter.kind();
             in_part = stands_in_part(kind, in_part);
+            if !is_set(index, kind) {
+                continue;
+            }
             let function = match kind {
                 _ if index < front => "front",
                 ChapterKind::Part => "part",
                 _ => "chapter",
             };
             let mut options = String::new();
-            if in_part && kind != ChapterKind::Part {
+            if in_part && is_held(kind) {
                 options.push_str(", level: 2");
             }
-            if index == front && front > 0 {
+            if index == front && (front > 0 || is_in_front) {
                 options.push_str(", starts: true");
             }
             // Without a title page there is no sheet to leave.
@@ -91,13 +125,13 @@ impl Composition {
                 options.push_str(", breaks: false");
             }
             let heading = heading.map(|heading| heading.styled(settings.headings));
-            composition.open_page(function, heading.as_ref(), &options);
+            self.open_page(function, heading.as_ref(), &options);
             if kind == ChapterKind::Contents {
-                composition.source.push_str("#contents()\n");
+                self.source.push_str("#contents()\n");
             }
             let is_centred = kind.is_centred();
             if is_centred {
-                composition.source.push_str("#centred[\n");
+                self.source.push_str("#centred[\n");
             }
             // The initial opens the pages of the story; the others are too short for it.
             let has_initial = kind.tells_story();
@@ -106,17 +140,21 @@ impl Composition {
             } else {
                 DropCap::Off
             };
-            composition.body(chapter, manuscript.alignment(), drop_cap);
+            self.body(chapter, manuscript.alignment(), drop_cap);
             if is_centred {
-                composition.source.push_str("]\n");
+                self.source.push_str("]\n");
             }
         }
-        composition
     }
 
     /// The Typst source.
     pub(super) fn source(&self) -> &str {
         &self.source
+    }
+
+    /// The pictures the source names, each with its file name.
+    pub(super) fn pictures(&self) -> &[(&'static str, Vec<u8>)] {
+        &self.pictures
     }
 
     /// How many passages this build does not understand and prints as they are
@@ -163,7 +201,7 @@ impl Composition {
                     let alignment = paragraph.style().alignment_on(chapter.kind(), book);
                     // Lines in the middle or at the right edge have no place for one.
                     let opening = if alignment.takes_indent() {
-                        opening(paragraph.content(), alignment, drop_cap)
+                        opening(paragraph.content(), alignment, drop_cap, self.keeps_names)
                     } else {
                         None
                     };
@@ -228,6 +266,7 @@ impl Composition {
         let mut markup = String::new();
         for inline in content {
             match inline {
+                Inline::Text(text) if self.keeps_names => markup.push_str(&names::whole(text)),
                 Inline::Text(text) => {
                     markup.push('#');
                     markup.push_str(&literal(text));
@@ -254,14 +293,25 @@ impl Composition {
 
 /// The call that sets a paragraph with a large initial; `None` without one, and
 /// when the paragraph opens with something that cannot be one.
-fn opening(content: &[Inline], alignment: Alignment, drop_cap: DropCap) -> Option<String> {
+fn opening(
+    content: &[Inline],
+    alignment: Alignment,
+    drop_cap: DropCap,
+    keeps_names: bool,
+) -> Option<String> {
     let family = drop_cap.family()?;
     let text = pieces::printed_text(content);
     let (before, letter) = initial(&text)?;
     let taken = before.chars().count() + letter.chars().count();
     let words: String = pieces::words(content, taken)
         .iter()
-        .map(|word| format!(", ([{}], [{}])", word.letters, word.space))
+        .map(|word| {
+            let letters = match &word.letters {
+                name if keeps_names && names::is_name(name) => format!("#name[{name}]"),
+                letters => letters.clone(),
+            };
+            format!(", ([{letters}], [{}])", word.space)
+        })
         .collect();
     let ragged = if alignment == Alignment::Left {
         ", to: \"left\""
@@ -300,7 +350,7 @@ fn function(mark: Mark) -> &'static str {
 }
 
 /// `text` as a Typst string literal that reads back as exactly `text`.
-fn literal(text: &str) -> String {
+pub(super) fn literal(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
     quoted.push('"');
     for character in text.chars() {
@@ -320,9 +370,19 @@ fn literal(text: &str) -> String {
     quoted
 }
 
+/// The arguments of a template that say the language of `tag`, each after a comma. None
+/// for a language that Typst cannot read.
+fn language_arguments(tag: &str) -> String {
+    let Some((lang, region)) = typst_language(tag) else {
+        return String::new();
+    };
+    let region = region.map_or_else(|| "none".to_owned(), |region| literal(&region));
+    format!(", lang: {}, region: {region}", literal(&lang))
+}
+
 /// The language and the region of a tag as Typst takes them: two or three ASCII
 /// letters, and two for the region. `None` when the tag has no such language.
-fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
+pub(super) fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
     let letters = |part: &str| part.bytes().all(|byte| byte.is_ascii_alphabetic());
     let mut parts = tag.split(['-', '_']);
     let lang = parts
@@ -391,7 +451,8 @@ pub(super) mod tests {
 
     /// What was generated after the template.
     fn generated(composition: &Composition) -> &str {
-        composition.source().strip_prefix(TEMPLATE).unwrap().trim()
+        let book = composition.source().strip_prefix(NO_PAPERBACK).unwrap();
+        book.strip_prefix(TEMPLATE).unwrap().trim()
     }
 
     #[test]

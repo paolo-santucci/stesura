@@ -16,7 +16,7 @@ use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
-use super::manuscript_import::{choose_file, preview_dialog, read, refusal};
+use super::manuscript_import::{choose_file, preview_dialog, read, refusal, Kinds};
 use super::outline_list::number;
 use super::undo_toast::UndoToast;
 use super::window_actions::WindowActions;
@@ -68,11 +68,16 @@ impl ChapterImport {
             return;
         };
         let weak = Rc::downgrade(self);
-        choose_file(&window, &gettext("Import Chapters"), move |path| {
-            if let Some(this) = weak.upgrade() {
-                this.look_at(path);
-            }
-        });
+        choose_file(
+            &window,
+            &gettext("Import Chapters"),
+            Kinds::Prose,
+            move |path| {
+                if let Some(this) = weak.upgrade() {
+                    this.look_at(path);
+                }
+            },
+        );
     }
 
     /// Reads the file at `path` and shows what the book would get.

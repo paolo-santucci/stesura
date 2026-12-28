@@ -143,6 +143,35 @@ pub(super) fn section_of(
     chapter.section(place)
 }
 
+/// Whether `chapter` is a screenplay: its lines are its scenes, and it is none itself.
+pub(super) fn is_script(chapter: &OutlineChapter) -> bool {
+    chapter.role.kind == ChapterKind::Screenplay
+}
+
+/// The lines of `chapter` in the order the faces show them: its own, then one for each
+/// section.
+pub(super) fn lines_of(chapter: &OutlineChapter) -> Vec<Line> {
+    let own = (!is_script(chapter)).then_some(Line::Chapter(chapter.id));
+    let sections = chapter.sections.iter();
+    let sections = sections.map(|section| Line::Section(section.place));
+    own.into_iter().chain(sections).collect()
+}
+
+/// What `command` on `line` means in the screenplay `script`, where every new line is a
+/// scene; `None` for nothing. Enter on a blank scene ends the run of new ones.
+fn in_script(script: &OutlineChapter, line: Line, command: Command) -> Option<Command> {
+    let is_blank = |place| {
+        let scene = script.section(place);
+        scene.is_some_and(|scene| scene.words == 0 && scene.sketch.is_empty())
+    };
+    match (command, line) {
+        (Command::ToSection | Command::ToChapter, _) => None,
+        (Command::NewChapter, Line::Section(place)) if is_blank(place) => None,
+        (Command::NewChapter, _) => Some(Command::NewSection),
+        (command, _) => Some(command),
+    }
+}
+
 /// Where a section added at the end of `chapter` goes.
 pub(super) fn end_of(chapter: &OutlineChapter) -> SectionPlace {
     SectionPlace {
@@ -174,6 +203,14 @@ pub(super) fn plan(outline: &[OutlineChapter], line: Line, command: Command) -> 
         return Plan::Nothing;
     };
     let own = &outline[index];
+    let command = if is_script(own) {
+        in_script(own, line, command)
+    } else {
+        Some(command)
+    };
+    let Some(command) = command else {
+        return Plan::Nothing;
+    };
     match (command, line) {
         // An untouched chapter ends the run of new ones.
         (Command::NewChapter, _) if is_untouched(own) => Plan::Nothing,
@@ -388,6 +425,33 @@ mod tests {
 
     fn at(chapter: Uuid, index: usize) -> SectionPlace {
         SectionPlace { chapter, index }
+    }
+
+    #[test]
+    fn every_new_line_of_a_screenplay_is_a_scene() {
+        let root = tempfile::tempdir().unwrap();
+        let library = Library::open(root.path()).unwrap();
+        let body = stesura_core::fountain::parse("INT. A - DAY\n\nDark.\n\nEXT. B - DAY\n");
+        let book = library
+            .create_screenplay(&body, "Tide", None, "en")
+            .unwrap();
+        let mut session = EditingSession::open(library, book).unwrap();
+        let outline = session.manuscript().outline();
+        let script = outline[0].id;
+        let line = |index| Line::Section(at(script, index));
+        assert_eq!(lines_of(&outline[0]), [line(1), line(2)]);
+        let first = |command| plan(&outline, line(1), command);
+        let added = Plan::Run(Edit::NewSection(at(script, 2)));
+        assert_eq!(first(Command::NewChapter), added);
+        assert_eq!(first(Command::NewSection), added);
+        assert_eq!(first(Command::ToChapter), Plan::Nothing);
+        assert_eq!(first(Command::MoveUp), Plan::Nothing);
+        assert!(matches!(first(Command::MoveDown), Plan::Run(_)));
+        let made = apply(&mut session, Edit::NewSection(at(script, 2))).unwrap();
+        let outline = session.manuscript().outline();
+        // Enter ends the run on the scene that is still blank.
+        let blank = made.unwrap().line;
+        assert_eq!(plan(&outline, blank, Command::NewChapter), Plan::Nothing);
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! only by the parser.
 
 use crate::markdown::attributes::{classify, AttributeKind};
-use crate::markdown::{litrpg, opening_char, segments};
+use crate::markdown::{canonical_block, litrpg, opening_char, segments};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use std::collections::HashSet;
 use uuid::Uuid;
 
 pub use super::litrpg::LitrpgBox;
+pub use super::script::{ScriptElement, TitleField};
 
 /// Defines a stable-identifier newtype over a [`Uuid`]. One definition keeps the
 /// five identifier kinds identical while the type system keeps them apart: the
@@ -135,6 +136,8 @@ pub enum ParagraphStyle {
     Flush,
     /// Body prose with an alignment of its own, whatever the book has (EDT-05).
     Aligned(Alignment),
+    /// A paragraph of a screenplay (SCR-02).
+    Script(ScriptElement),
 }
 
 impl ParagraphStyle {
@@ -149,7 +152,8 @@ impl ParagraphStyle {
             Self::Aligned(own) => own,
             _ if page.is_centred() => Alignment::Center,
             Self::Body if page.tells_story() => book,
-            Self::Body | Self::Flush => Alignment::Justify,
+            // One of a screenplay has the columns of its element instead.
+            Self::Body | Self::Flush | Self::Script(_) => Alignment::Justify,
         }
     }
 }
@@ -349,6 +353,14 @@ impl Paragraph {
             style: ParagraphStyle::Aligned(own),
             content: words.collect(),
         })
+    }
+
+    /// The paragraph with another style and the same content.
+    pub(crate) fn restyled(&self, style: ParagraphStyle) -> Self {
+        Self {
+            style,
+            content: self.content.clone(),
+        }
     }
 
     /// The paragraph style.
@@ -622,13 +634,51 @@ impl Body {
     }
 
     /// The mark of every section in reading order: the first section, then one
-    /// per [`Block::SectionBreak`]. The count is one more than the number of breaks.
+    /// per [`Block::SectionBreak`] or, in a screenplay, per scene heading.
     pub fn sections(&self) -> impl Iterator<Item = SectionMark> + '_ {
-        let breaks = self.blocks.iter().filter_map(|block| match block {
-            Block::SectionBreak(mark) => Some(*mark),
-            Block::Paragraph(_) | Block::Verse(_) | Block::Litrpg(_) | Block::Unknown(_) => None,
-        });
-        std::iter::once(self.first_section).chain(breaks)
+        let openings = self.blocks.iter().filter_map(Block::opens);
+        std::iter::once(self.first_section).chain(openings)
+    }
+
+    /// The body as that of a book of prose: a paragraph of a screenplay, which can be
+    /// pasted, becomes an ordinary one.
+    ///
+    /// # Errors
+    /// [`Error::ProtectedContent`] when its text has no spelling in Markdown.
+    fn of_prose(self) -> Result<Self> {
+        if !self.blocks.iter().any(|block| block.element().is_some()) {
+            return Ok(self);
+        }
+        let prose = |block: Block| match block {
+            Block::Paragraph(paragraph) if paragraph.element().is_some() => {
+                canonical_block(Block::Paragraph(paragraph.restyled(ParagraphStyle::Body)))
+            }
+            other => Ok(other),
+        };
+        let blocks = self.blocks.into_iter().map(prose).collect::<Result<_>>()?;
+        Self::new(self.first_section, blocks, LineEnding::None)
+    }
+
+    /// The body as that of a screenplay: see [`super::script::script_blocks`]. What is
+    /// before the first scene is no scene and has no identity, and the file always ends
+    /// with a line feed.
+    ///
+    /// # Errors
+    /// [`Error::ProtectedContent`] for what a screenplay has no place for.
+    pub(crate) fn of_script(self) -> Result<Self> {
+        let is_settled = self.first_section == SectionMark::Unmarked
+            && self.ending == LineEnding::Newline
+            && !self.blocks.is_empty();
+        match super::script::script_blocks(&self.blocks)? {
+            None if is_settled => Ok(self),
+            None if self.blocks.is_empty() => {
+                let action = ParagraphStyle::Script(ScriptElement::Action);
+                let blank = Block::Paragraph(Paragraph::new(action, Vec::new())?);
+                Self::new(SectionMark::Unmarked, vec![blank], LineEnding::Newline)
+            }
+            None => Self::new(SectionMark::Unmarked, self.blocks, LineEnding::Newline),
+            Some(blocks) => Self::new(SectionMark::Unmarked, blocks, LineEnding::Newline),
+        }
     }
 
     /// Whether a final newline follows the last block.
@@ -719,8 +769,13 @@ impl ChapterDocument {
     ///
     /// # Errors
     /// [`Error::GeneratedContents`] when the page is the Contents and would gain
-    /// text: its list is generated, never written (DOC-04).
+    /// text: its list is generated, never written (DOC-04). In a screenplay,
+    /// [`Error::ProtectedContent`] for what it has no place for.
     pub(crate) fn with_body(&self, body: Body) -> Result<Self> {
+        let body = match self.kind {
+            ChapterKind::Screenplay => body.of_script()?,
+            _ => body.of_prose()?,
+        };
         if self.kind == ChapterKind::Contents && body.offsets().len() > self.body.offsets().len() {
             return Err(Error::GeneratedContents);
         }

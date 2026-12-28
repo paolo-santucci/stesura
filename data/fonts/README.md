@@ -15,6 +15,8 @@ Each folder of a body font has the four styles that a book needs, as static file
 | `libre-bodoni` | Libre Bodoni 2.005, for the Literary initial | `googlefonts/Libre-Bodoni` at `37d048938a8a32e6ba3992072cb3857659a7828f` | OFL 1.1 |
 | `tex-gyre-chorus` | TeX Gyre Chorus 2.003, for the Fantasy initial | Ubuntu package `fonts-texgyre` 20180621-6 | GUST Font License |
 | `ibm-plex-mono` | IBM Plex Mono 2.003, the regular style, for LitRPG boxes | `google/fonts`, folder `ofl/ibmplexmono`, as it was on 2026-12-27 | OFL 1.1, reserved name |
+| `courier-prime` | Courier Prime, for screenplays and the PDF of Manuscript Format | `google/fonts`, folder `ofl/courierprime`, as it was on 2026-12-28 | OFL 1.1 |
+| `liberation-serif` | Liberation Serif 2.1.5, with the measures of Times New Roman, for the PDF of Manuscript Format | Ubuntu package `fonts-liberation` 1:2.1.5-3build1 | OFL 1.1, reserved name |
 
 The generated covers of the library use seven display fonts (COV-01, design bible 6.6). Only GTK draws them, so four of them are variable files. All come from `google/fonts`, folder `ofl/`, as it was on 2026-12-26; `SHA256SUMS` pins the bytes.
 

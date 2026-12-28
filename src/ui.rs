@@ -37,6 +37,7 @@ mod chapter_label;
 #[cfg(feature = "chapter-notes")]
 mod chapter_notes;
 mod chapter_registry;
+mod choice_row;
 mod chrome_dimming;
 mod close_guard;
 mod context_word;
@@ -47,12 +48,16 @@ mod darling_tools;
 mod display_lines;
 mod edit_actions;
 mod edit_bridge;
+mod email_draft;
 mod embedded_widgets;
 mod enter_controller;
 mod enter_gesture;
 mod error_text;
 mod export_dialog;
+mod export_file;
 mod export_format;
+mod export_job;
+mod export_page;
 mod failure_text;
 mod feature_actions;
 mod feature_modules;
@@ -95,6 +100,7 @@ mod litrpg;
 mod look;
 mod look_face;
 mod look_store;
+mod mail_portal;
 mod manuscript_import;
 mod manuscript_view;
 mod margin_pane;
@@ -124,8 +130,14 @@ mod page_spelling;
 mod page_stand_in;
 mod page_surface;
 mod page_theme;
-#[cfg(feature = "page-views")]
+#[cfg(any(feature = "page-views", feature = "screenplay"))]
+#[cfg_attr(
+    not(feature = "page-views"),
+    allow(dead_code, reason = "a screenplay has one of the layouts")
+)]
 mod paged;
+mod paperback_page;
+mod paperback_words;
 mod paragraph_space;
 mod passage_clipboard;
 mod placeholder_tools;
@@ -139,6 +151,10 @@ mod read_aloud;
 mod rename_popover;
 mod return_to_text;
 mod save_banner;
+mod scene_lengths;
+#[cfg(feature = "screenplay")]
+mod screenplay;
+mod script_export;
 mod section_pane;
 mod sections_face;
 mod selection_rows;

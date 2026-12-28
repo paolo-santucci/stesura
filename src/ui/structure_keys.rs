@@ -4,7 +4,7 @@
 //! so they are no accelerators of the window. This one table drives the view and
 //! gives the shortcuts window its rows.
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::gdk::{Key, ModifierType};
 
 use super::accelerators::Section;
@@ -120,14 +120,36 @@ pub(super) fn key_of(key: Key, state: ModifierType) -> Option<StructureKey> {
     same.next().map(|binding| binding.means)
 }
 
-/// One row of the shortcuts window for each key.
-pub(super) fn shortcuts() -> Vec<ExtraShortcut> {
-    let row = |binding: &Binding| ExtraShortcut {
-        label: (binding.label)(),
-        accelerator: binding.accelerator.to_owned(),
-        section: Section::Structure,
+/// The name of `binding` in a screenplay, whose lines are all scenes; `None` for a key
+/// that has no use there.
+fn script_label(binding: &Binding) -> Option<String> {
+    match binding.means {
+        StructureKey::Run(Command::NewChapter) => Some(pgettext("shortcut", "New scene")),
+        StructureKey::Run(
+            Command::NewSection | Command::Indent | Command::ToSection | Command::ToChapter,
+        ) => None,
+        StructureKey::Run(Command::MoveUp | Command::MoveDown) | StructureKey::Open => {
+            Some((binding.label)())
+        }
+    }
+}
+
+/// One row of the shortcuts window for each key that a book or, with `is_script`, a
+/// screenplay has.
+pub(super) fn shortcuts(is_script: bool) -> Vec<ExtraShortcut> {
+    let row = |binding: &Binding| {
+        let label = if is_script {
+            script_label(binding)?
+        } else {
+            (binding.label)()
+        };
+        Some(ExtraShortcut {
+            label,
+            accelerator: binding.accelerator.to_owned(),
+            section: Section::Structure,
+        })
     };
-    BINDINGS.iter().map(row).collect()
+    BINDINGS.iter().filter_map(row).collect()
 }
 
 #[cfg(test)]
@@ -155,7 +177,7 @@ mod tests {
 
     #[test]
     fn the_shortcuts_window_lists_each_key_once() {
-        let rows = shortcuts();
+        let rows = shortcuts(false);
         assert_eq!(rows.len(), BINDINGS.len());
         for (index, row) in rows.iter().enumerate() {
             assert!(!row.label.is_empty());

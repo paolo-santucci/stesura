@@ -103,7 +103,7 @@ impl DocumentFormat {
 }
 
 /// The time now. A clock before 1970 gives 1970: a book is not refused for it.
-fn now() -> String {
+pub(super) fn now() -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());

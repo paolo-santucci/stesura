@@ -69,7 +69,7 @@ impl Workspace {
     /// Opens book `id`, or asks first when its last save was interrupted.
     pub(in crate::ui) fn open_book(self: &Rc<Self>, id: Uuid) {
         self.clear_recovery();
-        match self.library.has_pending_save(id) {
+        match self.library_of(id).has_pending_save(id) {
             Ok(true) => {
                 self.recovery_id.set(Some(id));
                 self.shelf.say(&gettext(
@@ -113,7 +113,7 @@ impl Workspace {
         let Some(id) = self.recovery_id.get() else {
             return;
         };
-        match self.library.recover_pending(id) {
+        match self.library_of(id).recover_pending(id) {
             Ok(outcome) => {
                 self.clear_recovery();
                 self.refresh_library();

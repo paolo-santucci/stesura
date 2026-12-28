@@ -5,6 +5,7 @@
 //! its own name with one rename, so an interruption leaves no half of it.
 
 use super::book_details::{author_name, book_title};
+use super::chapter_files::files_of;
 use super::item_headers::{render_darling, render_loose, render_note, render_section};
 use super::progress::{imported_files, ImportedProgress};
 use super::snapshots::{write_imported, ImportedSnapshot};
@@ -13,7 +14,8 @@ use super::{directory, durable_create, item_file, sync_directory};
 use crate::document::model::{Body, ChapterDocument};
 use crate::document::{Darling, LooseCard, Note, SectionNote};
 use crate::manuscript::Manuscript;
-use crate::markdown::serialise_body;
+use crate::markdown::{parse_body, serialise_body};
+use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::collections::BTreeSet;
 use std::fs;
@@ -71,7 +73,43 @@ impl Library {
         author: Option<&str>,
         language: &str,
     ) -> Result<Uuid> {
-        let pages = pages.chapters();
+        self.create_of_pages(BookFormat::Novel, pages.chapters(), title, author, language)
+    }
+
+    /// Creates a screenplay with the text of `script`, complete or not at all, and returns
+    /// its identifier (SCR-01). It is on no shelf yet, as after [`Library::create`].
+    ///
+    /// # Errors
+    /// [`Error::ProtectedContent`] when `script` holds what a screenplay has no place for;
+    /// otherwise as [`Library::create_with_pages`].
+    pub fn create_screenplay(
+        &self,
+        script: &Body,
+        title: &str,
+        author: Option<&str>,
+        language: &str,
+    ) -> Result<Uuid> {
+        let page = ChapterDocument::new(Uuid::new_v4(), None, parse_body(""));
+        let page = page
+            .of_kind(ChapterKind::Screenplay)
+            .with_body(script.clone())?;
+        self.create_of_pages(
+            BookFormat::Screenplay,
+            &[Arc::new(page)],
+            title,
+            author,
+            language,
+        )
+    }
+
+    fn create_of_pages(
+        &self,
+        format: BookFormat,
+        pages: &[Arc<ChapterDocument>],
+        title: &str,
+        author: Option<&str>,
+        language: &str,
+    ) -> Result<Uuid> {
         // New identifiers for the pages too, so that the same pages can make two books.
         let entry = |page: &Arc<ChapterDocument>| {
             let id = Uuid::new_v4();
@@ -79,7 +117,7 @@ impl Library {
                 id,
                 kind: page.kind(),
                 title: page.title().map(str::to_owned),
-                file: chapter_file(id),
+                file: chapter_file(page.kind(), id),
             }
         };
         let id = Uuid::new_v4();
@@ -90,7 +128,7 @@ impl Library {
                     id,
                     title: book_title(title)?,
                     language: language.to_owned(),
-                    format: BookFormat::Novel,
+                    format,
                     restart_numbering_by_part: false,
                     author: author_name(author)?,
                     cover_seed: None,
@@ -131,7 +169,10 @@ impl Library {
         let stage = tempfile::tempdir_in(&self.books)?;
         let mut files = Files::new(stage.path());
         for (chapter, body) in book.manifest.chapters.iter().zip(&book.chapters) {
-            files.add(Path::new(&chapter.file), serialise_body(body).as_bytes())?;
+            let page = ChapterDocument::new(chapter.id, chapter.title.clone(), body.clone());
+            for (file, text) in files_of(&page.of_kind(chapter.kind))? {
+                files.add(&file.relative_path(), text.as_bytes())?;
+            }
         }
         for section in &book.sections {
             let header = render_section(section, None);

@@ -218,6 +218,7 @@ pub(crate) fn expected_lines(body: &Body) -> Result<Vec<Expected>, String> {
                 match (paragraph.style(), has_unknown) {
                     (_, true) => Expected::AnyPara,
                     (ParagraphStyle::Body, false) => Expected::Exact(format!("Para[{inner}]")),
+                    (ParagraphStyle::Script(_), false) => unreachable!("prose has no element"),
                     (ParagraphStyle::Flush, false) => {
                         Expected::Exact(format!("Para[Span(.flush)[{inner}]]"))
                     }
@@ -1410,7 +1411,7 @@ mod tests {
                     match inner.style() {
                         ParagraphStyle::Flush => drop(found.insert("flush")),
                         ParagraphStyle::Aligned(_) => drop(found.insert("aligned")),
-                        ParagraphStyle::Body => {}
+                        ParagraphStyle::Body | ParagraphStyle::Script(_) => {}
                     }
                     note_inline_kinds(inner.content(), &mut found);
                 }

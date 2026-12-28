@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|alignment-fonts|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|read-aloud|vim-keys|alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,read-aloud,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|alignment-fonts|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|pen-names|poetry|read-aloud|screenplay|vim-keys|alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -77,6 +77,7 @@ ACTIONS = (
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
     "win.take-snapshot", "win.snapshots", "win.preview", "win.export", "win.export-chapter",
+    "win.email-draft",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -739,6 +740,8 @@ def output_steps(keys):
     focus_window("^Export Book$")
     keys.press("Escape closes the file chooser", "Escape")
     focus_window()
+    keys.act("win.email-draft", "ctrl+e", "focus other", visible=False)
+    keys.press("Escape closes the email draft", "Escape", "focus editor", visible=False)
     row_action(keys, "win.export-chapter", "focus other")
     keys.press(
         "Escape closes the choice of the format of a chapter", "Escape",
@@ -1040,6 +1043,8 @@ def spelling_steps(keys, library):
     word_menu(keys, "win.remove-personal-word")
     wait_for_words(keys, library, [])
     keys.type("type a misspelled word", " sbagliatta", "status saved")
+    # The line can be that of the save of "Xqzwk", which nothing waited for.
+    wait_for_text(keys.report, library, "sbagliatta")
     chapter_holding(library, "sbagliatta")
     word_menu(keys, "win.replace-misspelling")
     keys.act("win.undo", "ctrl+z")
@@ -1170,6 +1175,32 @@ def litrpg_steps(keys, library):
     keys.press("Return starts a paragraph", "Return", visible=False)
     keys.type("two brackets open a box", "[[HP 10")
     wait_for_text(keys.report, library, "``` litrpg\nHP 10\n```")
+
+
+def screenplay_steps(keys, library):
+    """A scene and a speech written with Enter and the element keys (SCR-02, SCR-04)."""
+    keys.activate("new-screenplay", "page manuscript", "focus pages")
+    keys.type("a scene heading by its first letters", "int. office - day")
+    keys.press("Return starts the action", "Return", visible=False)
+    keys.type("the action", "Elio waits.")
+    keys.press("Return after the action", "Return", visible=False)
+    keys.press("Ctrl+3 makes the line a character", "ctrl+3", visible=False)
+    keys.type("the character", "elio")
+    keys.press("Return starts the dialogue", "Return", visible=False)
+    keys.type("the dialogue", "Not tonight.")
+    scene = "INT. OFFICE - DAY\n\nElio waits.\n\nELIO\nNot tonight."
+    wait_for_book(keys, "the scene", lambda: script_holds(library, scene))
+    keys.press("Ctrl+2 makes the line action", "ctrl+2", visible=False)
+    wait_for_book(keys, "Ctrl+2", lambda: script_holds(library, "Not tonight.")
+                  and not script_holds(library, scene))
+    keys.act("win.undo", "ctrl+z")
+    wait_for_book(keys, "Undo of the element", lambda: script_holds(library, scene))
+
+
+def script_holds(library, text):
+    """Whether the text of a screenplay has `text`."""
+    files = library.glob("books/*/manuscript/*.fountain")
+    return any(text in path.read_text(encoding="utf-8") for path in files)
 
 
 def vim_steps(keys, library, features):
@@ -1473,6 +1504,12 @@ def litrpg_part(keys, library, _features):
     leave_book(keys)
 
 
+def screenplay_part(keys, library, _features):
+    """A screenplay begun on the shelf and written with keys alone."""
+    screenplay_steps(keys, library)
+    leave_book(keys)
+
+
 def vim_part(keys, library, features):
     """Commands with plain letters, on and off."""
     open_two_chapters(keys)
@@ -1494,6 +1531,45 @@ def focus_mode_part(keys, library, _features):
     leave_book(keys)
 
 
+def pen_names_part(keys, library, features):
+    """A copy of a book, and its shelf bound into one book, with keys alone (LIB-04, BND-01)."""
+    keys.press("Ctrl+N creates a book", "ctrl+n", "page manuscript", "focus editor")
+    write_and_autosave(keys, "Alpha")
+    leave_book(keys)
+
+    def books():
+        return len(list(library.glob("books/*/book.toml")))
+
+    written = books()
+
+    def bound():
+        volumes = library / "volumes.toml"
+        return volumes.is_file() and "bound = true" in volumes.read_text(encoding="utf-8")
+
+    keys.press("Shift+F10 opens the menu of the book", "shift+F10", visible=False)
+    for entry in ("Rename", "Details", "Duplicate"):
+        keys.press(f"Down to {entry}", "Down", visible=False)
+    keys.press("Return makes a copy", "Return", visible=False)
+    wait_for_book(keys, "Duplicate", lambda: books() == written + 1)
+    empty_covers = ("New Screenplay", "New Book") if "screenplay" in features else ("New Book",)
+    for stop in ("the book", *empty_covers, "the heading of the shelf"):
+        keys.press(f"Shift+Tab to {stop}", "shift+Tab", visible=False)
+    keys.press("Space opens the menu of the shelf", "space", visible=False)
+    keys.press("Down to Bind Into One Book", "Down", visible=False)
+    keys.press("Return binds the shelf", "Return", "focus volume-tile", visible=False)
+    wait_for_book(keys, "Bind Into One Book", bound)
+    if books() != written + 1:
+        raise SmokeFailure("binding changed the books of the shelf")
+    # The new volume has the focus. Its first page goes past the first book.
+    keys.press("Return opens the volume", "Return", "focus volume-dialog", visible=False)
+    keys.tab_to("volume-pages")
+    keys.press("Shift+Ctrl+Down moves the page", "shift+ctrl+Down", visible=False)
+    volumes = library / "volumes.toml"
+    wait_for_book(
+        keys, "a page moved", lambda: "books_before" in volumes.read_text(encoding="utf-8")
+    )
+
+
 # The parts of a run, in order: name, steps, and the feature without which it is left out.
 PARTS = (
     ("library", library_part, None),
@@ -1505,9 +1581,11 @@ PARTS = (
     ("alignment-fonts", alignment_part, "alignment-fonts"),
     ("read-aloud", read_aloud_part, "read-aloud"),
     ("litrpg", litrpg_part, "litrpg"),
+    ("screenplay", screenplay_part, "screenplay"),
     ("vim-keys", vim_part, "vim-keys"),
     ("chapter-notes", chapter_notes_part, "chapter-notes"),
     ("goals", goals_part, "goals"),
+    ("pen-names", pen_names_part, "pen-names"),
     ("page-views", page_views_part, "page-views"),
     ("focus-mode", focus_mode_part, "focus-mode"),
 )

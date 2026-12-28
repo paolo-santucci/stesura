@@ -114,6 +114,7 @@ pub(super) fn kind_name(kind: ChapterKind) -> String {
         ChapterKind::Contents => pgettext("kind of page", "Contents"),
         ChapterKind::Acknowledgments => pgettext("kind of page", "Acknowledgments"),
         ChapterKind::AboutTheAuthor => pgettext("kind of page", "About the Author"),
+        ChapterKind::Screenplay => gettext("Screenplay"),
     }
 }
 
@@ -163,6 +164,11 @@ pub(super) fn section_name(chapter: PageRole, index: usize) -> String {
     gettext("Section {section} of {chapter}")
         .replace("{section}", &section_letter(index))
         .replace("{chapter}", &name(chapter))
+}
+
+/// The name of the scene at `index`, which starts at 0.
+pub(super) fn scene_name(index: usize) -> String {
+    gettext("Scene {number}").replace("{number}", &(index + 1).to_string())
 }
 
 /// The name of the sketch of `place`, such as "Chapter 3".

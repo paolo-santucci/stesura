@@ -11,7 +11,7 @@ use super::publication::{ChapterHeading, Publication};
 use crate::document::model::{
     Alignment, Block, ChapterDocument, Inline, Mark, Paragraph, ParagraphStyle,
 };
-use crate::page_kind::ChapterKind;
+use crate::page_kind::{ChapterKind, PageGroup};
 
 /// A piece of a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,7 +87,7 @@ pub(super) fn pages(publication: &Publication) -> Vec<Page> {
             heading: heading
                 .map(|heading| heading.styled(publication.settings.headings))
                 .unwrap_or_default(),
-            is_in_part: is_in_part && kind != ChapterKind::Part,
+            is_in_part: is_in_part && is_held(kind),
             pieces: pieces(chapter, publication.manuscript.alignment(), &mut footnotes),
         };
         let has_heading = page.heading.number.is_some() || page.heading.title.is_some();
@@ -98,14 +98,20 @@ pub(super) fn pages(publication: &Publication) -> Vec<Page> {
     pages
 }
 
-/// Whether a page of `kind` is a Part or in one, after a page for which that was
-/// `before`. A Part holds the chapters that follow it.
+/// Whether the Part of a book is still open after a page of `kind`, when it was `before`.
+/// A Part holds the chapters that follow it. The pages at the front of a book bound into a
+/// volume come after its Part and before its chapters, and do not close it.
 pub(super) fn stands_in_part(kind: ChapterKind, before: bool) -> bool {
     match kind {
         ChapterKind::Part => true,
-        ChapterKind::Chapter | ChapterKind::UnnumberedChapter => before,
+        _ if is_held(kind) || kind.group() == PageGroup::Front => before,
         _ => false,
     }
+}
+
+/// Whether a Part holds pages of `kind`, which the Contents then sets under it.
+pub(super) fn is_held(kind: ChapterKind) -> bool {
+    matches!(kind, ChapterKind::Chapter | ChapterKind::UnnumberedChapter)
 }
 
 /// The Contents of `pages`: those with a heading, but for the pages at the front,
@@ -114,7 +120,7 @@ pub(super) fn contents(pages: &[Page]) -> Vec<Entry<'_>> {
     let mut has_parent = false;
     let mut entries = Vec::new();
     for (index, page) in pages.iter().enumerate() {
-        if page.kind.group() == crate::page_kind::PageGroup::Front {
+        if page.kind.group() == PageGroup::Front {
             continue;
         }
         let Some(text) = page.heading.bookmark.as_deref() else {

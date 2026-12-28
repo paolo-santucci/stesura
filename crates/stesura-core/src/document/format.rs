@@ -174,6 +174,8 @@ impl ChapterDocument {
                 return Err(Error::ProtectedContent);
             }
             let style = match (alignment, paragraph.style()) {
+                // The element of a paragraph of a screenplay says where it stands.
+                (_, kept @ ParagraphStyle::Script(_)) => kept,
                 (Some(own), _) => ParagraphStyle::Aligned(own),
                 (None, ParagraphStyle::Aligned(_)) => ParagraphStyle::Body,
                 (None, kept) => kept,
@@ -461,6 +463,15 @@ fn remarked(items: Vec<Item>, reached: &[usize], mark: Mark, on: bool) -> Option
 /// refuses two neighbouring runs of one mark.
 pub(super) fn renested(items: Vec<Item>) -> Vec<Item> {
     let sets = mark_sets(&items);
+    nested(items, sets)
+}
+
+/// The items with canonical nesting, and no mark on the spaces at the edges of its runs.
+pub(super) fn trimmed_and_nested(items: Vec<Item>) -> Vec<Item> {
+    let mut sets = mark_sets(&items);
+    for segment in span_segments(&items) {
+        trim_blank_edges(&items[segment.clone()], &mut sets[segment]);
+    }
     nested(items, sets)
 }
 
@@ -906,6 +917,20 @@ mod tests {
         assert!(serialise_chapter(&back).starts_with("a\n\n[b]{.right}"));
         // Nothing to take away: a flush paragraph stays one.
         assert!(original.with_alignment(all, None).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_paragraph_of_a_screenplay_takes_no_alignment() {
+        let action = ParagraphStyle::Script(crate::document::model::ScriptElement::Action);
+        let blocks = vec![Block::Paragraph(
+            Paragraph::new(action, vec![Inline::Text("a".to_owned())]).unwrap(),
+        )];
+        let body = chapter("a").body().clone();
+        let body = Body::new(body.first_section(), blocks, body.ending()).unwrap();
+        let page = chapter("a").of_kind(crate::page_kind::ChapterKind::Screenplay);
+        let page = page.with_body(body).unwrap();
+        let aligned = page.with_alignment(0..1, Some(Alignment::Right));
+        assert!(aligned.unwrap().is_none());
     }
 
     #[test]

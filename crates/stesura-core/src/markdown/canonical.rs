@@ -7,9 +7,11 @@
 
 use super::{parse_body, serialise_body};
 use crate::document::model::{Block, Body, LineEnding, SectionMark};
+use crate::fountain::canonical_paragraph;
 use crate::{Error, Result};
 
-/// Returns `block` as the parser reads its own serialisation.
+/// Returns `block` as the parser reads its own serialisation: that of Fountain for a
+/// paragraph of a screenplay, that of Markdown for any other block.
 ///
 /// A block the codec reads back unchanged is returned as it is. When the parser
 /// reads the source as a different block with the same visible text (typed text
@@ -25,6 +27,11 @@ use crate::{Error, Result};
 /// shape or width (an unknown inline that spells a section break or an
 /// unknown block, for example), so the edit has no canonical result and is refused.
 pub(crate) fn canonical_block(block: Block) -> Result<Block> {
+    if let Block::Paragraph(paragraph) = &block {
+        if paragraph.element().is_some() {
+            return canonical_paragraph(paragraph).map(Block::Paragraph);
+        }
+    }
     let alone = Body::new(SectionMark::Unmarked, vec![block], LineEnding::None)?;
     let reparsed = parse_body(&serialise_body(&alone));
     if reparsed == alone {

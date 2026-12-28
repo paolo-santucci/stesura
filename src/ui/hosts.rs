@@ -22,6 +22,7 @@ pub(super) mod status_host;
 pub(super) mod view_host;
 
 use super::export_format::FormatItem;
+use super::export_page::ExportPage;
 use super::footnote_face::FootnoteItem;
 use super::look_face::LookItem;
 use super::note_pages_face::NotePagesItem;
@@ -33,11 +34,38 @@ use menu_host::{ChoiceRow, MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
-    AID_HOST, EXPORT_HOST, FOOTNOTE_HOST, LOOK_HOST, MAIN_MENU_HOST, MARGIN_HOST, NOTE_PAGES_HOST,
-    PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST, STRUCTURE_HOST, VIEW_HOST,
+    AID_HOST, EXPORT_HOST, EXPORT_PAGE_HOST, FOOTNOTE_HOST, LOOK_HOST, MAIN_MENU_HOST, MARGIN_HOST,
+    NOTE_PAGES_HOST, PAGE_HOST, ROW_MENU_HOST, SECTIONS_HOST, STATUS_HOST, STRUCTURE_HOST,
+    VIEW_HOST,
 };
 use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
+
+/// The books an item is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum Books {
+    #[default]
+    Any,
+    /// Every book but a screenplay.
+    Prose,
+    /// Screenplays alone (SCR-01).
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only the screenplay has something for them alone")
+    )]
+    Screenplays,
+}
+
+impl Books {
+    /// Whether an item for these is there in a screenplay, or in another book.
+    pub(in crate::ui) fn include(self, is_script: bool) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Prose => !is_script,
+            Self::Screenplays => is_script,
+        }
+    }
+}
 
 /// Who registered an item. Removing by owner is how a module turns itself off
 /// without touching the items of the shell or of other modules.
@@ -84,6 +112,8 @@ pub(super) enum HostItem {
     Footnote(FootnoteItem),
     /// A format a book is exported in; slot `export`.
     Format(FormatItem),
+    /// A page of the export for agents and printers; slot `export-page`.
+    ExportPage(ExportPage),
     /// A look of the paragraphs with a command; slot `look`.
     Look(LookItem),
     /// A page of notes for each chapter; slot `note-pages`.
@@ -116,6 +146,8 @@ pub(super) struct HostsReport {
     pub(super) footnotes: Vec<&'static str>,
     /// The ids of the formats a book is exported in.
     pub(super) formats: Vec<&'static str>,
+    /// The ids of the export pages for agents and printers.
+    pub(super) export_pages: Vec<&'static str>,
     /// The ids of the looks whose command a module offers.
     pub(super) looks: Vec<&'static str>,
     /// The ids of the offers of a notes page for each chapter.
@@ -151,6 +183,8 @@ pub(super) struct BookHosts {
     pub(super) footnotes: OfferHost<FootnoteItem>,
     /// The formats a book is exported in: those of the shell, then those of the modules.
     pub(super) formats: OfferHost<FormatItem>,
+    /// The export pages for agents and printers.
+    pub(super) export_pages: OfferHost<ExportPage>,
     /// The looks whose command a module offers.
     pub(super) looks: OfferHost<LookItem>,
     /// The offers of a notes page for each chapter.
@@ -163,7 +197,7 @@ pub(super) struct BookHosts {
 
 impl BookHosts {
     /// Registers `item` in the host that `slot` names: `view`, `page`, `margin`, `structure`,
-    /// `sections`, `footnote`, `export`, `look`, `note-pages`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
+    /// `sections`, `footnote`, `export`, `export-page`, `look`, `note-pages`, `status`, `aid`, `main-menu.<section>` or `row-menu.<group>`.
     ///
     /// The slot is parsed first, then the kind of the item is checked against
     /// it, then the host registers the item. A menu section that the slot
@@ -192,6 +226,7 @@ impl BookHosts {
             (SECTIONS_HOST, None, HostItem::Sections(item)) => self.sections.add(item),
             (FOOTNOTE_HOST, None, HostItem::Footnote(item)) => self.footnotes.add(item),
             (EXPORT_HOST, None, HostItem::Format(item)) => self.formats.add(item),
+            (EXPORT_PAGE_HOST, None, HostItem::ExportPage(item)) => self.export_pages.add(item),
             (LOOK_HOST, None, HostItem::Look(item)) => self.looks.add(item),
             (NOTE_PAGES_HOST, None, HostItem::NotePages(item)) => self.note_pages.add(item),
             (AID_HOST, None, HostItem::Aid(aid)) => self.aids.add(aid),
@@ -210,7 +245,8 @@ impl BookHosts {
                 .map_err(|error| Self::full_slot(error, slot)),
             (
                 VIEW_HOST | PAGE_HOST | MARGIN_HOST | STRUCTURE_HOST | SECTIONS_HOST | STATUS_HOST
-                | FOOTNOTE_HOST | EXPORT_HOST | LOOK_HOST | NOTE_PAGES_HOST | AID_HOST,
+                | FOOTNOTE_HOST | EXPORT_HOST | EXPORT_PAGE_HOST | LOOK_HOST | NOTE_PAGES_HOST
+                | AID_HOST,
                 None,
                 _,
             ) => Err(wrong_kind()),
@@ -231,6 +267,7 @@ impl BookHosts {
             + self.sections.remove_owner(owner)
             + self.footnotes.remove_owner(owner)
             + self.formats.remove_owner(owner)
+            + self.export_pages.remove_owner(owner)
             + self.looks.remove_owner(owner)
             + self.note_pages.remove_owner(owner)
             + self.aids.remove_owner(owner)
@@ -249,6 +286,7 @@ impl BookHosts {
             sections: self.sections.ids(),
             footnotes: self.footnotes.ids(),
             formats: self.formats.ids(),
+            export_pages: self.export_pages.ids(),
             looks: self.looks.ids(),
             note_pages: self.note_pages.ids(),
             aids: self.aids.ids(),

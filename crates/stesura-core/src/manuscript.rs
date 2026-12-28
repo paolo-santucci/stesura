@@ -13,7 +13,7 @@
 //! chapter and its title (see [`Manuscript::replace`]); structural merge and
 //! split are separate operations.
 
-use crate::page_kind::{page_roles, PageRole};
+use crate::page_kind::{page_roles, ChapterKind, PageRole};
 use crate::storage::OpenedBook;
 use crate::{Error, Result};
 use std::ops::Range;
@@ -37,10 +37,10 @@ pub use crate::document::{
 pub use footnotes::{Footnote, FootnoteIndex};
 pub use layout::{
     Alignment, BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet,
-    ParagraphStyle, ProseSetting,
+    ParagraphStyle, ProseSetting, ScriptElement, TitleField,
 };
 pub use loose::LooseOutline;
-pub use outline::{OutlineChapter, OutlineSection, PageSketch, SectionPlace};
+pub use outline::{OutlineChapter, OutlineSection, PageSketch, SceneHead, SectionPlace};
 pub use placeholders::Placeholder;
 pub(crate) use search::chapter_hits;
 pub use search::{Hit, HitPlace, Query, SearchOptions};
@@ -218,6 +218,13 @@ impl Manuscript {
                 .iter()
                 .zip(&other.chapters)
                 .all(|(one, two)| Arc::ptr_eq(one, two))
+    }
+
+    /// Whether the book is a screenplay: one page that holds all of it (SCR-01).
+    #[must_use]
+    pub fn is_screenplay(&self) -> bool {
+        let first = self.chapters.first();
+        first.is_some_and(|page| page.kind() == ChapterKind::Screenplay)
     }
 
     /// The notes and Darlings of the book.

@@ -15,6 +15,7 @@ use std::sync::Arc;
 use stesura_core::manuscript::{
     ChapterDocument, Footnote, FootnoteIndex, FootnoteWords, Manuscript, PageSketch,
 };
+use stesura_core::screenplay::layout::{Remark, ScriptPages};
 use uuid::Uuid;
 
 use super::chapter::{log_refusal, ChapterPages, Piece, Place, Spot};
@@ -159,8 +160,12 @@ impl BookPages {
             at += slot.len;
             self.starts.push(at);
         }
-        changed |= self.take_sketches(book.page_sketches());
-        changed |= self.take_stand_ins(stand_ins(&book));
+        // A screenplay has the notes of its scenes on their cards alone: on the page
+        // they would move its lines.
+        if self.typesetter.script().is_none() {
+            changed |= self.take_sketches(book.page_sketches());
+            changed |= self.take_stand_ins(stand_ins(&book));
+        }
         self.footnotes.follow(&book);
         changed |= self.take_footnotes(self.footnotes.footnotes());
         self.book = Some(book);
@@ -387,11 +392,36 @@ impl BookPages {
 
     /// The number of `page`, once every chapter before it was counted.
     pub(super) fn number_of(&self, page: usize) -> Option<usize> {
+        if let Some((own, script)) = self.script_of(page) {
+            // The first page of a screenplay has no number on it.
+            return script.number_of(own).filter(|number| *number > 1);
+        }
         let chapter = self.chapter_of_page(page);
         self.slots[..chapter]
             .iter()
             .all(|slot| slot.counted.is_some())
             .then_some(page + 1)
+    }
+
+    /// The screenplay that `page` is one of, once it is set, and the page counted from
+    /// its first.
+    fn script_of(&self, page: usize) -> Option<(usize, &ScriptPages)> {
+        let (own, pages) = self.chapter_pages(page)?;
+        Some((own, pages.script()?))
+    }
+
+    /// The number of the page of the caret at `spot` in a screenplay, `None` on the title
+    /// page, and how many there are.
+    pub(super) fn script_place(&mut self, spot: Spot) -> Option<(Option<usize>, usize)> {
+        let page = self.place(spot)?.page;
+        let (own, script) = self.script_of(page)?;
+        Some((script.number_of(own), script.page_count()))
+    }
+
+    /// The words on `page` that are not in the text of the screenplay.
+    pub(super) fn remarks(&self, page: usize) -> Vec<&Remark> {
+        let pages = self.chapter_pages(page);
+        pages.map_or_else(Vec::new, |(own, pages)| pages.remarks(own).collect())
     }
 
     /// Sets chapter `index` in pages, if it is not. Returns whether the number of
@@ -417,6 +447,17 @@ impl BookPages {
             &slot.footnotes,
         );
         let old = slot.pages.take();
+        if let Some(style) = self.typesetter.script() {
+            let pages = ChapterPages::typed(&self.typesetter, text, style, old);
+            slot.counted = Some(pages.page_count());
+            slot.pages = Some(pages);
+            slot.stale = false;
+            let moved = slot.page_count() != before;
+            if moved {
+                self.renumber();
+            }
+            return moved;
+        }
         match ChapterPages::new(&self.typesetter, text, head, &slot.footnotes, old) {
             Ok(pages) => {
                 slot.counted = Some(pages.page_count());
@@ -482,7 +523,7 @@ impl BookPages {
         let chapter = self.chapter_of_page(page);
         let own = page - self.first_page(chapter);
         let pages = self.pages_of(chapter)?;
-        let spot = pages.spot_in(pages.line_near(own, y), x);
+        let spot = pages.spot_in(pages.line_near(own, x, y), x);
         Some(self.in_book(chapter, spot))
     }
 

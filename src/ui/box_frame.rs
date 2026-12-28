@@ -97,9 +97,12 @@ pub(super) fn frames(
                 top = None;
             }
         }
-        // The empty last line of the book is a line too, but not one GTK goes to by
-        // saying so.
-        if !line.forward_line() && !(line.is_end() && line.starts_line() && top.is_some()) {
+        // The empty last line of the book is a line too: GTK goes to it and says that it
+        // did not. It stands still only where it was before, at the end of the text.
+        let before = line;
+        let has_next = line.forward_line();
+        let is_at_empty_end = line != before && line.starts_line();
+        if !has_next && !(is_at_empty_end && top.is_some()) {
             break;
         }
     }

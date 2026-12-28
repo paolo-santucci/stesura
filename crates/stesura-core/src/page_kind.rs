@@ -28,6 +28,8 @@ pub enum ChapterKind {
     Contents,
     Acknowledgments,
     AboutTheAuthor,
+    /// The whole of a screenplay, the only page of its book (SCR-01).
+    Screenplay,
 }
 
 /// Where in the book the pages of a kind belong.
@@ -40,7 +42,8 @@ pub enum PageGroup {
 }
 
 impl ChapterKind {
-    /// Every kind, in the order in which pages of a group follow each other.
+    /// Every kind of page an author adds to a book, in the order in which pages of a
+    /// group follow each other. A screenplay is not one of them.
     pub const ALL: [Self; 11] = [
         Self::Chapter,
         Self::UnnumberedChapter,
@@ -62,7 +65,8 @@ impl ChapterKind {
             | Self::UnnumberedChapter
             | Self::Part
             | Self::Prologue
-            | Self::Epilogue => PageGroup::Story,
+            | Self::Epilogue
+            | Self::Screenplay => PageGroup::Story,
             Self::Copyright | Self::Dedication | Self::Epigraph | Self::Contents => {
                 PageGroup::Front
             }
@@ -76,7 +80,11 @@ impl ChapterKind {
     pub const fn tells_story(self) -> bool {
         matches!(
             self,
-            Self::Chapter | Self::UnnumberedChapter | Self::Prologue | Self::Epilogue
+            Self::Chapter
+                | Self::UnnumberedChapter
+                | Self::Prologue
+                | Self::Epilogue
+                | Self::Screenplay
         )
     }
 
@@ -101,6 +109,7 @@ impl ChapterKind {
             Self::Contents => "contents",
             Self::Acknowledgments => "acknowledgments",
             Self::AboutTheAuthor => "about-the-author",
+            Self::Screenplay => "screenplay",
         }
     }
 
@@ -185,6 +194,8 @@ pub fn place_for(kind: ChapterKind, pages: &[ChapterKind], caret: usize) -> usiz
         ChapterKind::Chapter | ChapterKind::UnnumberedChapter => {
             (caret + 1).clamp(front, back.max(front))
         }
+        // It is alone in its book.
+        ChapterKind::Screenplay => 0,
         ChapterKind::Part => caret.clamp(front, back.max(front)),
         ChapterKind::Prologue => {
             let is_prologue = |page: &&ChapterKind| **page == ChapterKind::Prologue;

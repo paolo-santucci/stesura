@@ -376,8 +376,10 @@ pub(super) fn end_group(editor: &BookEditor) {
     feature = "footnotes",
     feature = "litrpg",
     feature = "page-views",
+    feature = "pen-names",
     feature = "poetry",
     feature = "read-aloud",
+    feature = "screenplay",
     feature = "vim-keys"
 ))]
 pub(super) fn switch_feature(rig: &Rig, editor: Option<&BookEditor>, feature: &str, on: bool) {

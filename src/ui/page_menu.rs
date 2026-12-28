@@ -45,7 +45,10 @@ pub(super) fn kind_of(target: Option<&gtk::glib::Variant>) -> Option<ChapterKind
 /// author may not see it. `None` for the kinds that go next to the caret.
 pub(super) fn added(kind: ChapterKind) -> Option<String> {
     match kind {
-        ChapterKind::Chapter | ChapterKind::UnnumberedChapter | ChapterKind::Part => None,
+        ChapterKind::Chapter
+        | ChapterKind::UnnumberedChapter
+        | ChapterKind::Part
+        | ChapterKind::Screenplay => None,
         ChapterKind::Prologue => Some(gettext("Prologue added")),
         ChapterKind::Epilogue => Some(gettext("Epilogue added")),
         ChapterKind::Copyright => Some(gettext("Copyright added")),
@@ -73,6 +76,8 @@ fn label(kind: ChapterKind) -> String {
         ChapterKind::Contents => pgettext("kind of page, in a menu", "C_ontents"),
         ChapterKind::Acknowledgments => pgettext("kind of page, in a menu", "_Acknowledgments"),
         ChapterKind::AboutTheAuthor => pgettext("kind of page, in a menu", "About the Au_thor"),
+        // Not in the menu: a screenplay is made in the library.
+        ChapterKind::Screenplay => super::chapter_label::kind_name(kind),
     }
 }
 

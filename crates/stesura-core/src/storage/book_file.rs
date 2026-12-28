@@ -147,6 +147,10 @@ pub(crate) enum BookFile {
     Manifest,
     /// `manuscript/<id>.md`.
     Chapter(Uuid),
+    /// `manuscript/<id>.fountain`, the text of a screenplay.
+    Script(Uuid),
+    /// `script.toml`, the identities of the scenes and placeholders of a screenplay.
+    ScriptIndex,
     /// `.deleted-<id>.toml`, the retained record of a deleted chapter.
     DeletedChapter(Uuid),
     /// `sections/<id>.md`.
@@ -169,6 +173,11 @@ enum Tagged {
         #[serde(with = "canonical_id")]
         id: Uuid,
     },
+    Script {
+        #[serde(with = "canonical_id")]
+        id: Uuid,
+    },
+    ScriptIndex,
     DeletedChapter {
         #[serde(with = "canonical_id")]
         id: Uuid,
@@ -196,6 +205,8 @@ impl From<Tagged> for BookFile {
         match tagged {
             Tagged::Manifest => Self::Manifest,
             Tagged::Chapter { id } => Self::Chapter(id),
+            Tagged::Script { id } => Self::Script(id),
+            Tagged::ScriptIndex => Self::ScriptIndex,
             Tagged::DeletedChapter { id } => Self::DeletedChapter(id),
             Tagged::Section { id } => Self::Section(id),
             Tagged::Note { id } => Self::Note(id),
@@ -210,6 +221,8 @@ impl From<BookFile> for Tagged {
         match file {
             BookFile::Manifest => Self::Manifest,
             BookFile::Chapter(id) => Self::Chapter { id },
+            BookFile::Script(id) => Self::Script { id },
+            BookFile::ScriptIndex => Self::ScriptIndex,
             BookFile::DeletedChapter(id) => Self::DeletedChapter { id },
             BookFile::Section(id) => Self::Section { id },
             BookFile::Note(id) => Self::Note { id },
@@ -239,6 +252,10 @@ impl BookFile {
         match self {
             Self::Manifest => PathBuf::from("book.toml"),
             Self::Chapter(id) => BookDir::Manuscript.relative_path().join(item_name(id)),
+            Self::Script(id) => BookDir::Manuscript
+                .relative_path()
+                .join(format!("{}.fountain", id.hyphenated())),
+            Self::ScriptIndex => PathBuf::from("script.toml"),
             Self::DeletedChapter(id) => PathBuf::from(format!(".deleted-{}.toml", id.hyphenated())),
             Self::Section(id) => BookDir::Sections.relative_path().join(item_name(id)),
             Self::Note(id) => BookDir::Notes.relative_path().join(item_name(id)),
@@ -251,8 +268,8 @@ impl BookFile {
     /// sits directly in the book directory.
     pub(crate) fn directory(&self) -> Option<BookDir> {
         match self {
-            Self::Manifest | Self::DeletedChapter(_) => None,
-            Self::Chapter(_) => Some(BookDir::Manuscript),
+            Self::Manifest | Self::ScriptIndex | Self::DeletedChapter(_) => None,
+            Self::Chapter(_) | Self::Script(_) => Some(BookDir::Manuscript),
             Self::Section(_) => Some(BookDir::Sections),
             Self::Note(_) => Some(BookDir::Notes),
             Self::Darling(_) => Some(BookDir::Darlings),
@@ -325,6 +342,8 @@ mod tests {
         match file {
             BookFile::Manifest => "book.toml".into(),
             BookFile::Chapter(id) => format!("manuscript/{id}.md"),
+            BookFile::Script(id) => format!("manuscript/{id}.fountain"),
+            BookFile::ScriptIndex => "script.toml".into(),
             BookFile::DeletedChapter(id) => format!(".deleted-{id}.toml"),
             BookFile::Section(id) => format!("sections/{id}.md"),
             BookFile::Note(id) => format!("notes/{id}.md"),
@@ -333,10 +352,12 @@ mod tests {
         }
     }
 
-    fn every_variant(id: Uuid) -> [BookFile; 7] {
+    fn every_variant(id: Uuid) -> [BookFile; 9] {
         [
             BookFile::Manifest,
             BookFile::Chapter(id),
+            BookFile::Script(id),
+            BookFile::ScriptIndex,
             BookFile::DeletedChapter(id),
             BookFile::Section(id),
             BookFile::Note(id),
@@ -354,7 +375,8 @@ mod tests {
 
     #[test]
     fn random_ids_never_escape_the_fixed_literals() {
-        const LITERALS: [&str; 7] = [
+        const LITERALS: [&str; 8] = [
+            "script.toml",
             "loose",
             "book.toml",
             "manuscript",
@@ -377,6 +399,7 @@ mod tests {
                     let name = name.to_str().unwrap();
                     let allowed = LITERALS.contains(&name)
                         || name == format!("{hyphenated}.md")
+                        || name == format!("{hyphenated}.fountain")
                         || name == format!(".deleted-{hyphenated}.toml");
                     assert!(allowed, "{name} in {path:?}");
                 }

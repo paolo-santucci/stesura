@@ -70,7 +70,8 @@ impl Workspace {
             },
             toast_text,
         );
-        let editor = BookEditor::open(self.library.clone(), id, page, heads)?;
+        let library = self.library_of(id);
+        let editor = BookEditor::open(library.clone(), id, page, heads)?;
 
         let title = editor.session().borrow().manifest().book.title.clone();
         editor.page().project.set_book_title(&title);
@@ -79,7 +80,7 @@ impl Workspace {
             &editor,
             &window,
             &self.app,
-            self.library.clone(),
+            library,
             self.looks.clone(),
             self.memory.clone(),
             show_toast,

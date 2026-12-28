@@ -82,6 +82,16 @@ pub(super) fn failure(error: &ExportError) -> String {
         ExportError::Destination(_) => gettext(
             "The file could not be written there. Check that the folder still exists, that you can write in it and that the disk is not full.",
         ),
+        ExportError::PageCount { pages, least, .. } if pages < least => gettext(
+            "The printer takes a paperback of at least {least} pages, and this book has {pages}.",
+        )
+        .replace("{least}", &least.to_string())
+        .replace("{pages}", &pages.to_string()),
+        ExportError::PageCount { pages, most, .. } => gettext(
+            "The printer takes at most {most} pages on this paper, and this book has {pages}. Choose a larger size or the other paper.",
+        )
+        .replace("{most}", &most.to_string())
+        .replace("{pages}", &pages.to_string()),
     }
 }
 
@@ -159,6 +169,19 @@ mod tests {
             name.len()
         );
         assert!(name.starts_with('è') && name.ends_with("è.pdf"));
+    }
+
+    #[test]
+    fn a_paperback_too_short_or_too_long_says_by_how_much() {
+        let text = |pages| {
+            failure(&ExportError::PageCount {
+                pages,
+                least: 24,
+                most: 776,
+            })
+        };
+        assert!(text(18).contains("at least 24 pages, and this book has 18"));
+        assert!(text(800).contains("at most 776 pages on this paper, and this book has 800"));
     }
 
     #[test]

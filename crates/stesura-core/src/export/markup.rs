@@ -109,7 +109,9 @@ fn semantics(kind: ChapterKind) -> (Option<&'static str>, Option<&'static str>) 
         ChapterKind::Dedication => (Some("dedication"), Some("doc-dedication")),
         ChapterKind::Epigraph => (Some("epigraph"), Some("doc-epigraph")),
         ChapterKind::Acknowledgments => (Some("acknowledgments"), Some("doc-acknowledgments")),
-        ChapterKind::Contents | ChapterKind::AboutTheAuthor => (None, None),
+        ChapterKind::Contents | ChapterKind::AboutTheAuthor | ChapterKind::Screenplay => {
+            (None, None)
+        }
     }
 }
 

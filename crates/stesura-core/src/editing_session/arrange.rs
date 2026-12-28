@@ -9,7 +9,9 @@
 
 use super::darlings::{chapter_darling, holds_text, item_body, passage_darling};
 use super::notes::Difference;
-use super::outline::{is_undivided_blank, sketch_to_chapter, sketch_to_section, start_in};
+use super::outline::{
+    is_undivided_blank, require_scene, sketch_to_chapter, sketch_to_section, start_in,
+};
 use super::passages::identifiers;
 use super::structure::joined_notes;
 use super::*;
@@ -424,6 +426,7 @@ fn take(live: &Manuscript, cards: &[Card]) -> Result<(Vec<Taken>, Manuscript)> {
                 index,
             };
             if cards.contains(&Card::Section(place)) {
+                require_scene(chapter, index)?;
                 taken.push(Taken::Section(section));
             } else {
                 kept.push(section);
@@ -455,6 +458,7 @@ fn put(
     to: CardPlace,
 ) -> Result<Rearranged> {
     match to {
+        CardPlace::Chapter(_) if live.is_screenplay() => Err(Error::InvalidStructuralEdit),
         CardPlace::Chapter(index) => put_chapters(live, left, taken, index),
         CardPlace::Section(place) => put_sections(live, left, taken, place),
         CardPlace::Loose(index) => put_loose(left, taken, index),
@@ -566,7 +570,8 @@ fn put_sections(
             }
         }
     }
-    let index = if is_undivided_blank(&left, &sections) {
+    require_scene(&chapters[own], place.index)?;
+    let index = if is_undivided_blank(&left, chapters[own].kind(), &sections) {
         sections.clear();
         0
     } else {
@@ -760,7 +765,7 @@ fn kept_of(card: &Taken, items: &mut ItemLists, cut: Option<CutDate>) -> Result<
         if let Some(darling) = chapter_darling(chapter, 0, cut) {
             return Ok(vec![darling]);
         }
-        sections.extend(chapter.section_starts().into_iter().map(|(_, mark)| mark));
+        sections.extend(chapter.section_starts().into_iter().map(|start| start.mark));
     }
     match (card, loose) {
         (Taken::Section(section), _) => sections.push(section.mark),

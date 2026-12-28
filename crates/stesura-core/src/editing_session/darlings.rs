@@ -19,7 +19,7 @@ use super::*;
 use crate::document::fragment::with_fresh_identifiers;
 use crate::document::model::{Body, ChapterDocument, DarlingId, Inline, SectionId, SectionMark};
 use crate::document::{CutDate, Darling, DarlingKind, DarlingOrigin, ItemLists};
-use crate::markdown::{parse_body, parse_item_body, serialise_body};
+use crate::markdown::{body_as_text, parse_item_body, serialise_body};
 use std::ops::Range;
 
 /// How many scalars of the text on each side of a cut its origin keeps.
@@ -122,7 +122,7 @@ impl EditingSession {
         without: ItemLists,
         place: Position,
     ) -> Result<HistoryStep> {
-        let passage = text_body(&darling.body);
+        let passage = body_as_text(&darling.body);
         let mut live = self.live.clone();
         let passage = with_fresh_identifiers(&passage, &identifiers(&live))?;
         let (caret, change) = insert_body(&mut live, place, &passage)?;
@@ -267,11 +267,6 @@ pub(super) fn item_body(passage: &Body) -> Body {
     parse_item_body(&serialise_body(passage))
 }
 
-/// The body of an item as text again: its identifiers are typed once more.
-fn text_body(item: &Body) -> Body {
-    parse_body(&serialise_body(item))
-}
-
 /// The last words before a cut, up to the nearest atomic mark.
 fn words_before(text: &[char]) -> String {
     let near = &text[text.len().saturating_sub(CONTEXT)..];
@@ -295,9 +290,9 @@ fn section_at(chapter: &ChapterDocument, offset: usize) -> Option<SectionId> {
     chapter
         .section_starts()
         .into_iter()
-        .take_while(|(start, _)| *start <= offset)
+        .take_while(|start| start.first_offset() <= offset)
         .last()
-        .and_then(|(_, mark)| match mark {
+        .and_then(|start| match start.mark {
             SectionMark::Marked(id) => Some(id),
             SectionMark::Unmarked => None,
         })

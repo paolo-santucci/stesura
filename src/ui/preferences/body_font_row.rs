@@ -70,6 +70,21 @@ fn is_installed(row: &adw::ComboRow, name: &str) -> bool {
     map.is_some_and(|map| map.list_families().iter().any(|own| own.name() == name))
 }
 
+/// A map with the fonts of the computer alone, without the files that Stesura gave to the
+/// map of its widgets: Pango knows no usual face for those, and the dialog of GTK stops
+/// the application when the author chooses such a font.
+fn fonts_of_the_computer(widget: &impl IsA<gtk::Widget>) -> Option<pango::FontMap> {
+    let of_widgets = widget.pango_context().font_map()?;
+    // A new map of the same kind starts from the configuration of the system.
+    glib::Object::with_type(of_widgets.type_()).downcast().ok()
+}
+
+/// Whether the dialog may list `family`: a settings file can keep its name, and it has the
+/// usual face that the dialog shows. A family of italics alone has none.
+fn can_be_offered(family: &pango::FontFamily) -> bool {
+    BodyFont::of_family(&family.name()).is_some() && family.face(None).is_some()
+}
+
 impl BodyFontRow {
     /// The fonts of the list, in its order; "Other Font…" comes after them.
     fn fonts(&self) -> Vec<BodyFont> {
@@ -150,16 +165,16 @@ impl BodyFontRow {
     /// Opens the list of the fonts of the computer.
     fn ask(self: &Rc<Self>) {
         let window = self.row.root().and_downcast::<gtk::Window>();
-        // A name that a settings file could not keep is not offered.
-        let can_be_kept = gtk::CustomFilter::new(|family| {
+        let can_be_offered = gtk::CustomFilter::new(|family| {
             let family = family.downcast_ref::<pango::FontFamily>();
-            family.is_some_and(|family| BodyFont::of_family(&family.name()).is_some())
+            family.is_some_and(can_be_offered)
         });
         let dialog = gtk::FontDialog::builder()
             .title(gettext("Body Font"))
             .modal(true)
-            .filter(&can_be_kept)
+            .filter(&can_be_offered)
             .build();
+        dialog.set_font_map(fonts_of_the_computer(&self.row).as_ref());
         let fonts = Rc::downgrade(self);
         dialog.choose_family(
             window.as_ref(),

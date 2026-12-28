@@ -440,7 +440,7 @@ impl Reader<'_> {
                 id,
                 kind: *kind,
                 title,
-                file: chapter_file(id),
+                file: chapter_file(ChapterKind::Chapter, id),
             });
             let outline = self.source.meta.get("chapterNotes");
             if let Some(text) = outline.and_then(|notes| string(notes, name)) {
@@ -463,7 +463,7 @@ impl Reader<'_> {
                 id,
                 kind: ChapterKind::Chapter,
                 title: None,
-                file: chapter_file(id),
+                file: chapter_file(ChapterKind::Chapter, id),
             });
         }
         if !missing.is_empty() {

@@ -12,6 +12,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use stesura_core::editing_session::HistoryStep;
 use stesura_core::manuscript::{NoteRole, NoteTarget, SectionPlace};
+use stesura_core::page_kind::ChapterKind;
 
 use super::book_editor::BookEditor;
 use super::hosts::margin_host::MarginSection;
@@ -137,7 +138,8 @@ impl SectionTools {
         let has_sections = page_place::caret(&editor).is_some_and(|caret| {
             let session = editor.session().borrow();
             let role = session.manuscript().role_of(caret.chapter);
-            role.is_some_and(|role| role.kind.tells_story())
+            // The scenes of a screenplay are in the BOOK pane.
+            role.is_some_and(|role| role.kind.tells_story() && role.kind != ChapterKind::Screenplay)
         });
         let is_beside = has_sections && editor.page().hosts.views.visible() != STRUCTURE;
         self.add_row.set_visible(is_beside);

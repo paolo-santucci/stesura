@@ -62,7 +62,7 @@ pub(super) fn look(state: &Rc<Workspace>, seen: &Rc<Seen>) {
     if state.closing.get() || seen.looking.replace(true) {
         return;
     }
-    let (id, library) = (editor.id, state.library.clone());
+    let (id, library) = (editor.id, state.library_of(editor.id));
     drop(editor);
     let before = seen.book.borrow().clone();
     let (weak, seen) = (Rc::downgrade(state), Rc::clone(seen));

@@ -514,7 +514,7 @@ fn created_entry(id: Uuid) -> Chapter {
         id,
         kind: ChapterKind::Chapter,
         title: None,
-        file: chapter_file(id),
+        file: chapter_file(ChapterKind::Chapter, id),
     }
 }
 

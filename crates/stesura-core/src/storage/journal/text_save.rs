@@ -11,7 +11,8 @@ use crate::document::model::{ChapterDocument, DarlingId, NoteId, SectionId};
 use crate::document::section_identity;
 use crate::document::{BookDocument, Darling, LooseCard, Note, SectionNote};
 use crate::manuscript::Manuscript;
-use crate::markdown::{parse_item_body, serialise_body, serialise_chapter};
+use crate::markdown::{parse_item_body, serialise_body};
+use crate::storage::chapter_files::files_of;
 use crate::storage::item_file;
 use crate::storage::item_headers::{
     parse_darling, parse_loose, parse_note, parse_section, render_darling, render_loose,
@@ -194,9 +195,9 @@ pub(super) fn build_document_intent(
         if std::ptr::eq(previous, chapter) {
             continue;
         }
-        let file = BookFile::Chapter(chapter.id());
-        let mut after = serialise_chapter(chapter);
-        let is_edited = opened.baseline.text(file) != Some(after.as_str());
+        let mut files = files_of(chapter)?;
+        let mut held = files.iter();
+        let is_edited = held.any(|(file, after)| opened.baseline.text(*file) != Some(after));
         let assign = match identity {
             SectionIdentity::Assign => true,
             SectionIdentity::Keep => false,
@@ -216,7 +217,7 @@ pub(super) fn build_document_intent(
             );
             if !assigned.is_empty() {
                 let identified = chapter.with_body(body)?;
-                after = serialise_chapter(&identified);
+                files = files_of(&identified)?;
                 *document
                     .chapter_mut(chapter.id())
                     .ok_or(Error::InvalidStructuralEdit)? = identified;
@@ -254,7 +255,9 @@ pub(super) fn build_document_intent(
                 });
             }
         }
-        writes.extend(changed_write(opened, file, Some(after)));
+        for (file, after) in files {
+            writes.extend(changed_write(opened, file, Some(after)));
+        }
     }
     writes.extend(section_copies);
     writes.extend(item_writes(opened, &document)?);
@@ -272,9 +275,12 @@ pub(super) fn build_document_intent(
     // checked together; this copy exists only for the check. The item lists were
     // checked when they were made.
     document.with_repeating_chapters(document.chapters().cloned().collect())?;
-    let only_chapters = writes
-        .iter()
-        .all(|write| matches!(write.file, BookFile::Chapter(_)));
+    let only_chapters = writes.iter().all(|write| {
+        matches!(
+            write.file,
+            BookFile::Chapter(_) | BookFile::Script(_) | BookFile::ScriptIndex
+        )
+    });
     let operation = if only_chapters {
         OperationKind::Text
     } else {
@@ -510,7 +516,7 @@ fn targets_damage(report: &LoadReport, kind: ItemKind, id: Uuid) -> bool {
 /// Re-checks the invariants [`build_document_intent`] established, for an
 /// intent read back from disk or built by a caller that is not trusted.
 ///
-/// A `Text` intent holds only writes that replace an existing chapter file. A
+/// A `Text` intent holds only writes that replace the existing files of a chapter. A
 /// `Document` intent may also create, rewrite or remove section, note,
 /// Darling and loose card files, all removals after every creation and rewrite. Neither may
 /// touch the manifest, create or remove a chapter, or name a file that is not
@@ -532,7 +538,10 @@ pub(super) fn validate(intent: &Record) -> Result<()> {
     let mut removing = false;
     for write in &intent.writes {
         match write.file {
-            BookFile::Chapter(_) if write.before.is_some() && write.after.is_some() => {}
+            BookFile::Chapter(_) | BookFile::Script(_)
+                if write.before.is_some() && write.after.is_some() => {}
+            // It can be missing: another application knows only the text.
+            BookFile::ScriptIndex if write.after.is_some() => {}
             BookFile::Section(_)
             | BookFile::Note(_)
             | BookFile::Darling(_)

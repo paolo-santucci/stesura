@@ -113,6 +113,7 @@ fn paragraph_tag(layout: &ChapterLayout, block: &BlockLayout) -> Option<&'static
         BlockKind::StanzaLine { .. } => Some(POETRY),
         BlockKind::BoxLine { .. } => Some(LITRPG),
         BlockKind::SceneBreak => Some(SCENE_BREAK),
+        BlockKind::Paragraph(ParagraphStyle::Script(_)) => Some(FLUSH),
         BlockKind::Paragraph(_) | BlockKind::Kept => None,
     }
 }

@@ -20,6 +20,7 @@ book without Stesura.
   shelves.toml          the shelves, their books in order, and the name on new books
   page.toml             the size of the page
   goals.toml            how many words you want to write on a day
+  publishing.toml       your address on a manuscript, and the pages at the back of your books
   custom-words.toml     the words you added to the spell check, and its language
   books/<book-uuid>/    one folder for each book
   imported/             what an import kept because Stesura has no place for it
@@ -43,6 +44,12 @@ keeps it with its own settings.
 `goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
 daily goal.
 
+`publishing.toml` has `schema_version = 1` and what the export dialog remembers for every
+book. Each key is optional: `[manuscript]` has `name`, `address`, `phone`, `email`, `font`
+(`times-new-roman` or `courier`), `file` (`docx` or `pdf`) and `end`; `[authors."Name"]`
+has `also_by` and `links` for the last page of a paperback by that author; `[email_draft]`
+has `to`, your own address. Nothing of it leaves the library but in the files you export.
+
 A deleted book goes to the system trash as a whole folder. Restore it from there to have
 it again. In the Flatpak the trash works for `Stesura` in your documents; in another
 folder the book stays where it is and Stesura says so.
@@ -58,6 +65,7 @@ books/<book-uuid>/
   darlings/<darling-uuid>.md      a passage you cut and kept
   loose/<uuid>.md                 a section or chapter parked outside the manuscript
   history/<time>-<code>/          a snapshot: the book as it was at that moment
+  publishing.toml                 the choices for a manuscript and a paperback
   progress/goal.toml              how many words the book should have
   progress/<device>.toml          the words of each day, written on one computer
   imported/                       originals that an import kept
@@ -444,6 +452,19 @@ file, so no word is counted twice.
 
 These files were added after the format was frozen. They change nothing in the other
 files, and an earlier version of Stesura leaves them alone, so no book is converted.
+
+## What a book needs to be published
+
+`publishing.toml` in the folder of a book is there once you change something in the pages
+"Manuscript Format" or "Paperback for KDP" of the export. It has `schema_version = 2`;
+each key is optional, and one that is missing means what Stesura proposes.
+
+- `[manuscript]`: `author`, the name on the title page, and `header`, the name over the
+  pages.
+- `[paperback]`: `trim` (`5x8in`, `5.25x8in`, `5.5x8.5in` or `6x9in`), `paper` (`cream` or
+  `white`), `isbn`, `ask_for_review` and `fiction_notice`.
+
+The text of the book does not need it, and an earlier version of Stesura leaves it alone.
 
 ## Backups
 

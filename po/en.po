@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:37+0000\n"
+"POT-Creation-Date: 2026-12-28 13:50+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -100,11 +100,11 @@ msgstr ""
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 msgstr ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview and"
-" in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview "
+"and in the PDF."
 
 #: src/ui/about_dialog.rs
 msgid "The page fills the whole screen with F11."
@@ -298,6 +298,10 @@ msgstr "Preview"
 msgid "Export…"
 msgstr "Export…"
 
+#: src/ui/accelerators.rs src/ui/email_draft.rs
+msgid "Email Draft to Myself"
+msgstr "Email Draft to Myself"
+
 #: src/ui/accelerators.rs
 msgid "Preferences"
 msgstr "Preferences"
@@ -346,6 +350,10 @@ msgid "Show Details"
 msgstr "Show Details"
 
 #: src/ui/book_export.rs
+msgid "This chapter is no longer in the book."
+msgstr "This chapter is no longer in the book."
+
+#: src/ui/book_export.rs
 msgid "Export"
 msgstr "Export"
 
@@ -356,10 +364,6 @@ msgstr "Choose a folder on this computer."
 #: src/ui/book_export.rs
 msgid "The file chooser could not open."
 msgstr "The file chooser could not open."
-
-#: src/ui/book_export.rs
-msgid "This chapter is no longer in the book."
-msgstr "This chapter is no longer in the book."
 
 #: src/ui/book_export.rs
 msgid "Exporting…"
@@ -377,6 +381,11 @@ msgstr "“{file}” exported"
 msgctxt "export result"
 msgid "Open"
 msgstr "Open"
+
+#: src/ui/book_export.rs
+msgctxt "export result"
+msgid "Show in Folder"
+msgstr "Show in Folder"
 
 #: src/ui/book_export.rs
 msgid "The book was not exported"
@@ -431,6 +440,7 @@ msgid "Chapters"
 msgstr "Chapters"
 
 #: src/ui/book_pane.rs src/ui/goals/popover.rs src/ui/note_tools.rs
+#: src/ui/paperback_page.rs
 msgid "Book"
 msgstr "Book"
 
@@ -567,8 +577,9 @@ msgid "Language"
 msgstr "Language"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/email_draft.rs src/ui/export_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+#: src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
@@ -613,11 +624,11 @@ msgstr "Delete"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 msgstr ""
-"Finish the recorded save? Recovery stops if conflicting changes are detected."
-" You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are "
+"detected. You can cancel without changing the book."
 
 #: src/ui/bookshelf/recovery.rs
 msgid "_Recover save"
@@ -981,8 +992,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -996,8 +1007,8 @@ msgstr ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
-" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
+"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1115,6 +1126,60 @@ msgstr "Darlings from this chapter"
 #: src/ui/darling_tools.rs
 msgid "Text you move to Darlings and chapters you delete wait here."
 msgstr "Text you move to Darlings and chapters you delete wait here."
+
+#: src/ui/email_draft.rs
+msgctxt "name of an email draft"
+msgid "{title}, {moment}"
+msgstr "{title}, {moment}"
+
+#: src/ui/email_draft.rs
+msgid "The whole book, {words}"
+msgstr "The whole book, {words}"
+
+#: src/ui/email_draft.rs
+msgid "Fingerprint of the text (SHA-256)"
+msgstr "Fingerprint of the text (SHA-256)"
+
+#: src/ui/email_draft.rs
+msgid "The fingerprint is that of the Plain Text export of this text."
+msgstr "The fingerprint is that of the Plain Text export of this text."
+
+#: src/ui/email_draft.rs src/ui/export_format.rs
+#: src/ui/more_exports/manuscript_format.rs
+msgid "PDF"
+msgstr "PDF"
+
+#: src/ui/email_draft.rs
+msgid "Attach the File Yourself"
+msgstr "Attach the File Yourself"
+
+#: src/ui/email_draft.rs
+msgid ""
+"Your mail application cannot take the file from Stesura. The message opens "
+"without it: attach “{file}” before you send it."
+msgstr ""
+"Your mail application cannot take the file from Stesura. The message opens "
+"without it: attach “{file}” before you send it."
+
+#: src/ui/email_draft.rs
+msgid "Open Message"
+msgstr "Open Message"
+
+#: src/ui/email_draft.rs
+msgid "Send To"
+msgstr "Send To"
+
+#: src/ui/email_draft.rs
+msgid ""
+"Your mail application opens with the message ready. Nothing leaves until you "
+"send it there."
+msgstr ""
+"Your mail application opens with the message ready. Nothing leaves until you "
+"send it there."
+
+#: src/ui/email_draft.rs
+msgid "In the Message"
+msgstr "In the Message"
 
 #: src/ui/error_text.rs src/ui/smoke/failure.rs
 msgid ""
@@ -1245,11 +1310,11 @@ msgstr "This snapshot is incomplete or damaged."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 msgstr ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
-" was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. "
+"Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1264,18 +1329,18 @@ msgid ""
 "This feature is not part of this version of Stesura. Nothing was changed."
 msgstr ""
 "This feature is not part of this version of Stesura. Nothing was changed."
+
+#: src/ui/export_dialog.rs
+msgid "Notes, placeholders and Darlings stay in Stesura."
+msgstr "Notes, placeholders and Darlings stay in Stesura."
 
 #: src/ui/export_dialog.rs
 msgid "More Formats"
 msgstr "More Formats"
 
 #: src/ui/export_dialog.rs
-msgid "Notes, placeholders and Darlings stay in Stesura."
-msgstr "Notes, placeholders and Darlings stay in Stesura."
-
-#: src/ui/export_format.rs
-msgid "PDF"
-msgstr "PDF"
+msgid "Agents and Printers"
+msgstr "Agents and Printers"
 
 #: src/ui/export_format.rs
 msgid "Pages as in the preview, to print or to read"
@@ -1289,7 +1354,7 @@ msgstr "EPUB"
 msgid "For e-readers and online bookstores"
 msgstr "For e-readers and online bookstores"
 
-#: src/ui/export_format.rs
+#: src/ui/export_format.rs src/ui/more_exports/manuscript_format.rs
 msgid "Word Document"
 msgstr "Word Document"
 
@@ -1297,13 +1362,18 @@ msgstr "Word Document"
 msgid "To edit, or to send to an editor"
 msgstr "To edit, or to send to an editor"
 
+#: src/ui/export_page.rs
+msgctxt "name of a file"
+msgid "{title} – {part}"
+msgstr "{title} – {part}"
+
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 msgstr ""
-"A file of this book changed outside Stesura. Nothing of your text was written"
-" to it."
+"A file of this book changed outside Stesura. Nothing of your text was "
+"written to it."
 
 #: src/ui/failure_text.rs
 msgid "Your changes could not be saved. Nothing was written to the book."
@@ -1356,12 +1426,12 @@ msgstr "Book not readable"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 msgstr ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload the"
-" book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload "
+"the book and reapply your changes."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1389,11 +1459,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura cannot read this book any more, so it cannot save. Your text is still"
-" here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is "
+"still here: copy it somewhere safe, then recover the book."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1665,7 +1735,7 @@ msgstr "{words} written, {percent} %"
 msgid "Page"
 msgstr "Page"
 
-#: src/ui/hosts/slots.rs
+#: src/ui/hosts/slots.rs src/ui/more_exports/manuscript_format.rs
 msgid "Layout"
 msgstr "Layout"
 
@@ -1798,11 +1868,11 @@ msgstr "No Chapters Found"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 msgstr ""
-"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
-" one chapter, which you can divide while you read it."
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "From the headings: {counts}"
@@ -2027,13 +2097,13 @@ msgstr ""
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 msgstr ""
-"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
-" Open this file in a word processor, save it as a Word document and import "
-"that."
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
@@ -2108,6 +2178,88 @@ msgstr "The words only, without formatting"
 msgid "Import Chapters…"
 msgstr "Import Chapters…"
 
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Manuscript Format"
+msgstr "Manuscript Format"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "The layout that agents and editors ask for"
+msgstr "The layout that agents and editors ask for"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Name"
+msgstr "Name"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Address"
+msgstr "Address"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Phone"
+msgstr "Phone"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Email"
+msgstr "Email"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Your Details"
+msgstr "Your Details"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Printed on the title page. The same for all your books"
+msgstr "Printed on the title page. The same for all your books"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Author on the Title Page"
+msgstr "Author on the Title Page"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Name in the Header"
+msgstr "Name in the Header"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "This Book"
+msgstr "This Book"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "File"
+msgstr "File"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Font"
+msgstr "Font"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "Write END After the Last Line"
+msgstr "Write END After the Last Line"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "{title}, {words}"
+msgstr "{title}, {words}"
+
+#: src/ui/more_exports/manuscript_format.rs src/ui/project_window.rs
+msgid "Manuscript"
+msgstr "Manuscript"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "The book is no longer open."
+msgstr "The book is no longer open."
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "by {author}"
+msgstr "by {author}"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "END"
+msgstr "END"
+
+#: src/ui/more_exports/manuscript_format.rs
+msgid "about {count} word"
+msgid_plural "about {count} words"
+msgstr[0] "about {count} word"
+msgstr[1] "about {count} words"
+
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
 msgstr "Choose the Folder “NEO Library”"
@@ -2156,11 +2308,11 @@ msgstr[1] "{count} books are already here and stay as they are."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 msgstr ""
-"The library of NEO is only read. Quit NEO first, so that its last changes are"
-" saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes "
+"are saved."
 
 #: src/ui/neo_import/progress_dialog.rs
 msgid "Importing From NEO"
@@ -2203,11 +2355,11 @@ msgstr[1] "{count} Books Imported"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 msgstr ""
-"The library of NEO was only read. What Stesura has no place for is kept as it"
-" was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as "
+"it was, in the folder “imported” of each book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
@@ -2517,11 +2669,27 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
 msgstr ""
-"The file could not be written there. Check that the folder still exists, that"
-" you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, "
+"that you can write in it and that the disk is not full."
+
+#: src/ui/output_text.rs
+msgid ""
+"The printer takes a paperback of at least {least} pages, and this book has "
+"{pages}."
+msgstr ""
+"The printer takes a paperback of at least {least} pages, and this book has "
+"{pages}."
+
+#: src/ui/output_text.rs
+msgid ""
+"The printer takes at most {most} pages on this paper, and this book has "
+"{pages}. Choose a larger size or the other paper."
+msgstr ""
+"The printer takes at most {most} pages on this paper, and this book has "
+"{pages}. Choose a larger size or the other paper."
 
 #: src/ui/page_menu.rs
 msgid "Front of the Book"
@@ -2626,6 +2794,141 @@ msgstr "For…"
 #: src/ui/page_stand_in.rs
 msgid "The titles of the chapters appear here."
 msgstr "The titles of the chapters appear here."
+
+#: src/ui/paperback_page.rs
+msgid "Paperback for KDP"
+msgstr "Paperback for KDP"
+
+#: src/ui/paperback_page.rs
+msgid "Inside pages and cover, ready for Amazon"
+msgstr "Inside pages and cover, ready for Amazon"
+
+#: src/ui/paperback_page.rs
+msgid "Trim Size"
+msgstr "Trim Size"
+
+#: src/ui/paperback_page.rs
+msgctxt "of a printed book"
+msgid "Paper"
+msgstr "Paper"
+
+#: src/ui/paperback_page.rs
+msgid "Decides the width of the spine"
+msgstr "Decides the width of the spine"
+
+#: src/ui/paperback_page.rs
+msgid "ISBN"
+msgstr "ISBN"
+
+#: src/ui/paperback_page.rs
+msgid "Two PDF files: the inside pages and the cover"
+msgstr "Two PDF files: the inside pages and the cover"
+
+#: src/ui/paperback_page.rs
+msgid "Also by the Author"
+msgstr "Also by the Author"
+
+#: src/ui/paperback_page.rs
+msgid "Links"
+msgstr "Links"
+
+#: src/ui/paperback_page.rs
+msgid "Ask for a Review"
+msgstr "Ask for a Review"
+
+#: src/ui/paperback_page.rs
+msgid "A short text after the last chapter"
+msgstr "A short text after the last chapter"
+
+#: src/ui/paperback_page.rs
+msgid "Links and titles are the same for all the books of {author}"
+msgstr "Links and titles are the same for all the books of {author}"
+
+#: src/ui/paperback_page.rs
+msgid "Links and titles are the same for all the books without an author"
+msgstr "Links and titles are the same for all the books without an author"
+
+#: src/ui/paperback_page.rs
+msgid "Pages at the Back"
+msgstr "Pages at the Back"
+
+#: src/ui/paperback_page.rs
+msgid "Fiction Notice"
+msgstr "Fiction Notice"
+
+#: src/ui/paperback_page.rs
+msgid "“This is a work of fiction…”"
+msgstr "“This is a work of fiction…”"
+
+#: src/ui/paperback_page.rs
+msgid "Copyright Page"
+msgstr "Copyright Page"
+
+#: src/ui/paperback_page.rs
+msgid "Amazon checks both files when you upload them."
+msgstr "Amazon checks both files when you upload them."
+
+#: src/ui/paperback_page.rs
+msgid "The cover of this book could not be drawn."
+msgstr "The cover of this book could not be drawn."
+
+#: src/ui/paperback_page.rs
+msgid "Inside pages and cover exported to “{folder}”"
+msgstr "Inside pages and cover exported to “{folder}”"
+
+#: src/ui/paperback_page.rs
+msgid "ISBN: check the digits"
+msgstr "ISBN: check the digits"
+
+#: src/ui/paperback_page.rs
+msgid "{width} × {height} inches"
+msgstr "{width} × {height} inches"
+
+#: src/ui/paperback_page.rs
+msgid "Cream"
+msgstr "Cream"
+
+#: src/ui/paperback_page.rs
+msgid "White"
+msgstr "White"
+
+#: src/ui/paperback_words.rs
+msgid ""
+"This is a work of fiction. Names, characters, places and events are imagined "
+"or used fictitiously. Any resemblance to real people, living or dead, or to "
+"real events is a coincidence."
+msgstr ""
+"This is a work of fiction. Names, characters, places and events are imagined "
+"or used fictitiously. Any resemblance to real people, living or dead, or to "
+"real events is a coincidence."
+
+#: src/ui/paperback_words.rs
+msgid "Thank you for reading “{title}”."
+msgstr "Thank you for reading “{title}”."
+
+#: src/ui/paperback_words.rs
+msgid ""
+"If you liked it, write a few lines about it where you bought it: a review "
+"helps other readers to find it."
+msgstr ""
+"If you liked it, write a few lines about it where you bought it: a review "
+"helps other readers to find it."
+
+#: src/ui/paperback_words.rs
+msgid "Also by {author}"
+msgstr "Also by {author}"
+
+#: src/ui/paperback_words.rs
+msgid "Other Books"
+msgstr "Other Books"
+
+#: src/ui/paperback_words.rs
+msgid "Inside Pages"
+msgstr "Inside Pages"
+
+#: src/ui/paperback_words.rs
+msgid "Cover"
+msgstr "Cover"
 
 #: src/ui/paged.rs
 msgid "Continuous"
@@ -3035,10 +3338,6 @@ msgstr "Page {page} of {total}"
 #: src/ui/preview_dialog.rs
 msgid "Composing the pages…"
 msgstr "Composing the pages…"
-
-#: src/ui/project_window.rs
-msgid "Manuscript"
-msgstr "Manuscript"
 
 #: src/ui/project_window/mode_mark.rs
 msgctxt "corner status"
@@ -3629,22 +3928,3 @@ msgstr ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
-
-#~ msgctxt "button"
-#~ msgid "_Export…"
-#~ msgstr "_Export…"
-
-#~ msgid "Export to PDF"
-#~ msgstr "Export to PDF"
-
-#~ msgctxt "sprint"
-#~ msgid "Words"
-#~ msgstr "Words"
-
-#, fuzzy
-#~ msgctxt "goals"
-#~ msgid "Book"
-#~ msgstr "Book"
-
-#~ msgid "Chapter"
-#~ msgstr "Chapter"

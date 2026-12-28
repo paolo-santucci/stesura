@@ -3464,3 +3464,39 @@ Requirement IDs: IMP-02, IMP-01 (Word), part of FR-34. **Implemented and reachab
 | 52 | matches | Import Chapters… after Export… |
 | 53 | matches | Header, Place After, the picture left out, three pages with numbers, sections and words |
 | 54 | matches | The first chapter imported is open with the caret at its start; toast "3 chapters imported" with Undo |
+
+## Milestone 15, lane 15-D: agents and printers (2026-12-28)
+
+Requirement IDs: EXP-03 to EXP-07, part of FR-34. **Implemented and reachable:** Export… has the group "Agents and Printers" with Manuscript Format, which belongs to More Exports, and Paperback for KDP; the main menu and Ctrl+E have Email Draft to Myself. **Not implemented:** nothing of the lane; the proof on a printed copy that EXP-06 asks for is not made.
+
+**What the author sees.** Each row of the group opens a page of the same dialog. Manuscript Format writes a Word document or a PDF with the contacts and the rounded count of words on the title page. Paperback writes two PDF files into a folder and never replaces one that is there. Email Draft composes the PDF of the text of that moment, opens a message with it in the mail application and sends nothing.
+
+**How it is built.** Every export is a `Job` (`src/ui/export_job.rs`) that `BookExport` runs, so progress, Cancel, failure and Try Again are the same for all. The pages are offers of the host slot `export-page` (`export_page.rs`); `paperback_page.rs` and `more_exports/manuscript_format.rs` are the two there are, and a module can add its own. `email_draft.rs` has the dialog and `mail_portal.rs` the call to `org.freedesktop.portal.Email`; without it the author saves the PDF, and a `mailto:` address opens the message. In the core, `export/paperback.rs` holds the rules of the printer, `export/manuscript_format.rs` the manuscript, `export/fingerprint.rs` the SHA-256 of the Plain Text export, and `storage/publishing_file.rs` what is remembered (`docs/FILE-FORMAT.md`).
+
+**The numbers of KDP.** Inside margin 0.375 in to 150 pages, 0.5 to 300, 0.625 to 500, 0.75 to 700, 0.875 to 828; the build adds a quarter of an inch to each. From 24 pages to 828 on white and 776 on cream paper. The spine is 0.002252 in a page on white and 0.0025 on cream, with words from 80 pages, and the bleed is 0.125 in. The help pages of KDP could not be opened from the container: the numbers are those that a web search gave of them on 2026-12-28. **To check on the pages themselves before the release.** The trim is 5.5 × 8.5 (C-9 of the clarification).
+
+**Decisions assumed** (reversible).
+
+- The email draft and the paperback need no module; Manuscript Format is in More Exports, as agreed (clarification, 15-D).
+- The two manuscript fonts are Liberation Serif, which has the widths of Times New Roman, and Courier Prime in the PDF; the Word document names Times New Roman and Courier New.
+- What is remembered for all the books is in `publishing.toml` of the library, so a library in a shared folder carries the address of the author.
+- An attachment stays in the cache of the application for a day, because the mail application may read it late.
+
+**A fault found by the smoke.** The rule that never divides a name was first a pattern in Typst. It stopped every export with "maximum grouping depth exceeded" on a paragraph with many hundreds of capital letters. The words are now marked in the source (`export/composition/names.rs`), and only for a paperback. German is left out, because it writes every noun with a capital letter.
+
+**Evidence.** Development container, debug build, synthetic data. 500 application tests and 1,498 of the core pass without the optional modules, 580 and 1,547 with all of them; Clippy, the smoke and its golden output pass both ways, and so does the keyboard smoke. `tests/check_agents.py` reads the files with poppler and Pandoc: exact sizes, margins, blank pages without header, chapters on the right, the width of the spine, embedded fonts, header and numbers of the manuscript. The smoke drives both pages, the refusal of a wrong ISBN, two exports into one folder, a book that is too short, and the email draft with a portal of its own on the bus.
+
+**Limits.** No file was uploaded to KDP, nothing was printed and no real mail application was used; the portal was not tried in the Flatpak. No document was opened in Microsoft Word.
+
+**Next step.** Lane 15-E, and mockup 81 of the screenplay in the same dialog.
+
+## Milestone 15 mockup check: agents and printers (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 73,74,75,76` on a debug build with More Exports in the development container: Xvfb, 1440 x 900, dark style as drawn, compared by eye. The count of words and the time are those of the run. The accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 73 | matches | Three groups, order, words and the note at the end |
+| 74 | deviation fixed | Rows, words and choices as drawn. The dialog kept the height of the page before and hid the last row; each page now has its own height. The first entry has the focus, which the mockup does not draw |
+| 75 | CANON GAP | Rows, words and choices as drawn. An empty ISBN shows its title alone, where the mockup has "Not set" (bible 6.10) |
+| 76 | matches | Address, note, both rows. The address is selected; the mockup draws a caret |

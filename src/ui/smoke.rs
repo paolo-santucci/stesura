@@ -10,6 +10,8 @@ mod chapter_notes;
 mod closed_book;
 mod continuous_editor;
 mod editor_modules;
+mod email_draft;
+mod export_pages;
 mod failure;
 mod fast_input;
 mod find;
@@ -171,6 +173,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "cards")]
     cards::run_all();
     output::run_all();
+    export_pages::run_all();
+    email_draft::run_all();
     spelling::run_all();
     find::run_all();
     save_failure::run_all();

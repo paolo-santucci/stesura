@@ -10,6 +10,7 @@ use gettextrs::gettext;
 use gtk::gio;
 
 use super::continuous_editor::{act, assert_no_toolkit_warnings, settle, wait_until, Rig};
+use super::export_pages::{built, close, export_button, fill, open_page, row_titles};
 use super::output::{format, found, output, rows};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::feature_state::ToggleContext;
@@ -27,6 +28,7 @@ pub(super) fn run_all() {
     app.register(None::<&gio::Cancellable>)
         .expect("the smoke application registers");
     formats_follow_the_switch(&app);
+    a_manuscript_for_agents(&app);
     chapters_come_from_a_file(&app);
     assert_no_toolkit_warnings();
 }
@@ -90,6 +92,68 @@ fn formats_follow_the_switch(app: &adw::Application) {
     let (shown, has_heading) = choice();
     assert!(shown.len() == 3 && !has_heading);
     assert!(shown[0].1, "a format that is gone is not chosen");
+    drop(editor);
+    rig.finish();
+}
+
+/// The page Manuscript Format comes and goes with the module, keeps the details of the
+/// author for every book, and writes both kinds of file.
+fn a_manuscript_for_agents(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["Elisa arrivò sul ponte.", "«Sono qui», disse."]);
+    let title = gettext("Manuscript Format");
+    let offered = || {
+        act(&rig.window, "export");
+        settle();
+        let dialog = output(&rig).export().dialog().expect("the export dialog");
+        let titles = row_titles(&dialog);
+        close(&dialog);
+        titles
+    };
+    assert!(!offered().contains(&title), "off at first");
+    switch(&rig, &editor, true);
+    let titles = offered();
+    let place = |title: &str| titles.iter().position(|own| own == title);
+    assert!(place(&title) < place(&gettext("Paperback for KDP")));
+
+    // The name in the header follows the author, until it is written by hand.
+    let dialog = open_page(&rig, &title);
+    let entries = found::<adw::EntryRow>(&dialog);
+    let entry = |title: &str| {
+        let mut entries = entries.iter();
+        let found = entries.find(|entry| entry.title() == title);
+        found.expect("the entry")
+    };
+    let (byline, header) = (
+        entry(&gettext("Author on the Title Page")),
+        entry(&gettext("Name in the Header")),
+    );
+    fill(byline, "Anna Maria Conti");
+    assert_eq!(header.text(), "Conti");
+    fill(header, "CONTI");
+    fill(byline, "Anna Rossi");
+    assert_eq!(header.text(), "CONTI");
+    fill(entry(&gettext("Email")), "anna@example.org");
+    assert!(export_button(&dialog).is_sensitive());
+    close(&dialog);
+    let kept = rig.state.library.publishing().expect("the details");
+    assert_eq!(kept.manuscript.email.as_deref(), Some("anna@example.org"));
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let export = output(&rig).export().clone();
+    let start: [(&str, &[u8]); 2] = [("docx", b"PK"), ("pdf", b"%PDF-")];
+    for (kind, start) in start {
+        let set = rig.state.library.change_publishing(|own| {
+            own.manuscript.file = Some(kind.to_owned());
+        });
+        set.expect("the kind of file is kept");
+        let page = built(&rig, &editor, "manuscript-format");
+        let job = (page.job)().expect("nothing to put right");
+        let path = folder.path().join(kind);
+        export.write(job, path.clone());
+        wait_until(kind, || !export.is_running());
+        assert!(fs::read(path).expect("the file").starts_with(start));
+    }
     drop(editor);
     rig.finish();
 }

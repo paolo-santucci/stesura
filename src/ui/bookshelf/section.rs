@@ -54,6 +54,7 @@ pub(super) fn build(
         section.append(&hint);
     }
     drag::accept(state, &section, shelf.id, ShelfPlace::End);
+    drag::accept_file(state, &section, shelf.id);
     (section, line)
 }
 

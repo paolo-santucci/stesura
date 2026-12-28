@@ -24,6 +24,7 @@ src/ui/bookshelf.rs
 src/ui/bookshelf/commands.rs
 src/ui/bookshelf/deletion.rs
 src/ui/bookshelf/details_dialog.rs
+src/ui/bookshelf/drag.rs
 src/ui/bookshelf/keys.rs
 src/ui/bookshelf/recovery.rs
 src/ui/bookshelf/section.rs
@@ -65,6 +66,10 @@ src/ui/library_dir.rs
 src/ui/library_folder.rs
 src/ui/library_text.rs
 src/ui/litrpg.rs
+src/ui/manuscript_import.rs
+src/ui/manuscript_import/preview_dialog.rs
+src/ui/manuscript_import/preview_text.rs
+src/ui/manuscript_import/refusal.rs
 src/ui/margin_pane.rs
 src/ui/more_exports.rs
 src/ui/neo_import.rs

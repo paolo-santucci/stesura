@@ -87,6 +87,7 @@ mod litrpg;
 mod look;
 mod look_face;
 mod look_store;
+mod manuscript_import;
 mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]

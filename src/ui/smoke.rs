@@ -24,6 +24,7 @@ mod launch;
 #[cfg(feature = "litrpg")]
 mod litrpg;
 mod locale_check;
+mod manuscript_import;
 #[cfg(feature = "more-exports")]
 mod more_exports;
 mod neo_import;
@@ -147,6 +148,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     launch::run()?;
     bookshelf::run(&app)?;
     neo_import::run(&app)?;
+    manuscript_import::run(&app)?;
     start::run()?;
     hosts::run();
     alignment::run();

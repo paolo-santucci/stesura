@@ -1,8 +1,9 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:36+0000\n"
+"POT-Creation-Date: 2026-12-28 11:32+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -99,11 +100,11 @@ msgstr ""
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview "
-"and in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview and"
+" in the PDF."
 msgstr ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview "
-"and in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview and"
+" in the PDF."
 
 #: src/ui/about_dialog.rs
 msgid "The page fills the whole screen with F11."
@@ -483,6 +484,10 @@ msgid "New Shelf…"
 msgstr "New Shelf…"
 
 #: src/ui/bookshelf.rs
+msgid "Import Manuscript…"
+msgstr "Import Manuscript…"
+
+#: src/ui/bookshelf.rs
 msgid "Import From NEO…"
 msgstr "Import From NEO…"
 
@@ -517,6 +522,11 @@ msgctxt "book"
 msgid "Untitled"
 msgstr "Untitled"
 
+#: src/ui/bookshelf/commands.rs src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr "_Close"
+
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/section.rs
 msgctxt "shelf"
 msgid "Shelf name"
@@ -527,6 +537,7 @@ msgid "New Shelf"
 msgstr "New Shelf"
 
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Book title"
 msgstr "Book title"
@@ -545,6 +556,7 @@ msgid "“{title}” was not deleted: this folder has no system trash"
 msgstr "“{title}” was not deleted: this folder has no system trash"
 
 #: src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Author"
 msgstr "Author"
@@ -554,7 +566,8 @@ msgid "Language"
 msgstr "Language"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/export_dialog.rs src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
@@ -567,6 +580,10 @@ msgstr "_Save"
 #: src/ui/bookshelf/details_dialog.rs
 msgid "Book Details"
 msgstr "Book Details"
+
+#: src/ui/bookshelf/drag.rs
+msgid "Drop one manuscript at a time"
+msgstr "Drop one manuscript at a time"
 
 #: src/ui/bookshelf/keys.rs
 msgid "Details"
@@ -595,11 +612,11 @@ msgstr "Delete"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are "
-"detected. You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are detected."
+" You can cancel without changing the book."
 msgstr ""
-"Finish the recorded save? Recovery stops if conflicting changes are "
-"detected. You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are detected."
+" You can cancel without changing the book."
 
 #: src/ui/bookshelf/recovery.rs
 msgid "_Recover save"
@@ -752,7 +769,7 @@ msgctxt "button"
 msgid "_New Section"
 msgstr "_New Section"
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
 msgstr[0] "{count} section"
@@ -947,8 +964,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
-"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
+" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -962,8 +979,8 @@ msgstr ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
-"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
+" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -1211,11 +1228,11 @@ msgstr "This snapshot is incomplete or damaged."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. "
-"Nothing was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
+" was changed."
 msgstr ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. "
-"Nothing was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
+" was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1265,11 +1282,11 @@ msgstr "To edit, or to send to an editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was "
-"written to it."
+"A file of this book changed outside Stesura. Nothing of your text was written"
+" to it."
 msgstr ""
-"A file of this book changed outside Stesura. Nothing of your text was "
-"written to it."
+"A file of this book changed outside Stesura. Nothing of your text was written"
+" to it."
 
 #: src/ui/failure_text.rs
 msgid "Your changes could not be saved. Nothing was written to the book."
@@ -1322,12 +1339,12 @@ msgstr "Book not readable"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload "
-"the book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload the"
+" book and reapply your changes."
 msgstr ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload "
-"the book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload the"
+" book and reapply your changes."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1355,11 +1372,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is "
-"still here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is still"
+" here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura cannot read this book any more, so it cannot save. Your text is "
-"still here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is still"
+" here: copy it somewhere safe, then recover the book."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1724,6 +1741,319 @@ msgstr[1] ""
 msgid "LitRPG Box"
 msgstr "LitRPG Box"
 
+#: src/ui/manuscript_import.rs
+msgid "Word, Text and Markdown Files"
+msgstr "Word, Text and Markdown Files"
+
+#: src/ui/manuscript_import.rs
+msgctxt "button"
+msgid "_Open"
+msgstr "_Open"
+
+#: src/ui/manuscript_import.rs src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Manuscript"
+msgstr "Import Manuscript"
+
+#: src/ui/manuscript_import.rs
+msgid "The Manuscript Was Not Imported"
+msgstr "The Manuscript Was Not Imported"
+
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+msgctxt "button"
+msgid "_Import"
+msgstr "_Import"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Needs a Look"
+msgstr "Needs a Look"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Text Before the First Chapter"
+msgstr "Text Before the First Chapter"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "No Chapters Found"
+msgstr "No Chapters Found"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid ""
+"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
+" one chapter, which you can divide while you read it."
+msgstr ""
+"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
+" one chapter, which you can divide while you read it."
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the headings: {counts}"
+msgstr "From the headings: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From lines such as “Chapter 1”: {counts}"
+msgstr "From lines such as “Chapter 1”: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the page breaks: {counts}"
+msgstr "From the page breaks: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} part"
+msgid_plural "{count} parts"
+msgstr[0] "{count} part"
+msgstr[1] "{count} parts"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} chapter"
+msgid_plural "{count} chapters"
+msgstr[0] "{count} chapter"
+msgstr[1] "{count} chapters"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Pages Found"
+msgstr "Pages Found"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgctxt "the end of a list"
+msgid "{list} and {last}"
+msgstr "{list} and {last}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} other"
+msgid_plural "{count} others"
+msgstr[0] "{count} other"
+msgstr[1] "{count} others"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In chapter {pages}"
+msgid_plural "In chapters {pages}"
+msgstr[0] "In chapter {pages}"
+msgstr[1] "In chapters {pages}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In {pages}"
+msgstr "In {pages}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file you chose stays as it is"
+msgstr "The file you chose stays as it is"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr "The accented letters need a check"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr "The file does not say which letters it uses"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table became plain paragraphs"
+msgid_plural "{count} tables became plain paragraphs"
+msgstr[0] "{count} table became plain paragraphs"
+msgstr[1] "{count} tables became plain paragraphs"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list became plain paragraphs"
+msgid_plural "{count} lists became plain paragraphs"
+msgstr[0] "{count} list became plain paragraphs"
+msgstr[1] "{count} lists became plain paragraphs"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{tables} and {lists} became plain paragraphs"
+msgstr "{tables} and {lists} became plain paragraphs"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table"
+msgid_plural "{count} tables"
+msgstr[0] "{count} table"
+msgstr[1] "{count} tables"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list"
+msgid_plural "{count} lists"
+msgstr[0] "{count} list"
+msgstr[1] "{count} lists"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} tracked change was accepted"
+msgid_plural "{count} tracked changes were accepted"
+msgstr[0] "{count} tracked change was accepted"
+msgstr[1] "{count} tracked changes were accepted"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The text is the one with the changes"
+msgstr "The text is the one with the changes"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture was left out"
+msgid_plural "{count} pictures were left out"
+msgstr[0] "{count} picture was left out"
+msgstr[1] "{count} pictures were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] "{count} comment was left out"
+msgstr[1] "{count} comments were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{pictures} and {comments} were left out"
+msgstr "{pictures} and {comments} were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} picture"
+msgstr[1] "{count} pictures"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment"
+msgid_plural "{count} comments"
+msgstr[0] "{count} comment"
+msgstr[1] "{count} comments"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} smaller heading became a bold line"
+msgid_plural "{count} smaller headings became bold lines"
+msgstr[0] "{count} smaller heading became a bold line"
+msgstr[1] "{count} smaller headings became bold lines"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has headings for parts and chapters only"
+msgstr "Stesura has headings for parts and chapters only"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} endnote became a footnote"
+msgid_plural "{count} endnotes became footnotes"
+msgstr[0] "{count} endnote became a footnote"
+msgstr[1] "{count} endnotes became footnotes"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has one kind of note in the text"
+msgstr "Stesura has one kind of note in the text"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} footnote of a title became a paragraph"
+msgid_plural "{count} footnotes of titles became paragraphs"
+msgstr[0] "{count} footnote of a title became a paragraph"
+msgstr[1] "{count} footnotes of titles became paragraphs"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The paragraph is below the title"
+msgstr "The paragraph is below the title"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} raised or lowered text is on the line now"
+msgid_plural "{count} raised or lowered texts are on the line now"
+msgstr[0] "{count} raised or lowered text is on the line now"
+msgstr[1] "{count} raised or lowered texts are on the line now"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The letters are the same"
+msgstr "The letters are the same"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} link lost its address"
+msgid_plural "{count} links lost their addresses"
+msgstr[0] "{count} link lost its address"
+msgstr[1] "{count} links lost their addresses"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The words of the text are the same"
+msgstr "The words of the text are the same"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} hidden text was left out"
+msgid_plural "{count} hidden texts were left out"
+msgstr[0] "{count} hidden text was left out"
+msgstr[1] "{count} hidden texts were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} formula was left out"
+msgid_plural "{count} formulas were left out"
+msgstr[0] "{count} formula was left out"
+msgstr[1] "{count} formulas were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} sign of a symbol font was left out"
+msgid_plural "{count} signs of a symbol font were left out"
+msgstr[0] "{count} sign of a symbol font was left out"
+msgstr[1] "{count} signs of a symbol font were left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The list of the chapters was left out"
+msgstr "The list of the chapters was left out"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura makes its own from the titles"
+msgstr "Stesura makes its own from the titles"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} web page tag was left out"
+msgid_plural "{count} web page tags were left out"
+msgstr[0] "{count} web page tag was left out"
+msgstr[1] "{count} web page tags were left out"
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "“{file}” Cannot Be Imported"
+msgstr "“{file}” Cannot Be Imported"
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"The file could not be read. Check that it is still there and that you can "
+"open it."
+msgstr ""
+"The file could not be read. Check that it is still there and that you can "
+"open it."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
+" Open this file in a word processor, save it as a Word document and import "
+"that."
+msgstr ""
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
+" Open this file in a word processor, save it as a Word document and import "
+"that."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file comes from an old version of Word. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+"This file comes from an old version of Word. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"A password protects this file. Open it in a word processor, save it without "
+"the password and import it again."
+msgstr ""
+"A password protects this file. Open it in a word processor, save it without "
+"the password and import it again."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Word document. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+"This file is damaged or is not a Word document. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "This file does not contain text."
+msgstr "This file does not contain text."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is too large for one book. Divide it into smaller files and import "
+"them one at a time."
+msgstr ""
+"This file is too large for one book. Divide it into smaller files and import "
+"them one at a time."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "There is no text in this file."
+msgstr "There is no text in this file."
+
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
@@ -1767,11 +2097,6 @@ msgstr "_Choose"
 msgid "Nothing to Import"
 msgstr "Nothing to Import"
 
-#: src/ui/neo_import.rs src/ui/start/change.rs
-msgctxt "button"
-msgid "_Close"
-msgstr "_Close"
-
 #: src/ui/neo_import.rs
 msgid "Every book of this library is already here."
 msgstr "Every book of this library is already here."
@@ -1783,11 +2108,6 @@ msgstr "This library has no book that Stesura can open."
 #: src/ui/neo_import.rs
 msgid "Import From NEO?"
 msgstr "Import From NEO?"
-
-#: src/ui/neo_import.rs
-msgctxt "button"
-msgid "_Import"
-msgstr "_Import"
 
 #: src/ui/neo_import.rs
 msgid "The books on the shelf are complete. Import again to bring the others."
@@ -1811,11 +2131,11 @@ msgstr[1] "{count} books are already here and stay as they are."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes "
-"are saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes are"
+" saved."
 msgstr ""
-"The library of NEO is only read. Quit NEO first, so that its last changes "
-"are saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes are"
+" saved."
 
 #: src/ui/neo_import/progress_dialog.rs
 msgid "Importing From NEO"
@@ -1858,11 +2178,11 @@ msgstr[1] "{count} Books Imported"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as "
-"it was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as it"
+" was, in the folder “imported” of each book."
 msgstr ""
-"The library of NEO was only read. What Stesura has no place for is kept as "
-"it was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as it"
+" was, in the folder “imported” of each book."
 
 #: src/ui/neo_import/report_text.rs
 msgid "You stopped the import. Import again to bring the other books."
@@ -1987,7 +2307,8 @@ msgstr "Word Goal and Words of Each Day"
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "They are here too. Turn on Goals and Sprints in Preferences to see them."
-msgstr "They are here too. Turn on Goals and Sprints in Preferences to see them."
+msgstr ""
+"They are here too. Turn on Goals and Sprints in Preferences to see them."
 
 #: src/ui/neo_import/report_text.rs
 msgid "NEO counted characters here and Stesura counts words. They are kept."
@@ -2171,11 +2492,11 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, "
-"that you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, that"
+" you can write in it and that the disk is not full."
 msgstr ""
-"The file could not be written there. Check that the folder still exists, "
-"that you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, that"
+" you can write in it and that the disk is not full."
 
 #: src/ui/page_menu.rs
 msgid "Front of the Book"

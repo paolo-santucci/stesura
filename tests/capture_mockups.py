@@ -26,6 +26,7 @@ import sys
 import tempfile
 import time
 import uuid
+import zipfile
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -659,6 +660,111 @@ def footnote(_book):
     press(*["ctrl+Down"] * 2, *["ctrl+Right"] * 5, "ctrl+shift+n")
 
 
+WORD_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+RELATIONS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def word_paragraph(text, style="", inside=""):
+    """A paragraph of a Word document, with the marks of `inside` after its text."""
+    look = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ""
+    return f"<w:p>{look}<w:r><w:t>{text}</w:t></w:r>{inside}</w:p>"
+
+
+def word_manuscript(path):
+    """The document of mockup 49: 2 Parts, 6 chapters and something of each kind to look at."""
+    cell = f"<w:tc>{word_paragraph('salt')}</w:tc>"
+    table = f"<w:tbl><w:tr>{cell * 2}</w:tr></w:tbl>"
+    item = '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>a sack</w:t></w:r></w:p>'
+    marks = (
+        "".join(f'<w:ins w:id="{change}" w:author="M"><w:r><w:t> more</w:t></w:r></w:ins>'
+                "<w:r><w:t> salt</w:t></w:r>" for change in range(14))
+        + "<w:r><w:drawing/></w:r>" * 5 + '<w:r><w:commentReference w:id="1"/></w:r>' * 3
+    )
+
+    def chapter(title, words, sections=1, style="Heading2"):
+        scene = word_paragraph(("salt " * (words // sections)).strip())
+        return word_paragraph(title, style) + word_paragraph("***").join([scene] * sections)
+
+    body = "".join((
+        word_paragraph("Low Water", "Title"), word_paragraph("Low Water, a novel by E. Marini"),
+        word_paragraph("Dedication", "Heading1"), word_paragraph("For those who stayed on the coast all winter"),
+        chapter("Prologue", 1240, 2, "Heading1"),
+        word_paragraph("Part One: The Coast", "Heading1"),
+        chapter("Chapter 1: The Customs Shed", 3120, 3), chapter("Chapter 2: White Gold", 4480, 4),
+        chapter("Chapter 3: The Weighing House", 2960),
+        word_paragraph("Part Two: The Pass", "Heading1"),
+        chapter("Chapter 4: Snow Line", 3300, 2), table, word_paragraph("The end.", inside=marks),
+        chapter("Chapter 5: The Toll", 2875), table, chapter("Chapter 6: Low Water", 4100, 2), item,
+    ))
+    styles = "".join(
+        f'<w:style w:type="paragraph" w:styleId="Heading{level}"><w:name w:val="heading {level}"/></w:style>'
+        for level in (1, 2)
+    ) + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>'
+    level = '<w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl>'
+    core = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+    parts = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+        "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="r1" Type="{RELATIONS}/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/_rels/document.xml.rels":
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="r1" Type="{RELATIONS}/styles" Target="styles.xml"/>'
+        f'<Relationship Id="r2" Type="{RELATIONS}/numbering" Target="numbering.xml"/></Relationships>',
+        "word/numbering.xml": f'<w:numbering xmlns:w="{WORD_NAMESPACE}"><w:abstractNum w:abstractNumId="1">{level}'
+        '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>',
+        "word/styles.xml": f'<w:styles xmlns:w="{WORD_NAMESPACE}">{styles}</w:styles>',
+        "word/document.xml": f'<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>{body}</w:body></w:document>',
+        "docProps/core.xml": f'<cp:coreProperties xmlns:cp="{core}" xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f"<dc:creator>{AUTHOR}</dc:creator></cp:coreProperties>",
+    }
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in parts.items():
+            archive.writestr(name, text)
+
+
+def text_manuscript(path):
+    """The notes of mockup 50: eight sections, and nothing that looks like a chapter."""
+    scene = "The snow came early that year, and with it, from the far side of the pass, the wolves. "
+    path.write_text("\n\n***\n\n".join([scene + "snow " * 1562] * 8) + "\n", encoding="utf-8")
+
+
+# Home in the side bar of the file chooser of GTK, and the first row of its list.
+CHOOSER_HOME = (62, 61)
+CHOOSER_FIRST_ROW = (250, 92)
+
+
+def rest_pointer():
+    """The pointer in the corner, where it covers and hovers nothing."""
+    width, height = mockup_capture.WIDE
+    xdotool("mousemove", str(width - 1), str(height - 1))
+    time.sleep(SETTLE)
+
+
+def new_menu(_book):
+    """The New menu of the library."""
+    click((24, 24), "1")
+    rest_pointer()
+
+
+def import_of(name, write):
+    """The answer to the file `name`, chosen with the file chooser of GTK."""
+    def reach(book):
+        # The first folder of the home folder by its name, with only this file in it.
+        path = book.parents[3] / "Books" / name
+        path.parent.mkdir()
+        write(path)
+        new_menu(book)
+        press("Down", "Down", "Return")
+        time.sleep(SETTLE)
+        click(CHOOSER_HOME, "1")
+        # The folder, and then the file in its place.
+        for _ in range(2):
+            xdotool("mousemove", *map(str, CHOOSER_FIRST_ROW), "click", "--repeat", "2", "1")
+            time.sleep(2 * SETTLE)
+        rest_pointer()
+    return reach
+
+
 def in_the_box(_book):
     """The caret on the empty last line of the box, from the keyboard."""
     manuscript(False, False)
@@ -758,6 +864,10 @@ STATES = {
     "43": cards_moved_out,
     "44": loose_card_menu,
     "45": pasted_list,
+    "48": new_menu,
+    "49": import_of("low-water-final.docx", word_manuscript),
+    "50": import_of("winter-notebook.txt", text_manuscript),
+    "51": import_of("Old Draft.doc", lambda path: path.write_bytes(b"old")),
     "46": vim_shortcuts,
     "47": narrow_vim,
     "55": export_book,
@@ -784,9 +894,9 @@ EXTRA = {
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-LIGHT = ("05", "18", "20", "26")
+LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51")
 # The mockups of the bookshelf, which holds more than one book.
-SHELVES = ("18", "19")
+SHELVES = ("18", "19", "48", "49", "50", "51")
 # The mockup of the first start, and where its window is on the screen.
 FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")

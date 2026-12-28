@@ -38,6 +38,8 @@ pub(super) struct Divided {
     pub(super) title: Option<String>,
     pub(super) found_by: FoundBy,
     pub(super) drafts: Vec<Draft>,
+    /// The drafts, by their index, that hold something of [`Source::replaced`].
+    pub(super) replaced: Vec<usize>,
 }
 
 /// A place where a page starts: the pieces of its heading, and what they say.
@@ -62,8 +64,9 @@ pub(super) fn divide(source: &mut Source) -> Divided {
             *piece = Piece::Break;
         }
     }
-    let title = take_title(&mut pieces);
-    let (book, headings) = heading_openings(&mut pieces);
+    let mut replaced = std::mem::take(&mut source.replaced);
+    let title = take_title(&mut pieces, &mut replaced);
+    let (book, headings) = heading_openings(&mut pieces, &mut replaced);
     let lines = line_openings(&pieces);
     let (found_by, openings) = if headings.len() > 1 || (headings.len() == 1 && lines.len() < 2) {
         (FoundBy::Headings, headings)
@@ -78,6 +81,14 @@ pub(super) fn divide(source: &mut Source) -> Divided {
         }
     };
     let mut drafts = cut(pieces, &openings);
+    // A page before the first opening has no opening of its own.
+    let front = drafts.len() - openings.len();
+    let page_of = |at: &usize| {
+        let opened = openings.partition_point(|opening| opening.at <= *at);
+        (front + opened).checked_sub(1)
+    };
+    let mut replaced: Vec<usize> = replaced.iter().filter_map(page_of).collect();
+    replaced.dedup();
     set_contents_aside(&mut drafts, &mut source.notices);
     if drafts.is_empty() {
         drafts.push(Draft {
@@ -93,6 +104,7 @@ pub(super) fn divide(source: &mut Source) -> Divided {
         title: title.or(book),
         found_by,
         drafts,
+        replaced,
     }
 }
 
@@ -102,13 +114,21 @@ fn joined(lines: &[String]) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
+/// Takes out the piece at `at`; the places after it are one less.
+fn remove(pieces: &mut Vec<Piece>, at: usize, places: &mut [usize]) -> Piece {
+    for place in places.iter_mut().filter(|place| **place > at) {
+        *place -= 1;
+    }
+    pieces.remove(at)
+}
+
 /// Takes out the title of the document. The style is the one of the chapters when a
 /// document uses it more than once.
-fn take_title(pieces: &mut Vec<Piece>) -> Option<String> {
+fn take_title(pieces: &mut Vec<Piece>, replaced: &mut [usize]) -> Option<String> {
     let titles = pieces.iter().filter(|p| matches!(p, Piece::Title(_)));
     if titles.count() == 1 {
         let at = pieces.iter().position(|p| matches!(p, Piece::Title(_)))?;
-        let Piece::Title(lines) = pieces.remove(at) else {
+        let Piece::Title(lines) = remove(pieces, at, replaced) else {
             return None;
         };
         return Some(joined(&lines)).filter(|title| !title.is_empty());
@@ -168,11 +188,14 @@ fn headings(pieces: &[Piece]) -> Vec<Heading> {
 
 /// The pages the headings open, and the title of the book when a heading is that. Its
 /// piece is taken out.
-fn heading_openings(pieces: &mut Vec<Piece>) -> (Option<String>, Vec<Opening>) {
+fn heading_openings(
+    pieces: &mut Vec<Piece>,
+    replaced: &mut [usize],
+) -> (Option<String>, Vec<Opening>) {
     let mut found = headings(pieces);
     let mut book = None;
     if is_book_title(pieces, &found) {
-        pieces.remove(found[0].at);
+        remove(pieces, found[0].at, replaced);
         book = Some(found[0].words.clone());
         found = headings(pieces);
     }

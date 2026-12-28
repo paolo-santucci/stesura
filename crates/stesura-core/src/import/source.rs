@@ -57,6 +57,8 @@ pub(super) struct Source {
     pub(super) author: Option<String>,
     pub(super) pieces: Vec<Piece>,
     pub(super) notices: Notices,
+    /// The pieces, by their place, that stand for a table or a list.
+    pub(super) replaced: Vec<usize>,
 }
 
 /// Adds `text` with `marks` to `line`. White space of any kind is a space, and what

@@ -382,10 +382,13 @@ fn hostile_and_foreign_files_are_refused() {
     };
     let old = [
         &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1][..],
-        &[0; 600],
+        &[0; 632],
     ]
     .concat();
-    assert!(matches!(error(file(&old)), ImportError::ProtectedOrOld));
+    assert!(matches!(error(file(&old)), ImportError::OldFormat));
+    let name = "EncryptedPackage".encode_utf16().flat_map(u16::to_le_bytes);
+    let protected: Vec<u8> = old.iter().copied().chain(name).collect();
+    assert!(matches!(error(file(&protected)), ImportError::Protected));
     for bytes in [
         &b""[..],
         b"PK",

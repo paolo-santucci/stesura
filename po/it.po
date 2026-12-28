@@ -1,8 +1,9 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:36+0000\n"
+"POT-Creation-Date: 2026-12-28 11:32+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -55,7 +56,9 @@ msgstr "Riquadri LitRPG"
 
 #: crates/stesura-core/src/features/litrpg.rs
 msgid "Framed system messages and stat boxes in game fiction"
-msgstr "Messaggi di sistema e schede con le statistiche in un riquadro, nella narrativa di gioco"
+msgstr ""
+"Messaggi di sistema e schede con le statistiche in un riquadro, nella "
+"narrativa di gioco"
 
 #: crates/stesura-core/src/features/more_exports.rs
 msgid "More Exports"
@@ -94,13 +97,13 @@ msgid ""
 "The page follows the light or dark style of the system, or the profile you "
 "choose: Paper, Night or Light."
 msgstr ""
-"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che "
-"scegli: Carta, Notte o Chiaro."
+"La pagina segue lo stile chiaro o scuro del sistema, o il profilo che scegli:"
+" Carta, Notte o Chiaro."
 
 #: src/ui/about_dialog.rs
 msgid ""
-"Six body fonts and three styles of drop cap, on the pages, in the preview "
-"and in the PDF."
+"Six body fonts and three styles of drop cap, on the pages, in the preview and"
+" in the PDF."
 msgstr ""
 "Sei caratteri per il testo e tre stili di capolettera, sulle pagine, "
 "nell’anteprima e nel PDF."
@@ -486,6 +489,10 @@ msgid "New Shelf…"
 msgstr "Nuovo scaffale…"
 
 #: src/ui/bookshelf.rs
+msgid "Import Manuscript…"
+msgstr "Importa manoscritto…"
+
+#: src/ui/bookshelf.rs
 msgid "Import From NEO…"
 msgstr "Importa da NEO…"
 
@@ -520,6 +527,11 @@ msgctxt "book"
 msgid "Untitled"
 msgstr "Senza titolo"
 
+#: src/ui/bookshelf/commands.rs src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr "_Chiudi"
+
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/section.rs
 msgctxt "shelf"
 msgid "Shelf name"
@@ -530,6 +542,7 @@ msgid "New Shelf"
 msgstr "Nuovo scaffale"
 
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Book title"
 msgstr "Titolo del libro"
@@ -549,6 +562,7 @@ msgstr ""
 "«{title}» non è stato eliminato: questa cartella non ha un cestino di sistema"
 
 #: src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Author"
 msgstr "Autore"
@@ -558,7 +572,8 @@ msgid "Language"
 msgstr "Lingua"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/export_dialog.rs src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Annulla"
@@ -571,6 +586,10 @@ msgstr "_Salva"
 #: src/ui/bookshelf/details_dialog.rs
 msgid "Book Details"
 msgstr "Dettagli del libro"
+
+#: src/ui/bookshelf/drag.rs
+msgid "Drop one manuscript at a time"
+msgstr "Trascina un manoscritto alla volta"
 
 #: src/ui/bookshelf/keys.rs
 msgid "Details"
@@ -599,8 +618,8 @@ msgstr "Elimina"
 
 #: src/ui/bookshelf/recovery.rs
 msgid ""
-"Finish the recorded save? Recovery stops if conflicting changes are "
-"detected. You can cancel without changing the book."
+"Finish the recorded save? Recovery stops if conflicting changes are detected."
+" You can cancel without changing the book."
 msgstr ""
 "Completare il salvataggio registrato? Il recupero si interrompe se rileva "
 "modifiche in conflitto. Puoi annullare senza modificare il libro."
@@ -759,7 +778,7 @@ msgctxt "button"
 msgid "_New Section"
 msgstr "_Nuova sezione"
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
 msgstr[0] "{count} sezione"
@@ -954,8 +973,8 @@ msgid ""
 "Forty-One Forty-Two Forty-Three Forty-Four Forty-Five Forty-Six Forty-Seven "
 "Forty-Eight Forty-Nine Fifty Fifty-One Fifty-Two Fifty-Three Fifty-Four "
 "Fifty-Five Fifty-Six Fifty-Seven Fifty-Eight Fifty-Nine Sixty Sixty-One "
-"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-"
-"Eight Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
+"Sixty-Two Sixty-Three Sixty-Four Sixty-Five Sixty-Six Sixty-Seven Sixty-Eight"
+" Sixty-Nine Seventy Seventy-One Seventy-Two Seventy-Three Seventy-Four "
 "Seventy-Five Seventy-Six Seventy-Seven Seventy-Eight Seventy-Nine Eighty "
 "Eighty-One Eighty-Two Eighty-Three Eighty-Four Eighty-Five Eighty-Six Eighty-"
 "Seven Eighty-Eight Eighty-Nine Ninety Ninety-One Ninety-Two Ninety-Three "
@@ -971,11 +990,11 @@ msgstr ""
 "cinquantaquattro cinquantacinque cinquantasei cinquantasette cinquantotto "
 "cinquantanove sessanta sessantuno sessantadue sessantatré sessantaquattro "
 "sessantacinque sessantasei sessantasette sessantotto sessantanove settanta "
-"settantuno settantadue settantatré settantaquattro settantacinque "
-"settantasei settantasette settantotto settantanove ottanta ottantuno "
-"ottantadue ottantatré ottantaquattro ottantacinque ottantasei ottantasette "
-"ottantotto ottantanove novanta novantuno novantadue novantatré "
-"novantaquattro novantacinque novantasei novantasette novantotto novantanove"
+"settantuno settantadue settantatré settantaquattro settantacinque settantasei"
+" settantasette settantotto settantanove ottanta ottantuno ottantadue "
+"ottantatré ottantaquattro ottantacinque ottantasei ottantasette ottantotto "
+"ottantanove novanta novantuno novantadue novantatré novantaquattro "
+"novantacinque novantasei novantasette novantotto novantanove"
 
 #: src/ui/close_guard.rs
 msgid "Close Without Saving?"
@@ -1104,8 +1123,8 @@ msgid ""
 "This book has an interrupted save. Recover it from the library before "
 "editing."
 msgstr ""
-"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima "
-"di modificarlo."
+"Questo libro ha un salvataggio interrotto. Recuperalo dalla libreria prima di"
+" modificarlo."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -1232,8 +1251,8 @@ msgstr "Questa istantanea è incompleta o danneggiata."
 
 #: src/ui/error_text.rs
 msgid ""
-"This folder is not a library of NEO. Choose the folder “NEO Library”. "
-"Nothing was changed."
+"This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing"
+" was changed."
 msgstr ""
 "Questa cartella non è una libreria di NEO. Scegli la cartella «NEO Library». "
 "Non è stato modificato nulla."
@@ -1287,8 +1306,8 @@ msgstr "Da modificare o da mandare a un editor"
 
 #: src/ui/failure_text.rs
 msgid ""
-"A file of this book changed outside Stesura. Nothing of your text was "
-"written to it."
+"A file of this book changed outside Stesura. Nothing of your text was written"
+" to it."
 msgstr ""
 "Un file di questo libro è stato modificato fuori da Stesura. Nessuna parte "
 "del tuo testo vi è stata scritta."
@@ -1315,8 +1334,8 @@ msgstr ""
 msgid ""
 "Saving was interrupted before anything was written. The book was recovered."
 msgstr ""
-"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro "
-"è stato recuperato."
+"Il salvataggio si è interrotto prima che venisse scritto qualcosa. Il libro è"
+" stato recuperato."
 
 #: src/ui/failure_text.rs
 msgid "Saving was interrupted before anything was written."
@@ -1349,12 +1368,12 @@ msgstr "Libro non leggibile"
 #: src/ui/failure_text.rs
 msgid ""
 "Another program changed this book while you were writing. Your text is still "
-"here. Choose whether to keep your version as a separate copy or to reload "
-"the book and reapply your changes."
+"here. Choose whether to keep your version as a separate copy or to reload the"
+" book and reapply your changes."
 msgstr ""
-"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo "
-"è ancora qui. Scegli se conservare la tua versione come copia separata "
-"oppure ricaricare il libro e riapplicare le tue modifiche."
+"Un altro programma ha modificato questo libro mentre scrivevi. Il tuo testo è"
+" ancora qui. Scegli se conservare la tua versione come copia separata oppure "
+"ricaricare il libro e riapplicare le tue modifiche."
 
 #: src/ui/failure_text.rs
 msgid ""
@@ -1383,11 +1402,11 @@ msgstr ""
 
 #: src/ui/failure_text.rs
 msgid ""
-"Stesura cannot read this book any more, so it cannot save. Your text is "
-"still here: copy it somewhere safe, then recover the book."
+"Stesura cannot read this book any more, so it cannot save. Your text is still"
+" here: copy it somewhere safe, then recover the book."
 msgstr ""
-"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il "
-"tuo testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
+"Stesura non riesce più a leggere questo libro, quindi non può salvare. Il tuo"
+" testo è ancora qui: copialo in un posto sicuro, poi recupera il libro."
 
 #: src/ui/failure_text.rs
 msgid "This chapter has a title, so it cannot be joined to the one before it."
@@ -1430,8 +1449,8 @@ msgid_plural ""
 "Your changes were reapplied. %d chapters changed in both places; the book's "
 "text was kept and yours was saved as separate copies."
 msgstr[0] ""
-"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi "
-"i posti; il testo del libro è stato conservato e il tuo è stato salvato come "
+"Le tue modifiche sono state riapplicate. %d capitolo è cambiato in entrambi i"
+" posti; il testo del libro è stato conservato e il tuo è stato salvato come "
 "copia separata."
 msgstr[1] ""
 "Le tue modifiche sono state riapplicate. %d capitoli sono cambiati in "
@@ -1684,8 +1703,8 @@ msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
-"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
+"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO]"
 
 #: src/ui/library_dir.rs
@@ -1694,8 +1713,8 @@ msgid ""
 "library-folder DIR | --keyboard-smoke LIBRARY-DIR REPORT | --measure-editor "
 "FIXTURE REPORT]"
 msgstr ""
-"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | --"
-"check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
+"Uso: stesura [--library-dir CARTELLA | --smoke [--expect-locale it] | "
+"--check-library-folder CARTELLA | --keyboard-smoke CARTELLA-LIBRERIA FILE-"
 "RAPPORTO | --measure-editor FILE-DI-PROVA FILE-RAPPORTO]"
 
 #: src/ui/library_folder.rs
@@ -1754,17 +1773,330 @@ msgid_plural ""
 "The book changed after the interrupted save, so the save was not applied. "
 "Your versions of {count} files were kept next to the book."
 msgstr[0] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
-"non è stato applicato. La tua versione di {count} file è stata conservata "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
+" è stato applicato. La tua versione di {count} file è stata conservata "
 "accanto al libro."
 msgstr[1] ""
-"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio "
-"non è stato applicato. Le tue versioni di {count} file sono state conservate "
+"Il libro è cambiato dopo il salvataggio interrotto, quindi il salvataggio non"
+" è stato applicato. Le tue versioni di {count} file sono state conservate "
 "accanto al libro."
 
 #: src/ui/litrpg.rs
 msgid "LitRPG Box"
 msgstr "Riquadro LitRPG"
+
+#: src/ui/manuscript_import.rs
+msgid "Word, Text and Markdown Files"
+msgstr "File Word, di testo e Markdown"
+
+#: src/ui/manuscript_import.rs
+msgctxt "button"
+msgid "_Open"
+msgstr "_Apri"
+
+#: src/ui/manuscript_import.rs src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Manuscript"
+msgstr "Importa manoscritto"
+
+#: src/ui/manuscript_import.rs
+msgid "The Manuscript Was Not Imported"
+msgstr "Il manoscritto non è stato importato"
+
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+msgctxt "button"
+msgid "_Import"
+msgstr "_Importa"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Needs a Look"
+msgstr "Da controllare"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Text Before the First Chapter"
+msgstr "Testo prima del primo capitolo"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "No Chapters Found"
+msgstr "Nessun capitolo trovato"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid ""
+"The file has no headings or lines such as “Chapter 1”. The whole text becomes"
+" one chapter, which you can divide while you read it."
+msgstr ""
+"Il file non ha titoli né righe come «Capitolo 1». Tutto il testo diventa un "
+"solo capitolo, che puoi dividere mentre lo leggi."
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the headings: {counts}"
+msgstr "Dai titoli: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From lines such as “Chapter 1”: {counts}"
+msgstr "Dalle righe come «Capitolo 1»: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the page breaks: {counts}"
+msgstr "Dalle interruzioni di pagina: {counts}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} part"
+msgid_plural "{count} parts"
+msgstr[0] "{count} parte"
+msgstr[1] "{count} parti"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} chapter"
+msgid_plural "{count} chapters"
+msgstr[0] "{count} capitolo"
+msgstr[1] "{count} capitoli"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Pages Found"
+msgstr "Pagine trovate"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgctxt "the end of a list"
+msgid "{list} and {last}"
+msgstr "{list} e {last}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} other"
+msgid_plural "{count} others"
+msgstr[0] "{count} altro"
+msgstr[1] "altri {count}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In chapter {pages}"
+msgid_plural "In chapters {pages}"
+msgstr[0] "Nel capitolo {pages}"
+msgstr[1] "Nei capitoli {pages}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In {pages}"
+msgstr "Pagine: {pages}"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file you chose stays as it is"
+msgstr "Il file che hai scelto resta com'è"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr "Le lettere accentate sono da controllare"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr "Il file non dice quale codifica usa"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table became plain paragraphs"
+msgid_plural "{count} tables became plain paragraphs"
+msgstr[0] "{count} tabella è diventata testo semplice"
+msgstr[1] "{count} tabelle sono diventate testo semplice"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list became plain paragraphs"
+msgid_plural "{count} lists became plain paragraphs"
+msgstr[0] "{count} elenco è diventato testo semplice"
+msgstr[1] "{count} elenchi sono diventati testo semplice"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{tables} and {lists} became plain paragraphs"
+msgstr "{tables} e {lists} sono diventati testo semplice"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table"
+msgid_plural "{count} tables"
+msgstr[0] "{count} tabella"
+msgstr[1] "{count} tabelle"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list"
+msgid_plural "{count} lists"
+msgstr[0] "{count} elenco"
+msgstr[1] "{count} elenchi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} tracked change was accepted"
+msgid_plural "{count} tracked changes were accepted"
+msgstr[0] "{count} revisione è stata accettata"
+msgstr[1] "{count} revisioni sono state accettate"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The text is the one with the changes"
+msgstr "Il testo è quello con le modifiche"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture was left out"
+msgid_plural "{count} pictures were left out"
+msgstr[0] "{count} immagine è stata esclusa"
+msgstr[1] "{count} immagini sono state escluse"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] "{count} commento è stato escluso"
+msgstr[1] "{count} commenti sono stati esclusi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{pictures} and {comments} were left out"
+msgstr "{pictures} e {comments} sono stati esclusi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} immagine"
+msgstr[1] "{count} immagini"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment"
+msgid_plural "{count} comments"
+msgstr[0] "{count} commento"
+msgstr[1] "{count} commenti"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} smaller heading became a bold line"
+msgid_plural "{count} smaller headings became bold lines"
+msgstr[0] "{count} titolo minore è diventato una riga in grassetto"
+msgstr[1] "{count} titoli minori sono diventati righe in grassetto"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has headings for parts and chapters only"
+msgstr "Stesura ha titoli solo per le parti e i capitoli"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} endnote became a footnote"
+msgid_plural "{count} endnotes became footnotes"
+msgstr[0] "{count} nota di chiusura è diventata una nota a piè di pagina"
+msgstr[1] "{count} note di chiusura sono diventate note a piè di pagina"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has one kind of note in the text"
+msgstr "Stesura ha un solo tipo di nota nel testo"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} footnote of a title became a paragraph"
+msgid_plural "{count} footnotes of titles became paragraphs"
+msgstr[0] "{count} nota di un titolo è diventata un paragrafo"
+msgstr[1] "{count} note di titoli sono diventate paragrafi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The paragraph is below the title"
+msgstr "Il paragrafo è sotto il titolo"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} raised or lowered text is on the line now"
+msgid_plural "{count} raised or lowered texts are on the line now"
+msgstr[0] "{count} testo in apice o pedice ora è sulla riga"
+msgstr[1] "{count} testi in apice o pedice ora sono sulla riga"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The letters are the same"
+msgstr "Le lettere sono le stesse"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} link lost its address"
+msgid_plural "{count} links lost their addresses"
+msgstr[0] "{count} collegamento ha perso l'indirizzo"
+msgstr[1] "{count} collegamenti hanno perso l'indirizzo"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The words of the text are the same"
+msgstr "Le parole del testo sono le stesse"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} hidden text was left out"
+msgid_plural "{count} hidden texts were left out"
+msgstr[0] "{count} testo nascosto è stato escluso"
+msgstr[1] "{count} testi nascosti sono stati esclusi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} formula was left out"
+msgid_plural "{count} formulas were left out"
+msgstr[0] "{count} formula è stata esclusa"
+msgstr[1] "{count} formule sono state escluse"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} sign of a symbol font was left out"
+msgid_plural "{count} signs of a symbol font were left out"
+msgstr[0] "{count} segno di un carattere di simboli è stato escluso"
+msgstr[1] "{count} segni di un carattere di simboli sono stati esclusi"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The list of the chapters was left out"
+msgstr "L'indice dei capitoli è stato escluso"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura makes its own from the titles"
+msgstr "Stesura crea il suo dai titoli"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} web page tag was left out"
+msgid_plural "{count} web page tags were left out"
+msgstr[0] "{count} tag di pagina web è stato escluso"
+msgstr[1] "{count} tag di pagina web sono stati esclusi"
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "“{file}” Cannot Be Imported"
+msgstr "Impossibile importare «{file}»"
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"The file could not be read. Check that it is still there and that you can "
+"open it."
+msgstr ""
+"Non è stato possibile leggere il file. Controlla che ci sia ancora e che tu "
+"possa aprirlo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown (.md)."
+" Open this file in a word processor, save it as a Word document and import "
+"that."
+msgstr ""
+"Stesura importa documenti Word (.docx), testo semplice (.txt) e Markdown "
+"(.md). Apri questo file con un programma di scrittura, salvalo come documento"
+" Word e importa quello."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file comes from an old version of Word. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+"Questo file viene da una vecchia versione di Word. Aprilo con un programma di"
+" scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"A password protects this file. Open it in a word processor, save it without "
+"the password and import it again."
+msgstr ""
+"Questo file è protetto da una password. Aprilo con un programma di scrittura,"
+" salvalo senza password e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Word document. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+"Questo file è danneggiato o non è un documento Word. Aprilo con un programma "
+"di scrittura, salvalo come documento Word (.docx) e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "This file does not contain text."
+msgstr "Questo file non contiene testo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is too large for one book. Divide it into smaller files and import "
+"them one at a time."
+msgstr ""
+"Questo file è troppo grande per un solo libro. Dividilo in file più piccoli e"
+" importali uno alla volta."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "There is no text in this file."
+msgstr "In questo file non c'è testo."
 
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
@@ -1809,11 +2141,6 @@ msgstr "_Scegli"
 msgid "Nothing to Import"
 msgstr "Niente da importare"
 
-#: src/ui/neo_import.rs src/ui/start/change.rs
-msgctxt "button"
-msgid "_Close"
-msgstr "_Chiudi"
-
 #: src/ui/neo_import.rs
 msgid "Every book of this library is already here."
 msgstr "Tutti i libri di questa libreria sono già qui."
@@ -1825,11 +2152,6 @@ msgstr "In questa libreria non c’è nessun libro che Stesura possa aprire."
 #: src/ui/neo_import.rs
 msgid "Import From NEO?"
 msgstr "Importare da NEO?"
-
-#: src/ui/neo_import.rs
-msgctxt "button"
-msgid "_Import"
-msgstr "_Importa"
 
 #: src/ui/neo_import.rs
 msgid "The books on the shelf are complete. Import again to bring the others."
@@ -1855,8 +2177,8 @@ msgstr[1] "{count} libri sono già qui e restano come sono."
 
 #: src/ui/neo_import.rs
 msgid ""
-"The library of NEO is only read. Quit NEO first, so that its last changes "
-"are saved."
+"The library of NEO is only read. Quit NEO first, so that its last changes are"
+" saved."
 msgstr ""
 "La libreria di NEO viene solo letta. Prima chiudi NEO, così le ultime "
 "modifiche sono salvate."
@@ -1902,8 +2224,8 @@ msgstr[1] "{count} libri importati"
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"The library of NEO was only read. What Stesura has no place for is kept as "
-"it was, in the folder “imported” of each book."
+"The library of NEO was only read. What Stesura has no place for is kept as it"
+" was, in the folder “imported” of each book."
 msgstr ""
 "La libreria di NEO è stata solo letta. Ciò per cui Stesura non ha un posto è "
 "conservato com’era, nella cartella «imported» di ogni libro."
@@ -1976,8 +2298,8 @@ msgstr[0] ""
 "{count} testo ha qualcosa che Stesura non può mostrare. L’originale è "
 "conservato."
 msgstr[1] ""
-"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali "
-"sono conservati."
+"{count} testi hanno qualcosa che Stesura non può mostrare. Gli originali sono"
+" conservati."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Pages Outside the Book"
@@ -2032,11 +2354,13 @@ msgstr "Obiettivo e parole di ogni giorno"
 #: src/ui/neo_import/report_text.rs
 msgid ""
 "They are here too. Turn on Goals and Sprints in Preferences to see them."
-msgstr "Sono anche qui. Per vederli, attiva Obiettivi e sprint nelle Preferenze."
+msgstr ""
+"Sono anche qui. Per vederli, attiva Obiettivi e sprint nelle Preferenze."
 
 #: src/ui/neo_import/report_text.rs
 msgid "NEO counted characters here and Stesura counts words. They are kept."
-msgstr "Qui NEO contava i caratteri, mentre Stesura conta le parole. Sono conservati."
+msgstr ""
+"Qui NEO contava i caratteri, mentre Stesura conta le parole. Sono conservati."
 
 #: src/ui/neo_import/report_text.rs
 msgid "Cover Pictures"
@@ -2218,8 +2542,8 @@ msgstr ""
 
 #: src/ui/output_text.rs
 msgid ""
-"The file could not be written there. Check that the folder still exists, "
-"that you can write in it and that the disk is not full."
+"The file could not be written there. Check that the folder still exists, that"
+" you can write in it and that the disk is not full."
 msgstr ""
 "Non è stato possibile scrivere il file in quella posizione. Verifica che la "
 "cartella esista ancora, che tu possa scriverci e che il disco non sia pieno."
@@ -2987,8 +3311,8 @@ msgid ""
 "The books you have now stay in their folder in any case. Without a copy the "
 "new folder does not have them."
 msgstr ""
-"I libri che hai ora restano comunque nella loro cartella. Senza una copia, "
-"la nuova cartella non li contiene."
+"I libri che hai ora restano comunque nella loro cartella. Senza una copia, la"
+" nuova cartella non li contiene."
 
 #: src/ui/start/change.rs
 msgctxt "button"
@@ -3281,8 +3605,8 @@ msgid ""
 "Each book is a folder of plain text files that you can open, copy and back "
 "up. In Documents, Stesura makes a folder of its own."
 msgstr ""
-"Ogni libro è una cartella di semplici file di testo, che puoi aprire, "
-"copiare e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
+"Ogni libro è una cartella di semplici file di testo, che puoi aprire, copiare"
+" e salvare altrove. In Documenti, Stesura crea una cartella tutta sua."
 
 #: src/ui/welcome.rs
 msgid "Step {number} of {count}"

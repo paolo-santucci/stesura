@@ -55,9 +55,10 @@ pub enum ImportError {
     UnknownFormat,
     /// The bytes are not text.
     NotText,
-    /// The file has the name of a Word document and is something else: one protected by
-    /// a password, or one of Word 2003 or older.
-    ProtectedOrOld,
+    /// A password protects the document.
+    Protected,
+    /// The document is one of Word 2003 or older.
+    OldFormat,
     /// The file is no Word document, or a damaged one.
     Damaged,
     /// The file is larger than any manuscript, or says so.
@@ -79,7 +80,8 @@ impl fmt::Display for ImportError {
             Self::Io(error) => return error.fmt(formatter),
             Self::UnknownFormat => "the format of the file is not known",
             Self::NotText => "the file holds no text",
-            Self::ProtectedOrOld => "the document is protected or in an old format",
+            Self::Protected => "a password protects the document",
+            Self::OldFormat => "the document is in the format of Word 2003 or older",
             Self::Damaged => "the document cannot be read",
             Self::TooLarge => "the file is too large",
             Self::Empty => "the file is empty",
@@ -109,6 +111,8 @@ pub struct FoundManuscript {
     /// The pages of the book, in order; there is one at least.
     pub pages: Manuscript,
     pub notices: Notices,
+    /// The pages, by their index, with a table or a list that is paragraphs now.
+    pub replaced: Vec<usize>,
 }
 
 impl FoundManuscript {
@@ -125,6 +129,7 @@ impl FoundManuscript {
             "docx" => docx::read(open(path)?)?,
             "txt" | "text" => plain_text::read(&whole(path)?)?,
             "md" | "markdown" => markdown::read(&whole(path)?)?,
+            "doc" => return Err(ImportError::OldFormat),
             _ => return Err(ImportError::UnknownFormat),
         };
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -160,6 +165,7 @@ impl FoundManuscript {
             // The identifiers are new, so no two pages share one.
             pages: Manuscript::new(chapters).map_err(|_| ImportError::Damaged)?,
             notices: source.notices,
+            replaced: divided.replaced,
         })
     }
 }

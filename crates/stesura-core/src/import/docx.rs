@@ -26,7 +26,7 @@ use xml::for_each_child;
 /// Reads a Word document.
 ///
 /// # Errors
-/// [`ImportError::ProtectedOrOld`], [`ImportError::Damaged`], [`ImportError::TooLarge`]
+/// [`ImportError::Protected`], [`ImportError::OldFormat`], [`ImportError::Damaged`], [`ImportError::TooLarge`]
 /// and [`ImportError::Io`].
 pub(super) fn read(file: File) -> Result<Source, ImportError> {
     let mut package = Package::open(file)?;
@@ -67,6 +67,7 @@ pub(super) fn read(file: File) -> Result<Source, ImportError> {
         author,
         pieces: reader.pieces,
         notices: reader.notices,
+        replaced: reader.replaced,
     })
 }
 

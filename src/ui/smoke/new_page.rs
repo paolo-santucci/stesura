@@ -45,6 +45,7 @@ pub(super) fn run_all() {
         stays_still_under_the_first_letter(&app, first);
     }
     glides_to_the_page(&app, &long);
+    leaves_in_the_middle_of_a_scroll(&app, &long);
     assert_no_toolkit_warnings();
 }
 
@@ -71,6 +72,36 @@ fn glides_to_the_page(app: &adw::Application, first: &str) {
     let sheet = editor.view().sheet_rect_of(1).expect("a sheet");
     let above = sheet.top - f64::from(editor.view().visible_rect().y());
     assert!(above.abs() < 60.0, "typing brings the page: {above} px off");
+    drop(editor);
+    rig.finish();
+}
+
+/// The page can leave the screen while GTK still scrolls it: that scroll is over then.
+///
+/// GTK ends it itself with a last change of value, and counts it as ended twice when a
+/// listener sets the scroll during that change. Its own text view is such a listener,
+/// when the lines at the new place have no height yet; here one stands in for it.
+fn leaves_in_the_middle_of_a_scroll(app: &adw::Application, first: &str) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&[first]);
+    go_to_the_end(&editor);
+    let (view, scroll) = (editor.view().clone(), editor.surface().scroll());
+    let weak = view.downgrade();
+    let handler = scroll.connect_value_changed(move |scroll| {
+        if weak.upgrade().is_some_and(|view| !view.is_mapped()) {
+            scroll.set_value(scroll.value() - 1.0);
+        }
+    });
+    let before = scroll.value();
+    view.scroll_to_iter(&mut view.buffer().start_iter(), 0.0, false, 0.0, 0.0);
+    wait_until("the scroll", || scroll.value() < before);
+    assert!(scroll.value() > 0.0, "the scroll is under way");
+    let area = editor.page().area.clone();
+    area.set_visible(false);
+    run_loop_for(SETTLE);
+    assert_no_toolkit_warnings();
+    scroll.disconnect(handler);
+    area.set_visible(true);
     drop(editor);
     rig.finish();
 }

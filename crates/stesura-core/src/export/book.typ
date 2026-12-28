@@ -162,6 +162,23 @@
   par(justify: false, first-line-indent: 0em, lines.pos().join(linebreak())),
 )
 
+// A LitRPG box: literal text, whose spaces and blank lines count. It can go on over
+// the next page.
+#let litrpg(lines) = block(
+  width: 100%,
+  above: 1.4em,
+  below: 1.4em,
+  inset: (x: 0.9em, y: 0.8em),
+  radius: 2pt,
+  fill: luma(96%),
+  stroke: 0.5pt + luma(55%),
+  {
+    show raw: set text(font: ("IBM Plex Mono", "DejaVu Sans Mono"), size: 9.5pt / 11pt * 1em)
+    set par(justify: false, leading: 0.55em)
+    raw(lines, block: true)
+  },
+)
+
 // Sticky: a break is never the last thing on a page.
 #let scene-break() = block(above: 1.6em, below: 1.6em, width: 100%, sticky: true, align(center, ornament))
 

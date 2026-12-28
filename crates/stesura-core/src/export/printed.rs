@@ -165,8 +165,12 @@ fn pieces(blocks: &[Block], footnotes: &mut usize) -> Vec<Piece> {
                 let lines: Vec<_> = lines.filter(|line| !is_blank(line)).collect();
                 (!lines.is_empty()).then_some(Piece::Verse(lines))
             }
+            Block::Litrpg(own) => Some(Piece::GameBox(own.lines().map(str::to_owned).collect())),
             Block::SectionBreak(_) => Some(Piece::SceneBreak),
-            Block::Unknown(unknown) => Some(kept(unknown.raw())),
+            Block::Unknown(unknown) => {
+                let lines = unknown.raw().trim_end().lines();
+                Some(Piece::Kept(lines.map(str::to_owned).collect()))
+            }
         };
         // A paragraph with nothing to print takes no space.
         let Some(piece) = piece else {
@@ -191,21 +195,6 @@ fn paragraph(source: &Paragraph, opens: bool, footnotes: &mut usize) -> Option<P
         alignment,
         runs,
     })
-}
-
-/// A block with source of its own: a LitRPG box, or something not understood.
-fn kept(raw: &str) -> Piece {
-    let mut lines: Vec<String> = raw.trim_end().lines().map(str::to_owned).collect();
-    let is_box = lines.len() >= 2
-        && lines[0].starts_with("```")
-        && lines[0].trim_start_matches('`').trim() == "litrpg";
-    if is_box {
-        // The two fences.
-        lines.pop();
-        lines.remove(0);
-        return Piece::GameBox(lines);
-    }
-    Piece::Kept(lines)
 }
 
 /// The printed runs of `content`.

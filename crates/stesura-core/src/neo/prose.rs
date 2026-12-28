@@ -9,8 +9,8 @@
 use super::identity::Identities;
 use super::markup::{Look, Marks, Page, Run, Script, SourceParagraph};
 use crate::document::model::{
-    Block, Body, Inline, LineEnding, Mark, ParagraphStyle, PlaceholderId, SectionId, SectionMark,
-    SpanAttributes, UnknownBlock,
+    Block, Body, Inline, LineEnding, LitrpgBox, Mark, ParagraphStyle, PlaceholderId, SectionId,
+    SectionMark, SpanAttributes,
 };
 use crate::document::styled::{paragraph, spanned_paragraph, stanza, Glyph, Styled};
 use crate::document::SectionNote;
@@ -129,14 +129,8 @@ pub(super) fn words_of(body: &Body) -> String {
             }
             Block::SectionBreak(_) => {}
             Block::Unknown(unknown) if unknown.raw() == "***" => {}
-            Block::Unknown(unknown) => match unknown.raw().strip_prefix("```") {
-                // A box: its lines as they are, without the two fences.
-                Some(source) => {
-                    let lines = source.split_once('\n').map_or("", |(_, lines)| lines);
-                    text.push_str(lines.rsplit_once('\n').map_or("", |(lines, _)| lines));
-                }
-                None => add_source_words(unknown.raw(), &mut text),
-            },
+            Block::Litrpg(boxed) => text.push_str(boxed.text()),
+            Block::Unknown(unknown) => add_source_words(unknown.raw(), &mut text),
         }
         text.push('\n');
     }
@@ -148,7 +142,7 @@ pub(super) fn placeholders_in(body: &Body) -> usize {
     let of_block = |block: &Block| match block {
         Block::Paragraph(paragraph) => placeholders_among(paragraph.content()),
         Block::Verse(verse) => verse.lines().iter().map(|l| placeholders_among(l)).sum(),
-        Block::SectionBreak(_) | Block::Unknown(_) => 0,
+        Block::Litrpg(_) | Block::SectionBreak(_) | Block::Unknown(_) => 0,
     };
     body.blocks().iter().map(of_block).sum()
 }
@@ -306,7 +300,10 @@ impl Writer<'_> {
         for run in paragraphs.chunk_by(|a, b| group(a) == group(b)) {
             match group(run[0]) {
                 Look::Poetry => self.stanzas(run, &mut blocks),
-                Look::Box => blocks.push(self.litrpg_box(run)),
+                Look::Box => match self.litrpg_box(run) {
+                    Ok(boxed) => blocks.push(boxed),
+                    Err(_) => self.exact = false,
+                },
                 _ => run.iter().for_each(|p| self.prose(p, &mut blocks)),
             }
         }
@@ -353,8 +350,8 @@ impl Writer<'_> {
         }
     }
 
-    /// The lines of a box as they are, in a code block (FILE-FORMAT.md).
-    fn litrpg_box(&mut self, run: &[&SourceParagraph]) -> Block {
+    /// The lines of a box as they are, in one block.
+    fn litrpg_box(&mut self, run: &[&SourceParagraph]) -> crate::Result<Block> {
         let mut lines = Vec::new();
         for source in run {
             let mut line = String::new();
@@ -370,13 +367,7 @@ impl Writer<'_> {
             }
             lines.push(line);
         }
-        let ticks = |line: &String| line.chars().take_while(|c| *c == '`').count();
-        let longest = lines.iter().map(ticks).max().unwrap_or(0);
-        let fence = "`".repeat(if longest < 3 { 3 } else { longest + 1 });
-        let text = lines.join("\n");
-        Block::Unknown(UnknownBlock::new(format!(
-            "{fence} litrpg\n{text}\n{fence}"
-        )))
+        LitrpgBox::new(&lines.join("\n")).map(Block::Litrpg)
     }
 
     /// The lines of a paragraph, cut at its line breaks.

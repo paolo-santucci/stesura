@@ -28,6 +28,8 @@ footnotes = []
 focus-mode = []
 # More Exports (EXP-01): Markdown, a web page and plain text.
 more-exports = []
+# Vim keys (EDT-09): what each key means in each mode.
+vim-keys = []
 
 [dependencies]
 serde.workspace = true

@@ -31,7 +31,11 @@ impl EditingSession {
             .iter()
             .find(|block| block.range.start <= caret.offset && caret.offset <= block.range.end)
             .ok_or(Error::InvalidLocation)?;
-        if matches!(block.kind, BlockKind::SceneBreak | BlockKind::Kept) {
+        // The text of a box is literal, and an atomic block has none.
+        if matches!(
+            block.kind,
+            BlockKind::BoxLine { .. } | BlockKind::SceneBreak | BlockKind::Kept
+        ) {
             return Ok(EditOutcome::Unchanged);
         }
         let mut chars = layout.text.chars().skip(block.range.start);
@@ -76,7 +80,8 @@ impl EditingSession {
     }
 
     /// Turns the Markdown emphasis of pasted text, between two positions of one
-    /// chapter, into formatting. As [`EditingSession::finish_typing`].
+    /// chapter, into formatting, but for what stands in a LitRPG box. As
+    /// [`EditingSession::finish_typing`].
     ///
     /// # Errors
     /// Those of [`EditingSession::finish_typing`].
@@ -87,7 +92,16 @@ impl EditingSession {
         let layout = self.live.chapter_layout(start.chapter)?;
         let pasted = layout.text.chars().skip(start.offset);
         let pasted: String = pasted.take(end.offset - start.offset).collect();
-        self.emphasise(end, start.offset, &written(&pasted))
+        let mut found = written(&pasted);
+        // An emphasis never reaches over a line break, so it is in a box from its
+        // first character or not at all.
+        found.retain(|emphasis| {
+            let at = start.offset + emphasis.whole.start;
+            !layout.blocks.iter().any(|block| {
+                matches!(block.kind, BlockKind::BoxLine { .. }) && block.range.contains(&at)
+            })
+        });
+        self.emphasise(end, start.offset, &found)
     }
 
     /// Takes the delimiters of every one of `found` away and marks their words, as

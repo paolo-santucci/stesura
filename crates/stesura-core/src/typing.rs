@@ -14,7 +14,7 @@ mod quotes;
 mod sentences;
 
 pub(crate) use quotes::Habit;
-#[cfg(feature = "focus-mode")]
+#[cfg(any(feature = "focus-mode", feature = "vim-keys"))]
 pub(crate) use sentences::is_abbreviation;
 
 /// A space that does not break the line, as wide as a word space.

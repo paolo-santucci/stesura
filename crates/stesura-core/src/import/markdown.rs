@@ -381,7 +381,7 @@ fn is_ours(block: &Block) -> bool {
     }
     match block {
         Block::Paragraph(paragraph) => {
-            let mut special = paragraph.style() == ParagraphStyle::Flush;
+            let mut special = paragraph.style() != ParagraphStyle::Body;
             understood(paragraph.content(), &mut special) && special
         }
         Block::Verse(verse) => {

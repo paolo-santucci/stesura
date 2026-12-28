@@ -47,7 +47,7 @@
       "build-commands": [
         "rustc --version",
         "cargo --version",
-        "cargo build --frozen --release --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys",
+        "cargo build --frozen --release --features alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,read-aloud,vim-keys",
         "sh data/install.sh target/release/stesura /app"
       ],
       "sources": [

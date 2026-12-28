@@ -29,8 +29,9 @@
 use super::parse::parse_item_body;
 use super::{parse_body, parse_chapter, serialise_body, serialise_chapter};
 use crate::document::model::{
-    AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph,
-    ParagraphStyle, PlaceholderId, SectionId, SectionMark, SpanAttributes, UnknownBlock, Verse,
+    Alignment, AnchorId, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark,
+    Paragraph, ParagraphStyle, PlaceholderId, SectionId, SectionMark, SpanAttributes, UnknownBlock,
+    Verse,
 };
 use crate::storage::Library;
 use crate::testing::{
@@ -223,7 +224,7 @@ const MODELLED: &[(&str, &str)] = &[
     ("first_section_marker.md", "section:first-marked"),
     ("unmarked_break.md", "block:break-unmarked"),
     ("placeholder_empty.md", "inline:placeholder-empty"),
-    ("alignment.md", "inline:span"),
+    ("alignment.md", "block:aligned"),
     ("footnote.md", "inline:footnote"),
     ("litrpg_box.md", "block:litrpg"),
 ];
@@ -248,6 +249,7 @@ const REQUIRED_KINDS: &[&str] = &[
     "block:body",
     "block:verse",
     "block:flush",
+    "block:aligned",
     "block:litrpg",
     "block:break-marked",
     "block:break-unmarked",
@@ -277,6 +279,7 @@ const REQUIRED_ITEM_KINDS: &[&str] = &[
     "block:body",
     "block:verse",
     "block:flush",
+    "block:aligned",
     "block:litrpg",
     "block:unknown",
     "inline:text",
@@ -347,6 +350,7 @@ const TOKENS: &[&str] = &[
     "]",
     "]{.underline}",
     "]{.flush}",
+    "]{.center}",
     "[]{#p-",
     "[]{#a-",
     "*** {#s-",
@@ -420,6 +424,7 @@ fn kinds(body: &Body) -> BTreeSet<&'static str> {
                 found.insert(match paragraph.style() {
                     ParagraphStyle::Body => "block:body",
                     ParagraphStyle::Flush => "block:flush",
+                    ParagraphStyle::Aligned(_) => "block:aligned",
                 });
                 collect_inline_kinds(paragraph.content(), 0, &mut found);
             }
@@ -659,8 +664,12 @@ impl BodyGenerator<'_> {
         loop {
             match self.rng.below(12) {
                 0..=4 => {
-                    let style = match self.rng.below(3) {
+                    let style = match self.rng.below(4) {
                         0 => ParagraphStyle::Flush,
+                        1 => {
+                            let which = self.rng.below(Alignment::ALL.len());
+                            ParagraphStyle::Aligned(Alignment::ALL[which])
+                        }
                         _ => ParagraphStyle::Body,
                     };
                     let content = self.inlines(&[], false);
@@ -937,6 +946,7 @@ const TEXT_CONTEXTS: &[(Option<ParagraphStyle>, Option<Mark>)] = &[
     (Some(ParagraphStyle::Body), Some(Mark::Strike)),
     (None, None),
     (Some(ParagraphStyle::Flush), None),
+    (Some(ParagraphStyle::Aligned(Alignment::Center)), None),
 ];
 
 #[test]

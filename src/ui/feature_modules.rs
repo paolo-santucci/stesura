@@ -28,6 +28,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::footnotes::UI,
     #[cfg(feature = "poetry")]
     super::poetry::UI,
+    #[cfg(feature = "alignment-fonts")]
+    super::alignment::UI,
     #[cfg(feature = "goals")]
     super::goals::UI,
     #[cfg(feature = "litrpg")]

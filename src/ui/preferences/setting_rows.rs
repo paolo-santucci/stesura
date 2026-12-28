@@ -22,7 +22,7 @@ pub(in crate::ui) struct Setting<T> {
 impl<T: Copy + PartialEq> Setting<T> {
     /// Stores `chosen` unless it is in use already, and says in a toast why it could
     /// not. Returns the value in use after that.
-    fn choose(&self, chosen: T, show_toast: &ShowToast) -> T {
+    pub(super) fn choose(&self, chosen: T, show_toast: &ShowToast) -> T {
         if chosen != (self.current)() {
             if let Err(error) = (self.store)(chosen) {
                 let toast = adw::Toast::builder()

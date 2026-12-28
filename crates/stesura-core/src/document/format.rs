@@ -23,8 +23,8 @@
 
 use super::edit::{block_len, flatten, kind_block, Atom, BlockKind, Enclosing, Item, Wrapper};
 use super::model::{
-    Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph, ParagraphStyle,
-    Verse,
+    Alignment, Block, Body, ChapterDocument, Inline, LineEnding, LitrpgBox, Mark, Paragraph,
+    ParagraphStyle, Verse,
 };
 use crate::markdown::canonical_block;
 use crate::{Error, Result};
@@ -143,6 +143,46 @@ impl ChapterDocument {
         }
         match touched_extent {
             Some(restyled) => self.finished(next, restyled),
+            None => Ok(None),
+        }
+    }
+
+    /// The chapter with every paragraph `range` touches set to stand as `alignment`, or
+    /// as the book when it is `None`; the range restyled is the extent of those
+    /// paragraphs. `None` when nothing changes.
+    ///
+    /// Stanzas, LitRPG boxes and scene breaks have no alignment and stay as they are. A
+    /// flush paragraph gives up being flush for an alignment, and keeps it for `None`.
+    ///
+    /// # Errors
+    ///
+    /// As [`ChapterDocument::with_paragraph_style`].
+    pub(crate) fn with_alignment(
+        &self,
+        range: Range<usize>,
+        alignment: Option<Alignment>,
+    ) -> Result<Option<Restyled>> {
+        let mut blocks = self.body().blocks().to_vec();
+        let extents = extents(&blocks, &range)?;
+        let mut touched_extent: Option<Range<usize>> = None;
+        for (block, extent) in blocks.iter_mut().zip(&extents) {
+            let paragraph = match block {
+                Block::Paragraph(paragraph) if touches(extent, &range) => paragraph,
+                _ => continue,
+            };
+            if holds_unknown(paragraph.content()) {
+                return Err(Error::ProtectedContent);
+            }
+            let style = match (alignment, paragraph.style()) {
+                (Some(own), _) => ParagraphStyle::Aligned(own),
+                (None, ParagraphStyle::Aligned(_)) => ParagraphStyle::Body,
+                (None, kept) => kept,
+            };
+            *block = paragraph_of(style, paragraph.content().to_vec())?;
+            touched_extent = Some(joined(touched_extent, extent));
+        }
+        match touched_extent {
+            Some(restyled) => self.finished(blocks, restyled),
             None => Ok(None),
         }
     }
@@ -849,6 +889,23 @@ mod tests {
             document.mark_state(2..4, Mark::Strong).unwrap(),
             Some(false)
         );
+    }
+
+    #[test]
+    fn an_alignment_is_for_prose_and_takes_the_place_of_flush() {
+        let source = "a\n\n[b]{.flush}\n\n| c\n\n***\n\nd";
+        let original = chapter(source);
+        let all = 0..original.body().offsets().len();
+        let aligned = original.with_alignment(all.clone(), Some(Alignment::Right));
+        let aligned = restyled(&original, aligned);
+        assert_eq!(
+            serialise_chapter(&aligned),
+            "[a]{.right}\n\n[b]{.right}\n\n| c\n\n***\n\n[d]{.right}"
+        );
+        let back = restyled(&aligned, aligned.with_alignment(0..0, None));
+        assert!(serialise_chapter(&back).starts_with("a\n\n[b]{.right}"));
+        // Nothing to take away: a flush paragraph stays one.
+        assert!(original.with_alignment(all, None).unwrap().is_none());
     }
 
     #[test]

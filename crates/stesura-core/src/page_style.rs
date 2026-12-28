@@ -4,10 +4,60 @@
 //! These belong to the library, not to the computer: the page on the screen, the
 //! preview and the PDF read the same choice, so they show the same book.
 
+use std::borrow::Cow;
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
+
 use crate::page_format::PageFormat;
 
-/// The font of the body text. Stesura carries the files of each, so a book looks
-/// the same on every computer (design bible 4.3).
+/// The family name of a font that is installed on the computer.
+///
+/// The name is kept once for the life of the process, so that the settings stay plain
+/// values: an author chooses a handful of fonts at most.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InstalledFont(&'static str);
+
+/// The names in use, each once.
+static INSTALLED_NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+
+impl InstalledFont {
+    /// The font of the family `name`; `None` for a name that no list of fonts, style
+    /// sheet or settings file could hold: empty, very long, or with a comma, a quotation
+    /// mark, a backslash or a control character.
+    #[must_use]
+    pub fn new(name: &str) -> Option<Self> {
+        let name = name.trim();
+        let is_plain = |c: char| !c.is_control() && !matches!(c, ',' | '"' | '\\');
+        if name.is_empty() || name.len() > MAX_FAMILY_BYTES || !name.chars().all(is_plain) {
+            return None;
+        }
+        // The set only grows, so it is whole even after a panic of another holder.
+        let mut names = INSTALLED_NAMES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = names.get(name) {
+            return Some(Self(known));
+        }
+        let kept: &'static str = Box::leak(name.to_owned().into_boxed_str());
+        names.insert(kept);
+        Some(Self(kept))
+    }
+
+    /// The name of the family.
+    #[must_use]
+    pub fn family(self) -> &'static str {
+        self.0
+    }
+}
+
+/// The longest family name a setting keeps.
+const MAX_FAMILY_BYTES: usize = 128;
+/// What comes before the name of an installed font in a settings file.
+const INSTALLED_PREFIX: &str = "installed:";
+
+/// The font of the body text. Stesura carries the files of each but
+/// [`BodyFont::Installed`], so a book looks the same on every computer (design bible
+/// 4.3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BodyFont {
     #[default]
@@ -19,10 +69,13 @@ pub enum BodyFont {
     /// iA Writer Quattro, under the name its licence asks of a changed copy: see
     /// `data/fonts/README.md`.
     Quattro,
+    /// Another font of the computer (EDT-04). Where it is missing, the fonts that stand
+    /// in for a missing letter show the text.
+    Installed(InstalledFont),
 }
 
 impl BodyFont {
-    /// Every font, in the order the author sees them.
+    /// Every font Stesura carries, in the order the author sees them.
     pub const ALL: [Self; 6] = [
         Self::Gelasio,
         Self::TexGyrePagella,
@@ -34,21 +87,35 @@ impl BodyFont {
 
     /// The name of the font in a settings file. It never changes.
     #[must_use]
-    pub fn id(self) -> &'static str {
-        match self {
+    pub fn id(self) -> Cow<'static, str> {
+        Cow::Borrowed(match self {
+            Self::Installed(font) => {
+                return Cow::Owned(format!("{INSTALLED_PREFIX}{}", font.family()))
+            }
             Self::Gelasio => "gelasio",
             Self::TexGyrePagella => "tex-gyre-pagella",
             Self::LibreBaskerville => "libre-baskerville",
             Self::SourceSerif => "source-serif",
             Self::Jost => "jost",
             Self::Quattro => "quattro",
-        }
+        })
     }
 
     /// The font with this [`BodyFont::id`]; `None` for one this build does not have.
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
+        if let Some(family) = id.strip_prefix(INSTALLED_PREFIX) {
+            return InstalledFont::new(family).map(Self::Installed);
+        }
         Self::ALL.into_iter().find(|font| font.id() == id)
+    }
+
+    /// The font of the family `name` as the computer lists it: that of Stesura where it
+    /// carries one of that family. `None` as in [`InstalledFont::new`].
+    #[must_use]
+    pub fn of_family(name: &str) -> Option<Self> {
+        let own = Self::ALL.into_iter().find(|font| font.family() == name);
+        own.or_else(|| InstalledFont::new(name).map(Self::Installed))
     }
 
     /// The name the author reads. A proper name, the same in every language.
@@ -61,6 +128,7 @@ impl BodyFont {
             Self::SourceSerif => "Source Serif",
             Self::Jost => "Jost",
             Self::Quattro => "Quattro",
+            Self::Installed(font) => font.family(),
         }
     }
 
@@ -74,6 +142,7 @@ impl BodyFont {
             Self::SourceSerif => "Source Serif 4",
             Self::Jost => "Jost*",
             Self::Quattro => "Stesura Quattro",
+            Self::Installed(font) => font.family(),
         }
     }
 }
@@ -193,7 +262,7 @@ mod tests {
     #[test]
     fn every_font_and_every_initial_is_found_by_its_id() {
         for font in BodyFont::ALL {
-            assert_eq!(BodyFont::from_id(font.id()), Some(font));
+            assert_eq!(BodyFont::from_id(&font.id()), Some(font));
         }
         for cap in DropCap::ALL {
             assert_eq!(DropCap::from_id(cap.id()), Some(cap));
@@ -202,6 +271,19 @@ mod tests {
         assert_eq!(DropCap::from_id("comic"), None);
         assert_eq!(BodyFont::default(), BodyFont::Gelasio);
         assert_eq!(DropCap::default(), DropCap::Literary);
+    }
+
+    #[test]
+    fn a_font_of_the_computer_is_kept_by_its_family() {
+        let garamond = BodyFont::of_family("EB Garamond").unwrap();
+        assert_eq!(garamond.id(), "installed:EB Garamond");
+        assert_eq!(BodyFont::from_id("installed:EB Garamond"), Some(garamond));
+        assert_eq!(garamond.family(), "EB Garamond");
+        assert_eq!(BodyFont::of_family("Gelasio"), Some(BodyFont::Gelasio));
+        for name in ["", "  ", "A, B", "A\"B", "A\\B", "A\nB", &"a".repeat(129)] {
+            assert_eq!(BodyFont::of_family(name), None, "{name:?}");
+        }
+        assert_eq!(BodyFont::from_id("installed:"), None);
     }
 
     #[test]

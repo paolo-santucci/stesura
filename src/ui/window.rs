@@ -241,7 +241,11 @@ fn page_context(
     PageContext {
         store: store.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
-        has_focus_mode: Rc::new(move || features.enabled("focus-mode")),
+        has_focus_mode: {
+            let features = Rc::clone(&features);
+            Rc::new(move || features.enabled("focus-mode"))
+        },
+        has_other_fonts: Rc::new(move || features.enabled("alignment-fonts")),
     }
 }
 

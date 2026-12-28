@@ -6,6 +6,8 @@
 use crate::{Error, Result};
 use std::collections::{BTreeMap, HashSet};
 
+#[cfg(feature = "alignment-fonts")]
+mod alignment_fonts;
 #[cfg(feature = "cards")]
 mod cards;
 #[cfg(feature = "chapter-notes")]
@@ -38,6 +40,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     footnotes::DESCRIPTOR,
     #[cfg(feature = "poetry")]
     poetry::DESCRIPTOR,
+    #[cfg(feature = "alignment-fonts")]
+    alignment_fonts::DESCRIPTOR,
     #[cfg(feature = "goals")]
     goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
@@ -57,6 +61,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
 #[cfg(any(
+    feature = "alignment-fonts",
     feature = "chapter-notes",
     feature = "focus-mode",
     feature = "footnotes",

@@ -9,9 +9,9 @@
 
 use super::printed::stands_in_part;
 use super::publication::{ChapterHeading, Publication};
-use crate::document::model::{Block, Body, ChapterDocument, Inline, Mark, ParagraphStyle};
+use crate::document::model::{Alignment, Block, ChapterDocument, Inline, Mark, ParagraphStyle};
 use crate::page_kind::{ChapterKind, PageGroup};
-use crate::page_style::{initial, DropCap};
+use crate::page_style::{initial, BodyFont, DropCap};
 use std::sync::Arc;
 
 mod pieces;
@@ -24,6 +24,8 @@ const TEMPLATE: &str = include_str!("book.typ");
 pub struct Composition {
     source: String,
     kept: usize,
+    /// The body font is one of the computer, not one Stesura carries.
+    has_installed_font: bool,
 }
 
 impl Composition {
@@ -49,6 +51,7 @@ impl Composition {
                 literal(settings.body_font.family()),
             ),
             kept: 0,
+            has_installed_font: matches!(settings.body_font, BodyFont::Installed(_)),
         };
         if let Some((lang, region)) = typst_language(language) {
             composition.source.push_str(&format!(
@@ -103,7 +106,7 @@ impl Composition {
             } else {
                 DropCap::Off
             };
-            composition.body(chapter.body(), drop_cap);
+            composition.body(chapter, manuscript.alignment(), drop_cap);
             if is_centred {
                 composition.source.push_str("]\n");
             }
@@ -123,6 +126,12 @@ impl Composition {
         self.kept
     }
 
+    /// Whether the body font is one the author installed, whose files the compiler has to
+    /// be told of.
+    pub(super) fn has_installed_font(&self) -> bool {
+        self.has_installed_font
+    }
+
     /// Calls the `function` of the template that starts a page.
     fn open_page(&mut self, function: &str, heading: Option<&ChapterHeading>, options: &str) {
         let Some(heading) = heading else {
@@ -136,14 +145,14 @@ impl Composition {
         ));
     }
 
-    fn body(&mut self, body: &Body, drop_cap: DropCap) {
+    fn body(&mut self, chapter: &ChapterDocument, book: Alignment, drop_cap: DropCap) {
         // True until the first paragraph of the chapter or scene is written:
         // that one has no indent (bible 4.3, `type.body.indent`).
         let mut opens = true;
         // The initial until the first paragraph of prose of the chapter, which is
         // the only one that can have it (EDT-04).
         let mut drop_cap = drop_cap;
-        for block in body.blocks() {
+        for block in chapter.body().blocks() {
             match block {
                 Block::Paragraph(paragraph) => {
                     let content = self.inlines(paragraph.content());
@@ -151,15 +160,28 @@ impl Composition {
                     if content.is_empty() {
                         continue;
                     }
-                    let opening = opening(paragraph.content(), drop_cap);
+                    let alignment = paragraph.style().alignment_on(chapter.kind(), book);
+                    // Lines in the middle or at the right edge have no place for one.
+                    let opening = Some(paragraph.content())
+                        .filter(|_| alignment.takes_indent())
+                        .and_then(|content| opening(content, alignment, drop_cap));
                     drop_cap = DropCap::Off;
-                    let style = if opens || paragraph.style() == ParagraphStyle::Flush {
+                    let is_flush = opens || paragraph.style() == ParagraphStyle::Flush;
+                    // A centred page says so once, around all its text.
+                    let usual = ParagraphStyle::Flush.alignment_on(chapter.kind(), book);
+                    let style = if is_flush || !alignment.takes_indent() {
                         "flush"
                     } else {
                         "prose"
                     };
-                    self.source
-                        .push_str(&opening.unwrap_or_else(|| format!("#{style}[{content}]\n")));
+                    let stands = if alignment == usual {
+                        String::new()
+                    } else {
+                        format!("(to: \"{}\")", alignment.word())
+                    };
+                    self.source.push_str(
+                        &opening.unwrap_or_else(|| format!("#{style}{stands}[{content}]\n")),
+                    );
                     opens = false;
                 }
                 Block::Verse(verse) => {
@@ -230,7 +252,7 @@ impl Composition {
 
 /// The call that sets a paragraph with a large initial; `None` without one, and
 /// when the paragraph opens with something that cannot be one.
-fn opening(content: &[Inline], drop_cap: DropCap) -> Option<String> {
+fn opening(content: &[Inline], alignment: Alignment, drop_cap: DropCap) -> Option<String> {
     let family = drop_cap.family()?;
     let text = pieces::printed_text(content);
     let (before, letter) = initial(&text)?;
@@ -239,8 +261,13 @@ fn opening(content: &[Inline], drop_cap: DropCap) -> Option<String> {
         .iter()
         .map(|word| format!(", ([{}], [{}])", word.letters, word.space))
         .collect();
+    let ragged = if alignment == Alignment::Left {
+        ", to: \"left\""
+    } else {
+        ""
+    };
     Some(format!(
-        "#opening({}, {:.2}em, {}{words})\n",
+        "#opening({}, {:.2}em, {}{words}{ragged})\n",
         literal(family),
         drop_cap.overhang(letter),
         literal(&text[..before.len() + letter.len()]),
@@ -384,6 +411,42 @@ pub(super) mod tests {
              #verse([#\"Sei\"], [#\"sette\"])"
         );
         assert_eq!(composition.kept_passages(), 0);
+    }
+
+    #[test]
+    fn a_paragraph_says_where_it_stands_when_the_others_do_not() {
+        let mut book = crate::export::printed::tests::left_book();
+        book.settings.drop_cap = DropCap::Off;
+        let composition = Composition::new(&book);
+        let calls: Vec<&str> = generated(&composition).lines().collect();
+        assert!(
+            calls.contains(&"#flush(to: \"right\")[#\"Bea.\"]"),
+            "{calls:?}"
+        );
+        assert!(calls.contains(&"#flush[#\"Ada.\"]"), "{calls:?}");
+        assert_eq!(
+            calls[calls.len() - 5..],
+            [
+                "#flush(to: \"left\")[#\"Uno.\"]",
+                "#prose(to: \"left\")[#\"Due.\"]",
+                "#flush[#\"Tre.\"]",
+                "#prose[#\"Quattro.\"]",
+                "#flush(to: \"right\")[#\"Cinque.\"]",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_large_initial_follows_the_lines_beside_it() {
+        let mut book = crate::export::printed::tests::left_book();
+        assert!(Composition::new(&book).source().contains("(to: \"left\")"));
+        book.settings.drop_cap = DropCap::Literary;
+        let source = Composition::new(&book).source().to_owned();
+        assert!(source.contains("#opening("), "{source}");
+        assert!(source.contains(", to: \"left\")"), "{source}");
+        // Lines in the middle leave no room beside a letter.
+        book.manuscript = book.manuscript.aligned(Alignment::Center);
+        assert!(!Composition::new(&book).source().contains("#opening("));
     }
 
     #[test]

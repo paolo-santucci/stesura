@@ -25,23 +25,27 @@ use std::ops::Range;
 use gettextrs::gettext;
 use gtk::accessible::Property as AccessibleProperty;
 use gtk::prelude::*;
-use stesura_core::manuscript::{BlockKind, ChapterLayout, InlineAtom, PlaceholderId};
+use stesura_core::manuscript::{Alignment, BlockKind, ChapterLayout, InlineAtom, PlaceholderId};
 use stesura_core::page_kind::ChapterKind;
 use uuid::Uuid;
 
 use super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::footnote_marks;
 use super::format_tags::{
-    tag_spans, TagSpan, BOLD, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
-    LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
+    tag_spans, TagSpan, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC,
+    KEPT_INLINE, LITRPG, LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, RAGGED, RIGHT,
+    SCENE_BREAK, STRIKE, UNDERLINE,
 };
 
 /// Every tag name [`retag`] owns: it clears these over its region and applies
 /// them again from the layout.
-const OWNED_TAGS: [&str; 16] = [
+const OWNED_TAGS: [&str; 19] = [
     INDENT_NONE,
     INDENT,
     FLUSH,
+    CENTRED,
+    RIGHT,
+    RAGGED,
     POETRY,
     LITRPG,
     LITRPG_FIRST,
@@ -91,6 +95,7 @@ pub(super) struct ChapterPlan {
     pub(super) chapter: Uuid,
     pub(super) title: Option<String>,
     pub(super) kind: ChapterKind,
+    pub(super) alignment: Alignment,
     /// Book offset of the chapter's first scalar.
     pub(super) start: usize,
     /// The chapter's scalars, without the separator after it.
@@ -240,6 +245,7 @@ pub(super) fn plan_book(layouts: &[ChapterLayout]) -> BookPlan {
             chapter: layout.chapter,
             title: layout.title.clone(),
             kind: layout.kind,
+            alignment: layout.alignment,
             start,
             len: lengths[index],
             pieces,
@@ -398,6 +404,7 @@ pub(super) fn fill(target: &RenderTarget<'_>, layouts: &[ChapterLayout]) {
                 head: gtk::Label::new(chapter.title.as_deref()),
                 title: chapter.title.clone(),
                 kind: chapter.kind,
+                alignment: chapter.alignment,
             },
         ));
     }
@@ -560,6 +567,7 @@ mod tests {
 
     fn hand_layout(text: &str, blocks: Vec<BlockLayout>) -> ChapterLayout {
         ChapterLayout {
+            alignment: Alignment::default(),
             chapter: Uuid::nil(),
             kind: ChapterKind::Chapter,
             title: None,

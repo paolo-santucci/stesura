@@ -10,7 +10,7 @@
 
 use super::history::Step;
 use super::{ChangeReport, EditOutcome, EditingSession};
-use crate::document::model::{ChapterDocument, ParagraphStyle};
+use crate::document::model::{Alignment, ChapterDocument, ParagraphStyle};
 use crate::manuscript::{ChapterChange, Mark, Position};
 use crate::{Error, Result};
 use std::ops::Range;
@@ -54,6 +54,18 @@ pub enum FormatRequest {
         /// The look to apply.
         look: BlockLook,
     },
+    /// Every paragraph of prose the range touches stands as `alignment`, whatever the
+    /// book has. The alignment of the book itself is no choice of the paragraph, so it
+    /// takes an earlier one away (EDT-05). Stanzas, LitRPG boxes and scene breaks stay as
+    /// they are. An empty range touches the paragraph that holds it.
+    Align {
+        /// Start of the range.
+        start: Position,
+        /// End of the range, exclusive.
+        end: Position,
+        /// Where the lines stand.
+        alignment: Alignment,
+    },
 }
 
 /// A chapter of the live manuscript, the chapter that replaces it and the range
@@ -96,7 +108,8 @@ impl EditingSession {
     pub fn format(&mut self, request: FormatRequest) -> Result<EditOutcome> {
         let (start, end) = match request {
             FormatRequest::ToggleMark { start, end, .. }
-            | FormatRequest::SetLook { start, end, .. } => (start, end),
+            | FormatRequest::SetLook { start, end, .. }
+            | FormatRequest::Align { start, end, .. } => (start, end),
         };
         let parts = self.chapter_parts(start, end)?;
         let mut replacements: Vec<Replacement> = Vec::new();
@@ -132,6 +145,18 @@ impl EditingSession {
                         BlockLook::Litrpg => chapter.with_box(range.clone())?,
                     };
                     if let Some((document, restyled)) = changed {
+                        replacements.push((Arc::clone(chapter), document, restyled));
+                    }
+                }
+            }
+            FormatRequest::Align { alignment, .. } => {
+                for (chapter, range) in &parts {
+                    let usual =
+                        ParagraphStyle::Body.alignment_on(chapter.kind(), self.live.alignment());
+                    let own = (alignment != usual).then_some(alignment);
+                    if let Some((document, restyled)) =
+                        chapter.with_alignment(range.clone(), own)?
+                    {
                         replacements.push((Arc::clone(chapter), document, restyled));
                     }
                 }
@@ -280,6 +305,75 @@ mod tests {
             files,
             session,
         }
+    }
+
+    #[test]
+    fn a_paragraph_takes_an_alignment_and_gives_it_back_to_the_book() {
+        let mut rig = rig(&["uno\n\ndue"]);
+        let request = |rig: &Rig, alignment| FormatRequest::Align {
+            start: rig.at(0, 1),
+            end: rig.at(0, 1),
+            alignment,
+        };
+        let center = request(&rig, Alignment::Center);
+        assert!(matches!(
+            rig.session.format(center),
+            Ok(EditOutcome::Applied { .. })
+        ));
+        assert!(matches!(
+            rig.session.format(center),
+            Ok(EditOutcome::Unchanged)
+        ));
+        rig.session.flush_and_wait().unwrap();
+        let file = || fs::read_to_string(&rig.files[0]).unwrap();
+        assert_eq!(file(), "[uno]{.center}\n\ndue");
+        let justify = request(&rig, Alignment::Justify);
+        assert!(matches!(
+            rig.session.format(justify),
+            Ok(EditOutcome::Applied { .. })
+        ));
+        rig.session.flush_and_wait().unwrap();
+        assert_eq!(file(), "uno\n\ndue");
+        rig.session.undo().unwrap();
+        rig.session.flush_and_wait().unwrap();
+        assert_eq!(file(), "[uno]{.center}\n\ndue");
+    }
+
+    #[test]
+    fn the_alignment_of_the_book_is_one_undo_step_and_leaves_the_files_alone() {
+        use crate::editing_session::StructuralRequest;
+        let mut rig = rig(&["uno\n\n[due]{.right}\n\n[tre]{.flush}", "quattro"]);
+        let caret = Position {
+            chapter: rig.chapters[1],
+            offset: 3,
+        };
+        let request = StructuralRequest::Align {
+            caret,
+            alignment: Alignment::Left,
+        };
+        let step = rig.session.execute(request.clone()).unwrap().unwrap();
+        assert_eq!(step.caret, caret, "the author stays where they write");
+        assert!(rig.session.execute(request).unwrap().is_none());
+        let shown = |rig: &Rig| -> Vec<(Alignment, bool)> {
+            let layout = rig.session.manuscript().chapter_layout(rig.chapters[0]);
+            let layout = layout.unwrap();
+            let settings = layout
+                .blocks
+                .iter()
+                .map(|block| layout.prose_setting(block));
+            settings
+                .map(|set| set.map(|set| (set.alignment, set.is_indented)).unwrap())
+                .collect()
+        };
+        let (right, flush) = ((Alignment::Right, false), (Alignment::Justify, false));
+        assert_eq!(shown(&rig), [(Alignment::Left, false), right, flush]);
+        assert_eq!(
+            fs::read_to_string(&rig.files[0]).unwrap(),
+            "uno\n\n[due]{.right}\n\n[tre]{.flush}"
+        );
+        rig.session.undo().unwrap();
+        assert_eq!(shown(&rig), [(Alignment::Justify, false), right, flush]);
+        assert!(!rig.session.can_undo());
     }
 
     impl Rig {

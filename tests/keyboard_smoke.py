@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|vim-keys|cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|alignment-fonts|cards|chapter-notes|focus-mode|footnotes|goals|litrpg|more-exports|page-views|poetry|read-aloud|vim-keys|alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,read-aloud,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and

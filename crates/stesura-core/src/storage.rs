@@ -303,6 +303,7 @@ impl Library {
                 restart_numbering_by_part: false,
                 author: None,
                 cover_seed: None,
+                alignment: None,
             },
             chapters: vec![Chapter {
                 id: chapter_id,

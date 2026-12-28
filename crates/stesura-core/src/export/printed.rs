@@ -8,7 +8,9 @@
 //! The PDF does not pass here: `composition` sets it for a page of a given size.
 
 use super::publication::{ChapterHeading, Publication};
-use crate::document::model::{Block, Inline, Mark, Paragraph, ParagraphStyle};
+use crate::document::model::{
+    Alignment, Block, ChapterDocument, Inline, Mark, Paragraph, ParagraphStyle,
+};
 use crate::page_kind::ChapterKind;
 
 /// A piece of a line.
@@ -24,34 +26,6 @@ pub(super) enum Run {
     Kept(String),
 }
 
-/// Where the lines of a paragraph stand when the author chose it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Alignment {
-    Left,
-    Center,
-    Right,
-    Justify,
-}
-
-impl Alignment {
-    /// The word of the alignment in the file format and in a stylesheet.
-    pub(super) fn word(self) -> &'static str {
-        match self {
-            Self::Left => "left",
-            Self::Center => "center",
-            Self::Right => "right",
-            Self::Justify => "justify",
-        }
-    }
-
-    /// The alignment that the attributes of a span around a whole paragraph give.
-    fn from_attributes(attributes: &str) -> Option<Self> {
-        [Self::Left, Self::Center, Self::Right, Self::Justify]
-            .into_iter()
-            .find(|own| attributes.trim().strip_prefix('.') == Some(own.word()))
-    }
-}
-
 /// A piece of a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Piece {
@@ -59,8 +33,11 @@ pub(super) enum Piece {
         /// Whether its first line is moved in: not the first of a page or scene, and
         /// not one the author wants flush.
         is_indented: bool,
-        /// `None` follows the rest of the book.
+        /// `None` for a paragraph that stands as those of its page usually do:
+        /// justified, or in the middle of a dedication or an epigraph.
         alignment: Option<Alignment>,
+        /// The alignment was chosen for this paragraph and not for the book.
+        has_own_alignment: bool,
         runs: Vec<Run>,
     },
     /// The lines of a stanza.
@@ -111,7 +88,7 @@ pub(super) fn pages(publication: &Publication) -> Vec<Page> {
                 .map(|heading| heading.styled(publication.settings.headings))
                 .unwrap_or_default(),
             is_in_part: is_in_part && kind != ChapterKind::Part,
-            pieces: pieces(chapter.body().blocks(), &mut footnotes),
+            pieces: pieces(chapter, publication.manuscript.alignment(), &mut footnotes),
         };
         let has_heading = page.heading.number.is_some() || page.heading.title.is_some();
         if has_heading || !page.pieces.is_empty() || kind == ChapterKind::Contents {
@@ -153,13 +130,16 @@ pub(super) fn contents(pages: &[Page]) -> Vec<Entry<'_>> {
     entries
 }
 
-fn pieces(blocks: &[Block], footnotes: &mut usize) -> Vec<Piece> {
+fn pieces(chapter: &ChapterDocument, book: Alignment, footnotes: &mut usize) -> Vec<Piece> {
     let mut pieces = Vec::new();
     // True until the first paragraph of the page or scene: it has no indent.
     let mut opens = true;
-    for block in blocks {
+    for block in chapter.body().blocks() {
         let piece = match block {
-            Block::Paragraph(source) => paragraph(source, opens, footnotes),
+            Block::Paragraph(source) => {
+                let alignment = source.style().alignment_on(chapter.kind(), book);
+                paragraph(source, chapter.kind(), alignment, opens, footnotes)
+            }
             Block::Verse(verse) => {
                 let lines = verse.lines().iter().map(|line| runs(line, footnotes));
                 let lines: Vec<_> = lines.filter(|line| !is_blank(line)).collect();
@@ -182,17 +162,21 @@ fn pieces(blocks: &[Block], footnotes: &mut usize) -> Vec<Piece> {
     pieces
 }
 
-fn paragraph(source: &Paragraph, opens: bool, footnotes: &mut usize) -> Option<Piece> {
-    let alignment = match source.content() {
-        [Inline::Span(attributes, _)] => Alignment::from_attributes(attributes.as_str()),
-        _ => None,
-    };
+/// The paragraph `source` of a page of the kind `page`, whose lines stand as `alignment`.
+fn paragraph(
+    source: &Paragraph,
+    page: ChapterKind,
+    alignment: Alignment,
+    opens: bool,
+    footnotes: &mut usize,
+) -> Option<Piece> {
     let runs = runs(source.content(), footnotes);
-    let is_flush = source.style() == ParagraphStyle::Flush
-        || matches!(alignment, Some(Alignment::Center | Alignment::Right));
+    let has_own_alignment = matches!(source.style(), ParagraphStyle::Aligned(_));
+    let usual = ParagraphStyle::Flush.alignment_on(page, Alignment::default());
     (!is_blank(&runs)).then_some(Piece::Paragraph {
-        is_indented: !opens && !is_flush,
-        alignment,
+        is_indented: !opens && source.style() != ParagraphStyle::Flush && alignment.takes_indent(),
+        alignment: (has_own_alignment || alignment != usual).then_some(alignment),
+        has_own_alignment,
         runs,
     })
 }
@@ -392,6 +376,52 @@ pub(super) mod tests {
         })
         .collect();
         assert_eq!(indents, [false, true, false, false, false, true]);
+    }
+
+    /// A book of one chapter and an epigraph, with its prose at the left.
+    pub(in crate::export) fn left_book() -> Publication {
+        let source =
+            "Uno.\n\nDue.\n\n[Tre.]{.flush}\n\n[Quattro.]{.justify}\n\n[Cinque.]{.right}\n";
+        let mut book = publication(&[
+            (
+                ChapterKind::Epigraph,
+                heading(None, None),
+                "Ada.\n\n[Bea.]{.right}\n",
+            ),
+            (ChapterKind::Chapter, heading(Some("Uno"), None), source),
+        ]);
+        book.manuscript = book.manuscript.aligned(Alignment::Left);
+        book
+    }
+
+    #[test]
+    fn the_alignment_of_the_book_is_that_of_its_plain_prose() {
+        let set = |page: &Page| -> Vec<(Option<Alignment>, bool)> {
+            let pieces = page.pieces.iter().map(|piece| match piece {
+                Piece::Paragraph {
+                    alignment,
+                    is_indented,
+                    ..
+                } => (*alignment, *is_indented),
+                other => panic!("{other:?}"),
+            });
+            pieces.collect()
+        };
+        let pages = pages(&left_book());
+        assert_eq!(
+            set(&pages[0]),
+            [(None, false), (Some(Alignment::Right), false)]
+        );
+        assert_eq!(
+            set(&pages[1]),
+            [
+                (Some(Alignment::Left), false),
+                (Some(Alignment::Left), true),
+                (None, false),
+                (Some(Alignment::Justify), true),
+                (Some(Alignment::Right), false),
+            ]
+        );
     }
 
     #[test]

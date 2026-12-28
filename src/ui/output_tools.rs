@@ -64,7 +64,9 @@ pub(super) fn publication(editor: &BookEditor, scope: Scope) -> Option<Publicati
     Some(Publication {
         id,
         title: heading.bookmark.clone().unwrap_or(book.title),
-        manuscript: Manuscript::new(vec![chapters[index].as_ref().clone()]).ok()?,
+        manuscript: Manuscript::new(vec![chapters[index].as_ref().clone()])
+            .ok()?
+            .aligned(manuscript.alignment()),
         headings: vec![heading],
         has_title_page: false,
         ..book

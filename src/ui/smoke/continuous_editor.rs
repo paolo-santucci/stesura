@@ -370,12 +370,14 @@ pub(super) fn end_group(editor: &BookEditor) {
 
 /// Turns the module `feature` on or off, as its switch in Preferences does.
 #[cfg(any(
+    feature = "alignment-fonts",
     feature = "cards",
     feature = "chapter-notes",
     feature = "footnotes",
     feature = "litrpg",
     feature = "page-views",
     feature = "poetry",
+    feature = "read-aloud",
     feature = "vim-keys"
 ))]
 pub(super) fn switch_feature(rig: &Rig, editor: Option<&BookEditor>, feature: &str, on: bool) {

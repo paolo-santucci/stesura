@@ -4,11 +4,10 @@ use super::division::Spacing;
 use super::source::{plain_line, words_of, Align, Line, Look, Piece, Text};
 use crate::document::fragment::{collect_identifiers, with_fresh_identifiers};
 use crate::document::model::{
-    Block, Body, LineEnding, Paragraph, ParagraphStyle, SectionMark, SpanAttributes,
+    Alignment, Block, Body, LineEnding, Paragraph, ParagraphStyle, SectionMark,
 };
-use crate::document::styled::{paragraph, spanned_paragraph, stanza};
+use crate::document::styled::{paragraph, stanza};
 use crate::markdown::{parse_body, serialise_body};
-use crate::Result;
 use std::collections::HashSet;
 
 /// The body of `pieces`, as it reads once it is saved. Its placeholders and anchors
@@ -127,19 +126,12 @@ impl Writer {
 /// The paragraph of `line`. When its marks make no paragraph the format can hold, its
 /// words come without them.
 fn built(style: ParagraphStyle, align: Option<Align>, line: Line) -> Paragraph {
-    let attributes = align.and_then(|align| {
-        let name = match align {
-            Align::Center => ".center",
-            Align::Right => ".right",
-        };
-        SpanAttributes::new(name.to_owned())
-    });
-    let build = |line: Line| -> Result<Paragraph> {
-        match &attributes {
-            Some(attributes) => spanned_paragraph(attributes.clone(), line),
-            None => paragraph(style, line),
-        }
+    let style = match align {
+        Some(Align::Center) => ParagraphStyle::Aligned(Alignment::Center),
+        Some(Align::Right) => ParagraphStyle::Aligned(Alignment::Right),
+        None => style,
     };
+    let build = |line: Line| paragraph(style, line);
     let unmarked = |mut line: Line| {
         line.iter_mut().for_each(|styled| styled.marks.clear());
         line

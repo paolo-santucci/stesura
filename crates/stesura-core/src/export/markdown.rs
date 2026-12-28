@@ -60,8 +60,12 @@ fn piece(piece: &Piece) -> String {
     match piece {
         // The first line of a paragraph and its indent are a matter of the page.
         Piece::Paragraph {
-            alignment, runs, ..
+            alignment,
+            has_own_alignment,
+            runs,
+            ..
         } => {
+            let alignment = alignment.filter(|_| *has_own_alignment);
             let text = inline_source(&inlines(runs));
             alignment.map_or(text.clone(), |alignment| {
                 format!("[{text}]{{.{}}}", alignment.word())

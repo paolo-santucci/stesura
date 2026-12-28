@@ -37,6 +37,8 @@ mod page_views;
 #[cfg(feature = "poetry")]
 mod poetry;
 mod preferences;
+#[cfg(feature = "alignment-fonts")]
+mod prose_alignment;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
@@ -178,6 +180,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     page_views::run_all();
     #[cfg(feature = "focus-mode")]
     focus_mode::run_all();
+    #[cfg(feature = "alignment-fonts")]
+    prose_alignment::run_all();
     #[cfg(feature = "litrpg")]
     litrpg::run_all();
     #[cfg(feature = "vim-keys")]

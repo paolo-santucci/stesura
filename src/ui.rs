@@ -4,6 +4,8 @@
 
 mod about_dialog;
 mod accelerators;
+#[cfg(feature = "alignment-fonts")]
+mod alignment;
 mod app_actions;
 mod backup_settings;
 mod backups;

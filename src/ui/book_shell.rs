@@ -211,7 +211,7 @@ impl BookShell {
             });
             EditActions::install(editor, window, replay, commit_fields, field_takes)
         };
-        let chapter_actions = ChapterActions::install(window, editor, undo_toast, render);
+        let chapter_actions = ChapterActions::install(window, editor, undo_toast.clone(), render);
         let project = &editor.page().project;
         let chrome = Chrome {
             header: project.header().clone().upcast(),
@@ -251,7 +251,7 @@ impl BookShell {
         let device = looks.device().clone();
         hosts.aids.open(AidContext {
             text,
-            commands: BookCommands::new(editor),
+            commands: BookCommands::new(editor, undo_toast),
             window: window.clone(),
             looks,
             show_toast: Rc::clone(&show_toast),

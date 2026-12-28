@@ -46,6 +46,11 @@ description = "Native GNOME writing application"
 default = []
 # Test-only optional feature; never enabled in a shipped build.
 fixture = ["stesura-core/fixture"]
+# Alignment (EDT-05) and any installed font (EDT-04). Shipped, off until enabled; every
+# build shows both.
+alignment-fonts = ["stesura-core/alignment-fonts"]
+# Read Aloud and Look Up (LNG-07). Shipped, off until enabled.
+read-aloud = ["stesura-core/read-aloud"]
 # The Corkboard: chapters and sections as cards. Shipped, off until enabled.
 cards = ["stesura-core/cards"]
 # A notes page for each chapter. Shipped; on in the libraries that had it (OPT-01).

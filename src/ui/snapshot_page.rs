@@ -190,7 +190,9 @@ impl SnapshotPage {
     fn fill(&self, chapter: ChapterDocument, now: &Manuscript) -> Option<String> {
         let id = chapter.id();
         // One chapter is always a manuscript, and has a layout there.
-        let alone = Manuscript::new(vec![chapter]).ok()?;
+        let alone = Manuscript::new(vec![chapter])
+            .ok()?
+            .aligned(now.alignment());
         let layout = alone.chapter_layout(id).ok()?;
         let registry = RefCell::new(ChapterRegistry::new(ChapterTally::from_manuscript(&alone)));
         let target = RenderTarget {

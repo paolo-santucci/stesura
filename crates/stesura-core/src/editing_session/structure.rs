@@ -15,7 +15,7 @@ use super::failure::{FlushState, SessionError, StorageFailure};
 use super::history::Step;
 use super::outline::{section_moved, sketch_to_chapter};
 use super::{classify_failure, has_structure, step_of, BookSlot, EditingSession};
-use crate::document::model::{Body, ChapterDocument, SectionId};
+use crate::document::model::{Alignment, Body, ChapterDocument, SectionId};
 use crate::document::{ItemLists, NoteTarget};
 use crate::manuscript::{ChapterChange, Manuscript, Position, SectionPlace};
 use crate::page_kind::ChapterKind;
@@ -44,6 +44,12 @@ pub enum StructuralRequest {
     SetKind { chapter: Uuid, kind: ChapterKind },
     /// Number the chapters from 1 in each Part, or through the book (DOC-05).
     RestartNumbering { by_part: bool },
+    /// Set where the prose of the whole book stands (EDT-05), from the place `caret`,
+    /// where the author stays.
+    Align {
+        caret: Position,
+        alignment: Alignment,
+    },
     /// Delete a chapter. The last chapter of a book cannot be deleted.
     Delete { chapter: Uuid },
     /// Split a chapter at a scalar offset of its prose.
@@ -156,6 +162,9 @@ pub(super) fn prepare(
         }
         StructuralRequest::RestartNumbering { by_part } => Ok(StructuralCommand::Metadata(
             ChapterMetadataChange::restart_numbering(book, *by_part),
+        )),
+        StructuralRequest::Align { alignment, .. } => Ok(StructuralCommand::Metadata(
+            ChapterMetadataChange::align(book, *alignment),
         )),
         StructuralRequest::Delete { chapter } => {
             ChapterDeletion::prepare(book, *chapter).map(StructuralCommand::Delete)
@@ -467,6 +476,7 @@ fn request_carets(
         | StructuralRequest::SetKind { chapter, .. } => {
             Ok((start_of(*chapter), start_of(*chapter)))
         }
+        StructuralRequest::Align { caret, .. } => Ok((*caret, *caret)),
         StructuralRequest::RestartNumbering { .. } => {
             let first = start_of(live.chapters()[0].id());
             Ok((first, first))

@@ -6,10 +6,11 @@
 //! lines are open, because the file is for work: the page of the book is the PDF.
 
 use super::archive::Archive;
-use super::printed::{contents, pages, Alignment, Page, Piece, Run};
+use super::printed::{contents, pages, Page, Piece, Run};
 use super::process::ExportError;
 use super::publication::Publication;
 use super::xml::escape;
+use crate::document::model::Alignment;
 use crate::document::model::Mark;
 use crate::page_kind::{ChapterKind, PageGroup};
 
@@ -138,6 +139,7 @@ impl Text {
                 is_indented,
                 alignment,
                 runs,
+                ..
             } => {
                 let style = if kind.is_centred() {
                     "Centred"

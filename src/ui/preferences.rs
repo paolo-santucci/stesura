@@ -23,6 +23,8 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 pub(super) mod backup_group;
+mod body_font_row;
+mod choice_list;
 pub(super) mod features_page;
 pub(super) mod general_page;
 pub(super) mod page_page;

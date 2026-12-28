@@ -12,6 +12,7 @@ use crate::ui::look_store::LookStore;
 #[cfg(any(
     feature = "fixture",
     not(any(
+        feature = "alignment-fonts",
         feature = "cards",
         feature = "focus-mode",
         feature = "footnotes",
@@ -21,6 +22,7 @@ use crate::ui::look_store::LookStore;
         feature = "more-exports",
         feature = "page-views",
         feature = "poetry",
+        feature = "read-aloud",
         feature = "vim-keys"
     ))
 ))]
@@ -32,6 +34,7 @@ mod state;
 #[cfg(any(
     feature = "fixture",
     not(any(
+        feature = "alignment-fonts",
         feature = "cards",
         feature = "focus-mode",
         feature = "footnotes",
@@ -41,6 +44,7 @@ mod state;
         feature = "more-exports",
         feature = "page-views",
         feature = "poetry",
+        feature = "read-aloud",
         feature = "vim-keys"
     ))
 ))]
@@ -61,6 +65,7 @@ pub(super) fn run_all() {
     #[cfg(any(
         feature = "fixture",
         not(any(
+            feature = "alignment-fonts",
             feature = "cards",
             feature = "focus-mode",
             feature = "footnotes",
@@ -70,6 +75,7 @@ pub(super) fn run_all() {
             feature = "more-exports",
             feature = "page-views",
             feature = "poetry",
+            feature = "read-aloud",
             feature = "vim-keys"
         ))
     ))]
@@ -82,6 +88,7 @@ pub(super) fn run_all() {
     #[cfg(any(
         feature = "fixture",
         not(any(
+            feature = "alignment-fonts",
             feature = "cards",
             feature = "focus-mode",
             feature = "footnotes",
@@ -91,6 +98,7 @@ pub(super) fn run_all() {
             feature = "more-exports",
             feature = "page-views",
             feature = "poetry",
+            feature = "read-aloud",
             feature = "vim-keys"
         ))
     ))]

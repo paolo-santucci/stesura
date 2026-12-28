@@ -205,6 +205,11 @@ impl Typst {
         if let Some(fonts) = &self.fonts {
             command.arg("--font-path").arg(fonts);
         }
+        if book.has_installed_font() {
+            for fonts in fonts::installed_directories() {
+                command.arg("--font-path").arg(fonts);
+            }
+        }
         let mut child = command
             .args(options)
             .arg(&source)

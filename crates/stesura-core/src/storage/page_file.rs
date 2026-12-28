@@ -63,7 +63,7 @@ impl From<PageSettings> for PageFile {
         Self {
             schema_version: SCHEMA_VERSION,
             format: Some(settings.format.id().to_owned()),
-            body_font: Some(settings.body_font.id().to_owned()),
+            body_font: Some(settings.body_font.id().into_owned()),
             drop_cap: Some(settings.drop_cap.id().to_owned()),
             chapter_titles_only: settings.headings == HeadingStyle::TitleOnly,
         }
@@ -148,6 +148,10 @@ mod tests {
         choose(|page| page.format = PageFormat::In6x9);
         choose(|page| page.body_font = BodyFont::Jost);
         choose(|page| page.drop_cap = DropCap::SciFi);
+        choose(|page| page.body_font = BodyFont::of_family("EB Garamond").unwrap());
+        let kept = library.page_settings().unwrap().body_font;
+        assert_eq!(kept.family(), "EB Garamond");
+        choose(|page| page.body_font = BodyFont::Jost);
         let written = choose(|page| page.headings = HeadingStyle::TitleOnly);
         assert_eq!(library.page_settings().unwrap(), written);
         assert_eq!(

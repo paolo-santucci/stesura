@@ -88,6 +88,11 @@ Gtk.init()
 Gdk.Display.get_default().get_clipboard().set(sys.argv[1])
 GLib.MainLoop().run()
 """
+# "Align All Prose", Left, in the Format menu of mockup 58, and Body Font in mockup 59.
+ALIGN_ALL_LEFT = ("1170", "457")
+BODY_FONT = ("908", "235")
+# A font of the container that Stesura does not carry.
+INSTALLED_FONT = "DejaVu Serif"
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
@@ -172,6 +177,14 @@ QUEST = (
 )
 WITH_BOX = tuple((title, QUEST if title == "The Night Ferry" else prose) for title, prose in CHAPTERS)
 HARBOUR = "The harbour^[Rebuilt in 1931.] slept.^[Not for long.]\n\n"
+# The notice on the door of mockup 57, between the paragraphs of the chapter.
+NOTICE = (
+    "[PORTO ALTO SHIPPING OFFICE]{.center}\n\n[No passengers after nine]{.center}\n\n“You’ll miss it"
+)
+WITH_NOTICE = tuple(
+    (title, prose.split(BREAK)[0].replace("“You’ll miss it", NOTICE) + "\n" if title == "The Night Ferry" else prose)
+    for title, prose in CHAPTERS
+)
 WITH_FOOTNOTES = (
     ("The Harbour Office", HARBOUR + FILLER * 12),
     ("Salt and Paraffin", "Salt^[Sea salt, then.] was cheap.\n\n" + FILLER * 60),
@@ -811,6 +824,28 @@ def format_menu(book):
     press("F10", *["Down"] * 6, "Return", *["Down"] * 7)
 
 
+def in_format_menu(book):
+    """The Format menu with the caret in the centered paragraph of mockup 57."""
+    manuscript(False, False)
+    press(*["ctrl+Down"] * 3, "End")
+    press("F10", *["Down"] * 6, "Return")
+    rest_pointer()
+
+
+def all_prose_left(_book):
+    """All prose aligned left from the menu, as the toast says."""
+    manuscript(False, False)
+    press("F10", *["Down"] * 6, "Return")
+    click(ALIGN_ALL_LEFT, "1")
+    rest_pointer()
+
+
+def body_fonts(_book):
+    """The list of Body Font, with a font of the computer in use."""
+    preferences_page(1)
+    click(BODY_FONT, "1")
+
+
 def write(text):
     """Types `text` at the caret."""
     xdotool("type", "--clearmodifiers", "--delay", "30", text)
@@ -909,6 +944,9 @@ STATES = {
     "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
+    "57": in_format_menu,
+    "58": all_prose_left,
+    "59": body_fonts,
 }
 
 
@@ -955,6 +993,8 @@ FOOTNOTES = "35"
 # The mockups of LitRPG boxes and of the Vim keys.
 LITRPG = ("36", "37")
 VIM = ("38", "39", "46", "47")
+# The mockups of the alignment and of the other fonts.
+ALIGNMENT = ("57", "58", "59")
 # The mockup with More Exports, and the format of the last export.
 MORE_EXPORTS = "56"
 # The mockups of Import Chapters….
@@ -969,6 +1009,7 @@ MODULES = {
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
+    **dict.fromkeys(ALIGNMENT, ("goals", "poetry", "alignment-fonts")),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
 }
@@ -998,6 +1039,7 @@ def capture(number, binary, output, display, framebuffer):
         documents = Path(home) / "Documents"
         footnotes = number == FOOTNOTES or number.startswith("footnotes")
         chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
+        chapters = WITH_NOTICE if number == "57" else chapters
         book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
@@ -1013,6 +1055,10 @@ def capture(number, binary, output, display, framebuffer):
             for title, _, words in SHELF[:1] if number in SHELVES else ():
                 goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
             seed_goals(library, goals)
+        if number == "59":
+            (library / "page.toml").write_text(
+                f'schema_version = 1\nbody_font = "installed:{INSTALLED_FONT}"\n', encoding="utf-8"
+            )
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -1062,7 +1108,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
+        help="a build with --features alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,read-aloud,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

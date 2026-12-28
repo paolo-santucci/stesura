@@ -30,6 +30,28 @@ pub fn directory() -> Option<PathBuf> {
         .find_map(|folder| folder.canonicalize().ok())
 }
 
+/// The folders of the fonts of the author and, inside the Flatpak, of those of the
+/// computer: the ones the Typst compiler does not find by itself, because it runs without
+/// the settings of the author. Only those that exist.
+#[must_use]
+pub fn installed_directories() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let data = data.or_else(|| Some(home.as_ref()?.join(".local/share")));
+    let own = [
+        data.map(|data| data.join("fonts")),
+        home.map(|home| home.join(".fonts")),
+    ];
+    // Where Flatpak shows the fonts of the computer to every application.
+    let shown =
+        ["fonts", "local-fonts", "user-fonts"].map(|name| Path::new("/run/host").join(name));
+    own.into_iter()
+        .flatten()
+        .chain(shown)
+        .filter(|folder| folder.is_absolute() && folder.is_dir())
+        .collect()
+}
+
 /// The font files in the folders of `directory`, one level deep, in the order of
 /// their paths.
 ///

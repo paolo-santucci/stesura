@@ -10,8 +10,8 @@ use super::inline::parse_inline;
 use super::litrpg;
 use super::segments::segments;
 use crate::document::model::{
-    Block, Body, ChapterDocument, LineEnding, LitrpgBox, Paragraph, ParagraphStyle, SectionId,
-    SectionMark, UnknownBlock, Verse,
+    Alignment, Block, Body, ChapterDocument, LineEnding, LitrpgBox, Paragraph, ParagraphStyle,
+    SectionId, SectionMark, UnknownBlock, Verse,
 };
 use uuid::Uuid;
 
@@ -196,8 +196,8 @@ fn classify(segment: &str, sections: bool) -> Shape<'_> {
         };
     }
     // Rule 5.
-    if let Some(inner) = flush_inner(segment) {
-        return Shape::Paragraph(ParagraphStyle::Flush, inner);
+    if let Some((style, inner)) = styled_paragraph(segment) {
+        return Shape::Paragraph(style, inner);
     }
     // Rule 6.
     Shape::Paragraph(ParagraphStyle::Body, segment)
@@ -321,11 +321,22 @@ fn starts_definition(segment: &str) -> bool {
     false
 }
 
-/// The inline source of a `[...]{.flush}` segment, only when the opening bracket
-/// closes at the final `]`: a span followed by more text, or two spans, is not a
-/// flush paragraph.
-fn flush_inner(segment: &str) -> Option<&str> {
-    let inner = segment.strip_suffix("]{.flush}")?.strip_prefix('[')?;
+/// The style and the inline source of a `[...]{.flush}` segment, or of one with an
+/// alignment in the place of `flush`.
+///
+/// Only when the opening bracket closes at the final `]`: a span followed by more
+/// text, or two spans, is not a paragraph of its own style.
+fn styled_paragraph(segment: &str) -> Option<(ParagraphStyle, &str)> {
+    let (rest, word) = segment.strip_suffix('}')?.rsplit_once("]{.")?;
+    let style = match word {
+        "flush" => ParagraphStyle::Flush,
+        word => ParagraphStyle::Aligned(Alignment::from_word(word)?),
+    };
+    Some((style, spanned(rest.strip_prefix('[')?)?))
+}
+
+/// `inner` when no bracket in it closes the span it stands in.
+fn spanned(inner: &str) -> Option<&str> {
     // Depth of brackets opened inside; a ']' at depth 0 would close the outer span early.
     let mut depth = 0usize;
     let mut chars = inner.chars();
@@ -770,6 +781,32 @@ mod tests {
                 vec![Inline::Marked(Mark::Emphasis, vec![text("e")])]
             )]
         );
+    }
+
+    #[test]
+    fn an_alignment_around_the_whole_paragraph_is_its_style() {
+        for alignment in Alignment::ALL {
+            let source = format!("[a *b*]{{.{}}}", alignment.word());
+            let body = parse_body(&source);
+            let [Block::Paragraph(paragraph)] = body.blocks() else {
+                panic!("{body:?}");
+            };
+            assert_eq!(paragraph.style(), ParagraphStyle::Aligned(alignment));
+            assert_eq!(body.visible_text(), "a b");
+            assert_eq!(serialise_body(&body), source);
+        }
+    }
+
+    #[test]
+    fn an_alignment_around_a_part_stays_a_span_of_the_text() {
+        for source in ["[a]{.center} b", "[a]{.center}[b]{.right}", "[a]{.middle}"] {
+            let body = parse_body(source);
+            let [Block::Paragraph(paragraph)] = body.blocks() else {
+                panic!("{body:?}");
+            };
+            assert_eq!(paragraph.style(), ParagraphStyle::Body, "{source}");
+            assert_eq!(serialise_body(&body), source);
+        }
     }
 
     #[test]

@@ -4,10 +4,10 @@
 
 use super::journal::record::{FileWrite, Intent, OperationKind};
 use super::*;
-use crate::document::model::ChapterDocument;
+use crate::document::model::{Alignment, ChapterDocument};
 
 /// A book-bound, reversible change of the titles, the kinds, the order or the
-/// numbering of the chapters.
+/// numbering of the chapters, or of the alignment of the prose.
 ///
 /// This is a command primitive, not a persistent or unified Undo history.
 /// Apply and revert preserve later saved prose for the same chapter IDs.
@@ -92,6 +92,18 @@ impl ChapterMetadataChange {
         }
     }
 
+    /// Prepare a change of where the prose of the book stands (EDT-05), without touching
+    /// storage. The alignment every book starts with is not written.
+    #[must_use]
+    pub fn align(book: &OpenedBook, alignment: Alignment) -> Self {
+        let mut after = book.manifest.clone();
+        after.book.alignment = (alignment != Alignment::default()).then_some(alignment);
+        Self {
+            before: book.manifest.clone(),
+            after,
+        }
+    }
+
     /// Apply or redo the prepared command.
     ///
     /// # Errors
@@ -130,16 +142,18 @@ impl ChapterMetadataChange {
 ///   manifest text.
 /// - [`Error::InvalidStructuralEdit`]: `after` is not a metadata change of
 ///   this book: another book record, or a chapter set that differs from the
-///   book's. Only the titles, the kinds, the order and the numbering may differ.
+///   book's. Only the titles, the kinds, the order, the numbering and the
+///   alignment may differ.
 /// - [`Error::Serialization`]: the manifest cannot be written as TOML.
 pub(in crate::storage) fn metadata_intent(
     book: &OpenedBook,
     after: &Manifest,
 ) -> Result<Option<Intent>> {
     after.validate()?;
-    // Of the book itself, only the numbering is changed this way.
+    // Of the book itself, only the numbering and the alignment are changed this way.
     let mut record = book.manifest.book.clone();
     record.restart_numbering_by_part = after.book.restart_numbering_by_part;
+    record.alignment = after.book.alignment;
     if after.book != record || after.chapters.len() != book.manifest.chapters.len() {
         return Err(Error::InvalidStructuralEdit);
     }
@@ -321,6 +335,23 @@ mod tests {
         assert!(stored(&library).restart_numbering_by_part);
         change.revert(&library, &mut book).unwrap();
         assert!(!stored(&library).restart_numbering_by_part);
+    }
+
+    #[test]
+    fn the_alignment_of_the_book_is_stored_and_reversible() {
+        let (_root, library, mut book) = loaded();
+        let id = book.manifest.book.id;
+        let stored = |library: &Library| library.load(id).unwrap().manifest.book.alignment;
+        let left = ChapterMetadataChange::align(&book, Alignment::Left);
+        left.apply(&library, &mut book).unwrap();
+        assert_eq!(stored(&library), Some(Alignment::Left));
+        // The one a book starts with leaves no key behind.
+        let justified = ChapterMetadataChange::align(&book, Alignment::Justify);
+        justified.apply(&library, &mut book).unwrap();
+        assert_eq!(stored(&library), None);
+        justified.revert(&library, &mut book).unwrap();
+        left.revert(&library, &mut book).unwrap();
+        assert_eq!(stored(&library), None);
     }
 
     #[test]

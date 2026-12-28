@@ -808,6 +808,7 @@ mod tests {
             opens_section: false,
         };
         let layout = ChapterLayout {
+            alignment: stesura_core::manuscript::Alignment::default(),
             chapter: Uuid::nil(),
             kind: ChapterKind::Chapter,
             title: None,

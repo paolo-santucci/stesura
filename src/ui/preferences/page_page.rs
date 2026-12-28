@@ -10,8 +10,9 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use stesura_core::page_format::PageFormat;
 use stesura_core::page_look::{FocusUnit, PageLook, PageProfile, PageWidth, TextSize};
-use stesura_core::page_style::{BodyFont, DropCap, HeadingStyle, PageSettings};
+use stesura_core::page_style::{DropCap, HeadingStyle, PageSettings};
 
+use super::body_font_row::body_font_row;
 use super::setting_rows::{choice_row, switch_row, Setting, ShowToast};
 use crate::ui::error_text;
 use crate::ui::look;
@@ -23,6 +24,8 @@ pub(in crate::ui) struct PageContext {
     pub(in crate::ui) show_toast: ShowToast,
     /// Whether Focus Mode is on in the Features page: its settings show only then.
     pub(in crate::ui) has_focus_mode: Rc<dyn Fn() -> bool>,
+    /// Whether Alignment and Other Fonts is on: the list of fonts then goes on.
+    pub(in crate::ui) has_other_fonts: Rc<dyn Fn() -> bool>,
 }
 
 impl PageContext {
@@ -117,14 +120,13 @@ fn look_group(context: &PageContext) -> adw::PreferencesGroup {
         toast,
     );
     profile.set_subtitle(&gettext("Follows the system style unless you choose one"));
-    let font = choice_row(
-        &gettext("Body Font"),
-        BodyFont::ALL.map(|it| (it, it.name().to_owned())).into(),
+    let font = body_font_row(
         context.library(
             || look::current().library.body_font,
             |page, it| page.body_font = it,
         ),
         toast,
+        Rc::clone(&context.has_other_fonts),
     );
     let drop_cap = choice_row(
         &gettext("Drop Cap"),

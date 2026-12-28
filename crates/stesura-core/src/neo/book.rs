@@ -228,6 +228,7 @@ pub(super) fn read(
                 == Some(&Value::Bool(true)),
             author: author(&source.meta, "author"),
             cover_seed: None,
+            alignment: None,
         },
         chapters,
     };

@@ -7,5 +7,6 @@
 
 pub mod counts;
 pub mod layout;
+pub(crate) mod printed;
 pub mod suggest;
 pub(crate) mod typing;

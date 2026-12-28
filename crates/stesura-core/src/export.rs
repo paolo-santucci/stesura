@@ -21,6 +21,7 @@ mod destination;
 mod document;
 mod docx;
 mod epub;
+mod fdx;
 #[cfg(feature = "more-exports")]
 mod html;
 #[cfg(feature = "more-exports")]
@@ -29,6 +30,7 @@ mod markup;
 mod printed;
 mod process;
 mod publication;
+mod script;
 #[cfg(feature = "more-exports")]
 mod text;
 mod xml;
@@ -38,3 +40,4 @@ pub use destination::Destination;
 pub use document::DocumentFormat;
 pub use process::{CancelFlag, ExportError, RenderedPages, Typst};
 pub use publication::{ChapterHeading, Publication};
+pub use script::{ScriptFormat, ScriptPublication};

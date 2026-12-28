@@ -6,7 +6,8 @@
 use std::fmt;
 
 use super::layout::{ScriptPages, ScriptParagraph, ScriptRow, PAGE_LINES};
-use crate::document::model::{Block, Body, Inline};
+use super::printed::printed;
+use crate::document::model::Body;
 use crate::page_style::ScriptStyle;
 
 /// Eighths of a page.
@@ -72,29 +73,10 @@ impl ScriptCounts {
 /// and without what the Fountain file keeps but no page shows.
 #[must_use]
 pub fn paragraphs_of(body: &Body) -> Vec<ScriptParagraph> {
-    let paragraph = |block: &Block| {
-        let Block::Paragraph(paragraph) = block else {
-            return None;
-        };
-        let mut text = String::new();
-        printed(paragraph.content(), &mut text);
-        Some(ScriptParagraph::new(paragraph.element()?, text))
-    };
-    body.blocks().iter().filter_map(paragraph).collect()
-}
-
-/// Adds the words of `content` that are printed to `text`.
-fn printed(content: &[Inline], text: &mut String) {
-    for inline in content {
-        match inline {
-            Inline::Text(own) => text.push_str(own),
-            Inline::Marked(_, children) | Inline::Span(_, children) => printed(children, text),
-            Inline::Placeholder { .. }
-            | Inline::Anchor(_)
-            | Inline::Footnote(_)
-            | Inline::Unknown(_) => {}
-        }
-    }
+    let printed = printed(body).into_iter();
+    printed
+        .map(|own| ScriptParagraph::new(own.element, own.text()))
+        .collect()
 }
 
 #[cfg(test)]

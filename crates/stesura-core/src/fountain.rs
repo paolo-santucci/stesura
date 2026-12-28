@@ -28,6 +28,7 @@ mod inline;
 mod line;
 mod note;
 mod parse;
+mod published;
 #[cfg(test)]
 mod tests;
 mod write;
@@ -36,4 +37,5 @@ pub(crate) use crate::document::script::canonical_paragraph;
 pub use line::{is_capitals, is_heading, is_parenthetical, is_transition, place_in};
 pub(crate) use parse::is_title_entry;
 pub use parse::parse;
+pub use published::published;
 pub use write::{write, Identities};

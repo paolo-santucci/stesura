@@ -22,8 +22,12 @@ pub(super) struct ModuleUi {
 pub(super) const MODULES: &[ModuleUi] = &[
     #[cfg(feature = "cards")]
     super::cards::UI,
+    #[cfg(feature = "chapter-notes")]
+    super::chapter_notes::UI,
     #[cfg(feature = "footnotes")]
     super::footnotes::UI,
+    #[cfg(feature = "poetry")]
+    super::poetry::UI,
     #[cfg(feature = "goals")]
     super::goals::UI,
     #[cfg(feature = "page-views")]

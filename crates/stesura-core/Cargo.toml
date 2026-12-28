@@ -12,6 +12,11 @@ default = []
 fixture = []
 # The Corkboard: chapters and sections as cards.
 cards = []
+# Chapter Notes Pages: only the entry of the Features page; every build reads and
+# keeps the notes.
+chapter-notes = []
+# Poetry: only the entry of the Features page; every build reads and shows verse.
+poetry = []
 # Goals and sprints: only the entry of the Features page; the counting and the files
 # are always there, so that an import can fill them.
 goals = []

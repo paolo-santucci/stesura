@@ -2,7 +2,8 @@
 //! (NOT-01, bible 6.7, mockup 14).
 //!
 //! The Notes view shows one page of notes: that of the caret's chapter, which it
-//! follows, or that of the book. Every note is an editor of its own, whose text
+//! follows, or that of the book. A chapter has a page while a module offers one for each,
+//! and while it has notes: notes already written are never out of reach (OPT-03). Every note is an editor of its own, whose text
 //! goes to the session letter by letter: notes share the Undo history of the
 //! manuscript and are saved with it. A note starts with its first letter and
 //! goes with its last, so there is nothing to create or delete.
@@ -64,6 +65,9 @@ pub(super) struct NoteTools {
     book_page: Cell<bool>,
     /// The caret's chapter when the page was last brought up to date.
     chapter: Cell<Uuid>,
+    /// The chapter whose page is on screen. It stays there when its last letter goes,
+    /// also without the module, until the author leaves it.
+    open_page: Cell<Option<Uuid>>,
     outline: Rc<NotePopover>,
 }
 
@@ -119,6 +123,7 @@ impl NoteTools {
             shown: RefCell::new(None),
             book_page: Cell::new(false),
             chapter: Cell::new(editor.shown_chapter()),
+            open_page: Cell::new(None),
             outline: NotePopover::new(editor.page().book_pane.widget(), None),
         });
         this.connect(editor);
@@ -132,6 +137,18 @@ impl NoteTools {
         self.toggle.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.book_page.set(!this.book_page.get());
+                this.open_page.set(None);
+                this.refresh();
+                // The button goes when the chapter has no page to come back to.
+                if !this.toggle.is_visible() {
+                    this.focus();
+                }
+            }
+        });
+        let weak = Rc::downgrade(self);
+        editor.page().hosts.note_pages.connect_offers(move || {
+            if let Some(this) = weak.upgrade() {
+                this.open_page.set(None);
                 this.refresh();
             }
         });
@@ -220,15 +237,28 @@ impl NoteTools {
             NoteTarget::Chapter(chapter) => Some(chapter),
             NoteTarget::Book => None,
             // A note on a section or an anchor is on the page that shows it now.
-            NoteTarget::Section(_) | NoteTarget::Anchor(_) => self.page(),
+            NoteTarget::Section(_) | NoteTarget::Anchor(_) => {
+                self.shown.borrow().as_ref().and_then(|shown| shown.page)
+            }
         };
         self.show_page(page);
         self.place_caret(place.note, place.offset);
     }
 
     /// The page on screen: a chapter, or `None` for the book.
-    fn page(&self) -> Option<Uuid> {
-        (!self.book_page.get()).then(|| self.chapter.get())
+    fn page(&self, editor: &BookEditor) -> Option<Uuid> {
+        let chapter = self.chapter.get();
+        (!self.book_page.get() && self.has_page(editor, chapter)).then_some(chapter)
+    }
+
+    /// Whether the view has a page for `chapter`.
+    fn has_page(&self, editor: &BookEditor, chapter: Uuid) -> bool {
+        let is_offered = !editor.page().hosts.note_pages.ids().is_empty();
+        let has_notes = || {
+            let session = editor.session().borrow();
+            !session.manuscript().page_notes(Some(chapter)).is_empty()
+        };
+        is_offered || self.open_page.get() == Some(chapter) || has_notes()
     }
 
     /// Shows the notes of a chapter, moving the caret there, or of the book.
@@ -240,6 +270,7 @@ impl NoteTools {
             editor.place_in_chapter(chapter);
         }
         self.book_page.set(page.is_none());
+        self.open_page.set(page);
         self.refresh();
         editor.page().hosts.views.show(NOTES);
         self.focus();
@@ -277,8 +308,12 @@ impl NoteTools {
         let caret = editor.shown_chapter();
         if self.chapter.replace(caret) != caret {
             self.book_page.set(false);
+            // The page asked for stays; the one the caret left does not.
+            let open_page = self.open_page.get();
+            self.open_page.set(open_page.filter(|open| *open == caret));
         }
-        let page = self.page();
+        let page = self.page(&editor);
+        self.open_page.set(page);
         self.show_heading(&editor, page);
 
         let (items, slots, texts) = {
@@ -341,6 +376,8 @@ impl NoteTools {
             None => gettext("Show Chapter Notes"),
         };
         self.toggle.set_label(&other);
+        self.toggle
+            .set_visible(page.is_some() || self.has_page(editor, caret));
     }
 
     fn build_editors(self: &Rc<Self>, slots: &[NoteSlot]) {

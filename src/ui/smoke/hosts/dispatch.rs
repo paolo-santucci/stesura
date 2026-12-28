@@ -37,6 +37,8 @@ fn hosts() -> BookHosts {
         faces: OfferHost::new(),
         sections: OfferHost::new(),
         footnotes: OfferHost::new(),
+        looks: OfferHost::new(),
+        note_pages: OfferHost::new(),
         aids: AidHost::default(),
         status: StatusHost::default(),
     }

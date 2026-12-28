@@ -16,7 +16,7 @@ book without Stesura.
 
 ```text
 <library>/
-  library.toml          the optional features that are on
+  library.toml          the optional features, on or off
   shelves.toml          the shelves, their books in order, and the name on new books
   page.toml             the size of the page
   goals.toml            how many words you want to write on a day
@@ -31,6 +31,12 @@ documents. Everything except `books/` is optional. `shelves.toml` has
 in order, with its `id`, its `name` (missing for the first shelf until you name it) and
 `books`, the identifiers in order. A book that no shelf names is on the first shelf, so
 a book folder that you copy in by hand appears by itself.
+
+`library.toml` has `schema_version = 1` and a `[features]` table with `true` or `false` for
+each optional feature you have switched. Poetry and Chapter Notes Pages were part of every
+book before they had a switch: the first time a version with the switch opens a library, it
+writes `true` for them if the library was in use before, and `false` if it is new. A feature
+that is off changes nothing in the books: verse stays verse, and written notes stay.
 
 `goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
 daily goal.

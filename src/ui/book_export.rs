@@ -18,6 +18,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
 use stesura_core::export::{CancelFlag, Destination, ExportError, Typst};
+use stesura_core::page_kind::ChapterKind;
 use stesura_core::storage::{DeviceSettings, Library};
 
 use super::book_editor::BookEditor;
@@ -27,8 +28,8 @@ use super::export_dialog::{Choice, Offers, Pages};
 use super::export_format::{ExportFormat, FormatItem};
 use super::export_job::{Done, Job, Place, Run, Work};
 use super::export_page::PageContext;
-use super::output_tools::{publication, Scope};
-use super::{chapter_label, export_dialog, export_file, output_text};
+use super::output_tools::{Printable, Scope};
+use super::{chapter_label, export_dialog, export_file, output_text, script_export};
 
 /// Distance of the progress from the bottom of the desk, over the corner status.
 const PROGRESS_BOTTOM: i32 = 3 * DESK_LABEL_MARGIN;
@@ -154,7 +155,10 @@ impl BookExport {
         };
         let manuscript = session.manuscript();
         let mut chapters = manuscript.chapters().iter();
-        let is_story = chapters.any(|own| own.id() == chapter && own.kind().tells_story());
+        let is_story = chapters.any(|own| {
+            let kind = own.kind();
+            own.id() == chapter && kind.tells_story() && kind != ChapterKind::Screenplay
+        });
         let has_text = manuscript.chapter_len(chapter).is_ok_and(|len| len > 0);
         self.actions
             .chapter
@@ -192,21 +196,27 @@ impl BookExport {
         };
         let last = export_file::remembered(&self.device);
         let hosts = &editor.page().hosts;
-        // An agent and a printer get the whole book.
+        let is_script = is_script(&editor);
+        let formats = if is_script {
+            script_export::formats(self.typst.is_some())
+        } else {
+            hosts.formats.items()
+        };
+        // An agent and a printer get the whole book, and it is a book of prose.
         let pages = match scope {
-            Scope::Book => Some(Pages {
+            Scope::Book if !is_script => Some(Pages {
                 items: hosts.export_pages.items(),
                 context: self.page_context(&editor),
             }),
-            Scope::Chapter(_) => None,
+            Scope::Book | Scope::Chapter(_) => None,
         };
         let offers = Offers {
-            formats: &hosts.formats.items(),
+            formats: &formats,
             last: last.format.as_deref(),
             pages,
         };
         let weak = Rc::downgrade(self);
-        let title = action_title(scope);
+        let title = action_title(scope, is_script);
         let dialog = export_dialog::build(&title, &subject, offers, move |choice| {
             let Some(this) = weak.upgrade() else {
                 return;
@@ -269,7 +279,7 @@ impl BookExport {
                 format,
             ),
             start: Box::new(move |editor, path| {
-                let text = publication(editor, scope)
+                let text = Printable::of(editor, scope)
                     .ok_or_else(|| gettext("This chapter is no longer in the book."))?;
                 let cover = Self::cover(editor, scope, kind);
                 let destination = Destination::chosen(path.to_path_buf());
@@ -297,7 +307,8 @@ impl BookExport {
         }
         let weak = Rc::downgrade(self);
         let own = Rc::clone(&job);
-        let title = action_title(job.scope);
+        let is_script = self.editor.upgrade().is_some_and(|own| is_script(&own));
+        let title = action_title(job.scope, is_script);
         export_file::choose(&window, &title, &job.place, &self.device, move |chosen| {
             let Some(this) = weak.upgrade() else {
                 return;
@@ -474,9 +485,14 @@ impl BookExport {
     }
 }
 
+fn is_script(editor: &BookEditor) -> bool {
+    editor.session().borrow().manuscript().is_screenplay()
+}
+
 /// The title of the dialog and of the file chooser.
-fn action_title(scope: Scope) -> String {
+pub(super) fn action_title(scope: Scope, is_script: bool) -> String {
     match scope {
+        Scope::Book if is_script => gettext("Export Screenplay"),
         Scope::Book => gettext("Export Book"),
         Scope::Chapter(_) => gettext("Export Chapter"),
     }

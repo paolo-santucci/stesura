@@ -1,17 +1,13 @@
 //! The spelling of a LitRPG box: a fenced code block with the class `litrpg`
 //! (FILE-FORMAT.md, ADR-15).
 
+use super::segments::fence_around;
 use crate::document::model::LitrpgBox;
-
-/// The fewest backticks of a fence.
-const SHORTEST: usize = 3;
 
 /// The source of a box: its text as it is between two fences, each one backtick
 /// longer than the longest run of three or more that starts a line of the text.
 pub(crate) fn source(boxed: &LitrpgBox) -> String {
-    let ticks = |line: &str| line.bytes().take_while(|byte| *byte == b'`').count();
-    let longest = boxed.lines().map(ticks).max().unwrap_or(0);
-    let fence = "`".repeat(SHORTEST.max(longest + 1));
+    let fence = fence_around(boxed.text());
     format!("{fence} litrpg\n{}\n{fence}", boxed.text())
 }
 

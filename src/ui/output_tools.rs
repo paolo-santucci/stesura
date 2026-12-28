@@ -9,7 +9,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::gio;
-use stesura_core::export::{Publication, Typst};
+use stesura_core::export::{Composition, Publication, ScriptPublication, Typst};
 use stesura_core::manuscript::Manuscript;
 use stesura_core::storage::{DeviceSettings, Library};
 use uuid::Uuid;
@@ -25,7 +25,11 @@ use super::look;
 use super::output_text;
 use super::paperback_page::PAPERBACK;
 use super::preview_dialog::PreviewDialog;
+use super::script_export;
 use super::window_actions::WindowActions;
+
+/// The height of a US Letter page for a width of 1.
+const LETTER_RATIO: f64 = 11.0 / 8.5;
 
 /// What the author exports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +75,43 @@ pub(super) fn publication(editor: &BookEditor, scope: Scope) -> Option<Publicati
         has_title_page: false,
         ..book
     })
+}
+
+/// The text of an open book or screenplay, ready to become pages.
+#[derive(Clone)]
+pub(super) enum Printable {
+    Book(Publication),
+    Script(ScriptPublication),
+}
+
+impl Printable {
+    /// What of `editor` is printed now; `None` when the book no longer holds the chapter.
+    pub(super) fn of(editor: &BookEditor, scope: Scope) -> Option<Self> {
+        let script = {
+            let session = editor.session().borrow();
+            script_export::publication(session.manuscript(), session.manifest())
+        };
+        if let Some(script) = script {
+            return Some(Self::Script(script));
+        }
+        publication(editor, scope).map(Self::Book)
+    }
+
+    /// The source for the compiler. Slow for a long text: not for the main thread.
+    pub(super) fn composition(&self) -> Composition {
+        match self {
+            Self::Book(book) => Composition::new(book),
+            Self::Script(script) => Composition::of_script(script),
+        }
+    }
+
+    /// The height of a page for a width of 1.
+    pub(super) fn height_ratio(&self) -> f64 {
+        match self {
+            Self::Book(book) => book.settings.format.height_ratio(),
+            Self::Script(_) => LETTER_RATIO,
+        }
+    }
 }
 
 /// Preview and Export… of one open book.
@@ -239,7 +280,7 @@ impl OutputTools {
         if on_screen {
             return;
         }
-        let Some(book) = publication(&editor, Scope::Book) else {
+        let Some(book) = Printable::of(&editor, Scope::Book) else {
             return;
         };
         let parent = editor.page().project.widget().clone();

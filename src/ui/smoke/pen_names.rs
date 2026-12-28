@@ -10,6 +10,7 @@ use std::fs;
 use adw::prelude::*;
 use gettextrs::pgettext;
 use gtk::gio;
+use stesura_core::fountain;
 use stesura_core::page_kind::ChapterKind;
 use stesura_core::storage::Library;
 use uuid::Uuid;
@@ -24,6 +25,7 @@ use crate::ui::bookshelf::binding::summary;
 use crate::ui::bookshelf::shelf_export::Source;
 use crate::ui::cover::CoverText;
 use crate::ui::export_format::{DOCUMENTS, PDF};
+use crate::ui::script_export;
 
 /// Runs the scenarios.
 ///
@@ -38,6 +40,7 @@ pub(super) fn run_all() {
         .expect("the smoke application registers");
     names_have_their_books(&app);
     a_shelf_is_one_book(&app);
+    a_screenplay_stays_beside_the_volume(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -269,6 +272,44 @@ fn a_shelf_is_one_book(app: &adw::Application) {
     settle();
     let again = library.volumes().expect("the volumes")[0];
     assert_eq!(again.id, volume.id);
+    rig.finish();
+}
+
+/// A screenplay on a bound shelf is no part of the volume, leaves the shelf in its own
+/// formats and is copied like a book (SCR-07).
+fn a_screenplay_stays_beside_the_volume(app: &adw::Application) {
+    let (rig, ids) = library_of(app, &[("Il faro", "Buio.")]);
+    let library = rig.state.library.clone();
+    let text = "INT. BAR - NIGHT\n\nRain.\n";
+    let script = library
+        .create_screenplay(&fountain::parse(text), "Night Ferry", None, "en-US")
+        .expect("a screenplay");
+    rig.state.refresh_library();
+    let heading = find_named(rig.window.upcast_ref(), "shelf").expect("the shelf");
+    heading
+        .activate_action("shelf.bind", None)
+        .expect("binding");
+    settle();
+    let volume = library.volumes().expect("the volumes")[0];
+    assert_eq!(rig.state.books_of(&volume), ids, "only the prose is bound");
+    assert_eq!(
+        titles(&rig.state).len(),
+        3,
+        "the screenplay is on the shelf"
+    );
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("ferry.fountain");
+    let cover = CoverText::of_book(&library.load(script).expect("it").manifest);
+    let format = script_export::formats(false)[0];
+    rig.state
+        .write_from_shelf(Source::Book(script), cover, format, path.clone());
+    wait_until(format.id, || !rig.state.is_exporting_from_shelf());
+    let file = fs::read_to_string(path).expect("the file");
+    assert!(file.contains("INT. BAR - NIGHT"), "{file}");
+
+    run_on(&rig.state, "Night Ferry", "book.duplicate");
+    wait_until("the copy", || titles(&rig.state).len() == 4);
     rig.finish();
 }
 

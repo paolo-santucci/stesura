@@ -4,6 +4,9 @@
 //! session, the renderer or another module. Every command goes the way of those of the
 //! shell: the session decides, one step of Undo each, and the page follows.
 
+#[cfg(feature = "screenplay")]
+mod script;
+
 use std::rc::{Rc, Weak};
 
 use gtk::glib;

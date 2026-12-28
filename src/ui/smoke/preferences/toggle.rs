@@ -82,6 +82,7 @@ fn names(menu: &[(&'static str, Vec<&'static str>)]) -> Vec<&'static str> {
     feature = "page-views",
     feature = "pen-names",
     feature = "poetry",
+    feature = "screenplay",
     feature = "vim-keys"
 )))]
 fn without_modules(app: &adw::Application) {
@@ -285,6 +286,7 @@ pub(super) fn run() {
         feature = "page-views",
         feature = "pen-names",
         feature = "poetry",
+        feature = "screenplay",
         feature = "vim-keys"
     )))]
     without_modules(&app);

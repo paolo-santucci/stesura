@@ -5,10 +5,11 @@
 //! [`layout`](super::layout)); this module only owns the widgets.
 
 use std::cell::{Cell, RefCell};
+use std::ops::Range;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, glib, pango};
 
 use super::super::corner_status::{
     corner_form, CornerForm, CornerText, Placement, DESK_LABEL_MARGIN,
@@ -40,6 +41,18 @@ impl StatusState {
             announced: Cell::new(0),
         }
     }
+}
+
+/// Puts the bytes `strong` of the text of `label` in bold, and no others.
+fn embolden(label: &gtk::Label, strong: &[Range<usize>]) {
+    let look = pango::AttrList::new();
+    for part in strong {
+        let mut bold = pango::AttrInt::new_weight(pango::Weight::Bold);
+        bold.set_start_index(u32::try_from(part.start).unwrap_or(u32::MAX));
+        bold.set_end_index(u32::try_from(part.end).unwrap_or(u32::MAX));
+        look.insert(bold);
+    }
+    label.set_attributes((!strong.is_empty()).then_some(&look));
 }
 
 /// One corner label on the desk and its twin in the footer of the pane on the
@@ -139,10 +152,13 @@ impl Corner {
         self.footer.set_visible(at == Placement::PaneFooter);
     }
 
-    /// Sets the text of both twins, wherever the layout shows them.
-    pub(super) fn set_text(&self, text: &str) {
-        self.desk.set_label(text);
-        self.footer_label.set_label(text);
+    /// Sets the text of both twins, wherever the layout shows them, with the parts at
+    /// `strong` in bold.
+    pub(super) fn set_text(&self, text: &str, strong: &[Range<usize>]) {
+        for label in [&self.desk, &self.footer_label] {
+            label.set_label(text);
+            embolden(label, strong);
+        }
     }
 
     /// The width in px of the text the desk label shows now, without its margins.
@@ -164,6 +180,7 @@ impl Corner {
             CornerForm::Short => &text.right_short,
         };
         self.desk.set_label(shown);
+        embolden(&self.desk, &text.strong_figures(shown));
     }
 
     /// Announces `message` politely from the desk label. The label is always

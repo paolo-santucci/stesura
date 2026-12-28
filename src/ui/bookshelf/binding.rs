@@ -41,7 +41,7 @@ pub(in crate::ui) fn summary(books: usize, words: Option<u64>) -> String {
         .replace("{words}", &words_label(words))
 }
 
-/// The tile of `bound`, whose shelf holds `books`.
+/// The tile of `bound`, which binds `books`.
 pub(super) fn tile(state: &Rc<Workspace>, bound: &Bound, books: &[Uuid], cover: &Cover) -> Tile {
     let id = bound.volume.id;
     let book = &bound.pages.manifest.book;
@@ -126,11 +126,14 @@ impl Workspace {
         volumes.find(|bound| bound.volume.id == id).cloned()
     }
 
-    /// The books of the shelf of `volume`, in their order.
-    pub(super) fn books_of(&self, volume: &Volume) -> Vec<Uuid> {
+    /// The books of the shelf of `volume` that it binds, in their order.
+    pub(in crate::ui) fn books_of(&self, volume: &Volume) -> Vec<Uuid> {
         let shelves = self.shelf.arranged.borrow();
         let shelf = shelves.iter().find(|shelf| shelf.id == volume.shelf);
-        shelf.map(|shelf| shelf.books.clone()).unwrap_or_default()
+        let shown = self.shelf.shown.borrow();
+        let own = shelf.zip(shown.as_ref());
+        own.map(|(shelf, shown)| shown.bindable(&shelf.books))
+            .unwrap_or_default()
     }
 
     /// Binds shelf `id`, or binds it again with the pages it had. No book is touched.

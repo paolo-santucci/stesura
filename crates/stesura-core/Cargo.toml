@@ -29,6 +29,8 @@ focus-mode = []
 # LitRPG boxes (EDT-10): only the entry of the Features page; the boxes are always part
 # of the document.
 litrpg = []
+# Screenplays (SCR-01..07): the page of a script and what writes it.
+screenplay = ["dep:hypher"]
 # More Exports (EXP-01): Markdown, a web page and plain text.
 more-exports = []
 # Pen Names and Bound Shelves (LIB-05, BND): only the entry of the Features page; the

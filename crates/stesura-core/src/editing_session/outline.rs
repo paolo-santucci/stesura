@@ -158,11 +158,12 @@ impl EditingSession {
         if place.index > sections.len() {
             return Err(Error::InvalidLocation);
         }
+        require_scene(&chapter, place.index)?;
         let caret_before = Position {
             chapter: place.chapter,
             offset: 0,
         };
-        if is_undivided_blank(&self.live, &sections) {
+        if is_undivided_blank(&self.live, chapter.kind(), &sections) {
             let place = SectionPlace { index: 0, ..place };
             let (id, mut live) = self.with_identity(place)?;
             let mut records = live.items().sections().to_vec();
@@ -218,7 +219,7 @@ impl EditingSession {
         place: SectionPlace,
     ) -> std::result::Result<Option<HistoryStep>, SessionError> {
         let before = self.start_of(place).map_err(SessionError::Rejected)?;
-        if place.index == 0 {
+        if place.index == 0 || self.live.is_screenplay() {
             return Err(SessionError::Rejected(Error::InvalidStructuralEdit));
         }
         self.close_group();
@@ -226,11 +227,12 @@ impl EditingSession {
         let chapter = self
             .chapter_at(place.chapter)
             .map_err(SessionError::Rejected)?;
-        let (opened, mark) = chapter.section_starts()[place.index];
+        let start = chapter.section_starts()[place.index];
+        let mark = start.mark;
         // The cut falls at the break, which the split takes away with it.
         let mut steps = vec![CompositeStep::Structure(StructuralRequest::Split {
             chapter: place.chapter,
-            offset: opened - 1,
+            offset: start.opens,
         })];
         if let SectionMark::Marked(id) = mark {
             if self.live.items().section(id).is_some() {
@@ -285,6 +287,9 @@ impl EditingSession {
     /// The steps of [`EditingSession::section_to_own_chapter`]: the section goes
     /// to the end of `above`, which is then split before it.
     fn own_chapter_steps(&self, from: SectionPlace, above: Uuid) -> Result<Vec<CompositeStep>> {
+        if self.live.is_screenplay() {
+            return Err(Error::InvalidStructuralEdit);
+        }
         let count = self.chapter_at(above)?.section_starts().len();
         let last = if above == from.chapter {
             count - 1
@@ -306,16 +311,16 @@ impl EditingSession {
             .find(|chapter| chapter.id() == above)
             .ok_or(Error::InvalidLocation)?;
         let starts = chapter.section_starts();
-        let [_, .., (opened, mark)] = starts.as_slice() else {
+        let [_, .., start] = starts.as_slice() else {
             return Err(Error::InvalidStructuralEdit);
         };
         steps.push(CompositeStep::Structure(StructuralRequest::Split {
             chapter: above,
-            offset: opened - 1,
+            offset: start.opens,
         }));
-        if let SectionMark::Marked(id) = mark {
-            if live.items().section(*id).is_some() {
-                steps.push(CompositeStep::SketchToChapter(*id));
+        if let SectionMark::Marked(id) = start.mark {
+            if live.items().section(id).is_some() {
+                steps.push(CompositeStep::SketchToChapter(id));
             }
         }
         Ok(steps)
@@ -438,11 +443,19 @@ impl EditingSession {
 }
 
 /// Whether `sections` are those of a blank chapter the author has not divided:
-/// one empty section without a record.
-pub(super) fn is_undivided_blank(live: &Manuscript, sections: &[SectionBlocks]) -> bool {
+/// one empty section without a record. A screenplay is never one: what is before its
+/// first scene becomes no scene.
+pub(super) fn is_undivided_blank(
+    live: &Manuscript,
+    kind: ChapterKind,
+    sections: &[SectionBlocks],
+) -> bool {
     let [only] = sections else {
         return false;
     };
+    if kind == ChapterKind::Screenplay {
+        return false;
+    }
     let recorded = match only.mark {
         SectionMark::Marked(id) => live.items().section(id).is_some(),
         SectionMark::Unmarked => false,
@@ -467,6 +480,8 @@ pub(super) fn section_moved(
         found.cloned().ok_or(Error::InvalidLocation)
     };
     let (source, target) = (chapter(from.chapter)?, chapter(to.chapter)?);
+    require_scene(&source, from.index)?;
+    require_scene(&target, to.index)?;
     let mut left = source.section_blocks();
     if from.index >= left.len() {
         return Err(Error::InvalidLocation);
@@ -491,7 +506,7 @@ pub(super) fn section_moved(
     if to.index > sections.len() {
         return Err(Error::InvalidLocation);
     }
-    if is_undivided_blank(live, &sections) {
+    if is_undivided_blank(live, target.kind(), &sections) {
         sections = vec![moved];
     } else {
         sections.insert(to.index, moved);
@@ -501,6 +516,18 @@ pub(super) fn section_moved(
         replace_sections(&mut after, &target, sections)?,
     ];
     Ok(Some((after, changes)))
+}
+
+/// Refuses the first place of a screenplay: its title page and what else is before the
+/// first scene is no scene, and stays where it is.
+///
+/// # Errors
+/// [`Error::InvalidStructuralEdit`] for that place.
+pub(super) fn require_scene(chapter: &ChapterDocument, index: usize) -> Result<()> {
+    if chapter.kind() == ChapterKind::Screenplay && index == 0 {
+        return Err(Error::InvalidStructuralEdit);
+    }
+    Ok(())
 }
 
 fn sketch_subject(id: SectionId) -> NoteSubject {
@@ -520,14 +547,10 @@ pub(super) fn start_in(live: &Manuscript, place: SectionPlace) -> Result<Positio
         .find(|chapter| chapter.id() == place.chapter)
         .ok_or(Error::InvalidLocation)?;
     let starts = chapter.section_starts();
-    let (opened, _) = starts.get(place.index).ok_or(Error::InvalidLocation)?;
-    let offset = match place.index {
-        0 => 0,
-        _ => (opened + 1).min(chapter.body().offsets().len()),
-    };
+    let start = starts.get(place.index).ok_or(Error::InvalidLocation)?;
     Ok(Position {
         chapter: place.chapter,
-        offset,
+        offset: start.text,
     })
 }
 

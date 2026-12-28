@@ -758,7 +758,7 @@ lanes: one per module, in waves 14-1, 14-2, 14-3
 ### Milestone 14S — Screenplay (outline)
 
 **Target date**: none (D-10); after M14
-**Status**: [ ] not started
+**Status**: [x] implemented 2026-12-28, waiting for the owner check on real GNOME
 **Effort**: L
 **Spec phase**: Phase 14S
 **FRs in scope**: FR-32 (SCR-01 to SCR-07, GOA-04, ROW-06, MOD-08, IMP-03), FR-05
@@ -770,9 +770,9 @@ lanes: one per module, in waves 14-1, 14-2, 14-3
 **Mockups**: 77 to 81 and 83, approved by the owner on 2026-12-28.
 
 **Phase transition criteria**:
-- [ ] MC-01 — An experiment on the round trip of Fountain, with the convention for Shot, is decided first.
-- [ ] MC-02 — SCR-01 to SCR-07, GOA-04, ROW-06 and IMP-03 pass their specification checks on synthetic fixtures, with Cards on, off and left out of the build (MOD-08).
-- [ ] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md`.
+- [x] MC-01 — An experiment on the round trip of Fountain, with the convention for Shot, is decided first.
+- [x] MC-02 — SCR-01 to SCR-07, GOA-04, ROW-06 and IMP-03 pass their specification checks on synthetic fixtures, with Cards on, off and left out of the build (MOD-08).
+- [x] MC-03 — The mockup check of spec §5.4 is recorded in `DEVELOPMENT.md`.
 
 **SP generation brief**:
 ```yaml

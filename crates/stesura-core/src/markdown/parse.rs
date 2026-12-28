@@ -7,8 +7,8 @@
 
 use super::demote::{demote_inlines, Seen};
 use super::inline::parse_inline;
-use super::litrpg;
 use super::segments::segments;
+use super::{litrpg, script, serialise_body};
 use crate::document::model::{
     Block, Body, ChapterDocument, LineEnding, LitrpgBox, Paragraph, ParagraphStyle, SectionId,
     SectionMark, UnknownBlock, Verse,
@@ -56,7 +56,20 @@ pub fn parse_body(source: &str) -> Body {
 /// first occurrence included. The bytes are preserved.
 #[allow(dead_code)] // Wired into the item files by a later M4 task.
 pub(crate) fn parse_item_body(source: &str) -> Body {
+    let (text, ending) = split_final_newline(source);
+    if let Some(body) = script::body(text, ending) {
+        return body;
+    }
     parse_with(source, &mut Seen::every(), false)
+}
+
+/// The body of an item as text again: its identifiers are typed once more. A piece of a
+/// screenplay has kept them.
+pub(crate) fn body_as_text(item: &Body) -> Body {
+    if item.blocks().iter().any(|block| block.element().is_some()) {
+        return item.clone();
+    }
+    parse_body(&serialise_body(item))
 }
 
 /// Parses `source` with the identifiers already typed in `seen`. `sections` tells

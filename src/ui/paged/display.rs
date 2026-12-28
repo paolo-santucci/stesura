@@ -12,8 +12,9 @@ use std::ops::Range;
 use gettextrs::gettext;
 use stesura_core::manuscript::{
     BlockKind, ChapterLayout, Footnote, InlineAtom, MarkRun, PageSketch, ParagraphStyle,
-    PlaceholderId,
+    PlaceholderId, ScriptElement,
 };
+use stesura_core::page_kind::ChapterKind;
 use stesura_core::page_style::initial;
 
 use crate::ui::buffer_render::{chip_text, SCENE_BREAK_MARK};
@@ -28,6 +29,11 @@ const CHIP_PADDING: char = '\u{2009}';
 /// Stands before the words of a line beside the large initial, as wide as it. A
 /// letter, so that the line never breaks after it.
 const BESIDE_INITIAL: char = 'x';
+
+/// Ends a line in the middle of a paragraph of a screenplay.
+const LINE_END: char = '\u{2028}';
+/// An empty cell before a line of a screenplay. No line ends there.
+const CELL: char = '\u{a0}';
 
 /// How the lines of a paragraph are set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +52,8 @@ pub(super) enum Setting {
     SceneBreak,
     /// A block kept as it is in the file.
     Kept,
+    /// A paragraph of a screenplay.
+    Script(ScriptElement),
 }
 
 /// A placeholder in a paragraph.
@@ -129,6 +137,24 @@ pub(super) struct Paragraph {
     pub(super) initial: Option<usize>,
 }
 
+impl Paragraph {
+    /// A paragraph of plain text.
+    pub(super) fn plain(text: impl Into<String>, setting: Setting) -> Self {
+        Self {
+            text: text.into(),
+            setting,
+            marks: Vec::new(),
+            kept: Vec::new(),
+            chips: Vec::new(),
+            numerals: Vec::new(),
+            hidden: Vec::new(),
+            preedit: None,
+            sketch: None,
+            initial: None,
+        }
+    }
+}
+
 /// The part of `range` inside `block`, counted from the start of the block.
 fn within(range: &Range<usize>, block: &Range<usize>) -> Option<Range<usize>> {
     let start = range.start.max(block.start);
@@ -151,7 +177,7 @@ pub(super) fn paragraphs(
     let mut scalars = layout.text.chars();
     // Until the first paragraph of prose, the only one that can have the initial, on
     // a page of the story.
-    let mut opens_story = layout.kind.tells_story();
+    let mut opens_story = layout.kind.tells_story() && layout.kind != ChapterKind::Screenplay;
     let mut taken = 0;
     let mut found = Vec::with_capacity(layout.blocks.len());
     // The lists of a layout are in text order, like the blocks: each block takes
@@ -165,6 +191,7 @@ pub(super) fn paragraphs(
         taken = range.end;
         let setting = match block.kind {
             BlockKind::Paragraph(_) if layout.kind.is_centred() => Setting::Centred,
+            BlockKind::Paragraph(ParagraphStyle::Script(element)) => Setting::Script(element),
             BlockKind::Paragraph(ParagraphStyle::Body) if !block.opens_section => Setting::Indented,
             BlockKind::Paragraph(_) => Setting::Flush,
             BlockKind::StanzaLine { .. } => Setting::Verse,
@@ -172,18 +199,7 @@ pub(super) fn paragraphs(
             BlockKind::SceneBreak => Setting::SceneBreak,
             BlockKind::Kept => Setting::Kept,
         };
-        let mut paragraph = Paragraph {
-            text,
-            setting,
-            marks: Vec::new(),
-            kept: Vec::new(),
-            chips: Vec::new(),
-            numerals: Vec::new(),
-            hidden: Vec::new(),
-            preedit: None,
-            sketch: None,
-            initial: None,
-        };
+        let mut paragraph = Paragraph::plain(text, setting);
         while let Some((run, rest)) = marks.split_first() {
             if run.range.start >= range.end {
                 break;
@@ -266,6 +282,25 @@ fn initial_of(paragraph: &Paragraph) -> Option<usize> {
     (!composes).then_some(taken)
 }
 
+/// The words on a placeholder.
+fn chip_words(chip: &Chip) -> String {
+    // One mark is on one line.
+    chip_text(&chip.reminder).replace(char::is_whitespace, "\u{a0}")
+}
+
+/// The columns that `paragraph` of a screenplay takes for character `at`, when the
+/// screen shows more than the character.
+pub(super) fn shown_columns(paragraph: &Paragraph, at: usize) -> Option<usize> {
+    if paragraph.setting == Setting::Kept {
+        return Some(gettext("Kept as in the file").chars().count());
+    }
+    if let Some(chip) = paragraph.chips.iter().find(|chip| chip.at == at) {
+        return Some(chip_words(chip).chars().count() + 2);
+    }
+    let numeral = paragraph.numerals.iter().find(|own| own.at == at)?;
+    Some(numeral.number.to_string().len())
+}
+
 /// The string Pango sets for a paragraph.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Display {
@@ -276,18 +311,41 @@ pub(super) struct Display {
     preedit: Option<(Range<usize>, usize)>,
     /// The byte of each [`BESIDE_INITIAL`].
     beside: Vec<usize>,
+    /// The bytes before the first character of each line of a screenplay.
+    leads: Vec<Range<usize>>,
 }
 
+/// Where a line of a screenplay starts: at which character and in which column.
+pub(super) type LineStart = (usize, usize);
+
 impl Display {
+    /// The string of `paragraph` of a screenplay, whose lines start at `lines`.
+    pub(super) fn typed(paragraph: &Paragraph, lines: &[LineStart]) -> Self {
+        Self::build(paragraph, &[], &[], lines)
+    }
+
     /// The string of `paragraph`, with a place to divide a word before each
     /// character of `hyphens`. The lines that start at the characters `beside` stand
     /// beside the large initial.
     pub(super) fn new(paragraph: &Paragraph, hyphens: &[usize], beside: &[usize]) -> Self {
+        Self::build(paragraph, hyphens, beside, &[])
+    }
+
+    fn build(
+        paragraph: &Paragraph,
+        hyphens: &[usize],
+        beside: &[usize],
+        lines: &[LineStart],
+    ) -> Self {
+        // In a screenplay every character is as wide as the others.
+        let padding = if lines.is_empty() { CHIP_PADDING } else { CELL };
+        let mut lines = lines.iter().peekable();
         let mut shown = Self {
             text: String::with_capacity(paragraph.text.len() + 2 * hyphens.len()),
             starts: Vec::with_capacity(paragraph.text.len() + 1),
             preedit: None,
             beside: Vec::with_capacity(beside.len()),
+            leads: Vec::new(),
         };
         let mut hyphens = hyphens.iter().peekable();
         let mut chips = paragraph.chips.iter().peekable();
@@ -300,14 +358,15 @@ impl Display {
                 shown.beside.push(shown.text.len());
                 shown.text.push(BESIDE_INITIAL);
             }
+            if let Some((_, column)) = lines.next_if(|line| line.0 == at) {
+                shown.lead(*column);
+            }
             shown.compose(paragraph, at);
             shown.starts.push(shown.text.len());
             if let Some(chip) = chips.next_if(|chip| chip.at == at) {
-                shown.text.push(CHIP_PADDING);
-                // One mark is on one line.
-                let words = chip_text(&chip.reminder).replace(char::is_whitespace, "\u{a0}");
-                shown.text.push_str(&words);
-                shown.text.push(CHIP_PADDING);
+                shown.text.push(padding);
+                shown.text.push_str(&chip_words(chip));
+                shown.text.push(padding);
             } else if let Some(own) = numerals.next_if(|own| own.at == at) {
                 // A number stays on the line of its word.
                 shown.text.push(WORD_JOINER);
@@ -317,12 +376,49 @@ impl Display {
             } else if paragraph.setting == Setting::Kept {
                 shown.text.push_str(&gettext("Kept as in the file"));
             } else if !paragraph.hidden.contains(&at) {
-                shown.text.push(scalar);
+                let is_typed = matches!(paragraph.setting, Setting::Script(_));
+                shown.text.push(match scalar {
+                    '\t' if is_typed => ' ',
+                    scalar => scalar,
+                });
             }
+        }
+        // An empty paragraph has a line too.
+        for (_, column) in lines {
+            shown.lead(*column);
         }
         shown.compose(paragraph, shown.starts.len());
         shown.starts.push(shown.text.len());
         shown
+    }
+
+    /// Starts a line of a screenplay in `column`.
+    fn lead(&mut self, column: usize) {
+        let start = self.text.len();
+        if start > 0 {
+            self.text.push(LINE_END);
+        }
+        self.text.extend(std::iter::repeat_n(CELL, column));
+        self.leads.push(start..self.text.len());
+    }
+
+    /// The parts of `bytes` that are not the empty cells before a line.
+    pub(super) fn inked(&self, bytes: Range<usize>) -> Vec<Range<usize>> {
+        let mut parts = Vec::new();
+        let mut start = bytes.start;
+        for lead in &self.leads {
+            if lead.start >= bytes.end {
+                break;
+            }
+            if lead.start > start {
+                parts.push(start..lead.start);
+            }
+            start = start.max(lead.end);
+        }
+        if start < bytes.end {
+            parts.push(start..bytes.end);
+        }
+        parts
     }
 
     /// Adds the words of the input method when they are before character `at`.
@@ -387,6 +483,9 @@ impl Display {
     /// character shows goes to the nearer end.
     pub(super) fn nearest(&self, byte: usize) -> usize {
         let after = self.character_from(byte);
+        if self.leads.iter().any(|lead| lead.contains(&byte)) {
+            return after;
+        }
         let Some(before) = after.checked_sub(1).filter(|_| self.byte(after) != byte) else {
             return after;
         };
@@ -408,22 +507,10 @@ impl Display {
 mod tests {
     use super::*;
     use stesura_core::manuscript::{BlockLayout, Mark, MarkSet};
-    use stesura_core::page_kind::ChapterKind;
     use uuid::Uuid;
 
     fn plain(text: &str) -> Paragraph {
-        Paragraph {
-            text: text.to_owned(),
-            setting: Setting::Flush,
-            marks: Vec::new(),
-            kept: Vec::new(),
-            chips: Vec::new(),
-            numerals: Vec::new(),
-            hidden: Vec::new(),
-            preedit: None,
-            sketch: None,
-            initial: None,
-        }
+        Paragraph::plain(text, Setting::Flush)
     }
 
     fn chip(at: usize, reminder: &str) -> Chip {
@@ -432,6 +519,23 @@ mod tests {
             id: PlaceholderId::from_uuid(Uuid::nil()),
             reminder: reminder.to_owned(),
         }
+    }
+
+    #[test]
+    fn a_line_of_a_screenplay_starts_in_its_column() {
+        let element = Setting::Script(ScriptElement::Dialogue);
+        let paragraph = Paragraph::plain("one two", element);
+        let shown = Display::typed(&paragraph, &[(0, 2), (4, 1)]);
+        assert_eq!(shown.text, "\u{a0}\u{a0}one \u{2028}\u{a0}two");
+        // In the empty cells the caret goes to the letter after them.
+        assert_eq!(
+            (shown.byte(0), shown.nearest(0), shown.nearest(8)),
+            (4, 0, 4)
+        );
+        let inked = shown.inked(shown.bytes(&(0..7)));
+        assert_eq!(inked, [4..8, 13..16]);
+        let empty = Display::typed(&Paragraph::plain("", element), &[(0, 2)]);
+        assert_eq!((empty.text.as_str(), empty.caret(0)), ("\u{a0}\u{a0}", 4));
     }
 
     #[test]

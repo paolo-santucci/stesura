@@ -215,7 +215,7 @@ impl Library {
                 id,
                 kind,
                 title: None,
-                file: super::chapter_file(id),
+                file: super::chapter_file(kind, id),
             }
         };
         let empty = parse_chapter(volume.id, None, "");

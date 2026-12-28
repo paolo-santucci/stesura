@@ -7,7 +7,7 @@ use std::rc::Rc;
 use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
-use stesura_core::storage::{Manifest, ShelfPlace};
+use stesura_core::storage::{BookFormat, Manifest, ShelfPlace};
 use uuid::Uuid;
 
 use super::commands::Step;
@@ -39,6 +39,7 @@ impl Tile {
     ) -> Self {
         let id = manifest.book.id;
         let title = &manifest.book.title;
+        let is_script = manifest.book.format == BookFormat::Screenplay;
         let author = manifest.book.author.clone().unwrap_or_default();
         let spoken = if author.is_empty() {
             title.clone()
@@ -69,7 +70,9 @@ impl Tile {
         });
         button.insert_action_group("book", Some(&actions(state, id)));
         keys::add_keys(&button, "book");
-        add_menu(state, &button, move |state| menu(state, id, shelf));
+        add_menu(state, &button, move |state| {
+            menu(state, id, shelf, is_script)
+        });
         drag::offer(&button, id, cover);
         drag::accept(state, &button, shelf, ShelfPlace::Before(id));
         Self {
@@ -79,6 +82,7 @@ impl Tile {
             words: (!needs_recovery).then_some(WordsLine {
                 label: words,
                 bar: goal,
+                is_script,
             }),
             search_text: format!("{title} {author}").to_lowercase(),
         }
@@ -155,9 +159,21 @@ pub(super) fn recovery_required() -> String {
 
 /// The first tile of the first shelf: an empty cover that makes a book.
 pub(super) fn new_book() -> gtk::Button {
+    let label = pgettext("bookshelf", "New book");
+    empty_cover(&label, "library.new-book", "new-book")
+}
+
+/// The tile after it, which makes a screenplay.
+pub(super) fn new_screenplay() -> gtk::Button {
+    let label = pgettext("bookshelf", "New screenplay");
+    empty_cover(&label, "library.new-screenplay", "new-screenplay")
+}
+
+/// A tile that says `label` and runs `action`.
+fn empty_cover(label: &str, action: &str, name: &str) -> gtk::Button {
     let icon = gtk::Image::from_icon_name("list-add-symbolic");
     icon.set_pixel_size(24);
-    let label = gtk::Label::new(Some(&pgettext("bookshelf", "New book")));
+    let label = gtk::Label::new(Some(label));
     label.add_css_class("heading");
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_valign(gtk::Align::Center);
@@ -174,11 +190,11 @@ pub(super) fn new_book() -> gtk::Button {
     let button = gtk::Button::builder()
         .child(&cover)
         .valign(gtk::Align::Start)
-        .action_name("library.new-book")
+        .action_name(action)
         .build();
     button.add_css_class("flat");
     button.add_css_class("book-tile");
-    button.set_widget_name("new-book");
+    button.set_widget_name(name);
     button
 }
 
@@ -310,7 +326,7 @@ pub(super) fn section(entries: &[gio::MenuItem]) -> gio::Menu {
     section
 }
 
-fn menu(state: &Workspace, book: Uuid, shelf: Uuid) -> gio::Menu {
+fn menu(state: &Workspace, book: Uuid, shelf: Uuid, is_script: bool) -> gio::Menu {
     let entry = keys::menu_item;
     let menu = gio::Menu::new();
     menu.append_section(
@@ -324,7 +340,10 @@ fn menu(state: &Workspace, book: Uuid, shelf: Uuid) -> gio::Menu {
     if state.has_pen_names() {
         own.append_item(&entry(&gettext("Duplicate"), "book.duplicate"));
     }
-    own.append_item(&entry(&gettext("New Cover"), "book.new-cover"));
+    // The typed cover of a screenplay has no picture to draw again.
+    if !is_script {
+        own.append_item(&entry(&gettext("New Cover"), "book.new-cover"));
+    }
     menu.append_section(None, &own);
     let place = section(&[
         entry(&gettext("Move Left"), "book.earlier"),

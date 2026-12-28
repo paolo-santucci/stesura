@@ -4,7 +4,7 @@
 //! the parent module. [`OffsetIndex`] keeps prefix sums per block and per
 //! leaf, so mapping an offset to a [`Locus`] and back is logarithmic.
 
-use super::model::{Block, Body, Inline, ParagraphStyle, SectionMark};
+use super::model::{Block, Body, Inline, Paragraph, ParagraphStyle, SectionMark};
 use crate::{Error, Result};
 
 /// A position inside a body, named by tree coordinates instead of an offset.
@@ -49,6 +49,16 @@ struct BlockSpan {
 pub struct OffsetIndex {
     blocks: Vec<BlockSpan>,
     len: usize,
+}
+
+impl Paragraph {
+    /// The text a reader sees in this paragraph: see [`Body::visible_text`].
+    #[must_use]
+    pub fn visible_text(&self) -> String {
+        let mut text = String::new();
+        push_inlines(self.content(), &mut text);
+        text
+    }
 }
 
 impl Body {

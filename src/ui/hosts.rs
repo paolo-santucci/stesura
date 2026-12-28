@@ -41,6 +41,32 @@ use slots::{
 use status_host::{StatusHost, StatusItem};
 use view_host::{ViewHost, ViewItem};
 
+/// The books an item is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::ui) enum Books {
+    #[default]
+    Any,
+    /// Every book but a screenplay.
+    Prose,
+    /// Screenplays alone (SCR-01).
+    #[cfg_attr(
+        not(feature = "screenplay"),
+        allow(dead_code, reason = "only the screenplay has something for them alone")
+    )]
+    Screenplays,
+}
+
+impl Books {
+    /// Whether an item for these is there in a screenplay, or in another book.
+    pub(in crate::ui) fn include(self, is_script: bool) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Prose => !is_script,
+            Self::Screenplays => is_script,
+        }
+    }
+}
+
 /// Who registered an item. Removing by owner is how a module turns itself off
 /// without touching the items of the shell or of other modules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -65,6 +65,9 @@ goals = ["stesura-core/goals"]
 litrpg = ["stesura-core/litrpg"]
 # Vim keys on the page (EDT-09). Shipped, off until enabled.
 vim-keys = ["stesura-core/vim-keys"]
+# Screenplays (SCR-01..07): the typed page, its scenes and its files. Shipped, off
+# until enabled; every build keeps them.
+screenplay = ["stesura-core/screenplay"]
 # More Exports (EXP-01): Markdown, web page and plain text. Shipped, off until enabled.
 more-exports = ["stesura-core/more-exports"]
 # Pen Names and Bound Shelves (LIB-05, BND): the commands of the bookshelf. Shipped, off

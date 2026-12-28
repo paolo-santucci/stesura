@@ -14,6 +14,7 @@ mod drag;
 pub(super) mod keys;
 mod pen_names;
 mod recovery;
+mod screenplays;
 mod section;
 pub(super) mod shelf_export;
 mod style;
@@ -31,8 +32,8 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookState, DamagedBook, Library, LibraryListing, ListedBook, Manifest, PenNames,
-    Shelf, ShelfZoom, Shelves,
+    BookDetails, BookFormat, BookState, DamagedBook, Library, LibraryListing, ListedBook, Manifest,
+    PenNames, Shelf, ShelfZoom, Shelves,
 };
 use stesura_core::{Error, Result};
 use uuid::Uuid;
@@ -126,6 +127,16 @@ impl Shown {
         found.map(|book| &book.manifest)
     }
 
+    /// Those of `books` that a bound shelf is made of. A screenplay stays beside the volume:
+    /// the layout of a book of prose is not for it (SCR-07).
+    fn bindable(&self, books: &[Uuid]) -> Vec<Uuid> {
+        let is_prose = |id: &Uuid| {
+            let manifest = self.manifest(*id);
+            manifest.is_some_and(|own| own.book.format != BookFormat::Screenplay)
+        };
+        books.iter().copied().filter(is_prose).collect()
+    }
+
     /// The books of the library, in the order of the listing.
     fn books(&self) -> Vec<Uuid> {
         let id = |book: &ListedBook| book.manifest.book.id;
@@ -170,6 +181,8 @@ pub(super) struct Bookshelf {
     sections: gtk::Box,
     damaged: gtk::Box,
     new_book: gtk::Button,
+    /// Beside it, while the module of the screenplays is on.
+    new_screenplay: gtk::Button,
     /// The New menu, which the name of a new shelf hangs from.
     add: gtk::MenuButton,
     tiles: RefCell<Vec<Tile>>,
@@ -277,6 +290,7 @@ impl Bookshelf {
             sections,
             damaged,
             new_book: tile::new_book(),
+            new_screenplay: tile::new_screenplay(),
             add,
             tiles: RefCell::default(),
             shown: RefCell::default(),
@@ -404,6 +418,10 @@ impl Bookshelf {
         let wanted = self.search.text().to_lowercase();
         let searching = self.search_bar.is_search_mode() && !wanted.trim().is_empty();
         self.new_book.set_visible(!searching);
+        // Its command is on only with its module.
+        let has_screenplays = self.actions.is_action_enabled("new-screenplay");
+        self.new_screenplay
+            .set_visible(!searching && has_screenplays);
         let mut found: HashSet<Uuid> = HashSet::new();
         for tile in self.tiles.borrow().iter() {
             let matches = !searching || tile.search_text.contains(wanted.trim());
@@ -432,6 +450,12 @@ impl Bookshelf {
 fn new_menu() -> gtk::MenuButton {
     let menu = gio::Menu::new();
     menu.append_item(&keys::menu_item(&gettext("New Book"), "library.new-book"));
+    let screenplay = gio::MenuItem::new(
+        Some(&gettext("New Screenplay")),
+        Some("library.new-screenplay"),
+    );
+    screenplay.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+    menu.append_item(&screenplay);
     menu.append_item(&keys::menu_item(
         &gettext("New Shelf…"),
         "library.new-shelf",
@@ -598,9 +622,11 @@ impl Workspace {
         let arranged = shown.on_screen(&present);
         shelf.title.show(self, &shown);
 
-        // The New Book tile outlives the shelves: it must leave the old one first.
-        if shelf.new_book.parent().is_some() {
-            section::take_from_line(&shelf.new_book);
+        // The tiles of a new book outlive the shelves: they must leave the old one first.
+        for new in [&shelf.new_book, &shelf.new_screenplay] {
+            if new.parent().is_some() {
+                section::take_from_line(new);
+            }
         }
         while let Some(old) = shelf.sections.first_child() {
             shelf.sections.remove(&old);
@@ -610,25 +636,27 @@ impl Workspace {
         for (index, one) in arranged.iter().enumerate() {
             let bound = shown.volumes.iter().find(|own| own.volume.shelf == one.id);
             let beside = |index: Option<usize>| Some(arranged.get(index?)?.id);
+            let bindable = shown.bindable(&one.books);
             let position = Position {
                 above: beside(index.checked_sub(1)),
                 below: beside(Some(index + 1)),
                 binding: match bound {
                     Some(_) => Binding::Bound,
-                    None if self.has_pen_names() && !one.books.is_empty() => Binding::Offered,
+                    None if self.has_pen_names() && !bindable.is_empty() => Binding::Offered,
                     None => Binding::None,
                 },
             };
             let (section, line) = section::build(self, one, position);
             if index == 0 {
                 line.append(&shelf.new_book);
+                line.append(&shelf.new_screenplay);
             }
             if let Some(bound) = bound {
                 let text = CoverText::of_book(&bound.pages.manifest);
                 let kept = shelf.covers.borrow().get(&text).cloned();
                 let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
                 covers.insert(text, cover.clone());
-                let tile = binding::tile(self, bound, &one.books, &cover);
+                let tile = binding::tile(self, bound, &bindable, &cover);
                 zoom::resize(&tile.button, shelf.zoom.get());
                 line.append(&tile.button);
                 tiles.push(tile);
@@ -658,6 +686,7 @@ impl Workspace {
         shelf.count_words(&self.library, self.features.enabled("goals"));
         shelf.arranged.replace(arranged);
         shelf.shown.replace(Some(shown));
+        self.offer_screenplays();
         shelf.filter();
         if focused.is_some() {
             shelf.focus_book(focused);

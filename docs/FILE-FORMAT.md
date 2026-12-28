@@ -18,7 +18,7 @@ book without Stesura.
 <library>/
   library.toml          the optional features, on or off
   shelves.toml          the shelves, their books in order, and the name on new books
-  page.toml             the size of the page
+  page.toml             the size and the look of the pages
   goals.toml            how many words you want to write on a day
   publishing.toml       your address on a manuscript, and the pages at the back of your books
   custom-words.toml     the words you added to the spell check, and its language
@@ -59,10 +59,15 @@ ever bound: `id`, `shelf`, `bound` (`false` after Unbind, so that the pages wait
 and, only when you moved it, `books_before`: the page the books stand before, or `"last"`.
 The folder `volumes/<id>/` has the format of a book, below, and holds the title and the
 author of the volume and only its own pages, such as the copyright page. The chapters stay
-in the books: nothing is copied.
+in the books: nothing is copied. A screenplay on the shelf stays beside the volume and is not
+part of it.
 
 `goals.toml` has `schema_version = 1` and `words_a_day`. Without the file there is no
 daily goal.
+
+In `page.toml`, `underline_scene_headings = true` underlines the scene headings of every
+screenplay, and `continued = false` leaves out the `(CONT'D)` after a name that speaks
+again. Without the keys the headings are plain and the mark is there.
 
 `publishing.toml` has `schema_version = 1` and what the export dialog remembers for every
 book. Each key is optional: `[manuscript]` has `name`, `address`, `phone`, `email`, `font`
@@ -80,6 +85,8 @@ folder the book stays where it is and Stesura says so.
 books/<book-uuid>/
   book.toml                       title, chapter titles and chapter order
   manuscript/<chapter-uuid>.md    the prose, one file per chapter
+  manuscript/<uuid>.fountain      the whole text of a screenplay, in place of the chapters
+  script.toml                     the identifiers of the scenes of a screenplay
   sections/<section-uuid>.md      tags and card note of a section
   notes/<note-uuid>.md            a note
   darlings/<darling-uuid>.md      a passage you cut and kept
@@ -396,6 +403,57 @@ Elisa trova il biglietto e capisce di essere seguita.
   refused and nothing is written. A leftover `index.toml` is not read, rewritten
   or deleted.
 
+## Screenplays
+
+A book with `format = "screenplay"` under `[book]` has one `[[chapters]]` entry, of kind
+`screenplay`, whose file is [Fountain](https://fountain.io/syntax/): plain text that most
+screenwriting applications open.
+
+```text
+Title: Night Ferry
+Credit: Written by
+Author: Elisa Marini
+
+EXT. PORT - NIGHT
+
+The last ferry leaves without its lights.
+
+ELIO
+(low)
+Not tonight.
+
+THE FERRY'S NAME, HALF PAINTED OVER [[element: shot]]
+```
+
+- **The shape of a line says what it is**, as Fountain has it: a scene heading, action, a
+  character in capitals over the dialogue, a parenthetical, a transition. Where the shape
+  would say something else, Stesura puts Fountain's own sign in front: `.` for a heading,
+  `!` for action, `@` for a character, `>` for a transition. `>` and `<` around a line
+  centre it, and `===` breaks the page.
+- **What Fountain has no line for is a note at the end of the line**, which other
+  applications hide: `[[element: shot]]`, `[[element: dialogue]]` for words without a name
+  over them, and `[[element: parenthetical]]`.
+- **A placeholder is a note too**: `[[the name of the ferry]]`.
+- **The rest of Fountain stays as it is.** A synopsis, a section or a remark between `/*`
+  and `*/` is kept byte for byte and shown read-only.
+- `(CONT'D)` after a name that speaks again and the page numbers are never in the file:
+  they follow from the text.
+
+`script.toml` beside `book.toml` has `schema_version = 1` and one `[[scenes]]` or
+`[[placeholders]]` entry for each identifier, with the `id` and the `text` of the heading
+or of the reminder. The notes of a scene are found through it. The text file can be changed
+by another application: each identifier then goes back to the scene with the same heading,
+and a scene whose heading is new gets a new one. Without the file the text is whole, and
+only the ties between scenes and their notes are lost.
+
+In a snapshot the text file is `<uuid>.fountain`, and the identifiers are notes in it that
+begin with a hash, such as `[[#b911a084-3d29-4a52-bb6d-05d977ce20c9]]`. A passage of a
+screenplay among the Darlings, and a scene out of the manuscript, is a code block that
+opens with three backticks, a space and `fountain`.
+
+Books of prose are written as before. A version of Stesura without screenplays does not
+know the format, says so and leaves such a book as it is.
+
 ## `book.toml`
 
 It holds the book's title and settings, then one `[[chapters]]` entry per chapter
@@ -412,6 +470,7 @@ the only place that records chapter titles and order.
 | `prologue`, `epilogue` | Told like a chapter, not numbered |
 | `copyright`, `dedication`, `epigraph`, `contents` | Front of the book |
 | `acknowledgments`, `about-the-author` | Back of the book |
+| `screenplay` | The whole text of a screenplay, which has no other page |
 
 Every kind has its own Markdown file, and changing the kind never changes the text.
 The file of the `contents` page is empty, because its list is made from the titles, and
@@ -435,7 +494,7 @@ does not touch them.
 ```text
 books/<book-uuid>/history/20261226T180433Z-1b2c3d4e/
   book.toml            the title, the chapters and their order, as they were
-  <chapter-uuid>.md    a chapter whose text no other snapshot has
+  <chapter-uuid>.md    a chapter whose text no other snapshot has; .fountain in a screenplay
   snapshot.toml        when, why, and the hash of every chapter; written last
 ```
 
@@ -527,6 +586,7 @@ Stesura does not read them.
   `pandoc -f markdown manuscript/<chapter-uuid>.md -o chapter.docx`. It prints the
   text of placeholders and an empty paragraph for each section marker. Stesura's own
   exports will remove both.
+- **A screenplay** opens in any application that reads Fountain.
 - **Other Markdown apps** show the prose, italic, bold and breaks. Codes in curly
   brackets, and the `+++` headers of item files, appear as text.
 

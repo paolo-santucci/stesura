@@ -224,7 +224,7 @@ fn a_damaged_text_is_reported_and_replaced_by_the_next_snapshot() {
     let (_root, library, book) = fixture();
     let first = take(&library, &book, SnapshotKind::Daily, 0);
     let chapter = book.manifest.chapters[0].id;
-    let file = folder(&library, &book, &first).join(chapter_name(chapter));
+    let file = folder(&library, &book, &first).join(chapter_name(ChapterKind::Chapter, chapter));
     fs::write(&file, "0ne").unwrap();
     let read = library
         .read_snapshot(book.manifest.book.id, &first)

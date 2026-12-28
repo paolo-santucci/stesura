@@ -105,7 +105,7 @@ pub(super) fn read(
                 } else {
                     of_part
                 },
-                file: chapter_file(id),
+                file: chapter_file(ChapterKind::Chapter, id),
             });
             words += page.as_ref().map_or(0, |page| page.words);
             texts.push(page.map(|page| page.text));

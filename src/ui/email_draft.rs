@@ -15,19 +15,20 @@ use std::{fs, io};
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
-use stesura_core::export::{fingerprint, Composition, Destination, Publication, Typst};
+use stesura_core::export::{fingerprint, script_fingerprint, Destination, Typst};
+use stesura_core::screenplay::counts::ScriptCounts;
 use stesura_core::storage::Library;
 
 use super::book_editor::BookEditor;
 use super::book_export::BookExport;
-use super::corner_status::words_label;
+use super::corner_status::{pages_label, words_label};
 use super::error_text;
 use super::export_job::{Done, Job, Place, Work};
 use super::export_page::{entry, kept, setting};
 use super::library_folder::DEVELOPMENT;
 use super::mail_portal::{compose, mailto, Message, Opened};
 use super::output_text::file_name;
-use super::output_tools::{publication, Scope};
+use super::output_tools::{Printable, Scope};
 
 const WIDTH: i32 = 660;
 /// How long an attachment stays on this computer, for the mail application to read it.
@@ -49,19 +50,30 @@ pub(super) struct EmailDraft {
 /// The book of one moment, and what its message says.
 #[derive(Clone)]
 struct Draft {
-    publication: Publication,
+    text: Printable,
     /// The title and the moment, such as "The Lighthouse Keeper, 27 December 2026, 19.42".
     name: String,
-    /// "The whole book, 48,312 words".
+    /// "The whole book, 48,312 words" or "The whole screenplay, 8 pages".
     size: String,
     fingerprint: String,
 }
 
 impl Draft {
     fn of(editor: &BookEditor) -> Option<Self> {
-        let publication = publication(editor, Scope::Book)?;
-        let words = publication.manuscript.story_words();
-        let size = words_label(u64::try_from(words).unwrap_or(u64::MAX));
+        let text = Printable::of(editor, Scope::Book)?;
+        let (size, fingerprint) = match &text {
+            Printable::Book(book) => {
+                let words = book.manuscript.story_words();
+                let words = words_label(u64::try_from(words).unwrap_or(u64::MAX));
+                let size = gettext("The whole book, {words}").replace("{words}", &words);
+                (size, fingerprint(book))
+            }
+            Printable::Script(script) => {
+                let pages = pages_label(ScriptCounts::of(&script.body, script.style).pages);
+                let size = gettext("The whole screenplay, {pages}").replace("{pages}", &pages);
+                (size, script_fingerprint(script))
+            }
+        };
         // Hours and minutes with a point: a colon is not for the name of a file.
         let moment = glib::DateTime::now_local()
             .and_then(|now| now.format("%-d %B %Y, %H.%M"))
@@ -70,10 +82,10 @@ impl Draft {
         Some(Self {
             name: pgettext("name of an email draft", "{title}, {moment}")
                 .replace("{moment}", &moment)
-                .replace("{title}", &publication.title),
-            size: gettext("The whole book, {words}").replace("{words}", &size),
-            fingerprint: fingerprint(&publication),
-            publication,
+                .replace("{title}", &editor.session().borrow().manifest().book.title),
+            size,
+            fingerprint,
+            text,
         })
     }
 
@@ -85,7 +97,14 @@ impl Draft {
                 gettext("Fingerprint of the text (SHA-256)"),
                 self.fingerprint
             ),
-            gettext("The fingerprint is that of the Plain Text export of this text."),
+            match self.text {
+                Printable::Book(_) => {
+                    gettext("The fingerprint is that of the Plain Text export of this text.")
+                }
+                Printable::Script(_) => {
+                    gettext("The fingerprint is that of the Fountain export of this text.")
+                }
+            },
         ];
         Message {
             to: to.to_owned(),
@@ -255,18 +274,18 @@ impl EmailDraft {
     /// The PDF of `draft` as it is, whatever the author writes meanwhile: its fingerprint
     /// is in the message.
     fn job(&self, draft: &Draft, place: Place, done: impl Fn(&Path) -> Done + 'static) -> Job {
-        let (publication, typst) = (draft.publication.clone(), self.typst.clone());
+        let (text, typst) = (draft.text.clone(), self.typst.clone());
         Job {
             scope: Scope::Book,
             format: None,
             place,
             start: Box::new(move |_, path| {
                 let destination = Destination::chosen(path.to_path_buf());
-                let (publication, typst) = (publication.clone(), typst.clone());
+                let (text, typst) = (text.clone(), typst.clone());
                 Ok(Work {
                     run: Box::new(move |cancel| {
                         typst
-                            .export_pdf(&Composition::new(&publication), &destination, cancel)
+                            .export_pdf(&text.composition(), &destination, cancel)
                             .map(|_| ())
                     }),
                     done: done(path),

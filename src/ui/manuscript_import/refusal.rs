@@ -11,6 +11,29 @@ pub(in crate::ui) fn dialog(file: &str, error: &ImportError) -> adw::AlertDialog
     dialog
 }
 
+/// The alert that the screenplay `file` was not read.
+pub(super) fn of_script(file: &str, error: &ImportError) -> adw::AlertDialog {
+    let alert = dialog(file, error);
+    if matches!(error, ImportError::Damaged) {
+        alert.set_body(&gettext(
+            "This file is damaged or is not a Final Draft document. Open it in Final Draft, save it as an FDX file and import it again.",
+        ));
+    }
+    alert
+}
+
+/// The alert that `file` is a screenplay, which nothing here opens while its module is
+/// off, or not in this build.
+pub(super) fn script_dialog(file: &str, has_module: bool) -> adw::AlertDialog {
+    let alert = dialog(file, &ImportError::UnknownFormat);
+    if has_module {
+        alert.set_body(&gettext(
+            "This file is a screenplay. Turn on Screenplay in the features of the Preferences and import it again.",
+        ));
+    }
+    alert
+}
+
 fn heading(file: &str) -> String {
     gettext("“{file}” Cannot Be Imported").replace("{file}", file)
 }

@@ -513,7 +513,7 @@ fn golden_sources_load_typed_and_serialise_back_unchanged() {
         let chapter = book.manifest.chapters[0].id;
         put(
             &book_dir(&library, id),
-            &chapter_file(chapter),
+            &chapter_file(ChapterKind::Chapter, chapter),
             source.as_bytes(),
         );
 
@@ -541,7 +541,7 @@ fn mixed_book_loads_with_only_the_structured_chapter_protected() {
     let source = "# Titolo\n\n| a | b |\n|---|---|\n| 1 | 2 |";
     put(
         &book_dir(&library, id),
-        &chapter_file(ids[1]),
+        &chapter_file(ChapterKind::Chapter, ids[1]),
         source.as_bytes(),
     );
 
@@ -565,7 +565,7 @@ fn a_non_utf8_chapter_is_invalid_encoding_and_changes_nothing() {
     let id = book.manifest.book.id;
     put(
         &book_dir(&library, id),
-        &chapter_file(book.manifest.chapters[0].id),
+        &chapter_file(ChapterKind::Chapter, book.manifest.chapters[0].id),
         &[0xff, 0xfe],
     );
     assert!(matches!(refused(&library, id), Error::InvalidEncoding));
@@ -577,7 +577,11 @@ fn a_missing_chapter_is_not_found_and_changes_nothing() {
     let book = book_with(&library, 2);
     let id = book.manifest.book.id;
     let dir = book_dir(&library, id);
-    fs::remove_file(dir.join(chapter_file(book.manifest.chapters[1].id))).unwrap();
+    fs::remove_file(dir.join(chapter_file(
+        ChapterKind::Chapter,
+        book.manifest.chapters[1].id,
+    )))
+    .unwrap();
     let error = refused(&library, id);
     assert!(
         matches!(&error, Error::Io(source) if source.kind() == io::ErrorKind::NotFound),
@@ -659,7 +663,7 @@ fn baseline_reports_external_change_to_any_recorded_file() {
 
     put(
         &dir,
-        &chapter_file(loaded.manifest.chapters[0].id),
+        &chapter_file(ChapterKind::Chapter, loaded.manifest.chapters[0].id),
         b"outside",
     );
     assert!(matches!(

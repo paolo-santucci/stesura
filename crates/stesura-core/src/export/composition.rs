@@ -54,7 +54,7 @@ impl Composition {
     }
 
     /// A composition that starts with `source` and has no page yet.
-    fn from_source(source: String) -> Self {
+    pub(super) fn from_source(source: String) -> Self {
         Self {
             source,
             kept: 0,
@@ -315,7 +315,7 @@ fn function(mark: Mark) -> &'static str {
 }
 
 /// `text` as a Typst string literal that reads back as exactly `text`.
-fn literal(text: &str) -> String {
+pub(super) fn literal(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
     quoted.push('"');
     for character in text.chars() {
@@ -347,7 +347,7 @@ fn language_arguments(tag: &str) -> String {
 
 /// The language and the region of a tag as Typst takes them: two or three ASCII
 /// letters, and two for the region. `None` when the tag has no such language.
-fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
+pub(super) fn typst_language(tag: &str) -> Option<(String, Option<String>)> {
     let letters = |part: &str| part.bytes().all(|byte| byte.is_ascii_alphabetic());
     let mut parts = tag.split(['-', '_']);
     let lang = parts

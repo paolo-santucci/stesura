@@ -420,6 +420,7 @@ fn kinds(body: &Body) -> BTreeSet<&'static str> {
                 found.insert(match paragraph.style() {
                     ParagraphStyle::Body => "block:body",
                     ParagraphStyle::Flush => "block:flush",
+                    ParagraphStyle::Script(_) => "block:script",
                 });
                 collect_inline_kinds(paragraph.content(), 0, &mut found);
             }

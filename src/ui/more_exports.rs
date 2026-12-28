@@ -14,7 +14,7 @@ use stesura_core::export::DocumentFormat;
 use super::export_format::{ExportFormat, FormatItem};
 use super::feature_modules::ModuleUi;
 use super::hosts::menu_host::MenuEntry;
-use super::hosts::{BookHosts, HostError, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostError, HostItem, Owner};
 
 /// The registry id of the feature and the owner of what it registers.
 pub(super) const FEATURE_ID: &str = "more-exports";
@@ -73,6 +73,7 @@ fn register(hosts: &BookHosts) -> Result<(), HostError> {
             target: None,
             accelerator: None,
             hide_when_disabled: false,
+            books: Books::Prose,
         }),
     )
 }

@@ -246,7 +246,7 @@ fn set_aside((title, reason): &(String, SetAside)) -> Line {
             "It could not be converted. It is kept in the folder “imported” of the library.",
         ),
         SetAside::Screenplay => gettext(
-            "Stesura cannot open screenplays yet. It is kept in the folder “imported” of the library.",
+            "It is kept in the folder “imported” of the library. To write on it here, export it from NEO as Fountain and import that file.",
         ),
         SetAside::CoverOfBoundShelf => gettext(
             "The cover of a bound shelf. It is kept in the folder “imported” of the library.",
@@ -365,7 +365,7 @@ mod tests {
         let plain = as_plain_text(&text);
         assert!(plain.contains("You stopped the import."));
         assert!(plain.contains("\nLa notte (1,240 words)\n- Words: 1,240\n"));
-        assert!(plain.contains("- Il film: Stesura cannot open screenplays yet."));
+        assert!(plain.contains("- Il film: It is kept in the folder “imported” of the library."));
         assert!(plain.contains("- Words Added to the Spelling: 2\n"));
     }
 }

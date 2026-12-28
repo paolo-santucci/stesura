@@ -5,9 +5,11 @@
 //! reads this one model, so none can disagree with the text.
 
 use super::{count_words, Manuscript, Position};
-use crate::document::model::{ChapterDocument, SectionId, SectionMark};
+use crate::document::model::{Block, ChapterDocument, ScriptElement, SectionId, SectionMark};
+use crate::document::scene::SectionStart;
+use crate::document::script::speaker;
 use crate::document::{ItemLists, SectionNote};
-use crate::page_kind::PageRole;
+use crate::page_kind::{ChapterKind, PageRole};
 use std::ops::Range;
 use uuid::Uuid;
 
@@ -40,8 +42,21 @@ pub struct OutlineSection {
     pub sketch: String,
     /// The author closed the sketch beside the text.
     pub dismissed: bool,
-    /// The first words of the text on one line, empty while there are none.
+    /// The first words of the text on one line, empty while there are none. Those of a
+    /// scene of a screenplay are after its heading.
     pub opening: String,
+    /// What a scene of a screenplay says of itself; `None` for a section of prose.
+    pub scene: Option<SceneHead>,
+}
+
+/// The heading of a scene and who speaks in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SceneHead {
+    /// Empty while it is not written.
+    pub heading: String,
+    /// The names in the order in which they speak, each once and without what follows it
+    /// in parentheses.
+    pub cast: Vec<String>,
 }
 
 /// A sketch that stands on the page: in place of the text of a section that has
@@ -93,7 +108,9 @@ impl OutlineChapter {
     #[must_use]
     pub fn section_at(&self, offset: usize) -> Option<&OutlineSection> {
         let after = |section: &&OutlineSection| {
-            section.place.index == 0 || section.start <= offset.saturating_add(1)
+            // The caret is in a section from its break on, and in a scene from its heading.
+            let ahead = usize::from(section.scene.is_none());
+            section.place.index == 0 || section.start <= offset.saturating_add(ahead)
         };
         self.sections.iter().rev().find(after)
     }
@@ -150,18 +167,22 @@ impl Manuscript {
         }
         let mut found = Vec::new();
         for chapter in self.chapters() {
+            // The pages of a screenplay hold nothing but the screenplay.
+            if chapter.kind() == ChapterKind::Screenplay {
+                continue;
+            }
             let starts = chapter.section_starts();
-            let marks = starts.iter().map(|(_, mark)| mark);
+            let marks = starts.iter().map(|start| start.mark);
             let holds = marks.into_iter().any(|mark| match mark {
-                SectionMark::Marked(id) => self.items().section(*id).is_some_and(|r| open(&r)),
+                SectionMark::Marked(id) => self.items().section(id).is_some_and(|r| open(&r)),
                 SectionMark::Unmarked => false,
             });
             if !holds {
                 continue;
             }
             let text: Vec<char> = chapter.body().visible_text().chars().collect();
-            for (index, (_, mark)) in starts.iter().enumerate() {
-                let SectionMark::Marked(id) = mark else {
+            for (index, own) in starts.iter().enumerate() {
+                let SectionMark::Marked(id) = &own.mark else {
                     continue;
                 };
                 let Some(record) = self.items().section(*id).filter(|record| open(record)) else {
@@ -171,7 +192,7 @@ impl Manuscript {
                 // Two breaks in a row, as another program may write them, leave no
                 // line between them for the sketch to stand on.
                 let next = starts.get(index + 1);
-                if next.is_some_and(|(next, _)| *next < own.start + 2) {
+                if next.is_some_and(|next| next.opens < own.start + 1) {
                     continue;
                 }
                 found.push(PageSketch {
@@ -193,17 +214,11 @@ impl Manuscript {
     pub fn section_start(&self, id: SectionId) -> Option<Position> {
         self.chapters().iter().find_map(|chapter| {
             let starts = chapter.section_starts();
-            let index = starts
-                .iter()
-                .position(|(_, mark)| *mark == SectionMark::Marked(id))?;
-            let offset = match index {
-                0 => 0,
-                // Past the separator, except that a break may end the chapter.
-                _ => (starts[index].0 + 1).min(chapter.body().offsets().len()),
-            };
+            let mark = SectionMark::Marked(id);
+            let start = starts.iter().find(|start| start.mark == mark)?;
             Some(Position {
                 chapter: chapter.id(),
-                offset,
+                offset: start.text,
             })
         })
     }
@@ -223,9 +238,11 @@ impl Manuscript {
         let mut sections = sections_of(chapter, &text, self.items());
         let words = sections.iter().map(|section| section.words).sum();
         let parts = sections.len();
+        // What is before the first scene of a screenplay is no scene.
+        let is_script = chapter.kind() == ChapterKind::Screenplay;
         let is_own = sections.first().is_some_and(|first| {
             let record = record_of(self.items(), first.id);
-            record.is_none() || (first.sketch.is_empty() && first.words > 0)
+            is_script || record.is_none() || (first.sketch.is_empty() && first.words > 0)
         });
         let mut opening = String::new();
         if is_own {
@@ -255,32 +272,32 @@ fn record_of(items: &ItemLists, id: Option<SectionId>) -> Option<&SectionNote> {
 }
 
 /// The text of section `index` of a chapter whose text has `len` scalars.
-fn extent_of(starts: &[(usize, SectionMark)], index: usize, len: usize) -> Range<usize> {
-    // The first letter follows the separator of the break, and the last one
-    // precedes the separator of the next break.
-    let start = if index == 0 {
-        0
-    } else {
-        (starts[index].0 + 1).min(len)
-    };
+fn extent_of(starts: &[SectionStart], index: usize, len: usize) -> Range<usize> {
+    let start = starts[index].text;
+    // The last letter precedes the separator before what opens the next section.
     let next = starts.get(index + 1);
-    let end = next.map_or(len, |(next, _)| next.saturating_sub(2));
+    let end = next.map_or(len, |next| next.opens.saturating_sub(1));
     start..end.max(start)
 }
 
 /// Every part of `chapter`, whose visible text is `text`, as a section.
 fn sections_of(chapter: &ChapterDocument, text: &[char], items: &ItemLists) -> Vec<OutlineSection> {
     let starts = chapter.section_starts();
+    let is_script = chapter.kind() == ChapterKind::Screenplay;
+    let mut scenes = is_script.then(|| scene_heads(chapter));
     let mut sections = Vec::with_capacity(starts.len());
-    for (index, (_, mark)) in starts.iter().enumerate() {
+    for (index, own_start) in starts.iter().enumerate() {
         let extent = extent_of(&starts, index, text.len());
         let start = extent.start;
         let own = &text[extent];
-        let id = match mark {
-            SectionMark::Marked(id) => Some(*id),
+        let id = match own_start.mark {
+            SectionMark::Marked(id) => Some(id),
             SectionMark::Unmarked => None,
         };
         let record = record_of(items, id);
+        let scene = scenes
+            .as_mut()
+            .and_then(|scenes| scenes.get_mut(index)?.take());
         sections.push(OutlineSection {
             place: SectionPlace {
                 chapter: chapter.id(),
@@ -294,10 +311,42 @@ fn sections_of(chapter: &ChapterDocument, text: &[char], items: &ItemLists) -> V
                 .map(|record| record.card.visible_text())
                 .unwrap_or_default(),
             dismissed: record.is_some_and(|record| record.dismissed),
-            opening: opening(own),
+            opening: opening(&own[heading_len(scene.as_ref())..]),
+            scene,
         });
     }
     sections
+}
+
+/// The scene of each section of a screenplay, in order; `None` for what is before the
+/// first.
+fn scene_heads(chapter: &ChapterDocument) -> Vec<Option<SceneHead>> {
+    let mut scenes = vec![None];
+    for block in chapter.body().blocks() {
+        let Block::Paragraph(paragraph) = block else {
+            continue;
+        };
+        if block.opens().is_some() {
+            scenes.push(Some(SceneHead {
+                heading: paragraph.visible_text(),
+                cast: Vec::new(),
+            }));
+        } else if paragraph.element() == Some(ScriptElement::Character) {
+            let name = speaker(&paragraph.visible_text()).to_owned();
+            if let Some(Some(scene)) = scenes.last_mut() {
+                if !name.is_empty() && !scene.cast.contains(&name) {
+                    scene.cast.push(name);
+                }
+            }
+        }
+    }
+    scenes
+}
+
+/// The scalars before what follows the heading of `scene`: those of the heading and the
+/// separator after it.
+fn heading_len(scene: Option<&SceneHead>) -> usize {
+    scene.map_or(0, |scene| scene.heading.chars().count())
 }
 
 /// The first words of `text` on one line, without the marks that are not words.

@@ -5,7 +5,7 @@
 //! without the dialog knowing which they are.
 
 use gettextrs::gettext;
-use stesura_core::export::DocumentFormat;
+use stesura_core::export::{DocumentFormat, ScriptFormat};
 
 use super::hosts::ordered::Keyed;
 use super::hosts::Owner;
@@ -17,6 +17,8 @@ pub(super) enum ExportFormat {
     Pdf,
     /// Text that flows, written by Stesura.
     Document(DocumentFormat),
+    /// A screenplay for another application, written by Stesura.
+    Script(ScriptFormat),
 }
 
 impl ExportFormat {
@@ -25,6 +27,7 @@ impl ExportFormat {
         match self {
             Self::Pdf => "pdf",
             Self::Document(format) => format.extension(),
+            Self::Script(format) => format.extension(),
         }
     }
 
@@ -33,6 +36,7 @@ impl ExportFormat {
         match self {
             Self::Pdf => "application/pdf",
             Self::Document(format) => format.media_type(),
+            Self::Script(format) => format.media_type(),
         }
     }
 }

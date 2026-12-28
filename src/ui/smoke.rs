@@ -44,6 +44,8 @@ mod preferences;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
+#[cfg(feature = "screenplay")]
+mod screenplay;
 mod snapshots;
 mod spelling;
 mod start;
@@ -186,6 +188,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     focus_mode::run_all();
     #[cfg(feature = "litrpg")]
     litrpg::run_all();
+    #[cfg(feature = "screenplay")]
+    screenplay::run_all();
     #[cfg(feature = "vim-keys")]
     vim_keys::run_all();
     #[cfg(feature = "goals")]

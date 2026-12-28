@@ -15,7 +15,7 @@ use crate::ui::hosts::page_host::PageHost;
 use crate::ui::hosts::slots::{MAIN_MENU, ROW_MENU};
 use crate::ui::hosts::status_host::StatusHost;
 use crate::ui::hosts::view_host::{ViewHost, ViewItem};
-use crate::ui::hosts::{BookHosts, HostError, HostItem, HostsReport, Owner};
+use crate::ui::hosts::{BookHosts, Books, HostError, HostItem, HostsReport, Owner};
 use crate::ui::manuscript_view::ManuscriptView;
 use crate::ui::page_area::PageArea;
 
@@ -79,6 +79,7 @@ fn entry(id: &'static str) -> HostItem {
         target: None,
         accelerator: None,
         hide_when_disabled: false,
+        books: Books::Any,
     })
 }
 

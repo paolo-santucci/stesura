@@ -1,8 +1,10 @@
-//! A fingerprint of the words of a book, for the draft that an author sends to
-//! themselves (EXP-07).
+//! A fingerprint of the words of a book or a screenplay, for the draft that an author
+//! sends to themselves (EXP-07).
 
 use super::publication::Publication;
+use super::script::ScriptPublication;
 use super::text;
+use crate::fountain;
 use sha2::{Digest, Sha256};
 
 /// The SHA-256 of the Plain Text of `publication`, as 64 hexadecimal digits.
@@ -12,7 +14,18 @@ use sha2::{Digest, Sha256};
 /// a text is the same, not when it was written.
 #[must_use]
 pub fn fingerprint(publication: &Publication) -> String {
-    let digest = Sha256::digest(text::write(publication).as_bytes());
+    hexadecimal(&text::write(publication))
+}
+
+/// The SHA-256 of the Fountain file of `script`, as 64 hexadecimal digits: a screenplay
+/// has no Plain Text export. See [`fingerprint`].
+#[must_use]
+pub fn script_fingerprint(script: &ScriptPublication) -> String {
+    hexadecimal(&fountain::published(&script.body))
+}
+
+fn hexadecimal(text: &str) -> String {
+    let digest = Sha256::digest(text.as_bytes());
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

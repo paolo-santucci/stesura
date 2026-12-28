@@ -21,12 +21,14 @@ mod labels;
 mod markdown;
 mod notices;
 mod plain_text;
+mod script;
 mod source;
 #[cfg(test)]
 mod tests;
 
 pub use division::FoundBy;
 pub use notices::{Notice, Notices};
+pub use script::{FoundScript, SCRIPT_EXTENSIONS};
 
 use crate::document::model::ChapterDocument;
 use crate::manuscript::Manuscript;

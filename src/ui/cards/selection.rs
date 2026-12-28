@@ -7,7 +7,8 @@
 use stesura_core::editing_session::{Card, CardPlace};
 use stesura_core::manuscript::{LooseOutline, OutlineChapter, SectionPlace};
 
-use crate::ui::structure_edit::end_of;
+use crate::ui::card_edit::card_of;
+use crate::ui::structure_edit::{end_of, lines_of};
 
 /// The selected cards.
 #[derive(Debug, Default)]
@@ -68,11 +69,9 @@ impl Selection {
 
 /// The cards of the screen: those of the book, then the loose ones.
 pub(super) fn order(outline: &[OutlineChapter], loose: &[LooseOutline]) -> Vec<Card> {
-    let lines = outline.iter().flat_map(|chapter| {
-        let sections = chapter.sections.iter();
-        let sections = sections.map(|section| Card::Section(section.place));
-        std::iter::once(Card::Chapter(chapter.id)).chain(sections)
-    });
+    let lines = outline
+        .iter()
+        .flat_map(|chapter| lines_of(chapter).into_iter().map(card_of));
     let loose = loose.iter().map(|card| Card::Loose(card.id));
     lines.chain(loose).collect()
 }
@@ -174,6 +173,7 @@ mod tests {
             place: SectionPlace { chapter: id, index },
             ordinal: index,
             id: None,
+            scene: None,
             start: 0,
             words: 1,
             sketch: String::new(),

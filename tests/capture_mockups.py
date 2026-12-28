@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keyboard_smoke  # noqa: E402
 from keyboard_smoke import send_key, xdotool  # noqa: E402
 import mockup_capture  # noqa: E402
+import mockup_script  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 XWD_HEADER_WORDS = 25
@@ -208,7 +209,6 @@ def seed_library(library, parted=False, chapters=CHAPTERS):
 
 
 # The other books of mockups 18 and 19, with the shelf they stand on and their words.
-# Night Ferry is a screenplay, which Milestone 14S brings.
 SHELF = (
     ("Salt Roads", 0, 12904), ("The Glass Cartographer", 0, 2180),
     ("Short Stories 2025", 1, 31050), ("Notes on Tides", 1, 4210),
@@ -232,9 +232,9 @@ def shelf_uuid(name):
     return uuid.uuid5(uuid.NAMESPACE_URL, str(name))
 
 
-def seed_shelves(library, first, books=SHELF, names=(None, "Finished and set aside")):
-    """Adds `books` beside `first`, on the shelves with these names."""
-    shelves = [[first.name]] + [[] for _ in names[1:]]
+def seed_shelves(library, first, books=SHELF, names=(None, "Finished and set aside"), script=None):
+    """Adds `books` beside `first`, on the shelves with these names, after `script`."""
+    shelves = [[script.name, first.name] if script else [first.name]] + [[] for _ in names[1:]]
     for title, shelf, words in books:
         book_id, chapter = (uuid.uuid5(uuid.NAMESPACE_URL, title + part) for part in ("", " 1"))
         book = library / "books" / str(book_id)
@@ -914,6 +914,43 @@ def export_chapter(book):
     press("Up", "Up", "Return")
 
 
+# The row of the third scene in the BOOK pane while the caret is on the title page, where
+# a screenplay opens.
+THIRD_SCENE = (100, 233)
+
+
+def next_speaker(_book):
+    """The empty line after the last action of the third scene, with ELIO in grey."""
+    open_book()
+    click(THIRD_SCENE, "1")
+    # Past the nine paragraphs of the scene, to the end of the last one.
+    press(*["ctrl+Down"] * 10, "Return", "Return")
+    rest_pointer()
+
+
+def elements_menu(book):
+    next_speaker(book)
+    click((130, 104), "1")
+
+
+def scene_cards(book):
+    next_speaker(book)
+    click((775, 23), "1")
+    rest_pointer()
+
+
+def title_page(_book):
+    open_book()
+    # From the title to the end of the author.
+    press("Tab", "Tab", "End")
+    rest_pointer()
+
+
+def export_script(book):
+    next_speaker(book)
+    press("ctrl+shift+e")
+
+
 def bound_book_end(book):
     """The last rows of the dialog of the volume, with Unbind."""
     bound_book(book)
@@ -1027,6 +1064,12 @@ STATES = {
     "74": export_page((720, 622)),
     "75": export_page((720, 674)),
     "76": email_draft,
+    "77": next_speaker,
+    "78": elements_menu,
+    "79": scene_cards,
+    "80": title_page,
+    "81": export_script,
+    "83": shelf,
 }
 
 
@@ -1050,9 +1093,9 @@ EXTRA = {
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "bound-book-end")
+LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "83", "bound-book-end")
 # The mockups of the bookshelf, which holds more than one book.
-SHELVES = ("18", "19", "48", "49", "50", "51")
+SHELVES = ("18", "19", "48", "49", "50", "51", "83")
 # The mockup of the first start, and where its window is on the screen.
 FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
@@ -1081,6 +1124,10 @@ PUBLISHING = ("73", "74", "75", "76")
 # The mockups of Import Chapters….
 IMPORT_CHAPTERS = ("52", "53", "54")
 LAST_EXPORT = "docx"
+# The mockups of the screenplay.
+SCREENPLAY = ("77", "78", "79", "80", "81")
+# The mockup of the library with a screenplay in it.
+SCRIPT_ON_SHELF = "83"
 # The mockups of pen names, and of a shelf that is or becomes one book.
 PEN_NAMES = ("64", "65")
 COAST_SHELF = {"66": "The Coast", "67": "The Coast Trilogy", "68": "The Coast Trilogy",
@@ -1092,6 +1139,8 @@ MODULES = {
     "01": ("cards", "goals"), "pages": ("page-views",),
     **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,) + PUBLISHING, ("more-exports",)),
     "14": ("chapter-notes",),
+    **dict.fromkeys(SCREENPLAY, ("cards", "screenplay")),
+    SCRIPT_ON_SHELF: ("goals", "screenplay"),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
@@ -1124,8 +1173,15 @@ def capture(number, binary, output, display, framebuffer):
         documents = Path(home) / "Documents"
         footnotes = number == FOOTNOTES or number.startswith("footnotes")
         chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
-        book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
-        if number in SHELVES:
+        if number in SCREENPLAY:
+            book = mockup_script.seed(documents / "Stesura")
+        else:
+            book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
+        if number == SCRIPT_ON_SHELF:
+            on_shelf = [own for own in SHELF if own[0] != "The Glass Cartographer"]
+            script = mockup_script.seed(documents / "Stesura")
+            seed_shelves(book.parent.parent, book, on_shelf, script=script)
+        elif number in SHELVES:
             seed_shelves(book.parent.parent, book)
         if number in PEN_NAMES:
             seed_pen_names(book.parent.parent, book)
@@ -1196,7 +1252,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

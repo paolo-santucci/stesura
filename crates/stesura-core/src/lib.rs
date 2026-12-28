@@ -14,6 +14,7 @@ mod error;
 pub mod export;
 pub mod features;
 pub mod fonts;
+pub mod fountain;
 pub mod import;
 pub mod key_order;
 pub mod layout;
@@ -26,6 +27,7 @@ pub mod page_look;
 pub mod page_style;
 pub mod pasted_outline;
 pub mod progress;
+pub mod screenplay;
 #[cfg(any(feature = "focus-mode", feature = "vim-keys"))]
 pub mod sentence;
 pub mod spelling;

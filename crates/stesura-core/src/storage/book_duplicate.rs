@@ -79,7 +79,10 @@ fn name_items(folder: &Path, renames: &mut Vec<(String, String)>) -> Result<()> 
             }
             continue;
         }
-        let stem = name.to_str().and_then(|name| name.strip_suffix(".md"));
+        let stem = name.to_str().and_then(|name| {
+            let script = || name.strip_suffix(".fountain");
+            name.strip_suffix(".md").or_else(script)
+        });
         if let Some(id) = stem.filter(|stem| Uuid::parse_str(stem).is_ok()) {
             renames.push((id.to_owned(), Uuid::new_v4().to_string()));
         }
@@ -167,6 +170,26 @@ mod tests {
             .map(|(path, _)| name(Path::new(&path)))
             .filter(|name| name.ends_with(".md"))
             .collect()
+    }
+
+    #[test]
+    fn a_copy_of_a_screenplay_is_a_screenplay_with_a_file_of_its_own() {
+        let (_root, library) = library();
+        let body = crate::fountain::parse("INT. BAR - NIGHT\n\nRain.\n");
+        let id = library
+            .create_screenplay(&body, "Night Ferry", None, "en-US")
+            .unwrap();
+        let before = snapshot(&library.book_folder(id));
+
+        let copy = library.duplicate_book(id, "Night Ferry (copy)").unwrap();
+
+        assert_eq!(snapshot(&library.book_folder(id)), before);
+        let (one, two) = (library.load(id).unwrap(), library.load(copy).unwrap());
+        assert_ne!(one.manifest.chapters[0].id, two.manifest.chapters[0].id);
+        assert_ne!(one.manifest.chapters[0].file, two.manifest.chapters[0].file);
+        assert!(*two.load_report() == Default::default());
+        let text = |book| Manuscript::from_book(book).unwrap().project().text;
+        assert_eq!(text(&one), text(&two));
     }
 
     #[test]

@@ -16,21 +16,23 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 use stesura_core::editing_session::Card as BookCard;
 use stesura_core::manuscript::{LooseOutline, OutlineChapter};
+use stesura_core::screenplay::counts::Eighths;
 use uuid::Uuid;
 
 use super::card::Card;
 use super::desk::{dragged_content, extend_menu, Desk};
 use super::drop::{edit, hit, place, Edge, Hit};
-use super::geometry::{card_zoom, neighbour, Rect};
+use super::geometry::{card_zoom, neighbour, BoardKind, Rect};
 use super::lasso::{self, touched, Lassoed};
 use super::layout::CardLayout;
 use super::loose::LoosePane;
 use super::picture::picture;
 use super::surface::CardSurface;
 use crate::ui::card_edit::{card_of, line_of, CardEdit};
-use crate::ui::structure_edit::{section_of, Command, Edit, Line};
+use crate::ui::structure_edit::{is_script, lines_of, section_of, Command, Edit, Line};
 use crate::ui::structure_face::{Callbacks, LineFields, Menus, StructureFace};
 use crate::ui::structure_keys::{key_of, StructureKey};
+use crate::ui::title_field::TitleField;
 
 /// Space around the cards; the switch of the view is in the one above.
 const SIDE_SPACE: i32 = 30;
@@ -38,6 +40,7 @@ const TOP_SPACE: i32 = 62;
 
 /// The cards and what they show.
 struct Cards {
+    kind: BoardKind,
     desk: Rc<Desk>,
     menus: Menus,
     root: CardSurface,
@@ -69,7 +72,7 @@ pub(super) struct Board {
 }
 
 impl Board {
-    pub(super) fn new(callbacks: Callbacks, menus: Menus) -> Self {
+    pub(super) fn new(kind: BoardKind, callbacks: Callbacks, menus: Menus) -> Self {
         let root = CardSurface::new();
         root.set_margin_start(SIDE_SPACE);
         root.set_margin_end(SIDE_SPACE);
@@ -78,6 +81,7 @@ impl Board {
         root.set_valign(gtk::Align::Start);
         let layout = root.layout_manager().and_downcast::<CardLayout>();
         let layout = layout.expect("the surface has the layout of the cards");
+        layout.set_kind(kind);
         root.add_css_class("page-cards");
         root.update_property(&[gtk::accessible::Property::Label(&gettext("Corkboard"))]);
         for menu in [&menus.chapter, &menus.section] {
@@ -94,6 +98,7 @@ impl Board {
         }
         let desk = Desk::new(callbacks);
         let cards = Rc::new(Cards {
+            kind,
             desk: desk.clone(),
             menus,
             root,
@@ -122,7 +127,7 @@ impl Board {
         Self {
             scroller,
             cards,
-            loose: LoosePane::new(desk),
+            loose: LoosePane::new(kind, desk),
         }
     }
 }
@@ -132,16 +137,17 @@ impl StructureFace for Board {
         self.scroller.clone().upcast()
     }
 
-    fn show(&self, outline: &[OutlineChapter]) {
-        self.cards.show(outline);
+    fn show(&self, outline: &[OutlineChapter], lengths: &[Eighths]) {
+        self.cards.show(outline, lengths);
     }
 
     fn set_zoom(&self, zoom: f64) {
         self.cards.layout.set_zoom(card_zoom(zoom));
     }
 
+    /// The keys of the zoom are enough for the scenes (mockup 79).
     fn offers_zoom(&self) -> bool {
-        true
+        self.cards.kind == BoardKind::Chapters
     }
 
     fn focus_line(&self, line: Line, offset: Option<usize>) -> bool {
@@ -161,8 +167,9 @@ impl StructureFace for Board {
             self.cards.entered(line);
         }
         match (card.title(), offset) {
-            // A card at rest has no place for a title that is not there.
-            (Some(_), None) if card.has_title() || self.cards.writing.get() => card.focus_title(),
+            (Some(_), None) if card.starts_in_title(self.cards.writing.get()) => {
+                card.focus_title();
+            }
             _ => card.sketch().focus_at(offset),
         }
         true
@@ -197,13 +204,13 @@ impl StructureFace for Board {
 
 /// Whether `card` can show a line of the kind of `line`.
 fn fits(card: &Card, line: Line) -> bool {
-    matches!(line, Line::Chapter(_)) == card.title().is_some()
+    matches!(line, Line::Chapter(_)) == matches!(card.line(), Line::Chapter(_))
 }
 
 impl Cards {
     /// Shows `outline`. Cards stay while the lines are of the same kinds in the
     /// same order, so that the caret and the input method in one are left alone.
-    fn show(self: &Rc<Self>, outline: &[OutlineChapter]) {
+    fn show(self: &Rc<Self>, outline: &[OutlineChapter], lengths: &[Eighths]) {
         let lines: Vec<Line> = outline.iter().flat_map(lines_of).collect();
         let same = {
             let cards = self.cards.borrow();
@@ -219,6 +226,13 @@ impl Cards {
         let mut cards = cards.into_iter();
         // One card per line, in the order of `lines_of`.
         for chapter in outline {
+            if is_script(chapter) {
+                for (scene, card) in chapter.sections.iter().zip(cards.by_ref()) {
+                    let length = lengths.get(scene.ordinal).copied();
+                    card.show_scene(scene, length.unwrap_or_default());
+                }
+                continue;
+            }
             if let Some(card) = cards.next() {
                 card.show_chapter(chapter);
             }
@@ -247,7 +261,12 @@ impl Cards {
     }
 
     fn card(self: &Rc<Self>, line: Line) -> Rc<Card> {
-        let card = Rc::new(Card::new(line, &self.menus, &self.desk.composing));
+        let card = Rc::new(Card::new(
+            line,
+            self.kind,
+            &self.menus,
+            &self.desk.composing,
+        ));
         let (this, of) = (Rc::downgrade(self), Rc::downgrade(&card));
         card.sketch().connect_edited(move |text| {
             if let (Some(this), Some(card)) = (this.upgrade(), of.upgrade()) {
@@ -315,11 +334,8 @@ impl Cards {
 
     /// Tells the owner a title that was typed and is not in the book yet.
     fn commit(&self, card: &Card) {
-        let (Line::Chapter(chapter), Some(title)) = (card.line(), card.title()) else {
-            return;
-        };
-        if let Some(typed) = title.take_typed() {
-            (self.desk.callbacks.on_title)(chapter, &typed);
+        if let Some(typed) = card.title().and_then(TitleField::take_typed) {
+            (self.desk.callbacks.on_title)(card.line(), &typed);
         }
     }
 
@@ -724,13 +740,4 @@ impl Lassoed for Cards {
             card.sketch().focus_at(None);
         }
     }
-}
-
-/// The lines of a chapter: its own, then one for each section.
-fn lines_of(chapter: &OutlineChapter) -> Vec<Line> {
-    let sections = chapter.sections.iter();
-    let sections = sections.map(|section| Line::Section(section.place));
-    std::iter::once(Line::Chapter(chapter.id))
-        .chain(sections)
-        .collect()
 }

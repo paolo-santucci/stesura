@@ -6,15 +6,14 @@ use std::path::{Path, PathBuf};
 use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, gsk};
-use stesura_core::export::{
-    CancelFlag, Composition, Destination, DocumentFormat, ExportError, Publication, Typst,
-};
+use stesura_core::export::{CancelFlag, Destination, DocumentFormat, ExportError, Typst};
 use stesura_core::storage::{DeviceSettings, LastExport};
 
 use super::cover::{Cover, CoverText};
 use super::error_text;
 use super::export_format::ExportFormat;
 use super::export_job::Place;
+use super::output_tools::Printable;
 
 /// The cover in an EPUB, 2:3 as on the shelf and large enough for the stores.
 const COVER_WIDTH: i32 = 1600;
@@ -115,26 +114,34 @@ pub(super) fn cover(
 /// the main thread.
 ///
 /// # Errors
-/// Those of the format; without a compiler [`ExportError::Start`] for the pages.
+/// Those of the format; [`ExportError::Start`] for the pages without a compiler, and for a
+/// format that is not for this kind of text.
 pub(super) fn write(
-    text: &Publication,
+    text: &Printable,
     cover: Option<&gdk::MemoryTexture>,
     format: ExportFormat,
     typst: Option<&Typst>,
     destination: &Destination,
     cancel: &CancelFlag,
 ) -> Result<(), ExportError> {
-    match (format, typst) {
-        (ExportFormat::Pdf, Some(typst)) => typst
-            .export_pdf(&Composition::new(text), destination, cancel)
+    match (format, typst, text) {
+        (ExportFormat::Pdf, Some(typst), _) => typst
+            .export_pdf(&text.composition(), destination, cancel)
             .map(|_| ()),
-        // Only offered where there is a compiler.
-        (ExportFormat::Pdf, None) => Err(ExportError::Start(std::io::ErrorKind::NotFound.into())),
-        (ExportFormat::Document(document), _) => {
+        (ExportFormat::Document(document), _, Printable::Book(book)) => {
             let cover = cover.map(gdk::prelude::TextureExt::save_to_png_bytes);
             document
-                .export(text, cover.as_deref(), destination, cancel)
+                .export(book, cover.as_deref(), destination, cancel)
                 .map(|_| ())
+        }
+        (ExportFormat::Script(own), _, Printable::Script(script)) => {
+            own.export(script, destination, cancel).map(|_| ())
+        }
+        // The pages are only offered where there is a compiler, and a format only for the
+        // kind of text that it is for.
+        (ExportFormat::Pdf, None, _)
+        | (ExportFormat::Document(_) | ExportFormat::Script(_), ..) => {
+            Err(ExportError::Start(std::io::ErrorKind::NotFound.into()))
         }
     }
 }

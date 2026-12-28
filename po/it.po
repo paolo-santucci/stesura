@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 15:08+0000\n"
+"POT-Creation-Date: 2026-12-28 16:37+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -95,6 +95,15 @@ msgstr "Poesia"
 #: crates/stesura-core/src/features/poetry.rs
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
+
+#: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
+#: src/ui/screenplay.rs
+msgid "Screenplay"
+msgstr "Sceneggiatura"
+
+#: crates/stesura-core/src/features/screenplay.rs
+msgid "Scripts on typed pages, with scenes and a title page"
+msgstr "Copioni su pagine dattiloscritte, con scene e frontespizio"
 
 #: crates/stesura-core/src/features/vim_keys.rs src/ui/vim_keys/shortcuts.rs
 msgid "Vim Keys"
@@ -196,12 +205,12 @@ msgid "New Chapter"
 msgstr "Nuovo capitolo"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Up"
 msgstr "Sposta in su"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/section.rs src/ui/cards/loose.rs
-#: src/ui/structure_view.rs
+#: src/ui/screenplay/scenes.rs src/ui/structure_view.rs
 msgid "Move Down"
 msgstr "Sposta in giù"
 
@@ -398,7 +407,11 @@ msgstr "Riprova"
 msgid "Export stopped because the book was closed"
 msgstr "Esportazione interrotta perché il libro è stato chiuso"
 
-#: src/ui/book_export.rs src/ui/bookshelf/shelf_export.rs
+#: src/ui/book_export.rs
+msgid "Export Screenplay"
+msgstr "Esporta sceneggiatura"
+
+#: src/ui/book_export.rs
 msgid "Export Book"
 msgstr "Esporta libro"
 
@@ -481,6 +494,10 @@ msgid "New Book"
 msgstr "Nuovo libro"
 
 #: src/ui/bookshelf.rs
+msgid "New Screenplay"
+msgstr "Nuova sceneggiatura"
+
+#: src/ui/bookshelf.rs
 msgid "New Shelf…"
 msgstr "Nuovo scaffale…"
 
@@ -540,7 +557,8 @@ msgctxt "toast"
 msgid "“{title}” unbound"
 msgstr "«{title}» non è più rilegato"
 
-#: src/ui/bookshelf/commands.rs src/ui/neo_import.rs
+#: src/ui/bookshelf/commands.rs src/ui/bookshelf/screenplays.rs
+#: src/ui/neo_import.rs
 msgctxt "book"
 msgid "Untitled"
 msgstr "Senza titolo"
@@ -769,6 +787,11 @@ msgstr ""
 msgid "Recovery stopped. The recovery record is retained: {reason}"
 msgstr "Recupero interrotto. Il registro di recupero è conservato: {reason}"
 
+#: src/ui/bookshelf/screenplays.rs src/ui/cover/script.rs
+msgctxt "title page of a screenplay"
+msgid "Written by"
+msgstr "Scritto da"
+
 #: src/ui/bookshelf/section.rs
 msgid "Shelf {name}"
 msgstr "Scaffale {name}"
@@ -830,6 +853,11 @@ msgid "New book"
 msgstr "Nuovo libro"
 
 #: src/ui/bookshelf/tile.rs
+msgctxt "bookshelf"
+msgid "New screenplay"
+msgstr "Nuova sceneggiatura"
+
+#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr "Dettagli…"
 
@@ -877,6 +905,12 @@ msgstr "Altrimenti ogni libro ricomincia da 1"
 #: src/ui/bookshelf/volume_dialog.rs
 msgid "Shift+Ctrl+Up and Shift+Ctrl+Down move it"
 msgstr "Maiusc+Ctrl+Su e Maiusc+Ctrl+Giù la spostano"
+
+#: src/ui/bookshelf/word_counts.rs
+msgid "{count} page, {count} min"
+msgid_plural "{count} pages, {count} min"
+msgstr[0] "{count} pagina, {count} min"
+msgstr[1] "{count} pagine, {count} min"
 
 #: src/ui/bookshelf/word_counts.rs
 msgid "{count} / {goal} word"
@@ -961,6 +995,11 @@ msgctxt "button"
 msgid "_New Section"
 msgstr "_Nuova sezione"
 
+#: src/ui/cards/card.rs
+msgctxt "button"
+msgid "_New Scene"
+msgstr "_Nuova scena"
+
 #: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
@@ -997,6 +1036,10 @@ msgstr "Sposta nei Cartoncini sciolti, o di nuovo nel manoscritto"
 msgctxt "a loose card"
 msgid "Idea"
 msgstr "Idea"
+
+#: src/ui/cards/loose.rs
+msgid "Scene · {words} · out of the manuscript"
+msgstr "Scena · {words} · fuori dal manoscritto"
 
 #: src/ui/cards/loose.rs
 msgid "Section · {words} · out of the manuscript"
@@ -1153,6 +1196,10 @@ msgid "Section {section} of {chapter}"
 msgstr "Sezione {section} di {chapter}"
 
 #: src/ui/chapter_label.rs
+msgid "Scene {number}"
+msgstr "Scena {number}"
+
+#: src/ui/chapter_label.rs
 msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr "Traccia: {place}"
@@ -1246,6 +1293,27 @@ msgstr "{words} · {state}"
 
 #: src/ui/corner_status.rs
 msgctxt "corner status"
+msgid "Title page"
+msgstr "Frontespizio"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Scene {scene} of {scenes}"
+msgstr "Scena {scene} di {scenes}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} scene"
+msgid_plural "{count} scenes"
+msgstr[0] "{count} scena"
+msgstr[1] "{count} scene"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
+msgid "Page {page} of {pages}"
+msgstr "Pagina {page} di {pages}"
+
+#: src/ui/corner_status.rs
+msgctxt "corner status"
 msgid "{progress} · {rest}"
 msgstr "{progress} · {rest}"
 
@@ -1253,6 +1321,17 @@ msgstr "{progress} · {rest}"
 msgctxt "corner status"
 msgid "{chapter} · {right}"
 msgstr "{chapter} · {right}"
+
+#: src/ui/corner_status.rs src/ui/manuscript_import/script.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} pagina"
+msgstr[1] "{count} pagine"
+
+#: src/ui/corner_status.rs
+msgctxt "how long a screenplay plays"
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #: src/ui/corner_status.rs
 msgctxt "thousands separator"
@@ -1310,13 +1389,17 @@ msgid "Text you move to Darlings and chapters you delete wait here."
 msgstr "Qui restano il testo che sposti nei Darlings e i capitoli che elimini."
 
 #: src/ui/email_draft.rs
+msgid "The whole book, {words}"
+msgstr "Tutto il libro, {words}"
+
+#: src/ui/email_draft.rs
+msgid "The whole screenplay, {pages}"
+msgstr "L’intera sceneggiatura, {pages}"
+
+#: src/ui/email_draft.rs
 msgctxt "name of an email draft"
 msgid "{title}, {moment}"
 msgstr "{title}, {moment}"
-
-#: src/ui/email_draft.rs
-msgid "The whole book, {words}"
-msgstr "Tutto il libro, {words}"
 
 #: src/ui/email_draft.rs
 msgid "Fingerprint of the text (SHA-256)"
@@ -1326,8 +1409,12 @@ msgstr "Impronta del testo (SHA-256)"
 msgid "The fingerprint is that of the Plain Text export of this text."
 msgstr "L’impronta è quella di questo testo esportato in Testo semplice."
 
+#: src/ui/email_draft.rs
+msgid "The fingerprint is that of the Fountain export of this text."
+msgstr "L’impronta è quella di questo testo esportato in Fountain."
+
 #: src/ui/email_draft.rs src/ui/export_format.rs
-#: src/ui/more_exports/manuscript_format.rs
+#: src/ui/more_exports/manuscript_format.rs src/ui/script_export.rs
 msgid "PDF"
 msgstr "PDF"
 
@@ -2078,6 +2165,10 @@ msgid "Word, Text and Markdown Files"
 msgstr "File Word, di testo e Markdown"
 
 #: src/ui/manuscript_import.rs
+msgid "Word, Text, Markdown and Screenplay Files"
+msgstr "File Word, di testo, Markdown e di sceneggiatura"
+
+#: src/ui/manuscript_import.rs
 msgctxt "button"
 msgid "_Open"
 msgstr "_Apri"
@@ -2089,6 +2180,14 @@ msgstr "Importa manoscritto"
 #: src/ui/manuscript_import.rs
 msgid "The Manuscript Was Not Imported"
 msgstr "Il manoscritto non è stato importato"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Scenes Found"
+msgstr "Scene trovate"
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Screenplay"
+msgstr "Importa sceneggiatura"
 
 #: src/ui/manuscript_import/preview_dialog.rs
 msgid "Place After"
@@ -2173,14 +2272,6 @@ msgid "The file you chose stays as it is"
 msgstr "Il file che hai scelto resta com'è"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "The accented letters need a check"
-msgstr "Le lettere accentate sono da controllare"
-
-#: src/ui/manuscript_import/preview_text.rs
-msgid "The file does not say which letters it uses"
-msgstr "Il file non dice quale codifica usa"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{count} table became plain paragraphs"
 msgid_plural "{count} tables became plain paragraphs"
 msgstr[0] "{count} tabella è diventata testo semplice"
@@ -2225,12 +2316,6 @@ msgstr[0] "{count} immagine è stata esclusa"
 msgstr[1] "{count} immagini sono state escluse"
 
 #: src/ui/manuscript_import/preview_text.rs
-msgid "{count} comment was left out"
-msgid_plural "{count} comments were left out"
-msgstr[0] "{count} commento è stato escluso"
-msgstr[1] "{count} commenti sono stati esclusi"
-
-#: src/ui/manuscript_import/preview_text.rs
 msgid "{pictures} and {comments} were left out"
 msgstr "{pictures} e {comments} sono stati esclusi"
 
@@ -2245,6 +2330,20 @@ msgid "{count} comment"
 msgid_plural "{count} comments"
 msgstr[0] "{count} commento"
 msgstr[1] "{count} commenti"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr "Le lettere accentate sono da controllare"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr "Il file non dice quale codifica usa"
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] "{count} commento è stato escluso"
+msgstr[1] "{count} commenti sono stati esclusi"
 
 #: src/ui/manuscript_import/preview_text.rs
 msgid "{count} smaller heading became a bold line"
@@ -2329,6 +2428,18 @@ msgstr[0] "{count} tag di pagina web è stato escluso"
 msgstr[1] "{count} tag di pagina web sono stati esclusi"
 
 #: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
+msgstr "Questo file è danneggiato o non è un documento Final Draft. Aprilo con Final Draft, salvalo come file FDX e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
+msgstr "Questo file è una sceneggiatura. Attiva Sceneggiatura nelle funzioni delle Preferenze e importalo di nuovo."
+
+#: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
 msgstr "Impossibile importare «{file}»"
 
@@ -2389,6 +2500,16 @@ msgstr ""
 #: src/ui/manuscript_import/refusal.rs
 msgid "There is no text in this file."
 msgstr "In questo file non c'è testo."
+
+#: src/ui/manuscript_import/script.rs src/ui/outline_list.rs
+#: src/ui/screenplay.rs
+msgctxt "a scene without a heading"
+msgid "New scene"
+msgstr "Nuova scena"
+
+#: src/ui/manuscript_import/script.rs
+msgid "The Screenplay Was Not Imported"
+msgstr "La sceneggiatura non è stata importata"
 
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
@@ -2788,11 +2909,9 @@ msgstr ""
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
-"Stesura cannot open screenplays yet. It is kept in the folder “imported” of "
-"the library."
-msgstr ""
-"Stesura non apre ancora le sceneggiature. È conservata nella cartella "
-"«imported» della libreria."
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
+msgstr "È conservata nella cartella “imported” della libreria. Per scriverci qui, esportala da NEO come Fountain e importa quel file."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
@@ -2858,10 +2977,24 @@ msgid "Outline"
 msgstr "Scaletta"
 
 #: src/ui/outline_face.rs
+msgid "Enter: new scene"
+msgstr "Invio: nuova scena"
+
+#: src/ui/outline_face.rs
 msgid ""
 "Enter: new chapter · Tab: make it a section · Shift+Tab: make it a chapter"
 msgstr ""
 "Invio: nuovo capitolo · Tab: diventa sezione · Maiusc+Tab: diventa capitolo"
+
+#: src/ui/outline_list.rs
+msgid "What happens in this scene?"
+msgstr "Che cosa succede in questa scena?"
+
+#: src/ui/outline_list.rs
+msgid "{length} page"
+msgid_plural "{length} pages"
+msgstr[0] "{length} pagina"
+msgstr[1] "{length} pagine"
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"
@@ -3612,6 +3745,109 @@ msgctxt "save banner action"
 msgid "More actions"
 msgstr "Altre azioni"
 
+#: src/ui/screenplay.rs
+msgid "Underline Scene Headings"
+msgstr "Sottolinea le intestazioni di scena"
+
+#: src/ui/screenplay.rs
+msgid "Mark Continued Speeches"
+msgstr "Segna le battute che continuano"
+
+#: src/ui/screenplay.rs src/ui/screenplay/elements.rs
+msgid "Page Break"
+msgstr "Interruzione di pagina"
+
+#: src/ui/screenplay.rs
+msgid "The elements, from Scene Heading to Shot"
+msgstr "Gli elementi, da Intestazione di scena a Inquadratura"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Scene Heading"
+msgstr "Intestazione di scena"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Action"
+msgstr "Azione"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Character"
+msgstr "Personaggio"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Parenthetical"
+msgstr "Parentetica"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Dialogue"
+msgstr "Dialogo"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Transition"
+msgstr "Transizione"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Shot"
+msgstr "Inquadratura"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "screenplay element"
+msgid "Centered Text"
+msgstr "Testo centrato"
+
+#: src/ui/screenplay/elements.rs src/ui/screenplay/scenes.rs
+msgid "Title Page"
+msgstr "Frontespizio"
+
+#: src/ui/screenplay/elements.rs
+msgid "Choose the Element of the Line"
+msgstr "Scegli l’elemento della riga"
+
+#: src/ui/screenplay/elements.rs
+msgctxt "pane heading"
+msgid "Element"
+msgstr "Elemento"
+
+#: src/ui/screenplay/scenes.rs
+msgid "Scenes"
+msgstr "Scene"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "pane"
+msgid "New Scene"
+msgstr "Nuova scena"
+
+#: src/ui/screenplay/scenes.rs
+msgctxt "a scene, spoken"
+msgid "Scene {number}, {heading}, {length} pages"
+msgstr "Scena {number}, {heading}, {length} pagine"
+
+#: src/ui/script_export.rs
+msgid "US Letter pages in the format of the industry"
+msgstr "Pagine US Letter nel formato del settore"
+
+#: src/ui/script_export.rs
+msgid "Fountain"
+msgstr "Fountain"
+
+#: src/ui/script_export.rs
+msgid "Plain text that most screenwriting applications open"
+msgstr "Testo semplice che si apre con quasi tutti i programmi di sceneggiatura"
+
+#: src/ui/script_export.rs
+msgid "Final Draft"
+msgstr "Final Draft"
+
+#: src/ui/script_export.rs
+msgid "An FDX file for Final Draft"
+msgstr "Un file FDX per Final Draft"
+
 #: src/ui/section_pane.rs src/ui/structure_view.rs
 msgctxt "command"
 msgid "New Section"
@@ -3911,6 +4147,16 @@ msgstr "Sposta giù"
 msgid "Go to the text"
 msgstr "Vai al testo"
 
+#: src/ui/structure_keys.rs
+msgctxt "shortcut"
+msgid "New scene"
+msgstr "Nuova scena"
+
+#: src/ui/structure_view.rs
+msgctxt "command"
+msgid "New Scene"
+msgstr "Nuova scena"
+
 #: src/ui/structure_view.rs
 msgid "Make It a Section"
 msgstr "Trasforma in sezione"
@@ -4174,3 +4420,10 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgid ""
+#~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
+#~ "of the library."
+#~ msgstr ""
+#~ "Stesura non apre ancora le sceneggiature. È conservata nella cartella "
+#~ "«imported» della libreria."

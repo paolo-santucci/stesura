@@ -14,7 +14,7 @@ use super::accelerators::SHORTCUTS;
 use super::bookshelf;
 use super::error_text;
 use super::hosts::menu_host::{table_entry, MenuEntry};
-use super::hosts::{BookHosts, HostItem, Owner};
+use super::hosts::{BookHosts, Books, HostItem, Owner};
 use super::key_caps::KeyGroup;
 use super::look;
 use super::look_store::LookStore;
@@ -190,6 +190,7 @@ pub(super) fn contribute(hosts: &BookHosts) {
         target: Some(target_of(profile)),
         accelerator: None,
         hide_when_disabled: false,
+        books: Books::Any,
     };
     let paper = || profile_name(Some(PageProfile::Paper));
     let night = || profile_name(Some(PageProfile::Night));

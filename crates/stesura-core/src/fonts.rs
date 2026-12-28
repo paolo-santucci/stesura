@@ -16,6 +16,10 @@ const SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/fonts");
 /// the template of the exported book.
 pub const MONO_FAMILY: &str = "IBM Plex Mono";
 
+/// The family of a screenplay, on the screen and in the PDF: ten characters to the
+/// inch at twelve points.
+pub const SCRIPT_FAMILY: &str = "Courier Prime";
+
 /// The folder of the font files: that of the installation the running program
 /// belongs to, or else that of the source it was built from. `None` when neither
 /// exists, and then the fonts of the system stand in.

@@ -20,13 +20,15 @@ use stesura_core::volume::{bind, BoundBook};
 use stesura_core::Error;
 use uuid::Uuid;
 
+use crate::ui::book_export::action_title;
 use crate::ui::cover::CoverText;
 use crate::ui::export_dialog::{Choice, Offers};
 use crate::ui::export_format::{FormatItem, DOCUMENTS, PDF};
 use crate::ui::export_job::Place;
 use crate::ui::feature_modules;
+use crate::ui::output_tools::{Printable, Scope};
 use crate::ui::window::Workspace;
-use crate::ui::{error_text, export_dialog, export_file, look, output_text};
+use crate::ui::{error_text, export_dialog, export_file, look, output_text, script_export};
 
 /// What is exported from the shelf.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,16 +64,17 @@ impl Workspace {
         let Some(cover) = self.cover_text(source.id()) else {
             return;
         };
-        let mut formats: Vec<FormatItem> = DOCUMENTS.into();
-        if Typst::find().is_some() {
-            formats.insert(0, PDF);
-        }
-        formats.extend(feature_modules::export_formats(|id| {
-            self.features.enabled(id)
-        }));
+        let has_pages = Typst::find().is_some();
+        let formats = if cover.is_script {
+            script_export::formats(has_pages)
+        } else {
+            let pdf = has_pages.then_some(PDF).into_iter();
+            let added = feature_modules::export_formats(|id| self.features.enabled(id));
+            pdf.chain(DOCUMENTS).chain(added).collect()
+        };
         let last = export_file::remembered(&self.device).format;
         let weak = Rc::downgrade(self);
-        let title = gettext("Export Book");
+        let title = action_title(Scope::Book, cover.is_script);
         let offers = Offers {
             formats: &formats,
             last: last.as_deref(),
@@ -107,7 +110,7 @@ impl Workspace {
         let name = output_text::file_name(&cover.title, format.format.extension());
         let place = Place::of_format(name, format);
         let weak = Rc::downgrade(self);
-        let title = gettext("Export Book");
+        let title = action_title(Scope::Book, cover.is_script);
         export_file::choose(&window, &title, &place, &self.device, move |chosen| {
             let Some(state) = weak.upgrade() else {
                 return;
@@ -227,11 +230,14 @@ enum Failure {
 }
 
 /// The text of `source` as it is on disk.
-fn read(library: &Library, source: &Source, settings: PageSettings) -> Result<Publication, String> {
+fn read(library: &Library, source: &Source, settings: PageSettings) -> Result<Printable, String> {
     let (id, text, names, manifest) = match source {
         Source::Book(id) => {
             let book = library.load(*id).map_err(|e| error_text::message(&e))?;
             let text = Manuscript::from_book(&book).map_err(|e| error_text::message(&e))?;
+            if let Some(script) = script_export::publication(&text, &book.manifest) {
+                return Ok(Printable::Script(script));
+            }
             let titles = book.manifest.chapters.iter().map(|page| page.title.clone());
             let names = text.page_roles().into_iter().zip(titles).collect();
             (*id, text, names, book.manifest)
@@ -239,7 +245,7 @@ fn read(library: &Library, source: &Source, settings: PageSettings) -> Result<Pu
         Source::Volume(volume, books) => read_volume(library, volume, books)?,
     };
     let (roles, titles): (Vec<_>, Vec<_>) = names.into_iter().unzip();
-    Ok(Publication {
+    Ok(Printable::Book(Publication {
         id,
         title: manifest.book.title,
         author: manifest.book.author,
@@ -248,7 +254,7 @@ fn read(library: &Library, source: &Source, settings: PageSettings) -> Result<Pu
         manuscript: text,
         settings,
         has_title_page: true,
-    })
+    }))
 }
 
 type Text = (Uuid, Manuscript, Vec<(PageRole, Option<String>)>, Manifest);

@@ -45,6 +45,7 @@ mod placeholders;
 mod projected_group;
 mod reconcile;
 mod scene_commands;
+mod script;
 mod snapshots;
 mod span_map;
 mod structure;
@@ -182,6 +183,8 @@ pub struct EditingSession {
     /// Where the words of an emphasis typed in Markdown end, and its marks, until the
     /// next edit: what is typed there does not take them.
     emphasis_end: Option<(Position, &'static [Mark])>,
+    /// The line in capitals last taken for a name in a screenplay.
+    taken_name: Option<script::TakenName>,
     /// See [`EditingSession::carried_words`].
     carried: i64,
 }
@@ -225,6 +228,7 @@ impl EditingSession {
             fresh_footnote: None,
             day: DaySnapshot::default(),
             emphasis_end: None,
+            taken_name: None,
             carried: 0,
         })
     }
@@ -739,6 +743,8 @@ fn classify_failure(library: &Library, book: Uuid, error: Error) -> StorageFailu
 mod outline_tests;
 #[cfg(test)]
 mod scene_tests;
+#[cfg(test)]
+mod script_tests;
 #[cfg(test)]
 mod section_identity_tests;
 #[cfg(test)]

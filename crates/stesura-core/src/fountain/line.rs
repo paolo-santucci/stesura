@@ -27,12 +27,18 @@ const OTHER_KEYS: [&str; 6] = ["date", "notes", "copyright", "revision", "format
 /// Whether the line opens a scene: it begins with a place inside or outside.
 #[must_use]
 pub fn is_heading(line: &str) -> bool {
+    place_in(line).is_some()
+}
+
+/// What a line that opens a scene says after `INT.` or its like; `None` for any other
+/// line.
+#[must_use]
+pub fn place_in(line: &str) -> Option<&str> {
     let mut starts = PLACES.iter().chain([&EITHER]);
-    starts.any(|place| {
-        let start = line.get(..place.len());
-        let after = line.get(place.len()..).and_then(|rest| rest.chars().next());
-        start.is_some_and(|start| start.eq_ignore_ascii_case(place))
-            && matches!(after, Some('.' | ' '))
+    starts.find_map(|place| {
+        let (start, rest) = line.split_at_checked(place.len())?;
+        let is_place = start.eq_ignore_ascii_case(place) && rest.starts_with(['.', ' ']);
+        is_place.then(|| rest.strip_prefix('.').unwrap_or(rest).trim_start())
     })
 }
 

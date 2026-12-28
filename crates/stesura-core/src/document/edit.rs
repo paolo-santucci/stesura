@@ -386,6 +386,13 @@ pub(super) fn locate_block(blocks: &[Block], offset: usize) -> Result<(usize, us
     Err(Error::InvalidLocation)
 }
 
+impl Block {
+    /// The characters it has in the visible text of its chapter.
+    pub(crate) fn scalars(&self) -> usize {
+        block_len(self)
+    }
+}
+
 pub(super) fn block_len(block: &Block) -> usize {
     match block {
         Block::Paragraph(paragraph) => inline_len(paragraph.content()),

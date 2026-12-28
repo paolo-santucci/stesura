@@ -33,7 +33,7 @@ mod tests;
 mod write;
 
 pub(crate) use crate::document::script::canonical_paragraph;
-pub use line::{is_capitals, is_heading, is_parenthetical, is_transition};
+pub use line::{is_capitals, is_heading, is_parenthetical, is_transition, place_in};
 pub(crate) use parse::is_title_entry;
 pub use parse::parse;
 pub use write::{write, Identities};

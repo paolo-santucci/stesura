@@ -7,7 +7,7 @@
 
 use super::{settings_file, Library};
 use crate::page_format::PageFormat;
-use crate::page_style::{BodyFont, DropCap, HeadingStyle, PageSettings};
+use crate::page_style::{BodyFont, DropCap, HeadingStyle, PageSettings, ScriptStyle};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,11 @@ struct PageFile {
     drop_cap: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     chapter_titles_only: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    underline_scene_headings: bool,
+    /// `false` leaves `(CONT'D)` out; without the key it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    continued: Option<bool>,
 }
 
 impl From<PageFile> for PageSettings {
@@ -54,6 +59,10 @@ impl From<PageFile> for PageSettings {
             } else {
                 HeadingStyle::NumberAndTitle
             },
+            script: ScriptStyle {
+                underlines_headings: file.underline_scene_headings,
+                marks_continued: file.continued.unwrap_or(true),
+            },
         }
     }
 }
@@ -66,6 +75,8 @@ impl From<PageSettings> for PageFile {
             body_font: Some(settings.body_font.id().to_owned()),
             drop_cap: Some(settings.drop_cap.id().to_owned()),
             chapter_titles_only: settings.headings == HeadingStyle::TitleOnly,
+            underline_scene_headings: settings.script.underlines_headings,
+            continued: (!settings.script.marks_continued).then_some(false),
         }
     }
 }
@@ -155,6 +166,19 @@ mod tests {
             "schema_version = 1\nformat = \"6x9in\"\nbody_font = \"jost\"\n\
              drop_cap = \"sci-fi\"\nchapter_titles_only = true\n"
         );
+    }
+
+    #[test]
+    fn the_style_of_the_screenplays_is_written_when_it_is_not_the_usual_one() {
+        let (root, library) = library();
+        let mut change = |page: &mut PageSettings| {
+            page.script.underlines_headings = true;
+            page.script.marks_continued = false;
+        };
+        let written = library.change_page_settings(&mut change).unwrap();
+        assert_eq!(library.page_settings().unwrap(), written);
+        let source = fs::read_to_string(root.path().join("page.toml")).unwrap();
+        assert!(source.ends_with("underline_scene_headings = true\ncontinued = false\n"));
     }
 
     #[test]

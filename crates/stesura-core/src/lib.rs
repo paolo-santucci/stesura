@@ -27,6 +27,7 @@ pub mod page_look;
 pub mod page_style;
 pub mod pasted_outline;
 pub mod progress;
+pub mod screenplay;
 #[cfg(any(feature = "focus-mode", feature = "vim-keys"))]
 pub mod sentence;
 pub mod spelling;

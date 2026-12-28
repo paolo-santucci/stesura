@@ -22,8 +22,9 @@ type Command = fn(&Rc<Workspace>);
 
 /// Fills the actions of the page.
 pub(super) fn install(state: &Rc<Workspace>) {
-    let commands: [(&str, Command); 5] = [
+    let commands: [(&str, Command); 6] = [
         ("new-book", Workspace::create_book),
+        ("new-screenplay", Workspace::create_screenplay),
         ("new-shelf", Workspace::ask_new_shelf),
         ("import-manuscript", Workspace::choose_manuscript),
         ("import-neo", Workspace::choose_neo_library),
@@ -72,6 +73,11 @@ impl Workspace {
                 self.tell(&message(&error));
             }
         }
+        self.enter_new_book(id);
+    }
+
+    /// Puts the new book `id` in front of the others and opens it.
+    pub(super) fn enter_new_book(self: &Rc<Self>, id: Uuid) {
         self.put_first(id, None);
         // The session reads the new book again from disk; the interface keeps its id.
         if let Err(error) = self.enter_book(id) {

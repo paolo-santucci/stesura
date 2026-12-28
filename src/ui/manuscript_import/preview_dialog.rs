@@ -14,6 +14,7 @@ use stesura_core::manuscript::Manuscript;
 use stesura_core::manuscript::OutlineChapter;
 
 use super::preview_text::{list_heading, looks, page_lines, Look, PageLine};
+use super::script::SceneList;
 #[cfg(feature = "more-exports")]
 use crate::ui::chapter_label::{list_number, list_title};
 use crate::ui::rename_popover::validate_title;
@@ -38,6 +39,53 @@ pub(super) fn present_book(
     window: Option<&adw::ApplicationWindow>,
     import: impl Fn(Signature) + 'static,
 ) {
+    let groups = groups_of(found, &found.pages.outline());
+    let heading = gettext("Import Manuscript");
+    present_new(&heading, file, proposed, &groups, window, import);
+}
+
+/// Shows over `window` the preview of a new screenplay with the scenes in `list`, which
+/// was read from the file called `file` and needs `looks`. `import` gets the names as the
+/// author left them.
+pub(super) fn present_script(
+    file: &str,
+    list: &SceneList,
+    looks: &[Look],
+    proposed: &Signature,
+    window: Option<&adw::ApplicationWindow>,
+    import: impl Fn(Signature) + 'static,
+) {
+    let scenes = adw::PreferencesGroup::builder()
+        .title(gettext("Scenes Found"))
+        .description(&list.about)
+        .build();
+    for (index, scene) in list.scenes.iter().enumerate() {
+        scenes.add(&page_row(
+            Some(index + 1),
+            &scene.heading,
+            "",
+            &scene.length,
+        ));
+    }
+    let mut groups = Vec::new();
+    if !looks.is_empty() {
+        groups.push(looks_group(looks));
+    }
+    groups.push(scenes);
+    let heading = gettext("Import Screenplay");
+    present_new(&heading, file, proposed, &groups, window, import);
+}
+
+/// Shows over `window` a dialog called `heading` that asks for the names of a new book
+/// over `groups`.
+fn present_new(
+    heading: &str,
+    file: &str,
+    proposed: &Signature,
+    groups: &[adw::PreferencesGroup],
+    window: Option<&adw::ApplicationWindow>,
+    import: impl Fn(Signature) + 'static,
+) {
     let title = adw::EntryRow::builder()
         .title(pgettext("book", "Book title"))
         .text(&proposed.title)
@@ -52,11 +100,11 @@ pub(super) fn present_book(
     names.add(&author);
     let page = adw::PreferencesPage::new();
     page.add(&names);
-    for group in groups_of(found, &found.pages.outline()) {
-        page.add(&group);
+    for group in groups {
+        page.add(group);
     }
 
-    let (dialog, accept) = frame(&gettext("Import Manuscript"), file, &page);
+    let (dialog, accept) = frame(heading, file, &page);
     dialog.set_focus(Some(&title));
     let is_title = |entry: &adw::EntryRow| matches!(validate_title(&entry.text()), Ok(Some(_)));
     let show_validity = {

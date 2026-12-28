@@ -9,8 +9,8 @@
 use std::ops::Range;
 
 use super::*;
-use crate::document::model::{Block, ParagraphStyle, ScriptElement, SectionMark, TitleField};
-use crate::fountain::is_parenthetical;
+use crate::document::model::{Block, Body, ParagraphStyle, ScriptElement, SectionMark, TitleField};
+use crate::fountain::{self, is_parenthetical};
 use crate::manuscript::SectionPlace;
 use crate::page_kind::ChapterKind;
 use crate::screenplay::suggest::{suggestion, ScriptLine, Suggestion};
@@ -361,6 +361,47 @@ impl EditingSession {
         })
     }
 
+    /// Puts `text`, which comes from another application, in the place of what is between
+    /// two positions (SCR-06). Lines written as Fountain, the text most screenwriting
+    /// applications save, become the elements they stand for. A title page is one only in a
+    /// screenplay that has nothing written; elsewhere its lines are action. Memory only.
+    ///
+    /// Answers `None` when `text` has one line, or the book is prose: it is then pasted as
+    /// any text is.
+    ///
+    /// # Errors
+    /// As [`EditingSession::replace`]; nothing changes on error.
+    pub fn paste_script(
+        &mut self,
+        start: Position,
+        end: Position,
+        text: &str,
+        pasting: Pasting,
+    ) -> Result<Option<EditOutcome>> {
+        let lines = self.script_lines(start.chapter);
+        if lines.is_empty() || !text.trim().contains(['\n', '\r']) {
+            return Ok(None);
+        }
+        let body = fountain::parse(text);
+        let is_written = |line: &Line| !line.element.is_title() && !line.text.trim().is_empty();
+        let begins = |body: &Body| {
+            let first = body.blocks().first().and_then(Block::element);
+            first.is_some_and(ScriptElement::is_title)
+        };
+        if begins(&body) && !lines.iter().any(is_written) {
+            // The whole of a screenplay: it takes the place of the empty one.
+            let (first, last) = (0, lines.last().map_or(0, |line| line.range.end));
+            let at = |offset| Position { offset, ..start };
+            let passage = Passage::of_body(body);
+            let pasted =
+                self.paste_passage(at(first), at(last), &passage, false, Pasting::PLAIN)?;
+            return Ok(Some(pasted));
+        }
+        let passage = Passage::of_body(without_title_page(&body)?);
+        let pasted = self.paste_passage(start, end, &passage, false, pasting)?;
+        Ok(Some(pasted))
+    }
+
     /// Starts a new page at `caret`: before its line at the start of it, and after it
     /// elsewhere. [`EditOutcome::Unchanged`] beside a page break and on the title page.
     /// Memory only.
@@ -511,6 +552,18 @@ impl EditingSession {
         };
         self.record_page(draft.page, caret, after, change)
     }
+}
+
+/// `body` with the lines of its title page as action.
+fn without_title_page(body: &Body) -> Result<Body> {
+    let plain = |block: &Block| match block {
+        Block::Paragraph(own) if own.element().is_some_and(ScriptElement::is_title) => {
+            Block::Paragraph(own.restyled(ParagraphStyle::Script(ScriptElement::Action)))
+        }
+        other => other.clone(),
+    };
+    let blocks = body.blocks().iter().map(plain).collect();
+    Body::new(body.first_section(), blocks, body.ending())
 }
 
 /// What of `old` is not in `new`, in whole blocks: the element of a line has no

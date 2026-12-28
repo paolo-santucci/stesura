@@ -270,7 +270,7 @@ impl Paragraph {
     }
 
     /// The paragraph with another style and the same content.
-    pub(super) fn restyled(&self, style: ParagraphStyle) -> Self {
+    pub(crate) fn restyled(&self, style: ParagraphStyle) -> Self {
         Self {
             style,
             content: self.content.clone(),

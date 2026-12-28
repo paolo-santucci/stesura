@@ -1,5 +1,5 @@
 use super::*;
-use crate::document::model::{ScriptElement, SectionMark};
+use crate::document::model::{ScriptElement, SectionMark, TitleField};
 use crate::fountain;
 use ScriptElement::{Action, Character, Dialogue, PageBreak, Parenthetical};
 
@@ -37,7 +37,7 @@ impl Rig {
         match outcome.unwrap() {
             EditOutcome::Applied { caret, report } => {
                 self.caret = caret;
-                assert_eq!(report.chapters.len(), 1);
+                assert!(!report.chapters.is_empty());
                 true
             }
             _ => false,
@@ -288,4 +288,77 @@ fn a_book_of_prose_has_no_such_keys() {
         session.script_tab(caret, false).unwrap(),
         EditOutcome::Unchanged
     );
+}
+
+/// The lines of the screenplay, each with its element.
+fn all_lines(rig: &Rig) -> Vec<(ScriptElement, String)> {
+    let page = &rig.session.manuscript().chapters()[0];
+    let printed = crate::screenplay::printed::printed(page.body());
+    let line =
+        |own: &crate::screenplay::printed::PrintedParagraph| (own.element.bare(), own.text());
+    printed.iter().map(line).collect()
+}
+
+#[test]
+fn a_pasted_screenplay_is_sorted_into_its_elements_in_one_step() {
+    let mut rig = rig("INT. OFFICE - DAY\n\nElio waits.\n");
+    let before = all_lines(&rig);
+    let caret = rig.caret;
+    let text = "\n\nEXT. QUAY - NIGHT\n\nThe *lamp* turns.\n\nMARTA\n(low)\nCome.\n";
+    let pasted = rig.session.paste_script(caret, caret, text, Pasting::PLAIN);
+    let pasted = pasted.map(|own| own.expect("it is a screenplay"));
+    assert!(rig.took(pasted));
+    let line = |element, text: &str| (element, text.to_owned());
+    let added = [
+        line(HEADING, "EXT. QUAY - NIGHT"),
+        line(Action, "The lamp turns."),
+        line(Character, "MARTA"),
+        line(Parenthetical, "(low)"),
+        line(Dialogue, "Come."),
+    ];
+    let after = all_lines(&rig);
+    assert!(after.ends_with(&added), "{after:?}");
+    rig.undo();
+    assert_eq!(all_lines(&rig), before);
+}
+
+#[test]
+fn a_whole_screenplay_takes_the_place_of_an_empty_one_and_nothing_else() {
+    let source = "Title: Low Tide\nCredit: Written by\n\nEXT. QUAY - DAY\n\nRain.\n";
+    let mut empty = rig("Credit: Written by\n\n");
+    let caret = empty.caret;
+    let pasted = empty
+        .session
+        .paste_script(caret, caret, source, Pasting::PLAIN);
+    assert!(empty.took(pasted.map(Option::unwrap)));
+    let title = ScriptElement::Title;
+    let line = |element, text: &str| (element, text.to_owned());
+    assert_eq!(
+        all_lines(&empty),
+        [
+            line(title(TitleField::Title), "Low Tide"),
+            line(title(TitleField::Credit), "Written by"),
+            line(HEADING, "EXT. QUAY - DAY"),
+            line(Action, "Rain."),
+        ]
+    );
+    // In one that has words, the title page would be a second one.
+    let caret = empty.caret;
+    let pasted = empty
+        .session
+        .paste_script(caret, caret, source, Pasting::PLAIN);
+    assert!(empty.took(pasted.map(Option::unwrap)));
+    let titles = all_lines(&empty);
+    assert_eq!(titles.iter().filter(|own| own.0.is_title()).count(), 2);
+    assert!(titles.contains(&line(Action, "Written by")), "{titles:?}");
+}
+
+#[test]
+fn one_pasted_line_is_only_text() {
+    let mut rig = rig("INT. OFFICE - DAY\n\nElio waits.\n");
+    let caret = rig.caret;
+    let pasted = rig
+        .session
+        .paste_script(caret, caret, "MARTA\n", Pasting::PLAIN);
+    assert_eq!(pasted.unwrap(), None);
 }

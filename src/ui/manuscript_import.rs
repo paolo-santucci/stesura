@@ -7,6 +7,7 @@
 pub(super) mod preview_dialog;
 mod preview_text;
 pub(super) mod refusal;
+mod script;
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -14,7 +15,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gio, glib};
-use stesura_core::import::{FoundManuscript, ImportError, EXTENSIONS};
+use stesura_core::import::{FoundManuscript, ImportError, EXTENSIONS, SCRIPT_EXTENSIONS};
 use stesura_core::manuscript::Manuscript;
 use stesura_core::Error;
 use uuid::Uuid;
@@ -33,16 +34,31 @@ fn stopped_working() -> std::io::Error {
     std::io::Error::other("the worker stopped")
 }
 
+/// The files that a chooser offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kinds {
+    Prose,
+    ProseAndScripts,
+}
+
 /// Opens the file chooser of the desktop on the files that can be imported and hands
 /// the chosen one to `chosen`. A dismissed chooser does nothing.
 pub(super) fn choose_file(
     parent: &impl IsA<gtk::Window>,
     title: &str,
+    kinds: Kinds,
     chosen: impl FnOnce(PathBuf) + 'static,
 ) {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&gettext("Word, Text and Markdown Files")));
-    for extension in EXTENSIONS.iter().chain([&OLD_WORD]) {
+    let (name, scripts) = match kinds {
+        Kinds::Prose => (gettext("Word, Text and Markdown Files"), &[][..]),
+        Kinds::ProseAndScripts => (
+            gettext("Word, Text, Markdown and Screenplay Files"),
+            &SCRIPT_EXTENSIONS[..],
+        ),
+    };
+    filter.set_name(Some(&name));
+    for extension in EXTENSIONS.iter().chain([&OLD_WORD]).chain(scripts) {
         filter.add_suffix(extension);
     }
     let filters = gio::ListStore::new::<gtk::FileFilter>();
@@ -82,7 +98,12 @@ impl Workspace {
             return;
         };
         let weak = Rc::downgrade(self);
-        choose_file(&window, &gettext("Import Manuscript"), move |path| {
+        let kinds = if self.has_screenplays() {
+            Kinds::ProseAndScripts
+        } else {
+            Kinds::Prose
+        };
+        choose_file(&window, &gettext("Import Manuscript"), kinds, move |path| {
             if let Some(state) = weak.upgrade() {
                 state.look_at_manuscript(path, None);
             }
@@ -92,6 +113,10 @@ impl Workspace {
     /// Reads the file at `path` and shows what a book made of it has. The book goes on
     /// `shelf`, or on the first one.
     pub(super) fn look_at_manuscript(self: &Rc<Self>, path: PathBuf, shelf: Option<Uuid>) {
+        if script::is_script(&path) {
+            self.look_at_script(path, shelf);
+            return;
+        }
         let state = Rc::clone(self);
         glib::spawn_future_local(async move {
             let (file, found) = read(path).await;

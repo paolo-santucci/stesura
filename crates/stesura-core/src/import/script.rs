@@ -66,6 +66,14 @@ impl FoundScript {
             notices,
         })
     }
+
+    /// The headings of its scenes, in reading order.
+    #[must_use]
+    pub fn headings(&self) -> Vec<String> {
+        let lines = printed(&self.body);
+        let headings = lines.iter().filter(|own| own.element.is_heading());
+        headings.map(|own| own.text()).collect()
+    }
 }
 
 #[cfg(test)]

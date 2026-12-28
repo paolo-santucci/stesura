@@ -6,6 +6,7 @@
 //! on screen.
 
 mod art;
+mod script;
 
 use std::cell::OnceCell;
 
@@ -15,7 +16,7 @@ use gtk::{gdk, glib, graphene, gsk, pango};
 use stesura_core::cover::{
     Anchor, Face, Ink, Lettering, Line, Seed, TypeLayout, PADDING, TILE_HEIGHT, TILE_WIDTH,
 };
-use stesura_core::storage::Manifest;
+use stesura_core::storage::{BookFormat, Manifest};
 
 use art::Art;
 
@@ -33,6 +34,8 @@ pub(super) struct CoverText {
     pub(super) seed: Seed,
     pub(super) title: String,
     pub(super) author: String,
+    /// It is the typed cover of a screenplay.
+    pub(super) is_script: bool,
 }
 
 impl CoverText {
@@ -43,6 +46,7 @@ impl CoverText {
             seed: Seed::of_book(book.id, book.cover_seed),
             title: book.title.clone(),
             author: book.author.clone().unwrap_or_default(),
+            is_script: book.format == BookFormat::Screenplay,
         }
     }
 }
@@ -62,6 +66,8 @@ mod imp {
     pub struct Cover {
         pub(super) text: OnceCell<CoverText>,
         pub(super) painted: OnceCell<Painted>,
+        /// The words of the cover of a screenplay, which has no picture.
+        pub(super) typed: OnceCell<script::Lettering>,
     }
 
     #[glib::object_subclass]
@@ -91,6 +97,11 @@ mod imp {
                 return;
             };
             let text = self.text.get().expect("new() sets the text");
+            if text.is_script {
+                let typed = self.typed.get_or_init(|| script::Lettering::set(text));
+                script::draw(snapshot, typed, width, height);
+                return;
+            }
             let painted = self.painted.get_or_init(|| paint(text));
             draw(snapshot, painted, width, height);
         }

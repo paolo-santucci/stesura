@@ -55,6 +55,11 @@ impl Pasting {
 }
 
 impl Passage {
+    /// The passage that is the whole of `body`.
+    pub(super) fn of_body(body: Body) -> Self {
+        Self { body }
+    }
+
     /// The text for the system clipboard, where other programs read it: a scene
     /// break is three asterisks and a placeholder leaves nothing behind.
     #[must_use]

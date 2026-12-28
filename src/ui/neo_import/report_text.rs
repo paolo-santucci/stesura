@@ -246,7 +246,7 @@ fn set_aside((title, reason): &(String, SetAside)) -> Line {
             "It could not be converted. It is kept in the folder “imported” of the library.",
         ),
         SetAside::Screenplay => gettext(
-            "Stesura cannot open screenplays yet. It is kept in the folder “imported” of the library.",
+            "It is kept in the folder “imported” of the library. To write on it here, export it from NEO as Fountain and import that file.",
         ),
         SetAside::CoverOfBoundShelf => gettext(
             "The cover of a bound shelf. It is kept in the folder “imported” of the library.",

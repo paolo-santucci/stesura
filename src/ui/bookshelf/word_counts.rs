@@ -21,6 +21,8 @@ use crate::ui::corner_status::{grouped, words_label};
 struct Counted {
     stamp: BookStamp,
     words: usize,
+    /// The pages of a screenplay, which is not measured in words.
+    script_pages: Option<usize>,
     /// The goal of the book. The stamp does not cover it, so it is read each time.
     goal: Option<u32>,
 }
@@ -31,10 +33,15 @@ pub(super) struct WordsLine {
     pub(super) label: gtk::Label,
     /// How much of the goal is written; hidden without one.
     pub(super) bar: gtk::ProgressBar,
+    pub(super) is_script: bool,
 }
 
 impl WordsLine {
     fn show(&self, counted: &Counted) {
+        if let Some(pages) = counted.script_pages {
+            self.label.set_label(&script_length(pages));
+            return;
+        }
         let words = u64::try_from(counted.words).unwrap_or(u64::MAX);
         self.label.set_label(&text(words, counted.goal));
         self.bar.set_visible(counted.goal.is_some());
@@ -71,8 +78,14 @@ impl WordCounts {
             // One book at a time: the disk is shared with the autosave.
             for (id, line) in books {
                 let (library, before) = (library.clone(), this.known.borrow().get(&id).cloned());
-                let counted =
-                    gio::spawn_blocking(move || count(&library, id, before, with_goals)).await;
+                let is_script = line.is_script;
+                let counted = gio::spawn_blocking(move || {
+                    if is_script {
+                        return count_script(&library, id, before);
+                    }
+                    count(&library, id, before, with_goals)
+                });
+                let counted = counted.await;
                 if this.request.get() != request {
                     return;
                 }
@@ -99,7 +112,39 @@ fn count(
         Some(counted) if counted.stamp == stamp => counted.words,
         _ => library.book_words(id).ok()?,
     };
-    Some(Counted { stamp, words, goal })
+    Some(Counted {
+        stamp,
+        words,
+        script_pages: None,
+        goal,
+    })
+}
+
+/// The words and the pages of the screenplay `id`, counted again only when its files
+/// changed.
+fn count_script(library: &Library, id: Uuid, before: Option<Counted>) -> Option<Counted> {
+    let stamp = library.book_stamp(id).ok()?;
+    if let Some(counted) = before.filter(|counted| counted.stamp == stamp) {
+        return Some(counted);
+    }
+    Some(Counted {
+        stamp,
+        words: library.book_words(id).ok()?,
+        script_pages: library.script_pages(id).ok()?,
+        goal: None,
+    })
+}
+
+/// `8 pages, 8 min`: a page of a screenplay plays for about a minute (GOA-04).
+fn script_length(pages: usize) -> String {
+    let count = u64::try_from(pages).unwrap_or(u64::MAX);
+    let plural = u32::try_from(pages).unwrap_or(u32::MAX);
+    ngettext(
+        "{count} page, {count} min",
+        "{count} pages, {count} min",
+        plural,
+    )
+    .replace("{count}", &grouped(count))
 }
 
 /// `48,312 / 80,000 words`, or `48,312 words` without a goal.
@@ -114,7 +159,13 @@ fn text(words: u64, goal: Option<u32>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::text;
+    use super::{script_length, text};
+
+    #[test]
+    fn a_screenplay_is_measured_in_pages_and_minutes() {
+        assert_eq!(script_length(1), "1 page, 1 min");
+        assert_eq!(script_length(8), "8 pages, 8 min");
+    }
 
     #[test]
     fn the_words_stand_beside_the_goal() {

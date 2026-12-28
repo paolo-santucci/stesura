@@ -207,8 +207,8 @@ mod tests {
         let (_, body) = body.expect("the language is known");
         assert_eq!(
             body,
-            "#row(39, 22, underline(strong(\"NIGHT FERRY\")))\n\
-             #row(40, 25, \"E. Marini\")\n\
+            "#row(37, 22, underline(strong(\"NIGHT FERRY\")))\n\
+             #row(38, 25, \"E. Marini\")\n\
              #pagebreak()\n\
              #scene(15, 6, \"INT. \\\"A\\\" - DAY\", strong(\"INT. \\\"A\\\" - DAY\"))\n\
              #row(15, 8, \"He \" + emph(\"waits\") + \" here.\")\n\

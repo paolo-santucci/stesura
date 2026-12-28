@@ -6,6 +6,8 @@ starts on page 4 of 8.
 import uuid
 
 TITLE = "The Night Ferry"
+# The name of the book in the library, without the article of the title page.
+NAME = "Night Ferry"
 AUTHOR = "E. Marini"
 CONTACT = ("E. Marini", "Via del Porto 9", "57037 Portoferraio", "e.marini@example.org")
 DRAFT = ("Second draft", "26 December 2026")
@@ -86,7 +88,7 @@ def seed(library):
     (book / "sections").mkdir()
     file = f"manuscript/{script}.fountain"
     (book / "book.toml").write_text(
-        f'schema_version = 2\n\n[book]\nid = "{book_id}"\ntitle = "{TITLE}"\n'
+        f'schema_version = 2\n\n[book]\nid = "{book_id}"\ntitle = "{NAME}"\n'
         f'author = "{AUTHOR}"\nlanguage = "en-US"\nformat = "screenplay"\n'
         f'restart_numbering_by_part = false\n\n[[chapters]]\nid = "{script}"\n'
         f'kind = "screenplay"\nfile = "{file}"\n', encoding="utf-8")

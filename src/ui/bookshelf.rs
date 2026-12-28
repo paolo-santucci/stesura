@@ -12,6 +12,7 @@ mod details_dialog;
 mod drag;
 pub(super) mod keys;
 mod recovery;
+mod screenplays;
 mod section;
 mod style;
 mod tile;
@@ -77,6 +78,8 @@ pub(super) struct Bookshelf {
     sections: gtk::Box,
     damaged: gtk::Box,
     new_book: gtk::Button,
+    /// Beside it, while the module of the screenplays is on.
+    new_screenplay: gtk::Button,
     /// The New menu, which the name of a new shelf hangs from.
     add: gtk::MenuButton,
     tiles: RefCell<Vec<Tile>>,
@@ -179,6 +182,7 @@ impl Bookshelf {
             sections,
             damaged,
             new_book: tile::new_book(),
+            new_screenplay: tile::new_screenplay(),
             add,
             tiles: RefCell::default(),
             shown: RefCell::default(),
@@ -296,6 +300,10 @@ impl Bookshelf {
         let wanted = self.search.text().to_lowercase();
         let searching = self.search_bar.is_search_mode() && !wanted.trim().is_empty();
         self.new_book.set_visible(!searching);
+        // Its command is on only with its module.
+        let has_screenplays = self.actions.is_action_enabled("new-screenplay");
+        self.new_screenplay
+            .set_visible(!searching && has_screenplays);
         let mut found: HashSet<Uuid> = HashSet::new();
         for tile in self.tiles.borrow().iter() {
             let matches = !searching || tile.search_text.contains(wanted.trim());
@@ -324,6 +332,12 @@ impl Bookshelf {
 fn new_menu() -> gtk::MenuButton {
     let menu = gio::Menu::new();
     menu.append_item(&keys::menu_item(&gettext("New Book"), "library.new-book"));
+    let screenplay = gio::MenuItem::new(
+        Some(&gettext("New Screenplay")),
+        Some("library.new-screenplay"),
+    );
+    screenplay.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+    menu.append_item(&screenplay);
     menu.append_item(&keys::menu_item(
         &gettext("New Shelf…"),
         "library.new-shelf",
@@ -494,9 +508,11 @@ impl Workspace {
             .collect();
         let arranged = shown.shelves.arranged(&present);
 
-        // The New Book tile outlives the shelves: it must leave the old one first.
-        if shelf.new_book.parent().is_some() {
-            section::take_from_line(&shelf.new_book);
+        // The tiles of a new book outlive the shelves: they must leave the old one first.
+        for new in [&shelf.new_book, &shelf.new_screenplay] {
+            if new.parent().is_some() {
+                section::take_from_line(new);
+            }
         }
         while let Some(old) = shelf.sections.first_child() {
             shelf.sections.remove(&old);
@@ -507,6 +523,7 @@ impl Workspace {
             let (section, line) = section::build(self, one, index, arranged.len());
             if index == 0 {
                 line.append(&shelf.new_book);
+                line.append(&shelf.new_screenplay);
             }
             for id in &one.books {
                 let book = shown
@@ -533,6 +550,7 @@ impl Workspace {
         shelf.count_words(&self.library, self.features.enabled("goals"));
         shelf.arranged.replace(arranged);
         shelf.shown.replace(Some(shown));
+        self.offer_screenplays();
         shelf.filter();
         if focused.is_some() {
             shelf.focus_book(focused);

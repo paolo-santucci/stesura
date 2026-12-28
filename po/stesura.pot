@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 19:23+0000\n"
+"POT-Creation-Date: 2026-12-28 09:04+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -371,6 +371,10 @@ msgid "New Shelf…"
 msgstr ""
 
 #: src/ui/bookshelf.rs
+msgid "Import Manuscript…"
+msgstr ""
+
+#: src/ui/bookshelf.rs
 msgid "Import From NEO…"
 msgstr ""
 
@@ -405,6 +409,11 @@ msgctxt "book"
 msgid "Untitled"
 msgstr ""
 
+#: src/ui/bookshelf/commands.rs src/ui/start/change.rs
+msgctxt "button"
+msgid "_Close"
+msgstr ""
+
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/section.rs
 msgctxt "shelf"
 msgid "Shelf name"
@@ -415,6 +424,7 @@ msgid "New Shelf"
 msgstr ""
 
 #: src/ui/bookshelf/commands.rs src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Book title"
 msgstr ""
@@ -433,6 +443,7 @@ msgid "“{title}” was not deleted: this folder has no system trash"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs
+#: src/ui/manuscript_import/preview_dialog.rs
 msgctxt "book"
 msgid "Author"
 msgstr ""
@@ -442,7 +453,8 @@ msgid "Language"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/recovery.rs
-#: src/ui/neo_import.rs src/ui/start/change.rs
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+#: src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -454,6 +466,10 @@ msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs
 msgid "Book Details"
+msgstr ""
+
+#: src/ui/bookshelf/drag.rs
+msgid "Drop one manuscript at a time"
 msgstr ""
 
 #: src/ui/bookshelf/keys.rs
@@ -637,7 +653,7 @@ msgctxt "button"
 msgid "_New Section"
 msgstr ""
 
-#: src/ui/cards/card.rs
+#: src/ui/cards/card.rs src/ui/manuscript_import/preview_text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
 msgstr[0] ""
@@ -1490,6 +1506,304 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/manuscript_import.rs
+msgid "Word, Text and Markdown Files"
+msgstr ""
+
+#: src/ui/manuscript_import.rs
+msgctxt "button"
+msgid "_Open"
+msgstr ""
+
+#: src/ui/manuscript_import.rs src/ui/manuscript_import/preview_dialog.rs
+msgid "Import Manuscript"
+msgstr ""
+
+#: src/ui/manuscript_import.rs
+msgid "The Manuscript Was Not Imported"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
+msgctxt "button"
+msgid "_Import"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_dialog.rs
+msgid "Needs a Look"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Text Before the First Chapter"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "No Chapters Found"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid ""
+"The file has no headings or lines such as “Chapter 1”. The whole text "
+"becomes one chapter, which you can divide while you read it."
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the headings: {counts}"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From lines such as “Chapter 1”: {counts}"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "From the page breaks: {counts}"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} part"
+msgid_plural "{count} parts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} chapter"
+msgid_plural "{count} chapters"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Pages Found"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgctxt "the end of a list"
+msgid "{list} and {last}"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} other"
+msgid_plural "{count} others"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In chapter {pages}"
+msgid_plural "In chapters {pages}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "In {pages}"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file you chose stays as it is"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The accented letters need a check"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The file does not say which letters it uses"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table became plain paragraphs"
+msgid_plural "{count} tables became plain paragraphs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list became plain paragraphs"
+msgid_plural "{count} lists became plain paragraphs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{tables} and {lists} became plain paragraphs"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} table"
+msgid_plural "{count} tables"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} list"
+msgid_plural "{count} lists"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} tracked change was accepted"
+msgid_plural "{count} tracked changes were accepted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The text is the one with the changes"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture was left out"
+msgid_plural "{count} pictures were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment was left out"
+msgid_plural "{count} comments were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{pictures} and {comments} were left out"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} comment"
+msgid_plural "{count} comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} smaller heading became a bold line"
+msgid_plural "{count} smaller headings became bold lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has headings for parts and chapters only"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} endnote became a footnote"
+msgid_plural "{count} endnotes became footnotes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura has one kind of note in the text"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} footnote of a title became a paragraph"
+msgid_plural "{count} footnotes of titles became paragraphs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The paragraph is below the title"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} raised or lowered text is on the line now"
+msgid_plural "{count} raised or lowered texts are on the line now"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The letters are the same"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} link lost its address"
+msgid_plural "{count} links lost their addresses"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The words of the text are the same"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} hidden text was left out"
+msgid_plural "{count} hidden texts were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} formula was left out"
+msgid_plural "{count} formulas were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} sign of a symbol font was left out"
+msgid_plural "{count} signs of a symbol font were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "The list of the chapters was left out"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "Stesura makes its own from the titles"
+msgstr ""
+
+#: src/ui/manuscript_import/preview_text.rs
+msgid "{count} web page tag was left out"
+msgid_plural "{count} web page tags were left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "“{file}” Cannot Be Imported"
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"The file could not be read. Check that it is still there and that you can "
+"open it."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"Stesura imports Word documents (.docx), plain text (.txt) and Markdown "
+"(.md). Open this file in a word processor, save it as a Word document and "
+"import that."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file comes from an old version of Word. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"A password protects this file. Open it in a word processor, save it without "
+"the password and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is damaged or is not a Word document. Open it in a word processor, "
+"save it as a Word document (.docx) and import it again."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "This file does not contain text."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid ""
+"This file is too large for one book. Divide it into smaller files and import "
+"them one at a time."
+msgstr ""
+
+#: src/ui/manuscript_import/refusal.rs
+msgid "There is no text in this file."
+msgstr ""
+
 #: src/ui/margin_pane.rs
 msgctxt "pane heading"
 msgid "Margin · {chapter}"
@@ -1509,11 +1823,6 @@ msgstr ""
 msgid "Nothing to Import"
 msgstr ""
 
-#: src/ui/neo_import.rs src/ui/start/change.rs
-msgctxt "button"
-msgid "_Close"
-msgstr ""
-
 #: src/ui/neo_import.rs
 msgid "Every book of this library is already here."
 msgstr ""
@@ -1524,11 +1833,6 @@ msgstr ""
 
 #: src/ui/neo_import.rs
 msgid "Import From NEO?"
-msgstr ""
-
-#: src/ui/neo_import.rs
-msgctxt "button"
-msgid "_Import"
 msgstr ""
 
 #: src/ui/neo_import.rs

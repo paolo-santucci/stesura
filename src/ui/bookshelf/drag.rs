@@ -1,8 +1,10 @@
-//! Moving a book with the pointer. Every drag has a command and a key beside it
-//! ([`tile`](super::tile)).
+//! Moving a book with the pointer, and dropping the file of a manuscript on a shelf.
+//! Every drag has a command and a key beside it ([`tile`](super::tile), and Import
+//! Manuscript in the New menu).
 
 use std::rc::Rc;
 
+use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use stesura_core::storage::ShelfPlace;
@@ -48,6 +50,29 @@ pub(super) fn accept(
         };
         // After the drop: the shelves it ends on are built again.
         glib::idle_add_local_once(move || state.move_book(id, shelf, place));
+        true
+    });
+    target.add_controller(drop);
+}
+
+/// Takes the file of a manuscript dropped on `target`, to make a book on `shelf`
+/// (IMP-01). One file at a time: each has its own preview.
+pub(super) fn accept_file(state: &Rc<Workspace>, target: &impl IsA<gtk::Widget>, shelf: Uuid) {
+    let drop = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY);
+    let weak = Rc::downgrade(state);
+    drop.connect_drop(move |_, value, _, _| {
+        let (Some(state), Ok(files)) = (weak.upgrade(), value.get::<gdk::FileList>()) else {
+            return false;
+        };
+        let files = files.files();
+        let [file] = files.as_slice() else {
+            state.tell(&gettext("Drop one manuscript at a time"));
+            return false;
+        };
+        let Some(path) = file.path() else {
+            return false;
+        };
+        state.look_at_manuscript(path, Some(shelf));
         true
     });
     target.add_controller(drop);

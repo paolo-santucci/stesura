@@ -22,9 +22,10 @@ type Command = fn(&Rc<Workspace>);
 
 /// Fills the actions of the page.
 pub(super) fn install(state: &Rc<Workspace>) {
-    let commands: [(&str, Command); 4] = [
+    let commands: [(&str, Command); 5] = [
         ("new-book", Workspace::create_book),
         ("new-shelf", Workspace::ask_new_shelf),
+        ("import-manuscript", Workspace::choose_manuscript),
         ("import-neo", Workspace::choose_neo_library),
         ("search", |state| {
             state.shelf.search_bar.set_search_mode(true);
@@ -71,7 +72,7 @@ impl Workspace {
                 self.tell(&message(&error));
             }
         }
-        self.put_first(id);
+        self.put_first(id, None);
         // The session reads the new book again from disk; the interface keeps its id.
         if let Err(error) = self.enter_book(id) {
             self.refresh_library();
@@ -86,15 +87,18 @@ impl Workspace {
         }
     }
 
-    /// Puts the new book `id` in front of the others. When that fails the book has the
-    /// place of any book without one.
-    fn put_first(&self, id: Uuid) {
+    /// Puts the new book `id` in front of the others on `shelf`, or on the first shelf
+    /// without one. When that fails the book has the place of any book without one.
+    pub(in crate::ui) fn put_first(&self, id: Uuid, shelf: Option<Uuid>) {
         let mut books = vec![id];
         if let Some(shown) = self.shelf.shown.borrow().as_ref() {
             books.extend(shown.books());
         }
         let placed = self.library.change_shelves(&books, |shelves| {
-            let first = &shelves.all()[0];
+            let all = shelves.all();
+            // The shelf may be gone since it was chosen.
+            let chosen = all.iter().find(|candidate| Some(candidate.id) == shelf);
+            let first = chosen.unwrap_or(&all[0]);
             match (first.id, first.books.first().copied()) {
                 (shelf, Some(leader)) => shelves.place(id, shelf, ShelfPlace::Before(leader)),
                 (shelf, None) => shelves.place(id, shelf, ShelfPlace::End),
@@ -109,6 +113,13 @@ impl Workspace {
     pub(in crate::ui) fn tell(&self, text: &str) {
         let toast = adw::Toast::builder().title(text).use_markup(false).build();
         self.toasts.add_toast(toast);
+    }
+
+    /// Explains in a dialog why something the author asked for did not happen.
+    pub(in crate::ui) fn explain(&self, heading: &str, body: &str) {
+        let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+        dialog.add_response("close", &pgettext("button", "_Close"));
+        dialog.present(self.window.upgrade().as_ref());
     }
 
     /// Changes the shelves on disk and shows them. A refused change says why.

@@ -61,7 +61,7 @@ pub(super) fn read_error(error: io::Error) -> ImportError {
 fn zip_error(error: ZipError) -> ImportError {
     match error {
         ZipError::Io(error) => read_error(error),
-        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) => ImportError::ProtectedOrOld,
+        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) => ImportError::Protected,
         _ => ImportError::Damaged,
     }
 }
@@ -90,7 +90,11 @@ impl Package {
         let mut start = Vec::new();
         file.by_ref().take(4).read_to_end(&mut start)?;
         if start == OLD_OFFICE {
-            return Err(ImportError::ProtectedOrOld);
+            return Err(if is_protected(&mut file)? {
+                ImportError::Protected
+            } else {
+                ImportError::OldFormat
+            });
         }
         file.rewind()?;
         let mut package = Self {
@@ -165,6 +169,22 @@ impl Package {
     pub(super) fn properties(&mut self) -> Result<Option<impl BufRead + '_>, ImportError> {
         self.part("docProps/core.xml")
     }
+}
+
+/// Whether a file in the container of the old Office is a new document behind a
+/// password: the directory of the container names the part that holds it.
+fn is_protected(file: &mut File) -> io::Result<bool> {
+    /// Word writes the directory near the start or the end; the whole of a common file
+    /// is searched.
+    const SEARCHED: u64 = 64 << 20;
+    /// Every entry of the directory takes this many bytes and starts with its name.
+    const ENTRY: usize = 128;
+    let name = "EncryptedPackage".encode_utf16();
+    let name: Vec<u8> = name.flat_map(u16::to_le_bytes).collect();
+    let mut bytes = Vec::new();
+    file.rewind()?;
+    file.take(SEARCHED).read_to_end(&mut bytes)?;
+    Ok(bytes.chunks(ENTRY).any(|entry| entry.starts_with(&name)))
 }
 
 /// `target` from `folder`, as a name of the archive. One that leads out of the archive

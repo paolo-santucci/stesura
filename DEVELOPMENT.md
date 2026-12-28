@@ -3225,3 +3225,34 @@ Requirement IDs: FR-38; the screens of EDT-04, EDT-05, EDT-09, EDT-10, LNG-01, L
 **Evidence.** HTML renders, checked by eye on contact sheets before the owner saw them. They are not screens of the application: each lane still records its own mockup check.
 
 **Next step.** Waves 14-2 and 14-3, Milestone 14S, lanes 15-B to 15-E.
+
+## Milestone 15, lane 15-B: Import Manuscript… (2026-12-28)
+
+Requirement IDs: IMP-01, STO-12, part of FR-34. **Implemented and reachable:** New › Import Manuscript… in the library, and a file dropped on a shelf. **Not implemented:** Import Chapters… in an open book (IMP-02, mockups 52 to 54), which waits for the module More Exports.
+
+**What the author sees.** The file chooser shows Word, text and Markdown files, old `.doc` files among them. The preview has the title and the author, to change, then "Needs a Look" with what changed or was left out, then every page found with its number, sections and words. Nothing is written before Import. Then the book is made off the main thread, takes the first place on its shelf and opens. A file that cannot be read gives an alert with what to do.
+
+**How it is built.** `src/ui/manuscript_import.rs` reads, asks and writes; `preview_text` has all the words and no widget; `preview_dialog` the widgets; `refusal` the words of the alert. `bookshelf/drag.rs` takes the dropped file. In the domain library, `FoundManuscript::replaced` names the pages with a table or a list, `ImportError` tells an old Word document from one with a password, and tracked changes that touch count as one.
+
+**Decisions assumed** (reversible).
+
+- A title taken from the name of a file gets spaces for its hyphens and one capital: "Winter notebook", where mockup 50 has "Winter Notebook". Capitals on every word are wrong in Italian.
+- The imported book opens, as a new book does. A dropped file goes first on the shelf it was dropped on; two files at once are refused with a toast.
+- A chapter without a title shows its first words, as the one of mockup 50 does.
+
+**Evidence.** Development container, debug build, synthetic data. The unit tests of `import`, the words of the preview and of the refusals, and the new smoke scenario pass; the smoke runs the refusal, the preview, the check that nothing is written before Import, and the book open on the shelf chosen. On this host the smoke needs `GSK_RENDERER=cairo`: the software driver of Mesa stops on an illegal instruction. The drop itself has no automatic test; it calls the function that the smoke calls.
+
+**Limits.** No document saved by Word itself was read. The file chooser of the portal and a drop in the Flatpak were not tried.
+
+**Next step.** Import Chapters… and the round trip with the export to Word, when More Exports is in main.
+
+## Milestone 15 mockup check: import of a manuscript (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py` on a debug build in the development container: Xvfb, 1440 x 900, light style, compared by eye. The script writes the files, so the figures differ from those drawn, and opens them through the file chooser of GTK. The accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 48 | matches | New Book, New Shelf…, a line, Import Manuscript…, Import From NEO… |
+| 49 | matches | Header, names, the three rows of Needs a Look, Pages Found with the Parts as headings. The title has the focus and is selected, as in Book Details; the mockup draws a caret |
+| 50 | matches | Natural height, one page with its first words. The title has one capital, see the decisions above |
+| 51 | matches | Heading, text and Close |

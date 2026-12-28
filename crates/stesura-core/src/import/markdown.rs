@@ -204,6 +204,7 @@ impl<'a> Reader<'a> {
                 self.end_paragraph();
                 if self.lists.is_empty() {
                     self.source.notices.add(Notice::Lists);
+                    self.source.replaced.push(self.source.pieces.len());
                 }
                 self.lists.push(first);
             }
@@ -223,6 +224,7 @@ impl<'a> Reader<'a> {
             Tag::Table(_) => {
                 self.end_paragraph();
                 self.source.notices.add(Notice::Tables);
+                self.source.replaced.push(self.source.pieces.len());
             }
             Tag::FootnoteDefinition(name) => {
                 self.end_paragraph();

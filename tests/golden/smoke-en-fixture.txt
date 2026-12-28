@@ -1,6 +1,7 @@
 Launch: the shelf buttons work on an application started like the binary
 Bookshelf: new, rename, cover, shelves, order, search, zoom, delete and undo
 Import from NEO: refusal, question, books on their shelf and report
+Import of a manuscript: refusal, preview, nothing before Import, book open on its shelf
 Start: first start, next start, missing library and another folder
 Shell hosts: views, MARGIN sections and menus register by id and order, and nothing shows while empty
 Recovery UI smoke: explicit confirmation, cancel, kept-both outcome, successful replay and reopen

@@ -20,6 +20,7 @@ mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+mod manuscript_import;
 mod neo_import;
 mod new_page;
 mod output;
@@ -137,6 +138,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     launch::run()?;
     bookshelf::run(&app)?;
     neo_import::run(&app)?;
+    manuscript_import::run(&app)?;
     start::run()?;
     hosts::run();
     alignment::run();

@@ -330,6 +330,10 @@ fn new_menu() -> gtk::MenuButton {
     ));
     let sources = gio::Menu::new();
     sources.append_item(&keys::menu_item(
+        &gettext("Import Manuscript…"),
+        "library.import-manuscript",
+    ));
+    sources.append_item(&keys::menu_item(
         &gettext("Import From NEO…"),
         "library.import-neo",
     ));

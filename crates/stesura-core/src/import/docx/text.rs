@@ -83,6 +83,10 @@ pub(super) struct TextReader {
     pub(super) notes: Notes,
     pub(super) pieces: Vec<Piece>,
     pub(super) notices: Notices,
+    /// The pieces of the text, by their place, that stand for a table or a list.
+    pub(super) replaced: Vec<usize>,
+    /// Whether the pieces being read stand apart from the text.
+    is_apart: bool,
     /// The open fields. One can go on over many paragraphs.
     fields: Vec<Field>,
     /// Whether the last paragraph was one of a list of contents.
@@ -99,6 +103,8 @@ impl TextReader {
             notes: Notes::default(),
             pieces: Vec::new(),
             notices: Notices::default(),
+            replaced: Vec::new(),
+            is_apart: false,
             fields: Vec::new(),
             is_in_contents: false,
             left: LARGEST_TEXT,
@@ -121,7 +127,9 @@ impl TextReader {
     pub(super) fn apart(&mut self, element: &Element) -> Result<Vec<Piece>, ImportError> {
         let pieces = std::mem::take(&mut self.pieces);
         let fields = std::mem::take(&mut self.fields);
+        let was_apart = std::mem::replace(&mut self.is_apart, true);
         let read = self.blocks(element);
+        self.is_apart = was_apart;
         self.fields = fields;
         let apart = std::mem::replace(&mut self.pieces, pieces);
         read.map(|()| apart)
@@ -301,6 +309,7 @@ impl TextReader {
         if is_new {
             self.notices.add(Notice::Lists);
         }
+        self.replace_next();
         let mut first = Line::new();
         add_styled(&mut first, &marker, &[]);
         if let Some(line) = lines.first_mut() {
@@ -308,6 +317,13 @@ impl TextReader {
             *line = first;
         }
         lines
+    }
+
+    /// Remembers that the next piece stands for a table or a list.
+    fn replace_next(&mut self) {
+        if !self.is_apart {
+            self.replaced.push(self.pieces.len());
+        }
     }
 
     /// Reads a table. One with a column only is a frame around text.
@@ -334,6 +350,7 @@ impl TextReader {
             return Ok(());
         }
         self.notices.add(Notice::Tables);
+        self.replace_next();
         for row in read {
             let cells = row.into_iter().map(|cell| {
                 let lines = cell.into_iter().flat_map(|piece| match piece {
@@ -380,7 +397,17 @@ impl TextReader {
         flow: &mut Flow,
         is_link: bool,
     ) -> Result<(), ImportError> {
+        // Word cuts one change in many pieces, and a replaced word is a deletion and an
+        // insertion: those that touch are counted once.
+        let mut is_changing = false;
         for child in element.elements() {
+            let is_change = matches!(child.name.as_str(), "ins" | "del" | "moveTo" | "moveFrom");
+            if is_change && !is_changing {
+                self.notices.add(Notice::TrackedChanges);
+            }
+            if is_change || child.name == "r" {
+                is_changing = is_change;
+            }
             match child.name.as_str() {
                 "r" => self.run(child, flow, is_link)?,
                 "hyperlink" => {
@@ -392,11 +419,9 @@ impl TextReader {
                     self.inlines(child, flow, true)?;
                 }
                 "ins" | "moveTo" => {
-                    self.notice_once(flow, Notice::TrackedChanges);
                     self.inlines(child, flow, is_link)?;
                 }
                 "del" | "moveFrom" => {
-                    self.notice_once(flow, Notice::TrackedChanges);
                     flow.has_more = true;
                 }
                 "fldSimple" => match field_name(child.attribute("instr").unwrap_or_default()) {

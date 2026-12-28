@@ -72,12 +72,6 @@ impl Workspace {
         });
     }
 
-    fn explain(&self, heading: &str, body: &str) {
-        let dialog = adw::AlertDialog::new(Some(heading), Some(body));
-        dialog.add_response("close", &pgettext("button", "_Close"));
-        dialog.present(self.window.upgrade().as_ref());
-    }
-
     fn ask_about_import(self: &Rc<Self>, source: NeoLibrary, contents: Contents) {
         if contents.new_books == 0 {
             let body = if contents.already_here > 0 {

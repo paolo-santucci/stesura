@@ -108,6 +108,10 @@ fn files_that_are_no_manuscript_are_refused() {
     };
     assert!(matches!(read("a.odt", b"x"), ImportError::UnknownFormat));
     assert!(matches!(read("a", b"x"), ImportError::UnknownFormat));
+    assert!(matches!(
+        read("Old Draft.DOC", b"x"),
+        ImportError::OldFormat
+    ));
     assert!(matches!(read("a.txt", b" \n\n "), ImportError::Empty));
     assert!(matches!(read("a.txt", b"a\0b"), ImportError::NotText));
     assert!(matches!(
@@ -127,4 +131,27 @@ fn files_that_are_no_manuscript_are_refused() {
         FoundManuscript::read(&named),
         Err(ImportError::Io(_))
     ));
+}
+
+#[test]
+fn the_pages_with_a_list_or_a_table_are_named() {
+    let text = "# Libro\n\ndi Ada\n\n- a\n\n## Uno\n\nx\n\n## Due\n\n- a\n- b\n\nx\n\n* c\n\n## Tre\n\n|a|b|\n|-|-|\n|c|d|\n";
+    let (_folder, path) = file("a.md", text.as_bytes());
+    let found = FoundManuscript::read(&path).unwrap();
+    assert_eq!(titles(&found).len(), 4);
+    assert_eq!(found.replaced, [0, 2, 3]);
+    let row = "<w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr>";
+    let heading = |text: &str| {
+        format!(
+            "<w:p><w:pPr><w:pStyle w:val=\"Titolo1\"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
+        )
+    };
+    let word = format!(
+        "{}<w:p><w:r><w:t>x</w:t></w:r></w:p>{}<w:tbl>{row}</w:tbl>",
+        heading("Uno"),
+        heading("Due")
+    );
+    let path = path.with_extension("docx");
+    io::copy(&mut document(&word), &mut fs::File::create(&path).unwrap()).unwrap();
+    assert_eq!(FoundManuscript::read(&path).unwrap().replaced, [1]);
 }

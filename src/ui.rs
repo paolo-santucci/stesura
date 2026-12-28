@@ -74,6 +74,7 @@ mod library_folder;
 mod library_text;
 mod look;
 mod look_store;
+mod manuscript_import;
 mod manuscript_view;
 mod margin_pane;
 #[cfg(feature = "fixture")]

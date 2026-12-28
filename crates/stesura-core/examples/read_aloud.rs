@@ -1,10 +1,18 @@
 //! Says a few sentences with a voice of this computer, to try the speech service:
 //!
-//!     cargo run -p stesura-core --example read_aloud -- it "Ciao." "Due."
+//!     cargo run -p stesura-core --features read-aloud --example read_aloud -- it "Ciao." "Due."
 
-use std::time::Duration;
+#[cfg(feature = "read-aloud")]
 use stesura_core::speech::{voice_for, Speaker, SpeechError, Speed, Spoken};
 
+// The manifest cannot ask for the feature: the development image reads the manifests
+// without the files they name.
+#[cfg(not(feature = "read-aloud"))]
+fn main() {
+    eprintln!("this example needs --features read-aloud");
+}
+
+#[cfg(feature = "read-aloud")]
 fn main() -> Result<(), SpeechError> {
     let mut words = std::env::args().skip(1);
     let language = words.next().unwrap_or_else(|| "en".to_owned());
@@ -23,7 +31,7 @@ fn main() -> Result<(), SpeechError> {
         left += 1;
     }
     while left > 0 {
-        let Some(spoken) = speaker.listen(Duration::from_secs(20))? else {
+        let Some(spoken) = speaker.listen(std::time::Duration::from_secs(20))? else {
             println!("no news");
             break;
         };

@@ -1012,6 +1012,7 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke-cards": "Application smoke, cards feature",
         "smoke-goals": "Application smoke, goals",
         "smoke-more-exports": "Application smoke, More Exports",
+        "smoke-pen-names": "Application smoke, Pen Names",
         "smoke-page-views": "Application smoke, page views",
         "smoke-footnotes": "Application smoke, footnotes",
         "smoke-poetry": "Application smoke, Poetry",

@@ -20,6 +20,7 @@ use crate::ui::look_store::LookStore;
         feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
         feature = "vim-keys"
     ))
@@ -40,6 +41,7 @@ mod state;
         feature = "litrpg",
         feature = "more-exports",
         feature = "page-views",
+        feature = "pen-names",
         feature = "poetry",
         feature = "vim-keys"
     ))
@@ -69,6 +71,7 @@ pub(super) fn run_all() {
             feature = "litrpg",
             feature = "more-exports",
             feature = "page-views",
+            feature = "pen-names",
             feature = "poetry",
             feature = "vim-keys"
         ))
@@ -90,6 +93,7 @@ pub(super) fn run_all() {
             feature = "litrpg",
             feature = "more-exports",
             feature = "page-views",
+            feature = "pen-names",
             feature = "poetry",
             feature = "vim-keys"
         ))

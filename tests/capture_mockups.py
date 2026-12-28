@@ -217,17 +217,32 @@ SHELF = (
 AUTHOR = "E. Marini"
 
 
-def seed_shelves(library, first):
-    """Adds the books of SHELF beside `first`, on the two shelves of the mockup."""
-    shelves = [[first.name], []]
-    for title, shelf, words in SHELF:
+# The other pen name of mockups 64 and 65, with her books on a shelf of her own.
+OTHER_NAME = "Livia Corsi"
+HER_SHELF = (("The Second Winter", 2, 800), ("Letters to Nobody", 2, 640))
+# The shelf of mockups 66 to 68, which is one book from 67 on.
+COAST = (
+    ("Salt Roads", 0, 12904), ("The Glass Cartographer", 0, 2180),
+    ("Winter Orchard", 1, 71480), ("Notes on Tides", 1, 4210), ("A Map of Small Hours", 1, 55902),
+)
+COAST_PAGES = (("copyright", ""), ("epigraph", "The sea does not sleep.\n"), ("about-the-author", ""))
+
+
+def shelf_uuid(name):
+    return uuid.uuid5(uuid.NAMESPACE_URL, str(name))
+
+
+def seed_shelves(library, first, books=SHELF, names=(None, "Finished and set aside")):
+    """Adds `books` beside `first`, on the shelves with these names."""
+    shelves = [[first.name]] + [[] for _ in names[1:]]
+    for title, shelf, words in books:
         book_id, chapter = (uuid.uuid5(uuid.NAMESPACE_URL, title + part) for part in ("", " 1"))
         book = library / "books" / str(book_id)
         (book / "manuscript").mkdir(parents=True)
         file = f"manuscript/{chapter}.md"
         (book / "book.toml").write_text(
             f'schema_version = 2\n\n[book]\nid = "{book_id}"\ntitle = "{title}"\n'
-            f'author = "{AUTHOR}"\nlanguage = "en-US"\nformat = "novel"\n'
+            f'author = "{AUTHOR if shelf < 2 else OTHER_NAME}"\nlanguage = "en-US"\nformat = "novel"\n'
             f'restart_numbering_by_part = false\n\n[[chapters]]\nid = "{chapter}"\n'
             f'kind = "chapter"\ntitle = "One"\nfile = "{file}"\n', encoding="utf-8")
         (book / file).write_text(("lamp " * words).strip() + "\n", encoding="utf-8")
@@ -238,11 +253,42 @@ def seed_shelves(library, first):
         text.replace("language =", f'author = "{AUTHOR}"\nlanguage =', 1), encoding="utf-8"
     )
     lines = ["schema_version = 1", f'author = "{AUTHOR}"']
-    for name, books in zip((None, "Finished and set aside"), shelves):
-        lines += ["", "[[shelves]]", f'id = "{uuid.uuid5(uuid.NAMESPACE_URL, str(name))}"']
+    for name, books in zip(names, shelves):
+        lines += ["", "[[shelves]]", f'id = "{shelf_uuid(name)}"']
         lines += [f'name = "{name}"'] if name else []
         lines += [f"books = {books}".replace("'", '"')]
     (library / "shelves.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def seed_pen_names(library, first):
+    """Two pen names: the second has a shelf of her own, with two books."""
+    seed_shelves(library, first, SHELF + HER_SHELF, (None, "Finished and set aside", OTHER_NAME))
+    owned = ((AUTHOR, (None, "Finished and set aside")), (OTHER_NAME, (OTHER_NAME,)))
+    lines = ["schema_version = 1"]
+    for name, shelves in owned:
+        ids = ", ".join(f'"{shelf_uuid(shelf)}"' for shelf in shelves)
+        lines += ["", "[[names]]", f'name = "{name}"', f"shelves = [{ids}]"]
+    (library / "pen-names.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def seed_volume(library, name):
+    """Binds the shelf `name` into one book, with the pages of mockup 68."""
+    volume = uuid.uuid5(uuid.NAMESPACE_URL, f"volume {name}")
+    folder = library / "volumes" / str(volume)
+    (folder / "manuscript").mkdir(parents=True)
+    lines = ["schema_version = 2", "", "[book]", f'id = "{volume}"', f'title = "{name}"',
+             f'author = "{AUTHOR}"', 'language = "en-US"', 'format = "novel"',
+             "restart_numbering_by_part = false"]
+    for kind, text in COAST_PAGES:
+        page = uuid.uuid5(volume, kind)
+        file = f"manuscript/{page}.md"
+        lines += ["", "[[chapters]]", f'id = "{page}"', f'kind = "{kind}"',
+                  f'file = "{file}"']
+        (folder / file).write_text(text, encoding="utf-8")
+    (folder / "book.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (library / "volumes.toml").write_text(
+        f'schema_version = 1\n\n[[volumes]]\nid = "{volume}"\nshelf = "{shelf_uuid(name)}"\n'
+        "bound = true\nparts = true\ncontinuous = false\n", encoding="utf-8")
 
 
 def seed_publishing(library, book):
@@ -868,6 +914,38 @@ def export_chapter(book):
     press("Up", "Up", "Return")
 
 
+def bound_book_end(book):
+    """The last rows of the dialog of the volume, with Unbind."""
+    bound_book(book)
+    xdotool("mousemove", "720", "600", "click", "--repeat", "15", "5")
+    time.sleep(SETTLE)
+    rest_pointer()
+
+
+def pen_names(_book):
+    """The menu of the names, with the pointer on its first command as in the mockup."""
+    click((720, 28), "1")
+
+
+def book_menu(_book):
+    """The menu of Salt Roads."""
+    time.sleep(SETTLE)
+    click((470, 250), "3")
+
+
+def shelf_menu(_book):
+    """The menu of the second shelf."""
+    time.sleep(SETTLE)
+    click((100, 457), "1")
+
+
+def bound_book(_book):
+    """The dialog of the volume."""
+    time.sleep(SETTLE)
+    click((118, 600), "1")
+    rest_pointer()
+
+
 def export_page(title):
     """The page of the export dialog whose row stands at `title`."""
     def run(book):
@@ -940,6 +1018,11 @@ STATES = {
     "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
+    "64": pen_names,
+    "65": book_menu,
+    "66": shelf_menu,
+    "67": shelf,
+    "68": bound_book,
     "73": export_book,
     "74": export_page((720, 622)),
     "75": export_page((720, 674)),
@@ -955,6 +1038,7 @@ def single_pages(_book):
 
 # Screens without a mockup, captured only when `--only` names them.
 EXTRA = {
+    "bound-book-end": bound_book_end,
     "about": about,
     "focus-paragraph": focused,
     "fullscreen": full_screen,
@@ -966,7 +1050,7 @@ EXTRA = {
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51")
+LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "bound-book-end")
 # The mockups of the bookshelf, which holds more than one book.
 SHELVES = ("18", "19", "48", "49", "50", "51")
 # The mockup of the first start, and where its window is on the screen.
@@ -997,7 +1081,12 @@ PUBLISHING = ("73", "74", "75", "76")
 # The mockups of Import Chapters….
 IMPORT_CHAPTERS = ("52", "53", "54")
 LAST_EXPORT = "docx"
+# The mockups of pen names, and of a shelf that is or becomes one book.
+PEN_NAMES = ("64", "65")
+COAST_SHELF = {"66": "The Coast", "67": "The Coast Trilogy", "68": "The Coast Trilogy",
+               "bound-book-end": "The Coast Trilogy"}
 MODULES = {
+    **dict.fromkeys((*PEN_NAMES, *COAST_SHELF), ("goals", "pen-names")),
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
@@ -1038,6 +1127,12 @@ def capture(number, binary, output, display, framebuffer):
         book = seed_library(documents / "Stesura", parted=number in PARTED, chapters=chapters)
         if number in SHELVES:
             seed_shelves(book.parent.parent, book)
+        if number in PEN_NAMES:
+            seed_pen_names(book.parent.parent, book)
+        if number in COAST_SHELF:
+            seed_shelves(book.parent.parent, book, COAST, (None, COAST_SHELF[number]))
+        if COAST_SHELF.get(number) == "The Coast Trilogy":
+            seed_volume(book.parent.parent, COAST_SHELF[number])
         library = book.parent.parent
         if number in PUBLISHING:
             seed_publishing(library, book)
@@ -1049,7 +1144,7 @@ def capture(number, binary, output, display, framebuffer):
             )
         if "goals" in modules:
             goals = {book: 6000}
-            for title, _, words in SHELF[:1] if number in SHELVES else ():
+            for title, _, words in SHELF[:1] if number in SHELVES or "pen-names" in modules else ():
                 goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
             seed_goals(library, goals)
         config = Path(home) / "config"
@@ -1101,7 +1196,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys, for the screens of a module",
+        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

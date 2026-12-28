@@ -35,6 +35,7 @@ mod testing;
 pub mod typing;
 #[cfg(feature = "vim-keys")]
 pub mod vim;
+pub mod volume;
 pub mod window_layout;
 
 pub use error::{Error, Result};

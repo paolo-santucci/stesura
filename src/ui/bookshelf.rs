@@ -6,15 +6,19 @@
 //! [`commands`]; a deleted book is in [`deletion`]; opening a book is in
 //! [`book_lifecycle`](super::book_lifecycle).
 
+pub(super) mod binding;
 mod commands;
 mod deletion;
 mod details_dialog;
 mod drag;
 pub(super) mod keys;
+mod pen_names;
 mod recovery;
 mod section;
+pub(super) mod shelf_export;
 mod style;
 mod tile;
+mod volume_dialog;
 mod watch;
 mod word_counts;
 mod zoom;
@@ -27,8 +31,10 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookState, Library, LibraryListing, Shelf, ShelfZoom, Shelves,
+    BookDetails, BookState, DamagedBook, Library, LibraryListing, ListedBook, Manifest, PenNames,
+    Shelf, ShelfZoom, Shelves,
 };
+use stesura_core::{Error, Result};
 use uuid::Uuid;
 
 use super::accelerators::{label_of, SHORTCUTS};
@@ -39,8 +45,13 @@ use super::library_folder;
 use super::library_text;
 use super::smoke::keyboard::{report, Line};
 use super::window::Workspace;
+use binding::Bound;
+use pen_names::LibraryTitle;
 use recovery::RecoveryPrompt;
+use section::{Binding, Position};
+use shelf_export::ShelfExport;
 use tile::Tile;
+use volume_dialog::VolumeDialog;
 use word_counts::WordCounts;
 
 /// The names of the two faces of the shelf in its stack.
@@ -52,19 +63,101 @@ const NO_RESULTS: &str = "no-results";
 struct Shown {
     listing: LibraryListing,
     shelves: Shelves,
+    /// The pen names; `None` while the module is off or its file cannot be read, and then
+    /// every shelf is shown.
+    names: Option<PenNames>,
+    /// The bound shelves; none while the module is off.
+    volumes: Vec<Bound>,
 }
 
 impl Shown {
+    /// Reads the library, and the pen names and volumes when `has_names`. The books stay in
+    /// reach when a file about their shelves cannot be read: it is left as it is, what it
+    /// says is missing, and the first such error comes along.
+    fn read(library: &Library, has_names: bool) -> Result<(Self, Option<Error>)> {
+        let mut listing = library.list()?;
+        let mut faults = Vec::new();
+        let shelves = library.shelves().unwrap_or_else(|error| {
+            faults.push(error);
+            Shelves::default()
+        });
+        let (mut names, mut volumes) = (None, Vec::new());
+        if has_names {
+            match library.pen_names(&shelves) {
+                Ok(read) => names = Some(read),
+                Err(error) => faults.push(error),
+            }
+            match read_volumes(library) {
+                Ok((read, damaged)) => {
+                    volumes = read;
+                    listing.damaged.extend(damaged);
+                }
+                Err(error) => faults.push(error),
+            }
+        }
+        let shown = Self {
+            listing,
+            shelves,
+            names,
+            volumes,
+        };
+        Ok((shown, faults.into_iter().next()))
+    }
+
+    /// The shelves to show with the books of `present`: those of the pen name in use.
+    fn on_screen(&self, present: &[Uuid]) -> Vec<Shelf> {
+        let mut arranged = self.shelves.arranged(present);
+        let own = self
+            .names
+            .as_ref()
+            .map(|names| names.shelves_of(self.shelves.author()));
+        // A name without a shelf, after a merge by hand, must not hide the books.
+        if let Some(own) = own.filter(|own| !own.is_empty()) {
+            arranged.retain(|shelf| own.contains(&shelf.id));
+        }
+        arranged
+    }
+
+    /// The manifest of a book, or of the pages of a volume.
+    fn manifest(&self, id: Uuid) -> Option<&Manifest> {
+        let volumes = self.volumes.iter().map(|bound| &bound.pages);
+        let mut all = self.listing.books.iter().chain(volumes);
+        let found = all.find(|book| book.manifest.book.id == id);
+        found.map(|book| &book.manifest)
+    }
+
     /// The books of the library, in the order of the listing.
     fn books(&self) -> Vec<Uuid> {
-        let id = |book: &stesura_core::storage::ListedBook| book.manifest.book.id;
+        let id = |book: &ListedBook| book.manifest.book.id;
         self.listing.books.iter().map(id).collect()
     }
+}
+
+/// The bound volumes whose pages can be read, and the damage of the others.
+fn read_volumes(library: &Library) -> Result<(Vec<Bound>, Vec<DamagedBook>)> {
+    let mut volumes = library.volumes()?;
+    volumes.retain(|volume| volume.is_bound);
+    if volumes.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let listing = library.volume_pages().list()?;
+    let (pages, mut damaged) = (listing.books, listing.damaged);
+    damaged.retain(|lost| volumes.iter().any(|volume| volume.id == lost.id));
+    let with_pages = volumes.into_iter().filter_map(|volume| {
+        let mut pages = pages.iter();
+        let pages = pages.find(|book| book.manifest.book.id == volume.id)?;
+        Some(Bound {
+            volume,
+            pages: pages.clone(),
+        })
+    });
+    Ok((with_pages.collect(), damaged))
 }
 
 /// The widgets of the bookshelf that the workspace updates or connects.
 pub(super) struct Bookshelf {
     page: adw::ToolbarView,
+    title: LibraryTitle,
     /// The commands of the page, the group `library`.
     actions: gio::SimpleActionGroup,
     search_bar: gtk::SearchBar,
@@ -90,6 +183,9 @@ pub(super) struct Bookshelf {
     zoom: Cell<ShelfZoom>,
     /// Deleted books whose toast still offers Undo: off the shelf, still on disk.
     leaving: RefCell<Vec<deletion::Leaving>>,
+    export: ShelfExport,
+    /// The pages of a bound shelf, while they are on screen.
+    volume: RefCell<Option<Rc<VolumeDialog>>>,
 }
 
 impl Bookshelf {
@@ -158,7 +254,8 @@ impl Bookshelf {
         page.insert_action_group("library", Some(&actions));
         keys::add_keys(&page, "library");
         let add = new_menu();
-        page.add_top_bar(&header(folder, &add, &search_bar));
+        let title = LibraryTitle::new(library_folder::shown_name(folder));
+        page.add_top_bar(&header(&title, &add, &search_bar));
         page.add_top_bar(&search_bar);
         page.set_top_bar_style(adw::ToolbarStyle::RaisedBorder);
         let below = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -169,6 +266,7 @@ impl Bookshelf {
         search_bar.set_key_capture_widget(Some(&page));
         Self {
             page,
+            title,
             actions,
             search_bar,
             search,
@@ -187,6 +285,8 @@ impl Bookshelf {
             words: WordCounts::default(),
             zoom: Cell::default(),
             leaving: RefCell::default(),
+            export: ShelfExport::default(),
+            volume: RefCell::default(),
         }
     }
 
@@ -255,6 +355,14 @@ impl Bookshelf {
             language: book.language.clone(),
             cover_seed: book.cover_seed,
         })
+    }
+
+    /// Whether the last save of book `id` was interrupted.
+    fn needs_recovery(&self, id: Uuid) -> bool {
+        let shown = self.shown.borrow();
+        let books = shown.as_ref().map(|shown| shown.listing.books.iter());
+        let book = books.and_then(|mut books| books.find(|book| book.manifest.book.id == id));
+        book.is_some_and(|book| book.state == BookState::RecoveryPending)
     }
 
     /// The book after `id`, or the one before the last: where the focus goes when `id`
@@ -349,16 +457,12 @@ fn new_menu() -> gtk::MenuButton {
 
 /// The header: New at the start; search and the main menu at the end.
 fn header(
-    folder: &std::path::Path,
+    title: &LibraryTitle,
     add: &gtk::MenuButton,
     search_bar: &gtk::SearchBar,
 ) -> adw::HeaderBar {
-    let title = pgettext("window title", "Library");
     let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&adw::WindowTitle::new(
-        &title,
-        &library_folder::shown_name(folder),
-    )));
+    header.set_title_widget(Some(title.widget()));
     header.pack_start(add);
 
     let menu = gio::Menu::new();
@@ -451,6 +555,7 @@ pub(super) fn connect(state: &Rc<Workspace>, window: &adw::ApplicationWindow) {
     });
     recovery::connect(state);
     commands::install(state);
+    pen_names::install(state);
     zoom::install(state);
     watch::install(state, window);
 }
@@ -459,19 +564,17 @@ impl Workspace {
     /// Reads the library and builds the shelves again. The focus stays on its book.
     pub(super) fn refresh_library(self: &Rc<Self>) {
         let shelf = &self.shelf;
-        let listing = match self.library.list() {
-            Ok(listing) => listing,
+        let (shown, fault) = match Shown::read(&self.library, self.has_pen_names()) {
+            Ok(read) => read,
             Err(error) => {
                 shelf.say(&message(&error));
                 return;
             }
         };
-        // The books stay in reach when the file of the shelves cannot be read: they
-        // stand on one shelf, and the file is left as it is.
-        let shelves = self.library.shelves().unwrap_or_else(|error| {
+        if let Some(error) = fault {
             eprintln!("{}", message(&error));
-            Shelves::default()
-        });
+        }
+        let listing = &shown.listing;
         report(Line::Books(listing.books.len()));
         let empty = listing.books.is_empty() && listing.damaged.is_empty();
         shelf.say(&if empty {
@@ -479,7 +582,7 @@ impl Workspace {
         } else {
             String::new()
         });
-        self.show_library(Shown { listing, shelves });
+        self.show_library(shown);
     }
 
     /// Builds the shelves of `shown`, less the books that are leaving.
@@ -492,7 +595,8 @@ impl Workspace {
             .into_iter()
             .filter(|id| !leaving.contains(id))
             .collect();
-        let arranged = shown.shelves.arranged(&present);
+        let arranged = shown.on_screen(&present);
+        shelf.title.show(self, &shown);
 
         // The New Book tile outlives the shelves: it must leave the old one first.
         if shelf.new_book.parent().is_some() {
@@ -504,9 +608,30 @@ impl Workspace {
         let mut covers = HashMap::new();
         let mut tiles = Vec::new();
         for (index, one) in arranged.iter().enumerate() {
-            let (section, line) = section::build(self, one, index, arranged.len());
+            let bound = shown.volumes.iter().find(|own| own.volume.shelf == one.id);
+            let beside = |index: Option<usize>| Some(arranged.get(index?)?.id);
+            let position = Position {
+                above: beside(index.checked_sub(1)),
+                below: beside(Some(index + 1)),
+                binding: match bound {
+                    Some(_) => Binding::Bound,
+                    None if self.has_pen_names() && !one.books.is_empty() => Binding::Offered,
+                    None => Binding::None,
+                },
+            };
+            let (section, line) = section::build(self, one, position);
             if index == 0 {
                 line.append(&shelf.new_book);
+            }
+            if let Some(bound) = bound {
+                let text = CoverText::of_book(&bound.pages.manifest);
+                let kept = shelf.covers.borrow().get(&text).cloned();
+                let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
+                covers.insert(text, cover.clone());
+                let tile = binding::tile(self, bound, &one.books, &cover);
+                zoom::resize(&tile.button, shelf.zoom.get());
+                line.append(&tile.button);
+                tiles.push(tile);
             }
             for id in &one.books {
                 let book = shown

@@ -10,9 +10,14 @@ const RULES: &str = "
 .book-tile:drop(active) { box-shadow: inset 3px 0 var(--accent-color); }
 .book-cover, .new-book-cover { border-radius: 6px; }
 .book-cover { box-shadow: 0 1px 2px var(--shade-color), 0 5px 14px var(--shade-color); }
+/* The edges of the books behind a bound volume (mockup 67). GTK draws the first shadow at
+   the bottom, where CSS puts it on top: the farther edge comes first, line and then page. */
+.bound .book-cover { box-shadow: 10px 10px 0 0 color-mix(in srgb, var(--view-bg-color) 60%, var(--view-fg-color)), 10px 10px 0 -1px color-mix(in srgb, var(--view-bg-color) 80%, var(--view-fg-color)), 5px 5px 0 0 color-mix(in srgb, var(--view-bg-color) 60%, var(--view-fg-color)), 5px 5px 0 -1px color-mix(in srgb, var(--view-bg-color) 80%, var(--view-fg-color)); }
 .book-tile progressbar > trough { min-width: 0; }
 .new-book-cover { border: 2px dashed color-mix(in srgb, currentColor 30%, transparent); }
 .shelf-heading > button { padding: 4px 8px; }
+.library-title .title, .library-title .subtitle { padding: 0 4px; }
+.library-title .subtitle { font-weight: normal; }
 ";
 
 /// Adds the rules to the display, once.

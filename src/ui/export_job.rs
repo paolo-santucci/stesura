@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use stesura_core::export::{CancelFlag, ExportError};
 
 use super::book_editor::BookEditor;
+use super::export_format::FormatItem;
 use super::output_tools::Scope;
 
 /// Where the author puts the files.
@@ -26,6 +27,18 @@ pub(super) enum Place {
     Folder,
     /// A file that the author did not ask for, such as an attachment.
     Fixed(PathBuf),
+}
+
+impl Place {
+    /// One file in `format`, called `name` until the author changes it.
+    pub(super) fn of_format(name: String, format: FormatItem) -> Self {
+        Self::File {
+            name,
+            kind: (format.title)(),
+            media_type: format.format.media_type(),
+            extension: format.format.extension(),
+        }
+    }
 }
 
 /// What an export does. It is kept until the next one, for Try Again.

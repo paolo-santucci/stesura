@@ -11,33 +11,27 @@
 //! again.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
-use stesura_core::export::{
-    CancelFlag, Composition, Destination, DocumentFormat, ExportError, Typst,
-};
-use stesura_core::storage::{DeviceSettings, LastExport, Library};
+use stesura_core::export::{CancelFlag, Destination, ExportError, Typst};
+use stesura_core::storage::{DeviceSettings, Library};
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
-use super::cover::{Cover, CoverText};
-use super::export_dialog::{Choice, Offers};
+use super::cover::CoverText;
+use super::export_dialog::{Choice, Offers, Pages};
 use super::export_format::{ExportFormat, FormatItem};
 use super::export_job::{Done, Job, Place, Run, Work};
 use super::export_page::PageContext;
 use super::output_tools::{publication, Scope};
-use super::{chapter_label, error_text, export_dialog, output_text};
+use super::{chapter_label, export_dialog, export_file, output_text};
 
 /// Distance of the progress from the bottom of the desk, over the corner status.
 const PROGRESS_BOTTOM: i32 = 3 * DESK_LABEL_MARGIN;
-
-/// The cover in an EPUB, 2:3 as on the shelf and large enough for the stores.
-const COVER_WIDTH: i32 = 1600;
-const COVER_HEIGHT: i32 = 2400;
 
 /// The window actions that start an export. All are disabled while one runs.
 pub(super) struct ExportActions {
@@ -196,22 +190,24 @@ impl BookExport {
         let Some(subject) = Self::subject(&editor, scope) else {
             return;
         };
-        let last = self.remembered();
+        let last = export_file::remembered(&self.device);
         let hosts = &editor.page().hosts;
         // An agent and a printer get the whole book.
         let pages = match scope {
-            Scope::Book => hosts.export_pages.items(),
-            Scope::Chapter(_) => Vec::new(),
+            Scope::Book => Some(Pages {
+                items: hosts.export_pages.items(),
+                context: self.page_context(&editor),
+            }),
+            Scope::Chapter(_) => None,
         };
         let offers = Offers {
             formats: &hosts.formats.items(),
             last: last.format.as_deref(),
-            pages: &pages,
+            pages,
         };
-        let context = self.page_context(&editor);
         let weak = Rc::downgrade(self);
         let title = action_title(scope);
-        let dialog = export_dialog::build(&title, &subject, &offers, context, move |choice| {
+        let dialog = export_dialog::build(&title, &subject, offers, move |choice| {
             let Some(this) = weak.upgrade() else {
                 return;
             };
@@ -254,15 +250,6 @@ impl BookExport {
         Some(chapter_label::subject(role, chapter.title.as_deref()))
     }
 
-    /// The last export of this device. A file that cannot be read must not stop the
-    /// author: the error is printed.
-    fn remembered(&self) -> LastExport {
-        self.device.last_export().unwrap_or_else(|error| {
-            eprintln!("{}", error_text::message(&error));
-            LastExport::default()
-        })
-    }
-
     /// Asks where to put the file of `scope`, then writes it there.
     pub(super) fn choose_file(self: &Rc<Self>, scope: Scope, format: FormatItem) {
         if let Some(editor) = self.editor.upgrade() {
@@ -277,32 +264,19 @@ impl BookExport {
         Job {
             scope,
             format: Some(format.id),
-            place: Place::File {
-                name: Self::suggested_name(editor, scope, kind.extension()),
-                kind: (format.title)(),
-                media_type: kind.media_type(),
-                extension: kind.extension(),
-            },
+            place: Place::of_format(
+                Self::suggested_name(editor, scope, kind.extension()),
+                format,
+            ),
             start: Box::new(move |editor, path| {
                 let text = publication(editor, scope)
                     .ok_or_else(|| gettext("This chapter is no longer in the book."))?;
                 let cover = Self::cover(editor, scope, kind);
                 let destination = Destination::chosen(path.to_path_buf());
                 let typst = typst.clone();
-                let run: Run = Box::new(move |cancel| match (kind, typst) {
-                    (ExportFormat::Pdf, Some(typst)) => typst
-                        .export_pdf(&Composition::new(&text), &destination, cancel)
-                        .map(|_| ()),
-                    // Only offered where there is a compiler.
-                    (ExportFormat::Pdf, None) => {
-                        Err(ExportError::Start(std::io::ErrorKind::NotFound.into()))
-                    }
-                    (ExportFormat::Document(document), _) => {
-                        let cover = cover.map(|cover| cover.save_to_png_bytes());
-                        document
-                            .export(&text, cover.as_deref(), &destination, cancel)
-                            .map(|_| ())
-                    }
+                let run: Run = Box::new(move |cancel| {
+                    let (cover, typst) = (cover.as_ref(), typst.as_ref());
+                    export_file::write(&text, cover, kind, typst, &destination, cancel)
                 });
                 Ok(Work {
                     run,
@@ -312,8 +286,7 @@ impl BookExport {
         }
     }
 
-    /// Asks where the files of `job` go, then writes them there. The chooser itself
-    /// asks before it hands over the name of a file that exists.
+    /// Asks where the files of `job` go, then writes them there.
     pub(super) fn choose_place(self: &Rc<Self>, job: impl Into<Rc<Job>>) {
         let job: Rc<Job> = job.into();
         let Some(window) = self.window.upgrade() else {
@@ -322,50 +295,18 @@ impl BookExport {
         if self.running.borrow().is_some() {
             return;
         }
-        let chooser = gtk::FileDialog::builder()
-            .title(action_title(job.scope))
-            .accept_label(gettext("Export"))
-            .modal(true)
-            .build();
-        // A folder that is gone leaves the choice to the desktop.
-        if let Some(folder) = self.remembered().folder.filter(|folder| folder.is_dir()) {
-            chooser.set_initial_folder(Some(&gio::File::for_path(folder)));
-        }
         let weak = Rc::downgrade(self);
         let own = Rc::clone(&job);
-        let chosen = move |chosen: Result<gio::File, glib::Error>| {
+        let title = action_title(job.scope);
+        export_file::choose(&window, &title, &job.place, &self.device, move |chosen| {
             let Some(this) = weak.upgrade() else {
                 return;
             };
-            match chosen.map(|file| file.path()) {
-                Ok(Some(path)) => this.write(own, path),
-                // A place that is not a folder of this computer.
-                Ok(None) => this.fail(own, gettext("Choose a folder on this computer.")),
-                Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
-                Err(error) if error.matches(gtk::DialogError::Cancelled) => {}
-                Err(_) => this.fail(own, gettext("The file chooser could not open.")),
+            match chosen {
+                Ok(path) => this.write(own, path),
+                Err(reason) => this.fail(own, reason),
             }
-        };
-        match &job.place {
-            Place::File {
-                name,
-                kind,
-                media_type,
-                extension,
-            } => {
-                let filter = gtk::FileFilter::new();
-                filter.set_name(Some(kind));
-                filter.add_mime_type(media_type);
-                filter.add_suffix(extension);
-                chooser.set_initial_name(Some(name));
-                chooser.set_default_filter(Some(&filter));
-                chooser.save(Some(&window), None::<&gio::Cancellable>, chosen);
-            }
-            Place::Folder => {
-                chooser.select_folder(Some(&window), None::<&gio::Cancellable>, chosen);
-            }
-            Place::Fixed(path) => self.write(Rc::clone(&job), path.clone()),
-        }
+        });
     }
 
     /// Exports `scope` as it is now to `path`, for the smoke, which has no file chooser.
@@ -390,7 +331,7 @@ impl BookExport {
             Ok(work) => work,
             Err(reason) => return self.fail(job, reason),
         };
-        self.remember(&job, &path);
+        export_file::remember(&self.device, job.format, &job.place, &path);
         let cancel = CancelFlag::default();
         self.running.replace(Some(cancel.clone()));
         self.refresh_actions();
@@ -417,39 +358,18 @@ impl BookExport {
         });
     }
 
-    /// The cover of the shelf, for the one format that has it; a chapter has none.
+    /// The cover of the shelf; a chapter has none.
     fn cover(
         editor: &BookEditor,
         scope: Scope,
         format: ExportFormat,
     ) -> Option<gdk::MemoryTexture> {
-        let has_cover =
-            scope == Scope::Book && format == ExportFormat::Document(DocumentFormat::Epub);
-        if !has_cover {
+        if scope != Scope::Book {
             return None;
         }
-        let renderer = editor.view().native()?.renderer()?;
+        let renderer = editor.view().native()?.renderer();
         let text = CoverText::of_book(editor.session().borrow().manifest());
-        Cover::new(text).picture(&renderer, COVER_WIDTH, COVER_HEIGHT)
-    }
-
-    /// Keeps the format and the folder for the next export. A failure is printed: the
-    /// next export proposes what this one did, and the file is written anyway.
-    fn remember(&self, job: &Job, path: &Path) {
-        let folder = match job.place {
-            Place::File { .. } => path.parent().map(Path::to_path_buf),
-            Place::Folder => Some(path.to_path_buf()),
-            // Not a place of the author's.
-            Place::Fixed(_) => return,
-        };
-        let format = job.format.map(str::to_owned);
-        let kept = self.device.keep_last_export(&LastExport {
-            format: format.or_else(|| self.remembered().format),
-            folder,
-        });
-        if let Err(error) = kept {
-            eprintln!("{}", error_text::message(&error));
-        }
+        export_file::cover(text, format, renderer.as_ref())
     }
 
     fn finish(&self, job: Rc<Job>, result: Result<(), ExportError>, done: Done) {
@@ -463,47 +383,18 @@ impl BookExport {
         }
         match result {
             Ok(()) => match done {
-                Done::OpenFile(path) => (self.show_toast)(&self.exported(path)),
+                Done::OpenFile(path) => {
+                    (self.show_toast)(&export_file::exported(path, &self.window))
+                }
                 Done::OpenFolder { message, file } => {
-                    (self.show_toast)(&self.exported_to_folder(&message, file));
+                    let toast = export_file::exported_to_folder(&message, file, &self.window);
+                    (self.show_toast)(&toast);
                 }
                 Done::Then(next) => next(),
             },
-            Err(ExportError::Cancelled) => (self.show_toast)(&plain_toast(&gettext(
-                "Export cancelled. No file was written",
-            ))),
+            Err(ExportError::Cancelled) => (self.show_toast)(&export_file::cancelled()),
             Err(error) => self.fail(job, output_text::failure(&error)),
         }
-    }
-
-    /// The toast that names the new file and opens it.
-    fn exported(&self, path: PathBuf) -> adw::Toast {
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let toast = plain_toast(&gettext("“{file}” exported").replace("{file}", &name));
-        toast.set_button_label(Some(&pgettext("export result", "Open")));
-        let window = self.window.clone();
-        toast.connect_button_clicked(move |_| {
-            let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&path)));
-            // Without an application for it the system says so itself.
-            launcher.launch(window.upgrade().as_ref(), None::<&gio::Cancellable>, |_| {});
-        });
-        toast
-    }
-
-    /// The toast for more files than one, which shows them in their folder.
-    fn exported_to_folder(&self, message: &str, file: PathBuf) -> adw::Toast {
-        let toast = plain_toast(message);
-        toast.set_button_label(Some(&pgettext("export result", "Show in Folder")));
-        let window = self.window.clone();
-        toast.connect_button_clicked(move |_| {
-            let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&file)));
-            let window = window.upgrade();
-            launcher.open_containing_folder(window.as_ref(), None::<&gio::Cancellable>, |_| {});
-        });
-        toast
     }
 
     /// Shows that `job` has no file, and keeps why and what to try again.
@@ -562,7 +453,7 @@ impl BookExport {
             return;
         };
         cancel.cancel();
-        (self.show_toast)(&plain_toast(&gettext(
+        (self.show_toast)(&export_file::plain_toast(&gettext(
             "Export stopped because the book was closed",
         )));
     }
@@ -589,10 +480,6 @@ fn action_title(scope: Scope) -> String {
         Scope::Book => gettext("Export Book"),
         Scope::Chapter(_) => gettext("Export Chapter"),
     }
-}
-
-fn plain_toast(title: &str) -> adw::Toast {
-    adw::Toast::builder().title(title).use_markup(false).build()
 }
 
 /// The hidden progress of the desk corner and its Cancel button.

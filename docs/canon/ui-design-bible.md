@@ -542,6 +542,11 @@ These rules come from the mockups and from the talks with the lanes that build t
 
 <!-- CANON GAP (SCR-02, KEY-01): in a screenplay the views have no key of their own, only F6 and the switcher. Decision: 2026-12-28, assumed; milestone 14S settles it with ADR-13. -->
 <!-- CANON GAP (6.6, mockup 65): the mockup draws the menu of a book without its keys for Move Left and Move Right. Decision: 2026-12-28, assumed: the keys that exist stay. -->
+<!-- CANON GAP (LIB-05, mockups 66 to 68): these mockups have the plain title with the folder under it, where the rule above gives a menu button while the module is on. Decision: 2026-12-28, assumed: the button is always there with the module on, because a second name is made from it; the folder stands under the title while the name of now is empty. -->
+<!-- CANON GAP (LIB-05): no mockup shows the dialogs of the pen names. Decision: 2026-12-28, assumed: "New Pen Name…" and "Rename…" are an `AdwAlertDialog` with one field, "Remove…" one with a radio list of the other names; the last name cannot be removed. -->
+<!-- CANON GAP (BND-01, mockup 67): no mockup shows the menu of the volume. Decision: 2026-12-28, assumed: Open, New Cover, Export… and Unbind, in its context menu. Unbind needs no question and has an Undo toast. -->
+<!-- CANON GAP (BND-02, mockup 68): the rows have the height of `AdwActionRow`, so at 1440 x 900 the last group and Unbind are reached by scrolling. Decision: 2026-12-28, assumed: the standard rows stay. The books can also be moved with Shift+Ctrl+Up and Down, which moves them on the shelf. -->
+<!-- CANON GAP (EXP-01, mockup 65): an export from the shelf has no window that shows its progress. Decision: 2026-12-28, assumed: a toast with Cancel while it runs, and one with the result. -->
 
 ## 7. Motion
 

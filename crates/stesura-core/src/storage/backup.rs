@@ -35,6 +35,9 @@ use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 const FOLDER: &str = "backups";
 const BOOKS: &str = "books";
 const HISTORY: &str = "history";
+/// The folders of the library whose folders are books: `books` first, which must be
+/// there, and then the pages of the bound shelves.
+const BOOK_FOLDERS: [&str; 2] = [BOOKS, super::volumes::FOLDER];
 const PREFIX: &str = "stesura-backup-";
 const INCOMPLETE: &str = "-incomplete";
 /// How many archives of a device stay, of each kind.
@@ -389,10 +392,18 @@ impl Reader {
         let root = self.root.clone();
         let books = self.timed(move || {
             let mut books = Vec::new();
-            for entry in fs::read_dir(root.join(BOOKS))? {
-                let entry = entry?;
-                if entry.file_type()?.is_dir() && !is_scrap(&entry.file_name()) {
-                    books.push(Path::new(BOOKS).join(entry.file_name()));
+            for folder in BOOK_FOLDERS {
+                let entries = match fs::read_dir(root.join(folder)) {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound && folder != BOOKS => {
+                        continue;
+                    }
+                    entries => entries?,
+                };
+                for entry in entries {
+                    let entry = entry?;
+                    if entry.file_type()?.is_dir() && !is_scrap(&entry.file_name()) {
+                        books.push(Path::new(folder).join(entry.file_name()));
+                    }
                 }
             }
             books.sort();

@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 use toml_edit::{value, DocumentMut, Item, Table};
 use uuid::Uuid;
 
-const FOLDER: &str = "progress";
-const GOAL_FILE: &str = "goal.toml";
+pub(super) const FOLDER: &str = "progress";
+pub(super) const GOAL_FILE: &str = "goal.toml";
 const GOAL: &str = "words";
 const DAYS: &str = "days";
 

@@ -24,6 +24,7 @@ mod backup;
 mod baseline;
 mod book_copy;
 mod book_details;
+mod book_duplicate;
 mod book_file;
 mod device_file;
 mod disk_check;
@@ -44,6 +45,7 @@ mod look_file;
 mod manifest;
 mod metadata_change;
 mod page_file;
+mod pen_names;
 mod progress;
 mod publishing_file;
 mod root;
@@ -56,6 +58,7 @@ mod spelling_file;
 mod start_file;
 mod structural_command;
 mod toml_doc;
+mod volumes;
 
 pub use crate::page_kind::ChapterKind;
 pub use backup::{BackupOutcome, DeviceId};
@@ -84,6 +87,7 @@ pub use load_report::{
 pub use look_file::DeviceSettings;
 pub use manifest::{Book, BookFormat, Chapter, Manifest};
 pub use metadata_change::ChapterMetadataChange;
+pub use pen_names::{PenName, PenNames, SignedBooks};
 pub(crate) use progress::ImportedProgress;
 pub use publishing_file::{AuthorPages, BookPublishing, ManuscriptDetails, Publishing};
 pub use shelf_zoom::ShelfZoom;
@@ -93,6 +97,7 @@ pub use snapshots::{Snapshot, SnapshotId, SnapshotInfo, SnapshotKind, SnapshotLi
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;
+pub use volumes::{Volume, VolumeName};
 
 /// A book as read from disk: its manifest, its parsed document and the exact
 /// text of every file the document came from.

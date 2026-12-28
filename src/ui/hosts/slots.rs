@@ -39,6 +39,8 @@ pub(in crate::ui) const SECTIONS_HOST: &str = "sections";
 pub(in crate::ui) const FOOTNOTE_HOST: &str = "footnote";
 /// The host id of the formats a book is exported in; slot id of its items.
 pub(in crate::ui) const EXPORT_HOST: &str = "export";
+/// The host id of the pages for agents and printers; slot id of its items.
+pub(in crate::ui) const EXPORT_PAGE_HOST: &str = "export-page";
 /// The host id of the looks whose command a module offers; slot id of its items.
 pub(in crate::ui) const LOOK_HOST: &str = "look";
 /// The host id of the notes pages of the chapters; slot id of its items.

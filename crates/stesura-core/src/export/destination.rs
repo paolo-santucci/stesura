@@ -46,6 +46,15 @@ impl Destination {
         }
     }
 
+    /// Takes away the file that [`Destination::publish`] put there, unless another was
+    /// there before: that one is gone, and the new one is better than nothing.
+    pub(super) fn withdraw(&self) {
+        if !self.replaces {
+            // The error that made the caller take the file back tells the author more.
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+
     fn create(&self, bytes: &[u8]) -> io::Result<()> {
         let mut file = OpenOptions::new()
             .write(true)
@@ -140,6 +149,21 @@ mod tests {
         fs::remove_file(&path).unwrap();
         destination.publish(b"new").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"new");
+    }
+
+    #[test]
+    fn only_a_file_that_is_new_is_taken_back() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("libro.pdf");
+        let destination = Destination::chosen(path.clone());
+        destination.publish(b"new").unwrap();
+        destination.withdraw();
+        assert!(!path.exists());
+        fs::write(&path, b"old").unwrap();
+        let destination = Destination::chosen(path.clone());
+        destination.publish(b"new").unwrap();
+        destination.withdraw();
+        assert_eq!(fs::read(path).unwrap(), b"new");
     }
 
     #[test]

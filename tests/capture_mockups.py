@@ -291,6 +291,21 @@ def seed_volume(library, name):
         "bound = true\nparts = true\ncontinuous = false\n", encoding="utf-8")
 
 
+def seed_publishing(library, book):
+    """The author of the book, and what the export for agents and printers remembers."""
+    manifest = book / "book.toml"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(
+        text.replace("language =", f'author = "{AUTHOR}"\nlanguage =', 1), encoding="utf-8"
+    )
+    (library / "publishing.toml").write_text(
+        'schema_version = 1\n\n[manuscript]\nname = "Elena Marini"\n'
+        'address = "Via del Porto 14, 57123 Livorno, Italy"\nemail = "elena@example.org"\n\n'
+        f'[authors."{AUTHOR}"]\nalso_by = "Winter Orchard, A Map of Small Hours"\n'
+        'links = "emarini.example.org"\n\n[email_draft]\nto = "elena@example.org"\n',
+        encoding="utf-8")
+
+
 def section_id(book_id, title, index):
     return uuid.uuid5(book_id, f"section {title} {index}")
 
@@ -931,6 +946,22 @@ def bound_book(_book):
     rest_pointer()
 
 
+def export_page(title):
+    """The page of the export dialog whose row stands at `title`."""
+    def run(book):
+        export_book(book)
+        click(title, "1")
+        # Off the row it opened, which would stay lit.
+        xdotool("mousemove", "5", "895")
+        time.sleep(SETTLE)
+    return run
+
+
+def email_draft(_book):
+    manuscript(False, False)
+    press("ctrl+e")
+
+
 STATES = {
     "01": lambda _book: manuscript(True, True),
     "02": dimmed,
@@ -992,6 +1023,10 @@ STATES = {
     "66": shelf_menu,
     "67": shelf,
     "68": bound_book,
+    "73": export_book,
+    "74": export_page((720, 622)),
+    "75": export_page((720, 674)),
+    "76": email_draft,
 }
 
 
@@ -1039,8 +1074,10 @@ FOOTNOTES = "35"
 # The mockups of LitRPG boxes and of the Vim keys.
 LITRPG = ("36", "37")
 VIM = ("38", "39", "46", "47")
-# The mockup with More Exports, and the format of the last export.
+# The mockup of the format of the last export, and those of the export for agents and
+# printers, all with More Exports.
 MORE_EXPORTS = "56"
+PUBLISHING = ("73", "74", "75", "76")
 # The mockups of Import Chapters….
 IMPORT_CHAPTERS = ("52", "53", "54")
 LAST_EXPORT = "docx"
@@ -1053,7 +1090,7 @@ MODULES = {
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
-    **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,), ("more-exports",)),
+    **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,) + PUBLISHING, ("more-exports",)),
     "14": ("chapter-notes",),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
@@ -1097,6 +1134,8 @@ def capture(number, binary, output, display, framebuffer):
         if COAST_SHELF.get(number) == "The Coast Trilogy":
             seed_volume(book.parent.parent, COAST_SHELF[number])
         library = book.parent.parent
+        if number in PUBLISHING:
+            seed_publishing(library, book)
         modules = MODULES.get(number, ())
         if modules:
             enabled = "".join(f"{name} = true\n" for name in modules)

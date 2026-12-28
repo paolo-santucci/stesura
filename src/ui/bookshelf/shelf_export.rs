@@ -21,7 +21,9 @@ use stesura_core::Error;
 use uuid::Uuid;
 
 use crate::ui::cover::CoverText;
+use crate::ui::export_dialog::{Choice, Offers};
 use crate::ui::export_format::{FormatItem, DOCUMENTS, PDF};
+use crate::ui::export_job::Place;
 use crate::ui::feature_modules;
 use crate::ui::window::Workspace;
 use crate::ui::{error_text, export_dialog, export_file, look, output_text};
@@ -70,17 +72,18 @@ impl Workspace {
         let last = export_file::remembered(&self.device).format;
         let weak = Rc::downgrade(self);
         let title = gettext("Export Book");
-        let dialog = export_dialog::build(
-            &title,
-            &cover.title.clone(),
-            &formats,
-            last.as_deref(),
-            move |format| {
-                if let Some(state) = weak.upgrade() {
-                    state.choose_file_from_shelf(source.clone(), cover.clone(), format);
-                }
-            },
-        );
+        let offers = Offers {
+            formats: &formats,
+            last: last.as_deref(),
+            // They take their text from the open book.
+            pages: None,
+        };
+        let subject = cover.title.clone();
+        let dialog = export_dialog::build(&title, &subject, offers, move |choice| {
+            if let (Some(state), Choice::Format(format)) = (weak.upgrade(), choice) {
+                state.choose_file_from_shelf(source.clone(), cover.clone(), format);
+            }
+        });
         if let Some(dialog) = dialog {
             dialog.present(self.window.upgrade().as_ref());
         }
@@ -102,24 +105,18 @@ impl Workspace {
             return;
         };
         let name = output_text::file_name(&cover.title, format.format.extension());
+        let place = Place::of_format(name, format);
         let weak = Rc::downgrade(self);
         let title = gettext("Export Book");
-        export_file::choose(
-            &window,
-            &title,
-            &name,
-            format,
-            &self.device,
-            move |chosen| {
-                let Some(state) = weak.upgrade() else {
-                    return;
-                };
-                match chosen {
-                    Ok(path) => state.write_from_shelf(source, cover, format, path),
-                    Err(reason) => state.export_failed(&cover.title, reason),
-                }
-            },
-        );
+        export_file::choose(&window, &title, &place, &self.device, move |chosen| {
+            let Some(state) = weak.upgrade() else {
+                return;
+            };
+            match chosen {
+                Ok(path) => state.write_from_shelf(source, cover, format, path),
+                Err(reason) => state.export_failed(&cover.title, reason),
+            }
+        });
     }
 
     /// Writes `source` as it is on disk to `path`, which the author has just chosen. Does
@@ -134,7 +131,9 @@ impl Workspace {
         if self.shelf.export.running.borrow().is_some() {
             return;
         }
-        export_file::remember(&self.device, format, &path);
+        let name = output_text::file_name(&cover.title, format.format.extension());
+        let place = Place::of_format(name, format);
+        export_file::remember(&self.device, Some(format.id), &place, &path);
         let title = cover.title.clone();
         let renderer = self
             .window

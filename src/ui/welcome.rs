@@ -16,6 +16,7 @@ use gtk::{gdk, gio, glib};
 use stesura_core::page_style::{BodyFont, DropCap};
 use stesura_core::storage::FirstView;
 
+use super::choice_row::choice_row;
 use super::fonts;
 use super::library_folder::{self, Chosen};
 use super::preferences::page_page::drop_cap_name;
@@ -230,7 +231,7 @@ impl Welcome {
         let sample = PageSample::new();
         let fonts = FONTS.map(|font| (font, font.name().to_owned()));
         let (weak, page) = (Rc::downgrade(self), sample.clone());
-        let font = toggle_row(&gettext("Body Font"), fonts.to_vec(), move |font| {
+        let font = choice_row(&gettext("Body Font"), fonts.to_vec(), 0, move |font| {
             page.set_font(font);
             if let Some(welcome) = weak.upgrade() {
                 welcome.answers.borrow_mut().body_font = Some(font);
@@ -238,7 +239,7 @@ impl Welcome {
         });
         let caps = DropCap::ALL.map(|cap| (cap, drop_cap_name(cap)));
         let (weak, page) = (Rc::downgrade(self), sample.clone());
-        let cap = toggle_row(&gettext("Drop Cap"), caps.to_vec(), move |cap| {
+        let cap = choice_row(&gettext("Drop Cap"), caps.to_vec(), 0, move |cap| {
             page.set_drop_cap(cap);
             if let Some(welcome) = weak.upgrade() {
                 welcome.answers.borrow_mut().drop_cap = Some(cap);
@@ -465,32 +466,6 @@ fn wide_button(label: &str) -> gtk::Button {
     button.add_css_class("pill");
     button.add_css_class("suggested-action");
     button
-}
-
-/// A row with a few short choices side by side; the first is the one in use.
-fn toggle_row<T: Copy + 'static>(
-    title: &str,
-    choices: Vec<(T, String)>,
-    chosen: impl Fn(T) + 'static,
-) -> adw::ActionRow {
-    let group = adw::ToggleGroup::builder()
-        .valign(gtk::Align::Center)
-        .build();
-    for (_, name) in &choices {
-        group.add(adw::Toggle::builder().label(name).build());
-    }
-    group.set_active(0);
-    let widget = group.upcast_ref::<gtk::Widget>();
-    widget.update_property(&[gtk::accessible::Property::Label(title)]);
-    group.connect_active_notify(move |group| {
-        let index = usize::try_from(group.active()).unwrap_or(usize::MAX);
-        if let Some((choice, _)) = choices.get(index) {
-            chosen(*choice);
-        }
-    });
-    let row = adw::ActionRow::builder().title(title).build();
-    row.add_suffix(&group);
-    row
 }
 
 fn install_rules() {

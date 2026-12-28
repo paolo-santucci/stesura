@@ -10,7 +10,7 @@ use std::path::Path;
 use uuid::Uuid;
 
 /// The settings at the root of a library that go with its books.
-const SETTINGS: [&str; 7] = [
+const SETTINGS: [&str; 8] = [
     "library.toml",
     "shelves.toml",
     super::pen_names::FILE_NAME,
@@ -18,6 +18,7 @@ const SETTINGS: [&str; 7] = [
     "custom-words.toml",
     "page.toml",
     "goals.toml",
+    "publishing.toml",
 ];
 
 /// What a copy did, book by book.

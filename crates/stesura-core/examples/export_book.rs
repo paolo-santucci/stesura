@@ -13,44 +13,16 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use stesura_core::export::{
-    CancelFlag, ChapterHeading, Composition, Destination, DocumentFormat, Publication, Typst,
-};
-use stesura_core::manuscript::Manuscript;
-use stesura_core::storage::Library;
+use stesura_core::export::{CancelFlag, Composition, Destination, DocumentFormat, Typst};
+
+mod support;
 
 const USAGE: &str = "usage: export_book LIBRARY DIR";
 /// Pages drawn by one run of the compiler, as in the application.
 const PAGES_PER_RUN: usize = 24;
 
 fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
-    let library = Library::open(library)?;
-    let listing = library.list()?;
-    let first = listing.books.first().ok_or("the library has no book")?;
-    let opened = library.load(first.manifest.book.id)?;
-    let headings: Vec<ChapterHeading> = (1..)
-        .zip(&opened.manifest.chapters)
-        .map(|(number, chapter)| ChapterHeading {
-            bookmark: Some(chapter.title.as_ref().map_or_else(
-                || format!("Chapter {number}"),
-                |title| format!("Chapter {number} – {title}"),
-            )),
-            number: Some(format!("Chapter {number}")),
-            title: chapter.title.clone(),
-        })
-        .collect();
-    let book = &opened.manifest.book;
-    let manuscript = Manuscript::from_book(&opened)?;
-    let publication = Publication {
-        id: book.id,
-        title: book.title.clone(),
-        author: book.author.clone(),
-        language: book.language.clone(),
-        manuscript,
-        headings,
-        settings: library.page_settings()?,
-        has_title_page: true,
-    };
+    let publication = support::first_book(library)?;
     let composition = Composition::new(&publication);
     let typst = Typst::find().ok_or("typst is not installed")?;
     let cancel = CancelFlag::default();

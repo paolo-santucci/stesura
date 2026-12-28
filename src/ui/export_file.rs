@@ -13,7 +13,8 @@ use stesura_core::storage::{DeviceSettings, LastExport};
 
 use super::cover::{Cover, CoverText};
 use super::error_text;
-use super::export_format::{ExportFormat, FormatItem};
+use super::export_format::ExportFormat;
+use super::export_job::Place;
 
 /// The cover in an EPUB, 2:3 as on the shelf and large enough for the stores.
 const COVER_WIDTH: i32 = 1600;
@@ -28,55 +29,74 @@ pub(super) fn remembered(device: &DeviceSettings) -> LastExport {
     })
 }
 
-/// Keeps the format and the folder for the next export. A failure is printed: the
-/// next export proposes what this one did, and the file is written anyway.
-pub(super) fn remember(device: &DeviceSettings, format: FormatItem, path: &Path) {
+/// Keeps the folder of `path`, and the `format` of an export that has one, for the next
+/// export. A failure is printed: the next export proposes what this one did, and the file
+/// is written anyway.
+pub(super) fn remember(device: &DeviceSettings, format: Option<&str>, place: &Place, path: &Path) {
+    let folder = match place {
+        Place::File { .. } => path.parent().map(Path::to_path_buf),
+        Place::Folder => Some(path.to_path_buf()),
+        // Not a place of the author's.
+        Place::Fixed(_) => return,
+    };
+    let format = format.map(str::to_owned);
     let kept = device.keep_last_export(&LastExport {
-        format: Some(format.id.to_owned()),
-        folder: path.parent().map(Path::to_path_buf),
+        format: format.or_else(|| remembered(device).format),
+        folder,
     });
     if let Err(error) = kept {
         eprintln!("{}", error_text::message(&error));
     }
 }
 
-/// Asks where to put a file of `format`, called `name` until the author changes it.
-/// `chosen` gets the path, or why there is none; it is not called when the author
-/// cancels. The chooser itself asks before it hands over the name of a file that exists.
+/// Asks where in `place` the files go. `chosen` gets the path, or why there is none; it is
+/// not called when the author cancels, and at once for a fixed place. The chooser itself
+/// asks before it hands over the name of a file that exists.
 pub(super) fn choose(
     window: &adw::ApplicationWindow,
     title: &str,
-    name: &str,
-    format: FormatItem,
+    place: &Place,
     device: &DeviceSettings,
     chosen: impl FnOnce(Result<PathBuf, String>) + 'static,
 ) {
-    let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&(format.title)()));
-    filter.add_mime_type(format.format.media_type());
-    filter.add_suffix(format.format.extension());
     let chooser = gtk::FileDialog::builder()
         .title(title)
         .accept_label(gettext("Export"))
-        .initial_name(name)
-        .default_filter(&filter)
         .modal(true)
         .build();
     // A folder that is gone leaves the choice to the desktop.
     if let Some(folder) = remembered(device).folder.filter(|folder| folder.is_dir()) {
         chooser.set_initial_folder(Some(&gio::File::for_path(folder)));
     }
-    chooser.save(Some(window), None::<&gio::Cancellable>, move |file| {
-        match file {
-            Ok(file) => chosen(file.path().ok_or_else(|| {
-                // A place that is not a folder of this computer.
-                gettext("Choose a folder on this computer.")
-            })),
-            Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
-            Err(error) if error.matches(gtk::DialogError::Cancelled) => {}
-            Err(_) => chosen(Err(gettext("The file chooser could not open."))),
+    let answered = move |file: Result<gio::File, glib::Error>| match file {
+        Ok(file) => chosen(file.path().ok_or_else(|| {
+            // A place that is not a folder of this computer.
+            gettext("Choose a folder on this computer.")
+        })),
+        Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
+        Err(error) if error.matches(gtk::DialogError::Cancelled) => {}
+        Err(_) => chosen(Err(gettext("The file chooser could not open."))),
+    };
+    match place {
+        Place::File {
+            name,
+            kind,
+            media_type,
+            extension,
+        } => {
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some(kind));
+            filter.add_mime_type(media_type);
+            filter.add_suffix(extension);
+            chooser.set_initial_name(Some(name));
+            chooser.set_default_filter(Some(&filter));
+            chooser.save(Some(window), None::<&gio::Cancellable>, answered);
         }
-    });
+        Place::Folder => {
+            chooser.select_folder(Some(window), None::<&gio::Cancellable>, answered);
+        }
+        Place::Fixed(path) => answered(Ok(gio::File::for_path(path))),
+    }
 }
 
 /// The cover of the shelf called `text`, for the one format that has it.
@@ -135,6 +155,23 @@ pub(super) fn exported(
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&path)));
         // Without an application for it the system says so itself.
         launcher.launch(window.upgrade().as_ref(), None::<&gio::Cancellable>, |_| {});
+    });
+    toast
+}
+
+/// The toast for more files than one, which shows them in their folder.
+pub(super) fn exported_to_folder(
+    message: &str,
+    file: PathBuf,
+    window: &glib::WeakRef<adw::ApplicationWindow>,
+) -> adw::Toast {
+    let toast = plain_toast(message);
+    toast.set_button_label(Some(&pgettext("export result", "Show in Folder")));
+    let window = window.clone();
+    toast.connect_button_clicked(move |_| {
+        let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&file)));
+        let window = window.upgrade();
+        launcher.open_containing_folder(window.as_ref(), None::<&gio::Cancellable>, |_| {});
     });
     toast
 }

@@ -342,12 +342,11 @@ fn selections(app: &adw::Application) {
 fn the_pointer_and_find_move_the_same_caret(app: &adw::Application) {
     let (rig, editor) = open(app, &["uno due\ndue tre"]);
     select(&editor, 4, 7);
-    run_loop_for(Duration::from_millis(30));
-    assert_eq!(mode(&editor).as_deref(), Some("Visual"));
+    // The mode follows on an idle, which on a slow computer waits for the drawing.
+    wait_until("Visual mode", || mode(&editor).as_deref() == Some("Visual"));
     assert_eq!(selected(&editor), Some((4, 7)));
     place_caret(&editor, 7);
-    run_loop_for(Duration::from_millis(30));
-    assert_eq!(mode(&editor).as_deref(), Some("Normal"));
+    wait_until("Normal mode", || mode(&editor).as_deref() == Some("Normal"));
     assert_eq!(caret(&editor), 6, "on the last letter");
     keys(&editor, "i");
     select(&editor, 0, 3);
@@ -366,8 +365,7 @@ fn the_pointer_and_find_move_the_same_caret(app: &adw::Application) {
     entry.set_text("due");
     run_loop_for(Duration::from_millis(300));
     editor.page().area.grab_focus();
-    run_loop_for(Duration::from_millis(30));
-    assert_eq!(selected(&editor), None, "a hit is a place");
+    wait_until("a hit to be a place", || selected(&editor).is_none());
     keys(&editor, "gg");
     keys(&editor, "n");
     assert_eq!((selected(&editor), caret(&editor)), (None, 4));
@@ -413,7 +411,7 @@ fn ctrl_u_scrolls_and_underlines(app: &adw::Application) {
 fn the_keys_are_listed(app: &adw::Application) {
     let (rig, editor) = open(app, &["uno"]);
     act(&rig.window, "show-shortcuts");
-    run_loop_for(Duration::from_millis(100));
+    wait_until("the shortcuts", || rig.window.visible_dialog().is_some());
     let dialog = rig.window.visible_dialog().expect("the shortcuts");
     let caps = || -> Vec<String> {
         descendants(dialog.upcast_ref())
@@ -423,6 +421,7 @@ fn the_keys_are_listed(app: &adw::Application) {
             .map(|label| label.label().to_string())
             .collect()
     };
+    wait_until("the list of the shortcuts", || !caps().is_empty());
     let shown = caps();
     for cap in ["i", "A", "gg", "[[", "Esc"] {
         assert!(shown.iter().any(|shown| shown == cap), "{cap}: {shown:?}");
@@ -432,10 +431,10 @@ fn the_keys_are_listed(app: &adw::Application) {
         .find_map(|widget| widget.downcast::<gtk::SearchEntry>().ok())
         .expect("the search of the list");
     entry.set_text("vim");
-    run_loop_for(Duration::from_millis(400));
-    let found = caps();
-    assert!(found.contains(&"gg".to_owned()), "{found:?}");
-    assert!(!found.contains(&"F13".to_owned()), "{found:?}");
+    wait_until("the keys of Vim alone", || {
+        let found = caps();
+        found.contains(&"gg".to_owned()) && !found.contains(&"F13".to_owned())
+    });
     dialog.force_close();
     run_loop_for(Duration::from_millis(300));
 

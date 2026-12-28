@@ -3420,6 +3420,8 @@ Requirement IDs: IMP-01, STO-12, part of FR-34. **Implemented and reachable:** N
 
 **Evidence.** Development container, debug build, synthetic data. The unit tests of `import`, the words of the preview and of the refusals, and the new smoke scenario pass; the smoke runs the refusal, the preview, the check that nothing is written before Import, and the book open on the shelf chosen. On this host the smoke needs `GSK_RENDERER=cairo`: the software driver of Mesa stops on an illegal instruction. The drop itself has no automatic test; it calls the function that the smoke calls.
 
+**Seen in the CI.** After joining LitRPG and Vim keys, the Flatpak smoke stopped in `smoke/vim_keys.rs` here and on `main` (`4c35cf7`): it gave 30 ms to a mode that follows on an idle, too little for a slow computer. The smoke now waits for the mode, for the hit of Find and for the list of the shortcuts. The application did not change.
+
 **Limits.** No document saved by Word itself was read. The file chooser of the portal and a drop in the Flatpak were not tried.
 
 **Next step.** Import Chapters… and the round trip with the export to Word, when More Exports is in main.

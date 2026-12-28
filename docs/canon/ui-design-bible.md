@@ -489,7 +489,7 @@ The Page page has these groups, in this order. Every choice takes effect at once
 - Page Size: "For single and facing pages, the preview and the PDF", with one `AdwActionRow` for each size, a radio button before its title and the size in the other unit as subtitle. Radio buttons, because the HIG keeps drop-downs for three choices or more.
 - Brighter Interface: Writing and Library; Structure, Notes and Darlings.
 - Typing: Markdown Emphasis, Smart Typography, Show Non-Breaking Marks.
-- Preview and PDF: Chapter Titles Only, which leaves the number out where a chapter has a title.
+- Preview and Export (until lane 15-C: "Preview and PDF"): Chapter Titles Only, which leaves the number out where a chapter has a title.
 
 Body font, drop cap, page size and headings belong to the library (`page.toml`), because the PDF uses them. The others belong to the computer (`page-look.toml`), like the panes, the page layout and the zoom of each layout and view (`window.toml`), which the next book opens with.
 
@@ -507,6 +507,27 @@ The Shortcuts page lists the keys of what is on screen, from the table of the sh
 The General page has the group Backups after Spelling (STO-06). Its description says that a copy on the same disk is lost with that disk (owner decision of 26 December 2026). "Backup Folder" has the folder as subtitle, a button "Choose…" and, once another folder is chosen, a flat icon button "Use the Library Folder". "Last Backup" has the day as subtitle. The author hears of a backup only when it fails or is incomplete, with a toast, once a day.
 
 <!-- CANON GAP (M13, STO-06): mockup 22 has no backups. Decision: 2026-12-26, assumed: the group above. -->
+
+### 6.10 Screens approved on 28 December 2026 (mockups 36 to 39 and 46 to 84)
+
+These rules come from the mockups and from the talks with the lanes that build them. Tokens are those of sections 4 and 5. A feature that is not built yet stays absent.
+
+- **LitRPG (EDT-10; 36, 37).** "LitRPG Box" is a check item of Format, after Poetry.
+- **Vim keys (EDT-09; 38, 39, 46, 47).** The mode is an outlined label before "Ch. 3 · 42 %"; in a narrow window it leads the subtitle of the header. It is the one part of the corner status that never dims, because a mode must always show its state (NAT-02). Normal has a block caret.
+- **Import of a manuscript (IMP-01, IMP-02; 48 to 54).** Nothing is written before Import. The preview says how the chapters were found, lists every page found and, under "Needs a Look", only what is there. A file that cannot be read gives an `AdwAlertDialog`. "Import Chapters…" belongs to More Exports and is one Undo step.
+- **Export (EXP-01 to EXP-06; 55, 56, 73 to 75).** One dialog, with radio rows; it opens on the last format used. The PDF row is absent where Typst is missing. More Exports adds the group More Formats. "Agents and Printers" has a row for Manuscript Format and one for Paperback for KDP, each a page of the same dialog. "Export…" inside the preview goes straight to the PDF.
+- **Email Draft to Myself (EXP-07; 76).** Ctrl+E and the main menu. The author sends the message from their own mail application.
+- **Alignment (EDT-05; 57, 58).** Two rows of four toggles in Format: "Align Paragraph" and "Align All Prose". The second ends with a toast that has Undo.
+- **Other fonts (EDT-04; 59).** "Other Font…" ends the list of Body Font; a chosen font has its own row, "Installed on this computer".
+- **Read Aloud and Look Up (LNG-07; 60, 61, 84).** Both are in the context menu of the text. Reading marks the sentence of now and ends with Stop or Esc. Look Up opens Wiktionary in the browser, in the language of the book where that edition exists (owner decision, 2026-12-28).
+- **Pen names (LIB-05; 64, 65).** With the module on, the title of the library is a menu button with the name of now under it. "Remove" asks for the pen name that takes the books and the shelves.
+- **Bound shelves (BND; 66 to 68).** The volume stands before its books, with the edges of the others behind its cover. Unbind is the last row of its dialog; the books are never changed.
+- **Covers (COV-02 to COV-04; 69 to 72, 82).** The menu of a book has the submenu Cover. "Paint From the Text…" shows, before the first picture, the key, what is sent and who pays. Both covers are kept and the menu changes between them.
+- **Languages (LNG-01; 62, 63).** Interface has the row Language: Follow System, English and Italian, then the others, each with "Translated with a machine".
+- **Screenplay (SCR; 77 to 81, 83).** BOOK has the element of the caret and the scenes with their length in eighths. Ctrl+1…7 chooses the element (SCR-02), so in a screenplay Ctrl+1…4 does not change the view; the view switcher does.
+
+<!-- CANON GAP (SCR-02, KEY-01): in a screenplay the views have no key of their own, only F6 and the switcher. Decision: 2026-12-28, assumed; milestone 14S settles it with ADR-13. -->
+<!-- CANON GAP (6.6, mockup 65): the mockup draws the menu of a book without its keys for Move Left and Move Right. Decision: 2026-12-28, assumed: the keys that exist stay. -->
 
 ## 7. Motion
 

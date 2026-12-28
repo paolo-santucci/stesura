@@ -91,6 +91,7 @@ fn rig(text: &str) -> Rig {
     feature = "footnotes",
     feature = "focus-mode",
     feature = "goals",
+    feature = "more-exports",
     feature = "page-views",
     feature = "poetry"
 )))]
@@ -111,6 +112,7 @@ pub(super) fn run() {
         feature = "footnotes",
         feature = "focus-mode",
         feature = "goals",
+        feature = "more-exports",
         feature = "page-views",
         feature = "poetry"
     )))]

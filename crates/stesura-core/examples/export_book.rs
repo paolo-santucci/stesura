@@ -1,17 +1,21 @@
-//! Exports one book of a library, and draws its preview, for `tests/check_pdf.py`.
+//! Exports one book of a library, and draws its preview, for `tests/check_pdf.py`
+//! and `tests/check_exports.py`.
 //!
 //! Usage: `cargo run -p stesura-core --example export_book -- LIBRARY DIR`
 //!
-//! Writes `book.pdf` and one `page-N.png` per page of the preview of the first
-//! listed book of `LIBRARY` into the existing directory `DIR`, through the public
-//! API that the application uses. This is an example, never part of the shipped
-//! application binary.
+//! Writes the first listed book of `LIBRARY` into the existing directory `DIR`:
+//! `book.pdf`, `book.` and the extension of every other format of the build, and one
+//! `page-N.png` per page of the preview, all through the public API that the
+//! application uses. The cover of the EPUB is the first page. This is an example,
+//! never part of the shipped application binary.
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use stesura_core::export::{CancelFlag, ChapterHeading, Composition, Destination, Typst};
+use stesura_core::export::{
+    CancelFlag, ChapterHeading, Composition, Destination, DocumentFormat, Publication, Typst,
+};
 use stesura_core::manuscript::Manuscript;
 use stesura_core::storage::Library;
 
@@ -37,14 +41,17 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
         .collect();
     let book = &opened.manifest.book;
     let manuscript = Manuscript::from_book(&opened)?;
-    let composition = Composition::new(
-        &manuscript,
-        &book.title,
-        &book.language,
-        &library.page_settings()?,
-        &headings,
-    );
-
+    let publication = Publication {
+        id: book.id,
+        title: book.title.clone(),
+        author: book.author.clone(),
+        language: book.language.clone(),
+        manuscript,
+        headings,
+        settings: library.page_settings()?,
+        has_title_page: true,
+    };
+    let composition = Composition::new(&publication);
     let typst = Typst::find().ok_or("typst is not installed")?;
     let cancel = CancelFlag::default();
     let destination = Destination::chosen(directory.join("book.pdf"));
@@ -62,9 +69,23 @@ fn export(library: &Path, directory: &Path) -> Result<usize, Box<dyn Error>> {
         }
         next += drawn.pages.len();
         if next > drawn.total {
-            return Ok(drawn.total);
+            break;
         }
     }
+
+    let cover = std::fs::read(directory.join("page-1.png"))?;
+    for format in DocumentFormat::ALL {
+        let path = directory.join(format!("book.{}", format.extension()));
+        format
+            .export(
+                &publication,
+                Some(&cover),
+                &Destination::chosen(path),
+                &cancel,
+            )
+            .map_err(|error| format!("{error:?}"))?;
+    }
+    Ok(next - 1)
 }
 
 fn main() -> ExitCode {

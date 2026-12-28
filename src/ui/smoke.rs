@@ -22,6 +22,8 @@ mod hosts;
 pub(super) mod keyboard;
 mod launch;
 mod locale_check;
+#[cfg(feature = "more-exports")]
+mod more_exports;
 mod neo_import;
 mod new_page;
 mod output;
@@ -172,6 +174,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     focus_mode::run_all();
     #[cfg(feature = "goals")]
     goals::run_all();
+    #[cfg(feature = "more-exports")]
+    more_exports::run_all();
     preferences::run_all();
     page_look::run_all();
     window.close();

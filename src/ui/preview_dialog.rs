@@ -16,10 +16,11 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::{gdk, gio, glib};
-use stesura_core::export::{CancelFlag, Composition, ExportError, RenderedPages, Typst};
+use stesura_core::export::{
+    CancelFlag, Composition, ExportError, Publication, RenderedPages, Typst,
+};
 
 use super::output_text;
-use super::output_tools::BookSnapshot;
 
 /// Pages drawn in one run.
 const WINDOW: usize = 24;
@@ -48,7 +49,7 @@ pub(super) struct PreviewDialog {
     kept: adw::Banner,
     app: gio::Application,
     typst: Typst,
-    book: Arc<BookSnapshot>,
+    book: Arc<Publication>,
     /// Built by the first run and used again by the others.
     composition: RefCell<Option<Arc<Composition>>>,
     /// The page on screen, from 1.
@@ -84,7 +85,7 @@ impl PreviewDialog {
     /// Builds the preview of `book`. `export` runs after the Export… button has
     /// closed it.
     pub(super) fn new(
-        book: BookSnapshot,
+        book: Publication,
         typst: Typst,
         app: &gio::Application,
         export: impl Fn() + 'static,
@@ -347,7 +348,7 @@ impl PreviewDialog {
         let (typst, book) = (self.typst.clone(), self.book.clone());
         let ready = self.composition.borrow().clone();
         let run = gio::spawn_blocking(move || {
-            let composition = ready.unwrap_or_else(|| Arc::new(book.compose()));
+            let composition = ready.unwrap_or_else(|| Arc::new(Composition::new(&book)));
             let pages = typst.render_pages(&composition, window * WINDOW + 1, WINDOW, &cancel);
             (composition, pages)
         });

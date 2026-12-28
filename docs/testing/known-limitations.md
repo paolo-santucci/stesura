@@ -5,9 +5,9 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 ## Before you start
 
 - **This build was not checked on real GNOME.** The owner ran owner check 1 on 2026-12-24 on the continuous editor of Milestone 6, Orca included, and reported no problem. Everything built since then (notes, Darlings, Structure, spelling, page views, preview, export, and all of Milestone 13) has no recorded check on real GNOME, with Orca, IBus, a touch screen, fractional scaling or the document portal. Owner check 2 is open.
-- **ARM computers have no Preview and no Export.** The Typst program in the bundle is for x86_64 only. On aarch64 the two entries are absent from the menu. The Flatpak was built and run only on x86_64.
+- **ARM computers have no Preview and no PDF.** The Typst program in the bundle is for x86_64 only. On aarch64 Preview is absent from the menu and PDF from the formats of Export…; the other formats are there. The Flatpak was built and run only on x86_64.
 - **The data format is frozen** since Milestone 13: a later change converts the books after a backup. Use synthetic books until owner check 2 is done.
-- **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints and Footnotes are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
+- **The optional modules Corkboard, Page Views, Focus Mode, Goals and Sprints, Footnotes and More Exports are off** until you turn them on in Preferences, page Features. New keys: Shift+Ctrl+N adds a footnote and Shift+Ctrl+O opens the goals, with their modules on; New Chapter moved to Shift+Ctrl+T in every case.
 - **Five pieces of the next milestones are in this build** and are not in owner check 2: Focus Mode, Goals and Sprints, Footnotes, and the loose cards and pasted outlines of the Corkboard (M14), and Import From NEO… in the New menu of the library (M15), with the goals and the daily words, tried on invented libraries only. The import does not write in the NEO library. A book already imported is not changed by a second import.
 - **The crash of the earlier builds is corrected.** They could crash while closing, after the books were written, because GTK was still drawing. If Stesura closes by itself all the same, note the time and what you were doing, and look at the last words of the chapter when you open the book again.
 
@@ -26,7 +26,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |
 | Footnotes | They are not in the word counts, and Find does not search them. In the page views they are listed at the end of the chapter; the preview and the PDF have them at the foot of the page. Text deleted together with a number takes the footnote along: Undo brings it back, not the Darlings. A placeholder or underlined text cannot stand directly after a footnote. |
 | Preview | The pages are pictures: Orca hears the number of the page, not its text. |
-| Preview and PDF | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. PDF is the only format. |
+| Preview and exported files | The words of a chapter heading ("Chapter One") follow the language of the interface, not that of the book. |
 | Long books | On 200,000 words the first opening of Structure and each zoom step of the continuous page take longer than typing: see [m12-measurements.md](m12-measurements.md). |
 | Snapshots | A snapshot holds the text, the titles and the order of the chapters, not the notes, the Darlings or the sketches. Snapshots are not in the backup. Restoring gives back a chapter or the book, not a single section. |
 | Snapshots | The words marked as lost are compared one chapter at a time. In a chapter of more than about 2,000 changed words the marks are less exact: a word used elsewhere in the chapter may not be marked. |
@@ -38,6 +38,7 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Library | Duplicate comes with Pen Names and Bound Shelves (M14), the export from the shelf with M15. |
 | Slow disks | The start, the watch for changes from outside, the word counts, the backups and the saves do not hold the window. Opening a book, and the shelf after one of its commands, read on the main thread: a network disk that stops answering at that moment holds the window until it answers. |
 | Page kinds | In the page views the Contents stop at the end of the page. The order of the pages is proposed, not enforced. |
+| Export | The files were checked with EPUBCheck, Pandoc, LibreOffice and Chromium. Microsoft Word, Apple Books, Kindle and Thorium were not tried. Manuscript Format, Paperback for KDP and Email Draft are not there yet. |
 | Interface | Its language is that of the system; the choice comes with M15. |
 | Save | An external program that writes a file in the instant between the check and the replacement of the file is not seen. |
 
@@ -47,7 +48,6 @@ Against the mockups, from the gap map of the plan:
 
 | Mockup | Missing | Gap | Milestone |
 |---|---|---|---|
-| 08 | Export Chapter… | G-28 | M15 |
 | 18, 19 | New screenplay; imported and painted covers | G-23 | M14S; M14 |
 | 21 | The other optional features | G-21 | M14 to M15 |
 

@@ -16,7 +16,7 @@
 
 #let ornament = [\* #h(0.6em) \* #h(0.6em) \*]
 
-#let book(title: "", width: 0mm, height: 0mm, font: "Libertinus Serif", lang: none, region: none, body) = {
+#let book(title: "", width: 0mm, height: 0mm, font: "Libertinus Serif", lang: none, region: none, title-page: true, body) = {
   set document(title: title, date: none)
   set page(
     width: width,
@@ -41,18 +41,22 @@
   show footnote.entry: set text(size: 9pt)
   show footnote.entry: set par(leading: 0.55em)
 
-  // The title page has no number, and the story starts on page 1.
-  counter(page).update(0)
-  v(1fr)
-  align(center, par(justify: false, text(size: 24pt, hyphenate: false, title)))
-  v(2fr)
+  // The title page has no number, and the story starts on page 1. A chapter alone has
+  // no title page.
+  if title-page {
+    counter(page).update(0)
+    v(1fr)
+    align(center, par(justify: false, text(size: 24pt, hyphenate: false, title)))
+    v(2fr)
+  }
   body
 }
 
 // Starts a new page. `starts` is true for the first page after those at the
-// front of the book: the numbers begin there.
-#let turn(starts) = {
-  pagebreak()
+// front of the book: the numbers begin there. `breaks` is false for the first page of a
+// text without a title page, which is on a new sheet already.
+#let turn(starts, breaks) = {
+  if breaks { pagebreak() }
   if starts {
     in-front.update(false)
     counter(page).update(1)
@@ -82,14 +86,14 @@
   if bookmark == none { drawn } else { heading(bookmark, ..entry) }
 }
 
-#let chapter(bookmark, number, title, level: 1, starts: false) = {
-  turn(starts)
+#let chapter(bookmark, number, title, level: 1, starts: false, breaks: true) = {
+  turn(starts, breaks)
   head(bookmark, number, title, level: level)
 }
 
 // The page of a Part: its name stands lower than that of a chapter.
-#let part(bookmark, number, title, starts: false) = {
-  turn(starts)
+#let part(bookmark, number, title, starts: false, breaks: true) = {
+  turn(starts, breaks)
   head(bookmark, number, title, above: 2.4in)
 }
 

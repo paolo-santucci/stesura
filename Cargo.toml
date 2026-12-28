@@ -60,6 +60,8 @@ footnotes = ["stesura-core/footnotes"]
 focus-mode = ["stesura-core/focus-mode"]
 # Goals and sprints: word goals, daily words and sprints. Shipped, off until enabled.
 goals = ["stesura-core/goals"]
+# More Exports (EXP-01): Markdown, web page and plain text. Shipped, off until enabled.
+more-exports = ["stesura-core/more-exports"]
 
 [dependencies]
 stesura-core = { path = "crates/stesura-core" }

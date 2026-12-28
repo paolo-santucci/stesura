@@ -27,7 +27,7 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookState, Library, LibraryListing, Manifest, Shelf, ShelfZoom, Shelves,
+    BookDetails, BookState, Library, LibraryListing, Shelf, ShelfZoom, Shelves,
 };
 use uuid::Uuid;
 
@@ -511,7 +511,7 @@ impl Workspace {
                     .iter()
                     .find(|b| b.manifest.book.id == *id);
                 let Some(book) = book else { continue };
-                let text = cover_text(&book.manifest);
+                let text = CoverText::of_book(&book.manifest);
                 let kept = shelf.covers.borrow().get(&text).cloned();
                 let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
                 covers.insert(text, cover.clone());
@@ -549,15 +549,5 @@ impl Workspace {
             row.update_property(&[gtk::accessible::Property::Label(&text)]);
             self.shelf.damaged.append(&row);
         }
-    }
-}
-
-/// What is on the cover of a book.
-fn cover_text(manifest: &Manifest) -> CoverText {
-    let book = &manifest.book;
-    CoverText {
-        seed: stesura_core::cover::Seed::of_book(book.id, book.cover_seed),
-        title: book.title.clone(),
-        author: book.author.clone().unwrap_or_default(),
     }
 }

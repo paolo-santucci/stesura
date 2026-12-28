@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|page-views|poetry|cards,chapter-notes,focus-mode,footnotes,goals,page-views,poetry]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|focus-mode|footnotes|goals|more-exports|page-views|poetry|cards,chapter-notes,focus-mode,footnotes,goals,more-exports,page-views,poetry]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -73,7 +73,7 @@ ACTIONS = (
     "win.find", "win.find-replace", "win.find-next", "win.find-previous",
     "win.zoom-in", "win.zoom-out", "win.zoom-reset",
     "win.show-shortcuts", "win.about", "win.fullscreen", "win.library",
-    "win.take-snapshot", "win.snapshots", "win.preview", "win.export",
+    "win.take-snapshot", "win.snapshots", "win.preview", "win.export", "win.export-chapter",
     "win.preferences", "win.show-view",
     "win.replace-misspelling", "win.add-personal-word", "win.remove-personal-word",
 )
@@ -720,11 +720,24 @@ def preferences_steps(keys):
 
 
 def output_steps(keys):
-    """The preview and the file chooser open by their keys and close with Escape."""
+    """The preview, the choice of the format and the file chooser open by their keys and close with Escape."""
     keys.act("win.preview", "ctrl+shift+p", "focus preview-page", visible=False)
     keys.press("Escape closes the preview", "Escape", "focus editor", visible=False)
-    keys.act("win.export", "ctrl+shift+e")
+    keys.act("win.export", "ctrl+shift+e", "focus other", visible=False)
+    keys.press("Escape closes the choice of the format", "Escape", "focus editor", visible=False)
+    # Enter goes on with the format of the last time, to the file chooser.
+    keys.act("win.export", "ctrl+shift+e", "focus other", visible=False)
+    keys.press("Enter opens the file chooser", "Return")
+    # In place of the desktop's, the file chooser of GTK.
+    focus_window("^Export Book$")
     keys.press("Escape closes the file chooser", "Escape")
+    focus_window()
+    row_action(keys, "win.export-chapter", "focus other")
+    keys.press(
+        "Escape closes the choice of the format of a chapter", "Escape",
+        "focus book-pane", visible=False,
+    )
+    keys.press("Escape goes back to the page", "Escape", "focus editor", visible=False)
 
 
 def choose_layout(keys, entry, focus):
@@ -1398,18 +1411,32 @@ def retry_steps(keys, library):
         raise SmokeFailure(f"Keep My Text: {len(kept)} retained copies hold {MARKER!r}")
 
 
-def focus_window():
-    """Gives the keyboard to the window and moves the pointer out of the way.
+def focus_window(name="^Stesura$"):
+    """Gives the keyboard to the window called `name` and moves the pointer out of the way.
+
+    Xvfb has no window manager to give a new window the focus, or give it back.
 
     A menu that opens under a pointer at rest takes the entry below it as the
     focused one, so Return would run that entry and not the one a key chose.
+
+    The search asks every window of the display. It ends with an error (BadWindow) when
+    one of them, such as a dialog that was just closed, goes away meanwhile, so it is
+    made again until STARTUP_TIMEOUT.
     """
     xdotool("mousemove", "0", "0")
-    found = xdotool(
-        "search", "--sync", "--onlyvisible", "--name", "^Stesura$",
-        timeout=STARTUP_TIMEOUT,
-    )
-    xdotool("windowfocus", "--sync", found.splitlines()[-1])
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+    while True:
+        try:
+            found = xdotool(
+                "search", "--sync", "--onlyvisible", "--name", name,
+                timeout=STARTUP_TIMEOUT,
+            )
+            xdotool("windowfocus", "--sync", found.splitlines()[-1])
+            return
+        except SmokeFailure:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
 
 
 def run_part(name, steps, binary, library, report_path, features):

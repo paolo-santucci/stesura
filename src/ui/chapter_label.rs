@@ -182,6 +182,16 @@ pub(super) fn list_title(role: PageRole, title: Option<&str>) -> String {
     )
 }
 
+/// The page as the subject of a dialog: `3 · The Ferry`, or `Chapter 3` without a title.
+/// A page without a number goes by its title, or by its short name.
+pub(super) fn subject(role: PageRole, title: Option<&str>) -> String {
+    match (list_number(role), named(title)) {
+        (Some(number), Some(title)) => format!("{number} \u{b7} {title}"),
+        (None, Some(title)) => title.to_owned(),
+        (_, None) => name(role),
+    }
+}
+
 /// `Untitled chapter`.
 pub(super) fn untitled() -> String {
     gettext("Untitled chapter")

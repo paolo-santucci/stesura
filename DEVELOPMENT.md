@@ -3280,7 +3280,7 @@ Requirement IDs: EXP-01, EXP-02, EXP-08, FR-38. An author can now export the boo
 - `tests/reference_tasks.py`: BEN-17, the PDF by keys alone, takes 3 steps of 4.
 - EPUBCheck 5.2.1 on the EPUB that the application wrote, with its cover: 0 errors, 0 warnings. The cover was looked at.
 - The first run of the smoke and of the keyboard smoke failed: a key pressed while the dialog was fading away did nothing. The dialog now counts as closed as soon as it starts to close.
-- @TESTS@
+- After joining `main` with the import: 550 application and 1465 core unit tests with all features, the core tests without features, Clippy with `-D warnings` for the default, for More Exports and for all features, rustfmt, the licence inventory and the Python contract tests.
 
 | Mockup | Result | Notes |
 |---|---|---|

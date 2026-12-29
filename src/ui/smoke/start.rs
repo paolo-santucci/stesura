@@ -34,7 +34,7 @@ fn launch(
     name: &str,
 ) -> Result<(adw::Application, Rc<Start>), Box<dyn std::error::Error>> {
     let app = adw::Application::builder()
-        .application_id(format!("io.github.paolosantucci.Stesura.Start.{name}"))
+        .application_id(format!("io.github.paolo_santucci.Stesura.Start.{name}"))
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)?;

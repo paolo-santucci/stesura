@@ -97,7 +97,7 @@ How to use it: do the rows in order, write what you observed in the empty result
 ### OC-12 Install and isolation
 
 - **Step:** Install with [install-test-build.md](install-test-build.md). Note what is in `~/Documents` and in any other library before and after a session. Close Stesura, start it again, and restart the computer in the middle of a session.
-- **Expected:** The new files are only in the folder of the library, `Stesura` in your documents unless you chose another, and below `~/.var/app/io.github.paolosantucci.Stesura/`. The book opens where the text was, with nothing lost.
+- **Expected:** The new files are only in the folder of the library, `Stesura` in your documents unless you chose another, and below `~/.var/app/io.github.paolo_santucci.Stesura/`. The book opens where the text was, with nothing lost.
 - **Result:**
 
 ### OC-13 Writing across chapters

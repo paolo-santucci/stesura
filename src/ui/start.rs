@@ -19,6 +19,7 @@ use gtk::{gio, glib};
 use stesura_core::storage::{DeviceSettings, Library, StartSettings};
 use stesura_core::{Error, Result};
 
+use super::closing;
 use super::error_text::message;
 use super::library_folder::{self, Chosen};
 use super::welcome::{self, Answers, Welcome};
@@ -66,6 +67,7 @@ pub(super) fn install(app: &adw::Application, device: DeviceSettings, places: Pl
         places,
         open: RefCell::new(None),
     });
+    closing::install(app);
     let kept = Rc::clone(&start);
     app.connect_activate(move |app| match app.active_window() {
         Some(window) => window.present(),

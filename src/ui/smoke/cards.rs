@@ -45,7 +45,7 @@ const LINE_LOOSE: &str =
 /// On the first failed assertion or toolkit warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeCards")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeCards")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

@@ -32,7 +32,7 @@ const LINE_NOTES: &str =
 /// On the first failed assertion or toolkit warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeAuthorTools")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeAuthorTools")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

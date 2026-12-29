@@ -55,7 +55,7 @@ pub(super) fn silence_the_computer() -> Result<tempfile::TempDir, Box<dyn std::e
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all(folder: &Path) {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeReadAloud")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeReadAloud")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

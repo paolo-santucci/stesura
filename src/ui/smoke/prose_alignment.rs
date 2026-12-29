@@ -26,7 +26,7 @@ const PROSE: &str = "align-prose";
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeAlignment")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeAlignment")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

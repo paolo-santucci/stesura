@@ -31,7 +31,7 @@ const LINE: &str =
 /// compiler: a build that ships without it must not pass.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeOutput")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeOutput")
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gtk::gio::Cancellable>)

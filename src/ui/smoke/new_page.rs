@@ -28,7 +28,7 @@ const SETTLE: Duration = Duration::from_millis(400);
 /// On the first failed check, and when GTK logged a warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeNewPage")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeNewPage")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

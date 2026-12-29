@@ -1609,12 +1609,53 @@ def pen_names_part(keys, library, features):
     )
 
 
+def wait_for_no_window(key, timeout=STEP_TIMEOUT):
+    """Waits until the display has no window of the application.
+
+    # Raises
+    SmokeFailure naming `key` when one is still there after `timeout`.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        # xdotool answers 1 and prints nothing when it finds none.
+        search = subprocess.run(
+            ["xdotool", "search", "--onlyvisible", "--name", "^Stesura$"],
+            capture_output=True, text=True, timeout=STEP_TIMEOUT, check=False,
+        )
+        if not search.stdout.strip():
+            return
+        if time.monotonic() >= deadline:
+            raise SmokeFailure(f"{key}: the window is still open")
+        time.sleep(0.05)
+
+
+def end_with(keys, library, key):
+    """Ends the application by `key` while the last word waits for its save (FR-68)."""
+    keys.press("Ctrl+N creates a book", "ctrl+n", "page manuscript", "focus editor")
+    keys.type("a word not saved yet", MARKER, "status unsaved")
+    send_key(key)
+    wait_for_no_window(key)
+    chapter_holding(library, MARKER)
+
+
+def close_key_part(keys, library, _features):
+    """Ctrl+W."""
+    end_with(keys, library, "ctrl+w")
+
+
+def quit_key_part(keys, library, _features):
+    """Ctrl+Q."""
+    end_with(keys, library, "ctrl+q")
+
+
 # The parts of a run, in order: name, steps, and the feature without which it is left out.
 PARTS = (
     ("library", library_part, None),
     ("writing", writing_part, None),
     ("structure", structure_part, None),
     ("menus", menus_part, None),
+    ("close-key", close_key_part, None),
+    ("quit-key", quit_key_part, None),
     ("footnotes", footnotes_part, "footnotes"),
     ("poetry", poetry_part, "poetry"),
     ("alignment-fonts", alignment_part, "alignment-fonts"),
@@ -2078,7 +2119,7 @@ class PartTests(unittest.TestCase):
         driven = {"writing": set(ACTIONS[:5]), "menus": set(ACTIONS[5:])}
 
         self.assertEqual(
-            self.run_parts(driven), ["library", "writing", "structure", "menus"]
+            self.run_parts(driven), ["library", "writing", "structure", "menus", "close-key", "quit-key"]
         )
 
     def test_should_fail_naming_an_action_that_no_part_drove(self):

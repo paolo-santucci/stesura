@@ -48,6 +48,10 @@ Development data: the folder chosen at the first start, `Stesura` in the documen
 
 The smoke uses temporary synthetic data, not the development library. The GUI is not a full WYSIWYG editor yet. Its reversible plain-prose subset rejects unsupported Markdown rather than silently discarding it. The data format is not frozen. Full keyboard access, accessibility parity, user testing and Flatpak distribution are still gates.
 
+## Code of conduct
+
+The [GNOME Code of Conduct](https://conduct.gnome.org/) applies to this project: to its issues, its pull requests and every other place where it is discussed.
+
 ## Translations
 
 User-visible text is translated with gettext. The catalogs are in `po/`: `stesura.pot` is the template, `it.po` and `en.po` the catalogs, `LINGUAS` the list of languages and `POTFILES.in` the sources and the desktop and AppStream templates that hold translatable text. Mark a string with `gettext`, `ngettext` (plurals) or `pgettext` (context).

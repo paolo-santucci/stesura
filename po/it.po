@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 06:50+0000\n"
+"POT-Creation-Date: 2026-12-29 07:20+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -157,8 +157,8 @@ msgstr ""
 msgid "The page fills the whole screen with F11."
 msgstr "La pagina occupa tutto lo schermo con F11."
 
-#: src/ui/about_dialog.rs data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: src/ui/about_dialog.rs data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Write and organize books"
 msgstr "Scrivere e organizzare libri"
 
@@ -371,6 +371,14 @@ msgstr "Informazioni su Stesura"
 #: src/ui/accelerators.rs src/ui/window.rs
 msgid "Back to the library"
 msgstr "Torna alla libreria"
+
+#: src/ui/accelerators.rs
+msgid "Close Window"
+msgstr "Chiudi finestra"
+
+#: src/ui/accelerators.rs
+msgid "Quit"
+msgstr "Esci"
 
 #: src/ui/alignment.rs
 msgid "Left"
@@ -4867,16 +4875,16 @@ msgstr ""
 msgid "Cannot open library: {reason}"
 msgstr "Impossibile aprire la libreria: {reason}"
 
-#: data/io.github.paolosantucci.Stesura.desktop
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: data/io.github.paolo_santucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Stesura"
 msgstr "Stesura"
 
-#: data/io.github.paolosantucci.Stesura.desktop
+#: data/io.github.paolo_santucci.Stesura.desktop
 msgid "Writing;Book;Novel;Manuscript;"
 msgstr "Scrittura;Libro;Romanzo;Manoscritto;"
 
-#: data/io.github.paolosantucci.Stesura.metainfo.xml
+#: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid ""
 "Stesura is a native writing application for GNOME. This development version "
 "provides a local book library and a continuous prose editor with automatic "

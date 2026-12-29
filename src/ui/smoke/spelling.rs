@@ -24,7 +24,7 @@ const LINE: &str =
 /// On the first failed assertion or toolkit warning.
 pub(super) fn run_all() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeSpelling")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeSpelling")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

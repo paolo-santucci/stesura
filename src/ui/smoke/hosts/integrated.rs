@@ -46,7 +46,7 @@ const MEASURED_IDS: [&str; MEASURED_ENTRIES] = [
 /// Runs the scenario. Prints nothing; a failed check panics.
 pub(super) fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.paolosantucci.Stesura.SmokeHostsJoined")
+        .application_id("io.github.paolo_santucci.Stesura.SmokeHostsJoined")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.register(None::<&gio::Cancellable>)

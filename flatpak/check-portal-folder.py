@@ -22,7 +22,7 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
-APP = "io.github.paolosantucci.Stesura"
+APP = "io.github.paolo_santucci.Stesura"
 PORTAL = "org.freedesktop.portal.Documents"
 # Reuse an entry, keep it after a restart, export a directory: the flags of the
 # folder chooser.

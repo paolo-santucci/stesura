@@ -5,7 +5,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP_ID = "io.github.paolosantucci.Stesura"
+APP_ID = "io.github.paolo_santucci.Stesura"
 # The optional modules of a shipped build, each off until the author turns it on
 # (FR-20). The test-only fixture is never one of them.
 SHIPPED_FEATURES = "alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys"

@@ -11,6 +11,7 @@ use super::printed::{contents, pages, Entry, Page};
 use super::process::ExportError;
 use super::publication::Publication;
 use super::xml::escape;
+use crate::cover::PictureKind;
 use crate::page_kind::{ChapterKind, PageGroup};
 
 const CONTAINER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -25,7 +26,7 @@ body.cover img { max-width: 100%; max-height: 100%; }
 ";
 
 /// The bytes of the EPUB of `publication`, changed at `modified` (RFC 3339, in UTC).
-/// `cover` is a PNG picture.
+/// `cover` is a PNG, JPEG or WebP picture, kept as it is; anything else is left out.
 ///
 /// # Errors
 /// [`ExportError::Working`] when the archive cannot be made.
@@ -35,11 +36,12 @@ pub(super) fn write(
     modified: &str,
 ) -> Result<Vec<u8>, ExportError> {
     let pages = pages(publication);
+    let cover = cover.and_then(|picture| Some((PictureKind::of(picture)?, picture)));
     let book = Book {
         publication,
         language: publication.language_tag(),
         pages: &pages,
-        has_cover: cover.is_some(),
+        cover: cover.map(|(kind, _)| kind),
     };
     let mut archive = Archive::new();
     // First and as it is: programs read the type of the file at this place.
@@ -48,9 +50,9 @@ pub(super) fn write(
     archive.add("EPUB/package.opf", book.package(modified).as_bytes())?;
     archive.add("EPUB/nav.xhtml", book.navigation().as_bytes())?;
     archive.add("EPUB/style.css", format!("{STYLE}{COVER_STYLE}").as_bytes())?;
-    if let Some(picture) = cover {
-        archive.store("EPUB/cover.png", picture)?;
-        archive.add("EPUB/cover.xhtml", book.cover().as_bytes())?;
+    if let Some((kind, picture)) = cover {
+        archive.store(&format!("EPUB/{}", cover_file(kind)), picture)?;
+        archive.add("EPUB/cover.xhtml", book.cover(kind).as_bytes())?;
     }
     if publication.has_title_page {
         archive.add("EPUB/title.xhtml", book.title_page().as_bytes())?;
@@ -72,12 +74,18 @@ fn file(index: usize) -> String {
     format!("page-{:04}.xhtml", index + 1)
 }
 
+/// The file of a cover of format `kind`.
+fn cover_file(kind: PictureKind) -> String {
+    format!("cover.{}", kind.extension())
+}
+
 /// What the files of one EPUB are made from.
 struct Book<'a> {
     publication: &'a Publication,
     language: String,
     pages: &'a [Page],
-    has_cover: bool,
+    /// The format of the cover, when there is one.
+    cover: Option<PictureKind>,
 }
 
 impl Book<'_> {
@@ -98,10 +106,11 @@ impl Book<'_> {
         )
     }
 
-    fn cover(&self) -> String {
+    fn cover(&self, kind: PictureKind) -> String {
         let title = &self.publication.title;
         let body = format!(
-            "<section epub:type=\"cover\">\n<img src=\"cover.png\" alt=\"{}\" role=\"doc-cover\"/>\n</section>\n",
+            "<section epub:type=\"cover\">\n<img src=\"{}\" alt=\"{}\" role=\"doc-cover\"/>\n</section>\n",
+            cover_file(kind),
             escape(title)
         );
         self.document(title, "cover", &body)
@@ -152,7 +161,7 @@ impl Book<'_> {
                 escape(title)
             ));
         };
-        if self.has_cover {
+        if self.cover.is_some() {
             landmark("cover", "cover.xhtml");
         }
         if self.publication.has_title_page {
@@ -222,7 +231,7 @@ impl Book<'_> {
                 spine.push_str(&format!("<itemref idref=\"{id}\"/>\n"));
             }
         };
-        if self.has_cover {
+        if self.cover.is_some() {
             add("cover", "cover.xhtml", "", true);
         }
         if publication.has_title_page {
@@ -241,10 +250,12 @@ impl Book<'_> {
         if !is_listed {
             add("nav", "nav.xhtml", " properties=\"nav\"", false);
         }
-        if self.has_cover {
-            manifest.push_str(
-                "<item id=\"cover-image\" href=\"cover.png\" media-type=\"image/png\" properties=\"cover-image\"/>\n",
-            );
+        if let Some(kind) = self.cover {
+            manifest.push_str(&format!(
+                "<item id=\"cover-image\" href=\"{}\" media-type=\"{}\" properties=\"cover-image\"/>\n",
+                cover_file(kind),
+                kind.media_type()
+            ));
         }
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -271,6 +282,21 @@ mod tests {
         String::from_utf8(found.unwrap_or_else(|| panic!("no {name}")).1).unwrap()
     }
 
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+    #[test]
+    fn a_picture_of_the_author_is_the_cover_as_it_is() {
+        let jpeg: &[u8] = b"\xff\xd8\xffsynthetic";
+        let bytes = write(&rich_book(), Some(jpeg), MODIFIED).unwrap();
+        let files = files(&bytes);
+        let kept = files.iter().find(|file| file.0 == "EPUB/cover.jpg");
+        assert_eq!(kept.unwrap().1, jpeg);
+        let package = part(&rich_book(), Some(jpeg), "EPUB/package.opf");
+        assert!(package.contains("href=\"cover.jpg\" media-type=\"image/jpeg\""));
+        assert!(part(&rich_book(), Some(jpeg), "EPUB/cover.xhtml").contains("src=\"cover.jpg\""));
+        assert!(!part(&rich_book(), Some(b"no picture"), "EPUB/package.opf").contains("cover"));
+    }
+
     #[test]
     fn the_type_of_the_file_is_the_first_thing_in_it() {
         let bytes = write(&rich_book(), None, MODIFIED).unwrap();
@@ -282,8 +308,8 @@ mod tests {
     #[test]
     fn every_file_is_in_the_manifest_and_the_pages_are_read_in_order() {
         let book = rich_book();
-        let bytes = write(&book, Some(b"png"), MODIFIED).unwrap();
-        let package = part(&book, Some(b"png"), "EPUB/package.opf");
+        let bytes = write(&book, Some(PNG), MODIFIED).unwrap();
+        let package = part(&book, Some(PNG), "EPUB/package.opf");
         for (name, _) in files(&bytes) {
             let Some(name) = name.strip_prefix("EPUB/") else {
                 continue;

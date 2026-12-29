@@ -1,7 +1,8 @@
 # Sources holding author-visible strings; po/update-pot.sh extracts from these.
 crates/stesura-core/src/features/chapter_notes.rs
-crates/stesura-core/src/features/footnotes.rs
+crates/stesura-core/src/features/covers.rs
 crates/stesura-core/src/features/focus_mode.rs
+crates/stesura-core/src/features/footnotes.rs
 crates/stesura-core/src/features/goals.rs
 crates/stesura-core/src/features/litrpg.rs
 crates/stesura-core/src/features/more_exports.rs
@@ -52,6 +53,13 @@ src/ui/chapter_label.rs
 src/ui/close_guard.rs
 src/ui/corner_status.rs
 src/ui/cover/script.rs
+src/ui/covers.rs
+src/ui/covers/added.rs
+src/ui/covers/choose.rs
+src/ui/covers/dialog.rs
+src/ui/covers/failure.rs
+src/ui/covers/key_store.rs
+src/ui/covers/preferences.rs
 src/ui/darling_tools.rs
 src/ui/email_draft.rs
 src/ui/error_text.rs

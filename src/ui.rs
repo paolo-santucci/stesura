@@ -40,6 +40,8 @@ mod chrome_dimming;
 mod close_guard;
 mod corner_status;
 mod cover;
+#[cfg(feature = "covers")]
+mod covers;
 mod cut_date;
 mod darling_tools;
 mod display_lines;
@@ -55,6 +57,7 @@ mod export_file;
 mod export_format;
 mod export_job;
 mod export_page;
+mod exported_cover;
 mod failure_text;
 mod feature_actions;
 mod feature_modules;

@@ -15,6 +15,9 @@ cards = []
 # Chapter Notes Pages: only the entry of the Features page; every build reads and
 # keeps the notes.
 chapter-notes = []
+# Covers from pictures and painted from the text (COV-02 to COV-04): the entry of the
+# Features page and what is asked of the service; every build shows the covers.
+covers = []
 # Poetry: only the entry of the Features page; every build reads and shows verse.
 poetry = []
 # Goals and sprints: only the entry of the Features page; the counting and the files

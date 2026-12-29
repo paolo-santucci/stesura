@@ -47,6 +47,9 @@ fn moment_of(time: &glib::DateTime) -> Option<Moment> {
 mod tests {
     use super::*;
 
+    /// The call that replaces it needs a newer glib than the plain build asks for; the
+    /// libraries of the module Painted Covers ask for that one.
+    #[allow(deprecated)]
     fn day(month: i32, day: i32, hour: i32, minute: i32) -> CutDate {
         let zone = glib::TimeZone::new(Some("Europe/Rome"));
         let time = glib::DateTime::new(&zone, 2026, month, day, hour, minute, 0.0).unwrap();

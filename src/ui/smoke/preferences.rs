@@ -13,6 +13,7 @@ use crate::ui::look_store::LookStore;
     feature = "fixture",
     not(any(
         feature = "cards",
+        feature = "covers",
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
@@ -35,6 +36,7 @@ mod state;
     feature = "fixture",
     not(any(
         feature = "cards",
+        feature = "covers",
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
@@ -66,6 +68,7 @@ pub(super) fn run_all() {
         feature = "fixture",
         not(any(
             feature = "cards",
+            feature = "covers",
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
@@ -89,6 +92,7 @@ pub(super) fn run_all() {
         feature = "fixture",
         not(any(
             feature = "cards",
+            feature = "covers",
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",

@@ -8,6 +8,8 @@
 pub mod calendar;
 pub mod comparison;
 pub mod cover;
+#[cfg(feature = "covers")]
+pub mod cover_painting;
 mod document;
 pub mod editing_session;
 mod error;

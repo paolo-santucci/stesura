@@ -11,7 +11,7 @@
 #   - the common developer tools (vim, gh, git, git-filter-repo, ripgrep,
 #     just, shellcheck, jq, python3, ...) from container/common/install
 #   - the Rust toolchain rust-toolchain.toml pins, with rustfmt and Clippy
-#   - GTK 4, libadwaita and Pango development files, gdb
+#   - GTK 4, libadwaita, Pango, libsoup and libsecret development files, gdb
 #   - the desktop/packaging validators: desktop-file-utils, appstream
 #   - gettext (msgfmt, xgettext, msgmerge) for the translation catalogs
 #   - Typst (the publication spike) and poppler-utils (PDF inspection)
@@ -58,7 +58,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # ---------------------------------------------------------------------------
 # System packages: the common set (container/common/install/base-ubuntu.sh)
 # plus
-#   build:      build-essential gdb, GTK 4 / libadwaita / Pango dev files
+#   build:      build-essential gdb, GTK 4 / libadwaita / Pango / libsoup /
+#               libsecret dev files
 #   packaging:  appstream desktop-file-utils flatpak flatpak-builder
 #   i18n:       gettext
 #   PDF:        poppler-utils
@@ -69,7 +70,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
 RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
-        build-essential gdb libadwaita-1-dev libgtk-4-dev libpango1.0-dev pkg-config \
+        build-essential gdb libadwaita-1-dev libgtk-4-dev libpango1.0-dev \
+        libsecret-1-dev libsoup-3.0-dev pkg-config \
         appstream desktop-file-utils gettext poppler-utils \
         dbus dbus-x11 fonts-dejavu-core fonts-liberation wayland-utils xauth \
         xdotool xvfb \

@@ -12,7 +12,7 @@ use gettextrs::pgettext;
 use gtk::gio;
 use stesura_core::fountain;
 use stesura_core::page_kind::ChapterKind;
-use stesura_core::storage::Library;
+use stesura_core::storage::{BookCovers, Library};
 use uuid::Uuid;
 
 use super::bookshelf::{run_on, titles, type_name};
@@ -242,7 +242,7 @@ fn a_shelf_is_one_book(app: &adw::Application) {
 
     // One file with everything: title, contents, epigraph, two Parts and two chapters.
     let folder = tempfile::tempdir().expect("a folder");
-    let cover = CoverText::of_book(&pages.manifest);
+    let cover = CoverText::of_book(&pages.manifest, &BookCovers::default());
     for (format, start) in [(PDF, &b"%PDF-"[..]), (DOCUMENTS[0], &b"PK"[..])] {
         let path = folder.path().join(format.id);
         let source = Source::Volume(library.volumes().expect("it")[0], ids.clone());
@@ -300,7 +300,10 @@ fn a_screenplay_stays_beside_the_volume(app: &adw::Application) {
 
     let folder = tempfile::tempdir().expect("a folder");
     let path = folder.path().join("ferry.fountain");
-    let cover = CoverText::of_book(&library.load(script).expect("it").manifest);
+    let cover = CoverText::of_book(
+        &library.load(script).expect("it").manifest,
+        &BookCovers::default(),
+    );
     let format = script_export::formats(false)[0];
     rig.state
         .write_from_shelf(Source::Book(script), cover, format, path.clone());

@@ -3596,3 +3596,77 @@ Requirement IDs: SCR-01 to SCR-07, GOA-04, ROW-06, the Fountain and Final Draft 
 | 80 | matches | Title page with its six parts, no element and no page number, corner without a page |
 | 81 | matches | Title, three formats with their words, PDF chosen, note. On the dialog that came with the editor and KDP exports |
 | 83 | CANON GAP | Empty cover, typed cover, pages and minutes. The colours of the cover are fixed (bible 6.10) |
+
+## Milestone 14, wave 14-3: covers of the author and painted covers (2026-12-28)
+
+Requirement IDs: COV-02, COV-03, COV-04, OPT-03, PKG-05, SEC-01, the cover part of E2E-14, part of FR-32. **Implemented and reachable**, with the module Painted Covers on: Cover › Choose Picture… and Cover › Paint From the Text… in the menu of a book, a picture dropped on a book, and the key in Preferences › General. Changing between the covers a book has works also with the module off. **Not implemented:** the cover pictures of a NEO library still go to `imported/neo/` and are not shown (IMP-04).
+
+**What the author sees.** A picture is a PNG, JPEG or WebP file of up to 32 MB. It is kept as it came and shown cut to 2:3 from its middle. "Paint From the Text…" says what is sent and who pays, and asks for a key of OpenAI when there is none. While the picture is being painted the cover is darkened, and the author can go on writing. The title and the author are written over it by Stesura. A toast with Undo ends each change. Every earlier painting that Undo can no longer bring back goes to the trash of the system.
+
+**The network.** The Flatpak has `--share=network` from this change on, as the owner decided (Q14-3). It is used by `src/ui/covers/service.rs` only, after Paint. The smoke has a service of its own on the computer and asserts that nothing arrives before Paint, that then two requests arrive with the text and without the title or the author, and that the key is in the header alone and in no file of the library or of the settings.
+
+**The key** is in the keyring of the system (libsecret; in the sandbox, the Secret portal, which needs no permission). Without a keyring it stays in memory until Stesura closes and a toast says so. It is kept only after a picture was painted with it, and forgotten when OpenAI refuses it.
+
+**The format.** `assets/cover.toml` and the pictures beside it are new files (`docs/FILE-FORMAT.md`, "Covers"). No existing file changes, so no book is converted.
+
+**How it is built.** Core: `cover/picture_kind`, `storage/book_covers`, and `cover_painting` behind the feature `covers`, which makes the requests and reads the answers without network or key. Application: `src/ui/covers/`, reached by the shelf through `ShelfModuleUi` in `feature_modules.rs`, the first interface of a module towards the shelf. The new crates are `libsecret` and `soup3`; their C libraries are in the GNOME runtime. A debug build reads the address of the service from `STESURA_COVERS_AT`, for the captures; a release build does not.
+
+**Decisions assumed** (reversible).
+
+- The brief is asked of `gpt-6-luna` and the picture of `gpt-image-2.6-flare`, 1024 by 1536, medium quality, the smaller models of each family; when a model is gone the next one is asked, and at last the newest that the service names. NEO works in the same two steps.
+- The first 4,500 and the last 1,500 words of the pages that tell the story are sent, not the pages around them, which name the author.
+- An EPUB has the picture of the author when the shelf shows it, and otherwise the generated cover: a painted cover stays on the shelf, as in NEO.
+- The dialog opens for every painting, because each one sends text and costs.
+
+**Found on the way.**
+
+- The menu of a book was destroyed together with its tile when a command drew the shelf again. GTK logged errors about a widget already gone, with a real key press only. It was so for the older commands too. The menu now leaves the tile first; the new part `covers` of the keyboard smoke shows it.
+- A picture made larger had a pale line at its edges; the unit test of the cut found it.
+- The publishing probe of the spike must work without the network, so its contract test now compares its permissions with those of the application less that one.
+- `data/licenses/collect.py` left out optional dependencies without a word. It now reads them, and stops when a linked crate has no entry.
+
+**Evidence.** Development container with libsoup 3 and libsecret added, debug build, synthetic data. All of these passed:
+
+- Unit tests: 490 of the application and 1,489 of the core without the modules, 572 and 1,537 with all features. Clippy with `-D warnings` for the default build, for Painted Covers and for all features; rustfmt.
+- The application smoke of the plain build and of Painted Covers against their golden files, and that of the eleven modules of the bundle. Its new scenario covers the menu with the module off and on, a painting, the switch, a second painting with Undo, a refused key, a picture and the EPUB with it, and a computer without a keyring.
+- The keyboard smoke of Painted Covers and of the eleven modules.
+- The Python contract tests, the catalogs, the licence inventory, the desktop file and the AppStream file.
+- Once by hand, a painting with a real GNOME Keyring in the container and the imitated service: the key was in the keyring, and Preferences offered to remove it.
+
+The dependency audit, the core for Android, the image and the Flatpak are left to the CI.
+
+**Limits.** Never tried with the real service, with a real key or in the Flatpak. The size of a real bill was not measured. The tests were written with the code, not before it.
+
+**After joining Pen Names, the editor and KDP exports, and Screenplay.**
+
+- The submenu Cover stands after Duplicate, as mockup 65 draws it. Duplicate copies the covers (`a_copy_has_the_covers_of_the_book`).
+- The picture of the author is also in an EPUB exported from the shelf, and on the front of a Paperback for KDP, cut to the trim size. `src/ui/exported_cover.rs` is the one place that decides which cover an export has.
+- A screenplay has its typed cover only, and a bound shelf the generated one: no menu entry and no dropped picture changes that (`CANON GAP`s of the bible, 6.10).
+- On the merged code, in the development container with debug builds: 514 application and 1,624 core tests without the modules, 610 and 1,681 with all features; Clippy for the default build, Painted Covers, Pen Names and all features; the smoke of the plain build, of Painted Covers (both against their golden files) and of the thirteen modules; the keyboard smoke of Painted Covers and of the thirteen modules; the Python contract tests. The smoke reads the picture back from both EPUB files and from the front of the paperback, not from its PDF.
+
+**Next step.** The cover pictures of NEO; the first painting with a real key, by the owner.
+
+### Execution report
+
+| Denominator | Before | After |
+|---|---|---|
+| Requirements COV-02 to COV-04 reachable | 0 of 3 | 3 of 3 |
+| Mockups 69 to 72 and 82 compared | 0 of 5 | 5 of 5 |
+
+**Diagnostica GitHub.** Trigger: a request of the owner in the project. Read and write with git and the REST API of GitHub; `main` was merged at `7b04682`. The CI runs are on pull request 106; none is claimed here for the merged code. Merging waits for the owner.
+
+## Milestone 14 mockup check: covers (2026-12-28)
+
+**Means of capture.** `tests/capture_mockups.py --only 69,70,71,72,82,preferences-covers` on a debug build with the modules of the bundle in the development container: Xvfb, 1440 x 900, light style as drawn, compared by eye. A service on the same computer paints a picture of its own, and the generated covers follow the names of the books, so the pictures differ from those drawn. The accent and the interface font are those of the container.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 69 | matches | New Cover, a line, Choose Picture…, Paint From the Text… |
+| 70 | matches | Header, key, note with its link, the two rows of What Happens. `AdwPasswordEntryRow` adds the button that shows the key |
+| 71 | matches | Darkened cover, spinner, "Painting…" |
+| 72 | matches | The painting under the lettering of the shelf; toast with Undo |
+| 82 | matches | Two covers with the mark, a line, Paint Again…, Choose Picture…. GTK draws the empty mark too and indents the entries below |
+
+Of two mockups that other lanes finish, one part was also captured: the group Painted Covers of 62, with OpenAI Key and Remove Key, which is there only while a key is kept, and the entry Cover of the menu of 65. Both match.
+
+65, 67, 69 to 72, 82 and 83 were captured and compared again after joining `main`, with the thirteen modules: nothing else changed on them, and 65 now has all its entries, so its row "not delivered yet" above is closed.

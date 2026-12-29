@@ -5,10 +5,17 @@
 //! shell never knows a module's widgets. `MODULES` is the one list the window
 //! composition reads; a build without optional features has an empty one.
 
+use std::path::Path;
+use std::rc::Rc;
+
+use gtk::gio;
+use uuid::Uuid;
+
 use super::export_format::FormatItem;
 #[cfg(feature = "screenplay")]
 use super::hosts::Owner;
 use super::hosts::{BookHosts, HostError};
+use super::window::Workspace;
 
 /// The contribution of one optional feature to the hosts of a book.
 pub(super) struct ModuleUi {
@@ -48,6 +55,35 @@ pub(super) const MODULES: &[ModuleUi] = &[
     #[cfg(feature = "fixture")]
     super::fixture_module::UI,
 ];
+
+/// What an optional feature gives to the bookshelf and to the General page of
+/// Preferences, which are there without an open book. Everything is asked for only
+/// while the feature is on.
+pub(super) struct ShelfModuleUi {
+    /// The registry id of the feature.
+    pub(super) feature_id: &'static str,
+    /// Adds the actions of book `id` to the group `book` of its tile.
+    pub(super) add_actions: fn(&Rc<Workspace>, Uuid, &gio::SimpleActionGroup),
+    /// The entries for the submenu Cover of book `id`, which is about to open, with
+    /// their actions in the group as they are now.
+    pub(super) cover_entries: fn(&Rc<Workspace>, Uuid, &gio::SimpleActionGroup) -> gio::Menu,
+    /// Takes the file dropped on book `id`; `false` leaves it to the shelf.
+    pub(super) take_file: fn(&Rc<Workspace>, Uuid, &Path) -> bool,
+    /// A group for the General page.
+    pub(super) preferences: fn(&Rc<Workspace>) -> adw::PreferencesGroup,
+}
+
+/// The modules that have a place on the bookshelf.
+pub(super) const SHELF_MODULES: &[ShelfModuleUi] = &[
+    #[cfg(feature = "covers")]
+    super::covers::SHELF,
+];
+
+/// Those that are on in the library of `state`.
+pub(super) fn on_shelf(state: &Workspace) -> impl Iterator<Item = &'static ShelfModuleUi> + '_ {
+    let is_on = |module: &&ShelfModuleUi| state.features.enabled(module.feature_id);
+    SHELF_MODULES.iter().filter(is_on)
+}
 
 /// The screenplay: what writes one, and the typed page. The page belongs to the module of
 /// the pages, and the cards of the scenes to that of the Corkboard. Neither knows this

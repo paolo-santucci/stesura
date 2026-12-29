@@ -67,6 +67,15 @@ pub(super) struct WordCounts {
 }
 
 impl WordCounts {
+    /// The words of book `id` as they were counted last.
+    #[cfg_attr(
+        not(feature = "covers"),
+        allow(dead_code, reason = "only the covers module asks for it")
+    )]
+    pub(super) fn of(&self, id: Uuid) -> Option<usize> {
+        self.known.borrow().get(&id).map(|counted| counted.words)
+    }
+
     /// Calls `show` with the words of `books` together, now when they are known and again
     /// after each count, for as long as `widget` lives.
     pub(super) fn follow<W: IsA<glib::Object>>(

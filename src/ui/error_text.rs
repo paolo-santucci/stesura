@@ -35,6 +35,7 @@ pub(super) fn message(error: &Error) -> String {
         Error::InvalidSnapshot => gettext("This snapshot is incomplete or damaged."),
         Error::InvalidSource => gettext("This folder is not a library of NEO. Choose the folder “NEO Library”. Nothing was changed."),
         Error::InvalidRegistry => gettext("The library settings file is damaged. Stesura is using default settings and will not change the file."),
+        Error::InvalidPicture => gettext("This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or WebP file of up to 32 MB. Nothing was changed."),
         Error::UnknownFeature => gettext("This feature is not part of this version of Stesura. Nothing was changed."),
     }
 }
@@ -63,7 +64,7 @@ mod tests {
         ]
     }
 
-    fn other_errors() -> [Error; 15] {
+    fn other_errors() -> [Error; 16] {
         [
             Error::Io(io::Error::other(IO_TEXT)),
             Error::RecoveryRequired,
@@ -79,6 +80,7 @@ mod tests {
             Error::Serialization,
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
+            Error::InvalidPicture,
             Error::UnknownFeature,
         ]
     }
@@ -100,7 +102,7 @@ mod tests {
             }
             assert!(seen.insert(shown), "duplicate message for {variant}");
         }
-        assert_eq!(seen.len(), 23);
+        assert_eq!(seen.len(), 24);
     }
 
     #[test]

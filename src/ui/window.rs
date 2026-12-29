@@ -14,6 +14,7 @@ use super::bookshelf::{self, Bookshelf};
 use super::brighter;
 use super::caret_memory::CaretMemory;
 use super::error_text::message;
+use super::feature_modules::on_shelf;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
@@ -225,6 +226,7 @@ fn general_context(
 ) -> GeneralContext {
     let toasts = toasts.clone();
     let owner = workspace.clone();
+    let with_features = workspace.clone();
     GeneralContext {
         library: library.clone(),
         looks: looks.clone(),
@@ -240,6 +242,13 @@ fn general_context(
             }
         }),
         backups: Rc::new(move || owner.upgrade()?.backups.borrow().clone()),
+        feature_groups: Rc::new(move || {
+            let Some(state) = with_features.upgrade() else {
+                return Vec::new();
+            };
+            let groups = on_shelf(&state).map(|module| (module.preferences)(&state));
+            groups.collect()
+        }),
     }
 }
 

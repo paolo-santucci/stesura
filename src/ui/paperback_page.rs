@@ -11,15 +11,16 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gdk;
 use stesura_core::export::{isbn_digits, CoverFront, Destination, Paper, Paperback, Trim, Typst};
-use stesura_core::storage::{AuthorPages, Library};
+use stesura_core::storage::{AuthorPages, BookCovers, Library};
 use uuid::Uuid;
 
 use super::book_editor::BookEditor;
 use super::choice_row::choice_row;
-use super::cover::{Cover, CoverText};
+use super::cover::CoverText;
 use super::error_text;
 use super::export_job::{Done, Job, Place, Work};
 use super::export_page::{entry, kept, setting, BuiltPage, ExportPage, PageContext};
+use super::exported_cover::ExportedCover;
 use super::hosts::Owner;
 use super::output_tools::{publication, Scope};
 use super::paperback_words::{author_page, fiction_notice, free_places, one_line, review_page};
@@ -152,7 +153,7 @@ fn build(context: &PageContext) -> BuiltPage {
         let (library, choices) = (context.library.clone(), Rc::clone(&choices));
         move || keep(&library, id, &key, &proposed, &choices())
     };
-    let typst = context.typst.clone();
+    let (typst, library) = (context.typst.clone(), context.library.clone());
     BuiltPage {
         subject: title,
         content,
@@ -162,25 +163,26 @@ fn build(context: &PageContext) -> BuiltPage {
                 isbn.grab_focus();
                 return None;
             }
-            Some(job(typst.clone()?, choices()))
+            Some(job(typst.clone()?, library.clone(), choices()))
         }),
     }
 }
 
 /// The export of the book with `choices`, into a folder.
-fn job(typst: Typst, choices: Choices) -> Job {
+fn job(typst: Typst, library: Library, choices: Choices) -> Job {
     Job {
         scope: Scope::Book,
         format: None,
         place: Place::Folder,
         start: Box::new(move |editor, folder| {
-            let (paperback, picture) = paperback(editor, &choices)
+            let (paperback, picture) = paperback(editor, &library, &choices)
                 .ok_or_else(|| gettext("The cover of this book could not be drawn."))?;
             let [inside, cover] = free_places(folder, &paperback.publication.title);
             let destinations = [&inside, &cover].map(|path| Destination::chosen(path.clone()));
             let typst = typst.clone();
             let run = move |cancel: &_| {
                 let mut paperback = paperback;
+                let picture = picture.into_front();
                 paperback.cover = CoverFront {
                     picture: picture.save_to_png_bytes().to_vec(),
                     ground: left_edge(&picture),
@@ -204,14 +206,19 @@ fn job(typst: Typst, choices: Choices) -> Job {
 
 /// The book with `choices`, and the front of its cover, which is not packed yet. `None`
 /// when there is no window to draw it with.
-fn paperback(editor: &BookEditor, choices: &Choices) -> Option<(Paperback, gdk::MemoryTexture)> {
+fn paperback(
+    editor: &BookEditor,
+    library: &Library,
+    choices: &Choices,
+) -> Option<(Paperback, ExportedCover)> {
     let publication = publication(editor, Scope::Book)?;
     let (width, height) = choices.trim.inches();
     #[allow(clippy::cast_possible_truncation)]
     let pixels = |inches: f64| (inches * COVER_PPI).round() as i32;
     let renderer = editor.view().native()?.renderer()?;
-    let text = CoverText::of_book(editor.session().borrow().manifest());
-    let picture = Cover::new(text).picture(&renderer, pixels(width), pixels(height))?;
+    let text = CoverText::of_book(editor.session().borrow().manifest(), &BookCovers::default());
+    let size = (pixels(width), pixels(height));
+    let picture = ExportedCover::draw(text, (library, editor.id), &renderer, size)?;
 
     let isbn = (!choices.isbn.is_empty()).then(|| format!("ISBN {}", choices.isbn));
     let notice = choices.has_fiction_notice.then(fiction_notice);
@@ -236,7 +243,7 @@ fn paperback(editor: &BookEditor, choices: &Choices) -> Option<(Paperback, gdk::
 }
 
 /// The mean colour of the left edge of `picture`, which the spine goes on with.
-fn left_edge(picture: &gdk::MemoryTexture) -> [u8; 3] {
+fn left_edge(picture: &gdk::Texture) -> [u8; 3] {
     let mut download = gdk::TextureDownloader::new(picture);
     download.set_format(gdk::MemoryFormat::R8g8b8a8);
     let (pixels, stride) = download.download_bytes();

@@ -9,6 +9,8 @@ mod cards;
 mod chapter_notes;
 mod closed_book;
 mod continuous_editor;
+#[cfg(feature = "covers")]
+mod covers;
 mod editor_modules;
 mod email_draft;
 mod export_pages;
@@ -196,6 +198,8 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     goals::run_all();
     #[cfg(feature = "more-exports")]
     more_exports::run_all();
+    #[cfg(feature = "covers")]
+    covers::run_all();
     #[cfg(feature = "pen-names")]
     pen_names::run_all();
     preferences::run_all();

@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 # The optional modules of a shipped build, each off until the author turns it on
 # (FR-20). The test-only fixture is never one of them.
-SHIPPED_FEATURES = "cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys"
+SHIPPED_FEATURES = "cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys"
 RELEASE_BUILD = f"cargo build --frozen --release --features {SHIPPED_FEATURES}"
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [
@@ -62,10 +62,12 @@ class FlatpakTests(unittest.TestCase):
         )
 
     def test_identity_and_minimal_permissions(self):
+        """The network is for painted covers only (PKG-05; owner decision Q14-3)."""
         self.assertEqual(self.manifest["id"], APP_ID)
         self.assertEqual(self.manifest["command"], "stesura")
         self.assertEqual(set(self.manifest["finish-args"]), {
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
+            "--share=network",
             "--filesystem=xdg-documents/Stesura:create",
         })
 
@@ -86,6 +88,7 @@ class FlatpakTests(unittest.TestCase):
     def test_permissions_are_pinned(self):
         self.assertEqual(self.manifest["finish-args"], [
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
+            "--share=network",
             "--filesystem=xdg-documents/Stesura:create",
         ])
 

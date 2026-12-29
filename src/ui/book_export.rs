@@ -16,10 +16,10 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use stesura_core::export::{CancelFlag, Destination, ExportError, Typst};
 use stesura_core::page_kind::ChapterKind;
-use stesura_core::storage::{DeviceSettings, Library};
+use stesura_core::storage::{BookCovers, DeviceSettings, Library};
 
 use super::book_editor::BookEditor;
 use super::corner_status::DESK_LABEL_MARGIN;
@@ -28,6 +28,7 @@ use super::export_dialog::{Choice, Offers, Pages};
 use super::export_format::{ExportFormat, FormatItem};
 use super::export_job::{Done, Job, Place, Run, Work};
 use super::export_page::PageContext;
+use super::exported_cover::ExportedCover;
 use super::output_tools::{Printable, Scope};
 use super::{chapter_label, export_dialog, export_file, output_text, script_export};
 
@@ -270,7 +271,7 @@ impl BookExport {
     /// The export of `scope` in one format.
     fn format_job(&self, editor: &BookEditor, scope: Scope, format: FormatItem) -> Job {
         let kind = format.format;
-        let typst = self.typst.clone();
+        let (library, typst) = (self.library.clone(), self.typst.clone());
         Job {
             scope,
             format: Some(format.id),
@@ -281,12 +282,11 @@ impl BookExport {
             start: Box::new(move |editor, path| {
                 let text = Printable::of(editor, scope)
                     .ok_or_else(|| gettext("This chapter is no longer in the book."))?;
-                let cover = Self::cover(editor, scope, kind);
+                let cover = Self::cover(&library, editor, scope, kind);
                 let destination = Destination::chosen(path.to_path_buf());
                 let typst = typst.clone();
                 let run: Run = Box::new(move |cancel| {
-                    let (cover, typst) = (cover.as_ref(), typst.as_ref());
-                    export_file::write(&text, cover, kind, typst, &destination, cancel)
+                    export_file::write(&text, cover, kind, typst.as_ref(), &destination, cancel)
                 });
                 Ok(Work {
                     run,
@@ -371,16 +371,17 @@ impl BookExport {
 
     /// The cover of the shelf; a chapter has none.
     fn cover(
+        library: &Library,
         editor: &BookEditor,
         scope: Scope,
         format: ExportFormat,
-    ) -> Option<gdk::MemoryTexture> {
+    ) -> Option<ExportedCover> {
         if scope != Scope::Book {
             return None;
         }
         let renderer = editor.view().native()?.renderer();
-        let text = CoverText::of_book(editor.session().borrow().manifest());
-        export_file::cover(text, format, renderer.as_ref())
+        let text = CoverText::of_book(editor.session().borrow().manifest(), &BookCovers::default());
+        export_file::cover(text, (library, editor.id), format, renderer.as_ref())
     }
 
     fn finish(&self, job: Rc<Job>, result: Result<(), ExportError>, done: Done) {

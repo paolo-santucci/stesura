@@ -5,14 +5,16 @@ use std::path::{Path, PathBuf};
 
 use gettextrs::{gettext, pgettext};
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib, gsk};
+use gtk::{gio, glib, gsk};
 use stesura_core::export::{CancelFlag, Destination, DocumentFormat, ExportError, Typst};
-use stesura_core::storage::{DeviceSettings, LastExport};
+use stesura_core::storage::{DeviceSettings, LastExport, Library};
+use uuid::Uuid;
 
-use super::cover::{Cover, CoverText};
+use super::cover::CoverText;
 use super::error_text;
 use super::export_format::ExportFormat;
 use super::export_job::Place;
+use super::exported_cover::ExportedCover;
 use super::output_tools::Printable;
 
 /// The cover in an EPUB, 2:3 as on the shelf and large enough for the stores.
@@ -98,16 +100,17 @@ pub(super) fn choose(
     }
 }
 
-/// The cover of the shelf called `text`, for the one format that has it.
+/// The cover with `text` of the book `source`, for the one format that has it.
 pub(super) fn cover(
     text: CoverText,
+    source: (&Library, Uuid),
     format: ExportFormat,
     renderer: Option<&gsk::Renderer>,
-) -> Option<gdk::MemoryTexture> {
+) -> Option<ExportedCover> {
     if format != ExportFormat::Document(DocumentFormat::Epub) {
         return None;
     }
-    Cover::new(text).picture(renderer?, COVER_WIDTH, COVER_HEIGHT)
+    ExportedCover::draw(text, source, renderer?, (COVER_WIDTH, COVER_HEIGHT))
 }
 
 /// Writes `text` to `destination`. Takes as long as the book is, so it runs away from
@@ -118,7 +121,7 @@ pub(super) fn cover(
 /// format that is not for this kind of text.
 pub(super) fn write(
     text: &Printable,
-    cover: Option<&gdk::MemoryTexture>,
+    cover: Option<ExportedCover>,
     format: ExportFormat,
     typst: Option<&Typst>,
     destination: &Destination,
@@ -129,7 +132,7 @@ pub(super) fn write(
             .export_pdf(&text.composition(), destination, cancel)
             .map(|_| ()),
         (ExportFormat::Document(document), _, Printable::Book(book)) => {
-            let cover = cover.map(gdk::prelude::TextureExt::save_to_png_bytes);
+            let cover = cover.map(ExportedCover::into_file);
             document
                 .export(book, cover.as_deref(), destination, cancel)
                 .map(|_| ())

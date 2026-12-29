@@ -238,6 +238,26 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_has_the_covers_of_the_book() {
+        use crate::storage::CoverChoice;
+        let (_root, library) = library();
+        let id = library.create("Il ponte", "it-IT").unwrap();
+        let id = id.manifest.book.id;
+        let picture = b"\x89PNG\r\n\x1a\n\xff synthetic";
+        library
+            .add_book_cover(id, CoverChoice::Picture, picture)
+            .unwrap();
+
+        let copy = library.duplicate_book(id, "Copia").unwrap();
+
+        let covers = library.book_covers(copy).unwrap();
+        let (choice, file) = covers.shown().unwrap();
+        assert_eq!(choice, CoverChoice::Picture);
+        assert_eq!(library.read_book_cover(copy, file).unwrap(), picture);
+        assert_ne!(library.cover_path(copy, file), library.cover_path(id, file));
+    }
+
+    #[test]
     fn a_refused_copy_leaves_the_library_as_it_was() {
         let (_root, library) = library();
         let id = library

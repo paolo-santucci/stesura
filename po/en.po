@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 16:37+0000\n"
+"POT-Creation-Date: 2026-12-28 23:25+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -21,6 +21,23 @@ msgstr "Chapter Notes Pages"
 msgid "A notes page for each chapter"
 msgstr "A notes page for each chapter"
 
+#: crates/stesura-core/src/features/covers.rs src/ui/covers/preferences.rs
+msgid "Painted Covers"
+msgstr "Painted Covers"
+
+#: crates/stesura-core/src/features/covers.rs
+msgid "Your own pictures as covers, and covers painted from the text"
+msgstr "Your own pictures as covers, and covers painted from the text"
+
+#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
+#: src/ui/preferences/page_page.rs
+msgid "Focus Mode"
+msgstr "Focus Mode"
+
+#: crates/stesura-core/src/features/focus_mode.rs
+msgid "Dim everything but the paragraph or sentence"
+msgstr "Dim everything but the paragraph or sentence"
+
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
 msgstr "Footnotes"
@@ -32,15 +49,6 @@ msgstr "Numbered notes at the end of each chapter"
 #: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
 msgid "New Footnote"
 msgstr "New Footnote"
-
-#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
-#: src/ui/preferences/page_page.rs
-msgid "Focus Mode"
-msgstr "Focus Mode"
-
-#: crates/stesura-core/src/features/focus_mode.rs
-msgid "Dim everything but the paragraph or sentence"
-msgstr "Dim everything but the paragraph or sentence"
 
 #: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
 msgid "Goals and Sprints"
@@ -141,8 +149,8 @@ msgid "Fonts"
 msgstr "Fonts"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/binding.rs
-#: src/ui/bookshelf/deletion.rs src/ui/paged/input.rs src/ui/spelling_tools.rs
-#: src/ui/undo_toast.rs
+#: src/ui/bookshelf/deletion.rs src/ui/covers/added.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Undo"
 
@@ -616,9 +624,9 @@ msgid "Language"
 msgstr "Language"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/pen_names.rs
-#: src/ui/bookshelf/recovery.rs src/ui/email_draft.rs src/ui/export_dialog.rs
-#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
-#: src/ui/start/change.rs
+#: src/ui/bookshelf/recovery.rs src/ui/covers/dialog.rs src/ui/email_draft.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Cancel"
@@ -633,8 +641,8 @@ msgid "Book Details"
 msgstr "Book Details"
 
 #: src/ui/bookshelf/drag.rs
-msgid "Drop one manuscript at a time"
-msgstr "Drop one manuscript at a time"
+msgid "Drop one file at a time"
+msgstr "Drop one file at a time"
 
 #: src/ui/bookshelf/keys.rs
 msgid "Details"
@@ -847,12 +855,28 @@ msgid "New screenplay"
 msgstr "New screenplay"
 
 #: src/ui/bookshelf/tile.rs
+msgid "Generated Cover"
+msgstr "Generated Cover"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Your Picture"
+msgstr "Your Picture"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Painted Cover"
+msgstr "Painted Cover"
+
+#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr "Details…"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Duplicate"
 msgstr "Duplicate"
+
+#: src/ui/bookshelf/tile.rs src/ui/paperback_words.rs
+msgid "Cover"
+msgstr "Cover"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
@@ -1326,6 +1350,143 @@ msgctxt "thousands separator"
 msgid ","
 msgstr ","
 
+#: src/ui/covers.rs
+msgid "Choose Picture…"
+msgstr "Choose Picture…"
+
+#: src/ui/covers.rs
+msgid "Paint Again…"
+msgstr "Paint Again…"
+
+#: src/ui/covers.rs
+msgid "Paint From the Text…"
+msgstr "Paint From the Text…"
+
+#: src/ui/covers.rs
+msgid "Painting…"
+msgstr "Painting…"
+
+#: src/ui/covers.rs
+msgid "This computer has no keyring: Stesura forgets the key when it closes"
+msgstr "This computer has no keyring: Stesura forgets the key when it closes"
+
+#: src/ui/covers.rs
+msgid "Cover painted for “{title}”"
+msgstr "Cover painted for “{title}”"
+
+#: src/ui/covers.rs
+msgid "A cover can be painted once the story has 1,000 words"
+msgstr "A cover can be painted once the story has 1,000 words"
+
+#: src/ui/covers/choose.rs
+msgid "PNG, JPEG and WebP Pictures"
+msgstr "PNG, JPEG and WebP Pictures"
+
+#: src/ui/covers/choose.rs
+msgid "Choose a Cover"
+msgstr "Choose a Cover"
+
+#: src/ui/covers/choose.rs src/ui/neo_import.rs
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Choose"
+
+#: src/ui/covers/choose.rs
+msgid "New cover for “{title}”"
+msgstr "New cover for “{title}”"
+
+#: src/ui/covers/dialog.rs
+msgctxt "button"
+msgid "_Paint"
+msgstr "_Paint"
+
+#: src/ui/covers/dialog.rs
+msgid "Paint a Cover"
+msgstr "Paint a Cover"
+
+#: src/ui/covers/dialog.rs src/ui/covers/preferences.rs
+msgid "OpenAI Key"
+msgstr "OpenAI Key"
+
+#: src/ui/covers/dialog.rs
+msgid "Get a key from OpenAI"
+msgstr "Get a key from OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid "Kept in the keyring of this computer, never in the library."
+msgstr "Kept in the keyring of this computer, never in the library."
+
+#: src/ui/covers/dialog.rs
+msgid "What Happens"
+msgstr "What Happens"
+
+#: src/ui/covers/dialog.rs
+msgid "A part of the text goes to OpenAI"
+msgstr "A part of the text goes to OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid ""
+"The title and your name are not sent: Stesura writes them on the picture"
+msgstr ""
+"The title and your name are not sent: Stesura writes them on the picture"
+
+#: src/ui/covers/dialog.rs
+msgid "OpenAI charges your account for each picture"
+msgstr "OpenAI charges your account for each picture"
+
+#: src/ui/covers/dialog.rs
+msgid "Stesura asks for one picture and only when you press Paint"
+msgstr "Stesura asks for one picture and only when you press Paint"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI cannot be reached. Check the connection and try again"
+msgstr "OpenAI cannot be reached. Check the connection and try again"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not accept this key"
+msgstr "OpenAI does not accept this key"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not let this account paint pictures. Its settings say why"
+msgstr "OpenAI does not let this account paint pictures. Its settings say why"
+
+#: src/ui/covers/failure.rs
+msgid "Your OpenAI account has no credit left"
+msgstr "Your OpenAI account has no credit left"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI is busy. Try again in a few minutes"
+msgstr "OpenAI is busy. Try again in a few minutes"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI declined to paint this story"
+msgstr "OpenAI declined to paint this story"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI could not paint the cover. Try again later"
+msgstr "OpenAI could not paint the cover. Try again later"
+
+#: src/ui/covers/key_store.rs
+msgid "OpenAI key of Stesura"
+msgstr "OpenAI key of Stesura"
+
+#: src/ui/covers/preferences.rs
+msgid "Remove Key"
+msgstr "Remove Key"
+
+#: src/ui/covers/preferences.rs
+msgid "In the keyring of this computer, never in the library"
+msgstr "In the keyring of this computer, never in the library"
+
+#: src/ui/covers/preferences.rs
+msgid "Key removed"
+msgstr "Key removed"
+
+#: src/ui/covers/preferences.rs
+msgid "The keyring did not remove the key"
+msgstr "The keyring did not remove the key"
+
 #: src/ui/darling_tools.rs
 msgid "Cut, not lost"
 msgstr "Cut, not lost"
@@ -1579,6 +1740,14 @@ msgid ""
 msgstr ""
 "The library settings file is damaged. Stesura is using default settings and "
 "will not change the file."
+
+#: src/ui/error_text.rs
+msgid ""
+"This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or "
+"WebP file of up to 32 MB. Nothing was changed."
+msgstr ""
+"This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or "
+"WebP file of up to 32 MB. Nothing was changed."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -2385,13 +2554,17 @@ msgstr[1] "{count} web page tags were left out"
 msgid ""
 "This file is damaged or is not a Final Draft document. Open it in Final "
 "Draft, save it as an FDX file and import it again."
-msgstr "This file is damaged or is not a Final Draft document. Open it in Final Draft, save it as an FDX file and import it again."
+msgstr ""
+"This file is damaged or is not a Final Draft document. Open it in Final "
+"Draft, save it as an FDX file and import it again."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid ""
 "This file is a screenplay. Turn on Screenplay in the features of the "
 "Preferences and import it again."
-msgstr "This file is a screenplay. Turn on Screenplay in the features of the Preferences and import it again."
+msgstr ""
+"This file is a screenplay. Turn on Screenplay in the features of the "
+"Preferences and import it again."
 
 #: src/ui/manuscript_import/refusal.rs
 msgid "“{file}” Cannot Be Imported"
@@ -2583,12 +2756,6 @@ msgstr[1] "about {count} words"
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
 msgstr "Choose the Folder “NEO Library”"
-
-#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
-msgstr "_Choose"
 
 #: src/ui/neo_import.rs
 msgid "Nothing to Import"
@@ -2860,7 +3027,9 @@ msgstr ""
 msgid ""
 "It is kept in the folder “imported” of the library. To write on it here, "
 "export it from NEO as Fountain and import that file."
-msgstr "It is kept in the folder “imported” of the library. To write on it here, export it from NEO as Fountain and import that file."
+msgstr ""
+"It is kept in the folder “imported” of the library. To write on it here, "
+"export it from NEO as Fountain and import that file."
 
 #: src/ui/neo_import/report_text.rs
 msgid ""
@@ -3249,10 +3418,6 @@ msgstr "Other Books"
 #: src/ui/paperback_words.rs
 msgid "Inside Pages"
 msgstr "Inside Pages"
-
-#: src/ui/paperback_words.rs
-msgid "Cover"
-msgstr "Cover"
 
 #: src/ui/paged.rs
 msgid "Continuous"
@@ -4366,9 +4531,34 @@ msgstr ""
 "provides a local book library and a continuous prose editor with automatic "
 "saving."
 
+#~ msgid "Drop one manuscript at a time"
+#~ msgstr "Drop one manuscript at a time"
+
+#~ msgid "Title"
+#~ msgstr "Title"
+
 #~ msgid ""
 #~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
 #~ "of the library."
 #~ msgstr ""
 #~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
 #~ "of the library."
+
+#~ msgctxt "button"
+#~ msgid "_Export…"
+#~ msgstr "_Export…"
+
+#~ msgid "Export to PDF"
+#~ msgstr "Export to PDF"
+
+#~ msgctxt "sprint"
+#~ msgid "Words"
+#~ msgstr "Words"
+
+#, fuzzy
+#~ msgctxt "goals"
+#~ msgid "Book"
+#~ msgstr "Book"
+
+#~ msgid "Chapter"
+#~ msgstr "Chapter"

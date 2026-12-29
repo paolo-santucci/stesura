@@ -12,7 +12,7 @@ use std::ops::Range;
 use gettextrs::gettext;
 use stesura_core::manuscript::{
     BlockKind, ChapterLayout, Footnote, InlineAtom, MarkRun, PageSketch, ParagraphStyle,
-    PlaceholderId, ScriptElement,
+    PlaceholderId, ProseSetting, ScriptElement,
 };
 use stesura_core::page_kind::ChapterKind;
 use stesura_core::page_style::initial;
@@ -38,12 +38,8 @@ const CELL: char = '\u{a0}';
 /// How the lines of a paragraph are set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Setting {
-    /// Justified, from the edge of the text.
-    Flush,
-    /// Justified, with the first line indented.
-    Indented,
-    /// In the middle, line by line: a dedication or an epigraph.
-    Centred,
+    /// A paragraph of prose.
+    Prose(ProseSetting),
     /// A line of verse.
     Verse,
     /// A line of a LitRPG box.
@@ -189,15 +185,19 @@ pub(super) fn paragraphs(
         scalars.by_ref().take(range.start - taken).for_each(drop);
         let text: String = scalars.by_ref().take(range.len()).collect();
         taken = range.end;
-        let setting = match block.kind {
-            BlockKind::Paragraph(_) if layout.kind.is_centred() => Setting::Centred,
-            BlockKind::Paragraph(ParagraphStyle::Script(element)) => Setting::Script(element),
-            BlockKind::Paragraph(ParagraphStyle::Body) if !block.opens_section => Setting::Indented,
-            BlockKind::Paragraph(_) => Setting::Flush,
-            BlockKind::StanzaLine { .. } => Setting::Verse,
-            BlockKind::BoxLine { first, last } => Setting::Litrpg { first, last },
-            BlockKind::SceneBreak => Setting::SceneBreak,
-            BlockKind::Kept => Setting::Kept,
+        let prose = layout.prose_setting(block);
+        let setting = match (prose, &block.kind) {
+            (Some(prose), _) => Setting::Prose(prose),
+            (None, BlockKind::StanzaLine { .. }) => Setting::Verse,
+            (None, BlockKind::BoxLine { first, last }) => Setting::Litrpg {
+                first: *first,
+                last: *last,
+            },
+            (None, BlockKind::SceneBreak) => Setting::SceneBreak,
+            (None, BlockKind::Paragraph(ParagraphStyle::Script(element))) => {
+                Setting::Script(*element)
+            }
+            (None, BlockKind::Paragraph(_) | BlockKind::Kept) => Setting::Kept,
         };
         let mut paragraph = Paragraph::plain(text, setting);
         while let Some((run, rest)) = marks.split_first() {
@@ -260,13 +260,19 @@ pub(super) fn paragraphs(
         // A section ends where one of its paragraphs does.
         let sketch = sketches.iter().find(|sketch| sketch.end == range.end);
         paragraph.sketch = sketch.map(Sketch::from).or(stand_in.map(Sketch::from));
-        let is_prose = matches!(block.kind, BlockKind::Paragraph(_));
-        if opens_story && is_prose && !paragraph.text.is_empty() {
+        if let Some(prose) = prose.filter(|_| opens_story && !paragraph.text.is_empty()) {
             opens_story = false;
-            paragraph.initial = initial_of(&paragraph);
-        }
-        if paragraph.initial.is_some() {
-            paragraph.setting = Setting::Flush;
+            // The lines beside an initial start at it: not where they stand in the
+            // middle or at the right.
+            if prose.alignment.takes_indent() {
+                paragraph.initial = initial_of(&paragraph);
+            }
+            if paragraph.initial.is_some() {
+                paragraph.setting = Setting::Prose(ProseSetting {
+                    is_indented: false,
+                    ..prose
+                });
+            }
         }
         found.push(paragraph);
     }
@@ -506,11 +512,18 @@ impl Display {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stesura_core::manuscript::{BlockLayout, Mark, MarkSet};
+    use stesura_core::manuscript::{Alignment, BlockLayout, Mark, MarkSet};
     use uuid::Uuid;
 
+    fn prose(is_indented: bool) -> Setting {
+        Setting::Prose(ProseSetting {
+            alignment: Alignment::Justify,
+            is_indented,
+        })
+    }
+
     fn plain(text: &str) -> Paragraph {
-        Paragraph::plain(text, Setting::Flush)
+        Paragraph::plain(text, prose(false))
     }
 
     fn chip(at: usize, reminder: &str) -> Chip {
@@ -630,6 +643,7 @@ mod tests {
             }
         });
         let layout = ChapterLayout {
+            alignment: Alignment::default(),
             chapter: Uuid::nil(),
             title: None,
             kind,
@@ -693,6 +707,7 @@ mod tests {
         };
         let strong = MarkSet::default().with(Mark::Strong);
         let layout = ChapterLayout {
+            alignment: Alignment::default(),
             chapter: Uuid::nil(),
             kind: ChapterKind::Chapter,
             title: None,
@@ -735,13 +750,39 @@ mod tests {
             found.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(),
             ["one", "", "twè \u{fffc}"]
         );
-        assert_eq!(found[0].setting, Setting::Flush);
-        assert_eq!(found[1].setting, Setting::Indented);
+        assert_eq!(found[0].setting, prose(false));
+        assert_eq!(found[1].setting, prose(true));
         assert_eq!(found[0].marks[0].range, 1..3);
         assert_eq!(found[2].marks[0].range, 0..2);
         assert_eq!(found[2].kept.first(), Some(&(2..3)));
         assert_eq!(found[2].chips, [chip(4, "x")]);
         assert_eq!(found[0].preedit, None);
         assert_eq!(found[1].preedit.as_ref().map(|p| p.at), Some(0));
+    }
+
+    #[test]
+    fn only_prose_that_starts_at_the_left_has_the_initial() {
+        let opening = |alignment| {
+            let layout = ChapterLayout {
+                alignment,
+                chapter: Uuid::nil(),
+                kind: ChapterKind::Chapter,
+                title: None,
+                text: "One".to_owned(),
+                blocks: vec![BlockLayout {
+                    kind: BlockKind::Paragraph(ParagraphStyle::Body),
+                    range: 0..3,
+                    opens_section: true,
+                }],
+                marks: Vec::new(),
+                kept_inlines: Vec::new(),
+                atoms: Vec::new(),
+            };
+            paragraphs(&layout, None, &[], None, &[])[0].initial
+        };
+        assert_eq!(opening(Alignment::Justify), Some(1));
+        assert_eq!(opening(Alignment::Left), Some(1));
+        assert_eq!(opening(Alignment::Center), None);
+        assert_eq!(opening(Alignment::Right), None);
     }
 }

@@ -1,7 +1,8 @@
 // The look of a printed book: one title page, a new page for each chapter. The
 // composition calls these functions, gives the size of the page and never sets a
 // style itself. The margins are the same for every size.
-// The body font is one of those Stesura carries. "Libertinus Serif" is part of the
+// The body font is one of those Stesura carries, or one the author chose among those
+// of the computer. "Libertinus Serif" is part of the
 // Typst binary, so every computer gives the same pages; it has the characters that
 // the body font does not, and other fonts have the rest.
 //
@@ -183,10 +184,26 @@
 // The text of a dedication or an epigraph.
 #let centred(body) = align(center, body)
 
-#let prose(body) = par(first-line-indent: (amount: 1.5em, all: true), body)
 // A word with a capital letter in a paperback: it is never divided.
 #let name(body) = text(hyphenate: false, body)
-#let flush(body) = par(first-line-indent: 0em, body)
+
+// Where the lines of a paragraph stand, by the word of the file format. "justify" is
+// what every paragraph has but those of a centred page.
+#let stand(to, body) = {
+  let edges = (left: left, center: center, right: right, justify: left)
+  set align(edges.at(to))
+  set par(justify: to == "justify")
+  body
+}
+
+#let prose(to: none, body) = {
+  let drawn = par(first-line-indent: (amount: 1.5em, all: true), body)
+  if to == none { drawn } else { stand(to, drawn) }
+}
+#let flush(to: none, body) = {
+  let drawn = par(first-line-indent: 0em, body)
+  if to == none { drawn } else { stand(to, drawn) }
+}
 
 // The first paragraph of a chapter, with a large initial of the font `family` as
 // high as three lines, which draws `overhang` past its width. `words` are the rest
@@ -194,10 +211,13 @@
 //
 // Typst does not let text flow around a shape, so the words that fit beside the
 // initial are counted: they make a paragraph of their own, whose lines but the
-// first are moved in by the room of the initial and whose last line is justified.
+// first are moved in by the room of the initial and whose last line is justified as the
+// others are.
 // The initial stands in the first line, so that a reader of the PDF finds it before
 // the word it begins.
-#let opening(family, overhang, initial, ..words) = context {
+#let opening(family, overhang, initial, to: "justify", ..words) = context {
+  // Given to each paragraph: a rule set here would not reach what is measured.
+  let is-justified = to == "justify"
   let words = words.pos()
   let width = text-width(page.width)
   let pitch = (line-top + leading).to-absolute()
@@ -209,11 +229,11 @@
   let size = (2 * pitch + cap) / measure(letter(100pt)).height * 100pt
   let room = measure(letter(size)).width + overhang.em * size + 0.35em.to-absolute()
   let lines-height = 3 * pitch - leading.to-absolute()
-  let beside(count) = par(first-line-indent: 0em, hanging-indent: room, {
+  let beside(count) = par(justify: is-justified, first-line-indent: 0em, hanging-indent: room, {
     box(width: room, height: 0pt, place(top, dy: -cap, letter(size)))
     // Without the last space, or the end of the line would not be justified.
     words.slice(0, count).enumerate().map(((i, word)) => if i + 1 < count { word.join() } else { word.first() }).join()
-    if count < words.len() { linebreak(justify: true) }
+    if count < words.len() { linebreak(justify: is-justified) }
   })
   let fits(count) = measure(beside(count), width: width).height < lines-height + 1pt
   // The most words that fit: those up to `least` do, those up to `most` do not. Three
@@ -224,7 +244,7 @@
     if fits(middle) { least = middle } else { most = middle }
   }
   block(breakable: false, width: 100%, height: lines-height, above: leading, below: leading, beside(least))
-  if least < words.len() { par(first-line-indent: 0em, words.slice(least).flatten().join()) }
+  if least < words.len() { par(justify: is-justified, first-line-indent: 0em, words.slice(least).flatten().join()) }
 }
 
 #let verse(..lines) = block(

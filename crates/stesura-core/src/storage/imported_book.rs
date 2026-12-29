@@ -132,6 +132,7 @@ impl Library {
                     restart_numbering_by_part: false,
                     author: author_name(author)?,
                     cover_seed: None,
+                    alignment: None,
                 },
                 chapters: pages.iter().map(entry).collect(),
             },

@@ -5,6 +5,9 @@ use gtk::glib;
 use std::fmt;
 use std::path::PathBuf;
 
+use super::interface_language;
+use super::look_store::device_settings;
+
 /// The gettext domain of the application catalogs.
 pub(crate) const TEXT_DOMAIN: &str = "stesura";
 
@@ -39,7 +42,11 @@ impl fmt::Display for I18nError {
     }
 }
 
-/// Sets the process locale from the environment, then binds [`TEXT_DOMAIN`] to
+/// Installed almost everywhere. Under the `C` locale there are no translations.
+const COMMON_LOCALE: &str = "en_US.UTF-8";
+
+/// Takes the language the author chose for the interface into use, sets the process
+/// locale from the environment, then binds [`TEXT_DOMAIN`] to
 /// `<directory of the executable>/../share/locale` with UTF-8 output, and
 /// returns that directory.
 ///
@@ -50,11 +57,33 @@ impl fmt::Display for I18nError {
 /// not installed; nothing is bound then. The other variants report an unknown
 /// executable path or a failed gettext binding call.
 pub(crate) fn init() -> Result<PathBuf, I18nError> {
+    let chosen = device_settings().interface_language();
+    // A damaged file must not stop the application; its language is that of the system.
+    let chosen = chosen.unwrap_or_else(|error| {
+        eprintln!("The language of the interface cannot be read: {error}");
+        None
+    });
+    let chosen = chosen.and_then(|tag| {
+        // SAFETY: as for setlocale below, this is the only thread.
+        unsafe { interface_language::take_into_use(&tag) }
+    });
     // SAFETY: setlocale mutates process-global locale state and reads the
     // environment unsynchronised. init is the first statement of main and
     // runs once, before GTK, GLib or any other thread starts and before any
     // signal handler exists; no other Stesura code calls setlocale.
     let locale = unsafe { gettextrs::setlocale(LocaleCategory::LcAll, "") };
+    let is_plain = |name: &[u8]| matches!(name, b"C" | b"POSIX") || name.starts_with(b"C.");
+    if let (Some(chosen), true) = (chosen, locale.as_deref().is_some_and(is_plain)) {
+        // The first of them that is installed; with neither, the words stay English.
+        for name in [chosen.as_str(), COMMON_LOCALE] {
+            // SAFETY: as above.
+            if unsafe { gettextrs::setlocale(LocaleCategory::LcMessages, name) }.is_some() {
+                // GTK would take the locale of the environment again when it starts.
+                gtk::disable_setlocale();
+                break;
+            }
+        }
+    }
     if locale.is_none() {
         return Err(I18nError::LocaleUnavailable);
     }

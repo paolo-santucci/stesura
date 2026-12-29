@@ -10,6 +10,7 @@ use crate::markdown::attributes::{classify, AttributeKind};
 use crate::markdown::{canonical_block, litrpg, opening_char, segments};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -84,16 +85,77 @@ pub enum LineEnding {
     Newline,
 }
 
+/// Where the lines of prose stand (EDT-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Alignment {
+    Left,
+    Center,
+    Right,
+    /// The prose of a book that says nothing.
+    #[default]
+    Justify,
+}
+
+impl Alignment {
+    /// Every alignment, in the order the author sees them.
+    pub const ALL: [Self; 4] = [Self::Left, Self::Center, Self::Right, Self::Justify];
+
+    /// The word of the alignment in the file format, in a stylesheet and in Typst.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+            Self::Justify => "justify",
+        }
+    }
+
+    /// The alignment `word` names, or `None` for another word.
+    #[must_use]
+    pub fn from_word(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|own| own.word() == word)
+    }
+
+    /// Whether the first line of a paragraph can be moved in: a centred line or one
+    /// that ends at the right edge has no indent.
+    #[must_use]
+    pub const fn takes_indent(self) -> bool {
+        matches!(self, Self::Left | Self::Justify)
+    }
+}
+
 /// Layout style of a paragraph (FR-01). Verse is not a paragraph style: a stanza
 /// is a [`Block::Verse`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParagraphStyle {
-    /// Ordinary body prose.
+    /// Ordinary body prose. It follows the alignment of the book.
     Body,
     /// Prose without first-line indent.
     Flush,
+    /// Body prose with an alignment of its own, whatever the book has (EDT-05).
+    Aligned(Alignment),
     /// A paragraph of a screenplay (SCR-02).
     Script(ScriptElement),
+}
+
+impl ParagraphStyle {
+    /// Where the lines of a paragraph of this style stand on a page of the kind
+    /// `page`, in a book whose prose is set as `book`.
+    ///
+    /// The choice for the book is about the prose of the story: flush paragraphs and
+    /// the special pages keep their own look (EDT-05).
+    #[must_use]
+    pub const fn alignment_on(self, page: ChapterKind, book: Alignment) -> Alignment {
+        match self {
+            Self::Aligned(own) => own,
+            _ if page.is_centred() => Alignment::Center,
+            Self::Body if page.tells_story() => book,
+            // One of a screenplay has the columns of its element instead.
+            Self::Body | Self::Flush | Self::Script(_) => Alignment::Justify,
+        }
+    }
 }
 
 /// Inline emphasis applied to a run of content (FR-02).
@@ -132,6 +194,11 @@ impl SpanAttributes {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// The alignment the list gives a paragraph when its span is around all of it.
+    fn alignment(&self) -> Option<Alignment> {
+        self.0.strip_prefix('.').and_then(Alignment::from_word)
     }
 }
 
@@ -252,6 +319,9 @@ pub struct Paragraph {
 impl Paragraph {
     /// Builds a paragraph, taking ownership of `content` only on success.
     ///
+    /// A body paragraph that is one span with an alignment is spelled as an aligned
+    /// paragraph, so that is what it becomes.
+    ///
     /// # Errors
     ///
     /// - [`Error::UnsupportedText`]: a `Text` or a placeholder reminder holds `'\n'`,
@@ -266,7 +336,23 @@ impl Paragraph {
     ///   source begins with a bracket (see [`Inline::Footnote`]).
     pub fn new(style: ParagraphStyle, content: Vec<Inline>) -> Result<Self> {
         validate_inlines(&content, &mut Vec::new(), false)?;
-        Ok(Self { style, content })
+        let own = match content.as_slice() {
+            [Inline::Span(attributes, _)] if style == ParagraphStyle::Body => {
+                attributes.alignment()
+            }
+            _ => None,
+        };
+        let Some(own) = own else {
+            return Ok(Self { style, content });
+        };
+        let words = content.into_iter().flat_map(|inline| match inline {
+            Inline::Span(_, words) => words,
+            other => vec![other],
+        });
+        Ok(Self {
+            style: ParagraphStyle::Aligned(own),
+            content: words.collect(),
+        })
     }
 
     /// The paragraph with another style and the same content.

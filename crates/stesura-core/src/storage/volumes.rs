@@ -231,6 +231,7 @@ impl Library {
                     restart_numbering_by_part: false,
                     author: super::book_details::author_name(name.author)?,
                     cover_seed: None,
+                    alignment: None,
                 },
                 chapters: FIRST_PAGES.map(page).to_vec(),
             },

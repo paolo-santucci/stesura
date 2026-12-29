@@ -199,6 +199,7 @@ mod tests {
                 restart_numbering_by_part: false,
                 author: None,
                 cover_seed: None,
+                alignment: None,
             },
             chapters: chapters
                 .iter()

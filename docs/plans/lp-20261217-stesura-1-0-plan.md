@@ -729,7 +729,7 @@ lanes: [13-A portals, 13-B onboarding, 13-C bookshelf, 13-D page kinds and Parts
 
 **Lanes** (outline): one lane per module, because modules do not depend on each other (MOD-04), in three waves, of which the owner chose the first:
 - **14-1**: Goals and Sprints (G-24), Focus Mode with typewriter scrolling (G-25), the rest of the Corkboard (G-27), Footnotes (built on 2026-12-27, mockup 35).
-- **14-2**: Poetry and Chapter Notes Pages (their switches were built on 2026-12-27; on in libraries that exist), Alignment and Other Fonts, LitRPG Boxes and Vim Keys (built on 2026-12-28), Read Aloud and Look Up.
+- **14-2**: Poetry and Chapter Notes Pages (their switches were built on 2026-12-27; on in libraries that exist), LitRPG Boxes and Vim Keys, Alignment and Other Fonts, Read Aloud and Look Up (all built on 2026-12-28).
 - **14-3**: Pen Names and Bound Shelves (several authors, Duplicate of LIB-04, Reshelve and binding; built on 2026-12-28); Covers, imported and painted, with the network permission (built on 2026-12-28).
 
 **Phase transition criteria**:
@@ -808,7 +808,7 @@ mockups: [77, 78, 79, 80, 81, 83]
 - **15-B — Manuscripts in**: DOCX, TXT and Markdown. The reading and the writing are built, see the checkpoint of 2026-12-27; Import Manuscript… is built, see that of 2026-12-28. Import Chapters…, with the module More Exports of 15-C, and the round trip with Word are built, see the last checkpoint of 2026-12-28.
 - **15-C — Books out**: EPUB, DOCX, Export Chapter… (G-28), and the module More Exports.
 - **15-D — Agents and printers** (after 15-C): Manuscript Format, Paperback for KDP, Email Draft to Myself. Built, see the last checkpoint of 2026-12-28.
-- **15-E — Languages and dictionaries** (closes last): 17 interface languages, Italian and English reviewed, the others declared as machine-assisted.
+- **15-E — Languages and dictionaries** (closes last): 17 interface languages, Italian and English reviewed, the others declared as machine-assisted. The choice of the language in Preferences is built, with Italian and English, see the checkpoint of 2026-12-28.
 
 **Phase transition criteria**:
 - [ ] MC-01 — IMP-01, IMP-02, IMP-04 and EXP-01 to EXP-08 pass their specification acceptance criteria on synthetic fixtures.

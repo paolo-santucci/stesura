@@ -8,9 +8,7 @@
 use super::edit::{build_inlines, Atom, Enclosing, Item, Wrapper};
 use super::footnote::FootnoteWords;
 use super::format::renested;
-use super::model::{
-    Inline, Mark, Paragraph, ParagraphStyle, PlaceholderId, SpanAttributes, UnknownInline, Verse,
-};
+use super::model::{Inline, Mark, Paragraph, ParagraphStyle, PlaceholderId, UnknownInline, Verse};
 use crate::Result;
 
 /// One place of a styled line.
@@ -67,25 +65,6 @@ pub(crate) fn paragraph(style: ParagraphStyle, line: Vec<Styled>) -> Result<Para
     Paragraph::new(style, inlines(line))
 }
 
-/// A paragraph whose whole text is in a span with `attributes`. An empty one has no
-/// span, because a span holds something.
-///
-/// # Errors
-/// As [`paragraph`].
-pub(crate) fn spanned_paragraph(
-    attributes: SpanAttributes,
-    line: Vec<Styled>,
-) -> Result<Paragraph> {
-    let content = inlines(line);
-    if content.is_empty() {
-        return Paragraph::new(ParagraphStyle::Body, content);
-    }
-    Paragraph::new(
-        ParagraphStyle::Body,
-        vec![Inline::Span(attributes, content)],
-    )
-}
-
 /// A stanza.
 ///
 /// # Errors
@@ -134,16 +113,5 @@ mod tests {
             source(paragraph(ParagraphStyle::Body, line).unwrap()),
             "*Uno* ***due* tre quattro** cinque"
         );
-    }
-
-    #[test]
-    fn a_span_goes_around_the_whole_paragraph() {
-        let center = || SpanAttributes::new(".center".into()).unwrap();
-        let line = [styled("Uno ", &[]), styled("due", &[Mark::Strong])].concat();
-        assert_eq!(
-            source(spanned_paragraph(center(), line).unwrap()),
-            "[Uno **due**]{.center}"
-        );
-        assert_eq!(source(spanned_paragraph(center(), vec![]).unwrap()), "");
     }
 }

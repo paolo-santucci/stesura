@@ -37,7 +37,9 @@ impl Composition {
             language_arguments(&publication.language),
         ));
         match short_story.and_then(|index| publication.manuscript.chapters().get(index)) {
-            Some(story) => composition.body(story.body(), DropCap::Off),
+            Some(story) => {
+                composition.body(story, publication.manuscript.alignment(), DropCap::Off);
+            }
             None => composition.pages(&publication, false, |_, kind| is_kept(kind)),
         }
         if let Some(end) = &manuscript.end {

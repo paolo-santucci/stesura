@@ -233,8 +233,7 @@ bold, is refused rather than rewritten.
 
 ### Footnotes, alignment and LitRPG boxes
 
-These three have their final spelling. Stesura writes and lays out footnotes and boxes;
-alignment comes with a later feature of Milestone 14.
+These three have their final spelling, and Stesura writes and lays out all of them.
 
 | Element | Written as |
 |---|---|
@@ -260,8 +259,7 @@ alignment comes with a later feature of Milestone 14.
   attributes or a longer fence than it needs, is kept as text Stesura does not
   understand.
 
-Until its feature comes Stesura keeps the marks of an aligned paragraph byte for byte, and
-its text can be edited. Every other fenced code block
+Every other fenced code block
 (three or more backticks or tildes, closed by a line of at least as many), is one piece
 that Stesura shows read-only: its blank lines do not divide it, and nothing in it is read
 as prose, a break or a marker. A fence that is never closed is text, as in Pandoc. An edit

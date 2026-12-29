@@ -9,10 +9,10 @@
 use super::identity::Identities;
 use super::markup::{Look, Marks, Page, Run, Script, SourceParagraph};
 use crate::document::model::{
-    Block, Body, Inline, LineEnding, LitrpgBox, Mark, ParagraphStyle, PlaceholderId, SectionId,
-    SectionMark, SpanAttributes,
+    Alignment, Block, Body, Inline, LineEnding, LitrpgBox, Mark, ParagraphStyle, PlaceholderId,
+    SectionId, SectionMark,
 };
-use crate::document::styled::{paragraph, spanned_paragraph, stanza, Glyph, Styled};
+use crate::document::styled::{paragraph, stanza, Glyph, Styled};
 use crate::document::SectionNote;
 use crate::markdown::{footnote_source, parse_body, parse_item_body, serialise_body};
 use std::collections::{BTreeMap, BTreeSet};
@@ -318,15 +318,12 @@ impl Writer<'_> {
             return;
         }
         for (index, line) in self.lines(source).into_iter().enumerate() {
-            let align = source.align.map(|align| format!(".{align}"));
-            let built = match align.and_then(SpanAttributes::new) {
-                Some(attributes) => spanned_paragraph(attributes, line),
-                None if index > 0 || source.look == Look::Flush => {
-                    paragraph(ParagraphStyle::Flush, line)
-                }
-                None => paragraph(ParagraphStyle::Body, line),
+            let style = match source.align.and_then(Alignment::from_word) {
+                Some(alignment) => ParagraphStyle::Aligned(alignment),
+                None if index > 0 || source.look == Look::Flush => ParagraphStyle::Flush,
+                None => ParagraphStyle::Body,
             };
-            match built {
+            match paragraph(style, line) {
                 Ok(paragraph) => blocks.push(Block::Paragraph(paragraph)),
                 Err(_) => self.exact = false,
             }

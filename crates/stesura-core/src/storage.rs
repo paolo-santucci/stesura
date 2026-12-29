@@ -35,6 +35,7 @@ mod export_file;
 mod fixture;
 mod goals_file;
 mod imported_book;
+mod interface_file;
 mod item_file;
 mod item_headers;
 mod items;
@@ -57,6 +58,8 @@ mod settled_features;
 mod shelf_zoom;
 mod shelves_file;
 mod snapshots;
+#[cfg(feature = "read-aloud")]
+mod speech_file;
 mod spelling_file;
 mod start_file;
 mod structural_command;
@@ -99,6 +102,8 @@ pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub(crate) use snapshots::ImportedSnapshot;
 pub use snapshots::{Snapshot, SnapshotId, SnapshotInfo, SnapshotKind, SnapshotList};
+#[cfg(feature = "read-aloud")]
+pub use speech_file::SpeechSettings;
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;
@@ -315,6 +320,7 @@ impl Library {
                 restart_numbering_by_part: false,
                 author: None,
                 cover_seed: None,
+                alignment: None,
             },
             chapters: vec![Chapter {
                 id: chapter_id,

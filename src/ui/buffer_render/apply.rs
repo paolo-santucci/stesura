@@ -18,7 +18,8 @@
 use super::super::chapter_registry::{ChapterRegistry, ChapterView};
 use super::super::format_tags::{
     tag_spans, BOLD, CENTRED, CHAPTER_GAP, FLUSH, INDENT, INDENT_NONE, ITALIC, KEPT_INLINE, LITRPG,
-    LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, SCENE_BREAK, STRIKE, UNDERLINE,
+    LITRPG_END, LITRPG_FIRST, LITRPG_LAST, LITRPG_TOP, POETRY, RAGGED, RIGHT, SCENE_BREAK, STRIKE,
+    UNDERLINE,
 };
 use super::{chapter_pieces, insert_pieces, Piece};
 use gtk::prelude::*;
@@ -35,8 +36,10 @@ const REVEAL_MARK: &str = "stesura-reveal";
 
 /// Tags that follow the layout of a chapter and are therefore cleared and
 /// applied again when a chapter is retagged.
-const LAYOUT_TAGS: [&str; 17] = [
+const LAYOUT_TAGS: [&str; 19] = [
     CENTRED,
+    RIGHT,
+    RAGGED,
     INDENT_NONE,
     INDENT,
     FLUSH,
@@ -57,11 +60,13 @@ const LAYOUT_TAGS: [&str; 17] = [
 
 /// Tags of whole paragraphs: their range includes the separator the paragraph
 /// owns.
-const PARAGRAPH_TAGS: [&str; 11] = [
+const PARAGRAPH_TAGS: [&str; 13] = [
     INDENT_NONE,
     INDENT,
     FLUSH,
     CENTRED,
+    RIGHT,
+    RAGGED,
     POETRY,
     LITRPG,
     LITRPG_FIRST,
@@ -461,6 +466,7 @@ fn write_ops(
                                 head: gtk::Label::new(layout.title.as_deref()),
                                 title: layout.title.clone(),
                                 kind: layout.kind,
+                                alignment: layout.alignment,
                             },
                         ));
                     }
@@ -508,12 +514,14 @@ fn finish(
             buffer.delete_mark(mark);
         }
     }
-    // A page that became one of another kind keeps its text and is set anew.
+    // A page that became one of another kind keeps its text and is set anew, as every
+    // page is when the prose of the book stands elsewhere.
     let mut written: Vec<Uuid> = Vec::new();
     for layout in request.layouts {
         if let Some(view) = reg.view_mut(layout.chapter) {
-            if view.kind != layout.kind {
+            if view.kind != layout.kind || view.alignment != layout.alignment {
                 view.kind = layout.kind;
+                view.alignment = layout.alignment;
                 written.push(layout.chapter);
             }
             if view.title != layout.title {
@@ -990,6 +998,7 @@ pub(super) mod tests {
                     head: gtk::Label::new(None),
                     title: None,
                     kind: chapter.kind(),
+                    alignment: Default::default(),
                 },
             );
         }

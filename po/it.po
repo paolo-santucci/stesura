@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 23:25+0000\n"
+"POT-Creation-Date: 2026-12-29 06:50+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -12,6 +12,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Alignment and Other Fonts"
+msgstr "Allineamento e altri caratteri"
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Text to the left, centered or to the right, and any installed font"
+msgstr "Testo a sinistra, al centro o a destra, e ogni carattere installato"
 
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "Chapter Notes Pages"
@@ -104,6 +112,14 @@ msgstr "Poesia"
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
 
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Read Aloud and Look Up"
+msgstr "Lettura ad alta voce e dizionario"
+
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Listen to your text, and look up a word in a dictionary"
+msgstr "Ascolta il tuo testo e cerca una parola in un dizionario"
+
 #: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
 #: src/ui/screenplay.rs
 msgid "Screenplay"
@@ -163,6 +179,10 @@ msgstr "Ripeti"
 #: src/ui/accelerators.rs
 msgid "Find and Replace"
 msgstr "Trova e sostituisci"
+
+#: src/ui/accelerators.rs
+msgid "New Poetry Paragraph"
+msgstr "Nuovo paragrafo di poesia"
 
 #: src/ui/accelerators.rs
 msgid "Check Spelling"
@@ -351,6 +371,46 @@ msgstr "Informazioni su Stesura"
 #: src/ui/accelerators.rs src/ui/window.rs
 msgid "Back to the library"
 msgstr "Torna alla libreria"
+
+#: src/ui/alignment.rs
+msgid "Left"
+msgstr "A sinistra"
+
+#: src/ui/alignment.rs
+msgid "Center"
+msgstr "Al centro"
+
+#: src/ui/alignment.rs
+msgid "Right"
+msgstr "A destra"
+
+#: src/ui/alignment.rs
+msgid "Justify"
+msgstr "Giustificato"
+
+#: src/ui/alignment.rs
+msgid "Align Paragraph"
+msgstr "Allinea il paragrafo"
+
+#: src/ui/alignment.rs
+msgid "Align All Prose"
+msgstr "Allinea tutta la prosa"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned left"
+msgstr "Tutta la prosa è allineata a sinistra"
+
+#: src/ui/alignment.rs
+msgid "All prose centered"
+msgstr "Tutta la prosa è centrata"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned right"
+msgstr "Tutta la prosa è allineata a destra"
+
+#: src/ui/alignment.rs
+msgid "All prose justified"
+msgstr "Tutta la prosa è giustificata"
 
 #: src/ui/app_actions.rs
 msgid "Leave Fullscreen"
@@ -626,6 +686,7 @@ msgid "Author"
 msgstr "Autore"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+#: src/ui/preferences/interface_group.rs src/ui/smoke/spelling.rs
 msgid "Language"
 msgstr "Lingua"
 
@@ -2246,6 +2307,154 @@ msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Capitolo"
 
+#: src/ui/language_name.rs
+msgid "Arabic"
+msgstr "Arabo"
+
+#: src/ui/language_name.rs
+msgid "Bulgarian"
+msgstr "Bulgaro"
+
+#: src/ui/language_name.rs
+msgid "Catalan"
+msgstr "Catalano"
+
+#: src/ui/language_name.rs
+msgid "Czech"
+msgstr "Ceco"
+
+#: src/ui/language_name.rs
+msgid "Danish"
+msgstr "Danese"
+
+#: src/ui/language_name.rs
+msgid "German"
+msgstr "Tedesco"
+
+#: src/ui/language_name.rs
+msgid "Greek"
+msgstr "Greco"
+
+#: src/ui/language_name.rs
+msgid "English"
+msgstr "Inglese"
+
+#: src/ui/language_name.rs
+msgid "Spanish"
+msgstr "Spagnolo"
+
+#: src/ui/language_name.rs
+msgid "Estonian"
+msgstr "Estone"
+
+#: src/ui/language_name.rs
+msgid "Basque"
+msgstr "Basco"
+
+#: src/ui/language_name.rs
+msgid "Finnish"
+msgstr "Finlandese"
+
+#: src/ui/language_name.rs
+msgid "French"
+msgstr "Francese"
+
+#: src/ui/language_name.rs
+msgid "Galician"
+msgstr "Galiziano"
+
+#: src/ui/language_name.rs
+msgid "Hebrew"
+msgstr "Ebraico"
+
+#: src/ui/language_name.rs
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/ui/language_name.rs
+msgid "Croatian"
+msgstr "Croato"
+
+#: src/ui/language_name.rs
+msgid "Hungarian"
+msgstr "Ungherese"
+
+#: src/ui/language_name.rs src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: src/ui/language_name.rs
+msgid "Japanese"
+msgstr "Giapponese"
+
+#: src/ui/language_name.rs
+msgid "Korean"
+msgstr "Coreano"
+
+#: src/ui/language_name.rs
+msgid "Lithuanian"
+msgstr "Lituano"
+
+#: src/ui/language_name.rs
+msgid "Latvian"
+msgstr "Lettone"
+
+#: src/ui/language_name.rs
+msgid "Norwegian"
+msgstr "Norvegese"
+
+#: src/ui/language_name.rs
+msgid "Dutch"
+msgstr "Olandese"
+
+#: src/ui/language_name.rs
+msgid "Polish"
+msgstr "Polacco"
+
+#: src/ui/language_name.rs
+msgid "Portuguese"
+msgstr "Portoghese"
+
+#: src/ui/language_name.rs
+msgid "Romanian"
+msgstr "Rumeno"
+
+#: src/ui/language_name.rs
+msgid "Russian"
+msgstr "Russo"
+
+#: src/ui/language_name.rs
+msgid "Slovak"
+msgstr "Slovacco"
+
+#: src/ui/language_name.rs
+msgid "Slovenian"
+msgstr "Sloveno"
+
+#: src/ui/language_name.rs
+msgid "Serbian"
+msgstr "Serbo"
+
+#: src/ui/language_name.rs
+msgid "Swedish"
+msgstr "Svedese"
+
+#: src/ui/language_name.rs
+msgid "Turkish"
+msgstr "Turco"
+
+#: src/ui/language_name.rs
+msgid "Ukrainian"
+msgstr "Ucraino"
+
+#: src/ui/language_name.rs
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+#: src/ui/language_name.rs
+msgid "Chinese"
+msgstr "Cinese"
+
 #: src/ui/library_dir.rs
 msgid ""
 "Usage: stesura [--library-dir DIR | --smoke [--expect-locale it] | --check-"
@@ -3581,6 +3790,22 @@ msgstr "Ancora nessuno"
 msgid "Choose the Backup Folder"
 msgstr "Scegli la cartella dei backup"
 
+#: src/ui/preferences/body_font_row.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr "Carattere del testo"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Other Font…"
+msgstr "Altro carattere…"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Installed on this computer"
+msgstr "Installato su questo computer"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Not installed on this computer"
+msgstr "Non installato su questo computer"
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr "Funzionalità opzionali"
@@ -3588,10 +3813,6 @@ msgstr "Funzionalità opzionali"
 #: src/ui/preferences/features_page.rs
 msgid "Features"
 msgstr "Funzionalità"
-
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
-msgstr "Italiano"
 
 #: src/ui/preferences/general_page.rs
 msgid "English (US)"
@@ -3609,9 +3830,9 @@ msgstr "Inglese (Canada)"
 msgid "English (Australia)"
 msgstr "Inglese (Australia)"
 
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
-msgstr "Quella del libro"
+#: src/ui/preferences/general_page.rs src/ui/preferences/reading_groups.rs
+msgid "As in the Book"
+msgstr "Come nel libro"
 
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
@@ -3620,23 +3841,6 @@ msgstr "Ortografia"
 #: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
 msgid "General"
 msgstr "Generale"
-
-#: src/ui/preferences/general_page.rs
-msgctxt "interface size"
-msgid "{percent} %"
-msgstr "{percent} %"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface Size"
-msgstr "Dimensione dell’interfaccia"
-
-#: src/ui/preferences/general_page.rs
-msgid "On top of the text size of the system"
-msgstr "In aggiunta alla dimensione del testo del sistema"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface"
-msgstr "Interfaccia"
 
 #: src/ui/preferences/general_page.rs
 msgid "Change…"
@@ -3654,9 +3858,26 @@ msgstr "Comincia i nuovi libri dalla scaletta"
 msgid "Otherwise a new book opens on its first page"
 msgstr "Altrimenti un nuovo libro si apre sulla prima pagina"
 
-#: src/ui/preferences/page_page.rs
+#: src/ui/preferences/interface_group.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface Size"
+msgstr "Dimensione dell’interfaccia"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface"
+msgstr "Interfaccia"
+
+#: src/ui/preferences/interface_group.rs src/ui/preferences/page_page.rs
 msgid "Follow System"
 msgstr "Segui il sistema"
+
+#: src/ui/preferences/interface_group.rs
+msgid "A new language appears when you start Stesura again"
+msgstr "Una nuova lingua appare al prossimo avvio di Stesura"
 
 #: src/ui/preferences/page_page.rs
 msgctxt "page profile"
@@ -3746,10 +3967,6 @@ msgstr "Profilo"
 #: src/ui/preferences/page_page.rs
 msgid "Follows the system style unless you choose one"
 msgstr "Segue lo stile del sistema finché non ne scegli uno"
-
-#: src/ui/preferences/page_page.rs src/ui/welcome.rs
-msgid "Body Font"
-msgstr "Carattere del testo"
 
 #: src/ui/preferences/page_page.rs src/ui/welcome.rs
 msgid "Drop Cap"
@@ -3843,6 +4060,55 @@ msgstr "Formato della pagina"
 msgid "For single and facing pages, the preview and the PDF"
 msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
 
+#: src/ui/preferences/reading_groups.rs src/ui/read_aloud.rs
+msgid "Reading Aloud"
+msgstr "Lettura ad alta voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Look Up"
+msgstr "Cerca nel dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Slower"
+msgstr "Più lenta"
+
+#: src/ui/preferences/reading_groups.rs
+msgctxt "reading speed"
+msgid "Normal"
+msgstr "Normale"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Faster"
+msgstr "Più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Fastest"
+msgstr "La più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Speed"
+msgstr "Velocità"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Dictionary"
+msgstr "Dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Opens in your browser, in the language of the book"
+msgstr "Si apre nel browser, nella lingua del libro"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Voice"
+msgstr "Voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "The voices installed on this computer"
+msgstr "Le voci installate su questo computer"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "No voices on this computer"
+msgstr "Nessuna voce su questo computer"
+
 #: src/ui/preferences/shortcuts_page.rs
 msgid "Shortcuts"
 msgstr "Scorciatoie"
@@ -3888,6 +4154,35 @@ msgstr "Composizione delle pagine…"
 msgctxt "corner status"
 msgid "{mode} · {status}"
 msgstr "{mode} · {status}"
+
+#: src/ui/read_aloud.rs src/ui/read_aloud/stop_bar.rs
+msgctxt "reading aloud"
+msgid "Stop"
+msgstr "Interrompi"
+
+#: src/ui/read_aloud.rs
+msgid "Look Up “{word}”"
+msgstr "Cerca «{word}» nel dizionario"
+
+#: src/ui/read_aloud.rs
+msgid "Read Aloud From Here"
+msgstr "Leggi ad alta voce da qui"
+
+#: src/ui/read_aloud.rs
+msgid "No voice for {language} on this computer"
+msgstr "{language}: nessuna voce su questo computer"
+
+#: src/ui/read_aloud.rs
+msgid "The voice stopped answering"
+msgstr "La voce non risponde più"
+
+#: src/ui/read_aloud/look_up.rs
+msgid "The dictionary could not be opened in a browser"
+msgstr "Impossibile aprire il dizionario in un browser"
+
+#: src/ui/read_aloud/stop_bar.rs
+msgid "Reading aloud"
+msgstr "Lettura in corso"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
@@ -4590,6 +4885,12 @@ msgstr ""
 "Stesura è un'applicazione di scrittura nativa per GNOME. Questa versione di "
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
+
+#~ msgid "Same as the Book"
+#~ msgstr "Quella del libro"
+
+#~ msgid "On top of the text size of the system"
+#~ msgstr "In aggiunta alla dimensione del testo del sistema"
 
 #~ msgid "Drop one manuscript at a time"
 #~ msgstr "Trascina un manoscritto alla volta"

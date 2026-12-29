@@ -38,6 +38,9 @@ FORMATS = (
      "432 x 648 pts", ("StesuraQuattro", "TeXGyreChorus")),
     ('schema_version = 1\nbody_font = "source-serif"\ndrop_cap = "off"\n',
      "382.677 x 609.449 pts", ("SourceSerif4",)),
+    # A font of the computer, which Stesura does not carry.
+    ('schema_version = 1\nbody_font = "installed:Liberation Sans"\ndrop_cap = "off"\n',
+     "382.677 x 609.449 pts", ("LiberationSans",)),
 )
 PPI = 144
 # A page is compared as a grid of cells this many pixels wide, by their mean grey.

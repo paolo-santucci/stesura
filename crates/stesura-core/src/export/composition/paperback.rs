@@ -73,9 +73,10 @@ impl Composition {
         let lines: Vec<String> = book.copyright.iter().map(|line| literal(line)).collect();
         self.source
             .push_str(&format!("\n#copyright-page({})[\n", lines.join(", ")));
-        for page in book.publication.manuscript.chapters() {
+        let manuscript = &book.publication.manuscript;
+        for page in manuscript.chapters() {
             if page.kind() == ChapterKind::Copyright {
-                self.body(page.body(), DropCap::Off);
+                self.body(page, manuscript.alignment(), DropCap::Off);
             }
         }
         self.source.push_str("]\n");

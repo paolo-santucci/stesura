@@ -12,7 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use stesura_core::editing_session::{ChangeReport, SpanMap, SpanStep};
-use stesura_core::manuscript::{count_words, Manuscript};
+use stesura_core::manuscript::{count_words, Alignment, Manuscript};
 use stesura_core::page_kind::ChapterKind;
 use stesura_core::{Error, Result};
 use uuid::Uuid;
@@ -191,6 +191,8 @@ pub(super) struct ChapterView {
     pub(super) title: Option<String>,
     /// The kind whose look the text has in the buffer.
     pub(super) kind: ChapterKind,
+    /// Where the prose of the book stood when the tags were set.
+    pub(super) alignment: Alignment,
 }
 
 /// The tally and the view state of every chapter, keyed by chapter UUID. There

@@ -134,7 +134,7 @@ impl EditingSession {
 }
 
 /// The line of the chapter that holds `at`.
-fn line_at(blocks: &[BlockLayout], at: Position) -> Result<&BlockLayout> {
+pub(super) fn line_at(blocks: &[BlockLayout], at: Position) -> Result<&BlockLayout> {
     // The blocks are in order and one separator apart, so the first one that ends at
     // or after the offset holds it.
     blocks

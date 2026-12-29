@@ -6,6 +6,8 @@
 use crate::{Error, Result};
 use std::collections::{BTreeMap, HashSet};
 
+#[cfg(feature = "alignment-fonts")]
+mod alignment_fonts;
 #[cfg(feature = "cards")]
 mod cards;
 #[cfg(feature = "chapter-notes")]
@@ -30,6 +32,8 @@ mod page_views;
 mod pen_names;
 #[cfg(feature = "poetry")]
 mod poetry;
+#[cfg(feature = "read-aloud")]
+mod read_aloud;
 #[cfg(feature = "screenplay")]
 mod screenplay;
 #[cfg(feature = "vim-keys")]
@@ -44,6 +48,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     footnotes::DESCRIPTOR,
     #[cfg(feature = "poetry")]
     poetry::DESCRIPTOR,
+    #[cfg(feature = "alignment-fonts")]
+    alignment_fonts::DESCRIPTOR,
     #[cfg(feature = "goals")]
     goals::DESCRIPTOR,
     #[cfg(feature = "page-views")]
@@ -58,6 +64,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     screenplay::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
     litrpg::DESCRIPTOR,
+    #[cfg(feature = "read-aloud")]
+    read_aloud::DESCRIPTOR,
     #[cfg(feature = "pen-names")]
     pen_names::DESCRIPTOR,
     #[cfg(feature = "vim-keys")]
@@ -69,6 +77,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 /// Marks a msgid for the template of the catalogs (`po/update-pot.sh`). The core
 /// does not translate; the Features page looks the msgid up.
 #[cfg(any(
+    feature = "alignment-fonts",
     feature = "chapter-notes",
     feature = "covers",
     feature = "focus-mode",
@@ -79,6 +88,7 @@ const COMPILED: &[FeatureDescriptor] = &[
     feature = "page-views",
     feature = "pen-names",
     feature = "poetry",
+    feature = "read-aloud",
     feature = "screenplay",
     feature = "vim-keys"
 ))]
@@ -355,6 +365,7 @@ mod tests {
     }
 
     #[cfg(not(any(
+        feature = "alignment-fonts",
         feature = "cards",
         feature = "chapter-notes",
         feature = "covers",
@@ -367,6 +378,7 @@ mod tests {
         feature = "page-views",
         feature = "pen-names",
         feature = "poetry",
+        feature = "read-aloud",
         feature = "screenplay",
         feature = "vim-keys"
     )))]
@@ -391,6 +403,7 @@ mod tests {
             ("chapter-notes", cfg!(feature = "chapter-notes")),
             ("footnotes", cfg!(feature = "footnotes")),
             ("poetry", cfg!(feature = "poetry")),
+            ("alignment-fonts", cfg!(feature = "alignment-fonts")),
             ("goals", cfg!(feature = "goals")),
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
@@ -398,6 +411,7 @@ mod tests {
             ("covers", cfg!(feature = "covers")),
             ("screenplay", cfg!(feature = "screenplay")),
             ("litrpg", cfg!(feature = "litrpg")),
+            ("read-aloud", cfg!(feature = "read-aloud")),
             ("pen-names", cfg!(feature = "pen-names")),
             ("vim-keys", cfg!(feature = "vim-keys")),
             ("fixture", cfg!(feature = "fixture")),

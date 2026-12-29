@@ -66,8 +66,13 @@
 #let centred(body) = align(center, body)
 
 // Every paragraph is moved in, the first one too.
-#let prose(body) = par(first-line-indent: (amount: indent, all: true), body)
-#let flush(body) = prose(body)
+// A paragraph the author set apart has its place by the word of the file format. The
+// others are ragged, as the format wants.
+#let prose(to: none, body) = par(first-line-indent: (amount: indent, all: true), body)
+#let flush(to: none, body) = {
+  let edges = (center: center, right: right)
+  if to != none and to in edges { align(edges.at(to), par(first-line-indent: 0em, body)) } else { prose(body) }
+}
 
 #let verse(..lines) = block(
   inset: (x: indent), above: pitch + leading, below: pitch + leading,

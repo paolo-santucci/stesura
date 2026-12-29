@@ -6,8 +6,8 @@
 //! pass, O(chapter), and never edits it.
 
 use super::Manuscript;
+pub use crate::document::model::{Alignment, Mark, ParagraphStyle, ScriptElement, TitleField};
 use crate::document::model::{Block, Inline, PlaceholderId};
-pub use crate::document::model::{Mark, ParagraphStyle, ScriptElement, TitleField};
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use std::ops::Range;
@@ -135,6 +135,8 @@ pub struct ChapterLayout {
     pub title: Option<String>,
     /// What the page is in the book.
     pub kind: ChapterKind,
+    /// Where the prose of the book stands.
+    pub alignment: Alignment,
     /// The chapter's visible text; equal to its span of the projection.
     pub text: String,
     /// The blocks in order; a stanza and a box contribute one entry per line.
@@ -145,6 +147,36 @@ pub struct ChapterLayout {
     pub kept_inlines: Vec<Range<usize>>,
     /// The placeholders, anchors and footnotes in order.
     pub atoms: Vec<InlineAtom>,
+}
+
+/// How the lines of a paragraph are set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProseSetting {
+    /// Where the lines stand.
+    pub alignment: Alignment,
+    /// Whether the first line is moved in.
+    pub is_indented: bool,
+}
+
+impl ChapterLayout {
+    /// How `block`, one of the blocks of this layout, is set; `None` when it is not a
+    /// paragraph of prose.
+    #[must_use]
+    pub fn prose_setting(&self, block: &BlockLayout) -> Option<ProseSetting> {
+        let BlockKind::Paragraph(style) = block.kind else {
+            return None;
+        };
+        if matches!(style, ParagraphStyle::Script(_)) {
+            return None;
+        }
+        let alignment = style.alignment_on(self.kind, self.alignment);
+        Some(ProseSetting {
+            alignment,
+            is_indented: style != ParagraphStyle::Flush
+                && !block.opens_section
+                && alignment.takes_indent(),
+        })
+    }
 }
 
 /// State of the single walk over a chapter.
@@ -303,6 +335,7 @@ impl Manuscript {
             chapter,
             title: document.title().map(str::to_owned),
             kind: document.kind(),
+            alignment: self.alignment(),
             text: document.body().visible_text(),
             blocks,
             marks: walk.marks,

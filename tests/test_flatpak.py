@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_ID = "io.github.paolosantucci.Stesura"
 # The optional modules of a shipped build, each off until the author turns it on
 # (FR-20). The test-only fixture is never one of them.
-SHIPPED_FEATURES = "cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys"
+SHIPPED_FEATURES = "alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys"
 RELEASE_BUILD = f"cargo build --frozen --release --features {SHIPPED_FEATURES}"
 RELEASE_INSTALL = "sh data/install.sh target/release/stesura /app"
 PINNED_BUILD_COMMANDS = [
@@ -69,6 +69,8 @@ class FlatpakTests(unittest.TestCase):
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
             "--share=network",
             "--filesystem=xdg-documents/Stesura:create",
+            # The socket of the speech service of the computer (LNG-07).
+            "--filesystem=xdg-run/speech-dispatcher:ro",
         })
 
     def test_runtime_version(self):
@@ -90,6 +92,8 @@ class FlatpakTests(unittest.TestCase):
             "--socket=wayland", "--socket=fallback-x11", "--share=ipc",
             "--share=network",
             "--filesystem=xdg-documents/Stesura:create",
+            # The socket of the speech service of the computer (LNG-07).
+            "--filesystem=xdg-run/speech-dispatcher:ro",
         ])
 
     def test_build_commands_are_pinned(self):

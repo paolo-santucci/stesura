@@ -38,6 +38,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::footnotes::UI,
     #[cfg(feature = "poetry")]
     super::poetry::UI,
+    #[cfg(feature = "alignment-fonts")]
+    super::alignment::UI,
     #[cfg(feature = "goals")]
     super::goals::UI,
     #[cfg(feature = "litrpg")]
@@ -50,6 +52,8 @@ pub(super) const MODULES: &[ModuleUi] = &[
     super::focus_mode::UI,
     #[cfg(feature = "more-exports")]
     super::more_exports::UI,
+    #[cfg(feature = "read-aloud")]
+    super::read_aloud::UI,
     #[cfg(feature = "vim-keys")]
     super::vim_keys::UI,
     #[cfg(feature = "fixture")]

@@ -123,6 +123,15 @@ pub(super) const SHORTCUTS: &[ShortcutEntry] = &[
         section: Section::Editing,
         overrides_text_view: false,
     },
+    // The module Poetry adds the action; without it the key does nothing (EDT-03).
+    ShortcutEntry {
+        action: "win.poetry-paragraph",
+        accelerators: &["<Primary><Shift>Return", "<Primary><Shift>KP_Enter"],
+        scope: Scope::Window,
+        label: || gettext("New Poetry Paragraph"),
+        section: Section::Editing,
+        overrides_text_view: false,
+    },
     ShortcutEntry {
         action: "win.check-spelling",
         // F7 beside the key of LNG-03: on many layouts, the Italian one among
@@ -802,6 +811,7 @@ mod tests {
             "win.split-chapter",
             "win.merge-previous",
             "win.delete-chapter",
+            "win.poetry-paragraph",
             "win.toggle-book-pane",
             "win.toggle-margin-pane",
             "win.placeholder",

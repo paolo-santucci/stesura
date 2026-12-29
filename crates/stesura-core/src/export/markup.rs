@@ -15,10 +15,11 @@ h1, h2, h3 { text-align: center; font-weight: normal; line-height: 1.3; margin: 
 .number { font-size: 0.7em; letter-spacing: 0.12em; text-transform: uppercase; }
 p { margin: 0; text-align: justify; text-indent: 1.5em; hyphens: auto; -webkit-hyphens: auto; }
 p.flush { text-indent: 0; }
+.centred p { text-align: center; text-indent: 0; }
 p.left { text-align: left; }
 p.center { text-align: center; }
 p.right { text-align: right; }
-.centred p { text-align: center; text-indent: 0; }
+p.justify { text-align: justify; }
 p.scene-break { margin: 1.5em 0; text-align: center; text-indent: 0; }
 p.verse, p.kept { margin: 1.4em 2.5em; text-align: left; text-indent: 0; hyphens: none; -webkit-hyphens: none; }
 p.kept { margin-left: 0; margin-right: 0; }
@@ -121,6 +122,7 @@ fn piece(dialect: Dialect, piece: &Piece, notes: &mut String) -> String {
             is_indented,
             alignment,
             runs,
+            ..
         } => {
             let mut classes = Vec::new();
             if !is_indented {
@@ -229,6 +231,19 @@ pub(super) fn list(entries: &[Entry<'_>], href: impl Fn(usize) -> String) -> Str
 mod tests {
     use super::super::printed::{contents, pages, tests::*};
     use super::*;
+
+    #[test]
+    fn the_alignment_of_the_book_is_on_its_paragraphs() {
+        let pages = pages(&left_book());
+        let markup = section(Dialect::Epub, &pages[1], "page-2", 1, None);
+        for part in [
+            "<p class=\"flush left\">Uno.</p>\n<p class=\"left\">Due.</p>\n",
+            "<p class=\"flush\">Tre.</p>\n<p class=\"justify\">Quattro.</p>\n",
+            "<p class=\"flush right\">Cinque.</p>",
+        ] {
+            assert!(markup.contains(part), "{part}\nin\n{markup}");
+        }
+    }
 
     #[test]
     fn each_piece_has_its_element() {

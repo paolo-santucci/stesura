@@ -43,6 +43,10 @@ mod pen_names;
 #[cfg(feature = "poetry")]
 mod poetry;
 mod preferences;
+#[cfg(feature = "alignment-fonts")]
+mod prose_alignment;
+#[cfg(feature = "read-aloud")]
+mod read_aloud;
 #[cfg(feature = "fixture")]
 mod recovery;
 mod save_failure;
@@ -117,6 +121,9 @@ pub(super) fn scenario_window(
 }
 
 pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
+    // Before GTK starts a thread: the smoke never makes the computer speak.
+    #[cfg(feature = "read-aloud")]
+    let speech = read_aloud::silence_the_computer()?;
     adw::init()?;
     let root = tempfile::tempdir()?;
     let app = adw::Application::builder()
@@ -188,8 +195,12 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     page_views::run_all();
     #[cfg(feature = "focus-mode")]
     focus_mode::run_all();
+    #[cfg(feature = "alignment-fonts")]
+    prose_alignment::run_all();
     #[cfg(feature = "litrpg")]
     litrpg::run_all();
+    #[cfg(feature = "read-aloud")]
+    read_aloud::run_all(speech.path());
     #[cfg(feature = "screenplay")]
     screenplay::run_all();
     #[cfg(feature = "vim-keys")]

@@ -5,7 +5,7 @@ Starts `stesura --keyboard-smoke <library> <report>`, sends real X11 key events
 with xdotool and checks each effect in the report the app writes (spec 5.3).
 Synthetic data only. X11 under Xvfb: it says nothing about Wayland or Orca.
 
-    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|cards|chapter-notes|covers|focus-mode|footnotes|goals|litrpg|more-exports|page-views|pen-names|poetry|screenplay|vim-keys|cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys]
+    xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py [--features fixture|alignment-fonts|cards|chapter-notes|covers|focus-mode|footnotes|goals|litrpg|more-exports|page-views|pen-names|poetry|read-aloud|screenplay|vim-keys|alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys]
 
 The run is divided into the parts of `PARTS`, one after another. Each starts the
 application again on a new library, so no part waits for what another did, and
@@ -32,6 +32,9 @@ import time
 import tomllib
 import unittest
 import unittest.mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import speech_service  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP_TIMEOUT = 5.0
@@ -86,6 +89,10 @@ FOOTNOTE = "win.footnote"
 FOCUS_ACTIONS = ("win.focus-mode", "win.typewriter-scrolling")
 # In the shortcut table, but the window has it only while Poetry is on.
 POETRY = "win.poetry"
+OTHER_FONT = "Liberation Serif"
+POETRY_PARAGRAPH = "win.poetry-paragraph"
+# Where the voice of the smoke listens, beside the library of the part.
+SPEECH_SOCKET = "speech.sock"
 # The popover of Goals and Sprints, only in a build with that module.
 GOALS = "win.goals"
 # Actions the keys drive that the shortcut table does not list. A name here
@@ -116,7 +123,7 @@ def action_line(name):
     # Raises
     SmokeFailure when `name` is not an action of spec 5.1.11.
     """
-    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE, GOALS, POETRY):
+    if name not in (*ACTIONS, *FOCUS_ACTIONS, PAGE_LAYOUT, FOOTNOTE, GOALS, POETRY, POETRY_PARAGRAPH):
         raise SmokeFailure(f"{name}: not an action of the shortcut table")
     return f"action {name}"
 
@@ -1089,6 +1096,70 @@ def poetry_steps(keys, library):
     wait_for_text(keys.report, library, "| Beta")
     keys.act("win.undo", "ctrl+z")
     wait_for_text(keys.report, library, "Beta")
+    keys.press("to the end of the paragraph", "End", visible=False)
+    keys.act(POETRY_PARAGRAPH, "ctrl+shift+Return", visible=False)
+    keys.type("write a verse", "Gamma", "status saved")
+    wait_for_text(keys.report, library, "Beta\n\n| *Gamma*")
+
+
+def alignment_steps(keys, library):
+    """A paragraph to the right with keys alone (EDT-04)."""
+    lines = keys.press(
+        "F10 opens the menu for the alignment", "F10", "focus header-bar", "menu *", visible=False,
+    )
+    for key in menu_keys(last_menu_line(lines, "F10"), "win.align-paragraph"):
+        send_key(key)
+    # GTK goes from the entry above to the icon below its middle, which is Right.
+    send_key("space")
+    wait_for_text(keys.report, library, "[Beta]{.right}")
+    keys.press("Escape closes the menu", "Escape", visible=False)
+
+
+def other_font_steps(keys, library):
+    """A font of the computer for the book, chosen with keys alone (EDT-04)."""
+    keys.act("win.preferences", "ctrl+comma", "focus other", visible=False)
+    keys.press("Right to Page", "Right", visible=False)
+    keys.press("Space shows Page", "space", visible=False)
+    keys.press("Tab to Profile", "Tab", "focus *", visible=False)
+    keys.press("Down to Body Font", "Down", "focus *", visible=False)
+    keys.press("Space opens the fonts", "space", "focus *", visible=False)
+    keys.press("End goes to Other Font", "End", visible=False)
+    # The dialog opens with the focus on its search.
+    keys.press("Return opens the fonts of the computer", "Return", visible=False)
+    focus_window("^Body Font$")
+    xdotool("type", "--clearmodifiers", "--delay", "30", OTHER_FONT)
+    # The list follows the search after a moment and reports nothing.
+    keys.report.sleep(1)
+    for key in ("Tab", "Tab", "space", "Return"):
+        send_key(key)
+    settings = library / "page.toml"
+    wait_for_book(
+        keys, "the font chosen",
+        lambda: settings.exists() and f"installed:{OTHER_FONT}" in settings.read_text("utf-8"),
+    )
+    focus_window()
+    keys.press("Escape closes Preferences", "Escape", "focus editor", visible=False)
+
+
+def read_aloud_steps(keys, said):
+    """The book read from the caret, and stopped, with keys alone (LNG-07)."""
+    keys.press("the menu of the text", "shift+F10", "focus text-menu", visible=False)
+    # Read Aloud From Here is the last entry, one Up from the first.
+    send_key("Up")
+    send_key("Return")
+    wait_until_said(keys, said, lambda: said[:1] == ["Beta"])
+    keys.press("Escape stops the voice", "Escape", visible=False)
+    wait_until_said(keys, said, lambda: said[-1] is None)
+
+
+def wait_until_said(keys, said, is_done):
+    """Waits until the voice was asked for what `is_done` looks for in `said`."""
+    deadline = keys.report.clock() + STEP_TIMEOUT
+    while keys.report.clock() < deadline:
+        if is_done():
+            return
+        keys.report.sleep(0.05)
+    raise SmokeFailure(f"the voice was asked for {said}")
 
 
 def litrpg_steps(keys, library):
@@ -1410,6 +1481,22 @@ def poetry_part(keys, library, _features):
     leave_book(keys)
 
 
+def alignment_part(keys, library, _features):
+    """Alignment, from the menu."""
+    open_two_chapters(keys)
+    alignment_steps(keys, library)
+    other_font_steps(keys, library)
+    leave_book(keys)
+
+
+def read_aloud_part(keys, library, _features):
+    """The voice, from the menu of the text."""
+    open_two_chapters(keys)
+    with speech_service.speech_service(library.parent / SPEECH_SOCKET) as said:
+        read_aloud_steps(keys, said)
+    leave_book(keys)
+
+
 def litrpg_part(keys, library, _features):
     """Boxes, from the menu and while writing."""
     open_two_chapters(keys)
@@ -1530,6 +1617,8 @@ PARTS = (
     ("menus", menus_part, None),
     ("footnotes", footnotes_part, "footnotes"),
     ("poetry", poetry_part, "poetry"),
+    ("alignment-fonts", alignment_part, "alignment-fonts"),
+    ("read-aloud", read_aloud_part, "read-aloud"),
     ("litrpg", litrpg_part, "litrpg"),
     ("covers", covers_part, "covers"),
     ("screenplay", screenplay_part, "screenplay"),
@@ -1646,6 +1735,8 @@ def run_part(name, steps, binary, library, report_path, features):
         "GDK_BACKEND": "x11",
         "GTK_IM_MODULE": "simple",
         "LC_ALL": "C.UTF-8",
+        # The computer never speaks: only the part for the voice has a service there.
+        "SPEECHD_ADDRESS": speech_service.address(library.parent / SPEECH_SOCKET),
     }
     command = [str(binary), "--keyboard-smoke", str(library), str(report_path)]
     report = Report(report_path)
@@ -1819,7 +1910,7 @@ class VocabularyTests(unittest.TestCase):
     def test_should_list_exactly_the_actions_of_the_shortcut_table(self):
         table = re.findall(r'action: "(win\.[a-z-]+)"', self.TABLE.read_text())
 
-        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS, POETRY]), sorted([*table, *EXTRA_ACTIONS]))
+        self.assertEqual(sorted([*ACTIONS, *FOCUS_ACTIONS, POETRY, POETRY_PARAGRAPH]), sorted([*table, *EXTRA_ACTIONS]))
 
     def test_should_reject_an_action_the_table_does_not_have(self):
         with self.assertRaisesRegex(SmokeFailure, "win.not-an-action"):

@@ -1017,6 +1017,8 @@ class TypstWorkflowTests(unittest.TestCase):
         "smoke-page-views": "Application smoke, page views",
         "smoke-footnotes": "Application smoke, footnotes",
         "smoke-poetry": "Application smoke, Poetry",
+        "smoke-alignment-fonts": "Application smoke, Alignment and Fonts",
+        "smoke-read-aloud": "Application smoke, Read Aloud and Look Up",
         "smoke-litrpg": "Application smoke, LitRPG boxes",
         "smoke-screenplay": "Application smoke, screenplays",
         "smoke-vim-keys": "Application smoke, Vim keys",

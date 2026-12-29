@@ -20,6 +20,11 @@ chapter-notes = []
 covers = []
 # Poetry: only the entry of the Features page; every build reads and shows verse.
 poetry = []
+# Alignment and other fonts (EDT-04, EDT-05): only the entry of the Features page; the
+# alignment is always part of the document.
+alignment-fonts = []
+# Read Aloud and Look Up (LNG-07): the voices of the computer and the dictionary.
+read-aloud = []
 # Goals and sprints: only the entry of the Features page; the counting and the files
 # are always there, so that an import can fill them.
 goals = []

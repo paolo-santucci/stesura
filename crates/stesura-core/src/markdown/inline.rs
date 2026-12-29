@@ -672,8 +672,10 @@ impl Scanner<'_> {
         let mut enclosing = ancestors.to_vec();
         enclosing.push(Open::Span);
         let children = self.scan(content.start, content.end, &enclosing);
+        // Not a body paragraph, which would take a lone span with an alignment for its
+        // own style.
         let paragraph = Paragraph::new(
-            ParagraphStyle::Body,
+            ParagraphStyle::Flush,
             vec![Inline::Span(attributes, children)],
         )
         .ok()?;

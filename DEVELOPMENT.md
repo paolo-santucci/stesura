@@ -3621,4 +3621,6 @@ Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a compar
 - The manifest in `flatpak/` is that of the development build. The one for Flathub must be written without AI, by the owner.
 - The new id was not tried in a Flatpak on real GNOME.
 
+**Channel in reserve (owner decision, 2026-12-29).** If Flathub refuses Stesura, a signed Flatpak repository of the project on GitHub Pages, installed from a `.flatpakref`, distributes it, and updates stay with Flatpak and GNOME Software (UX-10). Nothing is built until then. The application gets no update check of its own. The owner keeps the signing key.
+
 **Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.

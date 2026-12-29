@@ -40,6 +40,8 @@ pub(in crate::ui) struct GeneralContext {
     /// Whether the module that reads aloud and looks words up is on.
     #[cfg(feature = "read-aloud")]
     pub(in crate::ui) reads_aloud: Rc<dyn Fn() -> bool>,
+    /// The groups of the optional features that are on.
+    pub(in crate::ui) feature_groups: Rc<dyn Fn() -> Vec<adw::PreferencesGroup>>,
 }
 
 /// The name of `language` in the list.
@@ -86,6 +88,7 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
         .build();
     let (backups, show_toast) = (context.backups.clone(), context.show_toast.clone());
     let interface = interface_group(&context.looks, &show_toast);
+    let of_features = (context.feature_groups)();
     let books = books_group(context);
     #[cfg(feature = "read-aloud")]
     let (device, reads_aloud) = (context.device.clone(), Rc::clone(&context.reads_aloud));
@@ -124,6 +127,9 @@ pub(in crate::ui) fn general_page(context: &Rc<GeneralContext>) -> adw::Preferen
     #[cfg(feature = "read-aloud")]
     for group in reading_groups(&page, &device, &show_toast, reads_aloud) {
         page.add(&group);
+    }
+    for group in &of_features {
+        page.add(group);
     }
     page.add(&books);
     if let Some(backups) = (backups)() {

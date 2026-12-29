@@ -53,6 +53,9 @@ alignment-fonts = ["stesura-core/alignment-fonts"]
 read-aloud = ["stesura-core/read-aloud"]
 # The Corkboard: chapters and sections as cards. Shipped, off until enabled.
 cards = ["stesura-core/cards"]
+# Pictures as covers and covers painted by OpenAI with the author's key (COV-02 to
+# COV-04): the only part that uses the network. Shipped, off until enabled.
+covers = ["stesura-core/covers", "dep:libsecret", "dep:soup"]
 # A notes page for each chapter. Shipped; on in the libraries that had it (OPT-01).
 chapter-notes = ["stesura-core/chapter-notes"]
 # The command that makes verse. Shipped; on in the libraries that had it (OPT-01).
@@ -89,5 +92,9 @@ toml.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
 gettext-rs = { version = "0.9.0", features = ["gettext-system"] }
+# The keyring of the system, and requests over HTTPS; both libraries are part of the
+# GNOME runtime.
+libsecret = { version = "0.9", optional = true }
+soup = { package = "soup3", version = "0.9", optional = true }
 # The end of the process without exit handlers (`process_end`).
 libc = "0.2"

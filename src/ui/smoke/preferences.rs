@@ -14,6 +14,7 @@ use crate::ui::look_store::LookStore;
     not(any(
         feature = "alignment-fonts",
         feature = "cards",
+        feature = "covers",
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
@@ -38,6 +39,7 @@ mod state;
     not(any(
         feature = "alignment-fonts",
         feature = "cards",
+        feature = "covers",
         feature = "focus-mode",
         feature = "footnotes",
         feature = "goals",
@@ -71,6 +73,7 @@ pub(super) fn run_all() {
         not(any(
             feature = "alignment-fonts",
             feature = "cards",
+            feature = "covers",
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",
@@ -96,6 +99,7 @@ pub(super) fn run_all() {
         not(any(
             feature = "alignment-fonts",
             feature = "cards",
+            feature = "covers",
             feature = "focus-mode",
             feature = "footnotes",
             feature = "goals",

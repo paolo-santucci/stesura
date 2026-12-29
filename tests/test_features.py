@@ -77,13 +77,16 @@ def core_violations(manifest):
 
 
 def application_violations(manifest):
-    """An application feature may only forward to its core counterpart."""
+    """An application feature may only forward to its core counterpart, and pull in
+    dependencies directly: these are libraries of the system, not other features."""
+    optional = optional_dependencies(manifest)
     return [
         f"Cargo.toml: feature '{name}' may only enable '{CORE}/{name}', "
         f"not '{entry}' (feature '{entry.split('/')[-1]}')"
         for name, entries in optional_features(manifest).items()
         for entry in entries
         if entry != f"{CORE}/{name}"
+        and not (entry.startswith("dep:") and target_of(entry) in optional)
     ]
 
 
@@ -161,6 +164,23 @@ class FeatureGraphTests(unittest.TestCase):
             application=manifest('a = ["stesura-core/a", "stesura-core/other"]')
         )
         self.assert_names(found, "a", "other")
+
+    def test_application_feature_with_its_own_dependency_passes(self):
+        application = manifest(
+            'a = ["stesura-core/a", "dep:x"]',
+            'x = { version = "1", optional = true }',
+        )
+        core = manifest("a = []")
+        self.assertEqual(self.check(application=application, core=core), [])
+
+    def test_application_feature_enabling_a_feature_of_a_dependency_fails(self):
+        for entry in ("x/std", "x?/std"):
+            with self.subTest(entry=entry):
+                application = manifest(
+                    f'a = ["{entry}"]\nb = ["dep:x"]',
+                    'x = { version = "1", optional = true }',
+                )
+                self.assertEqual(len(self.check(application=application)), 1)
 
     def test_application_feature_enabling_another_feature_fails(self):
         found = self.check(application=manifest('a = ["b"]\nb = []'))

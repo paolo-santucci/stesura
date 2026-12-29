@@ -11,6 +11,7 @@ use stesura_core::storage::ShelfPlace;
 use uuid::Uuid;
 
 use crate::ui::cover::Cover;
+use crate::ui::feature_modules::on_shelf;
 use crate::ui::window::Workspace;
 
 /// A book being dragged. A type of its own, so that no other application takes it for
@@ -56,8 +57,14 @@ pub(super) fn accept(
 }
 
 /// Takes the file of a manuscript dropped on `target`, to make a book on `shelf`
-/// (IMP-01). One file at a time: each has its own preview.
-pub(super) fn accept_file(state: &Rc<Workspace>, target: &impl IsA<gtk::Widget>, shelf: Uuid) {
+/// (IMP-01). One file at a time: each has its own preview. A module that is on can take
+/// the file for `book`, whose tile the target is, such as a picture for its cover.
+pub(super) fn accept_file(
+    state: &Rc<Workspace>,
+    target: &impl IsA<gtk::Widget>,
+    shelf: Uuid,
+    book: Option<Uuid>,
+) {
     let drop = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY);
     let weak = Rc::downgrade(state);
     drop.connect_drop(move |_, value, _, _| {
@@ -66,13 +73,16 @@ pub(super) fn accept_file(state: &Rc<Workspace>, target: &impl IsA<gtk::Widget>,
         };
         let files = files.files();
         let [file] = files.as_slice() else {
-            state.tell(&gettext("Drop one manuscript at a time"));
+            state.tell(&gettext("Drop one file at a time"));
             return false;
         };
         let Some(path) = file.path() else {
             return false;
         };
-        state.look_at_manuscript(path, Some(shelf));
+        let is_for = |book| on_shelf(&state).any(|module| (module.take_file)(&state, book, &path));
+        if !book.is_some_and(is_for) {
+            state.look_at_manuscript(path, Some(shelf));
+        }
         true
     });
     target.add_controller(drop);

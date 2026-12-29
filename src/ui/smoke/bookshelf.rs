@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use gettextrs::pgettext;
 use gtk::glib;
-use stesura_core::storage::Library;
+use stesura_core::storage::{BookCovers, Library};
 use stesura_core::window_layout::Zoom;
 use uuid::Uuid;
 
@@ -168,7 +168,7 @@ fn exports(state: &Rc<Workspace>, id: Uuid) {
     let folder = tempfile::tempdir().expect("a folder");
     let path = folder.path().join("libro.epub");
     let manifest = state.library.load(id).expect("the book").manifest;
-    let cover = CoverText::of_book(&manifest);
+    let cover = CoverText::of_book(&manifest, &BookCovers::default());
     state.write_from_shelf(Source::Book(id), cover, DOCUMENTS[0], path.clone());
     assert!(state.is_exporting_from_shelf());
     wait_until("the file", || !state.is_exporting_from_shelf());

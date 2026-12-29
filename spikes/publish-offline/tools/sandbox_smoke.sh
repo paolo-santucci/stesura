@@ -305,7 +305,7 @@ write_flatpak_stub() {
 #!/bin/sh
 case "$*" in
   *--show-permissions*)
-    printf '[Context]\nshared=ipc;\nsockets=wayland;fallback-x11;\n'
+    printf '[Context]\nshared=ipc;\nsockets=wayland;fallback-x11;\nfilesystems=xdg-documents/Stesura:create;\n'
     [ "$STUB_SCENARIO" = extra-permission ] && printf 'filesystems=home;\n'
     exit 0 ;;
   *net-check*)

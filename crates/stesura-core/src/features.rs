@@ -12,6 +12,8 @@ mod alignment_fonts;
 mod cards;
 #[cfg(feature = "chapter-notes")]
 mod chapter_notes;
+#[cfg(feature = "covers")]
+mod covers;
 #[cfg(feature = "fixture")]
 mod fixture;
 #[cfg(feature = "focus-mode")]
@@ -56,6 +58,8 @@ const COMPILED: &[FeatureDescriptor] = &[
     focus_mode::DESCRIPTOR,
     #[cfg(feature = "more-exports")]
     more_exports::DESCRIPTOR,
+    #[cfg(feature = "covers")]
+    covers::DESCRIPTOR,
     #[cfg(feature = "screenplay")]
     screenplay::DESCRIPTOR,
     #[cfg(feature = "litrpg")]
@@ -75,6 +79,7 @@ const COMPILED: &[FeatureDescriptor] = &[
 #[cfg(any(
     feature = "alignment-fonts",
     feature = "chapter-notes",
+    feature = "covers",
     feature = "focus-mode",
     feature = "footnotes",
     feature = "goals",
@@ -363,6 +368,7 @@ mod tests {
         feature = "alignment-fonts",
         feature = "cards",
         feature = "chapter-notes",
+        feature = "covers",
         feature = "fixture",
         feature = "footnotes",
         feature = "focus-mode",
@@ -402,6 +408,7 @@ mod tests {
             ("page-views", cfg!(feature = "page-views")),
             ("focus-mode", cfg!(feature = "focus-mode")),
             ("more-exports", cfg!(feature = "more-exports")),
+            ("covers", cfg!(feature = "covers")),
             ("screenplay", cfg!(feature = "screenplay")),
             ("litrpg", cfg!(feature = "litrpg")),
             ("read-aloud", cfg!(feature = "read-aloud")),

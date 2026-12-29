@@ -8,6 +8,7 @@
 
 pub(super) mod binding;
 mod commands;
+mod cover_commands;
 mod deletion;
 mod details_dialog;
 mod drag;
@@ -32,8 +33,8 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gio;
 use stesura_core::storage::{
-    BookDetails, BookFormat, BookState, DamagedBook, Library, LibraryListing, ListedBook, Manifest,
-    PenNames, Shelf, ShelfZoom, Shelves,
+    BookCovers, BookDetails, BookFormat, BookState, DamagedBook, Library, LibraryListing,
+    ListedBook, Manifest, PenNames, Shelf, ShelfZoom, Shelves,
 };
 use stesura_core::{Error, Result};
 use uuid::Uuid;
@@ -64,6 +65,8 @@ const NO_RESULTS: &str = "no-results";
 struct Shown {
     listing: LibraryListing,
     shelves: Shelves,
+    /// The covers of the books that have more than the generated one.
+    covers: HashMap<Uuid, BookCovers>,
     /// The pen names; `None` while the module is off or its file cannot be read, and then
     /// every shelf is shown.
     names: Option<PenNames>,
@@ -74,7 +77,8 @@ struct Shown {
 impl Shown {
     /// Reads the library, and the pen names and volumes when `has_names`. The books stay in
     /// reach when a file about their shelves cannot be read: it is left as it is, what it
-    /// says is missing, and the first such error comes along.
+    /// says is missing, and the first such error comes along. A book whose covers cannot be
+    /// read has the generated one here; a command on them says why.
     fn read(library: &Library, has_names: bool) -> Result<(Self, Option<Error>)> {
         let mut listing = library.list()?;
         let mut faults = Vec::new();
@@ -96,9 +100,16 @@ impl Shown {
                 Err(error) => faults.push(error),
             }
         }
+        let ids = listing.books.iter().map(|book| book.manifest.book.id);
+        let own = |id: Uuid| {
+            let covers = library.book_covers(id).ok()?;
+            (covers != BookCovers::default()).then_some((id, covers))
+        };
+        let covers = ids.filter_map(own).collect();
         let shown = Self {
             listing,
             shelves,
+            covers,
             names,
             volumes,
         };
@@ -192,6 +203,8 @@ pub(super) struct Bookshelf {
     /// The covers on screen, kept so that a refresh paints only new ones.
     covers: RefCell<HashMap<CoverText, Cover>>,
     words: WordCounts,
+    /// The books whose next cover is being made, with what their tile says meanwhile.
+    awaited: RefCell<HashMap<Uuid, String>>,
     /// How large the covers are.
     zoom: Cell<ShelfZoom>,
     /// Deleted books whose toast still offers Undo: off the shelf, still on disk.
@@ -297,6 +310,7 @@ impl Bookshelf {
             arranged: RefCell::default(),
             covers: RefCell::default(),
             words: WordCounts::default(),
+            awaited: RefCell::default(),
             zoom: Cell::default(),
             leaving: RefCell::default(),
             export: ShelfExport::default(),
@@ -369,6 +383,13 @@ impl Bookshelf {
             language: book.language.clone(),
             cover_seed: book.cover_seed,
         })
+    }
+
+    /// The covers of book `id` as the shelf shows them.
+    fn covers_of(&self, id: Uuid) -> BookCovers {
+        let shown = self.shown.borrow();
+        let covers = shown.as_ref().and_then(|shown| shown.covers.get(&id));
+        covers.cloned().unwrap_or_default()
     }
 
     /// Whether the last save of book `id` was interrupted.
@@ -652,9 +673,9 @@ impl Workspace {
                 line.append(&shelf.new_screenplay);
             }
             if let Some(bound) = bound {
-                let text = CoverText::of_book(&bound.pages.manifest);
+                let text = CoverText::of_book(&bound.pages.manifest, &BookCovers::default());
                 let kept = shelf.covers.borrow().get(&text).cloned();
-                let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
+                let cover = kept.unwrap_or_else(|| Cover::generated(text.clone()));
                 covers.insert(text, cover.clone());
                 let tile = binding::tile(self, bound, &bindable, &cover);
                 zoom::resize(&tile.button, shelf.zoom.get());
@@ -668,13 +689,15 @@ impl Workspace {
                     .iter()
                     .find(|b| b.manifest.book.id == *id);
                 let Some(book) = book else { continue };
-                let text = CoverText::of_book(&book.manifest);
+                let own = shown.covers.get(id).cloned().unwrap_or_default();
+                let text = CoverText::of_book(&book.manifest, &own);
                 let kept = shelf.covers.borrow().get(&text).cloned();
-                let cover = kept.unwrap_or_else(|| Cover::new(text.clone()));
+                let cover = kept.unwrap_or_else(|| Cover::new(text.clone(), &self.library, *id));
                 covers.insert(text, cover.clone());
                 let needs_recovery = book.state == BookState::RecoveryPending;
                 let tile = Tile::new(self, &book.manifest, one.id, &cover, needs_recovery);
                 zoom::resize(&tile.button, shelf.zoom.get());
+                tile.wait_for_cover(shelf.awaited.borrow().get(id).map(String::as_str));
                 line.append(&tile.button);
                 tiles.push(tile);
             }

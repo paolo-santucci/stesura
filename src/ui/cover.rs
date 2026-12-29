@@ -4,21 +4,28 @@
 //! once into a texture ([`art`]) and the lettering is drawn over it as text each
 //! time, so it is sharp at every size. Nothing is painted before the cover is first
 //! on screen.
+//!
+//! A picture of the author, or one painted from the text, takes the place of the
+//! abstract one (COV-02, COV-03). It is read away from the main thread; when it cannot
+//! be read, the generated cover stands in for it. The author's own picture has no
+//! lettering: it is a cover already.
 
 mod art;
 mod script;
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
-use gtk::{gdk, glib, graphene, gsk, pango};
+use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use stesura_core::cover::{
     Anchor, Face, Ink, Lettering, Line, Seed, TypeLayout, PADDING, TILE_HEIGHT, TILE_WIDTH,
 };
-use stesura_core::storage::{BookFormat, Manifest};
+use stesura_core::storage::{BookCovers, BookFormat, CoverChoice, CoverFile, Library, Manifest};
 
-use art::Art;
+pub(super) use art::Art;
+use uuid::Uuid;
 
 /// Width of a cover on the shelf (design bible 6.6).
 pub(super) const WIDTH: i32 = 140;
@@ -34,18 +41,21 @@ pub(super) struct CoverText {
     pub(super) seed: Seed,
     pub(super) title: String,
     pub(super) author: String,
+    /// The picture in place of the abstract one.
+    pub(super) picture: Option<(CoverChoice, CoverFile)>,
     /// It is the typed cover of a screenplay.
     pub(super) is_script: bool,
 }
 
 impl CoverText {
-    /// What is on the cover of the book of `manifest`.
-    pub(super) fn of_book(manifest: &Manifest) -> Self {
+    /// What is on the cover of the book of `manifest`, which has `covers`.
+    pub(super) fn of_book(manifest: &Manifest, covers: &BookCovers) -> Self {
         let book = &manifest.book;
         Self {
             seed: Seed::of_book(book.id, book.cover_seed),
             title: book.title.clone(),
             author: book.author.clone().unwrap_or_default(),
+            picture: covers.shown().map(|(choice, file)| (choice, file.clone())),
             is_script: book.format == BookFormat::Screenplay,
         }
     }
@@ -55,7 +65,8 @@ impl CoverText {
 #[derive(Debug)]
 struct Painted {
     art: gdk::Texture,
-    lettering: Lettering,
+    /// `None` on the author's own picture.
+    lettering: Option<Lettering>,
     context: pango::Context,
 }
 
@@ -65,7 +76,8 @@ mod imp {
     #[derive(Default)]
     pub struct Cover {
         pub(super) text: OnceCell<CoverText>,
-        pub(super) painted: OnceCell<Painted>,
+        /// `None` until the cover is first on screen, and while a picture is read.
+        pub(super) painted: RefCell<Option<Rc<Painted>>>,
         /// The words of the cover of a screenplay, which has no picture.
         pub(super) typed: OnceCell<script::Lettering>,
     }
@@ -89,7 +101,12 @@ mod imp {
         }
 
         fn flags(&self) -> gdk::PaintableFlags {
-            gdk::PaintableFlags::STATIC_SIZE | gdk::PaintableFlags::STATIC_CONTENTS
+            let text = self.text.get();
+            if text.is_some_and(|text| text.picture.is_none()) {
+                gdk::PaintableFlags::STATIC_SIZE | gdk::PaintableFlags::STATIC_CONTENTS
+            } else {
+                gdk::PaintableFlags::STATIC_SIZE
+            }
         }
 
         fn snapshot(&self, snapshot: &gdk::Snapshot, width: f64, height: f64) {
@@ -102,8 +119,13 @@ mod imp {
                 script::draw(snapshot, typed, width, height);
                 return;
             }
-            let painted = self.painted.get_or_init(|| paint(text));
-            draw(snapshot, painted, width, height);
+            if text.picture.is_none() && self.painted.borrow().is_none() {
+                self.painted.replace(Some(Rc::new(generated(text))));
+            }
+            let painted = self.painted.borrow().clone();
+            if let Some(painted) = painted {
+                draw(snapshot, &painted, width, height);
+            }
         }
     }
 }
@@ -113,11 +135,49 @@ glib::wrapper! {
 }
 
 impl Cover {
-    pub(super) fn new(text: CoverText) -> Self {
+    /// The cover with `text`, of a book of `library`, whose picture is read at once.
+    pub(super) fn new(text: CoverText, library: &Library, book: Uuid) -> Self {
+        let cover = Self::generated(text);
+        if let Some((_, file)) = cover.imp().text.get().and_then(|text| text.picture.clone()) {
+            let (library, weak) = (library.clone(), cover.downgrade());
+            glib::spawn_future_local(async move {
+                let read = gio::spawn_blocking(move || {
+                    let bytes = library.read_book_cover(book, &file).ok()?;
+                    Art::of_picture(bytes)
+                });
+                let art = read.await.ok().flatten();
+                if let Some(cover) = weak.upgrade() {
+                    cover.show_picture(art);
+                }
+            });
+        }
+        cover
+    }
+
+    /// The cover with `text`, which has no picture to read.
+    pub(super) fn generated(text: CoverText) -> Self {
         let cover: Self = glib::Object::new();
         let set = cover.imp().text.set(text);
         set.expect("a new cover has no text");
         cover
+    }
+
+    /// Shows `art`, or the generated cover when the picture could not be read.
+    fn show_picture(&self, art: Option<Art>) {
+        let text = self.imp().text.get().expect("new() sets the text");
+        let is_own = matches!(text.picture, Some((CoverChoice::Picture, _)));
+        let painted = match art {
+            Some(art) => paint(art, (!is_own).then_some(text)),
+            None => generated(text),
+        };
+        self.imp().painted.replace(Some(Rc::new(painted)));
+        self.invalidate_contents();
+    }
+
+    /// Which of the covers of its book this is.
+    pub(super) fn choice(&self) -> CoverChoice {
+        let picture = self.imp().text.get().and_then(|text| text.picture.as_ref());
+        picture.map_or(CoverChoice::Generated, |picture| picture.0)
     }
 
     /// The cover as pixels, `width` by `height`, for a file. `renderer` is the one of
@@ -149,19 +209,25 @@ impl Cover {
     }
 }
 
-fn paint(text: &CoverText) -> Painted {
+fn generated(text: &CoverText) -> Painted {
+    paint(Art::paint(&text.seed), Some(text))
+}
+
+/// `art` with the title and the author of `text` on it, or as it is without.
+fn paint(art: Art, text: Option<&CoverText>) -> Painted {
     let context = pango_context();
-    let art = Art::paint(&text.seed);
-    let lettering = Lettering::set(
-        &text.seed,
-        &text.title,
-        &text.author,
-        &|text, face| {
-            let layout = layout(&context, text, face, 100.0, 0.0);
-            f64::from(layout.size().0) / f64::from(pango::SCALE)
-        },
-        &|region| art.ink_over(region),
-    );
+    let lettering = text.map(|text| {
+        Lettering::set(
+            &text.seed,
+            &text.title,
+            &text.author,
+            &|text, face| {
+                let layout = layout(&context, text, face, 100.0, 0.0);
+                f64::from(layout.size().0) / f64::from(pango::SCALE)
+            },
+            &|region| art.ink_over(region),
+        )
+    });
     Painted {
         art: art.into_texture(),
         lettering,
@@ -213,11 +279,13 @@ fn draw(snapshot: &gtk::Snapshot, painted: &Painted, width: f64, height: f64) {
     let bounds = graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
     snapshot.push_clip(&bounds);
     snapshot.append_scaled_texture(&painted.art, gsk::ScalingFilter::Trilinear, &bounds);
-    snapshot.save();
-    snapshot.scale((width / TILE_WIDTH) as f32, (height / TILE_HEIGHT) as f32);
-    draw_ground(snapshot, &painted.lettering);
-    draw_text(snapshot, painted);
-    snapshot.restore();
+    if let Some(lettering) = &painted.lettering {
+        snapshot.save();
+        snapshot.scale((width / TILE_WIDTH) as f32, (height / TILE_HEIGHT) as f32);
+        draw_ground(snapshot, lettering);
+        draw_text(snapshot, &painted.context, lettering);
+        snapshot.restore();
+    }
     snapshot.pop();
 }
 
@@ -305,8 +373,7 @@ fn draw_veil(snapshot: &gtk::Snapshot, anchor: Anchor, ink: Ink) {
     }
 }
 
-fn draw_text(snapshot: &gtk::Snapshot, painted: &Painted) {
-    let lettering = &painted.lettering;
+fn draw_text(snapshot: &gtk::Snapshot, context: &pango::Context, lettering: &Lettering) {
     let ink = lettering.ink;
     let banded = lettering.band.is_some();
     // On the band the letters need no shadow to stand out.
@@ -315,7 +382,7 @@ fn draw_text(snapshot: &gtk::Snapshot, painted: &Painted) {
         snapshot.push_shadow(&[gsk::Shadow::new(veil(ink, shadow), 0.0, 1.0, 6.0)]);
     }
     for line in &lettering.title {
-        draw_line(snapshot, painted, line, &letters(ink, 1.0));
+        draw_line(snapshot, (context, lettering), line, &letters(ink, 1.0));
     }
     if !banded {
         snapshot.pop();
@@ -329,7 +396,7 @@ fn draw_text(snapshot: &gtk::Snapshot, painted: &Painted) {
     };
     let ink = lettering.author_ink;
     if ink.needs_veil && !banded {
-        let layout = line_layout(painted, author);
+        let layout = line_layout(context, author);
         let (left, width) = across(lettering, &layout);
         let plate = rectangle(
             left - 6.0,
@@ -339,17 +406,11 @@ fn draw_text(snapshot: &gtk::Snapshot, painted: &Painted) {
         );
         snapshot.append_color(&veil(ink, if ink.white { 0.5 } else { 0.6 }), &plate);
     }
-    draw_line(snapshot, painted, author, &letters(ink, 0.9));
+    draw_line(snapshot, (context, lettering), author, &letters(ink, 0.9));
 }
 
-fn line_layout(painted: &Painted, line: &Line) -> pango::Layout {
-    layout(
-        &painted.context,
-        &line.text,
-        line.face,
-        line.size,
-        line.spacing,
-    )
+fn line_layout(context: &pango::Context, line: &Line) -> pango::Layout {
+    layout(context, &line.text, line.face, line.size, line.spacing)
 }
 
 /// The left edge and the width of a line: at the left when the title starts at the
@@ -366,12 +427,17 @@ fn across(lettering: &Lettering, layout: &pango::Layout) -> (f64, f64) {
 /// Draws a line with the top of its letters, the ascent as a share of the size, at
 /// `line.top`: a font says how much space it wants above, which is not always in it.
 #[allow(clippy::cast_possible_truncation)]
-fn draw_line(snapshot: &gtk::Snapshot, painted: &Painted, line: &Line, color: &gdk::RGBA) {
-    let layout = line_layout(painted, line);
+fn draw_line(
+    snapshot: &gtk::Snapshot,
+    (context, lettering): (&pango::Context, &Lettering),
+    line: &Line,
+    color: &gdk::RGBA,
+) {
+    let layout = line_layout(context, line);
     let baseline = f64::from(layout.baseline()) / f64::from(pango::SCALE);
     let height = f64::from(layout.size().1) / f64::from(pango::SCALE);
     let top = line.top + baseline / height.max(1.0) * line.size - baseline;
-    let (left, _) = across(&painted.lettering, &layout);
+    let (left, _) = across(lettering, &layout);
     snapshot.save();
     snapshot.translate(&graphene::Point::new(left as f32, top as f32));
     snapshot.append_layout(&layout, color);

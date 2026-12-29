@@ -8,6 +8,8 @@
 pub mod calendar;
 pub mod comparison;
 pub mod cover;
+#[cfg(feature = "covers")]
+pub mod cover_painting;
 #[cfg(feature = "read-aloud")]
 pub mod dictionary;
 mod document;

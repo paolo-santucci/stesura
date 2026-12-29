@@ -12,6 +12,7 @@
     "--socket=wayland",
     "--socket=fallback-x11",
     "--share=ipc",
+    "--share=network",
     "--filesystem=xdg-documents/Stesura:create",
     "--filesystem=xdg-run/speech-dispatcher:ro"
   ],
@@ -48,7 +49,7 @@
       "build-commands": [
         "rustc --version",
         "cargo --version",
-        "cargo build --frozen --release --features alignment-fonts,cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys",
+        "cargo build --frozen --release --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys",
         "sh data/install.sh target/release/stesura /app"
       ],
       "sources": [

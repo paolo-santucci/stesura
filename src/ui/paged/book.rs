@@ -101,6 +101,9 @@ impl BookPages {
     /// Takes the text of `book`, with `preedit` shown at its offset in the book.
     /// Chapters that did not change keep their pages. Returns whether any did.
     pub(super) fn update(&mut self, book: Manuscript, preedit: Option<&Preedit>) -> bool {
+        let set = self.book.as_ref().map(Manuscript::alignment);
+        // Every paragraph that has no alignment of its own stands anew.
+        let is_realigned = set.is_some_and(|set| set != book.alignment());
         let mut old: Vec<Option<Slot>> = self.slots.drain(..).map(Some).collect();
         let mut changed = old.len() != book.chapters().len();
         let pages = book.chapters().iter().zip(book.page_roles());
@@ -123,6 +126,7 @@ impl BookPages {
                         slot.len = chapter_len(&book, document.id());
                         slot.stale = true;
                     }
+                    slot.stale |= is_realigned;
                     if slot.heading != heading {
                         slot.heading = heading;
                         slot.stale = true;

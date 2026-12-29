@@ -121,6 +121,8 @@ def installed_to_finish_args(text):
 
 def check_permissions(production_manifest, probe_manifest, installed_text):
     production = set(json.loads(pathlib.Path(production_manifest).read_text(encoding="utf-8"))["finish-args"])
+    # The network came with the painted covers; the probe proves publishing without it.
+    production.discard("--share=network")
     probe = set(json.loads(pathlib.Path(probe_manifest).read_text(encoding="utf-8"))["finish-args"])
     installed = installed_to_finish_args(installed_text)
     problems = []

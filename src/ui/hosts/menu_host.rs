@@ -73,6 +73,59 @@ impl MenuEntry {
     }
 }
 
+/// One icon of a [`ChoiceRow`].
+pub(in crate::ui) struct Choice {
+    /// The string target that names the choice to the action.
+    pub(in crate::ui) target: &'static str,
+    pub(in crate::ui) icon: &'static str,
+    /// The translated name, which the tooltip and the screen reader say.
+    pub(in crate::ui) label: fn() -> String,
+}
+
+/// A few choices as a row of icons under a heading, below the entries of a section
+/// (mockup 57). The state of the action says which one is on.
+pub(in crate::ui) struct ChoiceRow {
+    /// The id, unique among the rows of its section.
+    pub(in crate::ui) id: &'static str,
+    pub(in crate::ui) owner: Owner,
+    /// The order among the rows; lower comes first.
+    pub(in crate::ui) order: u32,
+    pub(in crate::ui) heading: fn() -> String,
+    /// The full name of an action that takes a string and has one as its state.
+    pub(in crate::ui) action: &'static str,
+    pub(in crate::ui) choices: &'static [Choice],
+    /// The books whose menu has the row.
+    pub(in crate::ui) books: Books,
+}
+
+impl Keyed for ChoiceRow {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn owner(&self) -> Owner {
+        self.owner
+    }
+    fn order(&self) -> u32 {
+        self.order
+    }
+}
+
+impl ChoiceRow {
+    /// The `gio` item for this row: a section that GTK shows as buttons side by side.
+    fn to_item(&self) -> gio::MenuItem {
+        let icons = gio::Menu::new();
+        for choice in self.choices {
+            let item = gio::MenuItem::new(Some(&(choice.label)()), None);
+            item.set_action_and_target_value(Some(self.action), Some(&choice.target.to_variant()));
+            item.set_attribute_value("verb-icon", Some(&choice.icon.to_variant()));
+            icons.append_item(&item);
+        }
+        let row = gio::MenuItem::new_section(Some(&(self.heading)()), &icons);
+        row.set_attribute_value("display-hint", Some(&"horizontal-buttons".to_variant()));
+        row
+    }
+}
+
 /// The table entry of `action` as an entry of the shell, labelled from the table.
 ///
 /// The entry id is the action name, which is unique in the table.
@@ -107,8 +160,34 @@ pub(in crate::ui) fn table_entry(
 struct Section {
     slot: &'static Slot,
     entries: Ordered<MenuEntry>,
+    rows: Ordered<ChoiceRow>,
     menu: gio::Menu,
     linked: bool,
+}
+
+impl Section {
+    /// Writes what is there in a screenplay, or in another book: the entries, the second
+    /// group behind a separator, and then the rows.
+    fn fill(&self, is_script: bool) {
+        self.menu.remove_all();
+        let behind = gio::Menu::new();
+        let entries = self.entries.iter();
+        for entry in entries.filter(|entry| entry.books.include(is_script)) {
+            let is_behind = self
+                .slot
+                .second_group
+                .is_some_and(|first| entry.order >= first);
+            let menu = if is_behind { &behind } else { &self.menu };
+            menu.append_item(&entry.to_item());
+        }
+        if behind.n_items() > 0 {
+            self.menu.append_section(None, &behind);
+        }
+        let rows = self.rows.iter();
+        for row in rows.filter(|row| row.books.include(is_script)) {
+            self.menu.append_item(&row.to_item());
+        }
+    }
 }
 
 /// The ordered sections of one menu. Cloning shares the same menu.
@@ -129,6 +208,7 @@ impl MenuHost {
             .map(|slot| Section {
                 slot,
                 entries: Ordered::new(),
+                rows: Ordered::new(),
                 menu: gio::Menu::new(),
                 linked: false,
             })
@@ -159,74 +239,78 @@ impl MenuHost {
             .iter()
             .position(|candidate| candidate.slot.id == section)
             .ok_or_else(|| HostError::UnknownSlot(section.to_owned()))?;
-        let item = entry.to_item();
-        let is_script = self.is_script.get();
-        let is_shown = entry.books.include(is_script);
-        let position = sections[index].entries.insert(entry)?;
-        if !is_shown {
-            return Ok(());
-        }
-        let before = sections[index].entries.iter().take(position);
-        let shown = before.filter(|entry| entry.books.include(is_script));
-        let place = shown.count() as i32;
-        sections[index].menu.insert_item(place, &item);
-        if !sections[index].linked {
-            Self::link(&self.root, &mut sections, index);
-        }
+        sections[index].entries.insert(entry)?;
+        self.show(&mut sections, index);
         Ok(())
     }
 
-    /// Shows the entries for a screenplay, or those for the other books.
+    /// Adds `row` below the entries of the section `section`, as [`MenuHost::add`] does.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`MenuHost::add`].
+    pub(in crate::ui) fn add_row(&self, section: &str, row: ChoiceRow) -> Result<(), HostError> {
+        let mut sections = self.sections.borrow_mut();
+        let index = sections
+            .iter()
+            .position(|candidate| candidate.slot.id == section)
+            .ok_or_else(|| HostError::UnknownSlot(section.to_owned()))?;
+        sections[index].rows.insert(row)?;
+        self.show(&mut sections, index);
+        Ok(())
+    }
+
+    /// Shows the entries and the rows for a screenplay, or those for the other books.
     pub(in crate::ui) fn set_script(&self, is_script: bool) {
         if self.is_script.replace(is_script) == is_script {
             return;
         }
         let mut sections = self.sections.borrow_mut();
         for index in 0..sections.len() {
-            Self::rebuild(&self.root, &mut sections, index, is_script);
+            self.show(&mut sections, index);
         }
     }
 
-    /// Writes the entries of section `index` again, and links it while it has one.
-    fn rebuild(root: &gio::Menu, sections: &mut [Section], index: usize, is_script: bool) {
-        let section = &sections[index];
-        section.menu.remove_all();
-        let entries = section.entries.iter();
-        for entry in entries.filter(|entry| entry.books.include(is_script)) {
-            section.menu.append_item(&entry.to_item());
-        }
-        match (section.linked, section.menu.n_items() > 0) {
-            (true, false) => Self::unlink(root, sections, index),
-            (false, true) => Self::link(root, sections, index),
-            _ => {}
+    /// Writes the menu of the section `index` again, and links the section into the root
+    /// while it holds anything.
+    fn show(&self, sections: &mut [Section], index: usize) {
+        sections[index].fill(self.is_script.get());
+        let is_empty = sections[index].menu.n_items() == 0;
+        if is_empty && sections[index].linked {
+            Self::unlink(&self.root, sections, index);
+        } else if !is_empty && !sections[index].linked {
+            Self::link(&self.root, sections, index);
         }
     }
 
-    /// Removes every entry of `owner` and unlinks each section left empty.
+    /// Removes every entry and row of `owner` and unlinks each section left empty.
     /// Returns how many entries were removed.
     pub(in crate::ui) fn remove_owner(&self, owner: Owner) -> usize {
         let mut sections = self.sections.borrow_mut();
         let mut removed_total = 0;
         for index in 0..sections.len() {
-            let removed = sections[index].entries.remove_owner(owner).len();
-            if removed == 0 {
+            let entries = sections[index].entries.remove_owner(owner).len();
+            let rows = sections[index].rows.remove_owner(owner).len();
+            if entries + rows == 0 {
                 continue;
             }
-            removed_total += removed;
-            Self::rebuild(&self.root, &mut sections, index, self.is_script.get());
+            removed_total += entries + rows;
+            self.show(&mut sections, index);
         }
         removed_total
     }
 
-    /// The linked sections in display order, each with its entry ids in order.
+    /// The linked sections in display order, each with the ids of its entries and then of
+    /// its rows, in order.
     pub(in crate::ui) fn sections(&self) -> Vec<(&'static str, Vec<&'static str>)> {
         self.sections
             .borrow()
             .iter()
             .filter(|section| section.linked)
             .map(|section| {
-                let ids = section.entries.iter().map(|entry| entry.id).collect();
-                (section.slot.id, ids)
+                let entries = section.entries.iter().map(|entry| entry.id);
+                let rows = section.rows.iter().map(|row| row.id);
+                (section.slot.id, entries.chain(rows).collect())
             })
             .collect()
     }
@@ -263,7 +347,6 @@ mod tests {
     use super::*;
     use crate::ui::accelerators::SHORTCUTS;
     use crate::ui::hosts::slots::MAIN_MENU;
-    use gtk::gio::prelude::MenuModelExt;
     use gtk::glib;
 
     fn entry(id: &'static str, owner: Owner, order: u32) -> MenuEntry {
@@ -359,6 +442,41 @@ mod tests {
     }
 
     #[test]
+    fn the_second_group_and_a_row_of_icons_stand_behind_the_entries() {
+        const ICONS: &[Choice] = &[Choice {
+            target: "left",
+            icon: "format-justify-left-symbolic",
+            label: || String::from("Left"),
+        }];
+        let feature = Owner::Feature("fixture");
+        let host = MenuHost::new(MAIN_MENU);
+        let row = ChoiceRow {
+            id: "row",
+            owner: feature,
+            order: 0,
+            heading: || String::from("Align"),
+            action: "win.align",
+            choices: ICONS,
+            books: Books::Any,
+        };
+        host.add_row("format", row).unwrap();
+        host.add("format", entry("look", Owner::Shell, 40)).unwrap();
+        host.add("format", entry("mark", Owner::Shell, 0)).unwrap();
+        assert_eq!(host.sections(), [("format", vec!["mark", "look", "row"])]);
+        let menu = linked(&host, 0).unwrap();
+        assert_eq!(menu.n_items(), 3);
+        assert!(menu.item_link(0, "section").is_none());
+        assert_eq!(menu.item_link(1, "section").unwrap().n_items(), 1);
+        let hint = menu.item_attribute_value(2, "display-hint", None).unwrap();
+        assert_eq!(hint.str(), Some("horizontal-buttons"));
+        let icons = menu.item_link(2, "section").unwrap();
+        let icon = icons.item_attribute_value(0, "verb-icon", None).unwrap();
+        assert_eq!(icon.str(), Some("format-justify-left-symbolic"));
+        assert_eq!(host.remove_owner(feature), 1);
+        assert_eq!(host.sections(), [("format", vec!["mark", "look"])]);
+    }
+
+    #[test]
     fn remove_owner_unlinks_an_emptied_section_and_keeps_a_shell_section() {
         let feature = Owner::Feature("fixture");
         let host = MenuHost::new(MAIN_MENU);
@@ -415,6 +533,26 @@ mod tests {
                 (7, Owner::Shell, true)
             );
         }
+    }
+
+    #[test]
+    fn a_screenplay_has_no_row_of_the_other_books() {
+        let host = MenuHost::new(MAIN_MENU);
+        let row = ChoiceRow {
+            id: "row",
+            owner: Owner::Shell,
+            order: 0,
+            heading: || String::from("Heading"),
+            action: "win.test",
+            choices: &[],
+            books: Books::Prose,
+        };
+        host.add_row("format", row).unwrap();
+        host.add("output", entry("a", Owner::Shell, 0)).unwrap();
+        host.set_script(true);
+        assert_eq!(section_ids(&host), ["output"]);
+        host.set_script(false);
+        assert_eq!(section_ids(&host), ["format", "output"]);
     }
 
     #[test]

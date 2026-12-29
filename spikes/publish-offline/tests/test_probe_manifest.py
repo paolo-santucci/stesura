@@ -49,7 +49,8 @@ def find_violations(probe, production, containerfile_text, fixtures_dir):
     for key in ("runtime", "runtime-version", "sdk", "sdk-extensions"):
         if probe.get(key) != production.get(key):
             violations.append(f"{key} differs from production")
-    if set(probe["finish-args"]) != set(production["finish-args"]):
+    # The network came with the painted covers; the probe proves publishing without it.
+    if set(probe["finish-args"]) != set(production["finish-args"]) - {"--share=network"}:
         violations.append("finish-args differ from production")
     if "--share=network" in probe["finish-args"]:
         violations.append("--share=network present")

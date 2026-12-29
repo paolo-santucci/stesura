@@ -47,7 +47,12 @@ pub(super) fn tile(state: &Rc<Workspace>, bound: &Bound, books: &[Uuid], cover: 
     let book = &bound.pages.manifest.book;
     let author = book.author.clone().unwrap_or_default();
     let spoken = gettext("{title}, bound shelf").replace("{title}", &book.title);
-    let Face { button, words, .. } = tile::face(cover, &book.title, &spoken);
+    let Face {
+        button,
+        awaited,
+        words,
+        ..
+    } = tile::face(cover, &book.title, &spoken);
     button.add_css_class("bound");
     button.set_widget_name("volume-tile");
     if bound.pages.state == BookState::RecoveryPending {
@@ -75,6 +80,7 @@ pub(super) fn tile(state: &Rc<Workspace>, bound: &Bound, books: &[Uuid], cover: 
         id,
         shelf: bound.volume.shelf,
         button,
+        awaited,
         words: None,
         search_text: format!("{} {author}", book.title).to_lowercase(),
     }

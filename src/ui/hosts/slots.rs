@@ -17,6 +17,9 @@ pub(in crate::ui) struct Slot {
     /// True for a slot that is a menu of its own behind its heading. Commands that
     /// also have a key or a place on the page, so that the menu fits the window.
     pub(in crate::ui) is_submenu: bool,
+    /// The order from which the entries stand behind a separator: the start of a
+    /// second group in the same slot (mockup 57).
+    pub(in crate::ui) second_group: Option<u32>,
 }
 
 /// The host id of the view switcher; slot id of its items.
@@ -54,6 +57,9 @@ pub(in crate::ui) const AID_HOST: &str = "aid";
 /// The order given to an id the table does not list: after every ranked id.
 pub(in crate::ui) const UNRANKED: u32 = u32::MAX;
 
+/// The order of the first look of a paragraph in the Format menu.
+const FORMAT_LOOKS: u32 = 40;
+
 /// The sections of the main menu (mockup 12). A group is there
 /// only while it has an entry.
 pub(in crate::ui) const MAIN_MENU: &[Slot] = &[
@@ -62,6 +68,7 @@ pub(in crate::ui) const MAIN_MENU: &[Slot] = &[
         order: 100,
         heading: Some(|| gettext("Page")),
         is_submenu: false,
+        second_group: None,
     },
     // Apart from the profiles of the page: each is one choice of its own.
     Slot {
@@ -69,36 +76,43 @@ pub(in crate::ui) const MAIN_MENU: &[Slot] = &[
         order: 150,
         heading: Some(|| gettext("Layout")),
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "view",
         order: 200,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "format",
         order: 300,
         heading: Some(|| gettext("Format")),
         is_submenu: true,
+        // The looks of a paragraph, after the marks of the letters.
+        second_group: Some(FORMAT_LOOKS),
     },
     Slot {
         id: "chapter",
         order: 400,
         heading: Some(|| pgettext("section of the main menu", "Chapter")),
         is_submenu: true,
+        second_group: None,
     },
     Slot {
         id: "output",
         order: 500,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "app",
         order: 900,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
 ];
 
@@ -109,24 +123,28 @@ pub(in crate::ui) const ROW_MENU: &[Slot] = &[
         order: 100,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "order",
         order: 200,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "export",
         order: 300,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
     Slot {
         id: "darlings",
         order: 400,
         heading: None,
         is_submenu: false,
+        second_group: None,
     },
 ];
 

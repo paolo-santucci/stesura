@@ -15,7 +15,7 @@ use stesura_core::export::{CancelFlag, Destination, ExportError, Publication, Ty
 use stesura_core::manuscript::Manuscript;
 use stesura_core::page_kind::PageRole;
 use stesura_core::page_style::PageSettings;
-use stesura_core::storage::{Library, Manifest, Volume};
+use stesura_core::storage::{BookCovers, Library, Manifest, Volume};
 use stesura_core::volume::{bind, BoundBook};
 use stesura_core::Error;
 use uuid::Uuid;
@@ -95,7 +95,8 @@ impl Workspace {
     /// The title, author and cover of the book or volume `id` on the shelf.
     fn cover_text(&self, id: Uuid) -> Option<CoverText> {
         let shown = self.shelf.shown.borrow();
-        shown.as_ref()?.manifest(id).map(CoverText::of_book)
+        let manifest = shown.as_ref()?.manifest(id)?;
+        Some(CoverText::of_book(manifest, &BookCovers::default()))
     }
 
     fn choose_file_from_shelf(
@@ -142,7 +143,13 @@ impl Workspace {
             .window
             .upgrade()
             .and_then(|window| window.native()?.renderer());
-        let picture = export_file::cover(cover, format.format, renderer.as_ref());
+        // The pages of a volume are kept apart from the books.
+        let own = match &source {
+            Source::Book(_) => self.library.clone(),
+            Source::Volume(..) => self.library.volume_pages(),
+        };
+        let from = (&own, source.id());
+        let picture = export_file::cover(cover, from, format.format, renderer.as_ref());
         let cancel = CancelFlag::default();
         let toast = export_file::plain_toast(&gettext("Exporting…"));
         toast.set_timeout(0);
@@ -160,7 +167,7 @@ impl Workspace {
             let (format, typst) = (format.format, Typst::find());
             export_file::write(
                 &text,
-                picture.as_ref(),
+                picture,
                 format,
                 typst.as_ref(),
                 &destination,

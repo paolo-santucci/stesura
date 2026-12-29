@@ -40,7 +40,11 @@ CHECKS = {
     "Milestone 15 mockup check: exporting": ("08", "55", "56"),
     "Milestone 15 mockup check: agents and printers": ("73", "74", "75", "76"),
     "Milestone 15 mockup check: import of a manuscript": ("48", "49", "50", "51"),
+    "Milestone 15 mockup check: alignment, fonts and reading aloud": (
+        "57", "58", "59", "60", "61", "62", "63", "84",
+    ),
     "Milestone 15 mockup check: Import Chapters": ("52", "53", "54"),
+    "Milestone 14 mockup check: covers": ("69", "70", "71", "72", "82"),
     "Milestone 14 mockup check: pen names and bound shelves": ("64", "65", "66", "67", "68"),
 }
 MOCKUPS = tuple(sorted({number for numbers in CHECKS.values() for number in numbers}))

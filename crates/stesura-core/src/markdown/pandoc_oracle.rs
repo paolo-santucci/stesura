@@ -222,6 +222,9 @@ pub(crate) fn expected_lines(body: &Body) -> Result<Vec<Expected>, String> {
                     (ParagraphStyle::Flush, false) => {
                         Expected::Exact(format!("Para[Span(.flush)[{inner}]]"))
                     }
+                    (ParagraphStyle::Aligned(alignment), false) => {
+                        Expected::Exact(format!("Para[Span(.{})[{inner}]]", alignment.word()))
+                    }
                 }
             }
         };
@@ -536,8 +539,8 @@ mod tests {
     }
 
     use crate::document::model::{
-        AnchorId, Block, Paragraph, ParagraphStyle, PlaceholderId, SectionId, SectionMark,
-        SpanAttributes, Verse,
+        Alignment, AnchorId, Block, Paragraph, ParagraphStyle, PlaceholderId, SectionId,
+        SectionMark, SpanAttributes, Verse,
     };
     use crate::markdown::{parse_body, serialise_body};
     use std::fs;
@@ -1322,10 +1325,10 @@ mod tests {
         if let Some(Inline::Text(last)) = content.last_mut() {
             last.truncate(last.trim_end().len());
         }
-        let style = if seed.below(6) == 0 {
-            ParagraphStyle::Flush
-        } else {
-            ParagraphStyle::Body
+        let style = match seed.below(6) {
+            0 => ParagraphStyle::Flush,
+            1 => ParagraphStyle::Aligned(Alignment::ALL[seed.below(4)]),
+            _ => ParagraphStyle::Body,
         };
         Block::Paragraph(Paragraph::new(style, content).unwrap())
     }
@@ -1405,8 +1408,10 @@ mod tests {
             for _ in 0..PARAGRAPHS_PER_BATCH {
                 let paragraph = generated_paragraph(&mut seed, &mut serials);
                 if let Block::Paragraph(inner) = &paragraph {
-                    if inner.style() == ParagraphStyle::Flush {
-                        found.insert("flush");
+                    match inner.style() {
+                        ParagraphStyle::Flush => drop(found.insert("flush")),
+                        ParagraphStyle::Aligned(_) => drop(found.insert("aligned")),
+                        ParagraphStyle::Body | ParagraphStyle::Script(_) => {}
                     }
                     note_inline_kinds(inner.content(), &mut found);
                 }
@@ -1457,6 +1462,7 @@ mod tests {
             "placeholder with text",
             "placeholder without text",
             "flush",
+            "aligned",
             "stanza",
             "marked break",
             "unmarked break",

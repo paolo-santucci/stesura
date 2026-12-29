@@ -13,7 +13,7 @@ mod pages;
 pub use order::Arrangement;
 pub use pages::{add_page, move_page};
 
-use crate::document::model::{Body, ChapterDocument};
+use crate::document::model::{Alignment, Block, Body, ChapterDocument, ParagraphStyle};
 use crate::manuscript::Manuscript;
 use crate::markdown::parse_chapter;
 use crate::page_kind::{place_for, ChapterKind, PageGroup, PageRole};
@@ -159,7 +159,7 @@ pub fn bind(
         }
         match entry {
             Entry::Page(page) => text.add_own(&own[page]),
-            Entry::Book(book) => text.add_book(&books[book]),
+            Entry::Book(book) => text.add_book(&books[book])?,
         }
     }
     Ok(BoundText {
@@ -171,6 +171,24 @@ pub fn bind(
 /// The text of a page that has only a heading.
 fn empty() -> Body {
     parse_chapter(Uuid::nil(), None, "").body().clone()
+}
+
+/// The text of `page`, from a book whose prose stands as `book`. The volume has no
+/// alignment of its own, so each paragraph that followed its book says it (EDT-05).
+fn settled(page: &ChapterDocument, book: Alignment) -> Result<Body> {
+    let body = page.body();
+    let body_prose = ParagraphStyle::Body;
+    let own = body_prose.alignment_on(page.kind(), book);
+    if own == body_prose.alignment_on(page.kind(), Alignment::default()) {
+        return Ok(body.clone());
+    }
+    let blocks = body.blocks().iter().map(|block| match block {
+        Block::Paragraph(paragraph) if paragraph.style() == body_prose => {
+            Block::Paragraph(paragraph.restyled(ParagraphStyle::Aligned(own)))
+        }
+        block => block.clone(),
+    });
+    Body::new(body.first_section(), blocks.collect(), body.ending())
 }
 
 /// The text of a volume while it grows.
@@ -221,7 +239,7 @@ impl Binder {
         self.add(page.body().clone(), role, title, kind);
     }
 
-    fn add_book(&mut self, book: &BoundBook) {
+    fn add_book(&mut self, book: &BoundBook) -> Result<()> {
         if self.numbering.parts {
             let role = PageRole {
                 kind: ChapterKind::Part,
@@ -250,8 +268,10 @@ impl Binder {
                 }
                 kind => kind,
             };
-            self.add(page.body().clone(), role, title, kind);
+            let body = settled(page, book.manuscript.alignment())?;
+            self.add(body, role, title, kind);
         }
+        Ok(())
     }
 
     fn next_chapter(&mut self) -> usize {
@@ -355,6 +375,26 @@ mod tests {
         let text = bind(&own, 1, &books, numbering).unwrap();
         let titles: Vec<_> = names(&text).iter().map(|name| name.2).collect();
         assert_eq!(titles, [None, None, None, Some("Due"), Some("Tre")]);
+    }
+
+    #[test]
+    fn the_prose_of_each_book_stands_where_its_author_put_it() {
+        let mut left = book("Uno", &[Chapter, Dedication]);
+        left.manuscript = left.manuscript.aligned(Alignment::Left);
+        let books = [left, book("Due", &[Chapter])];
+        let text = bind(&pages(&[(Contents, "")]), 1, &books, PARTS).unwrap();
+        let stands = |page: usize| {
+            let page = text.manuscript.chapters()[page].clone();
+            match &page.body().blocks()[0] {
+                Block::Paragraph(own) => own
+                    .style()
+                    .alignment_on(page.kind(), text.manuscript.alignment()),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(stands(2), Alignment::Left);
+        assert_eq!(stands(3), Alignment::Center, "a dedication keeps its place");
+        assert_eq!(stands(5), Alignment::Justify);
     }
 
     #[test]

@@ -80,12 +80,16 @@ fn write_paragraph(out: &mut String, paragraph: &Paragraph) {
     match paragraph.style() {
         // One of a screenplay is written by `script::source`, never here.
         ParagraphStyle::Body | ParagraphStyle::Script(_) => write_content(out, content),
-        ParagraphStyle::Flush => {
-            out.push('[');
-            write_content(out, content);
-            out.push_str("]{.flush}");
-        }
+        ParagraphStyle::Flush => write_spanned(out, content, "flush"),
+        ParagraphStyle::Aligned(alignment) => write_spanned(out, content, alignment.word()),
     }
+}
+
+/// Appends the content of a paragraph in a span with one class.
+fn write_spanned(out: &mut String, content: &[Inline], class: &str) {
+    out.push('[');
+    write_content(out, content);
+    out.push_str(&format!("]{{.{class}}}"));
 }
 
 /// Appends a stanza: one `| ` line per model line, joined by `"\n"`. Each line

@@ -23,11 +23,17 @@ use std::rc::Rc;
 use adw::prelude::*;
 
 pub(super) mod backup_group;
+mod body_font_row;
+mod choice_list;
 pub(super) mod features_page;
 pub(super) mod general_page;
+mod interface_group;
 pub(super) mod page_page;
+#[cfg(feature = "read-aloud")]
+mod reading_groups;
 pub(super) mod setting_rows;
 pub(super) mod shortcuts_page;
+mod style;
 
 use super::hosts::ordered::{Keyed, Ordered};
 use super::hosts::slots::{order_of, PREFERENCES_ORDER};

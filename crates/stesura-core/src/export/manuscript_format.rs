@@ -10,6 +10,7 @@ use super::document::now;
 use super::process::{publish, CancelFlag, ExportError, Typst};
 use super::publication::Publication;
 use super::{docx, Destination};
+use crate::document::model::Alignment;
 use crate::page_kind::{ChapterKind, PageGroup};
 use crate::page_style::DropCap;
 
@@ -141,6 +142,9 @@ pub(super) fn is_kept(kind: ChapterKind) -> bool {
 pub(super) fn plain(publication: &Publication) -> Publication {
     let mut plain = publication.clone();
     plain.settings.drop_cap = DropCap::Off;
+    // The format says where its lines stand; a paragraph the author set apart, such as
+    // the words of a sign, stays where it is.
+    plain.manuscript = plain.manuscript.aligned(Alignment::default());
     plain
 }
 
@@ -159,7 +163,7 @@ pub fn rounded_words(words: usize) -> usize {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use super::super::printed::tests::{heading, publication, rich_book};
+    use super::super::printed::tests::{heading, left_book, publication, rich_book};
     use super::*;
     use std::fs;
 
@@ -229,7 +233,12 @@ pub(super) mod tests {
         let root = tempfile::tempdir().unwrap();
         let place = |name: &str| Destination::chosen(root.path().join(name));
         let cancel = CancelFlag::default();
-        for (name, book) in [("libro", rich_book()), ("racconto", short_story())] {
+        let books = [
+            ("libro", rich_book()),
+            ("racconto", short_story()),
+            ("allineato", left_book()),
+        ];
+        for (name, book) in books {
             let own = manuscript(book);
             let word = place(&format!("{name}.docx"));
             let size = own.export_word(&word, &cancel).unwrap();

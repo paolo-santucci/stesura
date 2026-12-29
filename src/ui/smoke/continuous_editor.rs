@@ -372,6 +372,7 @@ pub(super) fn end_group(editor: &BookEditor) {
 
 /// Turns the module `feature` on or off, as its switch in Preferences does.
 #[cfg(any(
+    feature = "alignment-fonts",
     feature = "cards",
     feature = "chapter-notes",
     feature = "footnotes",
@@ -379,6 +380,7 @@ pub(super) fn end_group(editor: &BookEditor) {
     feature = "page-views",
     feature = "pen-names",
     feature = "poetry",
+    feature = "read-aloud",
     feature = "screenplay",
     feature = "vim-keys"
 ))]
@@ -1749,7 +1751,13 @@ fn shortcuts_and_actions(app: &adw::Application) {
     for entry in SHORTCUTS.iter() {
         let (_, name) = entry.action.split_once('.').expect("a scoped action");
         // An optional module adds its actions when it is turned on, and here it is off.
-        let is_of_a_module = ["focus-mode", "poetry", "typewriter-scrolling"].contains(&name);
+        let is_of_a_module = [
+            "focus-mode",
+            "poetry",
+            "poetry-paragraph",
+            "typewriter-scrolling",
+        ]
+        .contains(&name);
         assert_eq!(
             is_offered(&rig.window, entry.action),
             !is_of_a_module,

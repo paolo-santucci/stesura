@@ -16,14 +16,18 @@ X11 without a window manager: it says nothing about Wayland, real GNOME, window
 shadows or focus handling by a shell.
 """
 import argparse
+import base64
 import contextlib
 import datetime
+import http.server
+import json
 import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import zipfile
@@ -33,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keyboard_smoke  # noqa: E402
 from keyboard_smoke import send_key, xdotool  # noqa: E402
 import mockup_capture  # noqa: E402
+import speech_service  # noqa: E402
 import mockup_script  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +94,11 @@ Gtk.init()
 Gdk.Display.get_default().get_clipboard().set(sys.argv[1])
 GLib.MainLoop().run()
 """
+# "Align All Prose", Left, in the Format menu of mockup 58, and Body Font in mockup 59.
+ALIGN_ALL_LEFT = ("1170", "457")
+BODY_FONT = ("908", "235")
+# A font of the container that Stesura does not carry.
+INSTALLED_FONT = "DejaVu Serif"
 # The arrow of the split button under the chapters, of mockups 06 and 07.
 OTHER_PAGES = ("247", "848")
 # The mockups whose book has Parts, and the chapter each Part comes before.
@@ -173,6 +183,14 @@ QUEST = (
 )
 WITH_BOX = tuple((title, QUEST if title == "The Night Ferry" else prose) for title, prose in CHAPTERS)
 HARBOUR = "The harbour^[Rebuilt in 1931.] slept.^[Not for long.]\n\n"
+# The notice on the door of mockup 57, between the paragraphs of the chapter.
+NOTICE = (
+    "[PORTO ALTO SHIPPING OFFICE]{.center}\n\n[No passengers after nine]{.center}\n\n“You’ll miss it"
+)
+WITH_NOTICE = tuple(
+    (title, prose.split(BREAK)[0].replace("“You’ll miss it", NOTICE) + "\n" if title == "The Night Ferry" else prose)
+    for title, prose in CHAPTERS
+)
 WITH_FOOTNOTES = (
     ("The Harbour Office", HARBOUR + FILLER * 12),
     ("Salt and Paraffin", "Salt^[Sea salt, then.] was cheap.\n\n" + FILLER * 60),
@@ -217,6 +235,9 @@ SHELF = (
 AUTHOR = "E. Marini"
 
 
+# The shelf of mockups 69 to 72 and 82: the book that gets a cover stands first.
+COVERED = "Low Water"
+COVER_SHELF = ((COVERED, 0, 6480), *(book for book in SHELF if book[0] != "The Glass Cartographer"))
 # The other pen name of mockups 64 and 65, with her books on a shelf of her own.
 OTHER_NAME = "Livia Corsi"
 HER_SHELF = (("The Second Winter", 2, 800), ("Letters to Nobody", 2, 640))
@@ -246,7 +267,7 @@ def seed_shelves(library, first, books=SHELF, names=(None, "Finished and set asi
             f'restart_numbering_by_part = false\n\n[[chapters]]\nid = "{chapter}"\n'
             f'kind = "chapter"\ntitle = "One"\nfile = "{file}"\n', encoding="utf-8")
         (book / file).write_text(("lamp " * words).strip() + "\n", encoding="utf-8")
-        shelves[shelf].append(str(book_id))
+        shelves[shelf].insert(0 if title == COVERED else len(shelves[shelf]), str(book_id))
     manifest = first / "book.toml"
     text = manifest.read_text(encoding="utf-8")
     manifest.write_text(
@@ -379,6 +400,20 @@ def gtk_settings(config):
     )
 
 
+def png(width, height, rows):
+    """A PNG of 24-bit colours; each row of `rows` starts with its filter byte."""
+    def chunk(kind, body):
+        checksum = zlib.crc32(kind + body)
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", checksum)
+
+    return (
+        mockup_capture.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows)))
+        + chunk(b"IEND", b"")
+    )
+
+
 def png_from_xwd(data):
     """Converts an XWD dump of a 24-bit little-endian TrueColor screen to PNG bytes.
 
@@ -400,16 +435,7 @@ def png_from_xwd(data):
         rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
         rows += b"\0" + rgb
 
-    def chunk(kind, body):
-        checksum = zlib.crc32(kind + body)
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", checksum)
-
-    return (
-        mockup_capture.PNG_SIGNATURE
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(bytes(rows)))
-        + chunk(b"IEND", b"")
-    )
+    return png(width, height, rows)
 
 
 @contextlib.contextmanager
@@ -556,6 +582,13 @@ def hold_drag(start, end):
 def drawn_rectangle(book):
     corkboard(book)
     hold_drag(*RECTANGLE)
+
+
+# In the window of mockups 60 to 63 and 84: words of the page, and a row of Preferences.
+BREAKWATER = (780, 636)
+FAULT = (570, 606)
+NAME = (1001, 666)
+INTERFACE_LANGUAGE = (900, 185)
 
 
 def click(point, button):
@@ -807,6 +840,102 @@ def new_menu(_book):
     rest_pointer()
 
 
+# In the window of mockup 69: where the menu of the book opens, the entry Cover of that
+# menu, and the entries under the pointer in mockups 69 and 82.
+BOOK_MENU = (310, 250)
+COVER_ENTRY = (450, 389)
+PAINT_ENTRY = (440, 383)
+GENERATED_ENTRY = (440, 306)
+PICTURE_SIZE = (1024, 1536)
+
+
+def painted_picture():
+    """What the service of the captures paints: a sky, a band of light and the sea."""
+    width, height = PICTURE_SIZE
+    rows = bytearray()
+    for y in range(height):
+        light = max(0.0, 1 - abs(y - 0.52 * height) / (0.12 * height))
+        sea = y > 0.72 * height
+        base = (24, 66, 84) if sea else (40 + y // 40, 84 + y // 40, 104)
+        glow = (232, 178, 108)
+        colour = bytes(round(b + (g - b) * light * 0.8) for b, g in zip(base, glow))
+        rows += b"\0" + colour * width
+    return png(width, height, rows)
+
+
+@contextlib.contextmanager
+def painting_service(paints):
+    """Stands in for OpenAI on this computer; yields its address. With `paints` false
+    the picture is never ready, as in mockup 71."""
+    ended = threading.Event()
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path.endswith("/responses"):
+                text = {"type": "output_text", "text": "A quiet sea at dusk."}
+                answer = {"output": [{"type": "message", "content": [text]}]}
+            else:
+                if not paints:
+                    ended.wait()
+                answer = {"data": [{"b64_json": base64.b64encode(painted_picture()).decode()}]}
+            body = json.dumps(answer).encode()
+            with contextlib.suppress(OSError):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        def log_message(self, *_arguments):
+            """The captures say what they did themselves."""
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service) as server:
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+        finally:
+            ended.set()
+            server.shutdown()
+
+
+def cover_menu(entry):
+    """The submenu Cover of the first book, with the pointer on `entry`."""
+    def open_menu(_book):
+        time.sleep(SETTLE)
+        click(BOOK_MENU, "3")
+        click(COVER_ENTRY, "1")
+        xdotool("mousemove", *map(str, entry))
+        time.sleep(SETTLE)
+
+    return open_menu
+
+
+def paint_dialog(book):
+    """The question before a cover is painted, with an invented key."""
+    cover_menu(PAINT_ENTRY)(book)
+    click(PAINT_ENTRY, "1")
+    xdotool("type", "sk-synthetic-key-0000000")
+    rest_pointer()
+
+
+def paint(book):
+    paint_dialog(book)
+    press("Return")
+    time.sleep(2 * SETTLE)
+
+
+def seed_painted_cover(book):
+    """The painted cover of mockup 82, as Stesura keeps it."""
+    folder = book / "assets"
+    folder.mkdir()
+    name = f"{uuid.uuid5(uuid.NAMESPACE_URL, COVERED + ' cover')}.png"
+    (folder / name).write_bytes(painted_picture())
+    (folder / "cover.toml").write_text(
+        f'schema_version = 2\nshown = "painted"\npainted = "{name}"\n', encoding="utf-8")
+
+
 def choose_manuscript(book, name, write):
     """Writes the file `name` and chooses it in the file chooser of GTK, which is open."""
     # The first folder of the home folder by its name, with only this file in it.
@@ -870,6 +999,52 @@ def format_menu(book):
     """The Format menu with the focus on LitRPG Box."""
     in_the_box(book)
     press("F10", *["Down"] * 6, "Return", *["Down"] * 7)
+
+
+def in_format_menu(book):
+    """The Format menu with the caret in the centered paragraph of mockup 57."""
+    manuscript(False, False)
+    press(*["ctrl+Down"] * 3, "End")
+    press("F10", *["Down"] * 6, "Return")
+    rest_pointer()
+
+
+def all_prose_left(_book):
+    """All prose aligned left from the menu, as the toast says."""
+    manuscript(False, False)
+    press("F10", *["Down"] * 6, "Return")
+    click(ALIGN_ALL_LEFT, "1")
+    rest_pointer()
+
+
+def body_fonts(_book):
+    """The list of Body Font, with a font of the computer in use."""
+    preferences_page(1)
+    click(BODY_FONT, "1")
+
+
+def word_menu(_book):
+    """The context menu of a selected word."""
+    manuscript(False, False)
+    xdotool("mousemove", *map(str, BREAKWATER), "click", "--repeat", "2", "--delay", "80", "1")
+    time.sleep(SETTLE)
+    click(BREAKWATER, "3")
+    press("Up", "Up")
+
+
+def read_aloud_from(point):
+    """Read Aloud From Here, on the word at `point`."""
+    manuscript(False, False)
+    click(point, "1")
+    # The menu opens on its first entry, and this one is the last.
+    press("shift+F10", "Up", "Return")
+    rest_pointer()
+
+
+def interface_languages(_book):
+    """The list of the languages of the interface."""
+    preferences_page(0)
+    click(INTERFACE_LANGUAGE, "1")
 
 
 def write(text):
@@ -1055,6 +1230,19 @@ STATES = {
     "54": chapters_imported,
     "55": export_book,
     "56": export_chapter,
+    "57": in_format_menu,
+    "58": all_prose_left,
+    "59": body_fonts,
+    "60": word_menu,
+    "61": lambda _book: read_aloud_from(FAULT),
+    "62": lambda _book: preferences_page(0),
+    "63": interface_languages,
+    "69": cover_menu(PAINT_ENTRY),
+    "70": paint_dialog,
+    "71": paint,
+    "72": paint,
+    "82": cover_menu(GENERATED_ENTRY),
+    "84": lambda _book: read_aloud_from(NAME),
     "64": pen_names,
     "65": book_menu,
     "66": shelf_menu,
@@ -1090,12 +1278,14 @@ EXTRA = {
     "footnotes-pages-first": lambda book: (single_pages(book), press("ctrl+Prior", "ctrl+Prior")),
     "footnotes-off": lambda _book: manuscript(False, False),
     "preferences-general": lambda _book: preferences_page(0),
+    "preferences-covers": lambda book: (paint(book), press("ctrl+comma")),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "83", "bound-book-end")
+COVERS = ("69", "70", "71", "72", "82", "preferences-covers")
+LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "83", "bound-book-end", *COVERS)
 # The mockups of the bookshelf, which holds more than one book.
-SHELVES = ("18", "19", "48", "49", "50", "51", "83")
+SHELVES = ("18", "19", "48", "49", "50", "51", "83", *COVERS)
 # The mockup of the first start, and where its window is on the screen.
 FIRST_START = "20"
 FIRST_START_PLACE = ("390", "130")
@@ -1104,7 +1294,7 @@ PROFILES = {"04": "night", "05": "light"}
 # The modules each screen is drawn with; they need a build that has them.
 CARDS = ("15", "16", "40", "41", "42", "43", "44", "45")
 FOCUS = ("04", "12", "21", "22", "focus-paragraph")
-GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34")
+GOALS = ("01", "13", "18", "19", "27", "30", "31", "32", "33", "34", *COVERS)
 # What the author chose of Focus Mode.
 FOCUS_LOOK = {
     "04": 'focus_mode = true\nfocus_unit = "sentence"\ntypewriter_scrolling = true\n',
@@ -1117,6 +1307,19 @@ FOOTNOTES = "35"
 # The mockups of LitRPG boxes and of the Vim keys.
 LITRPG = ("36", "37")
 VIM = ("38", "39", "46", "47")
+# The mockups of the alignment and of the other fonts.
+ALIGNMENT = ("57", "58", "59")
+# The mockups of Look Up, reading aloud and the General page; those with a voice.
+READ_ALOUD = ("60", "61", "62", "63", "84")
+VOICES = ("61", "62", "63")
+# The voice of mockup 62.
+CHOSEN_VOICE = """schema_version = 1
+
+[voice]
+module = "check"
+name = "Giulia"
+language = "it"
+"""
 # The mockup of the format of the last export, and those of the export for agents and
 # printers, all with More Exports.
 MORE_EXPORTS = "56"
@@ -1133,17 +1336,20 @@ PEN_NAMES = ("64", "65")
 COAST_SHELF = {"66": "The Coast", "67": "The Coast Trilogy", "68": "The Coast Trilogy",
                "bound-book-end": "The Coast Trilogy"}
 MODULES = {
-    **dict.fromkeys((*PEN_NAMES, *COAST_SHELF), ("goals", "pen-names")),
+    **dict.fromkeys((*PEN_NAMES, *COAST_SHELF), ("covers", "goals", "pen-names")),
     **dict.fromkeys(FOCUS, ("focus-mode",)),
     **dict.fromkeys(GOALS, ("goals",)), **dict.fromkeys(CARDS, ("cards",)),
     "01": ("cards", "goals"), "pages": ("page-views",),
     **dict.fromkeys(IMPORT_CHAPTERS + (MORE_EXPORTS,) + PUBLISHING, ("more-exports",)),
     "14": ("chapter-notes",),
+    **dict.fromkeys(COVERS, ("covers", "goals")),
     **dict.fromkeys(SCREENPLAY, ("cards", "screenplay")),
     SCRIPT_ON_SHELF: ("goals", "screenplay"),
     **dict.fromkeys(LITRPG, ("goals", "litrpg", "poetry")),
     # The Vim keys are switched on for the computer, in the file of the look.
     **dict.fromkeys(VIM, ("goals",)),
+    **dict.fromkeys(ALIGNMENT, ("goals", "poetry", "alignment-fonts")),
+    **dict.fromkeys(READ_ALOUD, ("goals", "read-aloud")),
     FOOTNOTES: ("footnotes",), "footnotes-pages": ("footnotes", "page-views"),
     "footnotes-pages-first": ("footnotes", "page-views"),
 }
@@ -1173,6 +1379,7 @@ def capture(number, binary, output, display, framebuffer):
         documents = Path(home) / "Documents"
         footnotes = number == FOOTNOTES or number.startswith("footnotes")
         chapters = WITH_FOOTNOTES if footnotes else WITH_BOX if number in LITRPG else CHAPTERS
+        chapters = WITH_NOTICE if number == "57" else chapters
         if number in SCREENPLAY:
             book = mockup_script.seed(documents / "Stesura")
         else:
@@ -1182,7 +1389,7 @@ def capture(number, binary, output, display, framebuffer):
             script = mockup_script.seed(documents / "Stesura")
             seed_shelves(book.parent.parent, book, on_shelf, script=script)
         elif number in SHELVES:
-            seed_shelves(book.parent.parent, book)
+            seed_shelves(book.parent.parent, book, COVER_SHELF if number in COVERS else SHELF)
         if number in PEN_NAMES:
             seed_pen_names(book.parent.parent, book)
         if number in COAST_SHELF:
@@ -1200,9 +1407,16 @@ def capture(number, binary, output, display, framebuffer):
             )
         if "goals" in modules:
             goals = {book: 6000}
+            # Salt Roads.
             for title, _, words in SHELF[:1] if number in SHELVES or "pen-names" in modules else ():
                 goals[book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, title))] = words * 3
             seed_goals(library, goals)
+        if number == "59":
+            (library / "page.toml").write_text(
+                f'schema_version = 1\nbody_font = "installed:{INSTALLED_FONT}"\n', encoding="utf-8"
+            )
+        if number == "82":
+            seed_painted_cover(book.parent / str(uuid.uuid5(uuid.NAMESPACE_URL, COVERED)))
         config = Path(home) / "config"
         gtk_settings(config)
         if number != FIRST_START:
@@ -1217,15 +1431,27 @@ def capture(number, binary, output, display, framebuffer):
             (config / "stesura-development" / "export.toml").write_text(
                 f'schema_version = 1\nformat = "{LAST_EXPORT}"\n', encoding="utf-8"
             )
+        if number in ("62", "63"):
+            (config / "stesura-development" / "speech.toml").write_text(CHOSEN_VOICE, encoding="utf-8")
+        socket = Path(home) / "speech.sock"
+        voice = contextlib.nullcontext()
+        if number in VOICES:
+            voice = speech_service.speech_service(socket)
         env = {
-            **os.environ, "HOME": home, "XDG_CONFIG_HOME": str(config),
+            **os.environ, "HOME": home, "SPEECHD_ADDRESS": speech_service.address(socket),
+            "XDG_CONFIG_HOME": str(config),
             "DISPLAY": display, "GDK_BACKEND": "x11", "GTK_IM_MODULE": "simple",
             "GSK_RENDERER": "cairo", "LC_ALL": "C.UTF-8", "XDG_DATA_HOME": home,
             "ADW_DEBUG_COLOR_SCHEME": "prefer-light" if number in LIGHT else "prefer-dark",
         }
         env.pop("WAYLAND_DISPLAY", None)
         os.environ["DISPLAY"] = display
-        with keyboard_smoke.running_app([str(binary)], env):
+        with contextlib.ExitStack() as service:
+            if "covers" in modules:
+                # Never the real service, nor the keyring of who takes the captures.
+                env["STESURA_COVERS_AT"] = service.enter_context(painting_service(number != "71"))
+            service.enter_context(voice)
+            service.enter_context(keyboard_smoke.running_app([str(binary)], env))
             width, height = mockup_capture.expected_size(number)
             title = "^Welcome to Stesura$" if number == FIRST_START else "^Stesura$"
             window = xdotool("search", "--sync", "--onlyvisible", "--name", title,
@@ -1252,7 +1478,7 @@ def main(argv=None):
     parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/stesura")
     parser.add_argument(
         "--modules-binary", type=Path, default=ROOT / "target/modules/debug/stesura",
-        help="a build with --features cards,chapter-notes,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,screenplay,vim-keys, for the screens of a module",
+        help="a build with --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys, for the screens of a module",
     )
     arguments = parser.parse_args(argv)
     arguments.output.mkdir(parents=True, exist_ok=True)

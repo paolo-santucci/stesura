@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 23:47+0000\n"
+"POT-Creation-Date: 2026-12-29 07:20+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,12 +18,37 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Alignment and Other Fonts"
+msgstr ""
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Text to the left, centered or to the right, and any installed font"
+msgstr ""
+
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "Chapter Notes Pages"
 msgstr ""
 
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "A notes page for each chapter"
+msgstr ""
+
+#: crates/stesura-core/src/features/covers.rs src/ui/covers/preferences.rs
+msgid "Painted Covers"
+msgstr ""
+
+#: crates/stesura-core/src/features/covers.rs
+msgid "Your own pictures as covers, and covers painted from the text"
+msgstr ""
+
+#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
+#: src/ui/preferences/page_page.rs
+msgid "Focus Mode"
+msgstr ""
+
+#: crates/stesura-core/src/features/focus_mode.rs
+msgid "Dim everything but the paragraph or sentence"
 msgstr ""
 
 #: crates/stesura-core/src/features/footnotes.rs
@@ -36,15 +61,6 @@ msgstr ""
 
 #: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
 msgid "New Footnote"
-msgstr ""
-
-#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
-#: src/ui/preferences/page_page.rs
-msgid "Focus Mode"
-msgstr ""
-
-#: crates/stesura-core/src/features/focus_mode.rs
-msgid "Dim everything but the paragraph or sentence"
 msgstr ""
 
 #: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
@@ -97,6 +113,14 @@ msgstr ""
 msgid "Verse paragraphs that keep their line breaks"
 msgstr ""
 
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Read Aloud and Look Up"
+msgstr ""
+
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Listen to your text, and look up a word in a dictionary"
+msgstr ""
+
 #: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
 #: src/ui/screenplay.rs
 msgid "Screenplay"
@@ -140,8 +164,8 @@ msgid "Fonts"
 msgstr ""
 
 #: src/ui/accelerators.rs src/ui/bookshelf/binding.rs
-#: src/ui/bookshelf/deletion.rs src/ui/paged/input.rs src/ui/spelling_tools.rs
-#: src/ui/undo_toast.rs
+#: src/ui/bookshelf/deletion.rs src/ui/covers/added.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr ""
 
@@ -151,6 +175,10 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Find and Replace"
+msgstr ""
+
+#: src/ui/accelerators.rs
+msgid "New Poetry Paragraph"
 msgstr ""
 
 #: src/ui/accelerators.rs
@@ -347,6 +375,46 @@ msgstr ""
 
 #: src/ui/accelerators.rs
 msgid "Quit"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Left"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Center"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Right"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Justify"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Align Paragraph"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "Align All Prose"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "All prose aligned left"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "All prose centered"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "All prose aligned right"
+msgstr ""
+
+#: src/ui/alignment.rs
+msgid "All prose justified"
 msgstr ""
 
 #: src/ui/app_actions.rs
@@ -618,13 +686,14 @@ msgid "Author"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+#: src/ui/preferences/interface_group.rs src/ui/smoke/spelling.rs
 msgid "Language"
 msgstr ""
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/pen_names.rs
-#: src/ui/bookshelf/recovery.rs src/ui/email_draft.rs src/ui/export_dialog.rs
-#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
-#: src/ui/start/change.rs
+#: src/ui/bookshelf/recovery.rs src/ui/covers/dialog.rs src/ui/email_draft.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr ""
@@ -639,7 +708,7 @@ msgid "Book Details"
 msgstr ""
 
 #: src/ui/bookshelf/drag.rs
-msgid "Drop one manuscript at a time"
+msgid "Drop one file at a time"
 msgstr ""
 
 #: src/ui/bookshelf/keys.rs
@@ -846,11 +915,27 @@ msgid "New screenplay"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
+msgid "Generated Cover"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "Your Picture"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
+msgid "Painted Cover"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
 msgid "Duplicate"
+msgstr ""
+
+#: src/ui/bookshelf/tile.rs src/ui/paperback_words.rs
+msgid "Cover"
 msgstr ""
 
 #: src/ui/bookshelf/tile.rs
@@ -1310,6 +1395,142 @@ msgctxt "thousands separator"
 msgid ","
 msgstr ""
 
+#: src/ui/covers.rs
+msgid "Choose Picture…"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Paint Again…"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Paint From the Text…"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Painting…"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "This computer has no keyring: Stesura forgets the key when it closes"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Cover painted for “{title}”"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "A cover can be painted once the story has 1,000 words"
+msgstr ""
+
+#: src/ui/covers/choose.rs
+msgid "PNG, JPEG and WebP Pictures"
+msgstr ""
+
+#: src/ui/covers/choose.rs
+msgid "Choose a Cover"
+msgstr ""
+
+#: src/ui/covers/choose.rs src/ui/neo_import.rs
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr ""
+
+#: src/ui/covers/choose.rs
+msgid "New cover for “{title}”"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgctxt "button"
+msgid "_Paint"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "Paint a Cover"
+msgstr ""
+
+#: src/ui/covers/dialog.rs src/ui/covers/preferences.rs
+msgid "OpenAI Key"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "Get a key from OpenAI"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "Kept in the keyring of this computer, never in the library."
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "What Happens"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "A part of the text goes to OpenAI"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid ""
+"The title and your name are not sent: Stesura writes them on the picture"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "OpenAI charges your account for each picture"
+msgstr ""
+
+#: src/ui/covers/dialog.rs
+msgid "Stesura asks for one picture and only when you press Paint"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI cannot be reached. Check the connection and try again"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not accept this key"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not let this account paint pictures. Its settings say why"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "Your OpenAI account has no credit left"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI is busy. Try again in a few minutes"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI declined to paint this story"
+msgstr ""
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI could not paint the cover. Try again later"
+msgstr ""
+
+#: src/ui/covers/key_store.rs
+msgid "OpenAI key of Stesura"
+msgstr ""
+
+#: src/ui/covers/preferences.rs
+msgid "Remove Key"
+msgstr ""
+
+#: src/ui/covers/preferences.rs
+msgid "In the keyring of this computer, never in the library"
+msgstr ""
+
+#: src/ui/covers/preferences.rs
+msgid "Key removed"
+msgstr ""
+
+#: src/ui/covers/preferences.rs
+msgid "The keyring did not remove the key"
+msgstr ""
+
 #: src/ui/darling_tools.rs
 msgid "Cut, not lost"
 msgstr ""
@@ -1531,6 +1752,12 @@ msgstr ""
 msgid ""
 "The library settings file is damaged. Stesura is using default settings and "
 "will not change the file."
+msgstr ""
+
+#: src/ui/error_text.rs
+msgid ""
+"This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or "
+"WebP file of up to 32 MB. Nothing was changed."
 msgstr ""
 
 #: src/ui/error_text.rs
@@ -1961,6 +2188,154 @@ msgstr ""
 #: src/ui/hosts/slots.rs
 msgctxt "section of the main menu"
 msgid "Chapter"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Arabic"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Bulgarian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Catalan"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Czech"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Danish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "German"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Greek"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "English"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Spanish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Estonian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Basque"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Finnish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "French"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Galician"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Hebrew"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Hindi"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Croatian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Hungarian"
+msgstr ""
+
+#: src/ui/language_name.rs src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Japanese"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Korean"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Lithuanian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Latvian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Norwegian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Dutch"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Polish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Portuguese"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Romanian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Russian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Slovak"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Slovenian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Serbian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Swedish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Turkish"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Ukrainian"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Vietnamese"
+msgstr ""
+
+#: src/ui/language_name.rs
+msgid "Chinese"
 msgstr ""
 
 #: src/ui/library_dir.rs
@@ -2479,12 +2854,6 @@ msgstr[1] ""
 
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
-msgstr ""
-
-#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
 msgstr ""
 
 #: src/ui/neo_import.rs
@@ -3114,10 +3483,6 @@ msgstr ""
 msgid "Inside Pages"
 msgstr ""
 
-#: src/ui/paperback_words.rs
-msgid "Cover"
-msgstr ""
-
 #: src/ui/paged.rs
 msgid "Continuous"
 msgstr ""
@@ -3222,16 +3587,28 @@ msgstr ""
 msgid "Choose the Backup Folder"
 msgstr ""
 
+#: src/ui/preferences/body_font_row.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr ""
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Other Font…"
+msgstr ""
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Installed on this computer"
+msgstr ""
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Not installed on this computer"
+msgstr ""
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr ""
 
 #: src/ui/preferences/features_page.rs
 msgid "Features"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
 msgstr ""
 
 #: src/ui/preferences/general_page.rs
@@ -3250,8 +3627,8 @@ msgstr ""
 msgid "English (Australia)"
 msgstr ""
 
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
+#: src/ui/preferences/general_page.rs src/ui/preferences/reading_groups.rs
+msgid "As in the Book"
 msgstr ""
 
 #: src/ui/preferences/general_page.rs
@@ -3260,23 +3637,6 @@ msgstr ""
 
 #: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
 msgid "General"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgctxt "interface size"
-msgid "{percent} %"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface Size"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "On top of the text size of the system"
-msgstr ""
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface"
 msgstr ""
 
 #: src/ui/preferences/general_page.rs
@@ -3295,8 +3655,25 @@ msgstr ""
 msgid "Otherwise a new book opens on its first page"
 msgstr ""
 
-#: src/ui/preferences/page_page.rs
+#: src/ui/preferences/interface_group.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr ""
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface Size"
+msgstr ""
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface"
+msgstr ""
+
+#: src/ui/preferences/interface_group.rs src/ui/preferences/page_page.rs
 msgid "Follow System"
+msgstr ""
+
+#: src/ui/preferences/interface_group.rs
+msgid "A new language appears when you start Stesura again"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs
@@ -3386,10 +3763,6 @@ msgstr ""
 
 #: src/ui/preferences/page_page.rs
 msgid "Follows the system style unless you choose one"
-msgstr ""
-
-#: src/ui/preferences/page_page.rs src/ui/welcome.rs
-msgid "Body Font"
 msgstr ""
 
 #: src/ui/preferences/page_page.rs src/ui/welcome.rs
@@ -3484,6 +3857,55 @@ msgstr ""
 msgid "For single and facing pages, the preview and the PDF"
 msgstr ""
 
+#: src/ui/preferences/reading_groups.rs src/ui/read_aloud.rs
+msgid "Reading Aloud"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Look Up"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Slower"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgctxt "reading speed"
+msgid "Normal"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Faster"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Fastest"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Speed"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Dictionary"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Opens in your browser, in the language of the book"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Voice"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "The voices installed on this computer"
+msgstr ""
+
+#: src/ui/preferences/reading_groups.rs
+msgid "No voices on this computer"
+msgstr ""
+
 #: src/ui/preferences/shortcuts_page.rs
 msgid "Shortcuts"
 msgstr ""
@@ -3526,6 +3948,35 @@ msgstr ""
 #: src/ui/project_window/mode_mark.rs
 msgctxt "corner status"
 msgid "{mode} · {status}"
+msgstr ""
+
+#: src/ui/read_aloud.rs src/ui/read_aloud/stop_bar.rs
+msgctxt "reading aloud"
+msgid "Stop"
+msgstr ""
+
+#: src/ui/read_aloud.rs
+msgid "Look Up “{word}”"
+msgstr ""
+
+#: src/ui/read_aloud.rs
+msgid "Read Aloud From Here"
+msgstr ""
+
+#: src/ui/read_aloud.rs
+msgid "No voice for {language} on this computer"
+msgstr ""
+
+#: src/ui/read_aloud.rs
+msgid "The voice stopped answering"
+msgstr ""
+
+#: src/ui/read_aloud/look_up.rs
+msgid "The dictionary could not be opened in a browser"
+msgstr ""
+
+#: src/ui/read_aloud/stop_bar.rs
+msgid "Reading aloud"
 msgstr ""
 
 #: src/ui/save_banner.rs

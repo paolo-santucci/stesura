@@ -34,6 +34,7 @@ pub(super) fn run_all() {
     layout_kept(&app);
     zoom_of_each_view(&app);
     interface_size(&app);
+    interface_language(&app);
     typing(&app);
     about(&app);
     println!("{LINE}");
@@ -150,6 +151,20 @@ fn zoom_of_each_view(app: &adw::Application) {
     rig.finish();
 }
 
+/// Opens Preferences, on the General page.
+pub(super) fn open_preferences(rig: &Rig) -> adw::Dialog {
+    act(&rig.window, "preferences");
+    wait_until("Preferences", || rig.window.visible_dialog().is_some());
+    rig.window.visible_dialog().expect("Preferences")
+}
+
+/// The rows of `dialog` with a list to choose from and this title, from the top.
+pub(super) fn choice_rows(dialog: &adw::Dialog, title: &str) -> Vec<adw::ComboRow> {
+    let rows = descendants(dialog.upcast_ref()).into_iter();
+    let rows = rows.filter_map(|widget| widget.downcast::<adw::ComboRow>().ok());
+    rows.filter(|row| row.title() == title).collect()
+}
+
 /// A size chosen in Preferences scales the type of the application at once, and
 /// 100 % is the size of the system again (OPT-02).
 fn interface_size(app: &adw::Application) {
@@ -159,14 +174,8 @@ fn interface_size(app: &adw::Application) {
     let above = page.top_margin();
     let settings = gtk::Settings::default().expect("a display");
     let system = settings.gtk_xft_dpi();
-    act(&rig.window, "preferences");
-    wait_until("Preferences", || rig.window.visible_dialog().is_some());
-    let dialog = rig.window.visible_dialog().expect("Preferences");
-    let row = descendants(dialog.upcast_ref())
-        .into_iter()
-        .filter_map(|widget| widget.downcast::<adw::ComboRow>().ok())
-        .find(|row| row.title() == gettext("Interface Size"))
-        .expect("the row");
+    let dialog = open_preferences(&rig);
+    let row = choice_rows(&dialog, &gettext("Interface Size")).remove(0);
     row.set_selected(4);
     settle();
     assert_eq!(settings.gtk_xft_dpi(), system * 3 / 2);
@@ -180,6 +189,42 @@ fn interface_size(app: &adw::Application) {
     dialog.force_close();
     settle();
     drop((editor, page));
+    rig.finish();
+}
+
+/// The language of the interface is kept for the next start, and one that cannot be
+/// stored is not taken (LNG-01).
+fn interface_language(app: &adw::Application) {
+    let rig = Rig::with_defaults(app);
+    let (editor, _) = rig.open(&["alfa"]);
+    let file = rig.device.path().join("interface.toml");
+    let dialog = open_preferences(&rig);
+    let row = choice_rows(&dialog, &gettext("Language")).remove(0);
+    assert_eq!(row.selected(), 0, "Follow System");
+    assert!(!file.exists(), "nothing was chosen");
+    row.set_selected(2);
+    let stored = std::fs::read_to_string(&file).expect("the settings");
+    assert!(stored.contains("\"it\""), "{stored}");
+    std::fs::write(&file, "damaged").expect("the settings are damaged");
+    row.set_selected(1);
+    assert_eq!(
+        row.selected(),
+        0,
+        "a file that cannot be read has no choice"
+    );
+    let left = std::fs::read_to_string(&file).expect("the settings");
+    assert_eq!(left, "damaged");
+    std::fs::write(&file, stored).expect("the settings are back");
+    row.set_selected(1);
+    row.set_selected(0);
+    dialog.force_close();
+    settle();
+    let dialog = open_preferences(&rig);
+    let row = choice_rows(&dialog, &gettext("Language")).remove(0);
+    assert_eq!(row.selected(), 0);
+    dialog.force_close();
+    settle();
+    drop(editor);
     rig.finish();
 }
 

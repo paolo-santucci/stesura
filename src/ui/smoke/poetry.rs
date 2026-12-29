@@ -8,8 +8,8 @@ use stesura_core::manuscript::BlockKind;
 use stesura_core::storage::Library;
 
 use super::continuous_editor::{
-    act, action_enabled, assert_agree, assert_no_toolkit_warnings, end_group, place_caret, settle,
-    switch_feature, Rig,
+    act, action_enabled, assert_agree, assert_no_toolkit_warnings, commit, end_group, place_caret,
+    settle, switch_feature, Rig,
 };
 use crate::ui::book_editor::BookEditor;
 
@@ -29,6 +29,7 @@ pub(super) fn run_all() {
     offered_only_while_on(&app);
     a_library_from_before_keeps_the_command(&app);
     verse_stays_without_the_command(&app);
+    a_key_begins_verse(&app);
     assert_no_toolkit_warnings();
 }
 
@@ -132,6 +133,53 @@ fn verse_stays_without_the_command(app: &adw::Application) {
     act(&rig.window, "undo");
     assert!(is_verse(&editor));
     assert_agree(&editor, "undo of Body Paragraph");
+    drop(editor);
+    rig.finish();
+}
+
+/// The text of the first chapter as its file has it.
+fn source(editor: &BookEditor) -> String {
+    let session = editor.session().borrow();
+    let chapter = session.manuscript().chapters().first().expect("a chapter");
+    stesura_core::markdown::serialise_chapter(chapter)
+}
+
+/// Ctrl+Shift+Enter makes room for verse, which the first letter begins, before the
+/// first prose of a chapter too.
+fn a_key_begins_verse(app: &adw::Application) {
+    let rig = Rig::new(app);
+    switch_feature(&rig, None, FEATURE, true);
+    let (editor, _): (Rc<BookEditor>, _) = rig.open(&["Uno due.\nTre."]);
+    place_caret(&editor, 0);
+    act(&rig.window, "poetry-paragraph");
+    commit(&editor, "R");
+    commit(&editor, "osa");
+    assert_eq!(source(&editor), "| *Rosa*\n\nUno due.\n\nTre.");
+    act(&rig.window, "poetry-paragraph");
+    commit(&editor, "Blu");
+    assert_eq!(source(&editor), "| *Rosa*\n| *Blu*\n\nUno due.\n\nTre.");
+    assert_agree(&editor, "two lines of verse");
+
+    // Between the two parts of a paragraph, and at its end.
+    place_caret(&editor, 12);
+    act(&rig.window, "poetry-paragraph");
+    commit(&editor, "a");
+    let split = "| *Rosa*\n| *Blu*\n\nUno\n\n| *a*\n\n&#32;due.\n\nTre.";
+    assert_eq!(source(&editor), split);
+    // A caret that leaves takes the promise with it.
+    let end = editor.view().buffer().char_count();
+    place_caret(&editor, end);
+    act(&rig.window, "poetry-paragraph");
+    place_caret(&editor, 0);
+    settle();
+    let end = editor.view().buffer().char_count();
+    place_caret(&editor, end);
+    commit(&editor, "b");
+    assert_eq!(source(&editor), format!("{split}\n\nb"));
+    assert_agree(&editor, "after the caret left");
+
+    switch_feature(&rig, Some(&editor), FEATURE, false);
+    assert!(rig.window.lookup_action("poetry-paragraph").is_none());
     drop(editor);
     rig.finish();
 }

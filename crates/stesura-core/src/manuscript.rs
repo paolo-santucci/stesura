@@ -36,8 +36,8 @@ pub use crate::document::{
 };
 pub use footnotes::{Footnote, FootnoteIndex};
 pub use layout::{
-    BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet, ParagraphStyle,
-    ScriptElement, TitleField,
+    Alignment, BlockKind, BlockLayout, ChapterLayout, InlineAtom, Mark, MarkRun, MarkSet,
+    ParagraphStyle, ProseSetting, ScriptElement, TitleField,
 };
 pub use loose::LooseOutline;
 pub use outline::{OutlineChapter, OutlineSection, PageSketch, SceneHead, SectionPlace};
@@ -133,6 +133,8 @@ pub struct Manuscript {
     /// The book numbers its chapters from 1 in each Part; mirrored from the
     /// manifest.
     restart_by_part: bool,
+    /// Where the prose of the book stands; mirrored from the manifest.
+    alignment: Alignment,
 }
 
 impl Manuscript {
@@ -155,6 +157,7 @@ impl Manuscript {
             chapters,
             items: book.document().items().clone(),
             restart_by_part: book.manifest.book.restart_numbering_by_part,
+            alignment: book.manifest.book.alignment.unwrap_or_default(),
         })
     }
 
@@ -171,7 +174,22 @@ impl Manuscript {
             chapters: chapters.into_iter().map(Arc::new).collect(),
             items: ItemLists::default(),
             restart_by_part: false,
+            alignment: Alignment::default(),
         })
+    }
+
+    /// This manuscript with its prose set as `alignment`: for some pages of a book on
+    /// their own, which [`Manuscript::new`] knows nothing about.
+    #[must_use]
+    pub fn aligned(self, alignment: Alignment) -> Self {
+        Self { alignment, ..self }
+    }
+
+    /// Where the prose of the book stands, but for a paragraph with a choice of its own
+    /// (EDT-05).
+    #[must_use]
+    pub fn alignment(&self) -> Alignment {
+        self.alignment
     }
 
     /// The role of every page, in the order of the book.

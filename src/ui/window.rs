@@ -15,6 +15,7 @@ use super::brighter;
 use super::caret_memory::CaretMemory;
 use super::closing;
 use super::error_text::message;
+use super::feature_modules::on_shelf;
 use super::feature_state::FeatureState;
 use super::fonts;
 use super::hosts::{BookHosts, Owner};
@@ -141,7 +142,13 @@ pub(super) fn build_window_with(
         preferences: build_preferences(
             &features,
             features_context(&library, &window, app, &toasts, weak.clone()),
-            general_context(&library, (&looks, &device), &toasts, weak.clone()),
+            general_context(
+                &library,
+                (&looks, &device),
+                &toasts,
+                &features,
+                weak.clone(),
+            ),
             page_context(&looks, &toasts, &features),
             shortcuts_source(&window, weak.clone()),
         ),
@@ -222,10 +229,16 @@ fn general_context(
     library: &Library,
     (looks, device): (&LookStore, &DeviceSettings),
     toasts: &adw::ToastOverlay,
+    #[cfg_attr(
+        not(feature = "read-aloud"),
+        allow(unused_variables, reason = "only a module has groups on this page")
+    )]
+    features: &Rc<FeatureState>,
     workspace: Weak<Workspace>,
 ) -> GeneralContext {
     let toasts = toasts.clone();
     let owner = workspace.clone();
+    let with_features = workspace.clone();
     GeneralContext {
         library: library.clone(),
         looks: looks.clone(),
@@ -241,6 +254,18 @@ fn general_context(
             }
         }),
         backups: Rc::new(move || owner.upgrade()?.backups.borrow().clone()),
+        #[cfg(feature = "read-aloud")]
+        reads_aloud: {
+            let features = Rc::clone(features);
+            Rc::new(move || features.enabled("read-aloud"))
+        },
+        feature_groups: Rc::new(move || {
+            let Some(state) = with_features.upgrade() else {
+                return Vec::new();
+            };
+            let groups = on_shelf(&state).map(|module| (module.preferences)(&state));
+            groups.collect()
+        }),
     }
 }
 
@@ -254,7 +279,11 @@ fn page_context(
     PageContext {
         store: store.clone(),
         show_toast: Rc::new(move |toast| toasts.add_toast(toast.clone())),
-        has_focus_mode: Rc::new(move || features.enabled("focus-mode")),
+        has_focus_mode: {
+            let features = Rc::clone(&features);
+            Rc::new(move || features.enabled("focus-mode"))
+        },
+        has_other_fonts: Rc::new(move || features.enabled("alignment-fonts")),
     }
 }
 

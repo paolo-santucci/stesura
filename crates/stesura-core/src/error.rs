@@ -86,6 +86,9 @@ pub enum Error {
     /// The folder to import from is not a library of the application it is taken
     /// for. Nothing was written.
     InvalidSource,
+    /// A cover is not a PNG, JPEG or WebP picture, or is too large. Nothing was
+    /// written.
+    InvalidPicture,
     /// The feature is not compiled into this build.
     UnknownFeature,
 }
@@ -127,6 +130,7 @@ impl fmt::Display for Error {
             Self::InvalidRegistry => "the library settings file cannot be trusted",
             Self::InvalidSnapshot => "a snapshot of the book cannot be trusted",
             Self::InvalidSource => "the folder is not a library that can be imported",
+            Self::InvalidPicture => "the file is not a picture that can be a cover",
             Self::UnknownFeature => "the feature is not part of this build",
         };
         formatter.write_str(message)
@@ -180,6 +184,7 @@ mod tests {
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
             Error::InvalidSource,
+            Error::InvalidPicture,
             Error::UnknownFeature,
         ];
 
@@ -218,6 +223,7 @@ mod tests {
             Error::InvalidRegistry => "invalid-registry",
             Error::InvalidSnapshot => "invalid-snapshot",
             Error::InvalidSource => "invalid-source",
+            Error::InvalidPicture => "invalid-picture",
             Error::UnknownFeature => "unknown-feature",
         }
     }
@@ -236,6 +242,7 @@ mod tests {
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
             Error::InvalidSource,
+            Error::InvalidPicture,
             Error::UnknownFeature,
         ];
 
@@ -279,6 +286,7 @@ mod tests {
             Error::InvalidRegistry,
             Error::InvalidSnapshot,
             Error::InvalidSource,
+            Error::InvalidPicture,
             Error::UnknownFeature,
         ];
 

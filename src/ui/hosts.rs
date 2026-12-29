@@ -30,7 +30,7 @@ use super::sections_face::SectionsItem;
 use super::structure_face::FaceItem;
 use aid_host::{AidHost, WritingAid};
 use margin_host::{MarginHost, MarginSection};
-use menu_host::{MenuEntry, MenuHost};
+use menu_host::{ChoiceRow, MenuEntry, MenuHost};
 use offer_host::OfferHost;
 use page_host::{PageHost, PageItem};
 use slots::{
@@ -102,6 +102,8 @@ pub(super) enum HostItem {
     Margin(MarginSection),
     /// An entry of a menu; slot `main-menu.<section>` or `row-menu.<group>`.
     Menu(MenuEntry),
+    /// A row of icons in a menu; slot `main-menu.<section>`.
+    Choices(ChoiceRow),
     /// A way to show the structure of the book; slot `structure`.
     Face(FaceItem),
     /// A way to show the sections of a chapter in MARGIN; slot `sections`.
@@ -232,6 +234,10 @@ impl BookHosts {
             (MAIN_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .main_menu
                 .add(section, entry)
+                .map_err(|error| Self::full_slot(error, slot)),
+            (MAIN_MENU_HOST, Some(section), HostItem::Choices(row)) => self
+                .main_menu
+                .add_row(section, row)
                 .map_err(|error| Self::full_slot(error, slot)),
             (ROW_MENU_HOST, Some(section), HostItem::Menu(entry)) => self
                 .row_menu

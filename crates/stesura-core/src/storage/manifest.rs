@@ -3,6 +3,7 @@
 use super::book_details::author_name;
 use super::toml_doc::{parse_versioned, unknown_key_count};
 use super::{chapter_file, chapter_title};
+use crate::document::model::Alignment;
 use crate::page_kind::ChapterKind;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,9 @@ pub struct Book {
     /// The seed of the generated cover; absent, the identifier of the book decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover_seed: Option<u32>,
+    /// Where the prose stands; absent, it is justified (EDT-05).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +56,7 @@ pub struct Manifest {
     pub chapters: Vec<Chapter>,
 }
 
-const BOOK_KEYS: [&str; 7] = [
+const BOOK_KEYS: [&str; 8] = [
     "id",
     "title",
     "language",
@@ -60,6 +64,7 @@ const BOOK_KEYS: [&str; 7] = [
     "restart_numbering_by_part",
     "author",
     "cover_seed",
+    "alignment",
 ];
 const CHAPTER_KEYS: [&str; 4] = ["id", "kind", "title", "file"];
 
@@ -204,6 +209,12 @@ impl Manifest {
             Some(author) => set_string(book, "author", author),
             None => {
                 book.remove("author");
+            }
+        }
+        match self.book.alignment {
+            Some(alignment) => set_string(book, "alignment", alignment.word()),
+            None => {
+                book.remove("alignment");
             }
         }
         let seed = self.book.cover_seed.map(i64::from);

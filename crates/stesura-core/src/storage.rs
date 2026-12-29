@@ -23,6 +23,7 @@ mod acceptance;
 mod backup;
 mod baseline;
 mod book_copy;
+mod book_covers;
 mod book_details;
 mod book_duplicate;
 mod book_file;
@@ -34,6 +35,7 @@ mod export_file;
 mod fixture;
 mod goals_file;
 mod imported_book;
+mod interface_file;
 mod item_file;
 mod item_headers;
 mod items;
@@ -56,6 +58,8 @@ mod settled_features;
 mod shelf_zoom;
 mod shelves_file;
 mod snapshots;
+#[cfg(feature = "read-aloud")]
+mod speech_file;
 mod spelling_file;
 mod start_file;
 mod structural_command;
@@ -65,6 +69,7 @@ mod volumes;
 pub use crate::page_kind::ChapterKind;
 pub use backup::{BackupOutcome, DeviceId};
 pub use book_copy::CopiedBooks;
+pub use book_covers::{BookCovers, CoverChoice, CoverFile, MAX_PICTURE_BYTES};
 pub use book_details::BookDetails;
 pub use disk_check::{BaselineCheck, BookStamp};
 pub use export_file::LastExport;
@@ -97,6 +102,8 @@ pub use shelf_zoom::ShelfZoom;
 pub use shelves_file::{Shelf, ShelfPlace, Shelves};
 pub(crate) use snapshots::ImportedSnapshot;
 pub use snapshots::{Snapshot, SnapshotId, SnapshotInfo, SnapshotKind, SnapshotList};
+#[cfg(feature = "read-aloud")]
+pub use speech_file::SpeechSettings;
 pub use spelling_file::SpellingSettings;
 pub use start_file::{FirstView, StartSettings};
 pub use structural_command::StructuralCommand;
@@ -313,6 +320,7 @@ impl Library {
                 restart_numbering_by_part: false,
                 author: None,
                 cover_seed: None,
+                alignment: None,
             },
             chapters: vec![Chapter {
                 id: chapter_id,

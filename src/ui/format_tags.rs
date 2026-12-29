@@ -15,12 +15,14 @@ use gtk::glib::translate::IntoGlib;
 use gtk::pango;
 use gtk::prelude::*;
 use stesura_core::fonts::MONO_FAMILY;
-use stesura_core::manuscript::{BlockKind, ChapterLayout, Mark, ParagraphStyle};
+use stesura_core::manuscript::{
+    Alignment, BlockKind, BlockLayout, ChapterLayout, Mark, ParagraphStyle,
+};
 
 use super::chapter_heads::head_reserve;
 use super::page_theme::{
-    clamp_zoom, search_hit_look, PageTheme, BOX_EDGE, BOX_EM, BOX_LINE_EM, BOX_MARGIN_EM,
-    BOX_PAD_X, BOX_PAD_Y,
+    clamp_zoom, search_hit_look, selection_colour, PageTheme, BOX_EDGE, BOX_EM, BOX_LINE_EM,
+    BOX_MARGIN_EM, BOX_PAD_X, BOX_PAD_Y,
 };
 
 /// Tag of a body paragraph that opens a chapter or a scene: no indent.
@@ -42,8 +44,14 @@ pub(super) const LITRPG_FIRST: &str = "litrpg-first";
 pub(super) const LITRPG_TOP: &str = "litrpg-top";
 pub(super) const LITRPG_LAST: &str = "litrpg-last";
 pub(super) const LITRPG_END: &str = "litrpg-end";
-/// Tag of a paragraph of a dedication or an epigraph: in the middle, no indent.
+/// Tag of a paragraph in the middle, no indent: one of a dedication or an epigraph, or
+/// one the author centred.
 pub(super) const CENTRED: &str = "centred";
+/// Tag of a paragraph at the right edge, no indent.
+pub(super) const RIGHT: &str = "right";
+/// Tag of a paragraph whose lines are as long as their words, beside the tag of its
+/// indent. A justified paragraph has none: the view justifies its text.
+pub(super) const RAGGED: &str = "ragged";
 /// Tag of the scene break paragraph.
 pub(super) const SCENE_BREAK: &str = "scene-break";
 /// Tag of an unknown inline: read-only text.
@@ -62,6 +70,10 @@ pub(super) const STRIKE: &str = "strike";
 /// Tag of a misspelled word (`mark.spelling`). It belongs to `page_spelling` and
 /// never comes from a layout.
 pub(super) const SPELLING: &str = "spelling";
+
+/// Tag of the sentence a voice is reading, in the colour of a selection. It belongs to
+/// `read_aloud` and never comes from a layout.
+pub(super) const READING: &str = "reading";
 
 /// Tags of the hits of a search and of the hit the author is at
 /// (`mark.search-hit`). They belong to `find_marks` and never come from a layout.
@@ -85,7 +97,28 @@ pub(super) struct TagSpan {
     pub(super) name: &'static str,
 }
 
-/// The tags of `layout`: one paragraph tag per block, one span per mark of
+/// The tag of `block`, one of the blocks of `layout`, that says how its lines are set;
+/// `None` for a widget.
+fn paragraph_tag(layout: &ChapterLayout, block: &BlockLayout) -> Option<&'static str> {
+    if let Some(setting) = layout.prose_setting(block) {
+        return Some(match setting.alignment {
+            Alignment::Center => CENTRED,
+            Alignment::Right => RIGHT,
+            Alignment::Left | Alignment::Justify if setting.is_indented => INDENT,
+            _ if block.kind == BlockKind::Paragraph(ParagraphStyle::Flush) => FLUSH,
+            _ => INDENT_NONE,
+        });
+    }
+    match block.kind {
+        BlockKind::StanzaLine { .. } => Some(POETRY),
+        BlockKind::BoxLine { .. } => Some(LITRPG),
+        BlockKind::SceneBreak => Some(SCENE_BREAK),
+        BlockKind::Paragraph(ParagraphStyle::Script(_)) => Some(FLUSH),
+        BlockKind::Paragraph(_) | BlockKind::Kept => None,
+    }
+}
+
+/// The tags of `layout`: the paragraph tags of each block, one span per mark of
 /// every mark run, then the kept inlines. Offsets are the layout's own.
 ///
 /// An unknown block gets no paragraph tag: it is a widget on a child anchor
@@ -95,20 +128,20 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
     let mut spans = Vec::new();
     let last_index = layout.blocks.len().saturating_sub(1);
     for (index, block) in layout.blocks.iter().enumerate() {
-        let name = match block.kind {
-            BlockKind::Paragraph(_) if layout.kind.is_centred() => CENTRED,
-            BlockKind::Paragraph(ParagraphStyle::Flush | ParagraphStyle::Script(_)) => FLUSH,
-            BlockKind::Paragraph(ParagraphStyle::Body) if block.opens_section => INDENT_NONE,
-            BlockKind::Paragraph(ParagraphStyle::Body) => INDENT,
-            BlockKind::StanzaLine { .. } => POETRY,
-            BlockKind::BoxLine { .. } => LITRPG,
-            BlockKind::SceneBreak => SCENE_BREAK,
-            BlockKind::Kept => continue,
+        let Some(name) = paragraph_tag(layout, block) else {
+            continue;
         };
         spans.push(TagSpan {
             range: block.range.clone(),
             name,
         });
+        let setting = layout.prose_setting(block);
+        if setting.is_some_and(|setting| setting.alignment == Alignment::Left) {
+            spans.push(TagSpan {
+                range: block.range.clone(),
+                name: RAGGED,
+            });
+        }
         if let BlockKind::BoxLine { first, last } = block.kind {
             let over = if index == 0 { LITRPG_TOP } else { LITRPG_FIRST };
             let under = if index == last_index {
@@ -151,6 +184,25 @@ pub(super) fn tag_spans(layout: &ChapterLayout) -> Vec<TagSpan> {
         });
     }
     spans
+}
+
+/// Where the paragraph of `iter` stands, as its tags show it; `None` in verse, in a box,
+/// at a scene break and in an empty last paragraph, which has no character for a tag.
+pub(super) fn alignment_at(iter: &gtk::TextIter) -> Option<Alignment> {
+    let mut start = *iter;
+    start.set_line_offset(0);
+    let table = iter.buffer().tag_table();
+    let has = |name| table.lookup(name).is_some_and(|tag| start.has_tag(&tag));
+    let edges = [
+        (CENTRED, Alignment::Center),
+        (RIGHT, Alignment::Right),
+        (RAGGED, Alignment::Left),
+        (INDENT, Alignment::Justify),
+        (INDENT_NONE, Alignment::Justify),
+        (FLUSH, Alignment::Justify),
+    ];
+    let edge = edges.into_iter().find(|(name, _)| has(name));
+    edge.map(|(_, alignment)| alignment)
 }
 
 /// The highest line a tag can ask for, in pixels: GTK takes the number for a multiple of
@@ -298,9 +350,12 @@ pub(super) fn apply_metrics(table: &gtk::TextTagTable, theme: &PageTheme, metric
     }
 }
 
-/// Gives the hits of a search in `table` the colours of `theme` and of the system
+/// Gives the sentence being read and the hits of a search in `table` the colours of `theme` and of the system
 /// accent, which can change while the table is in use.
 pub(super) fn apply_search_look(table: &gtk::TextTagTable, theme: &PageTheme) {
+    if let Some(tag) = table.lookup(READING) {
+        tag.set_background_rgba(Some(&selection_colour(theme, true)));
+    }
     for (name, current) in [(SEARCH_HIT, false), (SEARCH_CURRENT, true)] {
         if let Some(tag) = table.lookup(name) {
             let look = search_hit_look(theme, current);
@@ -331,6 +386,19 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .name(CENTRED)
             .indent(0)
             .justification(gtk::Justification::Center)
+            .build(),
+    );
+    table.add(
+        &gtk::TextTag::builder()
+            .name(RIGHT)
+            .indent(0)
+            .justification(gtk::Justification::Right)
+            .build(),
+    );
+    table.add(
+        &gtk::TextTag::builder()
+            .name(RAGGED)
+            .justification(gtk::Justification::Left)
             .build(),
     );
     table.add(
@@ -396,7 +464,7 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
             .build(),
     );
     // Over every colour of the text, the hit the author is at over the others.
-    for name in [SEARCH_HIT, SEARCH_CURRENT] {
+    for name in [READING, SEARCH_HIT, SEARCH_CURRENT] {
         table.add(&gtk::TextTag::builder().name(name).build());
     }
     apply_search_look(&table, theme);
@@ -414,7 +482,7 @@ pub(super) fn build_tag_table(theme: &PageTheme, metrics: TagMetrics) -> gtk::Te
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stesura_core::manuscript::{BlockLayout, MarkRun, MarkSet};
+    use stesura_core::manuscript::{MarkRun, MarkSet};
     use stesura_core::page_kind::ChapterKind;
     use uuid::Uuid;
 
@@ -428,6 +496,7 @@ mod tests {
 
     fn layout(blocks: Vec<BlockLayout>, marks: Vec<MarkRun>) -> ChapterLayout {
         ChapterLayout {
+            alignment: Alignment::default(),
             chapter: Uuid::nil(),
             kind: ChapterKind::Chapter,
             title: None,
@@ -477,6 +546,26 @@ mod tests {
                 span(31..40, POETRY),
                 span(41..42, SCENE_BREAK),
                 span(0..5, BOLD),
+            ]
+        );
+    }
+
+    #[test]
+    fn prose_that_is_not_justified_has_the_tag_of_its_edge() {
+        let mut layout = sample();
+        layout.alignment = Alignment::Left;
+        layout.blocks[1].kind = BlockKind::Paragraph(ParagraphStyle::Aligned(Alignment::Right));
+        layout.blocks[2].kind = BlockKind::Paragraph(ParagraphStyle::Aligned(Alignment::Justify));
+        layout.marks.clear();
+        assert_eq!(
+            tag_spans(&layout),
+            vec![
+                span(0..10, INDENT_NONE),
+                span(0..10, RAGGED),
+                span(11..20, RIGHT),
+                span(21..30, INDENT),
+                span(31..40, POETRY),
+                span(41..42, SCENE_BREAK),
             ]
         );
     }

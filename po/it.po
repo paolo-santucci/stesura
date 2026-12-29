@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 23:47+0000\n"
+"POT-Creation-Date: 2026-12-29 07:20+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -13,6 +13,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Alignment and Other Fonts"
+msgstr "Allineamento e altri caratteri"
+
+#: crates/stesura-core/src/features/alignment_fonts.rs
+msgid "Text to the left, centered or to the right, and any installed font"
+msgstr "Testo a sinistra, al centro o a destra, e ogni carattere installato"
+
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "Chapter Notes Pages"
 msgstr "Pagine di note dei capitoli"
@@ -20,6 +28,23 @@ msgstr "Pagine di note dei capitoli"
 #: crates/stesura-core/src/features/chapter_notes.rs
 msgid "A notes page for each chapter"
 msgstr "Una pagina di note per ogni capitolo"
+
+#: crates/stesura-core/src/features/covers.rs src/ui/covers/preferences.rs
+msgid "Painted Covers"
+msgstr "Copertine dipinte"
+
+#: crates/stesura-core/src/features/covers.rs
+msgid "Your own pictures as covers, and covers painted from the text"
+msgstr "Le tue immagini come copertine, e copertine dipinte dal testo"
+
+#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
+#: src/ui/preferences/page_page.rs
+msgid "Focus Mode"
+msgstr "Modalità concentrazione"
+
+#: crates/stesura-core/src/features/focus_mode.rs
+msgid "Dim everything but the paragraph or sentence"
+msgstr "Attenua tutto tranne il paragrafo o la frase"
 
 #: crates/stesura-core/src/features/footnotes.rs
 msgid "Footnotes"
@@ -32,15 +57,6 @@ msgstr "Note numerate alla fine di ogni capitolo"
 #: crates/stesura-core/src/features/footnotes.rs src/ui/footnote_tools.rs
 msgid "New Footnote"
 msgstr "Nuova nota a piè di pagina"
-
-#: crates/stesura-core/src/features/focus_mode.rs src/ui/accelerators.rs
-#: src/ui/preferences/page_page.rs
-msgid "Focus Mode"
-msgstr "Modalità concentrazione"
-
-#: crates/stesura-core/src/features/focus_mode.rs
-msgid "Dim everything but the paragraph or sentence"
-msgstr "Attenua tutto tranne il paragrafo o la frase"
 
 #: crates/stesura-core/src/features/goals.rs src/ui/goals.rs
 msgid "Goals and Sprints"
@@ -96,6 +112,14 @@ msgstr "Poesia"
 msgid "Verse paragraphs that keep their line breaks"
 msgstr "Paragrafi in versi che mantengono gli a capo"
 
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Read Aloud and Look Up"
+msgstr "Lettura ad alta voce e dizionario"
+
+#: crates/stesura-core/src/features/read_aloud.rs
+msgid "Listen to your text, and look up a word in a dictionary"
+msgstr "Ascolta il tuo testo e cerca una parola in un dizionario"
+
 #: crates/stesura-core/src/features/screenplay.rs src/ui/chapter_label.rs
 #: src/ui/screenplay.rs
 msgid "Screenplay"
@@ -143,8 +167,8 @@ msgid "Fonts"
 msgstr "Caratteri"
 
 #: src/ui/accelerators.rs src/ui/bookshelf/binding.rs
-#: src/ui/bookshelf/deletion.rs src/ui/paged/input.rs src/ui/spelling_tools.rs
-#: src/ui/undo_toast.rs
+#: src/ui/bookshelf/deletion.rs src/ui/covers/added.rs src/ui/paged/input.rs
+#: src/ui/spelling_tools.rs src/ui/undo_toast.rs
 msgid "Undo"
 msgstr "Annulla"
 
@@ -155,6 +179,10 @@ msgstr "Ripeti"
 #: src/ui/accelerators.rs
 msgid "Find and Replace"
 msgstr "Trova e sostituisci"
+
+#: src/ui/accelerators.rs
+msgid "New Poetry Paragraph"
+msgstr "Nuovo paragrafo di poesia"
 
 #: src/ui/accelerators.rs
 msgid "Check Spelling"
@@ -351,6 +379,46 @@ msgstr "Chiudi finestra"
 #: src/ui/accelerators.rs
 msgid "Quit"
 msgstr "Esci"
+
+#: src/ui/alignment.rs
+msgid "Left"
+msgstr "A sinistra"
+
+#: src/ui/alignment.rs
+msgid "Center"
+msgstr "Al centro"
+
+#: src/ui/alignment.rs
+msgid "Right"
+msgstr "A destra"
+
+#: src/ui/alignment.rs
+msgid "Justify"
+msgstr "Giustificato"
+
+#: src/ui/alignment.rs
+msgid "Align Paragraph"
+msgstr "Allinea il paragrafo"
+
+#: src/ui/alignment.rs
+msgid "Align All Prose"
+msgstr "Allinea tutta la prosa"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned left"
+msgstr "Tutta la prosa è allineata a sinistra"
+
+#: src/ui/alignment.rs
+msgid "All prose centered"
+msgstr "Tutta la prosa è centrata"
+
+#: src/ui/alignment.rs
+msgid "All prose aligned right"
+msgstr "Tutta la prosa è allineata a destra"
+
+#: src/ui/alignment.rs
+msgid "All prose justified"
+msgstr "Tutta la prosa è giustificata"
 
 #: src/ui/app_actions.rs
 msgid "Leave Fullscreen"
@@ -626,13 +694,14 @@ msgid "Author"
 msgstr "Autore"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/preferences/general_page.rs
+#: src/ui/preferences/interface_group.rs src/ui/smoke/spelling.rs
 msgid "Language"
 msgstr "Lingua"
 
 #: src/ui/bookshelf/details_dialog.rs src/ui/bookshelf/pen_names.rs
-#: src/ui/bookshelf/recovery.rs src/ui/email_draft.rs src/ui/export_dialog.rs
-#: src/ui/manuscript_import/preview_dialog.rs src/ui/neo_import.rs
-#: src/ui/start/change.rs
+#: src/ui/bookshelf/recovery.rs src/ui/covers/dialog.rs src/ui/email_draft.rs
+#: src/ui/export_dialog.rs src/ui/manuscript_import/preview_dialog.rs
+#: src/ui/neo_import.rs src/ui/start/change.rs
 msgctxt "button"
 msgid "_Cancel"
 msgstr "_Annulla"
@@ -647,8 +716,8 @@ msgid "Book Details"
 msgstr "Dettagli del libro"
 
 #: src/ui/bookshelf/drag.rs
-msgid "Drop one manuscript at a time"
-msgstr "Trascina un manoscritto alla volta"
+msgid "Drop one file at a time"
+msgstr "Trascina un file alla volta"
 
 #: src/ui/bookshelf/keys.rs
 msgid "Details"
@@ -866,12 +935,28 @@ msgid "New screenplay"
 msgstr "Nuova sceneggiatura"
 
 #: src/ui/bookshelf/tile.rs
+msgid "Generated Cover"
+msgstr "Copertina generata"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Your Picture"
+msgstr "La tua immagine"
+
+#: src/ui/bookshelf/tile.rs
+msgid "Painted Cover"
+msgstr "Copertina dipinta"
+
+#: src/ui/bookshelf/tile.rs
 msgid "Details…"
 msgstr "Dettagli…"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Duplicate"
 msgstr "Duplica"
+
+#: src/ui/bookshelf/tile.rs src/ui/paperback_words.rs
+msgid "Cover"
+msgstr "Copertina"
 
 #: src/ui/bookshelf/tile.rs
 msgid "Move to Shelf"
@@ -1346,6 +1431,147 @@ msgctxt "thousands separator"
 msgid ","
 msgstr "."
 
+#: src/ui/covers.rs
+msgid "Choose Picture…"
+msgstr "Scegli un’immagine…"
+
+#: src/ui/covers.rs
+msgid "Paint Again…"
+msgstr "Dipingi di nuovo…"
+
+#: src/ui/covers.rs
+msgid "Paint From the Text…"
+msgstr "Dipingi dal testo…"
+
+#: src/ui/covers.rs
+msgid "Painting…"
+msgstr "Dipingo…"
+
+#: src/ui/covers.rs
+msgid "This computer has no keyring: Stesura forgets the key when it closes"
+msgstr ""
+"Questo computer non ha un portachiavi: Stesura dimentica la chiave quando si "
+"chiude"
+
+#: src/ui/covers.rs
+msgid "Cover painted for “{title}”"
+msgstr "Copertina dipinta per «{title}»"
+
+#: src/ui/covers.rs
+msgid "A cover can be painted once the story has 1,000 words"
+msgstr "La copertina si può dipingere da quando la storia ha 1.000 parole"
+
+#: src/ui/covers/choose.rs
+msgid "PNG, JPEG and WebP Pictures"
+msgstr "Immagini PNG, JPEG e WebP"
+
+#: src/ui/covers/choose.rs
+msgid "Choose a Cover"
+msgstr "Scegli una copertina"
+
+#: src/ui/covers/choose.rs src/ui/neo_import.rs
+#: src/ui/preferences/backup_group.rs src/ui/start/change.rs src/ui/welcome.rs
+msgctxt "button"
+msgid "_Choose"
+msgstr "_Scegli"
+
+#: src/ui/covers/choose.rs
+msgid "New cover for “{title}”"
+msgstr "Nuova copertina per «{title}»"
+
+#: src/ui/covers/dialog.rs
+msgctxt "button"
+msgid "_Paint"
+msgstr "_Dipingi"
+
+#: src/ui/covers/dialog.rs
+msgid "Paint a Cover"
+msgstr "Dipingi una copertina"
+
+#: src/ui/covers/dialog.rs src/ui/covers/preferences.rs
+msgid "OpenAI Key"
+msgstr "Chiave di OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid "Get a key from OpenAI"
+msgstr "Ottieni una chiave da OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid "Kept in the keyring of this computer, never in the library."
+msgstr "Conservata nel portachiavi di questo computer, mai nella libreria."
+
+#: src/ui/covers/dialog.rs
+msgid "What Happens"
+msgstr "Che cosa succede"
+
+#: src/ui/covers/dialog.rs
+msgid "A part of the text goes to OpenAI"
+msgstr "Una parte del testo va a OpenAI"
+
+#: src/ui/covers/dialog.rs
+msgid ""
+"The title and your name are not sent: Stesura writes them on the picture"
+msgstr ""
+"Il titolo e il tuo nome non vengono inviati: li scrive Stesura sull’immagine"
+
+#: src/ui/covers/dialog.rs
+msgid "OpenAI charges your account for each picture"
+msgstr "OpenAI addebita ogni immagine sul tuo account"
+
+#: src/ui/covers/dialog.rs
+msgid "Stesura asks for one picture and only when you press Paint"
+msgstr "Stesura chiede una sola immagine, e solo quando premi Dipingi"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI cannot be reached. Check the connection and try again"
+msgstr "OpenAI non è raggiungibile. Controlla la connessione e riprova"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not accept this key"
+msgstr "OpenAI non accetta questa chiave"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI does not let this account paint pictures. Its settings say why"
+msgstr ""
+"OpenAI non permette a questo account di dipingere immagini. Il motivo è "
+"nelle sue impostazioni"
+
+#: src/ui/covers/failure.rs
+msgid "Your OpenAI account has no credit left"
+msgstr "Il tuo account OpenAI non ha più credito"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI is busy. Try again in a few minutes"
+msgstr "OpenAI è occupata. Riprova tra qualche minuto"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI declined to paint this story"
+msgstr "OpenAI ha rifiutato di dipingere questa storia"
+
+#: src/ui/covers/failure.rs
+msgid "OpenAI could not paint the cover. Try again later"
+msgstr "OpenAI non è riuscita a dipingere la copertina. Riprova più tardi"
+
+#: src/ui/covers/key_store.rs
+msgid "OpenAI key of Stesura"
+msgstr "Chiave di OpenAI per Stesura"
+
+#: src/ui/covers/preferences.rs
+msgid "Remove Key"
+msgstr "Rimuovi la chiave"
+
+#: src/ui/covers/preferences.rs
+msgid "In the keyring of this computer, never in the library"
+msgstr "Nel portachiavi di questo computer, mai nella libreria"
+
+#: src/ui/covers/preferences.rs
+msgid "Key removed"
+msgstr "Chiave rimossa"
+
+#: src/ui/covers/preferences.rs
+msgid "The keyring did not remove the key"
+msgstr "Il portachiavi non ha rimosso la chiave"
+
 #: src/ui/darling_tools.rs
 msgid "Cut, not lost"
 msgstr "Tagliati, non perduti"
@@ -1612,6 +1838,14 @@ msgid ""
 msgstr ""
 "Il file delle impostazioni della libreria è danneggiato. Stesura usa le "
 "impostazioni predefinite e non modificherà il file."
+
+#: src/ui/error_text.rs
+msgid ""
+"This file is not a picture Stesura can use as a cover. Choose a PNG, JPEG or "
+"WebP file of up to 32 MB. Nothing was changed."
+msgstr ""
+"Questo file non è un’immagine che Stesura può usare come copertina. Scegli "
+"un file PNG, JPEG o WebP fino a 32 MB. Non è cambiato nulla."
 
 #: src/ui/error_text.rs
 msgid ""
@@ -2080,6 +2314,154 @@ msgstr "Formato"
 msgctxt "section of the main menu"
 msgid "Chapter"
 msgstr "Capitolo"
+
+#: src/ui/language_name.rs
+msgid "Arabic"
+msgstr "Arabo"
+
+#: src/ui/language_name.rs
+msgid "Bulgarian"
+msgstr "Bulgaro"
+
+#: src/ui/language_name.rs
+msgid "Catalan"
+msgstr "Catalano"
+
+#: src/ui/language_name.rs
+msgid "Czech"
+msgstr "Ceco"
+
+#: src/ui/language_name.rs
+msgid "Danish"
+msgstr "Danese"
+
+#: src/ui/language_name.rs
+msgid "German"
+msgstr "Tedesco"
+
+#: src/ui/language_name.rs
+msgid "Greek"
+msgstr "Greco"
+
+#: src/ui/language_name.rs
+msgid "English"
+msgstr "Inglese"
+
+#: src/ui/language_name.rs
+msgid "Spanish"
+msgstr "Spagnolo"
+
+#: src/ui/language_name.rs
+msgid "Estonian"
+msgstr "Estone"
+
+#: src/ui/language_name.rs
+msgid "Basque"
+msgstr "Basco"
+
+#: src/ui/language_name.rs
+msgid "Finnish"
+msgstr "Finlandese"
+
+#: src/ui/language_name.rs
+msgid "French"
+msgstr "Francese"
+
+#: src/ui/language_name.rs
+msgid "Galician"
+msgstr "Galiziano"
+
+#: src/ui/language_name.rs
+msgid "Hebrew"
+msgstr "Ebraico"
+
+#: src/ui/language_name.rs
+msgid "Hindi"
+msgstr "Hindi"
+
+#: src/ui/language_name.rs
+msgid "Croatian"
+msgstr "Croato"
+
+#: src/ui/language_name.rs
+msgid "Hungarian"
+msgstr "Ungherese"
+
+#: src/ui/language_name.rs src/ui/preferences/general_page.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: src/ui/language_name.rs
+msgid "Japanese"
+msgstr "Giapponese"
+
+#: src/ui/language_name.rs
+msgid "Korean"
+msgstr "Coreano"
+
+#: src/ui/language_name.rs
+msgid "Lithuanian"
+msgstr "Lituano"
+
+#: src/ui/language_name.rs
+msgid "Latvian"
+msgstr "Lettone"
+
+#: src/ui/language_name.rs
+msgid "Norwegian"
+msgstr "Norvegese"
+
+#: src/ui/language_name.rs
+msgid "Dutch"
+msgstr "Olandese"
+
+#: src/ui/language_name.rs
+msgid "Polish"
+msgstr "Polacco"
+
+#: src/ui/language_name.rs
+msgid "Portuguese"
+msgstr "Portoghese"
+
+#: src/ui/language_name.rs
+msgid "Romanian"
+msgstr "Rumeno"
+
+#: src/ui/language_name.rs
+msgid "Russian"
+msgstr "Russo"
+
+#: src/ui/language_name.rs
+msgid "Slovak"
+msgstr "Slovacco"
+
+#: src/ui/language_name.rs
+msgid "Slovenian"
+msgstr "Sloveno"
+
+#: src/ui/language_name.rs
+msgid "Serbian"
+msgstr "Serbo"
+
+#: src/ui/language_name.rs
+msgid "Swedish"
+msgstr "Svedese"
+
+#: src/ui/language_name.rs
+msgid "Turkish"
+msgstr "Turco"
+
+#: src/ui/language_name.rs
+msgid "Ukrainian"
+msgstr "Ucraino"
+
+#: src/ui/language_name.rs
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+#: src/ui/language_name.rs
+msgid "Chinese"
+msgstr "Cinese"
 
 #: src/ui/library_dir.rs
 msgid ""
@@ -2641,12 +3023,6 @@ msgstr[1] "circa {count} parole"
 #: src/ui/neo_import.rs
 msgid "Choose the Folder “NEO Library”"
 msgstr "Scegli la cartella «NEO Library»"
-
-#: src/ui/neo_import.rs src/ui/preferences/backup_group.rs
-#: src/ui/start/change.rs src/ui/welcome.rs
-msgctxt "button"
-msgid "_Choose"
-msgstr "_Scegli"
 
 #: src/ui/neo_import.rs
 msgid "Nothing to Import"
@@ -3315,10 +3691,6 @@ msgstr "Altri libri"
 msgid "Inside Pages"
 msgstr "Interno"
 
-#: src/ui/paperback_words.rs
-msgid "Cover"
-msgstr "Copertina"
-
 #: src/ui/paged.rs
 msgid "Continuous"
 msgstr "Continua"
@@ -3426,6 +3798,22 @@ msgstr "Ancora nessuno"
 msgid "Choose the Backup Folder"
 msgstr "Scegli la cartella dei backup"
 
+#: src/ui/preferences/body_font_row.rs src/ui/welcome.rs
+msgid "Body Font"
+msgstr "Carattere del testo"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Other Font…"
+msgstr "Altro carattere…"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Installed on this computer"
+msgstr "Installato su questo computer"
+
+#: src/ui/preferences/body_font_row.rs
+msgid "Not installed on this computer"
+msgstr "Non installato su questo computer"
+
 #: src/ui/preferences/features_page.rs
 msgid "Optional Features"
 msgstr "Funzionalità opzionali"
@@ -3433,10 +3821,6 @@ msgstr "Funzionalità opzionali"
 #: src/ui/preferences/features_page.rs
 msgid "Features"
 msgstr "Funzionalità"
-
-#: src/ui/preferences/general_page.rs
-msgid "Italian"
-msgstr "Italiano"
 
 #: src/ui/preferences/general_page.rs
 msgid "English (US)"
@@ -3454,9 +3838,9 @@ msgstr "Inglese (Canada)"
 msgid "English (Australia)"
 msgstr "Inglese (Australia)"
 
-#: src/ui/preferences/general_page.rs
-msgid "Same as the Book"
-msgstr "Quella del libro"
+#: src/ui/preferences/general_page.rs src/ui/preferences/reading_groups.rs
+msgid "As in the Book"
+msgstr "Come nel libro"
 
 #: src/ui/preferences/general_page.rs
 msgid "Spelling"
@@ -3465,23 +3849,6 @@ msgstr "Ortografia"
 #: src/ui/preferences/general_page.rs src/ui/shortcuts_dialog.rs
 msgid "General"
 msgstr "Generale"
-
-#: src/ui/preferences/general_page.rs
-msgctxt "interface size"
-msgid "{percent} %"
-msgstr "{percent} %"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface Size"
-msgstr "Dimensione dell’interfaccia"
-
-#: src/ui/preferences/general_page.rs
-msgid "On top of the text size of the system"
-msgstr "In aggiunta alla dimensione del testo del sistema"
-
-#: src/ui/preferences/general_page.rs
-msgid "Interface"
-msgstr "Interfaccia"
 
 #: src/ui/preferences/general_page.rs
 msgid "Change…"
@@ -3499,9 +3866,26 @@ msgstr "Comincia i nuovi libri dalla scaletta"
 msgid "Otherwise a new book opens on its first page"
 msgstr "Altrimenti un nuovo libro si apre sulla prima pagina"
 
-#: src/ui/preferences/page_page.rs
+#: src/ui/preferences/interface_group.rs
+msgctxt "interface size"
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface Size"
+msgstr "Dimensione dell’interfaccia"
+
+#: src/ui/preferences/interface_group.rs
+msgid "Interface"
+msgstr "Interfaccia"
+
+#: src/ui/preferences/interface_group.rs src/ui/preferences/page_page.rs
 msgid "Follow System"
 msgstr "Segui il sistema"
+
+#: src/ui/preferences/interface_group.rs
+msgid "A new language appears when you start Stesura again"
+msgstr "Una nuova lingua appare al prossimo avvio di Stesura"
 
 #: src/ui/preferences/page_page.rs
 msgctxt "page profile"
@@ -3591,10 +3975,6 @@ msgstr "Profilo"
 #: src/ui/preferences/page_page.rs
 msgid "Follows the system style unless you choose one"
 msgstr "Segue lo stile del sistema finché non ne scegli uno"
-
-#: src/ui/preferences/page_page.rs src/ui/welcome.rs
-msgid "Body Font"
-msgstr "Carattere del testo"
 
 #: src/ui/preferences/page_page.rs src/ui/welcome.rs
 msgid "Drop Cap"
@@ -3688,6 +4068,55 @@ msgstr "Formato della pagina"
 msgid "For single and facing pages, the preview and the PDF"
 msgstr "Per le pagine singole e affiancate, l’anteprima e il PDF"
 
+#: src/ui/preferences/reading_groups.rs src/ui/read_aloud.rs
+msgid "Reading Aloud"
+msgstr "Lettura ad alta voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Look Up"
+msgstr "Cerca nel dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Slower"
+msgstr "Più lenta"
+
+#: src/ui/preferences/reading_groups.rs
+msgctxt "reading speed"
+msgid "Normal"
+msgstr "Normale"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Faster"
+msgstr "Più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Fastest"
+msgstr "La più veloce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Speed"
+msgstr "Velocità"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Dictionary"
+msgstr "Dizionario"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Opens in your browser, in the language of the book"
+msgstr "Si apre nel browser, nella lingua del libro"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "Voice"
+msgstr "Voce"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "The voices installed on this computer"
+msgstr "Le voci installate su questo computer"
+
+#: src/ui/preferences/reading_groups.rs
+msgid "No voices on this computer"
+msgstr "Nessuna voce su questo computer"
+
 #: src/ui/preferences/shortcuts_page.rs
 msgid "Shortcuts"
 msgstr "Scorciatoie"
@@ -3733,6 +4162,35 @@ msgstr "Composizione delle pagine…"
 msgctxt "corner status"
 msgid "{mode} · {status}"
 msgstr "{mode} · {status}"
+
+#: src/ui/read_aloud.rs src/ui/read_aloud/stop_bar.rs
+msgctxt "reading aloud"
+msgid "Stop"
+msgstr "Interrompi"
+
+#: src/ui/read_aloud.rs
+msgid "Look Up “{word}”"
+msgstr "Cerca «{word}» nel dizionario"
+
+#: src/ui/read_aloud.rs
+msgid "Read Aloud From Here"
+msgstr "Leggi ad alta voce da qui"
+
+#: src/ui/read_aloud.rs
+msgid "No voice for {language} on this computer"
+msgstr "{language}: nessuna voce su questo computer"
+
+#: src/ui/read_aloud.rs
+msgid "The voice stopped answering"
+msgstr "La voce non risponde più"
+
+#: src/ui/read_aloud/look_up.rs
+msgid "The dictionary could not be opened in a browser"
+msgstr "Impossibile aprire il dizionario in un browser"
+
+#: src/ui/read_aloud/stop_bar.rs
+msgid "Reading aloud"
+msgstr "Lettura in corso"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"
@@ -4436,9 +4894,40 @@ msgstr ""
 "sviluppo offre una libreria di libri locale e un editor di testo in prosa "
 "continuo con salvataggio automatico."
 
+#~ msgid "Same as the Book"
+#~ msgstr "Quella del libro"
+
+#~ msgid "On top of the text size of the system"
+#~ msgstr "In aggiunta alla dimensione del testo del sistema"
+
+#~ msgid "Drop one manuscript at a time"
+#~ msgstr "Trascina un manoscritto alla volta"
+
+#~ msgid "Title"
+#~ msgstr "Titolo"
+
 #~ msgid ""
 #~ "Stesura cannot open screenplays yet. It is kept in the folder “imported” "
 #~ "of the library."
 #~ msgstr ""
 #~ "Stesura non apre ancora le sceneggiature. È conservata nella cartella "
 #~ "«imported» della libreria."
+
+#~ msgctxt "button"
+#~ msgid "_Export…"
+#~ msgstr "_Esporta…"
+
+#~ msgid "Export to PDF"
+#~ msgstr "Esporta in PDF"
+
+#~ msgctxt "sprint"
+#~ msgid "Words"
+#~ msgstr "Parole"
+
+#, fuzzy
+#~ msgctxt "goals"
+#~ msgid "Book"
+#~ msgstr "Libro"
+
+#~ msgid "Chapter"
+#~ msgstr "Capitolo"

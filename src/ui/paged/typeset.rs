@@ -9,7 +9,7 @@ use std::ops::Range;
 use gtk::pango;
 use stesura_core::fonts::{MONO_FAMILY, SCRIPT_FAMILY};
 use stesura_core::layout::{hyphenation, HyphenationLanguage};
-use stesura_core::manuscript::{Footnote, Mark, ScriptElement};
+use stesura_core::manuscript::{Alignment, Footnote, Mark, ScriptElement};
 use stesura_core::page_style::{DropCap, ScriptStyle};
 use stesura_core::screenplay::layout::{Remark, ScriptRow, NUMBER_LINE, TOP_LINES};
 
@@ -448,7 +448,11 @@ impl Typesetter {
 
     /// Sets `paragraph` in lines.
     pub(super) fn set(&self, paragraph: Paragraph) -> SetParagraph {
-        let justified = matches!(paragraph.setting, Setting::Flush | Setting::Indented);
+        let prose = match paragraph.setting {
+            Setting::Prose(prose) => Some(prose),
+            _ => None,
+        };
+        let justified = prose.is_some_and(|prose| prose.alignment == Alignment::Justify);
         let mut hyphens = match self.language.filter(|_| justified) {
             Some(language) => hyphenation(&paragraph.text, language),
             None => Vec::new(),
@@ -466,11 +470,14 @@ impl Typesetter {
         layout.set_wrap(pango::WrapMode::WordChar);
         layout.set_width(units(self.page.body_width() - 2.0 * inset));
         layout.set_justify(justified);
-        match paragraph.setting {
-            Setting::Indented => layout.set_indent(units(BODY_INDENT_EM * em)),
-            Setting::SceneBreak | Setting::Centred => {
-                layout.set_alignment(pango::Alignment::Center);
-            }
+        if prose.is_some_and(|prose| prose.is_indented) {
+            layout.set_indent(units(BODY_INDENT_EM * em));
+        }
+        let is_scene_break = paragraph.setting == Setting::SceneBreak;
+        match prose.map(|prose| prose.alignment) {
+            Some(Alignment::Center) => layout.set_alignment(pango::Alignment::Center),
+            Some(Alignment::Right) => layout.set_alignment(pango::Alignment::Right),
+            None if is_scene_break => layout.set_alignment(pango::Alignment::Center),
             _ => {}
         }
         layout.set_text(&display.text);

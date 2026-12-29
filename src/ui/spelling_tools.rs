@@ -16,17 +16,17 @@ use std::rc::{Rc, Weak};
 
 use gettextrs::gettext;
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use stesura_core::spelling::{Language, Speller};
 use stesura_core::storage::{Library, SpellingSettings};
 use stesura_core::Result;
 
 use super::accelerators::{page_shortcuts, SHORTCUTS};
 use super::book_editor::BookEditor;
+use super::context_word::ContextWord;
 use super::hosts::menu_host::table_entry;
 use super::hosts::slots::MANUSCRIPT_VIEW;
 use super::hosts::HostItem;
-use super::page_area::PageArea;
 use super::page_spelling::{PageSpelling, PageWord};
 use super::window_actions::WindowActions;
 use super::{before_input, error_text};
@@ -50,6 +50,8 @@ pub(super) struct SpellingTools {
     personal: gio::Menu,
     /// The misspelled word the menu opened at.
     word: RefCell<Option<PageWord>>,
+    /// Tells where the context menu opens.
+    opens: RefCell<Option<ContextWord>>,
 }
 
 impl SpellingTools {
@@ -100,6 +102,7 @@ impl SpellingTools {
                 suggestions: gio::Menu::new(),
                 personal: gio::Menu::new(),
                 word: RefCell::new(None),
+                opens: RefCell::new(None),
             }
         });
         // The underlines are out of sight while another view is shown.
@@ -133,7 +136,7 @@ impl SpellingTools {
         editor.view().add_controller(emoji_keys);
         context_menu.append_section(None, &this.suggestions);
         context_menu.append_section(None, &this.personal);
-        this.follow_context_menu(&editor.page().area);
+        this.follow_context_menu(editor);
         this
     }
 
@@ -154,57 +157,25 @@ impl SpellingTools {
         &self.page
     }
 
-    /// Fills the entries of the word just before the text opens its context menu,
-    /// for each way it opens and whichever layout is on screen. The handlers run
-    /// in the capture phase, ahead of the text's own, and let the event go on.
-    fn follow_context_menu(self: &Rc<Self>, area: &PageArea) {
-        let click = gtk::GestureClick::builder()
-            .button(gdk::BUTTON_SECONDARY)
-            .propagation_phase(gtk::PropagationPhase::Capture)
-            .build();
+    /// Fills the entries of the word just before the text opens its context menu.
+    fn follow_context_menu(self: &Rc<Self>, editor: &BookEditor) {
         let weak = Rc::downgrade(self);
-        click.connect_pressed(move |gesture, _, x, y| {
-            let area = gesture.widget().and_downcast::<PageArea>();
-            if let (Some(this), Some(area)) = (weak.upgrade(), area) {
-                this.fill_menu(area.surface().offset_at(x, y));
-            }
-        });
-        area.add_controller(click);
-
-        // A long press opens the menu of the pages on a touch screen.
-        let press = gtk::GestureLongPress::builder()
-            .touch_only(true)
-            .propagation_phase(gtk::PropagationPhase::Capture)
-            .build();
-        let weak = Rc::downgrade(self);
-        press.connect_pressed(move |gesture, x, y| {
-            let area = gesture.widget().and_downcast::<PageArea>();
-            if let (Some(this), Some(area)) = (weak.upgrade(), area) {
-                this.fill_menu(area.surface().offset_at(x, y));
-            }
-        });
-        area.add_controller(press);
-
-        let keys = gtk::EventControllerKey::builder()
-            .propagation_phase(gtk::PropagationPhase::Capture)
-            .build();
-        let weak = Rc::downgrade(self);
-        keys.connect_key_pressed(move |_, key, _, modifiers| {
-            let opens = key == gdk::Key::Menu
-                || (key == gdk::Key::F10 && modifiers.contains(gdk::ModifierType::SHIFT_MASK));
-            if let (true, Some(this)) = (opens, weak.upgrade()) {
-                let editor = this.editor.upgrade();
-                this.fill_menu(editor.map(|editor| editor.view().buffer().cursor_position()));
-                let weak = Rc::downgrade(&this);
+        let buffer = editor.view().buffer();
+        let opens = ContextWord::connect(&editor.page().area, &buffer, move |opening| {
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            this.fill_menu(opening.offset);
+            if opening.by_key {
+                let weak = weak.clone();
                 before_input::run(move || {
                     if let Some(this) = weak.upgrade() {
                         this.focus_word_entry();
                     }
                 });
             }
-            glib::Propagation::Proceed
         });
-        area.add_controller(keys);
+        self.opens.replace(Some(opens));
     }
 
     /// Shows in the context menu what can be done with the word at `offset`.

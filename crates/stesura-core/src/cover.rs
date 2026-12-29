@@ -15,6 +15,7 @@
 mod lettering;
 mod palette;
 mod picture;
+mod picture_kind;
 mod random;
 
 pub use lettering::{
@@ -23,6 +24,7 @@ pub use lettering::{
 };
 pub use palette::Color;
 pub use picture::{Grain, Outline, Paint, Picture, Shape, Style, PICTURE_HEIGHT, PICTURE_WIDTH};
+pub use picture_kind::PictureKind;
 
 use uuid::Uuid;
 

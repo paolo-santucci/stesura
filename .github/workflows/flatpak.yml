@@ -14,6 +14,7 @@ on:
       - 'po/**'
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
+      - 'tests/test_beta_channel.py'
       - '.github/workflows/flatpak.yml'
   push:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - 'po/**'
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
+      - 'tests/test_beta_channel.py'
       - '.github/workflows/flatpak.yml'
 permissions:
   contents: read
@@ -45,11 +47,13 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11 xdg-desktop-portal xdg-desktop-portal-gtk python3-gi
+          sudo apt-get install -y flatpak flatpak-builder ostree gnupg xvfb xauth dbus-x11 xdg-desktop-portal xdg-desktop-portal-gtk python3-gi
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           # Before the runtime install, so that the Italian locale data is fetched.
           flatpak config --user --set extra-languages "en;it"
           flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
+      - name: Beta channel, from its link to an update
+        run: dbus-run-session -- python3 tests/test_beta_channel.py
       - name: Prepare locked sources
         run: sh flatpak/prepare.sh
       - name: Resolve SDK extension
@@ -82,7 +86,7 @@ jobs:
         run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
       - name: Bundle
         run: |
-          flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura
+          flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura beta
           sha256sum stesura-development.flatpak > stesura-development.flatpak.sha256
       - uses: actions/upload-artifact@v4
         with:
@@ -90,3 +94,38 @@ jobs:
           path: |
             stesura-development.flatpak
             stesura-development.flatpak.sha256
+  # The bundle that passed above, signed, at the fixed address of the beta. Installations
+  # made from its .flatpakref update to it. See docs/BETA.md for the key and the setting.
+  publish-beta:
+    needs: sandbox
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak ostree gnupg
+      - uses: actions/download-artifact@v4
+        with:
+          name: stesura-development-flatpak
+          path: bundle
+      - name: Signed repository and link
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+        run: |
+          (cd bundle && sha256sum -c stesura-development.flatpak.sha256)
+          sh flatpak/publish-beta.sh bundle/stesura-development.flatpak site https://paolo-santucci.github.io/stesura
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

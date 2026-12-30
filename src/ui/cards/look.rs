@@ -60,12 +60,16 @@ pub(in crate::ui) fn rules(theme: &PageTheme, zoom: f64) -> String {
     );
     css.push_str(STATE_RULES);
     css.push_str(&loose_rules(theme));
-    css.push_str(SIDE_RULES);
-    css.push_str(&format!(
-        ".side-card .side-number {{\n  font-family: {};\n  font-size: 1.25em;\n}}\n",
-        theme.css_fonts()
-    ));
     css
+}
+
+/// The rules of the cards beside the page. They go with those of the page, which are
+/// there from the start: the others wait for the first view that is not the Manuscript.
+pub(in crate::ui) fn side_rules(theme: &PageTheme) -> String {
+    format!(
+        "{SIDE_RULES}.side-card .side-number {{\n  font-family: {};\n  font-size: 1.25em;\n}}\n",
+        theme.css_fonts()
+    )
 }
 
 /// The loose cards are paper like those of the board, beside the desk instead of on
@@ -100,7 +104,7 @@ const STATE_RULES: &str = "\
 
 /// The cards of the MARGIN pane are chrome, not paper: the colours of the system.
 const SIDE_RULES: &str = "\
-    .side-card {\n  padding: 6px 10px;\n}\n\
+    .side-card {\n  padding: 12px;\n}\n\
     .side-card.current, .side-card:focus-within {\n  box-shadow: 0 0 0 2px @accent_bg_color;\n}\n\
     .side-card .sketch, .side-card .sketch text {\n  background-color: transparent;\n}\n\
     .side-card .sketch, .side-card .sketch-prompt {\n  font-size: 0.9em;\n}\n\

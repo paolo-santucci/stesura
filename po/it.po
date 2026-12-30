@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 07:20+0000\n"
+"POT-Creation-Date: 2026-12-30 14:47+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1442,6 +1442,14 @@ msgstr "Dipingi di nuovo…"
 #: src/ui/covers.rs
 msgid "Paint From the Text…"
 msgstr "Dipingi dal testo…"
+
+#: src/ui/covers.rs
+msgid "A cover is being painted"
+msgstr "Copertina in lavorazione"
+
+#: src/ui/covers.rs
+msgid "Needs a story of 1,000 words"
+msgstr "Serve una storia di 1.000 parole"
 
 #: src/ui/covers.rs
 msgid "Painting…"

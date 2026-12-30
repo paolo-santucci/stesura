@@ -3788,6 +3788,26 @@ Requirement IDs: OUT-02, OUT-03, OUT-04, TIT-02. Asked by the owner: the Outline
 
 **Limits.** Not tried on real GNOME, on Wayland or with Orca.
 
+## The menu says why a cover cannot be painted (2026-12-30)
+
+Requirement IDs: COV-03. Asked by the owner, who found "Paint From the Text…" insensitive and could not tell why.
+
+**What changed** (`src/ui/covers.rs`). While painting is off, its entry stands in a section of its own in the submenu Cover, and the heading of the section gives the reason: "Needs a story of 1,000 words", or "A cover is being painted". While it is on, the menu is as before. The minimum itself did not change. It comes from NEO, whose guide states it without a reason, and COV-03 took it over.
+
+**Evidence.** Development container, debug builds, synthetic data. The smoke scenario of the covers looks for the two headings, and for none while painting is on; it failed before the change and passes after it. Run and passed: the smokes with Painted Covers and with every module, the keyboard smoke with Painted Covers, Clippy with the default features and with `covers`, rustfmt and the Python contract tests. The unit tests were not run here, because no domain code changed; CI runs them.
+
+**Mockup check.** `tests/capture_mockups.py --only 69,82,cover-too-short,cover-awaited` in the development container: Xvfb, 1440 x 900, light style, compared by eye.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 69 | matches | Painting is on: the entries, their order and their groups |
+| 82 | matches | The covers with their mark, then Paint Again… and Choose Picture… |
+| none | CANON GAP | The menu while painting is off, seen in English and Italian. Decision: owner, 2026-12-30 (bible 6.10) |
+
+**Limits.** Not tried on real GNOME or with Orca. The arrow keys skip an insensitive entry and the heading over it, so a screen reader may not read the reason.
+
+**Next step.** The owner decides whether the key gets a field in Preferences before the first painting.
+
 ## The link for donations (2026-12-30)
 
 Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/paolosantucci.

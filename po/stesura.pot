@@ -1412,6 +1412,14 @@ msgid "Paint From the Text…"
 msgstr ""
 
 #: src/ui/covers.rs
+msgid "A cover is being painted"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Needs a story of 1,000 words"
+msgstr ""
+
+#: src/ui/covers.rs
 msgid "Painting…"
 msgstr ""
 

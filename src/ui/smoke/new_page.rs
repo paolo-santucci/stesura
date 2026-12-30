@@ -14,7 +14,7 @@ use gtk::gio;
 use super::author_tools::show_view;
 use super::continuous_editor::{
     act, assert_agree, assert_no_toolkit_warnings, backspace, buffer_text, commit, enter,
-    manifest_ids, place_caret, run_loop_for, wait_until, Rig,
+    head_labels, manifest_ids, place_caret, run_loop_for, wait_until, Rig,
 };
 use super::launch::find_named;
 use crate::ui::book_editor::BookEditor;
@@ -108,7 +108,7 @@ fn leaves_in_the_middle_of_a_scroll(app: &adw::Application, first: &str) {
 
 /// The page does not move when the author writes the first letter of a new chapter,
 /// takes it back, and goes through both in the history: neither the scroll nor the
-/// place of the line in the window is another in any frame.
+/// place of the line and of the chapter head in the window is another in any frame.
 fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
     let rig = Rig::new(app);
     let (editor, _) = rig.open(&[first]);
@@ -121,6 +121,18 @@ fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
         area.expect("the line has a place").y()
     };
     let place = line();
+    // The head over the line, wherever the page keeps the ones off screen.
+    let head_label = head_labels(&editor).pop().expect("the head of the chapter");
+    let view = editor.view().clone();
+    let head = move || {
+        let bounds = head_label.compute_bounds(&view);
+        bounds.expect("the head is on the page").y()
+    };
+    let head_place = head();
+    assert!(
+        head_place > 0.0 && head_place < place as f32,
+        "the head is over the line: {head_place} for {place}"
+    );
     let edits: [(&str, &dyn Fn()); 5] = [
         ("the first letter", &|| commit(&editor, "Q")),
         ("the second letter", &|| commit(&editor, "u")),
@@ -135,7 +147,10 @@ fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
     let clock = rig.window.frame_clock().expect("the window is drawn");
     let drawn = Rc::new(RefCell::new(Vec::new()));
     let (seen, scroll) = (drawn.clone(), editor.surface().scroll());
-    let handler = clock.connect_after_paint(move |_| seen.borrow_mut().push(scroll.value()));
+    let handler = clock.connect_after_paint({
+        let head = head.clone();
+        move |_| seen.borrow_mut().push((scroll.value(), head()))
+    });
     let kept = editor.surface().scroll().value();
     for (how, edit) in edits {
         drawn.borrow_mut().clear();
@@ -144,8 +159,15 @@ fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
         let drawn = drawn.borrow();
         assert!(!drawn.is_empty(), "{how}: the window was drawn");
         assert!(
-            drawn.iter().all(|value| (value - kept).abs() <= 1.0),
+            drawn.iter().all(|(value, _)| (value - kept).abs() <= 1.0),
             "{how}, after {} characters: the page moved from {kept}: {drawn:?}",
+            first.len()
+        );
+        assert!(
+            drawn
+                .iter()
+                .all(|(_, head)| (head - head_place).abs() <= 1.0),
+            "{how}, after {} characters: the head moved from {head_place}: {drawn:?}",
             first.len()
         );
         assert!((line() - place).abs() <= 1, "{how}: {} for {place}", line());

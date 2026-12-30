@@ -3759,3 +3759,28 @@ Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a compar
 **Channel in reserve (owner decision, 2026-12-29).** If Flathub refuses Stesura, a signed Flatpak repository of the project on GitHub Pages, installed from a `.flatpakref`, distributes it, and updates stay with Flatpak and GNOME Software (UX-10). Nothing is built until then. The application gets no update check of its own. The owner keeps the signing key.
 
 **Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.
+
+## The cards beside the page have letters and room (2026-12-30)
+
+Requirement IDs: OUT-08, UX-14, OPT-01. Owner requests of 30 December 2026, with a capture of NEO: the cards of the chapter and its sections in the right pane; then more space between them, and no text on the lower edge of a card.
+
+**Owner decision.** The cards stay with the Corkboard switch, off in a new library, as in NEO. The owner had not found them, so the line under the switch now says "Chapters and sections as cards, in the Structure view and beside the page".
+
+**Changes.**
+- The card of a section in MARGIN is named "Section A" with and without text. Its first words stand in the place of a sketch, as on the Corkboard.
+- Cards are 12 px apart with 12 px inside on every side (6 px, and 6 and 10 px, before), and the sketch is 3 px under the name. A card grows with the words in place of a sketch: a prompt on two lines was cut at the edge.
+- Defect found by the capture: the rules of these cards were in the stylesheet that waits for the first view that is not the Manuscript. A book opened on its page showed them without padding and without the outline of the caret's section until the author changed view. `cards::side_rules` is now part of the stylesheet of the page.
+
+**Red, then green.** The new part of the cards smoke failed three times before the changes: on the name of the card, on "28 px of words in 20 px", and on "0 px under the words" with the rules missing.
+
+**Mockup check.** `tests/capture_mockups.py`, screen 05 with the Corkboard on (a local wrapper added the module), 1440 x 900, light style, Xvfb, compared by eye, with and without sketches.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | Letters in place of the titles of the sections, and more space than drawn, between the cards and inside them. Owner requests, 2026-12-30 (bible 6.3) |
+
+**Not run.** Orca, real GNOME on Wayland, Flatpak. CI is on the pull request.
+
+**Next step.** The owner's review.
+
+**Diagnostica GitHub.** 2026-12-30, started by the owner's request. Base verified: `7454805`. Publishing: branch `claude/project-thread-yhjt4x` and a draft pull request; the merge waits for the owner.

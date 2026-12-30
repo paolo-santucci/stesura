@@ -1279,10 +1279,12 @@ EXTRA = {
     "footnotes-off": lambda _book: manuscript(False, False),
     "preferences-general": lambda _book: preferences_page(0),
     "preferences-covers": lambda book: (paint(book), press("ctrl+comma")),
+    "cover-too-short": cover_menu(GENERATED_ENTRY),
+    "cover-awaited": lambda book: (paint(book), cover_menu(GENERATED_ENTRY)(book)),
     "preferences-shortcuts": lambda _book: preferences_page(3),
 }
 # The mockups with a light window; every other one of the check is dark.
-COVERS = ("69", "70", "71", "72", "82", "preferences-covers")
+COVERS = ("69", "70", "71", "72", "82", "preferences-covers", "cover-too-short", "cover-awaited")
 LIGHT = ("05", "18", "20", "26", "48", "49", "50", "51", "64", "65", "66", "67", "68", "83", "bound-book-end", *COVERS)
 # The mockups of the bookshelf, which holds more than one book.
 SHELVES = ("18", "19", "48", "49", "50", "51", "83", *COVERS)
@@ -1389,7 +1391,10 @@ def capture(number, binary, output, display, framebuffer):
             script = mockup_script.seed(documents / "Stesura")
             seed_shelves(book.parent.parent, book, on_shelf, script=script)
         elif number in SHELVES:
-            seed_shelves(book.parent.parent, book, COVER_SHELF if number in COVERS else SHELF)
+            shelf = COVER_SHELF if number in COVERS else SHELF
+            if number == "cover-too-short":
+                shelf = ((COVERED, 0, 41), *COVER_SHELF[1:])
+            seed_shelves(book.parent.parent, book, shelf)
         if number in PEN_NAMES:
             seed_pen_names(book.parent.parent, book)
         if number in COAST_SHELF:
@@ -1449,7 +1454,7 @@ def capture(number, binary, output, display, framebuffer):
         with contextlib.ExitStack() as service:
             if "covers" in modules:
                 # Never the real service, nor the keyring of who takes the captures.
-                env["STESURA_COVERS_AT"] = service.enter_context(painting_service(number != "71"))
+                env["STESURA_COVERS_AT"] = service.enter_context(painting_service(number not in ("71", "cover-awaited")))
             service.enter_context(voice)
             service.enter_context(keyboard_smoke.running_app([str(binary)], env))
             width, height = mockup_capture.expected_size(number)

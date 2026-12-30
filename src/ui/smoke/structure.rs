@@ -8,13 +8,14 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::glib;
+use stesura_core::editing_session::StructuralRequest;
 use stesura_core::manuscript::{OutlineChapter, SectionPlace};
 use uuid::Uuid;
 
 use super::author_tools::{reopened, show_view, shown_view};
 use super::continuous_editor::{
-    act, action_enabled, assert_agree, assert_no_toolkit_warnings, buffer_text, enter, place_caret,
-    run_loop_for, settle, wait_until, Rig,
+    act, action_enabled, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, enter,
+    place_caret, run_loop_for, settle, wait_until, Rig,
 };
 use super::launch::find_named;
 use crate::ui::book_editor::BookEditor;
@@ -82,6 +83,28 @@ pub(super) fn letters(rig: &Rig) -> Vec<String> {
         }
     }
     found
+}
+
+/// The title each chapter of the list shows, empty for one that shows none.
+fn titles(rig: &Rig) -> Vec<String> {
+    let widgets = descendants(rig.window.upcast_ref()).into_iter();
+    let labels = widgets.filter_map(|widget| widget.downcast::<gtk::Label>().ok());
+    let labels = labels.filter(|label| label.has_css_class("outline-title"));
+    let shown = |label: gtk::Label| match label.is_mapped() {
+        true => label.text().to_string(),
+        false => String::new(),
+    };
+    labels.map(shown).collect()
+}
+
+/// Gives a chapter a title, as Rename does.
+fn rename(editor: &BookEditor, chapter: Uuid, title: &str) {
+    let title = Some(title.to_owned());
+    let request = StructuralRequest::Rename { chapter, title };
+    let result = editor.session().borrow_mut().execute(request);
+    result.expect("the title is written");
+    editor.refresh_chrome();
+    settle();
 }
 
 /// Runs an action of the context menu on the line that has the focus.
@@ -341,16 +364,20 @@ fn outline(app: &adw::Application) {
     let before = shape(&editor);
     place_caret(&editor, 9);
     show_view(&rig, "outline");
-    wait_until("the caret's line", || {
-        fields(&rig, 1).1.is_some_and(|t| t.has_focus())
-    });
+    wait_until("the caret's line", || fields(&rig, 1).2.has_focus());
     assert_eq!(fields(&rig, 1).0, Line::Chapter(ids[1]));
 
-    // A title is written when its line is left, a sketch letter by letter.
+    // The list asks what happens and nothing else: a title is shown, not asked for.
     let (_, title, sketch) = fields(&rig, 1);
-    title.expect("a chapter has a title").set_text(TITLE);
-    sketch.grab_focus();
-    settle();
+    assert!(title.is_none(), "no field for the title of a chapter");
+    assert_eq!(
+        titles(&rig),
+        [""; 2],
+        "no words for a title that is not there"
+    );
+    rename(&editor, ids[1], TITLE);
+    assert_eq!(titles(&rig), ["", TITLE]);
+    assert!(sketch.has_focus(), "the caret stays in the sketch");
     sketch.buffer().set_text(SKETCH);
     settle();
     assert_eq!(shape(&editor), [before[0].as_str(), "La lampada(1):"]);
@@ -408,7 +435,7 @@ fn outline(app: &adw::Application) {
     on_line(&rig, "new-chapter");
     assert_eq!(shape(&editor).len(), 3);
 
-    fields(&rig, 0).1.expect("a title").grab_focus();
+    fields(&rig, 0).2.grab_focus();
     settle();
     on_line(&rig, "open");
     assert_eq!(shown_view(&editor), "manuscript");

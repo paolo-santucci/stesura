@@ -734,6 +734,8 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     css.push_str(&desk_message_rule(theme));
     css.push_str(&mode_rule(theme));
     css.push_str(&pane_muted_rule(theme));
+    #[cfg(feature = "cards")]
+    css.push_str(&super::cards::side_rules(theme));
     css.push_str(&zoom_rule(theme, zoom));
     css
 }

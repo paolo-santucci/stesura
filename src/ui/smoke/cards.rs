@@ -8,17 +8,18 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::pgettext;
+use gettextrs::{gettext, pgettext};
 use gtk::{gdk, glib, graphene};
 
 use super::author_tools::{show_view, shown_view};
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, descendants, place_caret, settle,
+    act, assert_agree, assert_no_toolkit_warnings, commit, descendants, place_caret, settle,
     switch_feature, wait_until, Rig,
 };
 use super::structure::{fields, letters, new_section_row, on_line, shape};
 use crate::ui::book_editor::BookEditor;
 use crate::ui::cards::picture;
+use crate::ui::chapter_label;
 use crate::ui::outline_paste;
 use crate::ui::structure_edit::Line;
 use crate::ui::structure_face::LineFields;
@@ -29,6 +30,9 @@ const LIST: &str = "Il faro\nLa barca";
 const HTML: &[u8] = b"<p></p><ul><li>Uno<ul><li>Due</li></ul></li></ul>";
 /// What the author types; synthetic.
 const SKETCH: &str = "Elio parte";
+
+/// The space under the words of a card beside the page, in pixels (bible 6.3).
+const SIDE_CARD_PADDING: f32 = 12.0;
 
 const LINE_CARDS: &str =
     "Corkboard: off at first, on with a book open, same book as the Outline, off again";
@@ -55,6 +59,7 @@ pub(super) fn run_all() {
     loose_cards(&app);
     println!("{LINE_LOOSE}");
     beside_the_page(&app);
+    letters_beside_the_page(&app);
     println!("{LINE_SIDE}");
     assert_no_toolkit_warnings();
 }
@@ -476,6 +481,76 @@ fn beside_the_page(app: &adw::Application) {
     assert!(!margin.ids().contains(&"cards"));
     assert_eq!(sketch_of(&editor), SKETCH, "nothing is lost");
     assert_agree(&editor, "the cards beside the page");
+    drop(editor);
+    rig.finish();
+}
+
+/// The words on the card of `line` beside the page: its name, then the words in
+/// place of its sketch.
+fn words_on_side_card(rig: &Rig, line: usize) -> Vec<String> {
+    let sketch = side(rig).0.swap_remove(line).1;
+    let card = sketch.ancestor(gtk::Box::static_type()).expect("a card");
+    descendants(&card)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+        .filter(|label| label.get_visible())
+        .map(|label| label.label().to_string())
+        .collect()
+}
+
+/// Whether the words in place of the sketch of `line` end above the padding of its
+/// card.
+fn words_fit(rig: &Rig, line: usize) -> bool {
+    let sketch = side(rig).0.swap_remove(line).1;
+    let card = sketch.ancestor(gtk::Box::static_type()).expect("a card");
+    let prompt = descendants(&card)
+        .into_iter()
+        .find(|widget| widget.has_css_class("sketch-prompt"))
+        .expect("the words");
+    // What the words need, which is more than they are given when they are cut.
+    let (needed, ..) = prompt.measure(gtk::Orientation::Vertical, prompt.width());
+    let field = prompt.parent().expect("the field");
+    // The bounds of a widget hold its padding; its height does not.
+    let (Some(words), Some(edge)) = (prompt.compute_bounds(&card), card.compute_bounds(&card))
+    else {
+        return false;
+    };
+    let left = edge.y() + edge.height() - words.y() - needed as f32;
+    prompt.width() > 0 && needed <= field.height() && left >= SIDE_CARD_PADDING
+}
+
+/// A section goes by its letter beside the page too, with or without text (OUT-08).
+fn letters_beside_the_page(app: &adw::Application) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&["uno due", "tre"]);
+    switch_feature(&rig, Some(&editor), "cards", true);
+    new_section_row(&rig).emit_clicked();
+    settle();
+    let empty = [
+        chapter_label::section_alone(0),
+        gettext("What happens in this section?"),
+    ];
+    assert_eq!(words_on_side_card(&rig, 1), empty);
+    wait_until("room under the words of the card", || words_fit(&rig, 1));
+
+    commit(
+        &editor,
+        "Notte di mare e di vento, con la nave che parte senza di lui",
+    );
+    settle();
+    let words = words_on_side_card(&rig, 1);
+    assert_eq!(
+        words[0],
+        chapter_label::section_alone(0),
+        "not the words of the text"
+    );
+    assert!(words[1].contains("Notte di mare"), "{words:?}");
+    wait_until("room under the words of the card", || words_fit(&rig, 1));
+
+    // The sketch takes the place of the words of the text.
+    side(&rig).0[1].1.buffer().set_text(SKETCH);
+    settle();
+    assert_eq!(words_on_side_card(&rig, 1).len(), 1);
     drop(editor);
     rig.finish();
 }

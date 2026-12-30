@@ -14,7 +14,7 @@ use stesura_core::manuscript::OutlineSection;
 use stesura_core::page_kind::PageRole;
 
 use crate::ui::chapter_label;
-use crate::ui::outline_list::quoted;
+use crate::ui::outline_list::section_prompt;
 use crate::ui::sections_face::{Callbacks, ChapterSections, SectionsFace};
 use crate::ui::sketch_field::SketchField;
 use crate::ui::structure_edit::Line;
@@ -22,7 +22,9 @@ use crate::ui::structure_face::LineFields;
 use crate::ui::structure_keys::{key_of, StructureKey};
 
 /// Space between two cards.
-const CARD_GAP: i32 = 6;
+const CARD_GAP: i32 = 12;
+/// Space between the name of a card and its sketch.
+const SKETCH_GAP: i32 = 3;
 /// Space between the number and the title of a chapter.
 const NUMBER_GAP: i32 = 6;
 
@@ -55,9 +57,11 @@ impl SideCard {
         head.append(&number);
         head.append(&name);
         let sketch = SketchField::new(composing);
-        sketch.wrap_prompt();
+        // The card grows for the words, so that they never reach its edge.
+        sketch.fit_prompt();
         let root = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
+            .spacing(SKETCH_GAP)
             .accessible_role(gtk::AccessibleRole::Group)
             .build();
         for class in ["card", "side-card"] {
@@ -87,7 +91,6 @@ impl SideCard {
         self.number.set_visible(title.is_some() && figure.is_some());
         let title = title.unwrap_or(&numbered);
         self.name.set_label(title);
-        self.name.set_ellipsize(pango::EllipsizeMode::None);
         let prompt = gettext("What happens here…");
         self.sketch.load(&chapter.sketch, &prompt);
         self.speak(&numbered);
@@ -96,17 +99,10 @@ impl SideCard {
     fn show_section(&self, chapter: PageRole, section: &OutlineSection) {
         self.line.set(Line::Section(section.place));
         self.number.set_visible(false);
-        let name = if section.opening.is_empty() {
-            chapter_label::section_alone(section.ordinal)
-        } else {
-            quoted(&section.opening)
-        };
-        self.name.set_label(&name);
-        // Words of the text, not a title: as many as one line takes.
-        self.name.set_ellipsize(pango::EllipsizeMode::End);
-        self.name.set_lines(1);
-        let prompt = gettext("What happens in this section?");
-        self.sketch.load(&section.sketch, &prompt);
+        // As in NEO: a letter in place of a name, as in the Structure view.
+        self.name
+            .set_label(&chapter_label::section_alone(section.ordinal));
+        self.sketch.load(&section.sketch, &section_prompt(section));
         self.speak(&chapter_label::section_name(chapter, section.ordinal));
     }
 

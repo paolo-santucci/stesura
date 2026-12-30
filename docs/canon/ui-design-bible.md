@@ -571,7 +571,7 @@ These rules come from the mockups and from the talks with the lanes that build t
 | `motion.page` | 500 ms, ease-in-out | The window going to the page of a new chapter; from more than three windows off it starts three windows off |
 | `motion.dim` | 400 ms, ease-in-out, after 1.5 s of typing | Periphery dimming (UX-15); restoring is instant |
 
-Nothing animates while the author types, except the caret and the one-time periphery dimming. A key, a move of the caret or the wheel ends `motion.page` at once. With animations disabled every transition is instant. No motion carries meaning on its own.
+Nothing animates while the author types, except the caret and the one-time periphery dimming. A key, a move of the caret or the wheel ends `motion.page` at once. When the computer is busy and a frame comes late, `motion.page` lasts longer and does not jump. With animations disabled every transition is instant. No motion carries meaning on its own.
 
 <!-- CANON GAP: no token for a scroll the application starts. The owner asked on 26 December 2026 for a smoother way to the page of a new chapter; the values of `motion.page` are assumed. -->
 

@@ -55,7 +55,7 @@ These tokens apply only to the manuscript surface (`.page-surface` and its child
 | `page.ink-muted` (chapter heads, scene marks, captions) | `#6a665e` (5.5:1) | `#918b7d` (4.7:1) | `#6a665e` (5.5:1) |
 | `page.ink-dim` (focus mode) | `#8c8b8a` (3.3:1) | `#7c7a74` (3.7:1) | `#8c8b8a` (3.3:1) |
 | `page.ornament` (drop cap tint off, scene-break glyph, card marks) | `#7c5d26` (5.8:1) | `#c9a86a` (7.0:1) | `#7c5d26` (5.8:1) |
-| `page.sheet-edge` | shadow `0 4px 30px rgb(0 0 0 / .45)` | shadow `0 4px 30px rgb(0 0 0 / .7)` + 1 px `#2e2d2b` | 1 px `#e2dfd8`, no shadow |
+| `page.sheet-edge` | shadow `0 4px 30px rgb(0 0 0 / .45)` | shadow `0 4px 30px rgb(0 0 0 / .7)` + 1 px `#2e2d2b` | shadow `0 4px 30px rgb(0 0 0 / .12)` + 1 px `#e2dfd8` (owner request, 2026-12-30) |
 | `page.selection` | system selection colour | system selection colour | system selection colour |
 
 Ratios are text on `page.sheet`, WCAG 2.x. Paper keeps a light sheet on a dark desk even when the chrome is dark; Light is the same sheet in a light room; Night is a dark sheet. The profile is a per-device preference (OPT-04). Until the author chooses one, the page follows the system style: Night with the dark style, Light with the light one. A chosen profile, Paper included, is independent of the chrome's colour scheme (owner decision of 26 December 2026).

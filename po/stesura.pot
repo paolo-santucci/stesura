@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:26+0000\n"
+"POT-Creation-Date: 2026-12-30 15:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1402,6 +1402,14 @@ msgstr ""
 
 #: src/ui/covers.rs
 msgid "Paint From the Text…"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "A cover is being painted"
+msgstr ""
+
+#: src/ui/covers.rs
+msgid "Needs a story of 1,000 words"
 msgstr ""
 
 #: src/ui/covers.rs

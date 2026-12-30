@@ -149,6 +149,14 @@ impl Paragraph {
             initial: None,
         }
     }
+
+    /// Whether its first lines can stand beside the initial of a paragraph before:
+    /// prose that starts at the left. A sketch in the place of the text cannot.
+    pub(super) fn stands_beside(&self) -> bool {
+        let is_covered = self.sketch.as_ref().is_some_and(|sketch| sketch.is_blank);
+        matches!(self.setting, Setting::Prose(prose) if prose.alignment.takes_indent())
+            && !is_covered
+    }
 }
 
 /// The part of `range` inside `block`, counted from the start of the block.
@@ -393,6 +401,10 @@ impl Display {
         for (_, column) in lines {
             shown.lead(*column);
         }
+        if paragraph.text.is_empty() && !beside.is_empty() {
+            shown.beside.push(shown.text.len());
+            shown.text.push(BESIDE_INITIAL);
+        }
         shown.compose(paragraph, shown.starts.len());
         shown.starts.push(shown.text.len());
         shown
@@ -624,6 +636,38 @@ mod tests {
         }
         assert_eq!(shown.character_from(4), 4, "the room belongs to its line");
         assert_eq!(shown.nearest(4), 4);
+    }
+
+    #[test]
+    fn an_empty_paragraph_beside_the_initial_has_the_caret_after_its_room() {
+        let mut paragraph = plain("");
+        let shown = Display::new(&paragraph, &[], &[0]);
+        assert_eq!((shown.text.as_str(), shown.len()), ("x", 0));
+        assert_eq!(
+            (shown.caret(0), shown.nearest(0), shown.nearest(1)),
+            (1, 0, 0)
+        );
+        paragraph.preedit = Some(Preedit {
+            at: 0,
+            text: "e".to_owned(),
+            cursor: 1,
+        });
+        let shown = Display::new(&paragraph, &[], &[0]);
+        assert_eq!((shown.text.as_str(), shown.caret(0)), ("xe", 2));
+    }
+
+    #[test]
+    fn only_prose_at_the_left_stands_beside_an_initial() {
+        assert!(plain("One").stands_beside());
+        assert!(plain("").stands_beside());
+        for setting in [Setting::SceneBreak, Setting::Verse, Setting::Kept] {
+            assert!(!Paragraph::plain("One", setting).stands_beside());
+        }
+        let centred = Setting::Prose(ProseSetting {
+            alignment: Alignment::Center,
+            is_indented: false,
+        });
+        assert!(!Paragraph::plain("One", centred).stands_beside());
     }
 
     /// The initials of the paragraphs of a page with `texts`, all of prose.

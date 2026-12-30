@@ -506,7 +506,7 @@ fn initial_mark(piece: &Piece<'_>, initial: &Initial, letters: f64) -> graphene:
     rect(
         piece.set.inset + left - space,
         ink_top - space,
-        pixels(initial.room.width()) - left + space,
+        pixels(initial.room.width) - left + space,
         f64::from(ink.height()) + 2.0 * space,
     )
 }

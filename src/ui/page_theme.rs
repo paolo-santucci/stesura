@@ -345,8 +345,9 @@ impl PageTheme {
                 PAPER_INK_MUTED,
                 PAPER_INK_DIM,
                 PAPER_ORNAMENT,
+                // On a light desk a little black shows: the 0.45 of Paper would be a smear.
                 SheetEdge {
-                    shadow_alpha: None,
+                    shadow_alpha: Some(0.12),
                     border: Some(Color::rgb(0xe2, 0xdf, 0xd8)),
                 },
             ),
@@ -733,6 +734,8 @@ pub(super) fn page_stylesheet(theme: &PageTheme, zoom: f64) -> String {
     css.push_str(&desk_message_rule(theme));
     css.push_str(&mode_rule(theme));
     css.push_str(&pane_muted_rule(theme));
+    #[cfg(feature = "cards")]
+    css.push_str(&super::cards::side_rules(theme));
     css.push_str(&zoom_rule(theme, zoom));
     css
 }
@@ -901,8 +904,23 @@ mod tests {
         let light = PageTheme::new(Profile::Light, Contrast::Standard, true);
         assert_eq!(light.desk, Desk::Fixed(Color::rgb(0xef, 0xed, 0xe8)));
         assert_eq!((light.sheet, light.ink), (PAPER_SHEET, PAPER_INK));
-        assert_eq!(light.sheet_edge.shadow_alpha, None);
+        assert_eq!(light.sheet_edge.shadow_alpha, Some(0.12));
         assert_eq!(light.sheet_edge.border, Some(Color::rgb(0xe2, 0xdf, 0xd8)));
+    }
+
+    #[test]
+    fn every_profile_lifts_its_sheet_except_in_high_contrast() {
+        for profile in Profile::ALL {
+            let shadow = |contrast| stylesheet(&PageTheme::new(profile, contrast, false));
+            assert!(
+                shadow(Contrast::Standard).contains("box-shadow: 0 4px 30px"),
+                "{profile:?}"
+            );
+            assert!(
+                !shadow(Contrast::High).contains("box-shadow"),
+                "{profile:?}"
+            );
+        }
     }
 
     #[test]

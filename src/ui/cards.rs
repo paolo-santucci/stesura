@@ -21,7 +21,7 @@ mod selection;
 mod side;
 mod surface;
 
-pub(super) use look::rules;
+pub(super) use look::{rules, side_rules};
 pub(super) use picture::picture;
 
 use std::rc::Rc;
@@ -104,7 +104,7 @@ mod tests {
         assert_eq!(feature.label, gettext("Corkboard"));
         assert_eq!(
             feature.description,
-            gettext("Chapters and sections as cards in the Structure view")
+            gettext("Chapters and sections as cards, in the Structure view and beside the page")
         );
     }
 }

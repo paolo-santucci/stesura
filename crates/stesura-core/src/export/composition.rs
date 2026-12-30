@@ -190,7 +190,8 @@ impl Composition {
         // The initial until the first paragraph of prose of the chapter, which is
         // the only one that can have it (EDT-04).
         let mut drop_cap = drop_cap;
-        for block in chapter.body().blocks() {
+        let mut blocks = chapter.body().blocks().iter().peekable();
+        while let Some(block) = blocks.next() {
             match block {
                 Block::Paragraph(paragraph) => {
                     let content = self.inlines(paragraph.content());
@@ -219,10 +220,37 @@ impl Composition {
                     } else {
                         format!("(to: \"{}\")", alignment.word())
                     };
-                    self.source.push_str(
-                        &opening.unwrap_or_else(|| format!("#{style}{stands}[{content}]\n")),
-                    );
                     opens = false;
+                    let Some(opening) = opening else {
+                        self.source
+                            .push_str(&format!("#{style}{stands}[{content}]\n"));
+                        continue;
+                    };
+                    self.source.push_str(&opening);
+                    // The next paragraphs take the lines beside the initial that this
+                    // one leaves, each one at least.
+                    let mut followers = 1;
+                    while followers < DropCap::LINES {
+                        let follower = blocks.next_if(|block| {
+                            matches!(block, Block::Paragraph(next)
+                                if next.style().alignment_on(chapter.kind(), book).takes_indent())
+                        });
+                        let Some(Block::Paragraph(next)) = follower else {
+                            break;
+                        };
+                        // For its count of what is kept as in the file, too.
+                        if self.inlines(next.content()).is_empty() {
+                            continue;
+                        }
+                        followers += 1;
+                        self.source.push_str(&format!(
+                            ", (to: \"{}\", indent: {}, words: ({},))",
+                            next.style().alignment_on(chapter.kind(), book).word(),
+                            next.style() != ParagraphStyle::Flush,
+                            word_calls(next.content(), 0, self.keeps_names).join(", "),
+                        ));
+                    }
+                    self.source.push_str(")\n");
                 }
                 Block::Verse(verse) => {
                     let lines: Vec<String> = verse
@@ -291,8 +319,9 @@ impl Composition {
     }
 }
 
-/// The call that sets a paragraph with a large initial; `None` without one, and
-/// when the paragraph opens with something that cannot be one.
+/// The start of the call that sets a paragraph with a large initial, to which the
+/// paragraphs after it and the closing bracket are added; `None` without an initial,
+/// and when the paragraph opens with something that cannot be one.
 fn opening(
     content: &[Inline],
     alignment: Alignment,
@@ -303,27 +332,28 @@ fn opening(
     let text = pieces::printed_text(content);
     let (before, letter) = initial(&text)?;
     let taken = before.chars().count() + letter.chars().count();
-    let words: String = pieces::words(content, taken)
-        .iter()
-        .map(|word| {
-            let letters = match &word.letters {
-                name if keeps_names && names::is_name(name) => format!("#name[{name}]"),
-                letters => letters.clone(),
-            };
-            format!(", ([{letters}], [{}])", word.space)
-        })
-        .collect();
-    let ragged = if alignment == Alignment::Left {
-        ", to: \"left\""
-    } else {
-        ""
-    };
     Some(format!(
-        "#opening({}, {:.2}em, {}{words}{ragged})\n",
+        "#opening({}, {:.2}em, {}, (to: \"{}\", indent: false, words: ({},))",
         literal(family),
         drop_cap.overhang(letter),
         literal(&text[..before.len() + letter.len()]),
+        alignment.word(),
+        word_calls(content, taken, keeps_names).join(", "),
     ))
+}
+
+/// The words of `content` without its first `taken` characters, each as a pair for
+/// Typst: its letters and the space after it.
+fn word_calls(content: &[Inline], taken: usize, keeps_names: bool) -> Vec<String> {
+    let words = pieces::words(content, taken);
+    let pair = |word: &pieces::Word| {
+        let letters = match &word.letters {
+            name if keeps_names && names::is_name(name) => format!("#name[{name}]"),
+            letters => letters.clone(),
+        };
+        format!("([{letters}], [{}])", word.space)
+    };
+    words.iter().map(pair).collect()
 }
 
 /// The call that sets a footnote with the content `words`. One without words is set
@@ -502,11 +532,12 @@ pub(super) mod tests {
     #[test]
     fn a_large_initial_follows_the_lines_beside_it() {
         let mut book = crate::export::printed::tests::left_book();
+        book.settings.drop_cap = DropCap::Off;
         assert!(Composition::new(&book).source().contains("(to: \"left\")"));
         book.settings.drop_cap = DropCap::Literary;
         let source = Composition::new(&book).source().to_owned();
         assert!(source.contains("#opening("), "{source}");
-        assert!(source.contains(", to: \"left\")"), "{source}");
+        assert!(source.contains(", (to: \"left\", "), "{source}");
         // Lines in the middle leave no room beside a letter.
         book.manuscript = book.manuscript.aligned(Alignment::Center);
         assert!(!Composition::new(&book).source().contains("#opening("));
@@ -661,11 +692,26 @@ pub(super) mod tests {
         assert!(
             source.contains(
                 "#verse([#\"Un verso\"])\n\
-                 #opening(\"Libre Bodoni\", 0.00em, \"«E\", ([#\"ra\"], [#\" \"]), ([#emph[#\"not\"]#\"te\"], [#\" \"]), ([#\"fonda.\"], []))\n\
-                 #prose[#\"Dopo.\"]\n#scene-break()\n#flush[#\"Ancora.\"]"
+                 #opening(\"Libre Bodoni\", 0.00em, \"«E\", \
+                 (to: \"justify\", indent: false, words: (([#\"ra\"], [#\" \"]), ([#emph[#\"not\"]#\"te\"], [#\" \"]), ([#\"fonda.\"], []),)), \
+                 (to: \"justify\", indent: true, words: (([#\"Dopo.\"], []),)))\n#scene-break()\n#flush[#\"Ancora.\"]"
             ),
             "{source}"
         );
+    }
+
+    #[test]
+    fn the_paragraphs_that_can_stand_beside_the_initial_go_with_it() {
+        let set = |body| with(PageSettings::default(), body);
+        // The initial and two lines more: the fourth paragraph is never beside it.
+        let source = set("Uno.\n\nDue.\n\nTre.\n\nQuattro.\n");
+        let (opening, after) = source.split_once("\n#prose").expect("a paragraph under it");
+        assert_eq!(opening.matches("indent: true").count(), 2, "{source}");
+        assert_eq!(after, "[#\"Quattro.\"]");
+        // What is not prose ends them.
+        let source = set("Uno.\n\n| Due\n\nTre.\n");
+        assert!(!source.contains("indent: true"), "{source}");
+        assert!(source.ends_with("#prose[#\"Tre.\"]"), "{source}");
     }
 
     #[test]
@@ -725,9 +771,9 @@ pub(super) mod tests {
         let source = set("Era^[a] *notte^[b]*, ^[c] sì.\n");
         assert!(
             source.contains(
-                "0.00em, \"E\", ([#\"ra\"#footnote[#\"a\"]], [#\" \"]), \
+                "0.00em, \"E\", (to: \"justify\", indent: false, words: (([#\"ra\"#footnote[#\"a\"]], [#\" \"]), \
                  ([#emph[#\"notte\"]#emph[#footnote[#\"b\"]]#\",\"], [#\" \"]), \
-                 ([#footnote[#\"c\"]], [#\" \"]), ([#\"sì.\"], []))"
+                 ([#footnote[#\"c\"]], [#\" \"]), ([#\"sì.\"], []),)))"
             ),
             "{source}"
         );

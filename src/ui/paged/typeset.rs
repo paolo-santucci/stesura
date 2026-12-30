@@ -49,7 +49,8 @@ pub(super) struct SetLine {
     pub(super) top: i32,
     /// Height of the line itself.
     pub(super) box_height: i32,
-    /// Where the text begins, for a line of a screenplay: nothing of it is before.
+    /// Where the text begins, for a line of a screenplay or one beside the initial of
+    /// another paragraph: nothing of it is before.
     pub(super) left: i32,
 }
 
@@ -66,6 +67,29 @@ pub(super) struct SetParagraph {
     sketch_gap: i32,
     /// The large initial, drawn beside the first lines.
     pub(super) initial: Option<Initial>,
+    /// What it was set for.
+    pub(super) flow: Flow,
+    /// The lines beside the initial that it leaves to the next paragraph.
+    pub(super) left_beside: Option<Beside>,
+}
+
+/// Lines beside the large initial of a paragraph before, still without text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Beside {
+    /// The room they leave free, as [`Initial::room`].
+    room: Room,
+    /// How many they are, one at least.
+    lines: usize,
+}
+
+/// What the setting of a paragraph takes from the paragraphs around it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Flow {
+    /// The lines beside an initial that the paragraph before left.
+    pub(super) beside: Option<Beside>,
+    /// The next paragraph takes the lines beside the initial that this one leaves.
+    /// Without one they stay empty, and what follows starts under the initial.
+    pub(super) goes_on: bool,
 }
 
 /// The large initial of a chapter, set on its own.
@@ -77,7 +101,16 @@ pub(super) struct Initial {
     /// Characters of the paragraph it shows.
     pub(super) shown: usize,
     /// The room the lines beside it leave free, as high as a line of the text.
-    pub(super) room: pango::Rectangle,
+    pub(super) room: Room,
+}
+
+/// The place beside the text that a large initial takes in one line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Room {
+    pub(super) width: i32,
+    /// From the baseline of the line, as the box of a shape is.
+    top: i32,
+    height: i32,
 }
 
 impl SetParagraph {
@@ -365,6 +398,8 @@ impl Typesetter {
             inset: 0.0,
             sketch_gap: 0,
             initial: None,
+            flow: Flow::default(),
+            left_beside: None,
         }
     }
 
@@ -446,8 +481,9 @@ impl Typesetter {
         (words, layout.size().1)
     }
 
-    /// Sets `paragraph` in lines.
-    pub(super) fn set(&self, paragraph: Paragraph) -> SetParagraph {
+    /// Sets `paragraph` in lines, the first of them beside the initial of a paragraph
+    /// before when `flow` has room there.
+    pub(super) fn set(&self, paragraph: Paragraph, flow: Flow) -> SetParagraph {
         let prose = match paragraph.setting {
             Setting::Prose(prose) => Some(prose),
             _ => None,
@@ -458,7 +494,20 @@ impl Typesetter {
             None => Vec::new(),
         };
         let initial = self.initial(&paragraph);
-        let mut display = Display::new(&paragraph, &hyphens, &[]);
+        // The room beside the initial, the lines that have it, and those of them that
+        // start after the initial itself: all but its own.
+        let (room, rows) = match (&initial, flow.beside) {
+            (Some(initial), _) => (Some(initial.room), DropCap::LINES),
+            (None, Some(beside)) => (Some(beside.room), beside.lines),
+            (None, None) => (None, 0),
+        };
+        let own = usize::from(initial.is_some());
+        // The characters where they start; a paragraph without an initial has the first.
+        let mut beside = Vec::new();
+        if initial.is_none() && rows > 0 {
+            beside.push(0);
+        }
+        let mut display = Display::new(&paragraph, &hyphens, &beside);
         let em = self.theme.body_px;
         let inset = match paragraph.setting {
             Setting::Verse => POETRY_INSET_EM * em,
@@ -481,16 +530,14 @@ impl Typesetter {
             _ => {}
         }
         layout.set_text(&display.text);
-        let room = initial.as_ref().map(|initial| initial.room);
         layout.set_attributes(Some(&self.attributes(&paragraph, &display, room)));
         // Where a line beside the initial starts is known when the line before it is
         // set: each turn finds one start and sets the lines again with room there. No
         // word is divided before that room: Pango would give every letter of the line
         // before it the width of the room. A turn that finds a divided word takes that
         // place to divide it away instead, so the turns come to an end.
-        let mut beside = Vec::new();
-        while initial.is_some() && beside.len() + 1 < DropCap::LINES {
-            let Some(next) = layout.line_readonly(beside.len() as i32 + 1) else {
+        while own + beside.len() < rows {
+            let Some(next) = layout.line_readonly((own + beside.len()) as i32) else {
                 break;
             };
             let first = usize::try_from(next.start_index()).unwrap_or(0);
@@ -519,10 +566,24 @@ impl Typesetter {
             _ => (0, 0),
         };
         let mut lines = lines_of(&layout, &display, around);
-        // A paragraph shorter than its initial takes the height of it.
-        let missing = DropCap::LINES.saturating_sub(lines.len());
-        let under = match (&initial, lines.last_mut()) {
-            (Some(_), Some(last)) => {
+        // A selection does not go over the initial of another paragraph, which is
+        // painted before this one.
+        if let Some(beside) = flow.beside {
+            for line in lines.iter_mut().take(rows) {
+                line.left = beside.room.width;
+            }
+        }
+        // The lines beside the initial go to the next paragraph, or stay empty when it
+        // cannot stand there.
+        let missing = rows.saturating_sub(lines.len());
+        let left_beside = room
+            .filter(|_| flow.goes_on && missing > 0)
+            .map(|room| Beside {
+                room,
+                lines: missing,
+            });
+        let under = match (left_beside, lines.last_mut()) {
+            (None, Some(last)) => {
                 let under = missing as i32 * units(BODY_LINE_HEIGHT * em);
                 last.height += under;
                 under
@@ -545,6 +606,8 @@ impl Typesetter {
             inset,
             sketch_gap: self.sketch_gap() + under,
             initial,
+            flow,
+            left_beside,
         }
     }
 
@@ -587,7 +650,11 @@ impl Typesetter {
             top: pixels(line.baseline() - layout.baseline()) + pitches,
             layout,
             shown,
-            room: pango::Rectangle::new(0, strut.y(), units(room), strut.height()),
+            room: Room {
+                width: units(room),
+                top: strut.y(),
+                height: strut.height(),
+            },
         })
     }
 
@@ -600,12 +667,13 @@ impl Typesetter {
         layout.extents().0
     }
 
-    /// The look of the text of `paragraph`; `room` is that of its initial.
+    /// The look of the text of `paragraph`; `room` is that of the initial it has, or
+    /// stands beside.
     fn attributes(
         &self,
         paragraph: &Paragraph,
         display: &Display,
-        room: Option<pango::Rectangle>,
+        room: Option<Room>,
     ) -> pango::AttrList {
         let list = pango::AttrList::new();
         let line_height = units(match paragraph.setting {
@@ -688,20 +756,21 @@ impl Typesetter {
         if let Some(room) = room {
             // The letter of the initial takes the room; the marks before it none.
             let shape = |width| {
-                let area = pango::Rectangle::new(0, room.y(), width, room.height());
+                let area = pango::Rectangle::new(0, room.top, width, room.height);
                 pango::AttrShape::new(&area, &area).into()
             };
-            let shown = paragraph.initial.unwrap_or(0);
-            let letter = display.byte(shown.saturating_sub(1))..display.byte(shown);
-            over(shape(0), 0..letter.start);
-            over(shape(room.width()), letter);
+            if let Some(shown) = paragraph.initial {
+                let letter = display.byte(shown.saturating_sub(1))..display.byte(shown);
+                over(shape(0), 0..letter.start);
+                over(shape(room.width), letter);
+            }
             for bytes in display.beside() {
                 // Pango counts a space before a shape in the width of the line it
                 // ends, which would stop short of the margin.
                 if display.text[..bytes.start].ends_with(' ') {
                     over(shape(0), bytes.start - 1..bytes.start);
                 }
-                over(shape(room.width()), bytes);
+                over(shape(room.width), bytes);
             }
         }
         if let Some(bytes) = display.composed() {

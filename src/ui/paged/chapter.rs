@@ -11,7 +11,7 @@ use stesura_core::screenplay::layout::{Remark, ScriptPages};
 use super::display::{Paragraph, Sketch};
 use super::footnotes::Endnotes;
 use super::script;
-use super::typeset::{pixels, units, SetParagraph, Typesetter};
+use super::typeset::{pixels, units, Flow, SetParagraph, Typesetter};
 
 /// A place in a chapter: the line, and the page and height it has.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,32 +83,49 @@ impl ChapterPages {
         footnotes: &[Footnote],
         old: Option<Self>,
     ) -> Result<Self, stesura_core::layout::LayoutError> {
-        let (mut kept, pagination) = match old {
+        let (old, pagination) = match old {
             Some(old) => (old.sets, Some(old.pagination)),
             None => (Vec::new(), None),
         };
         let same = |(set, paragraph): &(&SetParagraph, &Paragraph)| set.paragraph == **paragraph;
-        let before = kept.iter().zip(&paragraphs).take_while(same).count();
-        let after = kept[before..]
+        let before = old.iter().zip(&paragraphs).take_while(same).count();
+        let after = old[before..]
             .iter()
             .rev()
             .zip(paragraphs[before..].iter().rev())
             .take_while(same)
             .count();
-        let tail = kept.split_off(kept.len() - after);
-        kept.truncate(before);
         let changed = before..paragraphs.len() - after;
-        kept.extend(
-            paragraphs
-                .into_iter()
-                .skip(changed.start)
-                .take(changed.len())
-                .map(|paragraph| typesetter.set(paragraph)),
-        );
-        kept.extend(tail);
+        let tail = old.len() - after;
+        let mut old = old.into_iter().enumerate();
+        let mut kept: Vec<SetParagraph> = Vec::with_capacity(paragraphs.len());
+        let mut paragraphs = paragraphs.into_iter().enumerate().peekable();
+        // From the first paragraph to the last: one can leave lines beside its initial
+        // to the next. An unchanged paragraph that had other lines is set again.
+        while let Some((index, paragraph)) = paragraphs.next() {
+            let beside = kept.last().and_then(|set| set.left_beside);
+            let has_room = paragraph.initial.is_some() || beside.is_some();
+            let next = paragraphs.peek().map(|(_, next)| next);
+            let flow = Flow {
+                beside,
+                goes_on: has_room
+                    && paragraph.sketch.is_none()
+                    && next.is_some_and(Paragraph::stands_beside),
+            };
+            let was = if changed.contains(&index) {
+                None
+            } else {
+                // Those that were in the place of the changed ones are left out.
+                old.find(|(was, _)| *was < before || *was >= tail)
+            };
+            let was = was.map(|(_, set)| set).filter(|set| set.flow == flow);
+            kept.push(was.unwrap_or_else(|| typesetter.set(paragraph, flow)));
+        }
 
         let (mut starts, mut first_lines) = (Vec::new(), Vec::new());
         let (mut lines, mut at) = (Vec::new(), 0);
+        // The line with the initial, until those beside it are full.
+        let mut opening = None;
         for set in &kept {
             starts.push(at);
             first_lines.push(lines.len());
@@ -118,10 +135,17 @@ impl ChapterPages {
                     Line::new(at + line.source.start..at + line.source.end, line.height)
                 }),
             );
-            // The initial is on one page with the lines beside it.
             if set.initial.is_some() {
-                let beside = &lines[first..lines.len().min(first + DropCap::LINES)];
-                lines[first].room = beside.iter().map(|line| line.height).sum();
+                opening = Some(first);
+            }
+            // The initial is on one page with the lines beside it, which can be of the
+            // next paragraphs too.
+            if let Some(opening) = opening {
+                let beside = &lines[opening..lines.len().min(opening + DropCap::LINES)];
+                lines[opening].room = beside.iter().map(|line| line.height).sum();
+            }
+            if set.left_beside.is_none() {
+                opening = None;
             }
             at += set.len();
         }

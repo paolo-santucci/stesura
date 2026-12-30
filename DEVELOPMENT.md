@@ -3846,3 +3846,17 @@ Requirement IDs: OUT-08, UX-14, OPT-01. Owner requests of 30 December 2026, with
 **Next step.** The owner's review.
 
 **Diagnostica GitHub.** 2026-12-30, started by the owner's request. Base verified: `7454805`. Publishing: branch `claude/project-thread-yhjt4x` and a draft pull request; the merge waits for the owner.
+
+## Short paragraphs beside the drop cap (2026-12-30)
+
+Requirement IDs: EDT-04, PAG-01. Reported by the owner: after Enter at the end of a one-line first paragraph, the second paragraph started under the drop cap and left the space beside it empty.
+
+**Cause.** The first paragraph always took all three lines of its initial, in the page views (`typeset.rs` added the missing lines to its height) and in the PDF (`opening` in `book.typ` was a block three lines high).
+
+**Change.** The lines that a paragraph leaves beside the initial go to the next paragraph, up to three lines in all; the text returns to the margin under the third. An empty paragraph counts, so the caret goes there as soon as Enter is pressed. The indent of each paragraph is kept. A scene break, verse, a box, or a paragraph in the middle or at the right starts under the initial. In the page views `Flow` carries the lines from paragraph to paragraph, and an unchanged paragraph is set again only when its lines beside the initial change. In the PDF and the preview `opening` receives the next paragraphs too. The three lines stay on one page. The rule is in design bible 6.4.
+
+**Evidence.** Development container, synthetic data. The new smoke `paragraphs_beside_the_initial` failed before the change (the caret after Enter was under the initial) and passes after it, with the whole application smoke and the keyboard smoke of the build with page-views. Unit tests: 1,642 core, 551 application with page-views. `tests/check_pdf.py` passes in its four formats. A page whose first paragraph fills the three lines is the same, pixel by pixel, as before in the preview. Clippy, rustfmt and the Python contract tests pass. The other builds are those of the pull request.
+
+**Mockup check.** Captures under Xvfb, 1440 x 900, Paper, single pages: the caret after Enter, a second paragraph typed, one that goes on under the initial, a selection and a scene break. No mockup shows a first paragraph shorter than its initial, so none was compared.
+
+**Limits.** Not tried on real GNOME or with an input method. The continuous view has no drop cap, as before. A selection leaves the place of the initial unpainted beside the later paragraphs.

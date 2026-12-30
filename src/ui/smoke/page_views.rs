@@ -20,7 +20,7 @@ use stesura_core::page_kind::ChapterKind;
 
 use super::author_tools::show_view;
 use super::continuous_editor::{
-    act, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, end_group,
+    act, assert_agree, assert_no_toolkit_warnings, buffer_text, descendants, end_group, enter,
     manifest_ids, place_caret, run_loop_for, settle, switch_feature, wait_until, Rig,
 };
 use super::find::{count, look_for, tools};
@@ -74,6 +74,7 @@ pub(super) fn run_all() {
     the_size_of_the_pages(&app);
     the_layout_is_kept(&app);
     the_large_initial(&app);
+    paragraphs_beside_the_initial(&app);
     typing_help(&app);
     assert_no_toolkit_warnings();
 }
@@ -496,6 +497,77 @@ fn the_large_initial(app: &adw::Application) {
         let area = surface.character_area(at).expect("a place on the page");
         assert!(area.x() + area.width() <= width, "{at}: {area:?}");
     }
+    drop((surface, editor));
+    rig.finish();
+}
+
+/// Short paragraphs go on beside the initial, one line under the other, until its three
+/// lines are full; what cannot stand there starts under it.
+fn paragraphs_beside_the_initial(app: &adw::Application) {
+    let (rig, editor) = open(app, &["Sera."], SINGLE);
+    let surface = editor.page().area.surface();
+    let place = |offset: i32| {
+        settle();
+        let area = surface.character_area(offset).expect("on screen");
+        (area.x(), area.y())
+    };
+    let end = || editor.view().buffer().char_count();
+    let first = place(1);
+    let _ = pages(&editor).grab_focus();
+    place_caret(&editor, end());
+    commit(&editor, "\n");
+    let empty = place(end());
+    assert!(empty.0 > first.0, "indented from the initial: {empty:?}");
+    commit(&editor, "Due.\nTre.\nQuattro.");
+    assert_agree(&editor, "paragraphs beside the initial");
+    // The first letters of the four paragraphs, but for the initial.
+    let lines = [1, 6, 11, 16].map(place);
+    assert_eq!(lines[1], empty, "the text starts where the caret was");
+    let pitch = lines[1].1 - lines[0].1;
+    assert!((20..60).contains(&pitch), "the next line: {lines:?}");
+    assert!((lines[2].1 - lines[1].1).abs_diff(pitch) <= 1, "{lines:?}");
+    assert!((lines[3].1 - lines[2].1).abs_diff(pitch) <= 1, "{lines:?}");
+    assert_eq!(lines[2].0, lines[1].0);
+    assert!(lines[3].0 < lines[1].0 - 20, "under the initial: {lines:?}");
+
+    // From the end of a line the caret goes to the next one and back.
+    place_caret(&editor, 5);
+    press(&editor, Key::Right, ModifierType::empty());
+    press(&editor, Key::Down, ModifierType::empty());
+    assert_eq!(caret(&editor), 11);
+    press(&editor, Key::Up, ModifierType::empty());
+    assert_eq!(caret(&editor), 6);
+
+    // A first paragraph that fills the lines leaves none, and gives them back.
+    place_caret(&editor, 5);
+    commit(&editor, &" E ancora parole".repeat(20));
+    let long = [end() - 18, end() - 13, end() - 8].map(place);
+    assert_eq!(long[0].0, long[2].0, "all under the initial: {long:?}");
+    act(&rig.window, "undo");
+    assert_eq!([1, 6, 11, 16].map(place), lines);
+    drop((surface, editor));
+    rig.finish();
+
+    // The pages of a text that was edited are those of the same text opened.
+    let (rig, editor) = open(app, &["Sera.\nDue.\nTre.\nQuattro."], SINGLE);
+    let surface = editor.page().area.surface();
+    let place = |offset: i32| {
+        settle();
+        let area = surface.character_area(offset).expect("on screen");
+        (area.x(), area.y())
+    };
+    assert_eq!([1, 6, 11, 16].map(place), lines);
+    // A scene break between them stands under the three lines.
+    choose(&rig, CONTINUOUS);
+    place_caret(&editor, 10);
+    enter(&editor);
+    enter(&editor);
+    choose(&rig, SINGLE);
+    let shown = buffer_text(&editor);
+    assert!(shown.starts_with("Sera.\nDue.\n\u{FFFC}\n"), "{shown:?}");
+    assert_eq!([1, 6].map(place), lines[..2]);
+    let below = place(11).1 - lines[0].1;
+    assert!(below > 3 * pitch, "{below} under the first line");
     drop((surface, editor));
     rig.finish();
 }

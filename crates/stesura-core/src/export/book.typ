@@ -206,21 +206,22 @@
 }
 
 // The first paragraph of a chapter, with a large initial of the font `family` as
-// high as three lines, which draws `overhang` past its width. `words` are the rest
-// of the paragraph, each with the space after it.
+// high as three lines, which draws `overhang` past its width, and the paragraphs after
+// it that can stand beside the initial. Each is a dictionary: `to` as for `stand`,
+// `indent` for a first line moved in, and `words`, each with the space after it. The
+// first has no indent, and its words are without the initial.
 //
 // Typst does not let text flow around a shape, so the words that fit beside the
-// initial are counted: they make a paragraph of their own, whose lines but the
-// first are moved in by the room of the initial and whose last line is justified as the
-// others are.
+// initial are counted: they make a paragraph of their own, whose lines are moved in by
+// the room of the initial and whose last line is justified as the others are. When a
+// paragraph leaves lines beside the initial, the next one goes on there.
 // The initial stands in the first line, so that a reader of the PDF finds it before
 // the word it begins.
-#let opening(family, overhang, initial, to: "justify", ..words) = context {
-  // Given to each paragraph: a rule set here would not reach what is measured.
-  let is-justified = to == "justify"
-  let words = words.pos()
+#let opening(family, overhang, initial, ..paragraphs) = context {
+  let paragraphs = paragraphs.pos()
   let width = text-width(page.width)
-  let pitch = (line-top + leading).to-absolute()
+  let gap = leading.to-absolute()
+  let pitch = line-top.to-absolute() + gap
   let letter(size) = text(
     font: family, size: size, top-edge: "cap-height", bottom-edge: "baseline", hyphenate: false, initial,
   )
@@ -228,23 +229,54 @@
   let cap = measure(text(top-edge: "cap-height")[H]).height
   let size = (2 * pitch + cap) / measure(letter(100pt)).height * 100pt
   let room = measure(letter(size)).width + overhang.em * size + 0.35em.to-absolute()
-  let lines-height = 3 * pitch - leading.to-absolute()
-  let beside(count) = par(justify: is-justified, first-line-indent: 0em, hanging-indent: room, {
-    box(width: room, height: 0pt, place(top, dy: -cap, letter(size)))
-    // Without the last space, or the end of the line would not be justified.
-    words.slice(0, count).enumerate().map(((i, word)) => if i + 1 < count { word.join() } else { word.first() }).join()
-    if count < words.len() { linebreak(justify: is-justified) }
-  })
-  let fits(count) = measure(beside(count), width: width).height < lines-height + 1pt
-  // The most words that fit: those up to `least` do, those up to `most` do not. Three
-  // lines never hold 200 words, and a paragraph of thousands is slow to measure.
-  let (least, most) = (0, calc.min(words.len(), 200) + 1)
-  while most - least > 1 {
-    let middle = calc.quo(least + most, 2)
-    if fits(middle) { least = middle } else { most = middle }
+  // As high as a line, for a paragraph that is the initial alone.
+  let first-room = box(width: room, height: line-top, place(bottom, letter(size), dy: 2 * pitch))
+  let height-of(rows) = rows * pitch - gap
+  // The first `count` words of `own` after `start`, the room of its first line.
+  // The rules are given to each paragraph: one set here would not reach what is measured.
+  let beside(own, start, count) = par(
+    justify: own.to == "justify", first-line-indent: 0em, hanging-indent: room, {
+      start
+      // Without the last space, or the end of the line would not be justified.
+      own.words.slice(0, count).enumerate().map(((i, word)) => if i + 1 < count { word.join() } else { word.first() }).join()
+      if count < own.words.len() { linebreak(justify: own.to == "justify") }
+    },
+  )
+  // The most words that fit in `rows` lines: those up to `least` do, those up to `most`
+  // do not. Three lines never hold 200 words, and a paragraph of thousands is slow to
+  // measure.
+  let most-words(own, start, rows) = {
+    let (least, most) = (0, calc.min(own.words.len(), 200) + 1)
+    while most - least > 1 {
+      let middle = calc.quo(least + most, 2)
+      if measure(beside(own, start, middle), width: width).height < height-of(rows) + 1pt { least = middle } else { most = middle }
+    }
+    least
   }
-  block(breakable: false, width: 100%, height: lines-height, above: leading, below: leading, beside(least))
-  if least < words.len() { par(justify: is-justified, first-line-indent: 0em, words.slice(least).flatten().join()) }
+  // What stands beside the initial, and what is left of `paragraphs` under it.
+  let (placed, under, rows) = ((), none, 3)
+  // From paragraph to paragraph, until the lines are full.
+  while rows > 0 and paragraphs.len() > 0 {
+    let own = paragraphs.first()
+    let start = if placed.len() == 0 { first-room } else { box(width: room + if own.indent { 1.5em } else { 0em }) }
+    let count = most-words(own, start, rows)
+    // Its first word is wider than the line.
+    if count == 0 and placed.len() > 0 { break }
+    let set-lines = beside(own, start, count)
+    placed.push(set-lines)
+    paragraphs = paragraphs.slice(1)
+    if count < own.words.len() {
+      under = par(justify: own.to == "justify", first-line-indent: 0em, own.words.slice(count).flatten().join())
+      break
+    }
+    rows -= calc.round((measure(set-lines, width: width).height + gap) / pitch)
+  }
+  block(breakable: false, width: 100%, height: height-of(3), above: leading, below: leading, placed.join())
+  under
+  for own in paragraphs {
+    let indent = (amount: if own.indent { 1.5em } else { 0em }, all: true)
+    par(justify: own.to == "justify", first-line-indent: indent, own.words.flatten().join())
+  }
 }
 
 #let verse(..lines) = block(

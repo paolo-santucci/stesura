@@ -120,7 +120,7 @@ fn corkboard(app: &adw::Application) {
     let hosts = editor.page().hosts.clone();
     assert_eq!(hosts.faces.ids(), ["list"], "off until enabled");
     show_view(&rig, "outline");
-    wait_until("the list", || fields(&rig, 0).1.is_some());
+    wait_until("the list", || fields(&rig, 0).2.is_mapped());
     let list = fields(&rig, 0).2;
 
     switch_feature(&rig, Some(&editor), "cards", true);

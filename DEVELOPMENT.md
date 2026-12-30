@@ -3774,6 +3774,20 @@ Requirement IDs: FR-20, FR-22, DOC-04, UX-17. Reported by the owner with a scree
 
 **Limits.** Not tried on real GNOME, on Wayland or in the Flatpak.
 
+## The Outline asks only what happens (2026-12-30)
+
+Requirement IDs: OUT-02, OUT-03, OUT-04, TIT-02. Asked by the owner: the Outline (Scaletta) should not ask for the title of a chapter, only for what happens.
+
+**What changed.** The line of a chapter has one field, its sketch. Enter makes a chapter and the author types what happens in it at once. No "Untitled chapter" stands for a missing title. A title that exists is shown above the sketch and is not a field. A page without a number shows its name there, such as Prologue. The large number stands on the first line of its chapter, as in mockup 16; before it stood 9 px lower.
+
+**Decisions assumed** (reversible). An existing title stays visible, because it tells the author which chapter the line is. It is given with Rename, now in the menu of the line, and with F2, which already worked there and goes to the heading on the page; this keeps TIT-02. The Corkboard is as before: an open card keeps its place for the title. The scenes of a screenplay keep their heading.
+
+**Evidence.** Development container, debug build, synthetic data. The changed smoke of the Structure view failed on the old list (the caret was in the title and not in the sketch) and passes on the new one. The gates are in the pull request.
+
+**Mockup check.** Mockup 16, captured from a run under Xvfb with the states of `tests/capture_mockups.py`, 1440 x 900, dark style, Paper, compared by eye: matches, with the owner decisions of 2026-12-26 and 2026-12-30 in the index of the mockups. Chapters without a title, a new chapter, the menu of a line and Rename were captured too; they have no mockup.
+
+**Limits.** Not tried on real GNOME, on Wayland or with Orca.
+
 ## The cards beside the page have letters and room (2026-12-30)
 
 Requirement IDs: OUT-08, UX-14, OPT-01. Owner requests of 30 December 2026, with a capture of NEO: the cards of the chapter and its sections in the right pane; then more space between them, and no text on the lower edge of a card.

@@ -3759,3 +3759,17 @@ Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a compar
 **Channel in reserve (owner decision, 2026-12-29).** If Flathub refuses Stesura, a signed Flatpak repository of the project on GitHub Pages, installed from a `.flatpakref`, distributes it, and updates stay with Flatpak and GNOME Software (UX-10). Nothing is built until then. The application gets no update check of its own. The owner keeps the signing key.
 
 **Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.
+
+## A shadow under the sheet of Light (2026-12-30)
+
+Requirement ID: UX-05. Asked by the owner: a shadow for the pages of the manuscript.
+
+**What changed.** Paper and Night had the shadow of `page.sheet-edge`; Light had only a line, so its sheet looked flat. Light now has the same shadow, `0 4px 30px`, with black at 12 %, and keeps the line. The value is one token of `PageTheme`, so the continuous view, the page views, Notes, Darlings and the preview all take it. High contrast still has the line in the whole ink and no shadow (bible 4.5). Bible 4.1 has the new value.
+
+**Why 12 %.** At the edge of the sheet the desk goes from 239 to 229 and is itself again after about 25 pixels. A screenshot of NEO that the owner sent has the same two values. The 45 % of Paper is meant for a dark desk.
+
+**Evidence.** Two unit tests failed before the change and pass after it: the edge of Light, and a shadow in each profile except in high contrast. Captures before and after in the development container (Xvfb, 1440 x 900, Cairo renderer, debug build): Light in the continuous view and in single pages show the shadow; Night and Paper keep the values they had. The gates of this change are in its pull request.
+
+**Mockup check.** Mockup 05 (Light), captured with `tests/capture_mockups.py --only 05` and compared by eye for the sheet alone: deviation wanted by the owner, the shadow; the picture has only the line. The rest of the screen was not compared again.
+
+**Limits.** Not seen on real GNOME, on Wayland or with the GL renderer.

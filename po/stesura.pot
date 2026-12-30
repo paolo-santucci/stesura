@@ -160,6 +160,10 @@ msgid "Write and organize books"
 msgstr ""
 
 #: src/ui/about_dialog.rs
+msgid "_Donate on Ko-fi"
+msgstr ""
+
+#: src/ui/about_dialog.rs
 msgid "Fonts"
 msgstr ""
 

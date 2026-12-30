@@ -265,6 +265,20 @@ fn about(app: &adw::Application) {
     wait_until("About", || rig.window.visible_dialog().is_some());
     let dialog = rig.window.visible_dialog().expect("About");
     assert!(dialog.is::<adw::AboutDialog>());
+    let donate = gettext("_Donate on Ko-fi");
+    let links = || {
+        let shown = descendants(dialog.upcast_ref());
+        let rows = shown
+            .into_iter()
+            .filter_map(|w| w.downcast::<adw::ActionRow>().ok());
+        rows.filter(|row| row.title() == donate).collect::<Vec<_>>()
+    };
+    let mut inside = descendants(dialog.upcast_ref()).into_iter();
+    let pages = inside.find_map(|widget| widget.downcast::<adw::NavigationView>().ok());
+    pages.expect("About has pages").push_by_tag("details");
+    wait_until("the link for donations", || !links().is_empty());
+    let addresses: Vec<_> = links().iter().map(WidgetExt::tooltip_text).collect();
+    assert_eq!(addresses, [Some("https://ko-fi.com/paolosantucci".into())]);
     dialog.force_close();
     settle();
     drop(editor);

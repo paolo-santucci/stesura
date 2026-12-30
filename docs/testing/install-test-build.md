@@ -4,6 +4,8 @@ This is a development, not release build. It exists so the owner can run the one
 
 The bundle is built by the `Stesura Flatpak` workflow (`.github/workflows/flatpak.yml`) from the release profile (`cargo build --frozen --release --features cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,poetry,vim-keys`, see `flatpak/io.github.paolo_santucci.Stesura.json`). The optional modules in it are off until you turn them on in Preferences, page Features. Nothing in this document is built or installed by the repository's own tests.
 
+To follow the newest build instead, with updates, use the [beta channel](../BETA.md). This page is for testing the bundle of one exact commit, which does not update.
+
 ## What you need
 
 - A computer with an x86_64 processor. The bundle is built for it only.
@@ -88,6 +90,6 @@ flatpak uninstall --user --delete-data io.github.paolo_santucci.Stesura
 
 ## Limits of this build
 
-- Development, not release: no signing, no update channel, no support promise.
+- Development, not release: the bundle is not signed and does not update, and there is no support promise.
 - The licences of everything in the bundle are below `/app/share/licenses/`, first `io.github.paolo_santucci.Stesura/README.md`.
 - Typing and scrolling feel on your hardware, IBus, Orca and the Wayland session are observed by you in the checklist. Automated runs under Xvfb and the Flatpak sandbox smoke do not stand in for them.

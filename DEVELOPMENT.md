@@ -3861,6 +3861,22 @@ Requirement IDs: EDT-04, PAG-01. Reported by the owner: after Enter at the end o
 
 **Limits.** Not tried on real GNOME or with an input method. The continuous view has no drop cap, as before. A selection leaves the place of the initial unpainted beside the later paragraphs.
 
+## A beta channel with a fixed link and updates (2026-12-30)
+
+Requirement IDs: PKG-01, PKG-07, UX-10, CI-05. Asked by the owner: a link in the repository that always downloads the latest beta, and installed builds that update when a new one comes.
+
+**What changed.** The channel held in reserve on 2026-12-29 is built now, for the beta: a signed Flatpak repository on GitHub Pages, installed from `stesura-beta.flatpakref`. The README links it. The job `publish-beta` of `flatpak.yml` runs on `main` only, after the bundle passed its tests, and publishes that same bundle. The branch in the manifest is `beta` instead of the default `master`, so a later stable build can stand beside it. The application gets no update check of its own. Flathub stays the proposed channel of the release.
+
+**Decisions assumed** (reversible until the first publication). The channel holds only the newest build. It lives below `/stesura/beta/`, so the owner can put a site of Stesura at the root, from the same job: a Pages deployment replaces everything. The key has no passphrase and is an Actions secret made by the owner; [docs/BETA.md](docs/BETA.md) says how.
+
+**Evidence.** `tests/test_beta_channel.py`, with a synthetic application, a throwaway key and a local web server: an installation from the link updates to the next build, and a build signed with another key is refused. It runs in the `sandbox` job too.
+
+**Mockup check.** Not applicable: no screen changed.
+
+**Limits.** Not published yet: it needs the Pages setting and the key. Installation from the link was not tried in GNOME Software or with the real bundle. Only x86_64. Bundles installed earlier do not update; their users install once from the link.
+
+**Next step.** The owner does the setup and merges; then install from the public link on real GNOME.
+
 ## The link for donations (2026-12-30)
 
 Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/paolosantucci.

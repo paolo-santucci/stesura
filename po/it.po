@@ -1440,6 +1440,14 @@ msgid "Paint From the Text…"
 msgstr "Dipingi dal testo…"
 
 #: src/ui/covers.rs
+msgid "A cover is being painted"
+msgstr "Copertina in lavorazione"
+
+#: src/ui/covers.rs
+msgid "Needs a story of 1,000 words"
+msgstr "Serve una storia di 1.000 parole"
+
+#: src/ui/covers.rs
 msgid "Painting…"
 msgstr "Dipingo…"
 

@@ -187,9 +187,8 @@ fn tile(rig: &Rig, title: &str) -> gtk::Widget {
     tile.expect("the book is on the shelf")
 }
 
-/// The entries about covers in the menu of the book, as they are on screen: `●` before
-/// the chosen one and `-` before one that is off.
-fn cover_menu(rig: &Rig, title: &str) -> Vec<String> {
+/// Opens the menu of the book with its key.
+fn open_menu(rig: &Rig, title: &str) -> gtk::PopoverMenu {
     let tile = tile(rig, title);
     let keys = tile.observe_controllers();
     let shortcuts = keys.iter::<glib::Object>().flatten();
@@ -205,7 +204,23 @@ fn cover_menu(rig: &Rig, title: &str) -> Vec<String> {
     open.activate(gtk::ShortcutActionFlags::empty(), &tile, None);
     settle();
     let popovers = found::<gtk::PopoverMenu>(&tile);
-    let popover = popovers.last().expect("the menu");
+    popovers.last().expect("the menu").clone()
+}
+
+/// Whether the menu of the book has a line with `text`, which is no entry.
+fn menu_says(rig: &Rig, title: &str, text: &str) -> bool {
+    let popover = open_menu(rig, title);
+    let labels = found::<gtk::Label>(&popover);
+    let is_said = labels.iter().any(|label| label.label() == text);
+    popover.popdown();
+    settle();
+    is_said
+}
+
+/// The entries about covers in the menu of the book, as they are on screen: `●` before
+/// the chosen one and `-` before one that is off.
+fn cover_menu(rig: &Rig, title: &str) -> Vec<String> {
+    let popover = open_menu(rig, title);
     let known = [
         "New Cover",
         "Generated Cover",
@@ -216,7 +231,7 @@ fn cover_menu(rig: &Rig, title: &str) -> Vec<String> {
         "Paint Again…",
     ]
     .map(gettext);
-    let widgets = found::<gtk::Widget>(popover).into_iter();
+    let widgets = found::<gtk::Widget>(&popover).into_iter();
     let entries = widgets.filter(|widget| widget.type_().name() == "GtkModelButton");
     let entries = entries.filter_map(|entry| {
         let label = entry.property::<Option<String>>("text")?;
@@ -319,6 +334,7 @@ fn covers_come_and_change(app: &adw::Application, service: &FakeService) {
         let entries = cover_menu(&rig, "Salt Roads");
         entries.last() == Some(&format!("-{paint}"))
     });
+    says_why_painting_is_off(&rig, id);
 
     paints_with_a_key(&rig, service, id);
     changes_between_covers(&rig, id);
@@ -336,6 +352,22 @@ fn covers_come_and_change(app: &adw::Application, service: &FakeService) {
         "{entries:?}"
     );
     rig.finish();
+}
+
+/// The menu says why painting is off, and nothing while it is on (COV-03).
+fn says_why_painting_is_off(rig: &Rig, id: Uuid) {
+    let too_short = gettext("Needs a story of 1,000 words");
+    let is_awaited = gettext("A cover is being painted");
+    assert!(menu_says(rig, "Salt Roads", &too_short));
+    assert!(!menu_says(rig, TITLE, &too_short));
+    assert!(!menu_says(rig, TITLE, &is_awaited));
+    rig.state.shelf.wait_for_cover(id, Some("…"));
+    let off = format!("-{}", gettext("Paint From the Text…"));
+    assert_eq!(cover_menu(rig, TITLE).last(), Some(&off));
+    assert!(menu_says(rig, TITLE, &is_awaited));
+    assert!(!menu_says(rig, TITLE, &too_short));
+    rig.state.shelf.wait_for_cover(id, None);
+    assert!(!menu_says(rig, TITLE, &is_awaited), "painting is on again");
 }
 
 /// Without a keyring the key is kept until the end, and the author is told (COV-04).

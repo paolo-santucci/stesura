@@ -1,9 +1,7 @@
-# The presentation video. While youtube_id is empty the page shows a still and says that the
-# video is coming. When the video is public, fill in the two values, for example:
-#   youtube_id: "dQw4w9WgXcQ"        (the part after watch?v= in its address)
-#   upload_date: "2027-01-15T18:00:00+01:00"
-youtube_id: ""
-upload_date: ""
+# The presentation video: youtube_id is the last part of its address, upload_date the day it
+# went public. With an empty youtube_id the page shows a still and says the video is coming.
+youtube_id: "QNfTZOdh_K8"
+upload_date: "2026-12-30"
 duration: PT10M22S
 title:
   en: "Stesura: free novel writing software for Linux, a full tour"

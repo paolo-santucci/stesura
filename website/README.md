@@ -17,9 +17,9 @@ bundle exec jekyll serve     # http://localhost:4000
 
 A merge to `main` publishes it, together with the beta: see [docs/BETA.md](../docs/BETA.md). A pull request only builds and checks it (`.github/workflows/site.yml`), and keeps the result as the artifact `stesura-site`.
 
-## Show the video
+## Change the video
 
-When the video is on YouTube, write its identifier and its date in `_data/video.yml` and merge. Until then the page shows a still and says that the video is coming. YouTube is contacted only when a reader presses play.
+The identifier of the video on YouTube, its date and its chapters are in `_data/video.yml`, and its thumbnail is `assets/img/video.jpg`. Without an identifier the page shows a still and says that the video is coming. YouTube is contacted only when a reader presses play.
 
 ## Where things are
 

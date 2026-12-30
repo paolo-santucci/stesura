@@ -3918,7 +3918,7 @@ Go to finds such a chapter by "chapter" and by its number. `chapter_label::list_
 
 ## The site of Stesura, with the manual (2026-12-30)
 
-Requirement IDs: PKG-07, UX-10. Asked by the owner: a page for Stesura on GitHub Pages, with a Jekyll theme in the style of GNOME like that of the repository `website`, on the domain `stesura.paolosantucci.com`, optimized for search engines, with a manual and a place for the video that is going to YouTube. In English and Italian.
+Requirement IDs: PKG-07, UX-10. Asked by the owner: a page for Stesura on GitHub Pages, with a Jekyll theme in the style of GNOME like that of the repository `website`, on the domain `stesura.paolosantucci.com`, optimized for search engines, with a manual and a place for the video on YouTube. In English and Italian.
 
 **What changed.** `website/` holds the site: a home page, an installation page and a manual of 13 chapters, each in both languages, 33 pages with the 404. [website/README.md](website/README.md) says how to work on it. The job `publish-beta` builds it and publishes it with the beta, in one deployment; `site.yml` builds and checks it on a pull request. The README links the site.
 
@@ -3926,10 +3926,12 @@ Requirement IDs: PKG-07, UX-10. Asked by the owner: a page for Stesura on GitHub
 
 **The domain and the beta.** The channel keeps the address of GitHub, which redirects to the domain once it is set. `test_an_installation_follows_the_channel_to_a_custom_domain` installs from one address and updates after it redirects to another. The steps for the owner, in order, are in [docs/BETA.md](docs/BETA.md).
 
-**Evidence.** Cloud container. `website/build.sh`: 33 pages, 868 links, no problem found by `check.py`, also with a video identifier filled in. Chromium at 1440 and 390 pixels, light and dark: no error in the console, no horizontal overflow, looked at by eye; the theme button, the Enter demonstration and the change from the still to the player were operated, below a folder as on `github.io/stesura/`. `tests/test_beta_channel.py`, `tests/test_flatpak.py` and `tests/test_packaging.py` pass. The pictures are of the release build with all the features, under Xvfb, with an invented book.
+**Evidence.** Cloud container. `website/build.sh`: 33 pages, 868 links, no problem found by `check.py`, with and without a video identifier. Chromium at 1440 and 390 pixels, light and dark: no error in the console, no horizontal overflow, looked at by eye; the theme button, the Enter demonstration and the change from the still to the player were operated, below a folder as on `github.io/stesura/`. `tests/test_beta_channel.py`, `tests/test_flatpak.py` and `tests/test_packaging.py` pass. The pictures are of the release build with all the features, under Xvfb, with an invented book.
 
 **Mockup check.** Not applicable: no screen of the application changed.
 
 **Limits.** Not published yet. The player was not seen playing: the container does not reach YouTube. Not tried in Firefox or Safari, or with a screen reader. The screenplay in the Italian pictures is in English, and the shortcuts dialog is described and not shown because its search field is not translated by GTK. The description of the manual follows the source and the strings of the application; its procedures were not each carried out by hand.
 
-**Next step.** The owner merges and sets the domain; then the identifier of the video goes into `website/_data/video.yml`, and the home page in AppStream and in the `.flatpakref` can become the site.
+**The video.** The owner approved the site and gave the address of the video, https://youtu.be/QNfTZOdh_K8. Its date in the structured data, 2026-12-30, is the day the address was given: the page on YouTube could not be read from the container.
+
+**Next step.** The owner sets the domain; then the home page in AppStream and in the `.flatpakref` can become the site.

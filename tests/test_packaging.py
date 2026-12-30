@@ -149,6 +149,13 @@ class PackagingTests(unittest.TestCase):
         meta = ET.parse(ROOT / "data" / f"{APP_ID}.metainfo.xml").getroot()
         self.assertEqual(meta.findtext("url[@type='homepage']"), f"https://github.com/{owner}/stesura")
 
+    def test_about_and_metainfo_name_the_same_page_for_donations(self):
+        meta = ET.parse(ROOT / "data" / f"{APP_ID}.metainfo.xml").getroot()
+        about = (ROOT / "src" / "ui" / "about_dialog.rs").read_text()
+        address = "https://ko-fi.com/paolosantucci"
+        self.assertEqual(meta.findtext("url[@type='donation']"), address)
+        self.assertIn(f'const DONATIONS: &str = "{address}";', about)
+
     def test_doap_agrees_with_the_metainfo(self):
         doap = "{http://usefulinc.com/ns/doap#}"
         resource = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource"

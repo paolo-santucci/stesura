@@ -3877,6 +3877,18 @@ Requirement IDs: PKG-01, PKG-07, UX-10, CI-05. Asked by the owner: a link in the
 
 **Next step.** The owner does the setup and merges; then install from the public link on real GNOME.
 
+## The link for donations (2026-12-30)
+
+Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/paolosantucci.
+
+**What changed.** The Details of About have the link "Donate on Ko-fi" ("Dona su Ko-fi" in Italian) after Website, a row of `AdwAboutDialog` itself. The AppStream metadata names the same page as `donation`, for GNOME Software and Flathub. This closes the point of UX-10 that kept MC-02 open; STO-11 still does.
+
+**Evidence.** Development container, debug build, synthetic data. The smoke `Page look` opens the Details and checks the row and its address: without the link it failed with "timed out waiting for the link for donations", with it it passes. `test_about_and_metainfo_name_the_same_page_for_donations` keeps the two addresses equal. The gates are in the pull request.
+
+**Mockup check.** No mockup shows About. The Details were captured from a real run under Xvfb, 1440 x 900, dark style.
+
+**Limits.** The link was not followed: the container has no browser. Not tried on real GNOME or in the Flatpak, where the portal opens it.
+
 ## A late frame no longer makes the way to a new chapter jump (2026-12-30)
 
 Requirement IDs: DOC-04, UX-17, PAG-01. Found by a failed Flatpak smoke of PR #113 (`new_page.rs`, "starts and stops at rest"); the owner asked for the fix on 2026-12-30.

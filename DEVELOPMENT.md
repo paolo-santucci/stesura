@@ -3760,6 +3760,20 @@ Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a compar
 
 **Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.
 
+## The chapter head stays over the first letter of a new chapter (2026-12-30)
+
+Requirement IDs: FR-20, FR-22, DOC-04, UX-17. Reported by the owner with a screenshot: in a new chapter the head went to the middle of the page, under the text, at the first letter.
+
+**Cause.** The gap above an empty last chapter hangs on the chapter before it, and goes to the chapter itself with its first letter. The layout notice of that edit ran before GTK laid the text out: the paragraph was still at its old place, its tag had the gap already, and the gap was counted twice. The head went down by it. The layout that followed changed neither the height of the page nor the scroll, so nothing placed the head again.
+
+**Correction.** `ManuscriptView::has_measured_sheets` is false between such an edit and the allocation that follows it. Meanwhile nothing on the page is placed; the allocation asks for the next notice.
+
+**Evidence.** Development container, synthetic data. `stays_still_under_the_first_letter` now also checks the head in every drawn frame, for the first letter, the second, both deleted, Undo and Redo. Without the correction it failed at the first letter: the head at 525 px in place of 166. With it the scenario passes, after a short chapter and after a long one. The gates are in the pull request.
+
+**Mockup check.** Mockup 05 (Paper, light): not compared, because no composition changed. The page was captured under Xvfb at the size of the mockup, with a new last chapter before and after real keys: the head has the same place.
+
+**Limits.** Not tried on real GNOME, on Wayland or in the Flatpak.
+
 ## The menu says why a cover cannot be painted (2026-12-30)
 
 Requirement IDs: COV-03. Asked by the owner, who found "Paint From the Text…" insensitive and could not tell why.

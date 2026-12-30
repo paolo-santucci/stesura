@@ -885,8 +885,12 @@ impl BookEditor {
     /// Only the sheets that touch the viewport are measured
     /// ([`ManuscriptView::sheet_rects`]); the other heads are parked, and so are
     /// all of them until the view has a width and thus a column. Runs on an
-    /// idle before the frame, never inside an allocation.
+    /// idle before the frame, never inside an allocation. While the sheets cannot
+    /// be measured the heads stay where they are: a layout notice follows.
     fn place_heads(&self) {
+        if !self.page.view.has_measured_sheets() {
+            return;
+        }
         let order: Vec<Uuid> = self
             .session
             .borrow()

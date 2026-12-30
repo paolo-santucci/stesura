@@ -267,6 +267,8 @@ mod imp {
         pub(super) last_is_empty: Cell<bool>,
         /// The scroll to keep while GTK lays out an edit that moved that gap.
         pub(super) held_scroll: Cell<Option<HeldScroll>>,
+        /// Whether an edit moved that gap and GTK has not laid the text out since.
+        pub(super) gap_is_moving: Cell<bool>,
         /// The part of the text in full ink.
         pub(super) focus: UnitFocus,
         /// Typewriter scrolling. Nothing below counts while it is off.
@@ -298,6 +300,7 @@ mod imp {
                 sheets_settled: Cell::new(false),
                 last_is_empty: Cell::new(false),
                 held_scroll: Cell::new(None),
+                gap_is_moving: Cell::new(false),
                 focus: UnitFocus::default(),
                 holds_line: Cell::new(false),
                 due_line: Cell::new(None),
@@ -398,6 +401,11 @@ mod imp {
             let was_height = self.obj().height();
             self.parent_size_allocate(width, height, baseline);
             self.keep_held_scroll();
+            // The gap only changed paragraph, so neither the height of the page nor
+            // the scroll tells that the sheets can be measured again.
+            if self.gap_is_moving.replace(false) {
+                self.queue_layout_notice();
+            }
             if self.holds_line.get() && height != was_height {
                 self.expect_line();
             }
@@ -681,6 +689,10 @@ mod imp {
                 if let Some(view) = weak.upgrade() {
                     let imp = view.imp();
                     imp.layout_queued.set(false);
+                    if !view.has_measured_sheets() {
+                        // The allocation to come queues the next notice.
+                        return glib::ControlFlow::Break;
+                    }
                     imp.sync_sheet_fill();
                     imp.follow_wanted_chapter();
                     imp.keep_line();
@@ -725,6 +737,7 @@ mod imp {
             if is_empty == was_empty || !view.is_mapped() {
                 return;
             }
+            self.gap_is_moving.set(true);
             if self.glide.is_running() {
                 // The page is still on its way: its place is the end of the way.
                 self.wanted_chapter.set(Some(Wanted {
@@ -1440,6 +1453,14 @@ impl ManuscriptView {
                 None => (f64::INFINITY, f64::INFINITY),
             }
         })
+    }
+
+    /// Whether the sheets can be measured. Between an edit that moved the gap above
+    /// the last chapter and the layout that follows, GTK answers with the old place
+    /// of the paragraph while its tag has the gap already: the sheet would be found
+    /// lower by the whole gap. What stands on the page keeps its place meanwhile.
+    pub(super) fn has_measured_sheets(&self) -> bool {
+        !(self.imp().gap_is_moving.get() && self.is_mapped())
     }
 
     /// Sheet rectangles of the visible chapters, buffer coordinates.

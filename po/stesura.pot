@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:55+0000\n"
+"POT-Creation-Date: 2026-12-30 16:26+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1278,10 +1278,6 @@ msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr ""
 
-#: src/ui/chapter_label.rs src/ui/title_field.rs
-msgid "Untitled chapter"
-msgstr ""
-
 #: src/ui/chapter_label.rs
 msgctxt "the numbers from 1 to 99 in words, separated by spaces"
 msgid ""
@@ -1586,6 +1582,10 @@ msgstr ""
 
 #: src/ui/darling_tools.rs
 msgid "Text you move to Darlings and chapters you delete wait here."
+msgstr ""
+
+#: src/ui/darling_tools.rs
+msgid "Deleted chapter"
 msgstr ""
 
 #: src/ui/email_draft.rs

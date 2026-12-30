@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gettextrs::gettext;
 use gtk::prelude::*;
 
 pub(super) struct TitleField {
@@ -14,10 +13,9 @@ pub(super) struct TitleField {
 }
 
 impl TitleField {
-    /// An empty field. `composing` is true while its input method composes.
+    /// An empty field without a prompt. `composing` is true while its input method composes.
     pub(super) fn new(composing: &Rc<Cell<bool>>) -> Self {
         let text = gtk::Text::builder()
-            .placeholder_text(gettext("Untitled chapter"))
             .enable_undo(false)
             .hexpand(true)
             .build();

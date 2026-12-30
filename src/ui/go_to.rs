@@ -26,10 +26,10 @@ const COMBINING_MARKS: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
 pub(crate) struct Match {
     /// The chapter the row jumps to.
     pub(crate) id: Uuid,
-    /// The number of the chapter, from 1; `None` for a page without one.
+    /// The number before the title; `None` for a page without a number, and for a
+    /// chapter whose name says it.
     pub(crate) number: Option<usize>,
-    /// The text shown in the row; the translated "Untitled chapter" when the
-    /// chapter has no title.
+    /// The text shown in the row: the title, or the short name of a page without one.
     pub(crate) title: String,
     /// The letters of the title that match, in bytes.
     pub(crate) matched: Option<Range<usize>>,
@@ -69,7 +69,7 @@ fn matched_part(title: &str, needle: &str) -> Option<Range<usize>> {
 /// Titles that start with the query and the chapter with that number come
 /// first, then the others; each group keeps the order of `chapters`. An empty
 /// query matches every chapter. A chapter with an empty title is matched, and
-/// shown, as the translated "Untitled chapter".
+/// shown, by its short name, such as "Chapter 3".
 pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, PageRole, String)]) -> Vec<Match> {
     let needle = fold(query.trim());
     let mut prefix_matches = Vec::new();
@@ -77,8 +77,9 @@ pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, PageRole, String)]) -
     // Walk the chapters once in book order, sorting each hit into the
     // prefix or the substring group so both groups stay stable.
     for (id, role, title) in chapters {
-        let number = chapter_label::list_number(*role);
-        let title = chapter_label::list_title(*role, Some(title));
+        let is_number =
+            chapter_label::list_number(*role).is_some_and(|number| number.to_string() == needle);
+        let (number, title) = chapter_label::list_columns(*role, Some(title));
         let folded = fold(&title);
         let hit = Match {
             id: *id,
@@ -86,8 +87,7 @@ pub(crate) fn match_titles(query: &str, chapters: &[(Uuid, PageRole, String)]) -
             matched: matched_part(&title, &needle),
             title,
         };
-        if folded.starts_with(&needle) || number.is_some_and(|number| number.to_string() == needle)
-        {
+        if folded.starts_with(&needle) || is_number {
             prefix_matches.push(hit);
         } else if folded.contains(&needle) {
             other_matches.push(hit);
@@ -429,12 +429,14 @@ mod tests {
     }
 
     #[test]
-    fn untitled_chapter_matches_its_translated_label() {
+    fn a_chapter_without_a_title_is_found_by_its_name_and_by_its_number() {
         let source = chapters(&["Arrival", ""]);
-        let found = match_titles("untitled", &source);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].id, source[1].0);
-        assert_eq!(found[0].title, "Untitled chapter");
+        for query in ["chapter", "2"] {
+            let found = match_titles(query, &source);
+            assert_eq!(found.len(), 1, "{query}");
+            assert_eq!(found[0].id, source[1].0);
+            assert_eq!((found[0].number, &*found[0].title), (None, "Chapter 2"));
+        }
     }
 
     #[test]

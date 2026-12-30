@@ -14,7 +14,6 @@ use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib, pango};
 use stesura_core::comparison::removed_words;
 use stesura_core::manuscript::{ChapterDocument, Manuscript};
-use stesura_core::page_kind::PageRole;
 use stesura_core::storage::{Snapshot, SnapshotInfo};
 use uuid::Uuid;
 
@@ -129,7 +128,7 @@ impl SnapshotPage {
         let names: Vec<String> = chapters
             .iter()
             .zip(snapshot.page_roles())
-            .map(|(page, role)| listed_name(role, page.title.as_deref()))
+            .map(|(page, role)| chapter_label::subject(role, page.title.as_deref()))
             .collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let selected = chapters.iter().position(|listed| listed.id == chapter);
@@ -307,16 +306,6 @@ impl SnapshotPage {
             marked.push(buffer.text(&start, &at, true).into());
         }
         marked
-    }
-}
-
-/// A page in the list of a snapshot: `3 · The Ferry`, `Chapter 3`, `Prologue`.
-fn listed_name(role: PageRole, title: Option<&str>) -> String {
-    let title = title.filter(|title| !title.trim().is_empty());
-    match (chapter_label::list_number(role), title) {
-        (Some(number), Some(title)) => format!("{number} · {title}"),
-        (Some(_), None) => chapter_label::name(role),
-        (None, title) => chapter_label::list_title(role, title),
     }
 }
 

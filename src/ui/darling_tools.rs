@@ -479,7 +479,8 @@ fn empty_line() -> gtk::Label {
 }
 
 /// Where a Darling came from: the number its chapter has now, while the book
-/// holds it, and the title it had when the text was cut.
+/// holds it, and the title it had when the text was cut. A chapter that left the book
+/// without a title has neither.
 fn origin(darling: &Darling, chapters: &[(Uuid, PageRole)]) -> Option<String> {
     let origin = darling.origin.as_ref()?;
     let place = chapters.iter().find(|(id, _)| *id == origin.chapter);
@@ -487,7 +488,7 @@ fn origin(darling: &Darling, chapters: &[(Uuid, PageRole)]) -> Option<String> {
     let title = origin.title.clone();
     let parts: Vec<String> = number.into_iter().chain(title).collect();
     if parts.is_empty() {
-        return Some(chapter_label::untitled());
+        return Some(gettext("Deleted chapter"));
     }
     Some(parts.join(" · "))
 }
@@ -521,7 +522,7 @@ mod tests {
         );
         assert_eq!(origin(&darling, &[]).unwrap(), "Harbor");
         darling.origin.as_mut().unwrap().title = None;
-        assert_eq!(origin(&darling, &[]).unwrap(), "Untitled chapter");
+        assert_eq!(origin(&darling, &[]).unwrap(), "Deleted chapter");
         darling.origin = None;
         assert_eq!(origin(&darling, &[(first, role)]), None);
     }

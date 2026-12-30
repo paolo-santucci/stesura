@@ -3890,3 +3890,28 @@ Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/pa
 **Mockup check.** No mockup shows About. The Details were captured from a real run under Xvfb, 1440 x 900, dark style.
 
 **Limits.** The link was not followed: the container has no browser. Not tried on real GNOME or in the Flatpak, where the portal opens it.
+
+## No words for a missing chapter title (2026-12-30)
+
+Requirement IDs: UX-17, TIT-02. Asked by the owner: without a title, "Untitled chapter" ("Capitolo senza titolo") must not be written in the MARGIN pane, nor anywhere else.
+
+**What changed.** The string is gone from the code and from the catalogs.
+
+| Place | A chapter without a title |
+|---|---|
+| MARGIN pane | Its heading and its words; no title line |
+| Notes view | The small line "Notes · Chapter 3"; no title line, and the small line names the sheet for assistive technology |
+| BOOK pane, Go to, preview of an import | "Chapter 3", with nothing in the number column |
+| Pages of a bound volume, whose chapters have no number there | "Chapter" |
+| Toast of a deletion | "“Chapter 3” moved to Darlings" |
+| Darling of a chapter that left the book without a title | "Deleted chapter" |
+
+Go to finds such a chapter by "chapter" and by its number. `chapter_label::list_columns` owns the rule of the two columns.
+
+**Decision assumed** (reversible). The owner did not say what stands in the lists. "Chapter 3" is what NEO shows; the number is not repeated before it.
+
+**Evidence.** Development container, debug builds, synthetic data. 621 application unit tests with every feature. The application smoke with no module, with all of them, and in Italian with all of them; `s10` now also checks that the MARGIN pane has no title line for such a chapter. The changed tests were not run on the old code. Clippy with the default features and with all of them; rustfmt; the Python contract tests.
+
+**Mockup check.** `tests/capture_mockups.py` with three titles taken out of its book, Xvfb, 1440 x 900, dark style, in Italian, looked at by eye: the panes (mockup 01), Go to (09) and Notes (14). The mockups have only chapters with titles, so this state has none to be compared with; titled rows keep their composition.
+
+**Limits.** Not tried on real GNOME, on Wayland, with Orca or in the Flatpak.

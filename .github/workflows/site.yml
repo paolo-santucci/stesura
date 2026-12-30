@@ -14,11 +14,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    # The same image as publish-beta, whose Ruby builds the published site.
+    # The same image and Ruby as publish-beta, which builds the published site.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
       - name: Build and check
         run: website/build.sh site
       - uses: actions/upload-artifact@v4

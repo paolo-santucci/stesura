@@ -121,6 +121,9 @@ jobs:
         with:
           name: stesura-development-flatpak
           path: bundle
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
       - name: Site
         run: website/build.sh site
       - name: Signed repository and link

@@ -16,7 +16,7 @@ use stesura_core::manuscript::OutlineChapter;
 use super::preview_text::{list_heading, looks, page_lines, Look, PageLine};
 use super::script::SceneList;
 #[cfg(feature = "more-exports")]
-use crate::ui::chapter_label::{list_number, list_title};
+use crate::ui::chapter_label::subject;
 use crate::ui::rename_popover::validate_title;
 
 /// Width of the dialog and of the column of the numbers, in letters.
@@ -155,13 +155,7 @@ pub(in crate::ui) fn present_chapters(
     window: &adw::ApplicationWindow,
     import: impl Fn(usize) + 'static,
 ) {
-    let name = |page: &OutlineChapter| {
-        let title = list_title(page.role, page.title.as_deref());
-        match list_number(page.role) {
-            Some(number) => format!("{number} · {title}"),
-            None => title,
-        }
-    };
+    let name = |page: &OutlineChapter| subject(page.role, page.title.as_deref());
     let names: Vec<String> = book.outline().iter().map(name).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let place = adw::ComboRow::builder()

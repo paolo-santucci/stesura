@@ -76,9 +76,10 @@ pub(crate) struct Row {
     pub(crate) id: Uuid,
     /// What the page is, which decides what the row shows ([`Shape`]).
     pub(crate) role: PageRole,
-    /// Shown title, or "Untitled chapter" for an empty one, or the name of
-    /// the kind of a page that is no chapter. Empty for an untitled Part, whose
-    /// name is over it.
+    /// The number before the title, for a chapter that has one.
+    pub(crate) number: Option<usize>,
+    /// Shown title, or the short name of a page without one, such as "Chapter 3".
+    /// Empty for an untitled Part, whose name is over it.
     pub(crate) title: String,
     /// Words in the chapter.
     pub(crate) words: usize,
@@ -113,8 +114,9 @@ impl Row {
     /// The row as one line, "number title · words".
     #[cfg(test)]
     pub(crate) fn text(&self) -> String {
-        let number = chapter_label::list_number(self.role).unwrap_or(0);
-        format!("{number} {} \u{b7} {}", self.title, self.words)
+        let number = self.number.map(|number| format!("{number} "));
+        let number = number.unwrap_or_default();
+        format!("{number}{} \u{b7} {}", self.title, self.words)
     }
 
     /// The spoken form of the row, "Chapter 3, title, N words". A page outside the
@@ -164,16 +166,20 @@ impl Snapshot {
         let rows = self
             .chapters
             .iter()
-            .map(|chapter| Row {
-                id: chapter.id,
-                role: chapter.role,
-                title: match Shape::of(chapter.role.kind) {
-                    Shape::Part => chapter.title.clone(),
-                    _ => chapter_label::list_title(chapter.role, Some(&chapter.title)),
-                },
-                words: chapter.words,
-                note: chapter.note.clone(),
-                placeholders: chapter.placeholders,
+            .map(|chapter| {
+                let (number, title) = match Shape::of(chapter.role.kind) {
+                    Shape::Part => (None, chapter.title.clone()),
+                    _ => chapter_label::list_columns(chapter.role, Some(&chapter.title)),
+                };
+                Row {
+                    id: chapter.id,
+                    role: chapter.role,
+                    number,
+                    title,
+                    words: chapter.words,
+                    note: chapter.note.clone(),
+                    placeholders: chapter.placeholders,
+                }
             })
             .collect();
         let selected = self.chapters.iter().position(|c| c.id == self.caret);
@@ -657,8 +663,7 @@ fn show_row(widgets: &RowWidgets, row: &Row) {
     widgets.part_name.set_label(&chapter_label::name(row.role));
     widgets.part_title.set_label(&row.title);
     widgets.part_title.set_visible(!row.title.is_empty());
-    let number = chapter_label::list_number(row.role);
-    let number = number.map(|number| number.to_string());
+    let number = row.number.map(|number| number.to_string());
     widgets.number.set_label(&number.unwrap_or_default());
     widgets.title.set_label(&row.title);
     widgets.words.set_label(&row.words.to_string());
@@ -907,7 +912,7 @@ mod tests {
             texts,
             [
                 "1 Arrival \u{b7} 10",
-                "2 Untitled chapter \u{b7} 0",
+                "Chapter 2 \u{b7} 0",
                 "3 Middle \u{b7} 5"
             ]
         );
@@ -927,10 +932,11 @@ mod tests {
             caret: ids[0],
         };
         let edits = reconcile(&old, &reordered.rows().rows);
-        let relabelled = |id, number, title: &str, words| {
+        let relabelled = |id, place, number, title: &str, words| {
             RowEdit::Update(Row {
                 id,
-                role: chapter(number),
+                role: chapter(place),
+                number,
                 title: title.to_owned(),
                 words,
                 note: String::new(),
@@ -941,8 +947,8 @@ mod tests {
             edits,
             [
                 RowEdit::Move { id: ids[1], to: 0 },
-                relabelled(ids[1], 1, "Untitled chapter", 0),
-                relabelled(ids[0], 2, "Arrival", 10),
+                relabelled(ids[1], 1, None, "Chapter 1", 0),
+                relabelled(ids[0], 2, Some(2), "Arrival", 10),
             ]
         );
     }
@@ -1017,6 +1023,7 @@ mod tests {
                 RowEdit::Update(Row {
                     id: ids[2],
                     role: chapter(2),
+                    number: Some(2),
                     title: "Middle".to_owned(),
                     words: 5,
                     note: String::new(),

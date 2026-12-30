@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 14:48+0000\n"
+"POT-Creation-Date: 2026-12-30 15:21+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -1297,10 +1297,6 @@ msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr "Traccia: {place}"
 
-#: src/ui/chapter_label.rs src/ui/title_field.rs
-msgid "Untitled chapter"
-msgstr "Capitolo senza titolo"
-
 #: src/ui/chapter_label.rs
 msgctxt "the numbers from 1 to 99 in words, separated by spaces"
 msgid ""
@@ -1621,6 +1617,10 @@ msgstr "Darlings di questo capitolo"
 #: src/ui/darling_tools.rs
 msgid "Text you move to Darlings and chapters you delete wait here."
 msgstr "Qui restano il testo che sposti nei Darlings e i capitoli che elimini."
+
+#: src/ui/darling_tools.rs
+msgid "Deleted chapter"
+msgstr "Capitolo eliminato"
 
 #: src/ui/email_draft.rs
 msgid "The whole book, {words}"

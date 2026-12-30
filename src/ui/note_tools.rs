@@ -364,7 +364,7 @@ impl NoteTools {
         let (place, heading) = match role {
             Some(role) => (
                 chapter_label::name(role),
-                chapter_label::list_title(role, title),
+                chapter_label::known_title(role, title).unwrap_or_default(),
             ),
             None => (gettext("Book"), manifest.book.title.clone()),
         };

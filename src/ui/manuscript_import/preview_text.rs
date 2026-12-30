@@ -5,7 +5,7 @@ use stesura_core::import::{FoundBy, FoundManuscript, Notice, Notices};
 use stesura_core::manuscript::OutlineChapter;
 use stesura_core::page_kind::ChapterKind;
 
-use crate::ui::chapter_label::{list_number, list_title, name};
+use crate::ui::chapter_label::{list_columns, list_number, list_title, name};
 use crate::ui::outline_list::{number, quoted, word_count};
 
 /// The letters of a text shown in the place of a title, at most.
@@ -123,14 +123,15 @@ pub(super) fn page_lines(outline: &[OutlineChapter]) -> Vec<PageLine> {
         let title = match (&page.title, opening(page)) {
             (None, Some(opening)) if is_front => {
                 detail = opening;
-                gettext("Text Before the First Chapter")
+                Some(gettext("Text Before the First Chapter"))
             }
-            (None, Some(opening)) if is_unnamed => opening,
-            (_, Some(opening)) if page.role.kind == ChapterKind::Part => opening,
-            (title, _) => list_title(page.role, title.as_deref()),
+            (None, Some(opening)) if is_unnamed => Some(opening),
+            (_, Some(opening)) if page.role.kind == ChapterKind::Part => Some(opening),
+            (title, _) => title.clone(),
         };
+        let (number, title) = list_columns(page.role, title.as_deref());
         lines.push(PageLine::Page {
-            number: list_number(page.role),
+            number,
             title,
             detail,
             words: word_count(page.words),

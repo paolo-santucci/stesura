@@ -126,12 +126,15 @@ impl PageLayer {
         &self.content
     }
 
-    /// Sets the small line and the title.
+    /// Sets the small line and the title. An empty title takes no place, and the small
+    /// line names the sheet for assistive technology.
     pub(super) fn set_heading(&self, kicker: &str, title: &str) {
         self.kicker.set_label(kicker);
         self.title.set_label(title);
+        self.title.set_visible(!title.is_empty());
+        let name = if title.is_empty() { kicker } else { title };
         self.sheet
-            .update_property(&[gtk::accessible::Property::Label(title)]);
+            .update_property(&[gtk::accessible::Property::Label(name)]);
     }
 
     /// Leaves the small line and the title out, for a view whose content has

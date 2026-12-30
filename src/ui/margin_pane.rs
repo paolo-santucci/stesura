@@ -15,8 +15,8 @@ use stesura_core::page_kind::PageRole;
 pub(crate) struct MarginText {
     /// The pane heading with the chapter, for example "Margin · Chapter 3".
     pub(crate) heading: String,
-    /// The chapter title; the translated "Untitled chapter" when empty.
-    pub(crate) title: String,
+    /// The title. A chapter without one has none: the heading names it.
+    pub(crate) title: Option<String>,
     /// The word count with its unit, for example "10 words".
     pub(crate) words: String,
 }
@@ -29,7 +29,7 @@ impl MarginText {
         Self {
             heading: pgettext("pane heading", "Margin · {chapter}")
                 .replace("{chapter}", &chapter_label::name(role)),
-            title: chapter_label::list_title(role, Some(title)),
+            title: chapter_label::known_title(role, Some(title)),
             words: ngettext("{count} word", "{count} words", plural_count)
                 .replace("{count}", &words.to_string()),
         }
@@ -131,7 +131,9 @@ impl MarginPane {
     pub(crate) fn refresh(&self, role: PageRole, title: &str, words: usize) {
         let text = MarginText::new(role, title, words);
         self.heading.set_label(&text.heading);
-        self.title.set_label(&text.title);
+        self.title.set_visible(text.title.is_some());
+        self.title
+            .set_label(text.title.as_deref().unwrap_or_default());
         self.words.set_label(&text.words);
     }
 }
@@ -150,9 +152,10 @@ mod tests {
     }
 
     #[test]
-    fn untitled_chapter_shows_the_placeholder_and_zero_words() {
+    fn a_chapter_without_a_title_is_named_by_the_heading_alone() {
         let text = MarginText::new(chapter(1), "", 0);
-        assert_eq!(text.title, "Untitled chapter");
+        assert_eq!(text.heading, "Margin \u{b7} Chapter 1");
+        assert_eq!(text.title, None);
         assert_eq!(text.words, "0 words");
     }
 
@@ -160,7 +163,7 @@ mod tests {
     fn titled_chapter_shows_its_title_and_singular_words() {
         let text = MarginText::new(chapter(3), "Arrival", 1);
         assert_eq!(text.heading, "Margin \u{b7} Chapter 3");
-        assert_eq!(text.title, "Arrival");
+        assert_eq!(text.title.as_deref(), Some("Arrival"));
         assert_eq!(text.words, "1 word");
     }
 }

@@ -429,7 +429,8 @@ impl PageTheme {
 
 /// The rules of the Outline (bible 6.5.1): lines written on the paper, with their
 /// sizes in em of the list, which [`zoom_rule`] zooms. The line that has the
-/// focus has the accent behind it, half as strong as a selection in it. A sketch
+/// focus has the accent behind it, half as strong as a selection in it. The large
+/// number is drawn up, so that it stands on the first line of its chapter. A sketch
 /// has the height of a line from the start: a text view of no height never lays
 /// its text out, and so never asks for more.
 fn outline_rules(theme: &PageTheme) -> String {
@@ -446,6 +447,7 @@ fn outline_rules(theme: &PageTheme) -> String {
          .page-surface .sketch {{\n  min-height: 1.6em;\n}}\n\
          .page-surface .outline-mark {{\n  min-width: 24px;\n  min-height: 24px;\n  padding: 0;\n  \
          font-weight: normal;\n}}\n\
+         .page-surface .chapter-mark {{\n  margin-top: -0.55em;\n}}\n\
          .page-surface .outline-number {{\n  font-size: 1.6em;\n}}\n\
          .page-surface .outline-mark .section-letter {{\n  font-size: 0.88em;\n}}\n",
         fonts = theme.css_fonts(),

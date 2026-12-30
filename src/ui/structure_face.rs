@@ -61,7 +61,7 @@ pub(super) struct Menus {
     pub(super) section: gio::Menu,
 }
 
-/// The fields of one line: the title, if the line has one, and the sketch.
+/// The fields of one line: the title or heading, if it is written there, and the sketch.
 pub(super) type LineFields = (Line, Option<gtk::Text>, gtk::TextView);
 
 /// One way to show the structure of the book.
@@ -79,7 +79,7 @@ pub(super) trait StructureFace {
     fn offers_zoom(&self) -> bool;
 
     /// Puts the caret in `line`: in its sketch at `offset` or, without one, in
-    /// the title of a chapter or at the end of the sketch of a section. `false`
+    /// the first field of the line, a sketch at its end. `false`
     /// when the face does not show the line.
     fn focus_line(&self, line: Line, offset: Option<usize>) -> bool;
 

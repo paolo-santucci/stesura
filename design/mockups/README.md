@@ -31,7 +31,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `13-goals-popover.png` | Goals and sprint popover | GOA-01, GOA-02 | 14; superseded by 30, which has one button more (owner decision, 2026-12-27) |
 | `14-notes.png` | Notes view | NOT-01 | 7 |
 | `15-outline-cards.png` | Outline as cards, with loose cards | OUT-01, OUT-02, OUT-05, ROW-01 to ROW-05, OUT-07 | 8; loose cards 14-1 (delivered); the heads are those of NEO: a letter for a section, number and words for a chapter with the title under them (owner decisions, 2026-12-26) |
-| `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26) |
+| `16-outline-list.png` | Outline as a list | OUT-01, OUT-03, OUT-04 | 8; a section has a letter in place of the bullet and title (owner decision, 2026-12-26); the title of a chapter is shown and not written here, and a chapter without one has its sketch alone (owner decision, 2026-12-30) |
 | `17-darlings.png` | Darlings view | NOT-04, NOT-05 | 7 |
 | `18-library.png` | Bookshelf | LIB-02, LIB-03, COV-01 | 13, with generated covers; imported and painted covers 14, New screenplay 14S |
 | `19-library-dark.png` | Bookshelf, dark style | LIB-02, UX-05 | 13; covers as 18 |

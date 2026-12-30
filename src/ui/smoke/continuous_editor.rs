@@ -447,7 +447,7 @@ fn lay_out_now(widget: &impl IsA<gtk::Widget>) {
 }
 
 /// The chapter-head labels of the view, in widget order.
-fn head_labels(editor: &BookEditor) -> Vec<gtk::Label> {
+pub(super) fn head_labels(editor: &BookEditor) -> Vec<gtk::Label> {
     let root: gtk::Widget = editor.view().clone().upcast();
     descendants(&root)
         .into_iter()

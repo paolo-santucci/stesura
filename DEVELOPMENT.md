@@ -3794,7 +3794,7 @@ Requirement IDs: PKG-01, PKG-07, UX-10, CI-05. Asked by the owner: a link in the
 
 **What changed.** The channel held in reserve on 2026-12-29 is built now, for the beta: a signed Flatpak repository on GitHub Pages, installed from `stesura-beta.flatpakref`. The README links it. The job `publish-beta` of `flatpak.yml` runs on `main` only, after the bundle passed its tests, and publishes that same bundle. The branch in the manifest is `beta` instead of the default `master`, so a later stable build can stand beside it. The application gets no update check of its own. Flathub stays the proposed channel of the release.
 
-**Decisions assumed** (reversible until the first publication). The site holds only the newest build. The key has no passphrase and is an Actions secret made by the owner; [docs/BETA.md](docs/BETA.md) says how.
+**Decisions assumed** (reversible until the first publication). The channel holds only the newest build. It lives below `/stesura/beta/`, so the owner can put a site of Stesura at the root, from the same job: a Pages deployment replaces everything. The key has no passphrase and is an Actions secret made by the owner; [docs/BETA.md](docs/BETA.md) says how.
 
 **Evidence.** `tests/test_beta_channel.py`, with a synthetic application, a throwaway key and a local web server: an installation from the link updates to the next build, and a build signed with another key is refused. It runs in the `sandbox` job too.
 

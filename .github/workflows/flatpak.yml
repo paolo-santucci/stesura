@@ -123,7 +123,10 @@ jobs:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
         run: |
           (cd bundle && sha256sum -c stesura-development.flatpak.sha256)
-          sh flatpak/publish-beta.sh bundle/stesura-development.flatpak site https://paolo-santucci.github.io/stesura
+          mkdir site
+          sh flatpak/publish-beta.sh bundle/stesura-development.flatpak site/beta https://paolo-santucci.github.io/stesura/beta
+      # A deployment replaces everything on Pages: whatever else is served there goes into
+      # `site` here, beside `beta`, and never in a deployment of its own.
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site

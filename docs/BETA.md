@@ -2,15 +2,19 @@
 
 The beta is a signed Flatpak repository on GitHub Pages, installed from one fixed link:
 
-<https://paolo-santucci.github.io/stesura/stesura-beta.flatpakref>
+<https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref>
 
 It is a test channel, not a release. The branch of the application in it is `beta`.
 
 ## How a build gets there
 
-After a merge to `main` that changes the bundle, the workflow `Stesura Flatpak` builds and tests the bundle (job `sandbox`). Only when that passes, the job `publish-beta` signs the same bundle and replaces the site with it (`flatpak/publish-beta.sh`). To publish without a merge, start the workflow by hand on `main`: `gh workflow run flatpak.yml --ref main`.
+After a merge to `main` that changes the bundle, the workflow `Stesura Flatpak` builds and tests the bundle (job `sandbox`). Only when that passes, the job `publish-beta` signs the same bundle and replaces the published one with it (`flatpak/publish-beta.sh`). To publish without a merge, start the workflow by hand on `main`: `gh workflow run flatpak.yml --ref main`.
 
-The site holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one on the site and takes the new one, whatever build it has. GitHub Pages may serve the previous build for some minutes after a publication.
+The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. GitHub Pages may serve the previous build for some minutes after a publication.
+
+## Beside a site of Stesura
+
+The channel uses only `/stesura/beta/`; the rest of the address is free for a site. GitHub Pages has one deployment for a repository, and each one replaces everything. So a site must go out in the same job, `publish-beta`, copied into the folder `site` next to `beta`, with its sources in the `paths` of the workflow. A second workflow that deploys to Pages would delete the beta.
 
 ## Set up once (owner)
 

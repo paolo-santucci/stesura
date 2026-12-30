@@ -10,7 +10,7 @@ It is a test channel, not a release. The branch of the application in it is `bet
 
 After a merge to `main` that changes the bundle, the workflow `Stesura Flatpak` builds and tests the bundle (job `sandbox`). Only when that passes, the job `publish-beta` signs the same bundle and replaces the published one with it (`flatpak/publish-beta.sh`). To publish without a merge, start the workflow by hand on `main`: `gh workflow run flatpak.yml --ref main`.
 
-The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. GitHub Pages may serve the previous build for some minutes after a publication.
+The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. When merges follow each other closely, the run in progress finishes and publishes, and of those that wait only the newest runs. GitHub Pages may serve the previous build for some minutes after a publication.
 
 ## Beside a site of Stesura
 

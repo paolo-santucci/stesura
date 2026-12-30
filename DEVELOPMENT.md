@@ -3875,6 +3875,8 @@ Requirement IDs: PKG-01, PKG-07, UX-10, CI-05. Asked by the owner: a link in the
 
 **Limits.** Not published yet: it needs the Pages setting and the key. Installation from the link was not tried in GNOME Software or with the real bundle. Only x86_64. Bundles installed earlier do not update; their users install once from the link.
 
+**Correction (same day).** The first publication, after the merge 2f0e34b, was cancelled by the next merge while the bundle was being made ([run 52794734277](https://github.com/paolo-santucci/stesura/actions/runs/52794734277)): with merges less than twenty minutes apart nothing would ever be published. On `main` a run of `flatpak.yml` is no longer cancelled by a newer one.
+
 **Next step.** The owner does the setup and merges; then install from the public link on real GNOME.
 
 ## The link for donations (2026-12-30)

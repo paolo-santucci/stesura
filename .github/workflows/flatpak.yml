@@ -35,7 +35,8 @@ permissions:
   contents: read
 concurrency:
   group: flatpak-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a run also publishes the beta: it finishes, and only the newest merge waits.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   sandbox:
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
-//! The field the title of a chapter is written in, the same in the list and on
-//! the cards. A title goes to the book as a whole, when its field is left.
+//! The field for the title of a chapter on its card and for the heading of a scene in
+//! the list. A title goes to the book as a whole, when its field is left.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

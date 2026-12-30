@@ -179,13 +179,18 @@ pub(super) fn sketch_name(place: &str) -> String {
 /// The title in a list. Without one, a chapter is an `Untitled chapter` and any
 /// other page goes by its short name.
 pub(super) fn list_title(role: PageRole, title: Option<&str>) -> String {
-    named(title).map_or_else(
-        || match role.kind {
-            ChapterKind::Chapter | ChapterKind::UnnumberedChapter => untitled(),
-            _ => name(role),
-        },
-        str::to_owned,
-    )
+    known_title(role, title).unwrap_or_else(untitled)
+}
+
+/// The title where none is asked for: `None` for a chapter without one. Any other
+/// page goes by its short name, because a dot in place of its number says too little.
+pub(super) fn known_title(role: PageRole, title: Option<&str>) -> Option<String> {
+    let is_chapter = matches!(
+        role.kind,
+        ChapterKind::Chapter | ChapterKind::UnnumberedChapter
+    );
+    let title = named(title).map(str::to_owned);
+    title.or_else(|| (!is_chapter).then(|| name(role)))
 }
 
 /// The page as the subject of a dialog: `3 · The Ferry`, or `Chapter 3` without a title.
@@ -355,6 +360,12 @@ mod tests {
         assert_eq!(list_title(chapter(1), Some("Arrival")), "Arrival");
         assert_eq!(list_title(chapter(1), None), "Untitled chapter");
         assert_eq!(list_title(chapter(1), Some(" ")), "Untitled chapter");
+        assert_eq!(known_title(chapter(1), Some("Arrival")).unwrap(), "Arrival");
+        assert_eq!(known_title(chapter(1), Some(" ")), None);
+        let interlude = role(ChapterKind::UnnumberedChapter, None);
+        assert_eq!(known_title(interlude, None), None);
+        let prologue = role(ChapterKind::Prologue, None);
+        assert_eq!(known_title(prologue, None).unwrap(), "Prologue");
         let dedication = role(ChapterKind::Dedication, None);
         assert_eq!(list_title(dedication, None), "Dedication");
         let part = role(ChapterKind::Part, Some(1));

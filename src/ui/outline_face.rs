@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use gettextrs::gettext;
+use gtk::gio;
 use gtk::prelude::*;
 use stesura_core::manuscript::OutlineChapter;
 use stesura_core::screenplay::counts::Eighths;
@@ -39,6 +40,10 @@ pub(super) fn item() -> FaceItem {
 
 impl OutlineFace {
     fn new(callbacks: Callbacks, menus: Menus) -> Self {
+        // The list has no field for the title (TIT-02).
+        let title = gio::Menu::new();
+        title.append(Some(&gettext("Rename")), Some("win.rename-chapter"));
+        menus.chapter.append_section(None, &title);
         let layer = PageLayer::new();
         layer.hide_heading(&gettext("Outline"));
         // The view takes the focus for the face and gives it to a line.

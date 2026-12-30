@@ -386,11 +386,13 @@ The context menu of a card adds Move to Loose Cards (or Move to Manuscript), Pas
 
 One sheet of the page layer without its small line and title; the lines are written in place.
 
+The list asks for one thing, what happens there (owner decision, 2026-12-30). A chapter without a title has its sketch on the line of its number, and no words stand for the missing title. A chapter that has a title shows it above the sketch, to be read: Rename, in the menu of the line and with F2, gives it, changes it or takes it away. A page without a number, such as a Prologue, shows its name there. The scenes of a screenplay keep the field of their heading.
+
 | Part | Token |
 |---|---|
-| Chapter number | `page.ornament`, body font 1.6 em, right-aligned in 30 px |
+| Chapter number | `page.ornament`, body font 1.6 em, right-aligned in 30 px, drawn up 0.55 em to stand on the first line |
 | Section letter | `page.ornament`, body font 0.88 em, right-aligned in a 24 px column that starts under the titles, on the line of the sketch; mockup 16 draws a bullet (owner decision, 2026-12-26) |
-| Title | `page.ink`, body font 1.05 em |
+| Title | `page.ink`, body font 1.05 em; only where there is one, never a field |
 | Sketch | `page.ink`, body font 0.88 em italic; the words in place of an empty one in `page.ink-muted` |
 | Word counts | caption, numeric, `page.ink-muted`; "words" only for a chapter |
 | Line with the focus | accent at 15 %, `radius.small` |

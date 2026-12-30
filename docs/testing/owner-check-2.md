@@ -207,7 +207,7 @@ How to use it: do the rows in order, write what you observed in the empty result
 ### OC-31 Interface size and full screen
 
 - **Step:** In Preferences, General, choose Interface Size 150 %, then 100 %. Press F11 twice. Open About from the main menu.
-- **Expected:** Nothing is cut at 150 %. The place in the text is the same after full screen. About has the release notes; it has no link for donations yet.
+- **Expected:** Nothing is cut at 150 %. The place in the text is the same after full screen. About has the release notes, and its Details have the link "Donate on Ko-fi", which opens https://ko-fi.com/paolosantucci in the browser.
 - **Result:**
 
 ### OC-32 Snapshots

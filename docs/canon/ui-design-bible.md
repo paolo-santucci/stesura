@@ -304,7 +304,7 @@ Chapter title (TIT-02): a click or a tap on the chapter head opens the rename po
 
 Top spacing: the sheet starts with `page.pad-top`, and the 4 em above of `type.chapter-head` follows it. The two add up; the first chapter head is not pulled up into the padding.
 
-Drop cap (EDT-04): the first letter of the first paragraph of prose of a page of the story (chapter, unnumbered chapter, prologue, epilogue; not a Part nor the pages at the front and the back, assumed 2026-12-27), with an opening quotation mark before it, three lines high. Single pages, facing pages, the preview and the PDF draw it; it stays one letter for the caret, the selection and Orca.
+Drop cap (EDT-04): the first letter of the first paragraph of prose of a page of the story (chapter, unnumbered chapter, prologue, epilogue; not a Part nor the pages at the front and the back, assumed 2026-12-27), with an opening quotation mark before it, three lines high. Single pages, facing pages, the preview and the PDF draw it; it stays one letter for the caret, the selection and Orca. When its paragraph is shorter than three lines, the next paragraphs of prose go on beside it, each on the next line and with its own indent; the text returns to the margin under the third line. A scene break, verse, a box, or a paragraph in the middle or at the right starts under the initial (owner's report, 2026-12-30).
 
 Placeholders (4.2): the page draws a placeholder as a mark with its reminder text in `mark.placeholder.*`, cut at a word after 32 characters and deletable as a whole. A click, Enter on it, or Shift+Ctrl+X beside it opens the popover of 6.7.
 

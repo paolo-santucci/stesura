@@ -1,8 +1,10 @@
 //! The Outline (Scaletta): the book as a list of lines that are written in place
 //! (OUT-01, OUT-04, mockup 16).
 //!
-//! A chapter has its title and its sketch, a section its sketch. The list holds
-//! no copy of the book: it shows the outline it is given, tells its owner what
+//! Every line asks for its sketch, what happens there, and for nothing else. A
+//! chapter that has a title shows it above; it is given with Rename, not here. Only
+//! the scenes of a screenplay have a second field, their heading. The list holds no
+//! copy of the book: it shows the outline it is given, tells its owner what
 //! the author typed and which command a key gave, and is shown the result.
 
 use std::cell::{Cell, RefCell};
@@ -31,13 +33,23 @@ const CHAPTER_SPACE: i32 = 12;
 /// Space between a mark and its line.
 const MARK_GAP: i32 = 14;
 
+/// What a row has beside its sketch.
+enum Head {
+    /// The title of a chapter, hidden while there is none.
+    Chapter(gtk::Label),
+    /// The heading of a scene, which is written in place.
+    Scene(TitleField),
+    /// A section has its sketch alone.
+    Section,
+}
+
 struct Row {
     line: Cell<Line>,
     root: gtk::Box,
     mark: gtk::Button,
     /// The number of a chapter or the letter of a section.
     number: gtk::Label,
-    title: Option<TitleField>,
+    head: Head,
     sketch: SketchField,
     words: gtk::Label,
 }
@@ -98,8 +110,8 @@ impl OutlineList {
         self.of_scenes.set(outline.iter().any(is_script));
         let same = {
             let rows = self.rows.borrow();
-            let kinds = rows.iter().map(|row| row.title.is_some());
-            kinds.eq(lines.iter().map(|line| self.has_title(*line)))
+            let kinds = rows.iter().map(|row| row.has_head());
+            kinds.eq(lines.iter().map(|line| self.needs_head(*line)))
         };
         if !same {
             self.build(&lines);
@@ -131,10 +143,10 @@ impl OutlineList {
         }
         // Rows of a kind are used again: one changed line makes no other anew.
         let (mut chapters, mut sections): (Vec<_>, Vec<_>) =
-            old.into_iter().rev().partition(|row| row.title.is_some());
+            old.into_iter().rev().partition(|row| row.has_head());
         let mut rows = Vec::with_capacity(lines.len());
         for line in lines {
-            let kept = if self.has_title(*line) {
+            let kept = if self.needs_head(*line) {
                 chapters.pop()
             } else {
                 sections.pop()
@@ -146,28 +158,31 @@ impl OutlineList {
         self.rows.replace(rows);
     }
 
-    fn has_title(&self, line: Line) -> bool {
+    /// Whether `line` is a chapter or a scene, which stand out from the sections.
+    fn needs_head(&self, line: Line) -> bool {
         self.of_scenes.get() || matches!(line, Line::Chapter(_))
     }
 
     fn row(self: &Rc<Self>, line: Line) -> Rc<Row> {
-        let title = self.has_title(line).then(|| {
-            let title = TitleField::new(&self.composing);
-            if self.of_scenes.get() {
-                title.set_prompt(&scene_prompt());
+        let head = match line {
+            _ if self.of_scenes.get() => {
+                let heading = TitleField::new(&self.composing);
+                heading.set_prompt(&scene_prompt());
+                Head::Scene(heading)
             }
-            title
-        });
+            Line::Chapter(_) => Head::Chapter(title_label()),
+            Line::Section(_) => Head::Section,
+        };
         let sketch = SketchField::new(&self.composing);
         let menu = match line {
             Line::Chapter(_) => &self.menus.chapter,
             Line::Section(_) => &self.menus.section,
         };
         sketch.text().set_extra_menu(Some(menu));
-        if let Some(title) = &title {
-            title.text().set_extra_menu(Some(menu));
+        if let Head::Scene(heading) = &head {
+            heading.text().set_extra_menu(Some(menu));
         }
-        let row = Rc::new(Row::new(line, title, sketch));
+        let row = Rc::new(Row::new(line, head, sketch));
         self.connect(&row);
         row
     }
@@ -196,10 +211,10 @@ impl OutlineList {
             }
         });
         row.root.add_controller(focus);
-        if let Some(title) = &row.title {
+        if let Some(heading) = row.heading() {
             let left = Rc::downgrade(self);
             let of = Rc::downgrade(row);
-            title.text().connect_has_focus_notify(move |text| {
+            heading.text().connect_has_focus_notify(move |text| {
                 if let (false, Some(this), Some(row)) =
                     (text.has_focus(), left.upgrade(), of.upgrade())
                 {
@@ -209,14 +224,14 @@ impl OutlineList {
         }
     }
 
-    /// Tells the owner a title that was typed and is not in the book yet.
+    /// Tells the owner a heading that was typed and is not in the book yet.
     fn commit(&self, row: &Row) {
-        if let Some(typed) = row.title.as_ref().and_then(TitleField::take_typed) {
+        if let Some(typed) = row.heading().and_then(TitleField::take_typed) {
             (self.callbacks.on_title)(row.line.get(), &typed);
         }
     }
 
-    /// Tells the owner the title that is being typed, before a command or Undo.
+    /// Tells the owner the heading that is being typed, before a command or Undo.
     pub(super) fn commit_title(&self) {
         let row = self.focused_row();
         if let Some(row) = row {
@@ -232,7 +247,7 @@ impl OutlineList {
     }
 
     /// Puts the caret in `line`: in its sketch at `offset` or, without one, in
-    /// the title of a chapter or at the end of the sketch of a section. `false`
+    /// the heading of a scene or at the end of any other sketch. `false`
     /// when the list does not show the line.
     pub(super) fn focus_line(&self, line: Line, offset: Option<usize>) -> bool {
         let row = {
@@ -243,8 +258,8 @@ impl OutlineList {
         let Some(row) = row else {
             return false;
         };
-        match (&row.title, offset) {
-            (Some(title), None) => title.focus(),
+        match (row.heading(), offset) {
+            (Some(heading), None) => heading.focus(),
             _ => row.sketch.focus_at(offset),
         }
         true
@@ -287,9 +302,9 @@ impl OutlineList {
     /// `row` instead, or in its place while it is empty.
     fn paste(self: &Rc<Self>, row: &Row) {
         let line = row.line.get();
-        let title = row.title.as_ref().map(|title| title.text().clone());
-        let field = match title.filter(|title| title.has_focus()) {
-            Some(title) => title.upcast::<gtk::Widget>(),
+        let heading = row.heading().map(|heading| heading.text().clone());
+        let field = match heading.filter(|heading| heading.has_focus()) {
+            Some(heading) => heading.upcast::<gtk::Widget>(),
             None => row.sketch.text().clone().upcast(),
         };
         let weak = Rc::downgrade(self);
@@ -315,17 +330,17 @@ impl OutlineList {
     /// Goes from the edge of a field to the field above or below. `false` inside
     /// a field, where the arrow keys move the caret, and at the ends of the list.
     fn step_field(&self, row: &Rc<Row>, up: bool) -> bool {
-        let in_title = row.title.as_ref().is_some_and(|t| t.text().has_focus());
-        if !in_title && !row.sketch.at_edge(up) {
+        let in_heading = row.heading().is_some_and(|h| h.text().has_focus());
+        if !in_heading && !row.sketch.at_edge(up) {
             return false;
         }
-        match (&row.title, in_title, up) {
+        match (row.heading(), in_heading, up) {
             (Some(_), true, false) => {
                 row.sketch.focus_at(Some(0));
                 return true;
             }
-            (Some(title), false, true) => {
-                title.focus();
+            (Some(heading), false, true) => {
+                heading.focus();
                 return true;
             }
             _ => {}
@@ -339,23 +354,35 @@ impl OutlineList {
         let Some(next) = next else {
             return false;
         };
-        match &next.title {
-            Some(title) if !up => title.focus(),
+        match next.heading() {
+            Some(heading) if !up => heading.focus(),
             _ => next.sketch.focus_at((!up).then_some(0)),
         }
         true
     }
 
-    /// The fields of each line in order: the title, if it has one, and the
+    /// The fields of each line in order: the heading of a scene, and the
     /// sketch. For the smoke.
     pub(super) fn fields(&self) -> Vec<LineFields> {
         let rows = self.rows.borrow();
         let field = |row: &Rc<Row>| {
-            let title = row.title.as_ref().map(|title| title.text().clone());
-            (row.line.get(), title, row.sketch.text().clone())
+            let heading = row.heading().map(|heading| heading.text().clone());
+            (row.line.get(), heading, row.sketch.text().clone())
         };
         rows.iter().map(field).collect()
     }
+}
+
+/// The title of a chapter, which is read here and given with Rename.
+fn title_label() -> gtk::Label {
+    let title = gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .visible(false)
+        .build();
+    title.add_css_class("outline-title");
+    title
 }
 
 /// The words in place of the sketch of a chapter that has none: the first words
@@ -409,8 +436,16 @@ pub(super) fn number(words: usize) -> String {
     corner_status::grouped(u64::try_from(words).unwrap_or(u64::MAX))
 }
 
+/// The look of the first line of a chapter or a scene: space above, a large number.
+fn show_number(root: &gtk::Box, mark: &gtk::Button, number: &gtk::Label) {
+    mark.add_css_class("chapter-mark");
+    number.set_width_request(NUMBER_WIDTH);
+    number.add_css_class("outline-number");
+    root.set_margin_top(CHAPTER_SPACE);
+}
+
 impl Row {
-    fn new(line: Line, title: Option<TitleField>, sketch: SketchField) -> Self {
+    fn new(line: Line, head: Head, sketch: SketchField) -> Self {
         let number = gtk::Label::builder().xalign(1.0).build();
         let mark = gtk::Button::builder()
             .child(&number)
@@ -436,25 +471,29 @@ impl Row {
         root.add_css_class("outline-line");
         root.append(&mark);
         root.append(&body);
-        let head = gtk::Box::new(gtk::Orientation::Horizontal, MARK_GAP);
-        body.append(&head);
-        match &title {
-            Some(title) => {
-                number.set_width_request(NUMBER_WIDTH);
-                root.set_margin_top(CHAPTER_SPACE);
-                number.add_css_class("outline-number");
-                head.append(title.text());
-                head.append(&words);
-                body.append(sketch.widget());
-            }
-            None => {
+        match &head {
+            Head::Section => {
                 number.set_width_request(LETTER_WIDTH);
                 number.add_css_class("section-letter");
                 // The button is higher than a line; the letter stands on the line.
                 number.set_valign(gtk::Align::Start);
                 root.set_margin_start(NUMBER_WIDTH);
-                head.append(sketch.widget());
-                head.append(&words);
+                body.append(sketch.widget());
+                root.append(&words);
+            }
+            Head::Chapter(title) => {
+                show_number(&root, &mark, &number);
+                body.append(title);
+                body.append(sketch.widget());
+                root.append(&words);
+            }
+            Head::Scene(heading) => {
+                show_number(&root, &mark, &number);
+                let line = gtk::Box::new(gtk::Orientation::Horizontal, MARK_GAP);
+                line.append(heading.text());
+                line.append(&words);
+                body.append(&line);
+                body.append(sketch.widget());
             }
         }
         Self {
@@ -462,25 +501,38 @@ impl Row {
             root,
             mark,
             number,
-            title,
+            head,
             sketch,
             words,
         }
     }
 
+    fn has_head(&self) -> bool {
+        !matches!(self.head, Head::Section)
+    }
+
+    /// The field of the heading of a scene.
+    fn heading(&self) -> Option<&TitleField> {
+        match &self.head {
+            Head::Scene(heading) => Some(heading),
+            Head::Chapter(_) | Head::Section => None,
+        }
+    }
+
     fn show_chapter(&self, chapter: &OutlineChapter) {
         self.line.set(Line::Chapter(chapter.id));
-        let name = chapter_label::name(chapter.role);
         self.number
             .set_label(&chapter_label::list_mark(chapter.role));
         self.words.set_label(&word_count(chapter.words));
-        if let Some(title) = &self.title {
-            title.load(chapter.title.as_deref().unwrap_or_default());
-            let label = gtk::accessible::Property::Label(&name);
-            title.text().update_property(&[label]);
+        let title = chapter.title.as_deref();
+        if let Head::Chapter(label) = &self.head {
+            let known = chapter_label::known_title(chapter.role, title);
+            label.set_visible(known.is_some());
+            label.set_label(&known.unwrap_or_default());
         }
         self.sketch.load(&chapter.sketch, &chapter_prompt(chapter));
-        self.name(&name);
+        // The title has no focus of its own: the line and its sketch say it.
+        self.name(&chapter_label::subject(chapter.role, title));
     }
 
     fn show_section(&self, chapter: PageRole, section: &OutlineSection) {
@@ -497,10 +549,10 @@ impl Row {
         self.number.set_label(&(scene.ordinal + 1).to_string());
         self.words.set_label(&scene_length(length));
         let name = chapter_label::scene_name(scene.ordinal);
-        if let Some(title) = &self.title {
-            title.load(scene.scene.as_ref().map_or("", |head| &head.heading));
+        if let Some(heading) = self.heading() {
+            heading.load(scene.scene.as_ref().map_or("", |head| &head.heading));
             let label = gtk::accessible::Property::Label(&name);
-            title.text().update_property(&[label]);
+            heading.text().update_property(&[label]);
         }
         self.sketch.load(&scene.sketch, &scene_note_prompt(scene));
         self.name(&name);

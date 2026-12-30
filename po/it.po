@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 07:20+0000\n"
+"POT-Creation-Date: 2026-12-30 14:48+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -212,7 +212,7 @@ msgstr "Paragrafo senza rientro"
 msgid "Body Paragraph"
 msgstr "Paragrafo di testo"
 
-#: src/ui/accelerators.rs src/ui/bookshelf/keys.rs
+#: src/ui/accelerators.rs src/ui/bookshelf/keys.rs src/ui/outline_face.rs
 msgid "Rename"
 msgstr "Rinomina"
 

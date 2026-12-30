@@ -1,0 +1,43 @@
+{%- assign t = site.data.strings[page.lang] -%}
+{%- assign all = site.pages | concat: site.manual | where: "ref", page.ref -%}
+{%- assign other = all | where_exp: "p", "p.lang != page.lang" | first -%}
+{%- assign en = all | where: "lang", "en" | first -%}
+{%- assign canonical = page.url | absolute_url -%}
+{%- assign headline = page.seo_title | default: page.title -%}
+{%- capture social %}{{ site.url }}/assets/img/social-{{ page.lang }}.png{% endcapture -%}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var s=localStorage.getItem("theme");if(s)document.documentElement.dataset.theme=s}catch(e){}</script>
+<title>{{ headline | escape }}</title>
+<meta name="description" content="{{ page.description | escape }}">
+{% if page.ref -%}
+<link rel="canonical" href="{{ canonical }}">
+{% for p in all -%}
+<link rel="alternate" hreflang="{{ p.lang }}" href="{{ p.url | absolute_url }}">
+{% endfor -%}
+<link rel="alternate" hreflang="x-default" href="{{ en.url | absolute_url }}">
+{% else -%}
+<meta name="robots" content="noindex">
+{% endif -%}
+<link rel="preload" href="{{ root }}assets/fonts/adwaita-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ root }}assets/css/main.css">
+<link rel="icon" href="{{ root }}assets/img/stesura.svg" type="image/svg+xml">
+<link rel="icon" href="{{ root }}assets/img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ root }}assets/img/icon-180.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e2e32">
+<meta property="og:type" content="{% if page.layout == 'manual' %}article{% else %}website{% endif %}">
+<meta property="og:site_name" content="Stesura">
+<meta property="og:title" content="{{ headline | escape }}">
+<meta property="og:description" content="{{ page.description | escape }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:locale" content="{{ t.locale }}">
+<meta property="og:locale:alternate" content="{{ t.other_locale }}">
+<meta property="og:image" content="{{ social }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ t.social_alt }}">
+<meta name="twitter:card" content="summary_large_image">
+<script src="{{ root }}assets/js/site.js" defer></script>
+{% include structured-data.html %}

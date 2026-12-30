@@ -1,0 +1,96 @@
+{
+ "writing": {
+  "w": 1440,
+  "h": 810
+ },
+ "margin": {
+  "w": 1440,
+  "h": 810
+ },
+ "library": {
+  "w": 1440,
+  "h": 810
+ },
+ "corkboard": {
+  "w": 1440,
+  "h": 810
+ },
+ "outline": {
+  "w": 1440,
+  "h": 810
+ },
+ "darlings": {
+  "w": 1440,
+  "h": 810
+ },
+ "notes": {
+  "w": 1440,
+  "h": 810
+ },
+ "pages": {
+  "w": 1440,
+  "h": 810
+ },
+ "snapshot": {
+  "w": 1440,
+  "h": 810
+ },
+ "screenplay": {
+  "w": 1440,
+  "h": 810
+ },
+ "focus": {
+  "w": 1440,
+  "h": 810
+ },
+ "export": {
+  "w": 680,
+  "h": 755,
+  "crop": true
+ },
+ "features": {
+  "w": 680,
+  "h": 755,
+  "crop": true
+ },
+ "pageprefs": {
+  "w": 680,
+  "h": 755,
+  "crop": true
+ },
+ "goals": {
+  "w": 640,
+  "h": 640,
+  "crop": true
+ },
+ "goalpop": {
+  "w": 440,
+  "h": 290,
+  "crop": true
+ },
+ "menu": {
+  "w": 480,
+  "h": 800,
+  "crop": true
+ },
+ "addpage": {
+  "w": 560,
+  "h": 510,
+  "crop": true
+ },
+ "find": {
+  "w": 1040,
+  "h": 420,
+  "crop": true
+ },
+ "goto": {
+  "w": 720,
+  "h": 360,
+  "crop": true
+ },
+ "look": {
+  "w": 660,
+  "h": 560,
+  "crop": true
+ }
+}

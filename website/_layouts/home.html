@@ -1,0 +1,101 @@
+---
+layout: default
+---
+{%- capture root %}{% include root.html %}{% endcapture -%}
+{%- assign t = site.data.strings[page.lang] -%}{%- assign h = site.data.home[page.lang] -%}{%- assign v = site.data.video -%}
+{%- assign manual = t.manual_path | remove_first: '/' | prepend: root -%}
+{%- assign install = t.install_path | remove_first: '/' | prepend: root -%}
+{%- assign half = '(max-width: 960px) 100vw, 680px' -%}{%- assign full = '(max-width: 1168px) 100vw, 1120px' -%}
+<section class="hero wide">
+  <img class="app-icon" src="{{ root }}assets/img/stesura.svg" alt="" width="128" height="128">
+  <h1>{{ h.hero.title }}</h1>
+  <p class="lead">{{ h.hero.text }}</p>
+  <div class="actions"><a class="button suggested" href="{{ install }}">{{ h.hero.install }}</a><a class="button" href="{{ manual }}">{{ h.hero.manual }}</a></div>
+  <p class="fine">{{ h.hero.fine }}</p>
+  {% include shot.html name="writing" style="both" eager=true crop="50% 0" sizes=full alt=h.hero.alt %}
+</section>
+
+<section class="block wide" id="video">
+  <h2>{{ h.video.title }}</h2>
+  <p class="text">{{ h.video.text }}</p>
+  <div class="video">
+    <div class="player"{% if v.youtube_id != "" %} data-id="{{ v.youtube_id }}" data-title="{{ v.title[page.lang] | escape }}" data-lang="{{ page.lang }}"{% endif %}>
+      <img src="{{ root }}assets/img/{{ page.lang }}/library-light-1120.avif" width="1120" height="630" alt="" loading="lazy" decoding="async">
+      {% if v.youtube_id != "" %}<a class="play" href="https://www.youtube.com/watch?v={{ v.youtube_id }}" aria-label="{{ h.video.play }}"></a>{% else %}<p class="soon">{{ h.video.soon }}</p>{% endif %}
+    </div>
+    <div class="chapters"><ol tabindex="0" aria-label="{{ h.video.chapters }}">{% for c in v.chapters %}
+      <li>{% if v.youtube_id != "" %}<a href="https://www.youtube.com/watch?v={{ v.youtube_id }}&amp;t={{ c.at }}s" data-at="{{ c.at }}"><time>{{ c.time }}</time> {{ c[page.lang] }}</a>{% else %}<span><time>{{ c.time }}</time> {{ c[page.lang] }}</span>{% endif %}</li>
+    {%- endfor %}</ol></div>
+  </div>
+  {% if v.youtube_id != "" %}<p class="privacy">{{ h.video.privacy }}</p>{% endif %}
+</section>
+
+<section class="desk" id="enter">
+  <div class="wide pair">
+    <div>
+      <h2>{{ h.enter.title }}</h2>
+      <p class="text">{{ h.enter.text }}</p>
+      <ol class="steps">{% for s in h.enter.steps %}<li><b aria-hidden="true">{{ forloop.index }}×</b><strong>{{ s.name }}</strong><span>{{ s.text }}</span></li>{% endfor %}</ol>
+      <p class="press"><button class="button" type="button" hidden>{{ h.enter.button }}</button></p>
+      <p class="visually-hidden" role="status"></p>
+    </div>
+    <div class="sheets" aria-hidden="true" data-chapter="{{ h.enter.chapter }}">
+      <div class="sheet"><p class="head">{{ h.enter.head }}</p>{% for p in h.enter.page %}<p>{{ p }}</p>{% endfor %}<p>{{ h.enter.last }}<i class="caret"></i></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block wide">
+  <h2>{{ h.board.title }}</h2>
+  <p class="text">{{ h.board.text }}</p>
+  <a class="more" href="{{ manual }}{{ h.board.href }}">{{ h.board.more }}</a>
+  {% include shot.html name="corkboard" style="both" crop="30% 0" sizes=full alt=h.board.alt %}
+</section>
+
+<section class="block wide pair flip">
+  <div><h2>{{ h.focus.title }}</h2><p class="text">{{ h.focus.text }}</p><a class="more" href="{{ manual }}{{ h.focus.href }}">{{ h.focus.more }}</a></div>
+  {% include shot.html name="focus" style="dark" crop="50% 0" sizes=half alt=h.focus.alt %}
+</section>
+
+<section class="block wide pair">
+  <div><h2>{{ h.margin.title }}</h2><p class="text">{{ h.margin.text }}</p><p class="text">{{ h.margin.text2 }}</p><a class="more" href="{{ manual }}{{ h.margin.href }}">{{ h.margin.more }}</a></div>
+  {% include shot.html name="margin" crop="100% 0" sizes=half alt=h.margin.alt %}
+</section>
+
+<section class="block wide">
+  <h2>{{ h.pages.title }}</h2>
+  <p class="text">{{ h.pages.text }}</p>
+  {% include shot.html name="pages" crop="3% 0" sizes=full alt=h.pages.alt %}
+  <dl class="formats">{% for f in h.pages.formats %}<div><dt>{{ f.name }}</dt><dd>{{ f.text }}</dd></div>{% endfor %}</dl>
+</section>
+
+<section class="block wide pair">
+  <div><h2>{{ h.files.title }}</h2><p class="text">{{ h.files.text }}</p><p class="text">{{ h.files.text2 }}</p><a class="more" href="{{ manual }}{{ h.files.href }}">{{ h.files.more }}</a></div>
+  <pre class="tree" tabindex="0" aria-label="{{ h.files.tree_label }}">{% for l in h.files.tree %}{{ l[0] }}{% if l[1] %}<i>{{ l[1] }}</i>{% endif %}
+{% endfor %}</pre>
+</section>
+
+<section class="block wide pair flip">
+  <div><h2>{{ h.script.title }}</h2><p class="text">{{ h.script.text }}</p><a class="more" href="{{ manual }}{{ h.script.href }}">{{ h.script.more }}</a></div>
+  {% include shot.html name="screenplay" crop="55% 0" sizes=half alt=h.script.alt %}
+</section>
+
+<section class="block wide">
+  <h2>{{ h.features.title }}</h2>
+  <p class="text">{{ h.features.text }}</p>
+  <dl class="columns">{% for f in h.features.list %}<div><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div>{% endfor %}</dl>
+  <a class="more" href="{{ manual }}{{ h.features.href }}">{{ h.features.more }}</a>
+</section>
+
+<section class="block wide" id="questions">
+  <div class="narrow">
+    <h2>{{ h.faq.title }}</h2>
+    <div class="boxed">{% for q in h.faq.list %}<details><summary>{{ q[0] }}</summary><p>{{ q[1] | replace: 'ISSUES', site.repository_url | replace: 'INSTALL', install }}</p></details>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="finish wide">
+  <p class="tagline">{{ h.finish.tagline }}</p>
+  <div class="narrow">{% include command.html %}</div>
+  <div class="actions"><a class="button suggested" href="{{ install }}">{{ h.hero.install }}</a><a class="button" href="{{ site.donate_url }}">{{ t.donate }}</a></div>
+</section>

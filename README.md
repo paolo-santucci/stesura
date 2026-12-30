@@ -4,6 +4,8 @@ A native GNOME word processor for authors, designed to make writing a book feel 
 
 **Development branch: not ready for user testing or real manuscripts.** The first vertical slice supports a local library, new books, one continuous plain-prose chapter, native text editing and conservative autosave. The paginated editor and Typst experiments are retained separately in spikes/native-pagination. All NEO parity requirements remain in scope.
 
+The site, with the manual in English and Italian, is at <https://stesura.paolosantucci.com>; its sources are in [`website/`](website/README.md).
+
 ## Download the beta
 
 **[Download Stesura Beta](https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref)** (Linux, x86_64, Flatpak): always the latest build of `main`.

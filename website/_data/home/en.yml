@@ -1,0 +1,114 @@
+hero:
+  title: Write your book on Linux
+  text: Stesura is a free writing app for novels, short stories and screenplays. Your whole book is one continuous page, and everything else waits until you ask for it.
+  install: Install the beta
+  manual: Read the manual
+  fine: Free and open source. Flatpak for 64-bit Intel and AMD computers.
+  alt: "The writing view of Stesura: the list of chapters on the left and a page of a novel, The Night Ferry, in the middle."
+video:
+  title: See a whole book go through it
+  text: Ten minutes in the real application, from the first page of a novel to the finished file.
+  soon: The video is coming to YouTube soon
+  play: Play the video
+  chapters: Chapters of the video
+  privacy: The video is on YouTube. Nothing is loaded from there until you press play.
+enter:
+  title: The Enter key knows what you mean
+  text: There is no dialog for a new chapter and no style to pick. You keep typing, and the page follows.
+  button: Press Enter
+  chapter: Chapter Four
+  head: The Night Ferry
+  page:
+    - The ferry left at nine, though nobody on the quay believed it would. Elio stood under the harbour lamp with his collar up and counted the crates of paraffin a second time, because counting was easier than deciding whether he wanted to be on board.
+    - "“You'll miss it,” said Marta, coming down the steps with a lantern she did not need."
+  last: He did not answer.
+  steps:
+    - { name: A new paragraph, text: "Indented like in a printed book." }
+    - { name: A scene break, text: "Three asterisks, centered on their own line." }
+    - { name: A new chapter, text: "On a new sheet, with its number." }
+board:
+  title: Move a card and its text moves too
+  text: Every chapter and every scene is a card on the corkboard and a line in the outline. Drag one to another place and the manuscript is already in the new order. Loose cards hold the ideas that have no place yet.
+  href: structure/
+  more: Structure in the manual
+  alt: "The corkboard of Stesura: chapters and scenes as cards, with two loose cards at the side."
+focus:
+  title: One paragraph in the light
+  text: Focus Mode dims everything except the paragraph or the sentence you are writing. Typewriter scrolling keeps your line at the same height, and the night page is easy on the eyes when the book keeps you up late.
+  href: optional-features/#focus-mode
+  more: Focus Mode in the manual
+  alt: "Focus Mode on the night page: one bright paragraph, and the text around it dimmed."
+margin:
+  title: Leave a note and keep going
+  text: You need the timetable of a ferry in 1958, and you need it later. Drop a placeholder at the cursor, write what is missing, and go on with the sentence. The margin keeps the list.
+  text2: The good line that does not belong here has a place as well. It goes to the Darlings, with the date and the chapter it came from, and one button brings it back.
+  href: notes-and-darlings/
+  more: Notes and Darlings in the manual
+  alt: "The margin beside the page, with the sections of the chapter, an open placeholder and the Darlings."
+pages:
+  title: From the draft to a book in the hand
+  text: Write on facing pages with drop caps and page numbers, look at the preview, then export the file that the next reader needs.
+  alt: Two facing pages of a novel, each opening with a drop cap.
+  formats:
+    - { name: PDF, text: "The pages of the preview, ready to print or to send." }
+    - { name: EPUB, text: "For e-readers and online bookstores." }
+    - { name: Word document, text: "For an editor who works with comments and revisions." }
+    - { name: Manuscript format, text: "The layout that agents and editors ask for." }
+    - { name: Paperback, text: "Inside pages and cover as two PDFs, made for Amazon KDP." }
+    - { name: "Markdown, web page, plain text", text: "For everything else, with the More Exports feature." }
+files:
+  title: Your books are files you can open
+  text: A book in Stesura is a folder of Markdown files, one for each chapter. Any text editor reads them, with or without Stesura.
+  text2: The app takes a snapshot before the first change of each day and packs your library in a dated ZIP file. You can go back to an earlier version of one chapter or of the whole book.
+  href: snapshots-and-backups/
+  more: Snapshots and backups in the manual
+  tree_label: The folder of a book
+  tree:
+    - ["Documents/Stesura/", ""]
+    - ["└ books/", ""]
+    - ["  └ 0197…/", "one folder for each book"]
+    - ["    ├ book.toml", "title and order of the chapters"]
+    - ["    └ manuscript/", ""]
+    - ["      ├ 0197….md", "The Harbour Office"]
+    - ["      ├ 0198….md", "Salt and Paraffin"]
+    - ["      └ 0199….md", "The Night Ferry"]
+script:
+  title: Screenplays, with the form taken care of
+  text: Turn on Screenplay and a new book can be a script. Stesura recognizes scene headings, characters and dialogue as you type, suggests the names you have already used, and numbers the pages. The file is Fountain, and it exports to PDF and Final Draft.
+  href: screenplays/
+  more: Screenplays in the manual
+  alt: "A page of a screenplay with its scene headings and dialogue, and the list of scenes on the left."
+features:
+  title: Fifteen tools that stay out of sight
+  text: Stesura starts with little more than a page. Turn on what your book needs in Preferences, and turn it off again when you are done.
+  href: optional-features/
+  more: All the optional features
+  list:
+    - [Corkboard, "Chapters and scenes as cards."]
+    - [Chapter Notes Pages, "A page of notes for each chapter."]
+    - [Footnotes, "Numbered notes at the end of each chapter."]
+    - [Poetry, "Verses that keep their line breaks."]
+    - [Alignment and Other Fonts, "Text to the left, centered or to the right, in any installed font."]
+    - [Goals and Sprints, "Words for the day and for the book, and a timer."]
+    - [Page Views, "Write on single or facing pages."]
+    - [Focus Mode, "Dim all but the paragraph or the sentence."]
+    - [More Exports, "Markdown, web page and plain text."]
+    - [Painted Covers, "Your own picture, or a cover painted from the text."]
+    - [Screenplay, "Scripts on typed pages."]
+    - [LitRPG Boxes, "Status windows inside the story."]
+    - [Pen Names and Bound Shelves, "One shelf for each name you write under."]
+    - [Read Aloud and Look Up, "Hear a passage, or look up a word."]
+    - [Vim Keys, "Move and edit from the home row."]
+faq:
+  title: Questions before you start
+  list:
+    - ["Is Stesura free?", "Yes. It is free software under the GPL 3.0 license, with no paid version and no account. If it helps you, you can support the work on Ko-fi."]
+    - ["Can I trust it with my novel today?", "Stesura is a beta: it works, and it changes often. Your text is saved as you write, with snapshots and daily backups on the same computer. Keep another copy somewhere else, as you should with any manuscript."]
+    - ["Which Linux distributions does it run on?", "Any distribution with Flatpak, on a 64-bit Intel or AMD computer. It is made for the GNOME desktop and follows its look. <a href=\"INSTALL\">How to install it</a>."]
+    - ["Is there a version for Windows or macOS?", "No. Stesura is made for Linux."]
+    - ["Can I bring in a book I have already started?", "Yes. Stesura imports Word documents, Markdown and plain text, and shows you the chapters it found before it creates the book. With Screenplay on, it also imports Fountain and Final Draft files."]
+    - ["Does it send my text anywhere?", "No. There is no account and no telemetry. The one exception is a feature that is off until you turn it on: Painted Covers sends material from your story to OpenAI, with your own key, when you press Paint."]
+    - ["Which languages does it speak?", "The interface is in English and Italian, and so is the spelling check. You can write in any language."]
+    - ["I found a problem. Where do I write?", "On the <a href=\"ISSUES\">issue list of the project</a>, in English or in Italian. Say what you did, what you expected and what happened."]
+finish:
+  tagline: Stay in the sentence.

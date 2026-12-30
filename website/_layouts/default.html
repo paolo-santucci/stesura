@@ -1,0 +1,16 @@
+---
+---
+{%- capture root %}{% include root.html %}{% endcapture -%}
+<!doctype html>
+<html lang="{{ page.lang }}">
+<head>
+{% include head.html %}
+</head>
+<body>
+{% include header.html %}
+<main id="content">
+{{ content }}
+</main>
+{% include footer.html %}
+</body>
+</html>

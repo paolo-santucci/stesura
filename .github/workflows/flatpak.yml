@@ -31,6 +31,8 @@ on:
       - 'tests/test_flatpak.py'
       - 'tests/test_beta_channel.py'
       - '.github/workflows/flatpak.yml'
+      # The site goes out with the beta, in the same deployment.
+      - 'website/**'
 permissions:
   contents: read
 concurrency:
@@ -95,7 +97,7 @@ jobs:
           path: |
             stesura-development.flatpak
             stesura-development.flatpak.sha256
-  # The bundle that passed above, signed, at the fixed address of the beta. Installations
+  # The site of website/ and, in `beta`, the bundle that passed above, signed. Installations
   # made from its .flatpakref update to it. See docs/BETA.md for the key and the setting.
   publish-beta:
     needs: sandbox
@@ -119,15 +121,19 @@ jobs:
         with:
           name: stesura-development-flatpak
           path: bundle
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
+      - name: Site
+        run: website/build.sh site
       - name: Signed repository and link
         env:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
         run: |
           (cd bundle && sha256sum -c stesura-development.flatpak.sha256)
-          mkdir site
           sh flatpak/publish-beta.sh bundle/stesura-development.flatpak site/beta https://paolo-santucci.github.io/stesura/beta
-      # A deployment replaces everything on Pages: whatever else is served there goes into
-      # `site` here, beside `beta`, and never in a deployment of its own.
+      # A deployment replaces everything on Pages: the site and the beta go out together,
+      # and nothing else of this repository may deploy there.
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site

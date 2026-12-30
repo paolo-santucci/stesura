@@ -1,0 +1,2 @@
+{%- comment -%} The way back to the root of the site, so every link works under any address. {%- endcomment -%}
+{%- assign parts = page.url | split: '/' -%}{%- if parts.size < 2 -%}./{%- else -%}{%- for part in parts offset: 1 -%}../{%- endfor -%}{%- endif -%}

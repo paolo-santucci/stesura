@@ -1,0 +1,114 @@
+hero:
+  title: Scrivi il tuo libro su Linux
+  text: Stesura è un'app gratuita per scrivere romanzi, racconti e sceneggiature. Il libro è un'unica pagina continua, e tutto il resto aspetta che tu lo chieda.
+  install: Installa la beta
+  manual: Leggi il manuale
+  fine: Gratuita e open source. Flatpak per computer Intel e AMD a 64 bit.
+  alt: "La scrittura in Stesura: a sinistra l'elenco dei capitoli, al centro una pagina del romanzo, Il traghetto di notte."
+video:
+  title: Un libro intero, dall'inizio alla fine
+  text: Dieci minuti nell'applicazione vera, dalla prima pagina di un romanzo al file finito. Il video è in inglese.
+  soon: Il video arriva presto su YouTube
+  play: Guarda il video
+  chapters: Capitoli del video
+  privacy: Il video è su YouTube. Finché non lo avvii, questa pagina non carica niente da lì.
+enter:
+  title: Il tasto Invio capisce cosa intendi
+  text: Per un nuovo capitolo non c'è una finestra da aprire né uno stile da scegliere. Continui a scrivere, e la pagina ti segue.
+  button: Premi Invio
+  chapter: Capitolo quattro
+  head: Il traghetto di notte
+  page:
+    - Il traghetto partì alle nove, anche se sul molo nessuno ci credeva. Elio restò sotto il lampione del porto con il bavero alzato e contò le casse di paraffina una seconda volta, perché contare era più facile che decidere se voleva salire a bordo.
+    - «Ti mancherà» disse Marta, scendendo i gradini con una lanterna che non le serviva.
+  last: Lui non rispose.
+  steps:
+    - { name: Un nuovo paragrafo, text: "Con il rientro, come in un libro stampato." }
+    - { name: Uno stacco di scena, text: "Tre asterischi, centrati su una riga." }
+    - { name: Un nuovo capitolo, text: "Su un foglio nuovo, con il suo numero." }
+board:
+  title: Sposti un cartoncino e il testo lo segue
+  text: Ogni capitolo e ogni scena è un cartoncino sulla bacheca e una riga nella scaletta. Trascinane uno altrove e il manoscritto è già nel nuovo ordine. Le idee che non hanno ancora un posto stanno sui cartoncini sciolti.
+  href: struttura/
+  more: La struttura nel manuale
+  alt: "La bacheca di Stesura: capitoli e scene come cartoncini, con due cartoncini sciolti di lato."
+focus:
+  title: Un paragrafo alla volta, in luce
+  text: La Modalità concentrazione attenua tutto tranne il paragrafo o la frase che stai scrivendo. Con lo scorrimento da macchina da scrivere la riga resta sempre alla stessa altezza, e la pagina notturna riposa gli occhi quando il libro ti tiene sveglio.
+  href: funzionalita-opzionali/#modalita-concentrazione
+  more: La Modalità concentrazione nel manuale
+  alt: "La Modalità concentrazione sulla pagina notturna: un paragrafo in luce e il testo intorno attenuato."
+margin:
+  title: Lascia un appunto e vai avanti
+  text: Ti serve l'orario di un traghetto del 1958, ma non adesso. Lascia un segnaposto al cursore, scrivi cosa manca e riprendi la frase. L'elenco lo tiene il margine.
+  text2: Anche la bella riga che qui non c'entra ha un suo posto. Finisce nei Darlings, con la data e il capitolo da cui viene, e un pulsante la riporta indietro.
+  href: note-e-darlings/
+  more: Note e Darlings nel manuale
+  alt: "Il margine accanto alla pagina, con le sezioni del capitolo, un segnaposto aperto e i Darlings."
+pages:
+  title: Dalla prima stesura al libro in mano
+  text: Scrivi su pagine affiancate con capolettera e numeri di pagina, guarda l'anteprima, poi esporta il file che serve a chi leggerà.
+  alt: Due pagine affiancate di un romanzo, ognuna aperta da un capolettera.
+  formats:
+    - { name: PDF, text: "Le pagine dell'anteprima, da stampare o da mandare." }
+    - { name: EPUB, text: "Per gli e-reader e le librerie online." }
+    - { name: Documento Word, text: "Per un editor che lavora con commenti e revisioni." }
+    - { name: Formato manoscritto, text: "L'impaginazione che chiedono agenti ed editor." }
+    - { name: Libro stampato, text: "Interno e copertina in due PDF, pensati per Amazon KDP." }
+    - { name: "Markdown, pagina web, testo semplice", text: "Per tutto il resto, con la funzionalità Altre esportazioni." }
+files:
+  title: I tuoi libri sono file che puoi aprire
+  text: Un libro di Stesura è una cartella di file Markdown, uno per capitolo. Li legge qualsiasi editor di testo, con o senza Stesura.
+  text2: Prima della prima modifica di ogni giorno l'app scatta un'istantanea, e raccoglie la libreria in un file ZIP con la data. Puoi tornare a una versione precedente di un capitolo o di tutto il libro.
+  href: istantanee-e-backup/
+  more: Istantanee e backup nel manuale
+  tree_label: La cartella di un libro
+  tree:
+    - ["Documenti/Stesura/", ""]
+    - ["└ books/", ""]
+    - ["  └ 0197…/", "una cartella per ogni libro"]
+    - ["    ├ book.toml", "titolo e ordine dei capitoli"]
+    - ["    └ manuscript/", ""]
+    - ["      ├ 0197….md", "L'ufficio del porto"]
+    - ["      ├ 0198….md", "Sale e paraffina"]
+    - ["      └ 0199….md", "Il traghetto di notte"]
+script:
+  title: Sceneggiature, e alla forma pensa l'app
+  text: Attiva Sceneggiatura e un nuovo libro può essere un copione. Mentre scrivi, Stesura riconosce intestazioni di scena, personaggi e dialoghi, suggerisce i nomi che hai già usato e numera le pagine. Il file è in formato Fountain e si esporta in PDF e Final Draft.
+  href: sceneggiature/
+  more: Le sceneggiature nel manuale
+  alt: "Una pagina di sceneggiatura in inglese con intestazioni di scena e dialoghi, e a sinistra l'elenco delle scene."
+features:
+  title: Quindici strumenti che non si vedono finché non servono
+  text: All'inizio Stesura è poco più di una pagina. Nelle Preferenze attivi quello che serve al tuo libro, e lo spegni quando hai finito.
+  href: funzionalita-opzionali/
+  more: Tutte le funzionalità opzionali
+  list:
+    - [Bacheca, "Capitoli e scene come cartoncini."]
+    - [Pagine di note dei capitoli, "Una pagina di note per ogni capitolo."]
+    - [Note a piè di pagina, "Note numerate alla fine di ogni capitolo."]
+    - [Poesia, "Versi che mantengono gli a capo."]
+    - [Allineamento e altri caratteri, "Testo a sinistra, al centro o a destra, con ogni carattere installato."]
+    - [Obiettivi e sprint, "Parole per il giorno e per il libro, e un timer."]
+    - [Viste a pagine, "Scrivi su pagine singole o affiancate."]
+    - [Modalità concentrazione, "Attenua tutto tranne il paragrafo o la frase."]
+    - [Altre esportazioni, "Markdown, pagina web e testo semplice."]
+    - [Copertine dipinte, "Una tua immagine, o una copertina dipinta dal testo."]
+    - [Sceneggiatura, "Copioni su pagine dattiloscritte."]
+    - [Riquadri LitRPG, "Finestre di stato dentro la storia."]
+    - [Pseudonimi e scaffali rilegati, "Uno scaffale per ogni nome con cui scrivi."]
+    - [Lettura ad alta voce e dizionario, "Ascolta un passaggio, o cerca una parola."]
+    - [Tasti di Vim, "Muoviti e modifica senza lasciare la tastiera."]
+faq:
+  title: Domande prima di cominciare
+  list:
+    - ["Stesura è gratuita?", "Sì. È software libero con licenza GPL 3.0, senza versioni a pagamento e senza account. Se ti è utile, puoi sostenere il lavoro su Ko-fi."]
+    - ["Posso già affidarle il mio romanzo?", "Stesura è in beta: funziona, e cambia spesso. Il testo si salva mentre scrivi, con istantanee e backup quotidiani sullo stesso computer. Tieni un'altra copia altrove, come per ogni manoscritto."]
+    - ["Su quali distribuzioni Linux funziona?", "Su tutte quelle con Flatpak, su un computer Intel o AMD a 64 bit. È pensata per il desktop GNOME e ne segue l'aspetto. <a href=\"INSTALL\">Come installarla</a>."]
+    - ["C'è una versione per Windows o macOS?", "No. Stesura è fatta per Linux."]
+    - ["Posso portarci un libro già iniziato?", "Sì. Stesura importa documenti Word, Markdown e testo semplice, e ti mostra i capitoli che ha trovato prima di creare il libro. Se attivi Sceneggiatura, importa anche i file Fountain e Final Draft."]
+    - ["Manda il mio testo da qualche parte?", "No. Non ci sono account né telemetria. L'unica eccezione è una funzionalità spenta finché non la attivi: Copertine dipinte manda a OpenAI del materiale dalla tua storia, con la tua chiave, quando premi Dipingi."]
+    - ["Che lingue parla?", "L'interfaccia è in italiano e in inglese, e così il controllo ortografico. Puoi scrivere in qualsiasi lingua."]
+    - ["Ho trovato un problema. Dove scrivo?", "Nell'<a href=\"ISSUES\">elenco delle segnalazioni del progetto</a>, in italiano o in inglese. Racconta cosa hai fatto, cosa ti aspettavi e cosa è successo."]
+finish:
+  tagline: Resta nella frase.

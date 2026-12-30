@@ -1,0 +1,2 @@
+{%- assign t = site.data.strings[page.lang] -%}
+<div class="command"><code>flatpak install --user --from {{ site.beta_url }}</code><button class="button" type="button" hidden data-copy="{{ t.copied }}">{{ t.copy }}</button></div>

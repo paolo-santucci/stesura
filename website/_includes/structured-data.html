@@ -1,0 +1,22 @@
+{%- assign v = site.data.video -%}
+{% if page.layout == 'home' -%}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","@id":"{{ site.url }}/#site","name":"Stesura","url":"{{ site.url }}/","inLanguage":["en","it"]},
+{"@type":"SoftwareApplication","@id":"{{ site.url }}/#app","name":"Stesura","description":{{ page.description | jsonify }},"url":{{ canonical | jsonify }},"image":"{{ site.url }}/assets/img/icon-512.png","screenshot":{{ social | jsonify }},"applicationCategory":"BusinessApplication","applicationSubCategory":"Writing software","operatingSystem":"Linux","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/gpl-3.0.html","installUrl":"{{ site.url }}{{ t.install_path }}","softwareHelp":{"@type":"CreativeWork","url":"{{ site.url }}{{ t.manual_path }}"},"inLanguage":["en","it"],"author":{"@type":"Person","name":{{ site.author.name | jsonify }},"url":{{ site.author.url | jsonify }}}}
+{%- if v.youtube_id and v.youtube_id != "" -%}
+,{"@type":"VideoObject","name":{{ v.title[page.lang] | jsonify }},"description":{{ page.video_description | default: page.description | jsonify }},"thumbnailUrl":"{{ site.url }}/assets/img/video.jpg","uploadDate":{{ v.upload_date | jsonify }},"duration":{{ v.duration | jsonify }},"embedUrl":"https://www.youtube-nocookie.com/embed/{{ v.youtube_id }}","inLanguage":"en"}
+{%- endif -%}
+]}
+</script>
+{%- elsif page.layout == 'manual' -%}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"TechArticle","headline":{{ page.title | jsonify }},"description":{{ page.description | jsonify }},"url":{{ canonical | jsonify }},"image":{{ social | jsonify }},"inLanguage":"{{ page.lang }}","about":{"@id":"{{ site.url }}/#app"},"author":{"@type":"Person","name":{{ site.author.name | jsonify }},"url":{{ site.author.url | jsonify }}}},
+{"@type":"BreadcrumbList","itemListElement":[
+{"@type":"ListItem","position":1,"name":"Stesura","item":"{{ site.url }}{{ t.home_path }}"},
+{"@type":"ListItem","position":2,"name":{{ t.manual | jsonify }},"item":"{{ site.url }}{{ t.manual_path }}"}
+{%- if page.ref != 'manual' -%},{"@type":"ListItem","position":3,"name":{{ page.title | jsonify }},"item":{{ canonical | jsonify }}}{%- endif -%}
+]}]}
+</script>
+{%- endif %}

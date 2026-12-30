@@ -1630,6 +1630,7 @@ fn accessibility_tree(app: &adw::Application) {
     // A sheet fills the window, and the head of a sheet out of sight is parked:
     // go from chapter to chapter and read the first head on screen at each.
     let mut titles: Vec<String> = Vec::new();
+    let mut margin_titles: Vec<Option<String>> = Vec::new();
     place_caret(&editor, 0);
     for index in 0..3 {
         if index > 0 {
@@ -1645,7 +1646,17 @@ fn accessibility_tree(app: &adw::Application) {
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         titles.push(shown.expect("a head on screen").1);
+        let title = descendants(editor.page().margin_pane.widget())
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
+            .find(|label| label.has_css_class("title-4") && label.get_visible());
+        margin_titles.push(title.map(|label| label.label().into()));
     }
+    assert_eq!(
+        margin_titles,
+        [Some("Primo".to_owned()), None, Some("Terzo".to_owned())],
+        "no words stand for a missing title in the MARGIN pane"
+    );
     assert_eq!(
         titles,
         vec![
@@ -1661,13 +1672,13 @@ fn accessibility_tree(app: &adw::Application) {
             .all(|label| label.accessible_role() == gtk::AccessibleRole::Heading),
         "every head is a heading"
     );
-    // The untitled chapter is reachable in the BOOK pane as "Untitled chapter".
+    // The untitled chapter is reachable in the BOOK pane by its short name.
     assert_eq!(pane_rows(&editor), 3);
     let pane = editor.page().book_pane.widget().clone();
     let untitled = descendants(&pane)
         .into_iter()
         .filter_map(|widget| widget.downcast::<gtk::Label>().ok())
-        .any(|label| label.label().starts_with(&chapter_label::untitled()));
+        .any(|label| label.label().starts_with(&chapter_label::name(numbered(2))));
     assert!(untitled, "the untitled chapter has a row");
     assert!(
         tree.iter().any(

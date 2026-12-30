@@ -3875,6 +3875,8 @@ Requirement IDs: PKG-01, PKG-07, UX-10, CI-05. Asked by the owner: a link in the
 
 **Limits.** Not published yet: it needs the Pages setting and the key. Installation from the link was not tried in GNOME Software or with the real bundle. Only x86_64. Bundles installed earlier do not update; their users install once from the link.
 
+**Correction (same day).** The first publication, after the merge 2f0e34b, was cancelled by the next merge while the bundle was being made ([run 52794734277](https://github.com/paolo-santucci/stesura/actions/runs/52794734277)): with merges less than twenty minutes apart nothing would ever be published. On `main` a run of `flatpak.yml` is no longer cancelled by a newer one.
+
 **Next step.** The owner does the setup and merges; then install from the public link on real GNOME.
 
 ## The link for donations (2026-12-30)
@@ -3888,6 +3890,51 @@ Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/pa
 **Mockup check.** No mockup shows About. The Details were captured from a real run under Xvfb, 1440 x 900, dark style.
 
 **Limits.** The link was not followed: the container has no browser. Not tried on real GNOME or in the Flatpak, where the portal opens it.
+
+## No words for a missing chapter title (2026-12-30)
+
+Requirement IDs: UX-17, TIT-02. Asked by the owner: without a title, "Untitled chapter" ("Capitolo senza titolo") must not be written in the MARGIN pane, nor anywhere else.
+
+**What changed.** The string is gone from the code and from the catalogs.
+
+| Place | A chapter without a title |
+|---|---|
+| MARGIN pane | Its heading and its words; no title line |
+| Notes view | The small line "Notes · Chapter 3"; no title line, and the small line names the sheet for assistive technology |
+| BOOK pane, Go to, preview of an import | "Chapter 3", with nothing in the number column |
+| Pages of a bound volume, whose chapters have no number there | "Chapter" |
+| Toast of a deletion | "“Chapter 3” moved to Darlings" |
+| Darling of a chapter that left the book without a title | "Deleted chapter" |
+
+Go to finds such a chapter by "chapter" and by its number. `chapter_label::list_columns` owns the rule of the two columns.
+
+**Decision assumed** (reversible). The owner did not say what stands in the lists. "Chapter 3" is what NEO shows; the number is not repeated before it.
+
+**Evidence.** Development container, debug builds, synthetic data. 621 application unit tests with every feature. The application smoke with no module, with all of them, and in Italian with all of them; `s10` now also checks that the MARGIN pane has no title line for such a chapter. The changed tests were not run on the old code. Clippy with the default features and with all of them; rustfmt; the Python contract tests.
+
+**Mockup check.** `tests/capture_mockups.py` with three titles taken out of its book, Xvfb, 1440 x 900, dark style, in Italian, looked at by eye: the panes (mockup 01), Go to (09) and Notes (14). The mockups have only chapters with titles, so this state has none to be compared with; titled rows keep their composition.
+
+**Limits.** Not tried on real GNOME, on Wayland, with Orca or in the Flatpak.
+
+## The site of Stesura, with the manual (2026-12-30)
+
+Requirement IDs: PKG-07, UX-10. Asked by the owner: a page for Stesura on GitHub Pages, with a Jekyll theme in the style of GNOME like that of the repository `website`, on the domain `stesura.paolosantucci.com`, optimized for search engines, with a manual and a place for the video on YouTube. In English and Italian.
+
+**What changed.** `website/` holds the site: a home page, an installation page and a manual of 13 chapters, each in both languages, 33 pages with the 404. [website/README.md](website/README.md) says how to work on it. The job `publish-beta` builds it and publishes it with the beta, in one deployment; `site.yml` builds and checks it on a pull request. The README links the site.
+
+**Decisions assumed** (reversible). English is at the root and Italian below `/it/`; nobody is redirected by the language of the browser. The accent is the orange of the video. The page of the home that answers Enter uses the page tokens of the design bible. No analytics, no cookies, no font or script from another site; YouTube is contacted only after a press on play. The Italian tagline is "Resta nella frase.". The home page in AppStream and in the `.flatpakref` stays the repository until the domain answers.
+
+**The domain and the beta.** The channel keeps the address of GitHub, which redirects to the domain once it is set. `test_an_installation_follows_the_channel_to_a_custom_domain` installs from one address and updates after it redirects to another. The steps for the owner, in order, are in [docs/BETA.md](docs/BETA.md).
+
+**Evidence.** Cloud container. `website/build.sh`: 33 pages, 868 links, no problem found by `check.py`, with and without a video identifier. Chromium at 1440 and 390 pixels, light and dark: no error in the console, no horizontal overflow, looked at by eye; the theme button, the Enter demonstration and the change from the still to the player were operated, below a folder as on `github.io/stesura/`. `tests/test_beta_channel.py`, `tests/test_flatpak.py` and `tests/test_packaging.py` pass. The pictures are of the release build with all the features, under Xvfb, with an invented book.
+
+**Mockup check.** Not applicable: no screen of the application changed.
+
+**Limits.** Not published yet. The player was not seen playing: the container does not reach YouTube. Not tried in Firefox or Safari, or with a screen reader. The screenplay in the Italian pictures is in English, and the shortcuts dialog is described and not shown because its search field is not translated by GTK. The description of the manual follows the source and the strings of the application; its procedures were not each carried out by hand.
+
+**The video.** The owner approved the site and gave the address of the video, https://youtu.be/QNfTZOdh_K8. Its date in the structured data, 2026-12-30, is the day the address was given: the page on YouTube could not be read from the container.
+
+**Next step.** The owner sets the domain; then the home page in AppStream and in the `.flatpakref` can become the site.
 
 ## A late frame no longer makes the way to a new chapter jump (2026-12-30)
 

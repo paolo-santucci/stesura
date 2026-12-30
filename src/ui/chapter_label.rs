@@ -4,8 +4,11 @@
 //! never stored. The page of a chapter shows the number in words above the title
 //! (`Chapter Three`, then `The Night Ferry`), a Part shows it in Roman figures,
 //! and the other pages show what their kind needs: see [`heading`]. The lists show
-//! the number and the title in two columns; the MARGIN heading and the corner
-//! status show the short [`name`].
+//! the number and the title in two columns: see [`list_columns`]; the MARGIN heading
+//! and the corner status show the short [`name`].
+//!
+//! No words say that a title is missing (owner decision, 2026-12-30): a chapter
+//! without one goes by its short name, or by nothing where its number is beside it.
 //!
 //! No kind ever hides a title the author wrote: a page that has no heading of its
 //! own shows the title when there is one (DOC-04).
@@ -176,14 +179,20 @@ pub(super) fn sketch_name(place: &str) -> String {
     pgettext("the note on a chapter or a section", "Sketch: {place}").replace("{place}", place)
 }
 
-/// The title in a list. Without one, a chapter is an `Untitled chapter` and any
-/// other page goes by its short name.
+/// The title in a list, or the short name of a page without one.
 pub(super) fn list_title(role: PageRole, title: Option<&str>) -> String {
-    known_title(role, title).unwrap_or_else(untitled)
+    named(title).map_or_else(|| name(role), str::to_owned)
 }
 
-/// The title where none is asked for: `None` for a chapter without one. Any other
-/// page goes by its short name, because a dot in place of its number says too little.
+/// The two columns of a list: the number and the title. A chapter without a title
+/// goes by its short name, as in NEO, and the number is not repeated before it.
+pub(super) fn list_columns(role: PageRole, title: Option<&str>) -> (Option<usize>, String) {
+    let number = list_number(role).filter(|_| named(title).is_some());
+    (number, list_title(role, title))
+}
+
+/// The title where the number or the name of a chapter is beside it: `None` for a
+/// chapter without one. Any other page goes by its short name.
 pub(super) fn known_title(role: PageRole, title: Option<&str>) -> Option<String> {
     let is_chapter = matches!(
         role.kind,
@@ -201,11 +210,6 @@ pub(super) fn subject(role: PageRole, title: Option<&str>) -> String {
         (None, Some(title)) => title.to_owned(),
         (_, None) => name(role),
     }
-}
-
-/// `Untitled chapter`.
-pub(super) fn untitled() -> String {
-    gettext("Untitled chapter")
 }
 
 /// A title that names the chapter: `None` and a blank title are the same.
@@ -358,12 +362,13 @@ mod tests {
     #[test]
     fn the_lists_show_the_title_or_what_the_page_is() {
         assert_eq!(list_title(chapter(1), Some("Arrival")), "Arrival");
-        assert_eq!(list_title(chapter(1), None), "Untitled chapter");
-        assert_eq!(list_title(chapter(1), Some(" ")), "Untitled chapter");
+        assert_eq!(list_title(chapter(1), None), "Chapter 1");
+        assert_eq!(list_title(chapter(1), Some(" ")), "Chapter 1");
         assert_eq!(known_title(chapter(1), Some("Arrival")).unwrap(), "Arrival");
         assert_eq!(known_title(chapter(1), Some(" ")), None);
         let interlude = role(ChapterKind::UnnumberedChapter, None);
         assert_eq!(known_title(interlude, None), None);
+        assert_eq!(list_title(interlude, None), "Unnumbered Chapter");
         let prologue = role(ChapterKind::Prologue, None);
         assert_eq!(known_title(prologue, None).unwrap(), "Prologue");
         let dedication = role(ChapterKind::Dedication, None);
@@ -375,5 +380,15 @@ mod tests {
             (None, Some(3))
         );
         assert_eq!(name(chapter(3)), "Chapter 3");
+    }
+
+    #[test]
+    fn a_list_says_the_number_of_a_chapter_once() {
+        let columns = |title| list_columns(chapter(3), title);
+        assert_eq!(columns(Some("Arrival")), (Some(3), "Arrival".to_owned()));
+        assert_eq!(columns(None), (None, "Chapter 3".to_owned()));
+        assert_eq!(columns(Some(" ")), (None, "Chapter 3".to_owned()));
+        let prologue = role(ChapterKind::Prologue, None);
+        assert_eq!(list_columns(prologue, None), (None, "Prologue".to_owned()));
     }
 }

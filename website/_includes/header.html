@@ -1,0 +1,13 @@
+<a class="skip" href="#content">{{ t.skip }}</a>
+<header class="headerbar">
+  <a class="brand" href="{{ root }}{{ t.home_path | remove_first: '/' }}"><img src="{{ root }}assets/img/stesura.svg" alt="" width="32" height="32"><span>Stesura</span></a>
+  <nav class="switcher" aria-label="{{ t.nav }}">
+    <a href="{{ root }}{{ t.home_path | remove_first: '/' }}"{% if page.ref == 'home' %} aria-current="page"{% endif %}><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7.4V9h2v5a1 1 0 0 0 1 1h3v-4h2v4h3a1 1 0 0 0 1-1V9h2V7.4Z"/></svg>{{ t.home }}</a>
+    <a href="{{ root }}{{ t.manual_path | remove_first: '/' }}"{% if page.layout == 'manual' %} aria-current="{% if page.ref == 'manual' %}page{% else %}true{% endif %}"{% endif %}><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 3c2.6-.9 5-.7 6.3.6V14C5.800 12.900 3.500 12.700 1 13.400ZM15 3c-2.600-.9-5-.7-6.300.6V14c1.500-1.100 3.800-1.300 6.300-.6Z"/></svg>{{ t.manual }}</a>
+    <a href="{{ root }}{{ t.install_path | remove_first: '/' }}"{% if page.ref == 'install' %} aria-current="page"{% endif %}><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v6.600l2.300-2.300 1.400 1.400L8 11.400 3.300 6.700l1.400-1.400L7 7.600ZM2 13h12v2H2Z"/></svg>{{ t.install }}</a>
+  </nav>
+  <div class="header-end">
+    {% if other %}<a href="{{ root }}{{ other.url | remove_first: '/' }}" hreflang="{{ other.lang }}" lang="{{ other.lang }}" aria-label="{{ t.other_language }}">{{ other.lang | upcase }}</a>{% endif %}
+    <button class="icon-button" id="theme" type="button" hidden aria-label="{{ t.theme }}" title="{{ t.theme }}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 2v10A5 5 0 0 1 8 3Z"/></svg></button>
+  </div>
+</header>

@@ -10,11 +10,24 @@ It is a test channel, not a release. The branch of the application in it is `bet
 
 After a merge to `main` that changes the bundle, the workflow `Stesura Flatpak` builds and tests the bundle (job `sandbox`). Only when that passes, the job `publish-beta` signs the same bundle and replaces the published one with it (`flatpak/publish-beta.sh`). To publish without a merge, start the workflow by hand on `main`: `gh workflow run flatpak.yml --ref main`.
 
-The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. GitHub Pages may serve the previous build for some minutes after a publication.
+The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. When merges follow each other closely, the run in progress finishes and publishes, and of those that wait only the newest runs. GitHub Pages may serve the previous build for some minutes after a publication.
 
-## Beside a site of Stesura
+## Beside the site of Stesura
 
-The channel uses only `/stesura/beta/`; the rest of the address is free for a site. GitHub Pages has one deployment for a repository, and each one replaces everything. So a site must go out in the same job, `publish-beta`, copied into the folder `site` next to `beta`, with its sources in the `paths` of the workflow. A second workflow that deploys to Pages would delete the beta.
+GitHub Pages has one deployment for a repository, and each one replaces everything. So the job `publish-beta` builds the site of [`website/`](../website/README.md) and puts the channel next to it, in `beta/`, in one deployment. A second workflow that deploys to Pages would delete the beta. A merge that changes only the site also builds and publishes the bundle again: the installations take it as an ordinary update.
+
+### The domain of the site
+
+The site is meant for `stesura.paolosantucci.com`. The channel keeps the address that installations have saved, `https://paolo-santucci.github.io/stesura/beta/`: once the domain is set, GitHub redirects it to the same path on the domain, and Flatpak follows. `test_an_installation_follows_the_channel_to_a_custom_domain` in `tests/test_beta_channel.py` checks it with a local server.
+
+Do the steps in this order (owner):
+
+1. Merge the site, and wait for the run of `Stesura Flatpak` on `main`. The site is then at <https://paolo-santucci.github.io/stesura/>.
+2. At the provider of the domain, add a DNS record: type `CNAME`, name `stesura`, value `paolo-santucci.github.io`. Check it with `dig stesura.paolosantucci.com +short`.
+3. Only when it answers, write `stesura.paolosantucci.com` under **Custom domain** in the settings of the repository, [Pages](https://github.com/paolo-santucci/stesura/settings/pages), and save. In the other order GitHub redirects the beta to a name that does not exist yet, and updates fail until it does.
+4. When the check of the certificate has finished, turn on **Enforce HTTPS** there. It can take up to a day.
+
+A `CNAME` file in the site has no effect with a deployment from Actions: the setting is what counts.
 
 ## Set up once (owner)
 

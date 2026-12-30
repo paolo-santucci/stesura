@@ -1,0 +1,36 @@
+# The site of Stesura. Jekyll theme in the style of GNOME, after paolo-santucci/website.
+# Build: bundle exec jekyll serve (see README.md).
+title: Stesura
+# The final address, used for canonical links, the sitemap and social cards. Links between
+# pages are relative, so the site also works under paolo-santucci.github.io/stesura/.
+url: "https://stesura.paolosantucci.com"
+baseurl: ""
+
+author:
+  name: Paolo Santucci
+  url: https://paolosantucci.com
+
+repository_url: https://github.com/paolo-santucci/stesura
+donate_url: https://ko-fi.com/paolosantucci
+# The address of GitHub, not of the domain: it works before and after the domain is set.
+beta_url: https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref
+
+languages: [en, it]
+
+collections:
+  manual:
+    output: true
+
+defaults:
+  - scope: { path: "_manual/en", type: manual }
+    values: { layout: manual, lang: en, permalink: "/manual/:name/" }
+  - scope: { path: "_manual/it", type: manual }
+    values: { layout: manual, lang: it, permalink: "/it/manuale/:name/" }
+
+markdown: kramdown
+kramdown:
+  smart_quotes: apos,apos,quot,quot
+  toc_levels: "2"
+sass:
+  style: compressed
+exclude: [Gemfile, Gemfile.lock, README.md, build.sh, check.py, vendor]

@@ -1,0 +1,30 @@
+name: Stesura site
+# Builds and checks the site of website/ on a pull request. It publishes nothing: that is the
+# job publish-beta of flatpak.yml, because one deployment holds the site and the beta.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'website/**'
+      - '.github/workflows/site.yml'
+permissions:
+  contents: read
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    # The same image and Ruby as publish-beta, which builds the published site.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
+      - name: Build and check
+        run: website/build.sh site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-site
+          path: site

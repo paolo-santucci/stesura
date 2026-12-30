@@ -1288,10 +1288,6 @@ msgctxt "the note on a chapter or a section"
 msgid "Sketch: {place}"
 msgstr "Sketch: {place}"
 
-#: src/ui/chapter_label.rs src/ui/title_field.rs
-msgid "Untitled chapter"
-msgstr "Untitled chapter"
-
 #: src/ui/chapter_label.rs
 msgctxt "the numbers from 1 to 99 in words, separated by spaces"
 msgid ""
@@ -1614,6 +1610,10 @@ msgstr "Darlings from this chapter"
 #: src/ui/darling_tools.rs
 msgid "Text you move to Darlings and chapters you delete wait here."
 msgstr "Text you move to Darlings and chapters you delete wait here."
+
+#: src/ui/darling_tools.rs
+msgid "Deleted chapter"
+msgstr "Deleted chapter"
 
 #: src/ui/email_draft.rs
 msgid "The whole book, {words}"

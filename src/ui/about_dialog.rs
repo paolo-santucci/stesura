@@ -1,11 +1,15 @@
-//! The About dialog: what this version brings, who makes Stesura and under which
-//! licences (UX-10). The release notes live here only, never in a pop-up.
+//! The About dialog: what this version brings, who makes Stesura, how to support
+//! it and under which licences it comes (UX-10). The release notes live here only, never in a pop-up.
 
 use gettextrs::gettext;
 
 /// The public pages of the project.
 const HOMEPAGE: &str = "https://github.com/paolo-santucci/stesura";
 const ISSUES: &str = "https://github.com/paolo-santucci/stesura/issues";
+
+/// Where a reader can support the project with money. The AppStream metadata names the
+/// same page.
+const DONATIONS: &str = "https://ko-fi.com/paolosantucci";
 
 /// The fonts that come with the application. Their licence texts are installed beside
 /// that of Stesura.
@@ -42,7 +46,7 @@ pub(super) fn build() -> adw::AboutDialog {
         .release_notes(release_notes())
         .release_notes_version(env!("CARGO_PKG_VERSION"))
         .build();
-    // CANON GAP (UX-10): the link for donations waits for its address.
+    dialog.add_link(&gettext("_Donate on Ko-fi"), DONATIONS);
     dialog.add_legal_section(
         &gettext("Fonts"),
         None,

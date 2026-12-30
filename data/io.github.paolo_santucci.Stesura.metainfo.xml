@@ -14,6 +14,7 @@
   <launchable type="desktop-id">io.github.paolo_santucci.Stesura.desktop</launchable>
   <url type="homepage">https://github.com/paolo-santucci/stesura</url>
   <url type="bugtracker">https://github.com/paolo-santucci/stesura/issues</url>
+  <url type="donation">https://ko-fi.com/paolosantucci</url>
   <url type="vcs-browser">https://github.com/paolo-santucci/stesura</url>
   <supports>
     <control>keyboard</control>

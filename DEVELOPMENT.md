@@ -3787,3 +3787,15 @@ Requirement IDs: OUT-02, OUT-03, OUT-04, TIT-02. Asked by the owner: the Outline
 **Mockup check.** Mockup 16, captured from a run under Xvfb with the states of `tests/capture_mockups.py`, 1440 x 900, dark style, Paper, compared by eye: matches, with the owner decisions of 2026-12-26 and 2026-12-30 in the index of the mockups. Chapters without a title, a new chapter, the menu of a line and Rename were captured too; they have no mockup.
 
 **Limits.** Not tried on real GNOME, on Wayland or with Orca.
+
+## The link for donations (2026-12-30)
+
+Requirement IDs: UX-10, PKG-02. The owner gave the address: https://ko-fi.com/paolosantucci.
+
+**What changed.** The Details of About have the link "Donate on Ko-fi" ("Dona su Ko-fi" in Italian) after Website, a row of `AdwAboutDialog` itself. The AppStream metadata names the same page as `donation`, for GNOME Software and Flathub. This closes the point of UX-10 that kept MC-02 open; STO-11 still does.
+
+**Evidence.** Development container, debug build, synthetic data. The smoke `Page look` opens the Details and checks the row and its address: without the link it failed with "timed out waiting for the link for donations", with it it passes. `test_about_and_metainfo_name_the_same_page_for_donations` keeps the two addresses equal. The gates are in the pull request.
+
+**Mockup check.** No mockup shows About. The Details were captured from a real run under Xvfb, 1440 x 900, dark style.
+
+**Limits.** The link was not followed: the container has no browser. Not tried on real GNOME or in the Flatpak, where the portal opens it.

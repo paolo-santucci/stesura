@@ -20,7 +20,6 @@ What the build with the whole of Milestone 13 does not do, or does with a limit.
 | Writing | A line that mixes left-to-right and right-to-left text shows the selection as one block. |
 | Page | No drop cap in the continuous page (the page views, the preview and the PDF have it), no hyphenation there, no setting for justified text. A page font other than the six is not offered. |
 | Page | Each correction made while typing is an Undo step of its own, so the 50 steps of the history are used faster. A selection over the drop cap is painted on its first line only. |
-| About | No link for donations: its address is not decided. |
 | Page views | No drag and drop of text, no paste with the middle button, no selection handles for touch. Arrows, Home and End assume text from left to right. |
 | Structure | A section has no title in the format: its card and its line show a letter, with its sketch or its first words. |
 | Spelling | Italian and English only, one language for each book. Words with digits, notes and Darlings are not checked. The personal words have no list: a word is taken away from the context menu where it stands. |

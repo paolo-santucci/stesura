@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 14:48+0000\n"
+"POT-Creation-Date: 2026-12-30 15:26+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: Italian\n"
@@ -161,6 +161,10 @@ msgstr "La pagina occupa tutto lo schermo con F11."
 #: data/io.github.paolo_santucci.Stesura.metainfo.xml
 msgid "Write and organize books"
 msgstr "Scrivere e organizzare libri"
+
+#: src/ui/about_dialog.rs
+msgid "_Donate on Ko-fi"
+msgstr "_Dona su Ko-fi"
 
 #: src/ui/about_dialog.rs
 msgid "Fonts"

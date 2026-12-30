@@ -1,0 +1,25 @@
+---
+layout: default
+---
+{%- capture root %}{% include root.html %}{% endcapture -%}
+{%- assign t = site.data.strings[page.lang] -%}
+{%- assign chapters = site.manual | where: "lang", page.lang | sort: "order" -%}
+<div class="manual">
+  <nav class="sidebar" aria-label="{{ t.contents }}">
+    <details open><summary>{{ t.contents }}</summary>
+    <ol>{% for c in chapters %}
+      <li><a href="{{ root }}{{ c.url | remove_first: '/' }}"{% if c.url == page.url %} aria-current="page"{% endif %}>{{ c.title }}</a></li>
+    {%- endfor %}</ol></details>
+  </nav>
+  <article class="reading">
+    <h1>{{ page.title }}</h1>
+    <p class="intro">{{ page.intro | default: page.description }}</p>
+    <div class="prose">{{ content }}</div>
+    {% if page.order %}{% assign p = page.order | minus: 1 %}{% assign n = page.order | plus: 1 -%}
+    {% assign before = chapters | where: "order", p | first %}{% assign after = chapters | where: "order", n | first -%}
+    <nav class="pager" aria-label="{{ t.pager }}">
+      {% if before %}<a class="button" rel="prev" href="{{ root }}{{ before.url | remove_first: '/' }}">{{ before.title }}</a>{% endif %}
+      {% if after %}<a class="button" rel="next" href="{{ root }}{{ after.url | remove_first: '/' }}">{{ after.title }}</a>{% endif %}
+    </nav>{% endif %}
+  </article>
+</div>

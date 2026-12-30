@@ -31,6 +31,17 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class MovedHandler(QuietHandler):
+    """The address before a custom domain: GitHub Pages answers 301 for every path of it."""
+
+    new_address = ""
+
+    def do_GET(self):
+        self.send_response(301)
+        self.send_header("Location", self.new_address + self.path)
+        self.end_headers()
+
+
 class BetaChannelTests(unittest.TestCase):
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp())
@@ -43,13 +54,16 @@ class BetaChannelTests(unittest.TestCase):
         }
         (self.dir / "gnupg").mkdir(mode=0o700)
         self.addCleanup(self.run_command, "gpgconf", "--kill", "all")
-        handler = functools.partial(QuietHandler, directory=str(self.site))
+        self.url = self.serve(functools.partial(QuietHandler, directory=str(self.site)))
+        self.env["FLATPAK_GPG_PRIVATE_KEY"] = self.new_key("Beta")
+
+    def serve(self, handler):
+        """Serve until the end of the test; the address."""
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        self.url = f"http://127.0.0.1:{server.server_port}"
-        self.env["FLATPAK_GPG_PRIVATE_KEY"] = self.new_key("Beta")
+        return f"http://127.0.0.1:{server.server_port}"
 
     def run_command(self, *command, check=True):
         result = subprocess.run(command, env=self.env, capture_output=True, text=True)
@@ -88,6 +102,18 @@ class BetaChannelTests(unittest.TestCase):
         return (pathlib.Path(location) / "files/bin/stesura").read_text()
 
     def test_an_installed_build_is_updated_to_the_new_one(self):
+        self.publish("1")
+        self.install()
+        self.assertEqual(self.installed_build(), "1")
+        self.publish("2")
+        self.update()
+        self.assertEqual(self.installed_build(), "2")
+
+    def test_an_installation_follows_the_channel_to_a_custom_domain(self):
+        """The link names the address of GitHub, which sends to the domain of the site."""
+        domain = self.url
+        moved = type("Moved", (MovedHandler,), {"new_address": domain})
+        self.url = self.serve(moved)
         self.publish("1")
         self.install()
         self.assertEqual(self.installed_build(), "1")

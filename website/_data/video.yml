@@ -1,0 +1,27 @@
+# The presentation video. While youtube_id is empty the page shows a still and says that the
+# video is coming. When the video is public, fill in the two values, for example:
+#   youtube_id: "dQw4w9WgXcQ"        (the part after watch?v= in its address)
+#   upload_date: "2027-01-15T18:00:00+01:00"
+youtube_id: ""
+upload_date: ""
+duration: PT10M22S
+title:
+  en: "Stesura: free novel writing software for Linux, a full tour"
+  it: "Stesura: scrivere romanzi su Linux, il giro completo (in inglese)"
+chapters:
+  - { at: 0, time: "0:00", en: "What is Stesura?", it: "Che cos'è Stesura" }
+  - { at: 29, time: "0:29", en: "First start", it: "Il primo avvio" }
+  - { at: 63, time: "1:03", en: "The library", it: "La libreria" }
+  - { at: 89, time: "1:29", en: "Writing", it: "Scrivere" }
+  - { at: 157, time: "2:37", en: "Finding your way", it: "Orientarsi nel libro" }
+  - { at: 199, time: "3:19", en: "Placeholders, notes and Darlings", it: "Segnaposto, note e Darlings" }
+  - { at: 238, time: "3:58", en: "Structure: corkboard and outline", it: "Struttura: bacheca e scaletta" }
+  - { at: 286, time: "4:46", en: "Focus Mode and night page", it: "Modalità concentrazione e pagina notturna" }
+  - { at: 314, time: "5:14", en: "Real pages and preview", it: "Pagine vere e anteprima" }
+  - { at: 347, time: "5:47", en: "Goals and writing sprints", it: "Obiettivi e sprint" }
+  - { at: 378, time: "6:18", en: "Snapshots, backups and open files", it: "Istantanee, backup e file aperti" }
+  - { at: 411, time: "6:51", en: "Optional features", it: "Funzionalità opzionali" }
+  - { at: 453, time: "7:33", en: "Screenplays", it: "Sceneggiature" }
+  - { at: 484, time: "8:04", en: "Pen names, covers and bound books", it: "Pseudonimi, copertine e libri rilegati" }
+  - { at: 520, time: "8:40", en: "Import and export", it: "Importare ed esportare" }
+  - { at: 571, time: "9:31", en: "Get the beta", it: "Scaricare la beta" }

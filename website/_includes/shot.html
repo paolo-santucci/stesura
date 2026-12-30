@@ -1,0 +1,15 @@
+{%- comment -%}
+A window of the application. name: a key of _data/images.json; alt; style: light (default), dark, or
+both, which follows the theme of the reader; eager: for the first picture of a page; sizes.
+{%- endcomment -%}
+{%- unless root -%}{%- capture root %}{% include root.html %}{% endcapture -%}{%- endunless -%}
+{%- assign i = site.data.images[include.name] -%}
+{%- assign style = include.style | default: 'light' -%}{%- if style == 'both' -%}{%- assign style = 'light' -%}{%- endif -%}
+{%- capture at %}{{ root }}assets/img/{{ page.lang }}/{{ include.name }}-{% endcapture -%}
+{%- if i.crop %}{% assign double = i.w | times: 2 -%}
+<figure class="window small" style="max-width:{{ i.w }}px"><img src="{{ at }}{{ style }}-{{ double }}.avif" width="{{ i.w }}" height="{{ i.h }}" alt="{{ include.alt | escape }}" loading="lazy" decoding="async"></figure>
+{%- else %}{%- assign sizes = include.sizes | default: '(max-width: 860px) 100vw, 760px' -%}
+<figure class="window{% if include.crop %} crop{% endif %}"{% if include.crop %} style="--focus:{{ include.crop }}"{% endif %}><picture>
+{%- if include.style == 'both' %}<source media="(prefers-color-scheme: dark)" data-theme="dark" srcset="{{ at }}dark-1120.avif 1120w, {{ at }}dark-2240.avif 2240w" sizes="{{ sizes }}">{% endif -%}
+<img src="{{ at }}{{ style }}-1120.avif" srcset="{{ at }}{{ style }}-1120.avif 1120w, {{ at }}{{ style }}-2240.avif 2240w" sizes="{{ sizes }}" width="{{ i.w }}" height="{{ i.h }}" alt="{{ include.alt | escape }}"{% if include.eager %} fetchpriority="high"{% else %} loading="lazy" decoding="async"{% endif %}></picture></figure>
+{%- endif -%}

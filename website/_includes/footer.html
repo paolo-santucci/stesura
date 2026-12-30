@@ -1,0 +1,11 @@
+<footer>
+  <div class="wide">
+    <p>{{ t.footer | replace: 'AUTHOR', '<a href="https://paolosantucci.com">Paolo Santucci</a>' }}<br>{{ t.no_tracking }}</p>
+    <nav aria-label="{{ t.links }}">
+      <a href="{{ site.repository_url }}">{{ t.source }}</a>
+      <a href="{{ site.repository_url }}/issues">{{ t.issues }}</a>
+      <a href="{{ site.repository_url }}/blob/main/LICENSE">{{ t.license }}</a>
+      <a href="{{ site.donate_url }}">{{ t.donate }}</a>
+    </nav>
+  </div>
+</footer>

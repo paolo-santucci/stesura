@@ -44,6 +44,20 @@ class FlatpakTests(unittest.TestCase):
     def module(self, name):
         return next(module for module in self.manifest["modules"] if module["name"] == name)
 
+    def test_the_site_and_the_beta_are_one_deployment(self):
+        """A Pages deployment replaces everything, so one job builds the site beside the beta."""
+        workflows = ROOT / ".github" / "workflows"
+        publishing = (workflows / "flatpak.yml").read_text()
+        on_push = publishing.partition("  push:\n")[2].partition("permissions:")[0]
+        self.assertIn("'website/**'", on_push)
+        job = publishing.partition("  publish-beta:\n")[2]
+        steps = ["website/build.sh site", " site/beta ", "actions/deploy-pages@"]
+        places = [job.find(step) for step in steps]
+        self.assertNotIn(-1, places)
+        self.assertEqual(places, sorted(places))
+        others = [path.name for path in workflows.glob("*.yml") if "deploy-pages" in path.read_text()]
+        self.assertEqual(others, ["flatpak.yml"])
+
     def test_typst_is_the_pinned_release_of_the_container(self):
         """Offline PDF export (FR-29): the compiler is in the bundle, checked and with its licence."""
         containerfile = (ROOT / "container" / "Containerfile").read_text()

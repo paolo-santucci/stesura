@@ -1,0 +1,2 @@
+{%- assign chapters = site.manual | where: "lang", page.lang | sort: "order" -%}
+<div class="boxed">{% for c in chapters %}<a class="row" href="{{ c.url | split: '/' | last }}/"><span><strong>{{ c.title }}</strong><small>{{ c.description }}</small></span></a>{% endfor %}</div>

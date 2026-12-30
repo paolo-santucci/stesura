@@ -1,0 +1,50 @@
+en:
+  locale: en_US
+  other_locale: it_IT
+  home: Home
+  manual: Manual
+  install: Install
+  home_path: /
+  manual_path: /manual/
+  install_path: /install/
+  skip: Skip to content
+  nav: Site
+  links: Links
+  contents: Manual contents
+  pager: Previous and next chapter
+  other_language: Questa pagina in italiano
+  theme: Switch between light and dark
+  copy: Copy
+  copied: Copied
+  source: Source code
+  issues: Report a problem
+  license: GPL 3.0 license
+  donate: Support Stesura
+  footer: Stesura is free software by AUTHOR.
+  no_tracking: This site sets no cookies and does not track you.
+  social_alt: "Stesura: write your book on Linux. A page of a novel in the application."
+it:
+  locale: it_IT
+  other_locale: en_US
+  home: Home
+  manual: Manuale
+  install: Installa
+  home_path: /it/
+  manual_path: /it/manuale/
+  install_path: /it/installa/
+  skip: Vai al contenuto
+  nav: Sito
+  links: Link
+  contents: Indice del manuale
+  pager: Capitolo precedente e successivo
+  other_language: This page in English
+  theme: Passa dal chiaro allo scuro
+  copy: Copia
+  copied: Copiato
+  source: Codice sorgente
+  issues: Segnala un problema
+  license: Licenza GPL 3.0
+  donate: Sostieni Stesura
+  footer: Stesura è software libero di AUTHOR.
+  no_tracking: Questo sito non usa cookie e non ti traccia.
+  social_alt: "Stesura: scrivi il tuo libro su Linux. Una pagina di un romanzo nell'applicazione."

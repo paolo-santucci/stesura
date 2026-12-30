@@ -103,18 +103,15 @@ fn add_actions(state: &Rc<Workspace>, id: Uuid, group: &gio::SimpleActionGroup) 
     }
 }
 
-/// Painting comes first once there is a painted cover (mockup 82).
+/// Painting comes first once there is a painted cover (mockup 82). While it is off, its
+/// entry stands in a section of its own, whose heading says why (COV-03).
 fn cover_entries(state: &Rc<Workspace>, id: Uuid, group: &gio::SimpleActionGroup) -> gio::Menu {
     let covers = state.library.book_covers(id).unwrap_or_default();
     let is_painted = covers.file(CoverChoice::Painted).is_some();
-    // Words that were not counted yet are looked at when the story is read.
-    let is_long_enough = state
-        .shelf
-        .words_of(id)
-        .is_none_or(|words| words >= MIN_WORDS);
+    let why_off = why_painting_is_off(state, id);
     let paint = group.lookup_action("paint-cover");
     if let Some(paint) = paint.and_downcast::<gio::SimpleAction>() {
-        paint.set_enabled(is_long_enough && !state.shelf.awaits_cover(id));
+        paint.set_enabled(why_off.is_none());
     }
     let choose = (gettext("Choose Picture…"), "book.choose-cover");
     let entries = if is_painted {
@@ -127,9 +124,26 @@ fn cover_entries(state: &Rc<Workspace>, id: Uuid, group: &gio::SimpleActionGroup
     };
     let menu = gio::Menu::new();
     for (label, action) in entries {
-        menu.append(Some(&label), Some(action));
+        if why_off.is_none() {
+            menu.append(Some(&label), Some(action));
+            continue;
+        }
+        let section = gio::Menu::new();
+        section.append(Some(&label), Some(action));
+        let heading = why_off.as_deref().filter(|_| action == "book.paint-cover");
+        menu.append_section(heading, &section);
     }
     menu
+}
+
+/// Why no cover of book `id` can be painted now; `None` when one can.
+fn why_painting_is_off(state: &Rc<Workspace>, id: Uuid) -> Option<String> {
+    if state.shelf.awaits_cover(id) {
+        return Some(gettext("A cover is being painted"));
+    }
+    // Words that were not counted yet are looked at when the story is read.
+    let words = state.shelf.words_of(id)?;
+    (words < MIN_WORDS).then(|| gettext("Needs a story of 1,000 words"))
 }
 
 fn take_file(state: &Rc<Workspace>, id: Uuid, path: &Path) -> bool {

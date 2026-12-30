@@ -7,7 +7,7 @@ use super::{FeatureDescriptor, Platform};
 pub(super) const DESCRIPTOR: FeatureDescriptor = FeatureDescriptor {
     id: "cards",
     label: "Corkboard",
-    description: "Chapters and sections as cards in the Structure view",
+    description: "Chapters and sections as cards, in the Structure view and beside the page",
     platforms: &[Platform::GnomeDesktop, Platform::Android],
     actions: &[],
 };

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:21+0000\n"
+"POT-Creation-Date: 2026-12-30 15:26+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -1046,8 +1046,10 @@ msgid "Corkboard"
 msgstr "Corkboard"
 
 #: src/ui/cards.rs
-msgid "Chapters and sections as cards in the Structure view"
-msgstr "Chapters and sections as cards in the Structure view"
+msgid ""
+"Chapters and sections as cards, in the Structure view and beside the page"
+msgstr ""
+"Chapters and sections as cards, in the Structure view and beside the page"
 
 #: src/ui/cards/board.rs
 msgid "Move to Loose Cards"
@@ -1156,10 +1158,6 @@ msgstr "Loose Cards"
 msgctxt "command"
 msgid "Go to Text"
 msgstr "Go to Text"
-
-#: src/ui/cards/side.rs src/ui/outline_list.rs
-msgid "What happens in this section?"
-msgstr "What happens in this section?"
 
 #: src/ui/chapter_actions.rs
 msgid "Chapter title"
@@ -3338,6 +3336,10 @@ msgid "{length} page"
 msgid_plural "{length} pages"
 msgstr[0] "{length} page"
 msgstr[1] "{length} pages"
+
+#: src/ui/outline_list.rs
+msgid "What happens in this section?"
+msgstr "What happens in this section?"
 
 #: src/ui/outline_list.rs
 msgctxt "the first words of a text"

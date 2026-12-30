@@ -3760,6 +3760,20 @@ Requirement IDs: PKG-02, ADR-01, FR-58, FR-68. Asked by the owner after a compar
 
 **Next step.** The owner's question to Circle and Flathub about AI-assisted projects; screenshots on real GNOME for the first release.
 
+## A shadow under the sheet of Light (2026-12-30)
+
+Requirement ID: UX-05. Asked by the owner: a shadow for the pages of the manuscript.
+
+**What changed.** Paper and Night had the shadow of `page.sheet-edge`; Light had only a line, so its sheet looked flat. Light now has the same shadow, `0 4px 30px`, with black at 12 %, and keeps the line. The value is one token of `PageTheme`, so the continuous view, the page views, Notes, Darlings and the preview all take it. High contrast still has the line in the whole ink and no shadow (bible 4.5). Bible 4.1 has the new value.
+
+**Why 12 %.** At the edge of the sheet the desk goes from 239 to 229 and is itself again after about 25 pixels. A screenshot of NEO that the owner sent has the same two values. The 45 % of Paper is meant for a dark desk.
+
+**Evidence.** Two unit tests failed before the change and pass after it: the edge of Light, and a shadow in each profile except in high contrast. Captures before and after in the development container (Xvfb, 1440 x 900, Cairo renderer, debug build): Light in the continuous view and in single pages show the shadow; Night and Paper keep the values they had. The gates of this change are in its pull request.
+
+**Mockup check.** Mockup 05 (Light), captured with `tests/capture_mockups.py --only 05` and compared by eye for the sheet alone: deviation wanted by the owner, the shadow; the picture has only the line. The rest of the screen was not compared again.
+
+**Limits.** Not seen on real GNOME, on Wayland or with the GL renderer.
+
 ## The chapter head stays over the first letter of a new chapter (2026-12-30)
 
 Requirement IDs: FR-20, FR-22, DOC-04, UX-17. Reported by the owner with a screenshot: in a new chapter the head went to the middle of the page, under the text, at the first letter.
@@ -3807,6 +3821,31 @@ Requirement IDs: COV-03. Asked by the owner, who found "Paint From the Text…" 
 **Limits.** Not tried on real GNOME or with Orca. The arrow keys skip an insensitive entry and the heading over it, so a screen reader may not read the reason.
 
 **Next step.** The owner decides whether the key gets a field in Preferences before the first painting.
+
+## The cards beside the page have letters and room (2026-12-30)
+
+Requirement IDs: OUT-08, UX-14, OPT-01. Owner requests of 30 December 2026, with a capture of NEO: the cards of the chapter and its sections in the right pane; then more space between them, and no text on the lower edge of a card.
+
+**Owner decision.** The cards stay with the Corkboard switch, off in a new library, as in NEO. The owner had not found them, so the line under the switch now says "Chapters and sections as cards, in the Structure view and beside the page".
+
+**Changes.**
+- The card of a section in MARGIN is named "Section A" with and without text. Its first words stand in the place of a sketch, as on the Corkboard.
+- Cards are 12 px apart with 12 px inside on every side (6 px, and 6 and 10 px, before), and the sketch is 3 px under the name. A card grows with the words in place of a sketch: a prompt on two lines was cut at the edge.
+- Defect found by the capture: the rules of these cards were in the stylesheet that waits for the first view that is not the Manuscript. A book opened on its page showed them without padding and without the outline of the caret's section until the author changed view. `cards::side_rules` is now part of the stylesheet of the page.
+
+**Red, then green.** The new part of the cards smoke failed three times before the changes: on the name of the card, on "28 px of words in 20 px", and on "0 px under the words" with the rules missing.
+
+**Mockup check.** `tests/capture_mockups.py`, screen 05 with the Corkboard on (a local wrapper added the module), 1440 x 900, light style, Xvfb, compared by eye, with and without sketches.
+
+| Mockup | Result | Detail |
+|---|---|---|
+| 01 | CANON GAP | Letters in place of the titles of the sections, and more space than drawn, between the cards and inside them. Owner requests, 2026-12-30 (bible 6.3) |
+
+**Not run.** Orca, real GNOME on Wayland, Flatpak. CI is on the pull request.
+
+**Next step.** The owner's review.
+
+**Diagnostica GitHub.** 2026-12-30, started by the owner's request. Base verified: `7454805`. Publishing: branch `claude/project-thread-yhjt4x` and a draft pull request; the merge waits for the owner.
 
 ## No words for a missing chapter title (2026-12-30)
 

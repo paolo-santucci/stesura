@@ -20,7 +20,7 @@ The owner-approved visual reference for the interface, rendered on 2026-12-24 fr
 | `02-manuscript-dimmed-while-typing.png` | Periphery dimmed while typing | UX-15 | Built; check in 6A |
 | `03-manuscript-panes-closed.png` | Both panes closed, status on the desk | UX-16 | Built; check in 6A |
 | `04-manuscript-night-sentence-focus.png` | Night page profile with sentence focus | UX-05, EDT-08 | Night profile 13; sentence focus 14 |
-| `05-manuscript-light.png` | Light page profile | UX-05 | 13 |
+| `05-manuscript-light.png` | Light page profile. The sheet now also has a soft shadow (owner, 2026-12-30); the picture has only the line | UX-05 | 13 |
 | `06-book-pane-add-menu.png` | Split button "New Chapter" with the menu of the other page kinds | DOC-04, UX-14 | 13 |
 | `07-page-added-with-undo.png` | A page placed by the app, with the Undo toast | DOC-04, UX-08 | 13 |
 | `08-book-pane-row-menu.png` | Chapter row menu | DOC-05, DOC-04, NOT-04, EXP-02 | Rename, Move Up, Move Down 6A; Move to Darlings 7; Page Kind… 13; Export Chapter… 15 |

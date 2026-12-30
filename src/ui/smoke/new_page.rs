@@ -4,9 +4,9 @@
 //! Every way of making a chapter is driven in the real window. Nothing is
 //! printed, so the golden output does not change; a failed check panics.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::gio;
@@ -21,6 +21,10 @@ use crate::ui::book_editor::BookEditor;
 
 /// Time for the page to settle: GTK lays the text out in the background.
 const SETTLE: Duration = Duration::from_millis(400);
+/// How long the end of a long text can take to come on screen.
+const END_WAIT: Duration = Duration::from_secs(20);
+/// How late a frame comes on a busy computer: more than a third of `motion.page`.
+const LATE: Duration = Duration::from_millis(200);
 
 /// Runs the scenarios.
 ///
@@ -45,6 +49,7 @@ pub(super) fn run_all() {
         stays_still_under_the_first_letter(&app, first);
     }
     glides_to_the_page(&app, &long);
+    glides_through_a_late_frame(&app, &long);
     leaves_in_the_middle_of_a_scroll(&app, &long);
     assert_no_toolkit_warnings();
 }
@@ -72,6 +77,35 @@ fn glides_to_the_page(app: &adw::Application, first: &str) {
     let sheet = editor.view().sheet_rect_of(1).expect("a sheet");
     let above = sheet.top - f64::from(editor.view().visible_rect().y());
     assert!(above.abs() < 60.0, "typing brings the page: {above} px off");
+    drop(editor);
+    rig.finish();
+}
+
+/// A frame that comes late, as on a busy computer, makes the glide longer and not
+/// its next step: the author never sees the page jump.
+fn glides_through_a_late_frame(app: &adw::Application, first: &str) {
+    let rig = Rig::new(app);
+    let (editor, _) = rig.open(&[first]);
+    go_to_the_end(&editor);
+    let scroll = editor.surface().scroll();
+    let is_late = Rc::new(Cell::new(false));
+    let seen = is_late.clone();
+    let before = scroll.value();
+    let handler = scroll.connect_value_changed(move |scroll| {
+        if scroll.value() > before + 1.0 && !seen.replace(true) {
+            std::thread::sleep(LATE);
+        }
+    });
+    let way = scroll_values(&editor, || act(&rig.window, "new-chapter"));
+    scroll.disconnect(handler);
+    assert!(is_late.get(), "a frame came late");
+    assert_new_page(&editor, 1, "a glide with a late frame");
+    assert_glide(&way, "a late frame");
+    let whole = way[way.len() - 1] - way[0];
+    assert!(
+        way.windows(2).all(|pair| pair[1] - pair[0] < whole * 0.2),
+        "a late frame: no step is a jump: {way:?}"
+    );
     drop(editor);
     rig.finish();
 }
@@ -179,19 +213,34 @@ fn stays_still_under_the_first_letter(app: &adw::Application, first: &str) {
 
 /// Puts the caret at the end of the book and waits until the page rests there, which
 /// takes a busy computer a while in a long text.
+///
+/// # Panics
+/// When the end does not come on screen.
 fn go_to_the_end(editor: &BookEditor) {
-    let scroll = editor.surface().scroll();
-    place_caret(editor, editor.view().buffer().char_count());
-    let mut before = -1.0;
-    // Each turn scrolls as far as the text is laid out, until a turn adds nothing.
-    while (scroll.value() - before).abs() > 0.5 {
-        before = scroll.value();
+    let (view, scroll) = (editor.view(), editor.surface().scroll());
+    place_caret(editor, view.buffer().char_count());
+    let started = Instant::now();
+    let mut before = None;
+    // Each turn scrolls as far as the text is laid out, until a turn adds nothing. The
+    // scroll also rests while GTK has had no time to lay out more: then the last line
+    // is not on screen.
+    loop {
         editor.surface().reveal_caret();
         run_loop_for(SETTLE);
+        let place = (scroll.value(), scroll.upper());
+        let end = view.iter_location(&view.buffer().end_iter());
+        let shown = view.visible_rect();
+        let is_shown = end.y() >= shown.y() && end.y() + end.height() <= shown.y() + shown.height();
+        if is_shown && before == Some(place) {
+            return;
+        }
+        assert!(started.elapsed() < END_WAIT, "the end comes on screen");
+        before = Some(place);
     }
 }
 
-/// The scroll before `command` and at each change after it, until it is over.
+/// The scroll before `command` and at each change after it, until it is over: a busy
+/// computer takes longer.
 pub(super) fn scroll_values(editor: &BookEditor, command: impl FnOnce()) -> Vec<f64> {
     let scroll = editor.surface().scroll();
     let values = Rc::new(RefCell::new(vec![scroll.value()]));
@@ -201,6 +250,11 @@ pub(super) fn scroll_values(editor: &BookEditor, command: impl FnOnce()) -> Vec<
     });
     command();
     run_loop_for(Duration::from_millis(900));
+    let mut seen = 0;
+    while values.borrow().len() > seen {
+        seen = values.borrow().len();
+        run_loop_for(SETTLE);
+    }
     scroll.disconnect(handler);
     let values = values.borrow().clone();
     values

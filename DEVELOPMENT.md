@@ -3935,3 +3935,24 @@ Requirement IDs: PKG-07, UX-10. Asked by the owner: a page for Stesura on GitHub
 **The video.** The owner approved the site and gave the address of the video, https://youtu.be/QNfTZOdh_K8. Its date in the structured data, 2026-12-30, is the day the address was given: the page on YouTube could not be read from the container.
 
 **Next step.** The owner sets the domain; then the home page in AppStream and in the `.flatpakref` can become the site.
+
+## A late frame no longer makes the way to a new chapter jump (2026-12-30)
+
+Requirement IDs: DOC-04, UX-17, PAG-01. Found by a failed Flatpak smoke of PR #113 (`new_page.rs`, "starts and stops at rest"); the owner asked for the fix on 2026-12-30.
+
+**Cause.** The glide of `motion.page` was an animation of libadwaita, which follows the clock of the computer. After a frame that came late it made up for the time lost: with a frame 200 ms late one step covered 45 % of the way.
+
+**Change.** The glide in `page_glide.rs` counts its own time. The animation of libadwaita stays, to ask for the frames and to stop, so the editor still has no tick callback (M6D-19). The time starts at the first frame, and one frame takes the glide on by 50 ms at most, so no step is longer than about a sixth of the way. Down to 20 frames a second the glide still lasts 500 ms; below that it lasts longer, and after 5 s it goes to its place at once (bible 7). The easing, the turned-off animations, the keys, the wheel and a page that leaves the screen work as before.
+
+**A second defect, in the smoke only.** `go_to_the_end` took the page as at rest while GTK had not laid out the rest of the text, so on a busy computer the check measured the scroll of the preparation too. It now waits until the last line is on screen and the height of the text is steady. `scroll_values` waits until the scroll is over instead of a fixed time.
+
+**Red, then green.** The new scenario `glides_through_a_late_frame` holds one frame for 200 ms and asks for no step over 20 % of the way. It failed before the change. Under load (12 copies at once on 4 processors, twice):
+
+| Check | Before | Corrected smoke, old glide | Both changes |
+|---|---|---|---|
+| The glide as it comes | 15 of 24 failed | 0 of 24 | 0 of 24 |
+| The glide with a late frame | 24 of 24 failed | 24 of 24 | 0 of 24 |
+
+**Mockup check.** Not made: no screen changes, only the time of a movement.
+
+**Limits.** Measured by positions under Xvfb, not watched on real GNOME. The 50 ms are assumed. With animations turned off the page still comes in one step: seen in a trial run, not kept as a test.

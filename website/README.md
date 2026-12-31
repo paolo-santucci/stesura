@@ -19,7 +19,11 @@ A merge to `main` publishes it, together with the beta: see [docs/BETA.md](../do
 
 ## Change the video
 
-The identifier of the video on YouTube, its date and its chapters are in `_data/video.yml`, and its thumbnail is `assets/img/video.jpg`. Without an identifier the page shows a still and says that the video is coming. YouTube is contacted only when a reader presses play.
+The identifier of the video on YouTube, its date and its chapters are in `_data/video.yml`, and its thumbnail, which the page shows before it plays, is `assets/img/video.jpg`. Without an identifier the page shows a still and says that the video is coming. YouTube is contacted only when a reader presses play.
+
+## The language of a reader
+
+Only the bare address `/` looks at the language: a small script in `_includes/head.html` sends a reader to `/it/` when Italian comes before English in the browser, or when they chose it with the button of the header. Every other address opens as it is written, and so does a link followed inside the site. Without JavaScript, and for a search engine that reads in English, `/` is the English page.
 
 ## Where things are
 

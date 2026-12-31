@@ -9,6 +9,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script>try{var s=localStorage.getItem("theme");if(s)document.documentElement.dataset.theme=s}catch(e){}</script>
+{% if page.ref == "home" and page.lang == "en" -%}
+{%- comment -%} The bare address opens in the reader's language: the one they chose, or the first of
+their browser that the site speaks. A link followed inside the site is a choice, and stays. {%- endcomment -%}
+<script>(function(){var l=null;try{l=localStorage.getItem("lang")}catch(e){}
+if(document.referrer.indexOf(location.origin+"/")===0)return;
+if(!l)l=(navigator.languages||[navigator.language]).map(function(x){return x.slice(0,2).toLowerCase()}).filter(function(x){return x==="en"||x==="it"})[0];
+if(l==="it")location.replace("{% include root.html %}{{ other.url | remove_first: '/' }}"+location.search+location.hash)})()</script>
+{% endif -%}
 <title>{{ headline | escape }}</title>
 <meta name="description" content="{{ page.description | escape }}">
 {% if page.ref -%}

@@ -2,7 +2,9 @@
 
 The beta is a signed Flatpak repository on GitHub Pages, installed from one fixed link:
 
-<https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref>
+<https://github.com/paolo-santucci/stesura/releases/download/beta/stesura-beta.flatpakref>
+
+The file is in a release of GitHub because GitHub counts the downloads there and not on Pages. The first address of the file, <https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref>, still works and is not counted.
 
 It is a test channel, not a release. The branch of the application in it is `beta`.
 
@@ -10,7 +12,21 @@ It is a test channel, not a release. The branch of the application in it is `bet
 
 After a merge to `main` that changes the bundle, the workflow `Stesura Flatpak` builds and tests the bundle (job `sandbox`). Only when that passes, the job `publish-beta` signs the same bundle and replaces the published one with it (`flatpak/publish-beta.sh`). To publish without a merge, start the workflow by hand on `main`: `gh workflow run flatpak.yml --ref main`.
 
-The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. When merges follow each other closely, the run in progress finishes and publishes, and of those that wait only the newest runs. GitHub Pages may serve the previous build for some minutes after a publication.
+The channel holds the newest build only, so its size does not grow with the number of builds. An installation compares its build with the one published and takes the new one, whatever build it has. The job `beta-link` then puts the installation file in the release `beta`. The file is the same for every build, and is replaced only when its content changes, because GitHub starts the count of a replaced file again.
+
+When merges follow each other closely, the run in progress finishes and publishes, and of those that wait only the newest runs. GitHub Pages may serve the previous build for some minutes after a publication.
+
+## How many downloads
+
+The workflow `Beta downloads` (`.github/workflows/beta-downloads.yml`) runs once a day and adds a row to [`downloads.csv`](https://github.com/paolo-santucci/stesura/blob/beta-downloads/downloads.csv) on the branch `beta-downloads`: the date, the total so far, the file and the number GitHub gives for it. The total goes on when the file is replaced. Downloads between the last row and the replacement are lost.
+
+It counts downloads, not people and not installations: someone who downloads twice counts twice, `flatpak install --from` counts as a download, and automatic visitors may be in the number too. Updates are not counted. The present number, without waiting for the row of the day:
+
+```sh
+gh api repos/paolo-santucci/stesura/releases/tags/beta --jq '.assets[] | [.name, .download_count] | @tsv'
+```
+
+Do not delete the release `beta` or its tag: the link is in them.
 
 ## Beside the site of Stesura
 

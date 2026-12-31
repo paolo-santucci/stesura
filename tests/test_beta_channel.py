@@ -88,10 +88,10 @@ class BetaChannelTests(unittest.TestCase):
         shutil.rmtree(self.site, ignore_errors=True)
         self.run_command("sh", ROOT / "flatpak/publish-beta.sh", bundle, self.site, self.url)
 
-    def install(self):
+    def install(self, address=None):
         self.run_command(
             "flatpak", "install", "--user", "-y", "--no-deps", "--from",
-            f"{self.url}/stesura-beta.flatpakref",
+            f"{address or self.url}/stesura-beta.flatpakref",
         )
 
     def update(self, check=True):
@@ -120,6 +120,20 @@ class BetaChannelTests(unittest.TestCase):
         self.publish("2")
         self.update()
         self.assertEqual(self.installed_build(), "2")
+
+    def test_the_link_may_be_a_redirect_to_the_file(self):
+        """A release of GitHub answers with the address of its storage."""
+        self.publish("1")
+        release = type("Release", (MovedHandler,), {"new_address": self.url})
+        self.install(self.serve(release))
+        self.assertEqual(self.installed_build(), "1")
+
+    def test_the_file_of_the_link_does_not_change_with_a_build(self):
+        """The release keeps its file, and the count of its downloads goes on."""
+        self.publish("1")
+        first = (self.site / "stesura-beta.flatpakref").read_bytes()
+        self.publish("2")
+        self.assertEqual((self.site / "stesura-beta.flatpakref").read_bytes(), first)
 
     def test_a_build_signed_with_another_key_is_refused(self):
         self.publish("1")

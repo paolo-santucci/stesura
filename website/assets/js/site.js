@@ -28,6 +28,11 @@ themeButton.addEventListener("click", () => {
 addEventListener("storage", (event) => { if (event.key === "theme") setTheme(event.newValue); });
 applyTheme();
 
+/* Language: the button of the header is a choice, and the bare address remembers it. */
+document.querySelector(".header-end a[hreflang]")?.addEventListener("click", (event) => {
+  try { localStorage.setItem("lang", event.currentTarget.hreflang); } catch { /* Storage is blocked. */ }
+});
+
 /* Manual: the list of chapters starts closed when it sits above the text. */
 const contents = document.querySelector(".sidebar details");
 if (contents && matchMedia("(max-width: 960px)").matches) contents.open = false;

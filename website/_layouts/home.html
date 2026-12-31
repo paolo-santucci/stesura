@@ -20,14 +20,14 @@ layout: default
   <p class="text">{{ h.video.text }}</p>
   <div class="video">
     <div class="player"{% if v.youtube_id != "" %} data-id="{{ v.youtube_id }}" data-title="{{ v.title[page.lang] | escape }}" data-lang="{{ page.lang }}"{% endif %}>
-      <img src="{{ root }}assets/img/{{ page.lang }}/library-light-1120.avif" width="1120" height="630" alt="" loading="lazy" decoding="async">
-      {% if v.youtube_id != "" %}<a class="play" href="https://www.youtube.com/watch?v={{ v.youtube_id }}" aria-label="{{ h.video.play }}"></a>{% else %}<p class="soon">{{ h.video.soon }}</p>{% endif %}
+      <img src="{{ root }}assets/img/video.jpg" width="1280" height="720" alt="" decoding="async">
+      {% if v.youtube_id != "" %}<a class="play" href="https://www.youtube.com/watch?v={{ v.youtube_id }}"><span>{{ h.video.play }}</span></a>{% else %}<p class="soon">{{ h.video.soon }}</p>{% endif %}
     </div>
     <div class="chapters"><ol tabindex="0" aria-label="{{ h.video.chapters }}">{% for c in v.chapters %}
       <li>{% if v.youtube_id != "" %}<a href="https://www.youtube.com/watch?v={{ v.youtube_id }}&amp;t={{ c.at }}s" data-at="{{ c.at }}"><time>{{ c.time }}</time> {{ c[page.lang] }}</a>{% else %}<span><time>{{ c.time }}</time> {{ c[page.lang] }}</span>{% endif %}</li>
     {%- endfor %}</ol></div>
   </div>
-  {% if v.youtube_id != "" %}<p class="privacy">{{ h.video.privacy }}</p>{% endif %}
+  {% if v.youtube_id != "" %}<p class="privacy">{{ h.video.privacy }} <a href="https://www.youtube.com/watch?v={{ v.youtube_id }}">{{ h.video.youtube }}</a></p>{% endif %}
 </section>
 
 <section class="desk" id="enter">

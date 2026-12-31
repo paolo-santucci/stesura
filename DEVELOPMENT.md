@@ -3956,3 +3956,17 @@ Requirement IDs: DOC-04, UX-17, PAG-01. Found by a failed Flatpak smoke of PR #1
 **Mockup check.** Not made: no screen changes, only the time of a movement.
 
 **Limits.** Measured by positions under Xvfb, not watched on real GNOME. The 50 ms are assumed. With animations turned off the page still comes in one step: seen in a trial run, not kept as a test.
+
+## The site opens in the reader's language, and the video looks like one (2026-12-31)
+
+Requirement IDs: UX-10. Asked by the owner on 2026-12-30: "I do not see the video of the site" and "can you land the user on the version in their language?"
+
+**The video.** No fault was found in the player. YouTube answers for the video (oEmbed 200, so it is public and may be embedded), and in Chromium, also as an iPhone, a press on play loads the player with the title and the length of the video. Before that press the page showed a screenshot of the library with a bare round button, much like the screenshots around it. That this is why the owner did not see it is an assumption. The page now shows the thumbnail of the video, a button with the words "Play the video", and a link to YouTube below it. The length in the structured data is 10:24, as YouTube says.
+
+**The language.** This replaces "nobody is redirected" of 2026-12-30. Only the bare address `/` looks at the language: it goes to `/it/` when Italian comes before English in the browser, or when the reader chose it with the button of the header, which is remembered in the browser. All other addresses, and links followed inside the site, open as written. Canonical and `hreflang` links are unchanged, and `/` stays `x-default`.
+
+**Evidence.** `website/build.sh`: 33 pages, 904 links, no problem. Eleven cases of language, choice and direct address in Chromium, and the page without JavaScript. The section of the video was looked at on a phone and a desktop size, light and dark.
+
+**Mockup check.** Not applicable: no screen of the application changed.
+
+**Limits.** The film itself was not seen moving: the container does not reach the servers of the video. Not tried in Safari.

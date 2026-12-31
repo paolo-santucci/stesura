@@ -8,12 +8,12 @@ The site, with the manual in English and Italian, is at <https://stesura.paolosa
 
 ## Download the beta
 
-**[Download Stesura Beta](https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref)** (Linux, x86_64, Flatpak): always the latest build of `main`.
+**[Download Stesura Beta](https://github.com/paolo-santucci/stesura/releases/download/beta/stesura-beta.flatpakref)** (Linux, x86_64, Flatpak): always the latest build of `main`.
 
 Open the file with GNOME Software, or install from a terminal:
 
 ```sh
-flatpak install --user --from https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref
+flatpak install --user --from https://github.com/paolo-santucci/stesura/releases/download/beta/stesura-beta.flatpakref
 ```
 
 New builds arrive as ordinary Flatpak updates, through GNOME Software or `flatpak update`. This is a test build, not a release: keep a copy of anything you write in it. How the beta is published, and how to move to it from an older test build, is in [docs/BETA.md](docs/BETA.md).

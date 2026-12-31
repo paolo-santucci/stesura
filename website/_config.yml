@@ -12,8 +12,8 @@ author:
 
 repository_url: https://github.com/paolo-santucci/stesura
 donate_url: https://ko-fi.com/paolosantucci
-# The address of GitHub, not of the domain: it works before and after the domain is set.
-beta_url: https://paolo-santucci.github.io/stesura/beta/stesura-beta.flatpakref
+# In a release of GitHub, which counts the downloads (docs/BETA.md).
+beta_url: https://github.com/paolo-santucci/stesura/releases/download/beta/stesura-beta.flatpakref
 
 languages: [en, it]
 

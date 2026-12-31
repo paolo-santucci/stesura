@@ -15,6 +15,7 @@ on:
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
       - 'tests/test_beta_channel.py'
+      - 'tests/test_beta_downloads.py'
       - '.github/workflows/flatpak.yml'
   push:
     branches: [main]
@@ -30,6 +31,7 @@ on:
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
       - 'tests/test_beta_channel.py'
+      - 'tests/test_beta_downloads.py'
       - '.github/workflows/flatpak.yml'
       # The site goes out with the beta, in the same deployment.
       - 'website/**'
@@ -47,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Manifest contract
         run: python3 tests/test_flatpak.py
+      - name: Count of the beta's downloads
+        run: python3 tests/test_beta_downloads.py
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -132,6 +136,11 @@ jobs:
         run: |
           (cd bundle && sha256sum -c stesura-development.flatpak.sha256)
           sh flatpak/publish-beta.sh bundle/stesura-development.flatpak site/beta https://paolo-santucci.github.io/stesura/beta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stesura-beta-link
+          path: site/beta/stesura-beta.flatpakref
+          if-no-files-found: error
       # A deployment replaces everything on Pages: the site and the beta go out together,
       # and nothing else of this repository may deploy there.
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
@@ -139,3 +148,31 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+  # The installation file, where GitHub counts its downloads. A job of its own, so that the
+  # tools that build the site and the channel never hold a token that writes here.
+  beta-link:
+    needs: publish-beta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stesura-beta-link
+          path: link
+      - name: Release of the link
+        run: |
+          gh release view beta > /dev/null || gh release create beta --prerelease --target "$GITHUB_SHA" --title "Stesura Beta" --notes-file flatpak/beta-release.md
+      # A replaced file starts its count again, so an equal one stays.
+      - name: Installation file
+        run: |
+          file=link/stesura-beta.flatpakref
+          digest="sha256:$(sha256sum "$file" | cut -d ' ' -f 1)"
+          published=$(gh api "repos/$GH_REPO/releases/tags/beta" --jq '.assets[] | select(.name == "stesura-beta.flatpakref") | .digest')
+          echo "published ${published:-none}, built $digest"
+          test "$published" = "$digest" || gh release upload beta "$file" --clobber

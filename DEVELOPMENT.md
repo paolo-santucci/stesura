@@ -3956,3 +3956,19 @@ Requirement IDs: DOC-04, UX-17, PAG-01. Found by a failed Flatpak smoke of PR #1
 **Mockup check.** Not made: no screen changes, only the time of a movement.
 
 **Limits.** Measured by positions under Xvfb, not watched on real GNOME. The 50 ms are assumed. With animations turned off the page still comes in one step: seen in a trial run, not kept as a test.
+
+## The downloads of the beta are counted (2026-12-31)
+
+Requirement IDs: PKG-07. Asked by the owner: how many people download the beta. GitHub Pages does not say; a release of GitHub counts the downloads of each file.
+
+**What changed.** The installation file is now in the release `beta`, put there by the new job `beta-link` of `flatpak.yml` after the channel is published. The README, the release and the site (`beta_url`) give that address. The signed repository and its updates stay on Pages, and so does the first address of the file, which is not counted. The job compares the digest GitHub gives with that of the new file and leaves an equal file alone, because a replaced file starts its count again. The workflow `beta-downloads.yml` adds the count of the day to `downloads.csv` on the branch `beta-downloads`, with a total that goes on after a replacement. [docs/BETA.md](docs/BETA.md) says what the number means.
+
+**Decisions assumed** (reversible). The counts are on a branch of their own, because `main` takes only pull requests. The release is a prerelease, and its tag marks the link, not a build.
+
+**Evidence.** Development container, synthetic data. `tests/test_beta_channel.py`: an installation works when the link redirects to the file, as GitHub does, and the file is the same for two builds. `tests/test_beta_downloads.py`: a row for each day, and the total after a replaced file.
+
+**Mockup check.** Not applicable: no screen changed.
+
+**Limits.** The release, its link and the daily row can be seen only after the merge. The number is of downloads, not of people or installations. Earlier downloads were not counted.
+
+**Next step.** The owner puts the new address in the description of the video.

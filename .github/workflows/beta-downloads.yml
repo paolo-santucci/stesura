@@ -1,0 +1,41 @@
+name: Beta downloads
+# Once a day, writes how many times the installation file of the beta was downloaded to
+# downloads.csv on the branch beta-downloads, because GitHub shows only the present number.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: beta-downloads
+jobs:
+  count:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Branch of the counts
+        run: |
+          if git ls-remote --exit-code --heads origin beta-downloads; then
+            git fetch origin beta-downloads
+            git worktree add counts -B beta-downloads FETCH_HEAD
+          else
+            git worktree add --orphan -b beta-downloads counts
+          fi
+      - name: Count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/beta" > release.json
+          python3 flatpak/count-downloads.py counts/downloads.csv "$(date -u +%F)" < release.json
+          tail -n 5 counts/downloads.csv
+      - name: Save
+        working-directory: counts
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add downloads.csv
+          git commit -m "Count the downloads of the beta"
+          git push origin beta-downloads

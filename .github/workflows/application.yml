@@ -332,7 +332,7 @@ jobs:
   # The shell without any optional module ("none") and with each one alone, as an author
   # who has it switched on or off meets it (R-17). The fixture build also runs the recovery
   # flows, which need a staged pending save. A smoke waits much more than it computes, so
-  # four of them share a machine: a job for each would queue for machines instead.
+  # three or four of them share a machine: a job for each would queue for machines instead.
   # A new module goes in the shortest group; tests/test_packaging.py asks for it.
   smoke:
     needs: changes
@@ -346,8 +346,9 @@ jobs:
         builds:
           - none alignment-fonts cards chapter-notes
           - fixture covers focus-mode footnotes
-          - goals litrpg more-exports page-views
-          - pen-names poetry read-aloud screenplay vim-keys
+          - goals litrpg more-exports
+          - page-views pen-names poetry
+          - read-aloud screenplay vim-keys
     steps:
       - *checkout
       - *native-dependencies
@@ -360,12 +361,15 @@ jobs:
           key: cargo-1-smoke-${{ strategy.job-index }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - *typst
       - *keep-crashes
-      - name: Build
-        run: sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" ${{ matrix.builds }}
-      # The keyboard script gives each of its parts 60 s.
+      # Each run starts when its own build is there, while the next one builds. That keeps
+      # the runs apart: together they would reach the heavy exports at the same moment and
+      # pass the limit of a wait. "nice" lets a run go before a build. The keyboard script
+      # gives each of its parts 60 s.
       - name: Application and keyboard smokes
+        shell: bash
         run: |
           for build in ${{ matrix.builds }}; do
+            nice -n 19 sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" "$build" >&2
             echo "sh tests/module_smoke.sh run '$RUNNER_TEMP/smoke' $build"
           done | sh tests/together.sh
       - *show-crashes

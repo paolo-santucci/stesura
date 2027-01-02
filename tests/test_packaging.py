@@ -491,9 +491,10 @@ SHIPPED_FEATURES = re.search(
 ).group(1)
 # What the smokes of a module need, built by tests/module_smoke.sh; tests/test_ci_scripts.py
 # has the rules of the script.
-SMOKE_BUILD = 'sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" ${{ matrix.builds }}'
+SMOKE_BUILD = 'nice -n 19 sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" "$build" >&2'
 SMOKE_RUNS = [
     "for build in ${{ matrix.builds }}; do",
+    SMOKE_BUILD,
     """echo "sh tests/module_smoke.sh run '$RUNNER_TEMP/smoke' $build\"""",
     "done | sh tests/together.sh",
 ]
@@ -579,8 +580,10 @@ def module_smoke_violations(workflow):
         if not (ROOT / f"tests/golden/{golden}.txt").is_file():
             found.append(f"module smokes: tests/golden/{golden}.txt does not exist")
     job = workflow_jobs(workflow).get("smoke", "")
-    found += gate_violations(job, "module builds", [SMOKE_BUILD])
     found += gate_violations(job, "module smokes", SMOKE_RUNS)
+    # It stops at the first failure, also of a build on the left of the bar.
+    if not all("        shell: bash\n" in step for step in steps_running(job, SMOKE_RUNS[-1])):
+        found.append("module smokes: a build may fail unseen")
     return found
 
 
@@ -845,7 +848,10 @@ class ApplicationWorkflowTests(unittest.TestCase):
 
     def test_module_smokes_that_are_not_made_are_rejected(self):
         found = self.violations_after(SMOKE_BUILD, "true")
-        self.assertIn("module builds: no step runs", found)
+        self.assertIn("module smokes: lacks nice", found)
+        name = "      - name: Application and keyboard smokes\n"
+        found = self.violations_after(name + "        shell: bash\n", name)
+        self.assertIn("module smokes: a build may fail unseen", found)
         found = self.violations_after("done | sh tests/together.sh", "done")
         self.assertIn("module smokes: no step runs", found)
         found = self.violations_after("done | sh tests/together.sh", "done | sh tests/together.sh || true")

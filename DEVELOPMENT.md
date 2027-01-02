@@ -3996,9 +3996,10 @@ Requirement IDs: CI-01, R-17.
 **Cause.** An application smoke takes about 122 s and computes for about 62 s of them (measured in the development container, 4 cores). Four builds with both smokes each, at the same time, took 182 s there, and all passed.
 
 **Changes.** No check is removed.
-- `smoke` is one job on four machines, in place of 16 jobs. Each machine builds four or five variants and runs their smokes at the same time.
+- `smoke` is one job on five machines, in place of 17 jobs. Each machine has three or four variants. A run starts when its own build is there, beside the next build and the other runs.
 - `tests/together.sh` runs commands side by side and fails when any fails. `tests/module_smoke.sh` builds and runs one variant. `tests/test_ci_scripts.py` covers both with stand-ins for the programs; it found that a last line without a newline was left out.
 - `lint` runs the Italian smoke while Clippy checks the modules. `release-keys` runs the keyboard smoke beside the reference tasks, and takes the long book from `release`.
 - The Flatpak workflow runs the English and the Italian sandbox smoke at the same time.
 - `.github/crash-trace.sh` reads from the kernel which program crashed, because a machine now has several. Tried with a program that crashes.
+- **A first version failed.** It built four or five variants first and started their runs together ([run](https://github.com/paolo-santucci/stesura/actions/runs/53262021617), 3b8e89a). Four of the 17 runs passed the 5 s limit of the wait for the paperback, which composes two books: all had reached it at the same moment. The limit is unchanged; the runs are now spaced by their builds.
 - The contract tests require each module of the bundle, the fixture build and the shell without modules in exactly one group, and each module in the Clippy list, which nothing required before.

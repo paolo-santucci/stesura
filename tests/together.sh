@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the commands of standard input at the same time, one on each line, and waits for
-# all of them. Fails when any of them fails.
+# all of them. Fails when any of them fails. Each starts when its line arrives, so the
+# writer decides how far apart they are.
 #
 # For commands that wait more than they compute, such as the smoke runs: one machine
 # does in the time of the longest what would else take a machine for each. The output

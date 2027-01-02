@@ -45,6 +45,21 @@ class TogetherTests(unittest.TestCase):
         done = together("cat\necho second\n")
         self.assertIn("::group::echo second\nsecond\n", done.stdout)
 
+    def test_each_starts_when_its_line_arrives(self):
+        done = subprocess.Popen(
+            ["sh", TOGETHER], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            first = pathlib.Path(folder) / "first"
+            done.stdin.write(f"touch '{first}'\n")
+            done.stdin.flush()
+            deadline = time.monotonic() + 5
+            while not first.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(first.exists(), "the first waits for the whole list")
+            done.communicate("true\n")
+        self.assertEqual(done.returncode, 0)
+
     def test_they_run_at_the_same_time(self):
         start = time.monotonic()
         self.assertEqual(together("sleep 1\n" * 4).returncode, 0)
@@ -94,7 +109,8 @@ class ModuleSmokeTests(unittest.TestCase):
         )
 
     def built(self):
-        self.assertEqual(self.smoke("build", self.binaries, "none", "poetry").returncode, 0)
+        for name in ("none", "poetry"):
+            self.assertEqual(self.smoke("build", self.binaries, name).returncode, 0)
 
     def test_each_run_uses_its_own_build(self):
         self.built()

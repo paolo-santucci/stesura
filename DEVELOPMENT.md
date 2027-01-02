@@ -4007,3 +4007,17 @@ Requirement IDs: CI-01, R-17.
 **Evidence.** Commit 9d2571c, with the smoke caches of most machines still empty: 421 s, every job green ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775634)). The machines of one run worked about 48 minutes in all, down from about 95 (median of the runs measured above). The Flatpak run took 534 s ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775194)). The times of the following run, with filled caches, are in PR #128.
 
 **Gaps.** `release` and `release-keys` are now the longest jobs, at about 380 s, and each makes the same release build (about 150 s). In 15 of 502 measured jobs the Ubuntu mirror took more than a minute, up to 15, to give the packages.
+
+## The notice that Stesura is becoming Tajpilo (2027-01-02)
+
+Requirement IDs: PKG-07, UX-17. On 2027-01-02 the owner chose the name Tajpilo and the ID `io.github.tajpilo.Tajpilo`, and asked for a last update of Stesura that says so to the people who have the beta. The rename itself is not in this change: name, ID, icon and addresses are as they were.
+
+**What changed.** An `AdwBanner` over the shelves says "Stesura is becoming Tajpilo. Your books stay where they are." It comes back at each start until the author presses Got It, which `rename-notice.toml` in the settings of the computer remembers. The banner is `ui/rename_notice.rs`, the file is `storage/rename_notice_file.rs`; both go away with the new name. A file that cannot be read shows the notice, and one that cannot be written brings it back at the next start: neither stops the library from opening.
+
+**Evidence**, development container, synthetic data, before the commit. `cargo test --locked --workspace`, strict Clippy, the keyboard smoke, the application smoke in Italian with the locale check, and the packaging, catalog, feature and documentation tests passed. The tests were written with the code; the new smoke was then seen to fail ("a notice that was read stays away") with the saving taken out, and to pass with it.
+
+**Mockup check.** No mockup shows this notice (`CANON GAP` in bible 6.6). Captured from a real run under Xvfb with the state of mockup 18, light style, 1440 x 900 in English and Italian and 400 x 700 in both: the sentence wraps and the button goes below it. With the keyboard alone: Shift+Tab to Got It and Space close it, and the focus goes on to the shelves. The rest of the shelf was not compared with mockup 18 again. `tests/capture_mockups.py` starts with the notice read.
+
+**Limits.** Not seen on real GNOME or with Orca. Someone who never updates does not see the notice. The reference tasks need a build with the modules and are left to the CI.
+
+**Next step.** The owner's approval: a merge to `main` publishes this to the beta channel. Then Tajpilo is prepared and the passage from one application to the other is tried with synthetic books, before anything is published. The repository must not be renamed or moved before the address of the updates is safe.

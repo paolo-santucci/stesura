@@ -51,6 +51,7 @@ mod page_file;
 mod pen_names;
 mod progress;
 mod publishing_file;
+mod rename_notice_file;
 mod root;
 mod screenplays;
 mod settings_file;

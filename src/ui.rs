@@ -152,6 +152,7 @@ mod preview_dialog;
 mod project_window;
 #[cfg(feature = "read-aloud")]
 mod read_aloud;
+mod rename_notice;
 mod rename_popover;
 mod return_to_text;
 mod save_banner;

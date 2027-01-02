@@ -49,6 +49,7 @@ mod prose_alignment;
 mod read_aloud;
 #[cfg(feature = "fixture")]
 mod recovery;
+mod rename_notice;
 mod save_failure;
 #[cfg(feature = "screenplay")]
 mod screenplay;
@@ -162,6 +163,7 @@ pub fn smoke() -> Result<(), Box<dyn std::error::Error>> {
     failure_smoke::run(&app)?;
     launch::run()?;
     bookshelf::run(&app)?;
+    rename_notice::run(&app)?;
     neo_import::run(&app)?;
     manuscript_import::run(&app)?;
     start::run()?;

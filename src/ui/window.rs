@@ -28,6 +28,7 @@ use super::preferences::general_page::{general_page, GeneralContext};
 use super::preferences::page_page::{page_page, PageContext};
 use super::preferences::shortcuts_page::shortcuts_page;
 use super::preferences::{Preferences, PreferencesPageItem};
+use super::rename_notice;
 use super::shortcuts_dialog::ShortcutGroup;
 use super::smoke::keyboard::{report, Line};
 use super::start::{self, Places};
@@ -121,7 +122,7 @@ pub(super) fn build_window_with(
     // Before the first widget with text of the page.
     fonts::register();
     let looks = LookStore::load(library.clone(), device.clone());
-    let shelf = Bookshelf::new(library.folder());
+    let shelf = Bookshelf::new(library.folder(), &rename_notice::banner(&device));
     let stack = page_stack(shelf.page());
     let toasts = adw::ToastOverlay::new();
     toasts.set_child(Some(&stack));

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:26+0000\n"
+"POT-Creation-Date: 2027-01-02 13:55+0000\n"
 "PO-Revision-Date: 2026-12-24 19:30+0000\n"
 "Last-Translator: Stesura contributors\n"
 "Language-Team: English\n"
@@ -4149,6 +4149,15 @@ msgstr "The dictionary could not be opened in a browser"
 #: src/ui/read_aloud/stop_bar.rs
 msgid "Reading aloud"
 msgstr "Reading aloud"
+
+#: src/ui/rename_notice.rs
+msgid "Stesura is becoming Tajpilo. Your books stay where they are."
+msgstr "Stesura is becoming Tajpilo. Your books stay where they are."
+
+#: src/ui/rename_notice.rs
+msgctxt "rename notice"
+msgid "Got It"
+msgstr "Got It"
 
 #: src/ui/save_banner.rs
 msgctxt "save banner action"

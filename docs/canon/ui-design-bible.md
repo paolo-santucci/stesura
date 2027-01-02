@@ -443,6 +443,8 @@ When the system trash does not take a deleted book, the book is back on the shel
 
 <!-- CANON GAP (LIB-06): no mockup shows a missing library folder or a library in the hidden folder of the sandbox. Decision: 2026-12-26, assumed: an `AdwStatusPage` with Try Again and Choose Folder…; an `AdwBanner` with Choose Folder…. -->
 
+<!-- CANON GAP (PKG-07): no mockup shows the notice that Stesura is becoming Tajpilo. Decision: 2027-01-02, assumed from the words the owner approved: an `AdwBanner` over the shelves with Got It, shown at each start until the author closes it, then never again on that computer. It goes away with the new name. -->
+
 <!-- CANON GAP (IMP-04, 6.6, 6.8): no mockup shows the import from NEO, and 6.8 puts the progress of an import in the corner status, which the bookshelf does not have. Decision: 2026-12-27, assumed. "Import From NEO…" is in the New menu, in a section of its own. The folder chooser is followed by an `AdwAlertDialog` with the number of books, then by an `AdwDialog` with the title of the book of now, a progress bar and Stop, which ends after that book. The report is an `AdwDialog` with one `AdwExpanderRow` for each book: counts at the end of the rows, remarks as subtitles, a warning icon and an open row where something needs a look. Its header has Copy Report. -->
 
 ### 6.7 Notes, placeholders and Darlings

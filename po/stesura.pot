@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: stesura\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 16:26+0000\n"
+"POT-Creation-Date: 2027-01-02 13:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3990,6 +3990,15 @@ msgstr ""
 
 #: src/ui/read_aloud/stop_bar.rs
 msgid "Reading aloud"
+msgstr ""
+
+#: src/ui/rename_notice.rs
+msgid "Stesura is becoming Tajpilo. Your books stay where they are."
+msgstr ""
+
+#: src/ui/rename_notice.rs
+msgctxt "rename notice"
+msgid "Got It"
 msgstr ""
 
 #: src/ui/save_banner.rs

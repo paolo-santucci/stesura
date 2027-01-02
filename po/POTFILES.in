@@ -132,6 +132,7 @@ src/ui/project_window/mode_mark.rs
 src/ui/read_aloud.rs
 src/ui/read_aloud/look_up.rs
 src/ui/read_aloud/stop_bar.rs
+src/ui/rename_notice.rs
 src/ui/rename_popover.rs
 src/ui/save_banner.rs
 src/ui/screenplay.rs

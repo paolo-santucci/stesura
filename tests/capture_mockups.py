@@ -389,6 +389,8 @@ def remember_library(config, library):
         f'schema_version = 1\nlibrary = "{library}"\nwelcomed = true\nfirst_view = "page"\n',
         encoding="utf-8",
     )
+    # No mockup shows the notice about the new name.
+    (folder / "rename-notice.toml").write_text("schema_version = 1\nread = true\n", encoding="utf-8")
 
 
 def gtk_settings(config):

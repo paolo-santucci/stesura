@@ -215,9 +215,9 @@ pub(super) struct Bookshelf {
 }
 
 impl Bookshelf {
-    /// Builds the page for the library in `folder`. Signals are connected by
+    /// Builds the page for the library in `folder`, with `notice` over the shelves. Signals are connected by
     /// [`connect`], once the workspace exists.
-    pub(super) fn new(folder: &std::path::Path) -> Self {
+    pub(super) fn new(folder: &std::path::Path, notice: &adw::Banner) -> Self {
         style::install();
         let search = gtk::SearchEntry::builder()
             .placeholder_text(gettext("Search by title or author"))
@@ -286,6 +286,7 @@ impl Bookshelf {
         page.set_top_bar_style(adw::ToolbarStyle::RaisedBorder);
         let below = gtk::Box::new(gtk::Orientation::Vertical, 0);
         faces.set_vexpand(true);
+        below.append(notice);
         below.append(&folder_banner);
         below.append(&faces);
         page.set_content(Some(&below));

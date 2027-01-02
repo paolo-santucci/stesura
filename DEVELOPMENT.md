@@ -4003,3 +4003,7 @@ Requirement IDs: CI-01, R-17.
 - `.github/crash-trace.sh` reads from the kernel which program crashed, because a machine now has several. Tried with a program that crashes.
 - **A first version failed.** It built four or five variants first and started their runs together ([run](https://github.com/paolo-santucci/stesura/actions/runs/53262021617), 3b8e89a). Four of the 17 runs passed the 5 s limit of the wait for the paperback, which composes two books: all had reached it at the same moment. The limit is unchanged; the runs are now spaced by their builds.
 - The contract tests require each module of the bundle, the fixture build and the shell without modules in exactly one group, and each module in the Clippy list, which nothing required before.
+
+**Evidence.** Commit 9d2571c, with the smoke caches of most machines still empty: 421 s, every job green ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775634)). The machines of one run worked about 48 minutes in all, down from about 95 (median of the runs measured above). The Flatpak run took 534 s ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775194)). The times of the following run, with filled caches, are in PR #128.
+
+**Gaps.** `release` and `release-keys` are now the longest jobs, at about 380 s, and each makes the same release build (about 150 s). In 15 of 502 measured jobs the Ubuntu mirror took more than a minute, up to 15, to give the packages.

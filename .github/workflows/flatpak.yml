@@ -14,6 +14,7 @@ on:
       - 'po/**'
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
+      - 'tests/together.sh'
       - 'tests/test_beta_channel.py'
       - 'tests/test_beta_downloads.py'
       - '.github/workflows/flatpak.yml'
@@ -30,6 +31,7 @@ on:
       - 'po/**'
       - 'flatpak/**'
       - 'tests/test_flatpak.py'
+      - 'tests/together.sh'
       - 'tests/test_beta_channel.py'
       - 'tests/test_beta_downloads.py'
       - '.github/workflows/flatpak.yml'
@@ -71,8 +73,6 @@ jobs:
           flatpak remote-add --user --no-gpg-verify stesura-ci flatpak/repo
           flatpak install --user -y stesura-ci io.github.paolo_santucci.Stesura
           flatpak info --user --show-permissions io.github.paolo_santucci.Stesura
-      - name: Sandbox smoke
-        run: xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolo_santucci.Stesura --smoke
       # The sandbox may use Documents/Stesura, where the system trash works (LIB-04). Any
       # other folder chosen by the author is not an ordinary one there (PKG-04). The name
       # of the documents folder is that of the desktop's language.
@@ -89,8 +89,12 @@ jobs:
           translated=$(flatpak run --user --devel --command=gettext --env=LANG=it_IT.UTF-8 --env=LANGUAGE=it --env=TEXTDOMAINDIR=/app/share/locale "$app" -d stesura "Create your first book.")
           printf '%s\n' "$translated"
           test "$translated" = "Crea il tuo primo libro."
-      - name: Sandbox Italian smoke
-        run: xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
+      - name: Sandbox smoke, in English and Italian
+        run: |
+          sh tests/together.sh <<'COMMANDS'
+          xvfb-run -a dbus-run-session -- flatpak run --user io.github.paolo_santucci.Stesura --smoke
+          xvfb-run -a dbus-run-session -- flatpak run --user --env=LANGUAGE=it --env=LANG=it_IT.UTF-8 io.github.paolo_santucci.Stesura --smoke --expect-locale it
+          COMMANDS
       - name: Bundle
         run: |
           flatpak build-bundle flatpak/repo stesura-development.flatpak io.github.paolo_santucci.Stesura beta

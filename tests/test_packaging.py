@@ -442,7 +442,7 @@ def repeated_run_violations(workflow):
         found.append("changes: the cache is downloaded, not only looked up")
     # Otherwise the lookup asks for a cache that no job saves, or for an old one.
     keys = re.findall(r"(?m)^          key: (.*)$", workflow)
-    if len(keys) != 2 or keys[0] != keys[1].replace("${{ github.job }}", "release"):
+    if len(keys) != 3 or keys[0] != keys[1].replace("${{ github.job }}", "release"):
         found.append("changes: the cache looked up is not the one that release saves")
     return found
 
@@ -480,19 +480,7 @@ ITALIAN_SMOKE = (
     "LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- "
     "cargo run --locked -p stesura -- --smoke --expect-locale it"
 )
-GOLDEN_DIFFS = {
-    "application smoke": ("smoke-en", "cargo run --locked -p stesura -- --smoke"),
-    "fixture application smoke": (
-        "smoke-en-fixture",
-        "cargo run --locked -p stesura --features fixture -- --smoke",
-    ),
-    "cards application smoke": (
-        "smoke-en-cards",
-        "cargo run --locked -p stesura --features cards -- --smoke",
-    ),
-}
 KEYBOARD_SMOKE = "xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py"
-KEYBOARD_BUILD = "cargo build --locked -p stesura"
 ROOT_TEST_FLOOR = 307
 CORE_TESTS = "cargo test --locked -p stesura-core --no-default-features 2>&1 | tee core-tests.log"
 CORE_NO_IGNORED = 'test "$ignored" -eq 0'
@@ -501,6 +489,22 @@ SHIPPED_FEATURES = re.search(
     r"cargo build --frozen --release --features (\S+?)\"",
     (ROOT / f"flatpak/{APP_ID}.json").read_text(),
 ).group(1)
+# What the smokes of a module need, built by tests/module_smoke.sh; tests/test_ci_scripts.py
+# has the rules of the script.
+SMOKE_BUILD = 'nice -n 19 sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" "$build" >&2'
+SMOKE_RUNS = [
+    "for build in ${{ matrix.builds }}; do",
+    SMOKE_BUILD,
+    """echo "sh tests/module_smoke.sh run '$RUNNER_TEMP/smoke' $build\"""",
+    "done | sh tests/together.sh",
+]
+# The fixture build is for the tests only; "none" is the shell without any module.
+SMOKE_BUILDS = sorted(["none", "fixture", *SHIPPED_FEATURES.split(",")])
+MODULES_CLIPPY = re.compile(
+    r"(?m)^ *sleep 5; for module in (.*); do echo \"\$module\"; cargo clippy --locked "
+    r"-p stesura -p stesura-core --all-targets --features \"stesura/\$module\" "
+    r"-- -D warnings \|\| exit 1; done$"
+)
 RELEASE_SMOKE = (
     "xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura "
     f"--features {SHIPPED_FEATURES} -- --smoke"
@@ -563,32 +567,42 @@ def gate_violations(workflow, name, commands):
     return found
 
 
-def golden_violations(workflow):
-    """Each application smoke writes its stdout and diffs it with its committed golden file."""
+def module_smoke_violations(workflow):
+    """The shell with no module and with each one alone has both smokes, in one group of `smoke`."""
+    groups = re.search(r"(?m)^        builds:\n((?:          - .*\n)+)", workflow)
+    builds = " ".join(re.findall(r"- (.*)", groups[1])).split() if groups else []
     found = []
-    for name, (golden, run) in GOLDEN_DIFFS.items():
-        output = f'"$RUNNER_TEMP/{golden}.txt"'
-        smoke = f"xvfb-run -a dbus-run-session -- sh -c '{run} > {output}'"
-        commands = [smoke, f"diff -u tests/golden/{golden}.txt {output}"]
-        found += gate_violations(workflow, name, commands)
-        if not (ROOT / "tests/golden" / f"{golden}.txt").is_file():
-            found.append(f"{name}: tests/golden/{golden}.txt does not exist")
+    if sorted(builds) != SMOKE_BUILDS:
+        odd = sorted(set(builds) ^ set(SMOKE_BUILDS)) or "one of them twice"
+        found.append(f"module smokes: the groups of the smoke job differ from the modules: {odd}")
+    for name in SMOKE_BUILDS:
+        golden = "smoke-en" if name == "none" else f"smoke-en-{name}"
+        if not (ROOT / f"tests/golden/{golden}.txt").is_file():
+            found.append(f"module smokes: tests/golden/{golden}.txt does not exist")
+    job = workflow_jobs(workflow).get("smoke", "")
+    found += gate_violations(job, "module smokes", SMOKE_RUNS)
+    # It stops at the first failure, also of a build on the left of the bar.
+    if not all("        shell: bash\n" in step for step in steps_running(job, SMOKE_RUNS[-1])):
+        found.append("module smokes: a build may fail unseen")
     return found
+
+
+def clippy_violations(workflow):
+    """Clippy reads the code of each module, which a build without features leaves out."""
+    modules = MODULES_CLIPPY.search(workflow)
+    if not modules:
+        return ["clippy: no step checks each module"]
+    missing = set(SHIPPED_FEATURES.split(",")) - set(modules[1].split())
+    return [f"clippy: {name} is not checked" for name in sorted(missing)]
 
 
 def smoke_violations(workflow):
     found = [
-        *golden_violations(workflow),
+        *module_smoke_violations(workflow),
+        *clippy_violations(workflow),
         *gate_violations(workflow, "catalogs", [CATALOG_COMMAND]),
         *gate_violations(workflow, "italian smoke", [LOCALE_CHECK, CATALOG_BUILD, ITALIAN_SMOKE]),
     ]
-    for name, flag in (
-        ("keyboard smoke", ""),
-        ("fixture keyboard smoke", " --features fixture"),
-        ("cards keyboard smoke", " --features cards"),
-    ):
-        commands = [KEYBOARD_BUILD + flag, KEYBOARD_SMOKE + flag]
-        found += gate_violations(workflow, name, commands)
     # update-pot.sh rewrites the template, so a later gate would compare it with itself.
     order = [workflow.find(c) for c in (CATALOG_COMMAND, TEMPLATE_COMMAND)]
     if -1 not in order and order[0] > order[1]:
@@ -818,32 +832,39 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("italian smoke: lacks locale -a", found)
 
     def test_conditional_italian_smoke_is_rejected(self):
-        name = "      - name: Italian smoke\n"
+        name = "      - name: Italian smoke, and strict Clippy for each module\n"
         found = self.violations_after(name, name + "        if: false\n")
         self.assertIn("italian smoke: may be skipped or ignored", found)
 
-    def test_missing_keyboard_smoke_is_rejected(self):
-        found = self.violations_after(f"{KEYBOARD_SMOKE}\n", "true\n")
-        self.assertIn(f"keyboard smoke: no step runs {KEYBOARD_SMOKE}", found)
+    def test_module_without_its_smokes_is_rejected(self):
+        for group, name in ((" chapter-notes\n", "chapter-notes"), ("- fixture ", "fixture"), ("- none ", "none")):
+            with self.subTest(name):
+                found = self.violations_after(group, "- " if group[0] == "-" else "\n")
+                self.assertIn(f"differ from the modules: ['{name}']", found)
 
-    def test_missing_fixture_keyboard_smoke_is_rejected(self):
-        found = self.violations_after(f"{KEYBOARD_SMOKE} --features fixture", "true")
-        self.assertIn("fixture keyboard smoke: no step runs", found)
+    def test_module_in_two_groups_is_rejected(self):
+        found = self.violations_after("- goals litrpg", "- goals poetry litrpg")
+        self.assertIn("differ from the modules: one of them twice", found)
 
-    def test_missing_fixture_application_smoke_is_rejected(self):
-        found = self.violations_after("--features fixture -- --smoke", "-- --smoke")
-        self.assertIn("fixture application smoke: lacks xvfb-run", found)
+    def test_module_smokes_that_are_not_made_are_rejected(self):
+        found = self.violations_after(SMOKE_BUILD, "true")
+        self.assertIn("module smokes: lacks nice", found)
+        name = "      - name: Application and keyboard smokes\n"
+        found = self.violations_after(name + "        shell: bash\n", name)
+        self.assertIn("module smokes: a build may fail unseen", found)
+        found = self.violations_after("done | sh tests/together.sh", "done")
+        self.assertIn("module smokes: no step runs", found)
+        found = self.violations_after("done | sh tests/together.sh", "done | sh tests/together.sh || true")
+        self.assertIn("module smokes: no step runs", found)
 
-    def test_fixture_application_smoke_diffing_the_wrong_golden_is_rejected(self):
-        found = self.violations_after(
-            "diff -u tests/golden/smoke-en-fixture.txt", "diff -u tests/golden/smoke-en.txt"
-        )
-        self.assertIn("fixture application smoke: no step runs", found)
-
-    def test_non_blocking_fixture_application_smoke_is_rejected(self):
-        name = "      - name: Application smoke, fixture feature\n"
+    def test_non_blocking_module_smokes_are_rejected(self):
+        name = "      - name: Application and keyboard smokes\n"
         found = self.violations_after(name, name + "        continue-on-error: true\n")
-        self.assertIn("fixture application smoke: may be skipped or ignored", found)
+        self.assertIn("module smokes: may be skipped or ignored", found)
+
+    def test_module_without_clippy_is_rejected(self):
+        found = self.violations_after("goals litrpg more-exports page-views pen-names", "goals more-exports page-views pen-names")
+        self.assertIn("clippy: litrpg is not checked", found)
 
     def test_missing_release_smoke_is_rejected(self):
         found = self.violations_after(RELEASE_SMOKE, "true")
@@ -923,11 +944,6 @@ class ApplicationWorkflowTests(unittest.TestCase):
         self.assertIn("push paths lack src/**", found)
         found = self.violations_after("      - 'crates/**'\n", "")
         self.assertIn("push paths lack crates/**", found)
-
-    def test_non_blocking_keyboard_smoke_is_rejected(self):
-        name = "      - name: Keyboard smoke\n"
-        found = self.violations_after(name, name + "        continue-on-error: true\n")
-        self.assertIn("keyboard smoke: may be skipped or ignored", found)
 
 
 def unrun_test_files(names, workflows):
@@ -1040,28 +1056,12 @@ class TypstWorkflowTests(unittest.TestCase):
     """Every job that exports a book has the Typst release that the container and the bundle pin."""
 
     JOBS = {
-        "lint": "Italian smoke",
+        "lint": "Italian smoke, and strict Clippy for each module",
         "tests": "Core tests (counted)",
         "tests-all-features": "Workspace tests, all features",
-        "smoke": "Application smoke",
-        "smoke-fixture": "Application smoke, fixture feature",
-        "smoke-cards": "Application smoke, cards feature",
-        "smoke-covers": "Application smoke, Painted Covers",
-        "smoke-goals": "Application smoke, goals",
-        "smoke-more-exports": "Application smoke, More Exports",
-        "smoke-pen-names": "Application smoke, Pen Names",
-        "smoke-page-views": "Application smoke, page views",
-        "smoke-footnotes": "Application smoke, footnotes",
-        "smoke-poetry": "Application smoke, Poetry",
-        "smoke-alignment-fonts": "Application smoke, Alignment and Fonts",
-        "smoke-read-aloud": "Application smoke, Read Aloud and Look Up",
-        "smoke-litrpg": "Application smoke, LitRPG boxes",
-        "smoke-screenplay": "Application smoke, screenplays",
-        "smoke-vim-keys": "Application smoke, Vim keys",
-        "smoke-chapter-notes": "Application smoke, Chapter Notes Pages",
-        "smoke-focus-mode": "Application smoke, Focus Mode",
+        "smoke": "Application and keyboard smokes",
         "release": "Application smoke, release profile",
-        "release-keys": "Keyboard smoke, release profile",
+        "release-keys": "Keyboard smoke and reference tasks, release profile",
     }
 
     def setUp(self):

@@ -130,6 +130,8 @@ jobs:
         run: python3 tests/test_documentation.py
       - name: Rules for skipping a repeated run
         run: python3 tests/test_already_tested.py
+      - name: Rules for the smokes that share a machine
+        run: python3 tests/test_ci_scripts.py
       - name: Shell host contract
         run: python3 tests/test_shell_hosts.py
       - name: Capture driver unit tests
@@ -150,36 +152,6 @@ jobs:
           done
       - name: Strict Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - name: Strict Clippy, cards feature
-        run: cargo clippy --locked --workspace --all-targets --features cards -- -D warnings
-      - name: Strict Clippy, goals
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/goals -- -D warnings
-      - name: Strict Clippy, More Exports
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/more-exports -- -D warnings
-      - name: Strict Clippy, Painted Covers
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/covers -- -D warnings
-      - name: Strict Clippy, Pen Names
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/pen-names -- -D warnings
-      - name: Strict Clippy, page views
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/page-views -- -D warnings
-      - name: Strict Clippy, footnotes
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/footnotes -- -D warnings
-      - name: Strict Clippy, Focus Mode
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/focus-mode -- -D warnings
-      - name: Strict Clippy, screenplays
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/screenplay -- -D warnings
-      - name: Strict Clippy, Vim keys
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/vim-keys -- -D warnings
-      - name: Strict Clippy, LitRPG boxes
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/litrpg -- -D warnings
-      - name: Strict Clippy, Poetry
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/poetry -- -D warnings
-      - name: Strict Clippy, Alignment and Fonts
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/alignment-fonts -- -D warnings
-      - name: Strict Clippy, Read Aloud and Look Up
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/read-aloud -- -D warnings
-      - name: Strict Clippy, Chapter Notes Pages
-        run: cargo clippy --locked -p stesura -p stesura-core --all-targets --features stesura/chapter-notes -- -D warnings
       - name: Core for Android
         run: |
           rustup target add aarch64-linux-android
@@ -232,7 +204,9 @@ jobs:
       - &keep-crashes
         name: Keep the memory of a crash
         run: sh .github/crash-trace.sh keep
-      - name: Italian smoke
+      # Clippy computes while the smoke waits. It starts after the smoke has taken and left
+      # the lock of the target folder, which both need.
+      - name: Italian smoke, and strict Clippy for each module
         shell: bash
         run: |
           sudo locale-gen it_IT.UTF-8 > /dev/null
@@ -242,11 +216,15 @@ jobs:
             msgfmt --check -o "target/share/locale/$lang/LC_MESSAGES/stesura.mo" "po/$lang.po"
           done
           unset LC_ALL
+          cargo build --locked -p stesura
+          sh tests/together.sh <<'COMMANDS'
           LANGUAGE=it LANG=it_IT.UTF-8 xvfb-run -a dbus-run-session -- cargo run --locked -p stesura -- --smoke --expect-locale it
+          sleep 5; for module in alignment-fonts cards chapter-notes covers focus-mode footnotes goals litrpg more-exports page-views pen-names poetry read-aloud screenplay vim-keys; do echo "$module"; cargo clippy --locked -p stesura -p stesura-core --all-targets --features "stesura/$module" -- -D warnings || exit 1; done
+          COMMANDS
       - &show-crashes
         name: Where it crashed
         if: failure()
-        run: sh .github/crash-trace.sh show target/debug/stesura
+        run: sh .github/crash-trace.sh show
       - name: Translation template
         run: sh po/update-pot.sh
       - uses: actions/upload-artifact@v4
@@ -351,402 +329,49 @@ jobs:
           python3 tests/check_exports.py target/debug/examples/export_book \
             "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar"
           python3 tests/check_agents.py target/debug/examples/export_agents
+  # The shell without any optional module ("none") and with each one alone, as an author
+  # who has it switched on or off meets it (R-17). The fixture build also runs the recovery
+  # flows, which need a staged pending save. A smoke waits much more than it computes, so
+  # three or four of them share a machine: a job for each would queue for machines instead.
+  # A new module goes in the shortest group; tests/test_packaging.py asks for it.
   smoke:
     needs: changes
     if: needs.changes.outputs.application == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env: *cargo-env
+    strategy:
+      fail-fast: false
+      matrix:
+        builds:
+          - none alignment-fonts cards chapter-notes
+          - fixture covers focus-mode footnotes
+          - goals litrpg more-exports
+          - page-views pen-names poetry
+          - read-aloud screenplay vim-keys
     steps:
       - *checkout
       - *native-dependencies
       - *rust-toolchain
-      - *cargo-cache
+      # Each group compiles other dependencies, so each has its own cache.
+      - name: Compiled dependencies
+        uses: actions/cache@v5
+        with:
+          path: *cargo-paths
+          key: cargo-1-smoke-${{ strategy.job-index }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml') }}
       - *typst
       - *keep-crashes
-      # xvfb-run merges stderr into stdout, so the redirect is inside it.
-      - name: Application smoke
+      # Each run starts when its own build is there, while the next one builds. That keeps
+      # the runs apart: together they would reach the heavy exports at the same moment and
+      # pass the limit of a wait. "nice" lets a run go before a build. The keyboard script
+      # gives each of its parts 60 s.
+      - name: Application and keyboard smokes
         shell: bash
         run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura -- --smoke > "$RUNNER_TEMP/smoke-en.txt"'
-          diff -u tests/golden/smoke-en.txt "$RUNNER_TEMP/smoke-en.txt"
-      # The script gives each of its parts 60 s; the build stays outside them.
-      - name: Keyboard smoke
-        run: |
-          cargo build --locked -p stesura
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py
-      - *show-crashes
-  smoke-fixture:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      # The fixture build also runs the recovery flows, which need a staged pending save.
-      - name: Application smoke, fixture feature
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features fixture -- --smoke > "$RUNNER_TEMP/smoke-en-fixture.txt"'
-          diff -u tests/golden/smoke-en-fixture.txt "$RUNNER_TEMP/smoke-en-fixture.txt"
-      - name: Keyboard smoke, fixture feature
-        run: |
-          cargo build --locked -p stesura --features fixture
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features fixture
-      - *show-crashes
-  # The Corkboard alone, as an author who has it switched on or off meets it.
-  smoke-cards:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, cards feature
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features cards -- --smoke > "$RUNNER_TEMP/smoke-en-cards.txt"'
-          diff -u tests/golden/smoke-en-cards.txt "$RUNNER_TEMP/smoke-en-cards.txt"
-      - name: Keyboard smoke, cards feature
-        run: |
-          cargo build --locked -p stesura --features cards
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features cards
-      - *show-crashes
-  # The shell with one optional module; `smoke` is the shell without any (R-17).
-  smoke-goals:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, goals
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features goals -- --smoke > "$RUNNER_TEMP/smoke-en-goals.txt"'
-          diff -u tests/golden/smoke-en-goals.txt "$RUNNER_TEMP/smoke-en-goals.txt"
-      - name: Keyboard smoke, goals
-        run: |
-          cargo build --locked -p stesura --features goals
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features goals
-      - *show-crashes
-  smoke-page-views:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, page views
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features page-views -- --smoke > "$RUNNER_TEMP/smoke-en-page-views.txt"'
-          diff -u tests/golden/smoke-en-page-views.txt "$RUNNER_TEMP/smoke-en-page-views.txt"
-      - name: Keyboard smoke, page views
-        run: |
-          cargo build --locked -p stesura --features page-views
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features page-views
-      - *show-crashes
-  # The same shell with the footnotes: the book shows them in every build.
-  smoke-footnotes:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, footnotes
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features footnotes -- --smoke > "$RUNNER_TEMP/smoke-en-footnotes.txt"'
-          diff -u tests/golden/smoke-en-footnotes.txt "$RUNNER_TEMP/smoke-en-footnotes.txt"
-      - name: Keyboard smoke, footnotes
-        run: |
-          cargo build --locked -p stesura --features footnotes
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features footnotes
-      - *show-crashes
-  smoke-focus-mode:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Focus Mode
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features focus-mode -- --smoke > "$RUNNER_TEMP/smoke-en-focus-mode.txt"'
-          diff -u tests/golden/smoke-en-focus-mode.txt "$RUNNER_TEMP/smoke-en-focus-mode.txt"
-      - name: Keyboard smoke, Focus Mode
-        run: |
-          cargo build --locked -p stesura --features focus-mode
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features focus-mode
-      - *show-crashes
-  smoke-covers:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Painted Covers
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features covers -- --smoke > "$RUNNER_TEMP/smoke-en-covers.txt"'
-          diff -u tests/golden/smoke-en-covers.txt "$RUNNER_TEMP/smoke-en-covers.txt"
-      - name: Keyboard smoke, Painted Covers
-        run: |
-          cargo build --locked -p stesura --features covers
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features covers
-      - *show-crashes
-  smoke-more-exports:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, More Exports
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features more-exports -- --smoke > "$RUNNER_TEMP/smoke-en-more-exports.txt"'
-          diff -u tests/golden/smoke-en-more-exports.txt "$RUNNER_TEMP/smoke-en-more-exports.txt"
-      - name: Keyboard smoke, More Exports
-        run: |
-          cargo build --locked -p stesura --features more-exports
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features more-exports
-      - *show-crashes
-  smoke-pen-names:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Pen Names
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features pen-names -- --smoke > "$RUNNER_TEMP/smoke-en-pen-names.txt"'
-          diff -u tests/golden/smoke-en-pen-names.txt "$RUNNER_TEMP/smoke-en-pen-names.txt"
-      - name: Keyboard smoke, Pen Names
-        run: |
-          cargo build --locked -p stesura --features pen-names
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features pen-names
-      - *show-crashes
-  smoke-poetry:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Poetry
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features poetry -- --smoke > "$RUNNER_TEMP/smoke-en-poetry.txt"'
-          diff -u tests/golden/smoke-en-poetry.txt "$RUNNER_TEMP/smoke-en-poetry.txt"
-      - name: Keyboard smoke, Poetry
-        run: |
-          cargo build --locked -p stesura --features poetry
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features poetry
-      - *show-crashes
-  smoke-alignment-fonts:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Alignment and Fonts
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features alignment-fonts -- --smoke > "$RUNNER_TEMP/smoke-en-alignment-fonts.txt"'
-          diff -u tests/golden/smoke-en-alignment-fonts.txt "$RUNNER_TEMP/smoke-en-alignment-fonts.txt"
-      - name: Keyboard smoke, Alignment and Fonts
-        run: |
-          cargo build --locked -p stesura --features alignment-fonts
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features alignment-fonts
-      - *show-crashes
-  smoke-read-aloud:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Read Aloud and Look Up
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features read-aloud -- --smoke > "$RUNNER_TEMP/smoke-en-read-aloud.txt"'
-          diff -u tests/golden/smoke-en-read-aloud.txt "$RUNNER_TEMP/smoke-en-read-aloud.txt"
-      - name: Keyboard smoke, Read Aloud and Look Up
-        run: |
-          cargo build --locked -p stesura --features read-aloud
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features read-aloud
-      - *show-crashes
-  smoke-litrpg:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, LitRPG boxes
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features litrpg -- --smoke > "$RUNNER_TEMP/smoke-en-litrpg.txt"'
-          diff -u tests/golden/smoke-en-litrpg.txt "$RUNNER_TEMP/smoke-en-litrpg.txt"
-      - name: Keyboard smoke, LitRPG boxes
-        run: |
-          cargo build --locked -p stesura --features litrpg
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features litrpg
-      - *show-crashes
-  smoke-screenplay:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, screenplays
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features screenplay -- --smoke > "$RUNNER_TEMP/smoke-en-screenplay.txt"'
-          diff -u tests/golden/smoke-en-screenplay.txt "$RUNNER_TEMP/smoke-en-screenplay.txt"
-      - name: Keyboard smoke, screenplays
-        run: |
-          cargo build --locked -p stesura --features screenplay
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features screenplay
-      - *show-crashes
-  smoke-vim-keys:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Vim keys
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features vim-keys -- --smoke > "$RUNNER_TEMP/smoke-en-vim-keys.txt"'
-          diff -u tests/golden/smoke-en-vim-keys.txt "$RUNNER_TEMP/smoke-en-vim-keys.txt"
-      - name: Keyboard smoke, Vim keys
-        run: |
-          cargo build --locked -p stesura --features vim-keys
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features vim-keys
-      - *show-crashes
-  smoke-chapter-notes:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - *keep-crashes
-      - name: Application smoke, Chapter Notes Pages
-        shell: bash
-        run: |
-          xvfb-run -a dbus-run-session -- sh -c 'cargo run --locked -p stesura --features chapter-notes -- --smoke > "$RUNNER_TEMP/smoke-en-chapter-notes.txt"'
-          diff -u tests/golden/smoke-en-chapter-notes.txt "$RUNNER_TEMP/smoke-en-chapter-notes.txt"
-      - name: Keyboard smoke, Chapter Notes Pages
-        run: |
-          cargo build --locked -p stesura --features chapter-notes
-          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --features chapter-notes
+          for build in ${{ matrix.builds }}; do
+            nice -n 19 sh tests/module_smoke.sh build "$RUNNER_TEMP/smoke" "$build" >&2
+            echo "sh tests/module_smoke.sh run '$RUNNER_TEMP/smoke' $build"
+          done | sh tests/together.sh
       - *show-crashes
   release:
     needs: changes
@@ -763,6 +388,28 @@ jobs:
       # The profile and the modules of the test bundle: what the author will run.
       - name: Application smoke, release profile
         run: xvfb-run -a dbus-run-session -- cargo run --locked --release -p stesura --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys -- --smoke
+  # The same build as `release`, in a job of its own to run beside it.
+  release-keys:
+    needs: changes
+    if: needs.changes.outputs.application == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: *cargo-env
+    steps:
+      - *checkout
+      - *native-dependencies
+      - *rust-toolchain
+      - *cargo-cache
+      - *typst
+      - name: Release build, as shipped
+        run: cargo build --locked --release -p stesura --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys
+      # The tasks count their steps against the limits of the specification (NAT-09).
+      - name: Keyboard smoke and reference tasks, release profile
+        run: |
+          sh tests/together.sh <<'COMMANDS'
+          xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys
+          xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
+          COMMANDS
       # Chapter and book UUIDs are random, so the hash covers the manifest titles
       # and the chapter texts in manifest order, not the file names.
       - name: Synthetic long book, deterministic
@@ -785,31 +432,11 @@ jobs:
           name: stesura-long-book-fixture
           path: ${{ runner.temp }}/long-book
           if-no-files-found: error
-  # The same build as `release`, in a job of its own to run beside it.
-  release-keys:
-    needs: changes
-    if: needs.changes.outputs.application == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env: *cargo-env
-    steps:
-      - *checkout
-      - *native-dependencies
-      - *rust-toolchain
-      - *cargo-cache
-      - *typst
-      - name: Release build, as shipped
-        run: cargo build --locked --release -p stesura --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys
-      - name: Keyboard smoke, release profile
-        run: xvfb-run -a dbus-run-session -- python3 tests/keyboard_smoke.py --binary target/release/stesura --features alignment-fonts,cards,chapter-notes,covers,focus-mode,footnotes,goals,litrpg,more-exports,page-views,pen-names,poetry,read-aloud,screenplay,vim-keys
-      # The steps of each reference task against the limits of the specification (NAT-09).
-      - name: Reference tasks by keys alone
-        run: xvfb-run -a dbus-run-session -- python3 tests/reference_tasks.py --binary target/release/stesura
   # The one check that branch protection requires. It always runs, because a
   # skipped job would satisfy the requirement: it fails unless every job passed,
   # or the changes job found nothing for the application to check.
   checks:
-    needs: [changes, lint, tests, tests-all-features, smoke, smoke-fixture, smoke-cards, smoke-covers, smoke-focus-mode, smoke-footnotes, smoke-goals, smoke-more-exports, smoke-page-views, smoke-pen-names, smoke-poetry, smoke-alignment-fonts, smoke-read-aloud, smoke-litrpg, smoke-screenplay, smoke-vim-keys, smoke-chapter-notes, release, release-keys]
+    needs: [changes, lint, tests, tests-all-features, smoke, release, release-keys]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -821,7 +448,7 @@ jobs:
         run: |
           echo "application: $APPLICATION, results: $RESULTS"
           case "$APPLICATION" in
-            true) test "$RESULTS" = "success success success success success success success success success success success success success success success success success success success success success success success" ;;
-            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped skipped" ;;
+            true) test "$RESULTS" = "success success success success success success success" ;;
+            false) test "$RESULTS" = "success skipped skipped skipped skipped skipped skipped" ;;
             *) exit 1 ;;
           esac

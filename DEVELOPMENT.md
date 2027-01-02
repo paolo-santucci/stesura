@@ -3986,3 +3986,24 @@ Requirement IDs: PKG-07. Asked by the owner: how many people download the beta. 
 **Limits.** The release, its link and the daily row can be seen only after the merge. The number is of downloads, not of people or installations. Earlier downloads were not counted.
 
 **Next step.** The owner puts the new address in the description of the video.
+
+## Weekly pass on the workflows (2027-01-02)
+
+Requirement IDs: CI-01, R-17.
+
+**Measured**, from 2026-12-26 08:43 to 2027-01-02 06:32 UTC. 59 successful pull request runs of `application.yml`: median 718 s, longest 1,908 s (median 301 s the week before). Each optional module had brought a job of its own, 22 in all. They waited for machines: the median wait of a module job was about 210 s, the longest 1,219 s. The longest jobs were `release` (455 s) and `lint` (405 s, 147 s of it the Italian smoke). The Flatpak runs on pull requests took a median of 715 s, 421 s of it the two sandbox smokes one after the other. The skip on `main` works: several merges ended after the `changes` job, for example a207510 in 20 s.
+
+**Cause.** An application smoke takes about 122 s and computes for about 62 s of them (measured in the development container, 4 cores). Four builds with both smokes each, at the same time, took 182 s there, and all passed.
+
+**Changes.** No check is removed.
+- `smoke` is one job on five machines, in place of 17 jobs. Each machine has three or four variants. A run starts when its own build is there, beside the next build and the other runs.
+- `tests/together.sh` runs commands side by side and fails when any fails. `tests/module_smoke.sh` builds and runs one variant. `tests/test_ci_scripts.py` covers both with stand-ins for the programs; it found that a last line without a newline was left out.
+- `lint` runs the Italian smoke while Clippy checks the modules. `release-keys` runs the keyboard smoke beside the reference tasks, and takes the long book from `release`.
+- The Flatpak workflow runs the English and the Italian sandbox smoke at the same time.
+- `.github/crash-trace.sh` reads from the kernel which program crashed, because a machine now has several. Tried with a program that crashes.
+- **A first version failed.** It built four or five variants first and started their runs together ([run](https://github.com/paolo-santucci/stesura/actions/runs/53262021617), 3b8e89a). Four of the 17 runs passed the 5 s limit of the wait for the paperback, which composes two books: all had reached it at the same moment. The limit is unchanged; the runs are now spaced by their builds.
+- The contract tests require each module of the bundle, the fixture build and the shell without modules in exactly one group, and each module in the Clippy list, which nothing required before.
+
+**Evidence.** Commit 9d2571c, with the smoke caches of most machines still empty: 421 s, every job green ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775634)). The machines of one run worked about 48 minutes in all, down from about 95 (median of the runs measured above). The Flatpak run took 534 s ([run](https://github.com/paolo-santucci/stesura/actions/runs/53263775194)). The times of the following run, with filled caches, are in PR #128.
+
+**Gaps.** `release` and `release-keys` are now the longest jobs, at about 380 s, and each makes the same release build (about 150 s). In 15 of 502 measured jobs the Ubuntu mirror took more than a minute, up to 15, to give the packages.
